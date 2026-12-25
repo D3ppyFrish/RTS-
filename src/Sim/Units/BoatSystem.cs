@@ -48,18 +48,9 @@ public sealed partial class BoatSystem
     private readonly bool[] _wet;
     private int _version;
     // Ways over water, by goal: (kind, column). Looked up only, never iterated in a way that matters.
-    private readonly Dictionary<long, Field> _fields = new();
+    private readonly Dictionary<long, Ways> _fields = new();
     private int[] _load = Array.Empty<int>();
-    private readonly PriorityQueue<int, int> _queue = new();
     private readonly List<int> _sources = new();
-
-    private sealed class Field
-    {
-        public int[] Dist = Array.Empty<int>();
-        public int Version;
-        public long Built;
-        public long Used;
-    }
 
     public BoatSystem(Simulation sim)
     {
@@ -68,6 +59,10 @@ public sealed partial class BoatSystem
         _top = new short[w.SizeX * w.SizeZ];
         _wet = new bool[w.SizeX * w.SizeZ];
         Array.Fill(_top, Unknown);
+        // Every column's top found now, while the match loads, not in the tick the first ship sets out (finding the
+        // way over the water reads them all).
+        for (int z = 0; z < w.SizeZ; z++)
+        for (int x = 0; x < w.SizeX; x++) Scan(x, z, z * w.SizeX + x);
         w.BlockChanged += OnBlockChanged;
     }
 
@@ -91,7 +86,7 @@ public sealed partial class BoatSystem
     private void Scan(int x, int z, int c)
     {
         var w = _sim.World;
-        for (int y = w.SizeY - 1; y >= 0; y--)
+        for (int y = w.TopBound(x, z); y >= 0; y--)
         {
             var b = w.Get(x, y, z);
             if (b == BlockType.Air) continue;
@@ -186,10 +181,10 @@ public sealed partial class BoatSystem
     /// How far every column is from water column (x, z) by water (10 a straight step, 14 a diagonal; -1 for none),
     /// indexed z * SizeX + x, or null if (x, z) is not water. Read it at once: it is shared and may be worked out again.
     /// </summary>
-    public int[]? WaysTo(int x, int z) => SailField(x, z)?.Dist;
+    public Ways? WaysTo(int x, int z) => SailField(x, z);
 
     /// <summary>As <see cref="WaysTo(int, int)"/>, for a deep-draft ship when <paramref name="deep"/> (no river: see <see cref="UnitDef.Deep"/>).</summary>
-    public int[]? WaysTo(int x, int z, bool deep) => SailField(x, z, deep)?.Dist;
+    public Ways? WaysTo(int x, int z, bool deep) => SailField(x, z, deep);
 
     internal void Apply(UnloadCommand c)
     {
@@ -346,7 +341,7 @@ public sealed partial class BoatSystem
             : SailField(u.OrderX[i], u.OrderZ[i], deep);
         int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
         int c = z * SizeX + x;
-        int d = field == null || !Navigable(x, z) ? -1 : field.Dist[c];
+        int d = field == null || !Navigable(x, z) ? -1 : field[c];
         if (d < 0)
         {
             // No way there by water.
@@ -366,7 +361,7 @@ public sealed partial class BoatSystem
             var (dx, dz) = WalkGraph.Dirs[k];
             int nx = x + dx, nz = z + dz;
             if (!Passes(x, z, nx, nz, deep)) continue;
-            int nd = field!.Dist[nz * SizeX + nx];
+            int nd = field![nz * SizeX + nx];
             if (nd < 0 || nd >= bestD) continue;
             best = k;
             bestD = nd;
@@ -419,7 +414,7 @@ public sealed partial class BoatSystem
 
     // --- Ways over water -------------------------------------------------------------------------------
 
-    private Field? SailField(int x, int z, bool deep = false)
+    private Ways? SailField(int x, int z, bool deep = false)
     {
         if (!Navigable(x, z)) return null;
         long key = DeepKey(deep) | ((long)z * SizeX + x);
@@ -451,7 +446,7 @@ public sealed partial class BoatSystem
     }
 
     // The water within r columns of (x, z), as the sources of a way over the water.
-    private Field? ReachField(int x, int z, int r, bool deep)
+    private Ways? ReachField(int x, int z, int r, bool deep)
     {
         long key = DeepKey(deep) | (2L << 40) | ((long)r << 32) | ((long)z * SizeX + x);
         if (_fields.TryGetValue(key, out var f) && Fresh(f)) { f.Used = _sim.Tick; return f; }
@@ -468,7 +463,7 @@ public sealed partial class BoatSystem
             if (dx * dx + dz * dz <= r * r && Navigable(x + dx, z + dz)) _sources.Add((z + dz) * SizeX + x + dx);
     }
 
-    private Field? LandField(int x, int z, bool deep)
+    private Ways? LandField(int x, int z, bool deep)
     {
         long key = DeepKey(deep) | (1L << 40) | ((long)z * SizeX + x);
         if (_fields.TryGetValue(key, out var f) && Fresh(f)) { f.Used = _sim.Tick; return f; }
@@ -505,54 +500,33 @@ public sealed partial class BoatSystem
         }
     }
 
-    private bool Fresh(Field f) => f.Version == _version || _sim.Tick - f.Built < FieldRefresh;
+    private bool Fresh(Ways f) => f.Version == _version || _sim.Tick - f.Built < FieldRefresh;
 
-    private Field Get(long key, bool deep, Action sources)
+    private Ways Get(long key, bool deep, Action sources)
     {
         if (_fields.TryGetValue(key, out var f) && Fresh(f))
         {
             f.Used = _sim.Tick;
             return f;
         }
-        f ??= new Field();
+        f ??= new Ways();
         sources();
         Build(f, deep);
         _fields[key] = f;
         return f;
     }
 
-    // Shortest ways by water to the sources: 10 a straight step, 14 a diagonal one.
-    private void Build(Field f, bool deep)
+    // Shortest ways by water to the sources: 10 a straight step, 14 a diagonal one, worked out as they are read (see Ways).
+    private void Build(Ways f, bool deep)
     {
         var w = _sim.World;
-        int n = w.SizeX * w.SizeZ;
-        if (f.Dist.Length != n) f.Dist = new int[n];
-        Array.Fill(f.Dist, -1);
-        _queue.Clear();
-        foreach (int s in _sources)
-        {
-            if (f.Dist[s] == 0) continue;
-            f.Dist[s] = 0;
-            _queue.Enqueue(s, 0);
-        }
-        while (_queue.TryDequeue(out int c, out int d))
-        {
-            if (d != f.Dist[c]) continue;
-            int x = c % w.SizeX, z = c / w.SizeX;
-            for (int k = 0; k < WalkGraph.Dirs.Length; k++)
-            {
-                var (dx, dz) = WalkGraph.Dirs[k];
-                int nx = x + dx, nz = z + dz;
-                if (!Passes(x, z, nx, nz, deep)) continue;
-                int nc = nz * w.SizeX + nx, nd = d + WalkGraph.DirCost[k];
-                if (f.Dist[nc] >= 0 && f.Dist[nc] <= nd) continue;
-                f.Dist[nc] = nd;
-                _queue.Enqueue(nc, nd);
-            }
-        }
+        f.Begin(this, Levels(deep), _sources, w.SizeX, w.SizeZ);
         f.Version = _version;
         f.Built = f.Used = _sim.Tick;
     }
+
+    // Which columns are river (the map's: it never changes), for deep-draft ships.
+    private bool[] _river = Array.Empty<bool>();
 
     // Drops the ways nobody has used for a while (which are dropped does not change any result).
     private void Forget()

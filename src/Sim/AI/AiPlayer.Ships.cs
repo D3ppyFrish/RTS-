@@ -32,8 +32,11 @@ public sealed partial class AiPlayer
 {
     /// <summary>Workers it has before it lays out a dock.</summary>
     public const int DockWorkers = 14;
-    /// <summary>How far (columns) from its town hall it looks for the shore to put a dock on.</summary>
-    public const int DockRadius = 48;
+    /// <summary>
+    /// How far (columns) from its town hall it looks for the shore to put a dock on. The generated map puts every start
+    /// about 50 columns from its coast (more on the large map), so this reaches the sea there.
+    /// </summary>
+    public const int DockRadius = 80;
     /// <summary>Columns of water a ship from a dock must be able to sail for the dock to be worth it.</summary>
     public const int OpenWater = 300;
     /// <summary>Ticks between its looks at the sea: room for a dock, and whether it needs ships.</summary>
@@ -59,6 +62,10 @@ public sealed partial class AiPlayer
     public const int ShipHurtPercent = 35;
 
     private long _seaLook, _dockLook;
+    // Where it means to put its dock (see DockSpot), looked for afresh every SeaLookTicks.
+    private (int X, int Z)? _dockSpot;
+    // Its boats (ids, sorted) at its last look at its docks.
+    private List<int> _boats = new();
     private bool _seaWanted, _shoreTargets;
     /// <summary>A crossing by sea under way: where its soldiers board, where they are put ashore, its ships, and who has been aboard.</summary>
     private sealed class Crossing
@@ -110,7 +117,8 @@ public sealed partial class AiPlayer
         return true;
     }
 
-    private static bool Transport(UnitDef def) => def.Role == UnitRole.Boat && def.Seats > 0;
+    // A ship that carries soldiers and does not fight (a schooner is a warship: see AiPlayer.SeaWatch.cs).
+    private static bool Transport(UnitDef def) => def.Role == UnitRole.Boat && def.Seats > 0 && !def.CanAttack;
     private static bool Bombarder(UnitDef def) => def.Sails && def.CanAttack;
 
     private BuildingDef? DockDef(Simulation sim)
@@ -148,11 +156,47 @@ public sealed partial class AiPlayer
     /// </summary>
     private void Shipyard(Simulation sim, Building hall, int workers, Action<Command> issue)
     {
-        if (!Smart) return;
-        var dockDef = DockDef(sim);
-        if (dockDef == null) return;
+        if (!Smart || DockDef(sim) is not { } dockDef) return;
+        if (OwnDock(sim, out bool site, out bool sawmill, out bool barracks) is not { } dock)
+        {
+            // Hard lays out its dock early in its look (see PlanDock), before what it wants less spends the goods.
+            if (!Hard) PlanDock(sim, hall, workers, issue);
+            return;
+        }
+        if (sim.Tick >= _seaLook)
+        {
+            _seaLook = sim.Tick + SeaLookTicks;
+            LookAtSea(sim, hall, dock);
+        }
+        TrainShips(sim, issue);
+        WatchTheSea(sim, dock, issue);
+    }
+
+    /// <summary>
+    /// With no dock: once it has a finished barracks and <see cref="DockWorkers"/> workers, every
+    /// <see cref="SeaLookTicks"/>, a dock on the shore near its town hall (its sawmill first). Hard calls this early in its
+    /// look, before its research, farms and wall, so the planks and the dock are not put off for good by what comes first.
+    /// </summary>
+    private void PlanDock(Simulation sim, Building hall, int workers, Action<Command> issue)
+    {
+        if (!Smart || DockDef(sim) is not { } dockDef) return;
+        if (OwnDock(sim, out bool site, out bool sawmill, out bool barracks) != null) return;
+        if (site || !barracks || workers < DockWorkers) return;
+        if (sim.Tick >= _dockLook)
+        {
+            _dockLook = sim.Tick + SeaLookTicks;
+            long clock = Clock();
+            _dockSpot = DockSpot(sim, hall, dockDef);
+            Lap("economy: dock", ref clock); // within "economy" (AiPlayer.Timings.cs)
+        }
+        if (_dockSpot is var (x, z)) LayOutDock(sim, hall, dockDef, x, z, sawmill, issue);
+    }
+
+    /// <summary>Its first finished dock, or null; and whether it has a dock site, a sawmill and a finished barracks.</summary>
+    private Building? OwnDock(Simulation sim, out bool site, out bool sawmill, out bool barracks)
+    {
         Building? dock = null;
-        bool site = false, sawmill = false, barracks = false;
+        site = sawmill = barracks = false;
         foreach (var b in sim.Buildings.All)
         {
             if (b.Owner != Player) continue;
@@ -164,48 +208,79 @@ public sealed partial class AiPlayer
             else if (b.Def.Kind == BuildingKind.Workshop && b.Def.Makes == Good.Planks) sawmill = true;
             else if (IsBarracks(sim, b.Def) && b.Active) barracks = true;
         }
-        if (dock == null)
-        {
-            if (site || !barracks || workers < DockWorkers || sim.Tick < _dockLook) return;
-            _dockLook = sim.Tick + SeaLookTicks;
-            LayOutDock(sim, hall, dockDef, sawmill, issue);
-            return;
-        }
-        if (sim.Tick >= _seaLook)
-        {
-            _seaLook = sim.Tick + SeaLookTicks;
-            LookAtSea(sim, hall, dock);
-        }
-        TrainShips(sim, issue);
+        return dock;
     }
 
-    /// <summary>A dock on the shore near the town hall, onto open water; with no sawmill, the sawmill first.</summary>
-    private void LayOutDock(Simulation sim, Building hall, BuildingDef dockDef, bool sawmill, Action<Command> issue)
+    /// <summary>
+    /// Room for a dock on the shore near the town hall, onto open water (not a pond), or null. Room it cannot pay for yet
+    /// counts: with no sawmill it has no planks for a dock until it lays out the sawmill (see <see cref="LayOutDock"/>).
+    /// </summary>
+    private (int X, int Z)? DockSpot(Simulation sim, Building hall, BuildingDef dockDef)
     {
         var at = Middle(hall);
-        if (!sim.Automation.FindRoom(Player, dockDef, at.X, at.Z, DockRadius, out int x, out int z, (bx, bz) => ShoreGround(sim, dockDef, bx, bz))) return;
-        // Water a ship can get out onto from there: not a pond.
+        if (!sim.Automation.FindRoom(Player, dockDef, at.X, at.Z, DockRadius, out int x, out int z,
+                (bx, bz) => WaterBy(sim.World, bx, bz, bx + dockDef.SizeX - 1, bz + dockDef.SizeZ - 1) && ShoreGround(sim, dockDef, bx, bz),
+                unpaid: true)) return null;
         Chart(sim);
-        if (!Launch(sim, x, z, x + dockDef.SizeX - 1, z + dockDef.SizeZ - 1, out int wx, out int wz) || SailFrom(sim, wx, wz) < OpenWater)
+        // Only whether the water opens onto OpenWater columns matters here, so the search stops there: on a big map
+        // the sea beyond a good dock is most of the map, and searching all of it was most of a big map's thinking.
+        if (!Launch(sim, x, z, x + dockDef.SizeX - 1, z + dockDef.SizeZ - 1, out int wx, out int wz) || SailFrom(sim, wx, wz, OpenWater) < OpenWater)
         {
             _dockLook = sim.Tick + 10 * SeaLookTicks;
-            return;
+            return null;
         }
+        return (x, z);
+    }
+
+    /// <summary>
+    /// The dock at (x, z); with no sawmill, the sawmill first. Hard saves up for whichever it cannot pay for yet, every look.
+    /// </summary>
+    private void LayOutDock(Simulation sim, Building hall, BuildingDef dockDef, int x, int z, bool sawmill, Action<Command> issue)
+    {
+        var at = Middle(hall);
         BuildingDef next = dockDef;
         if (!sawmill)
         {
             if (Making(sim, Good.Planks) is not { } mill) return;
             next = mill;
         }
-        if (!Affordable(sim, next.Cost)) return;
+        if (!Affordable(sim, next.Cost))
+        {
+            if (Hard) SaveUp(sim, next.Cost);
+            return;
+        }
         if (next == dockDef)
         {
+            if (sim.Economy.CanPlace(Player, dockDef, x, z, out _, checkPlayer: false) != PlaceResult.Ok) { _dockSpot = null; return; }
             issue(new BuildCommand(Player, Array.Empty<int>(), dockDef.Id, x, z));
+            _dockSpot = null;
             if (Hard) Spend(dockDef.Cost);
         }
-        else if (Hard) Want(sim, next, hall, HardTownRadius, false, issue);
+        else if (Hard)
+        {
+            if (!Room(sim, next, at, HardTownRadius, out int mx, out int mz)) return;
+            issue(new BuildCommand(Player, Array.Empty<int>(), next.Id, mx, mz));
+            Spend(next.Cost);
+        }
         else PlaceNear(sim, next, at, Automation.AutomationSystem.PlanRadius, issue);
         Note(sim, next == dockDef ? $"lays out a dock at {x},{z}" : "lays out a sawmill for the planks of a dock");
+    }
+
+    /// <summary>
+    /// False only where no water lies anywhere in the columns of chunks the ring round the footprint (x0..x1, z0..z1)
+    /// touches, so a dock there cannot be beside water (see <see cref="EconomySystem.BesideWater"/>): read from the
+    /// block counts by column of chunks, it passes over the dry land quickly. A town with no shore near it searched the
+    /// whole of <see cref="DockRadius"/> placing a dock every <see cref="SeaLookTicks"/>, the slowest of its thinking.
+    /// </summary>
+    private static bool WaterBy(VoxelWorld w, int x0, int z0, int x1, int z1)
+    {
+        int c = VoxelWorld.ChunkSize;
+        int cx0 = Math.Max(0, (x0 - 1) / c), cz0 = Math.Max(0, (z0 - 1) / c);
+        int cx1 = Math.Min(w.ChunksX - 1, (x1 + 1) / c), cz1 = Math.Min(w.ChunksZ - 1, (z1 + 1) / c);
+        for (int cz = cz0; cz <= cz1; cz++)
+        for (int cx = cx0; cx <= cx1; cx++)
+            if (w.CountInColumn(cx, cz, BlockType.Water) > 0) return true;
+        return false;
     }
 
     /// <summary>
@@ -225,6 +300,7 @@ public sealed partial class AiPlayer
             int g = sim.Walkable.NearestNode(sx, sz, hall.Y);
             _seaWanted = ByLandFar(sim, g, gx, gz) && Shore(sim, gx, gz, FerryLook, true, out _, out _);
         }
+        LookForSeaFoes(sim);
         _shoreTargets = false;
         var bombard = ShipDef(sim, dock.Def, Bombarder);
         if (bombard == null || !sim.Economy.Unlocked(Player, bombard)) return;
@@ -253,14 +329,21 @@ public sealed partial class AiPlayer
     {
         int transports = 0, bombards = 0, fishers = 0;
         var u = sim.Units;
+        var boats = new List<int>();
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Owner[i] != Player) continue;
             var d = sim.Content.Units[u.Def[i]];
+            if (d.IsBoat) boats.Add(u.Id[i]);
             if (Transport(d)) transports++;
             else if (Bombarder(d)) bombards++;
             else if (d.IsFisher) fishers++;
         }
+        // A boat of its own gone since the last look (sunk, or taken) means foes at sea (see LookForSeaFoes).
+        boats.Sort();
+        foreach (int id in _boats)
+            if (boats.BinarySearch(id) < 0) { _boatsLost++; _seaFoes = true; }
+        _boats = boats;
         foreach (var b in sim.Buildings.All)
         {
             if (b.Owner != Player || !Docks(sim, b.Def)) continue;
@@ -277,13 +360,21 @@ public sealed partial class AiPlayer
             UnitDef? next = null;
             if (_seaWanted && transports < ShipsWanted) next = ShipDef(sim, b.Def, Transport);
             if (next == null && _shoreTargets && bombards < BombardShipsWanted) next = ShipDef(sim, b.Def, Bombarder);
+            // Warships to guard the water, before fishing boats for it to be safe in.
+            if (next == null && WantsWarships && Count(sim, Cruiser) < WarshipsWanted) next = ShipDef(sim, b.Def, Cruiser);
             if (next == null && fishers < FishingBoatsWanted) next = ShipDef(sim, b.Def, d => d.IsFisher);
-            if (next == null || !sim.Economy.Unlocked(Player, next) || !Affordable(sim, next.Cost)) continue;
+            if (next == null || !sim.Economy.Unlocked(Player, next)) continue;
+            if (!Affordable(sim, next.Cost))
+            {
+                // Hard saves up for a warship it wants (it spends everything else first, and never had one otherwise).
+                if (Hard && Cruiser(next)) SaveUp(sim, next.Cost);
+                continue;
+            }
             issue(new TrainCommand(Player, b.Id, next.Id));
             if (Hard) Spend(next.Cost);
             if (Transport(next)) transports++;
             else if (next.IsFisher) fishers++;
-            else bombards++;
+            else if (Bombarder(next)) bombards++;
             Note(sim, $"has its dock build a {next.Name.ToLowerInvariant()}");
         }
     }
@@ -542,7 +633,7 @@ public sealed partial class AiPlayer
         {
             int i = u.IndexOf(id);
             if (u.Hp[i] * 100 >= sim.Content.Units[u.Def[i]].MaxHp * ShipHurtPercent) fit.Add(id);
-            else Home(sim, i, hx, hz, issue);
+            else if (sim.Boats.DutyOf(i) == SeaDuty.None) Home(sim, i, hx, hz, issue); // on watch, it pulls back to be mended by itself
         }
         int goal = _wave.Count > 0 && _waveLair == 0 && fit.Count > 0 ? FleetGoal(sim, fit[0]) : 0;
         if (goal != 0)
@@ -553,7 +644,8 @@ public sealed partial class AiPlayer
         }
         else
         {
-            foreach (int id in fit) Home(sim, u.IndexOf(id), hx, hz, issue);
+            foreach (int id in fit)
+                if (sim.Boats.DutyOf(u.IndexOf(id)) == SeaDuty.None) Home(sim, u.IndexOf(id), hx, hz, issue);
             if (_escort != 0)
             {
                 int e = u.IndexOf(_escort);
@@ -687,9 +779,24 @@ public sealed partial class AiPlayer
     private const short Unscanned = -2;
     private short[]? _top;
     private int[]? _sea;
-    private bool[]? _landSeen;
-    private readonly List<int> _landQueue = new();
-    private readonly PriorityQueue<int, int> _seaQueue = new();
+    private readonly StepMap _landMap = new();
+    // SailFrom's ring of buckets: longer than the dearest step (a diagonal, 14), a power of two.
+    private const int SeaRing = 16;
+    private readonly int[][] _seaBuckets = NewSeaBuckets();
+    private readonly int[] _seaCount = new int[SeaRing];
+
+    private static int[][] NewSeaBuckets()
+    {
+        var b = new int[SeaRing][];
+        for (int i = 0; i < b.Length; i++) b[i] = new int[64];
+        return b;
+    }
+
+    private void PushSea(int b, int c)
+    {
+        if (_seaCount[b] == _seaBuckets[b].Length) Array.Resize(ref _seaBuckets[b], _seaBuckets[b].Length * 2);
+        _seaBuckets[b][_seaCount[b]++] = c;
+    }
 
     /// <summary>Begins a look at the water: what it found out before may have changed.</summary>
     private void Chart(Simulation sim)
@@ -709,7 +816,7 @@ public sealed partial class AiPlayer
         short t = _top![c];
         if (t != Unscanned) return t;
         t = -1;
-        for (int y = w.SizeY - 1; y >= 0; y--)
+        for (int y = w.TopBound(x, z); y >= 0; y--)
         {
             var b = w.Get(x, y, z);
             if (b == BlockType.Air) continue;
@@ -722,9 +829,11 @@ public sealed partial class AiPlayer
 
     /// <summary>
     /// The ways by water from column (x, z) to every column, as a ship goes (see <see cref="BoatSystem"/>: water at
-    /// the same level, no corner cut past land), into <see cref="_sea"/>; how many columns can be reached.
+    /// the same level, no corner cut past land), into <see cref="_sea"/>; how many columns can be reached. With
+    /// <paramref name="enough"/>, the search stops once that many are reached (the count is then <paramref name="enough"/>
+    /// and <see cref="_sea"/> holds only part of the ways, so nothing should read it after).
     /// </summary>
-    private int SailFrom(Simulation sim, int x, int z)
+    private int SailFrom(Simulation sim, int x, int z, int enough = int.MaxValue)
     {
         var w = sim.World;
         int n = w.SizeX * w.SizeZ;
@@ -732,24 +841,35 @@ public sealed partial class AiPlayer
         Array.Fill(_sea, -1);
         if (WaterTop(sim, x, z) < 0) return 0;
         int count = 0;
-        _seaQueue.Clear();
+        // Columns are settled in order of distance from a ring of buckets, one per distance (a step costs less than
+        // the ring is long, so a bucket is empty again before it is reused), not from a priority queue: the
+        // distances, and how many columns are reached, are the same.
+        Array.Clear(_seaCount);
         _sea[z * w.SizeX + x] = 0;
-        _seaQueue.Enqueue(z * w.SizeX + x, 0);
-        while (_seaQueue.TryDequeue(out int c, out int d))
+        PushSea(0, z * w.SizeX + x);
+        int pending = 1;
+        for (int d = 0; pending > 0; d++)
         {
-            if (d != _sea[c]) continue;
-            count++;
-            int cx = c % w.SizeX, cz = c / w.SizeX, s = WaterTop(sim, cx, cz);
-            for (int k = 0; k < WalkGraph.Dirs.Length; k++)
+            int b = d & (SeaRing - 1);
+            while (_seaCount[b] > 0)
             {
-                var (dx, dz) = WalkGraph.Dirs[k];
-                int nx = cx + dx, nz = cz + dz;
-                if (WaterTop(sim, nx, nz) != s) continue;
-                if (dx != 0 && dz != 0 && (WaterTop(sim, nx, cz) != s || WaterTop(sim, cx, nz) != s)) continue;
-                int nc = nz * w.SizeX + nx, nd = d + WalkGraph.DirCost[k];
-                if (_sea[nc] >= 0 && _sea[nc] <= nd) continue;
-                _sea[nc] = nd;
-                _seaQueue.Enqueue(nc, nd);
+                int c = _seaBuckets[b][--_seaCount[b]];
+                pending--;
+                if (d != _sea[c]) continue;
+                if (++count >= enough) return count;
+                int cz = c / w.SizeX, cx = c - cz * w.SizeX, s = WaterTop(sim, cx, cz);
+                for (int k = 0; k < WalkGraph.Dirs.Length; k++)
+                {
+                    var (dx, dz) = WalkGraph.Dirs[k];
+                    int nx = cx + dx, nz = cz + dz;
+                    if (WaterTop(sim, nx, nz) != s) continue;
+                    if (dx != 0 && dz != 0 && (WaterTop(sim, nx, cz) != s || WaterTop(sim, cx, nz) != s)) continue;
+                    int nc = nz * w.SizeX + nx, nd = d + WalkGraph.DirCost[k];
+                    if (_sea[nc] >= 0 && _sea[nc] <= nd) continue;
+                    _sea[nc] = nd;
+                    PushSea(nd & (SeaRing - 1), nc);
+                    pending++;
+                }
             }
         }
         return count;
@@ -878,25 +998,56 @@ public sealed partial class AiPlayer
     {
         var g = sim.Walkable;
         if (node < 0) return -1;
-        if (_landSeen == null || _landSeen.Length != g.NodeCount) _landSeen = new bool[g.NodeCount];
-        else Array.Clear(_landSeen);
-        _landQueue.Clear();
-        _landQueue.Add(node);
-        _landSeen[node] = true;
-        int head = 0;
-        for (int steps = 0; steps <= limit && head < _landQueue.Count; steps++)
+        // The same count as a walk out from the node, step by step, until it reaches the square: found by an A* search
+        // toward the square instead (how far the square at least is never overstates the steps, and one step changes it
+        // by at most one), which leaves out every node that could only reach it in more than the limit.
+        var map = _landMap;
+        var steps = map.Steps;
+        if (steps.Length != g.NodeCount)
         {
-            int end = _landQueue.Count;
-            for (; head < end; head++)
+            map.Steps = steps = new int[g.NodeCount];
+            Array.Fill(steps, -1);
+        }
+        else foreach (int n in map.Done) steps[n] = -1;
+        map.Done.Clear();
+        int sizeX = g.SizeX;
+        static int Left(int x, int z, int gx, int gz) => Math.Max(0, Math.Max(Math.Abs(x - gx), Math.Abs(z - gz)) - 2);
+        int startColumn = node >> WalkGraph.LevelBits;
+        int f0 = Left(startColumn % sizeX, startColumn / sizeX, gx, gz);
+        if (f0 > limit) return -1;
+        var buckets = map.Buckets;
+        foreach (var list in buckets) list.Clear();
+        while (buckets.Count <= limit - f0) buckets.Add(new List<int>());
+        steps[node] = 0;
+        map.Done.Add(node);
+        buckets[0].Add(node);
+        Span<int> offsets = stackalloc int[8];
+        for (int d = 0; d < 8; d++) offsets[d] = g.StepOffset(d);
+        for (int b = 0; b <= limit - f0; b++)
+        {
+            var bucket = buckets[b];
+            while (bucket.Count > 0)
             {
-                int n = _landQueue[head];
-                if (Math.Abs(g.ColumnX(n) - gx) <= 2 && Math.Abs(g.ColumnZ(n) - gz) <= 2) return steps;
-                for (int d = 0; d < WalkGraph.Dirs.Length; d++)
+                int n = bucket[^1];
+                bucket.RemoveAt(bucket.Count - 1);
+                int at = steps[n];
+                int column = n >> WalkGraph.LevelBits, nz = column / sizeX, nx = column - nz * sizeX;
+                int left = Left(nx, nz, gx, gz);
+                if (at + left != b + f0) continue; // taken already by a shorter way
+                if (left == 0) return at;
+                uint edges = g.Edges(n);
+                int slot0 = n & ~(WalkGraph.MaxLevels - 1);
+                for (int d = 0; d < 8; d++, edges >>= 3)
                 {
-                    int m = g.Step(n, d);
-                    if (m < 0 || _landSeen[m]) continue;
-                    _landSeen[m] = true;
-                    _landQueue.Add(m);
+                    if ((edges & 4) == 0) continue;
+                    int m = slot0 + offsets[d] + (int)(edges & 3);
+                    if (steps[m] >= 0 && steps[m] <= at + 1) continue;
+                    var (sdx, sdz) = WalkGraph.Dirs[d];
+                    int f = at + 1 + Left(nx + sdx, nz + sdz, gx, gz);
+                    if (f > limit) continue;
+                    if (steps[m] < 0) map.Done.Add(m);
+                    steps[m] = at + 1;
+                    buckets[f - f0].Add(m);
                 }
             }
         }

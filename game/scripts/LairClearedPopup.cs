@@ -119,6 +119,8 @@ public partial class LairClearedPopup : PanelContainer
     {
         if (lair.Monster.Lair!.DuskTree) return "";
         string den = $"the {Lower(lair.Monster.Name)} den";
+        if (lair.Used && lair.UsedBy == Simulation.WildPlayer && _sim.Monsters.Tenant(lair) is { } tenant)
+            return $"A pack of {Hud.Plural(Lower(tenant.Monster.Name))} has moved into {den}: it is theirs now.";
         if (lair.Used) return lair.UsedBy == player ? $"You have used {den}." : $"Someone else has used {den}: it is gone.";
         var use = _sim.Monsters.DenUse(player, lair);
         if (use?.Building is { } b)

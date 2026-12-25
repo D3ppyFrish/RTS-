@@ -54,7 +54,10 @@ public sealed partial class AiPlayer
                 EndDen(sim, shun: false);
                 return;
             }
-            if (i < 0 || lair == null || monsters.DenUse(Player, lair) is not { } use || !DenAffordable(sim, use))
+            // A building it cannot pay for just now does not call its worker back: the town's spending comes and goes, and
+            // turning back each time sent a worker out and home again over and over. It waits at the den for the goods
+            // (up to DenGiveUpTicks in all).
+            if (i < 0 || lair == null || monsters.DenUse(Player, lair) is not { } use || use.Building == null && !DenAffordable(sim, use))
             {
                 Note(sim, "its unit on a den stops short");
                 EndDen(sim, shun: i < 0 && lair != null); // killed on the way: leave that den alone a while
@@ -160,7 +163,7 @@ public sealed partial class AiPlayer
             if (i < 0 || u.Aboard[i] != 0 || u.Subdued[i] || u.Rout[i] > 0 || u.Town[i] != 0 || _mending.Contains(id)) continue;
             var def = sim.Content.Units[u.Def[i]];
             if (use.Form is { } form && form.EvolvesFrom != def) continue;
-            if (use.Relic != null && (u.Relic[i] != 0 || def.Damage <= 0 || def.Role == UnitRole.Worker || Hurt(sim, i, HealedPercent))) continue;
+            if (use.Relic != null && (!sim.CanBear(i, use.Relic) || Hurt(sim, i, HealedPercent))) continue;
             Weigh(i);
         }
         return best;

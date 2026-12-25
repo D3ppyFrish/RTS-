@@ -23,6 +23,11 @@ public sealed class FactionDef
     /// for clearing it.
     /// </summary>
     public bool TamesMonsters { get; init; }
+    /// <summary>
+    /// With <see cref="TamesMonsters"/>: the most tamed beasts (recruited or beaten, see <see cref="Units.MonsterSystem.Tamed"/>)
+    /// a player of the faction keeps at once; a monster beaten while it has that many is killed instead. 0: no limit.
+    /// </summary>
+    public int TameMost { get; init; }
     /// <summary>What its players can do to the dusk tree once its warden is gone (see <see cref="Units.DuskTreeSystem"/>).</summary>
     public DuskTreeUse DuskTree { get; init; }
     /// <summary>How a computer player plays it (see <see cref="AI.AiPlayer"/>).</summary>
@@ -49,6 +54,21 @@ public sealed class FactionDef
     /// <see cref="Economy.EconomySystem.Honour"/>).
     /// </summary>
     public HonourRules? Honour { get; init; }
+    /// <summary>
+    /// The Gravebound's harvest of souls (<c>"souls"</c> in the data; null for none): every death near its players' units
+    /// and buildings gives them mana, their souls (see <see cref="Economy.EconomySystem.HarvestSouls"/>).
+    /// </summary>
+    public SoulRules? Souls { get; init; }
+    /// <summary>
+    /// Still being made (<c>"preview": true</c> in the data): the start screen, the conquest and the campaign do not offer
+    /// it, but a match set up with it (the match runner's --factions, test mode, a saved match) plays it as any other.
+    /// </summary>
+    public bool Preview { get; init; }
+    /// <summary>
+    /// The faction's power (<c>"power"</c> in the data; null for none): one spectacular move charged by playing the faction its
+    /// own way (see <see cref="Units.PowerSystem"/>).
+    /// </summary>
+    public PowerDef? Power { get; init; }
     /// <summary>
     /// The units it has its own in place of (<c>"replaces"</c> in the data), from the replaced one to its own, in data
     /// order: its players cannot train the replaced one, and its matches start with its own instead (see
@@ -164,6 +184,24 @@ public sealed class HonourRules
     public int HallLost { get; init; } = 20;
     /// <summary>Lost when a hero of the player's is killed.</summary>
     public int HeroLost { get; init; } = 20;
+}
+
+/// <summary>
+/// The Gravebound's harvest of souls (see "The Gravebound" in docs/rules.md and <c>Economy/EconomySystem.Souls.cs</c>):
+/// the souls (mana) each death near them gives, and the trickle from their town halls.
+/// </summary>
+public sealed class SoulRules
+{
+    /// <summary>Columns from one of the player's units or finished buildings within which a death gives souls.</summary>
+    public int Reach { get; init; } = 10;
+    /// <summary>Souls for each death of a unit that bleeds (not one of the dead, a machine, a ship or an illusion).</summary>
+    public int PerDeath { get; init; } = 3;
+    /// <summary>Souls for the death of a hero, instead of <see cref="PerDeath"/>.</summary>
+    public int Hero { get; init; } = 15;
+    /// <summary>Souls each finished town hall of the player's gives every <see cref="HallTicks"/>.</summary>
+    public int Hall { get; init; } = 1;
+    /// <summary>Ticks between a town hall's souls.</summary>
+    public int HallTicks { get; init; } = 5 * Simulation.TicksPerSecond;
 }
 
 /// <summary>
@@ -726,6 +764,24 @@ public enum TechEffectType : byte
     /// blast) lands <see cref="TechEffect.Percent"/> harder (see <c>Units/CombatSystem.Gnaw.cs</c>).
     /// </summary>
     Gnaw,
+    /// <summary>
+    /// The Gravebound's The reaping: their harvest of souls (<see cref="FactionDef.Souls"/>) reaches
+    /// <see cref="TechEffect.Percent"/> further (see <c>Economy/EconomySystem.Souls.cs</c>).
+    /// </summary>
+    Reaping,
+    /// <summary>
+    /// The Gravebound's Soul-mending: each <see cref="TechEffect.Unit"/> of the player's, every <see cref="TechEffect.Ticks"/>,
+    /// gives <see cref="TechEffect.Amount"/> hit points back to the most hurt of the player's dead within
+    /// <see cref="TechEffect.Radius"/> blocks, for <see cref="TechEffect.Most"/> souls (mana) a mending (see
+    /// <c>Units/CombatSystem.SoulMending.cs</c>).
+    /// </summary>
+    SoulMending,
+    /// <summary>
+    /// The Gravebound's Rise again: an enemy soldier with life in it killed by a unit of the player's within
+    /// <see cref="TechEffect.Radius"/> columns of one of the player's casters that is one of the dead rises where it fell as a
+    /// <see cref="TechEffect.Unit"/> of the player's, while they have the housing (see <c>Units/CombatSystem.SoulMending.cs</c>).
+    /// </summary>
+    RiseAgain,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

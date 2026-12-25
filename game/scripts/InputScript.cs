@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Godot;
 using Rts.Sim;
 
@@ -12,6 +13,11 @@ namespace Rts.Game;
 ///   wait N               let N frames pass
 ///   ticks N              let the simulation run N ticks, or until the match is over for you or a replay ends (gives up
 ///                        after a few seconds if paused)
+///   untilmission WHAT [N] a story mission: until stage N starts (stage N), a force of the current stage is out (force),
+///                        it is won (won) or over (over)
+///   lookmission [YAW PITCH DISTANCE]   the camera where the mission panel's Look button takes it
+///   lookconquest [YAW PITCH DISTANCE]  the camera on the honour guard a conquest battle started with
+///   missionmarch         every soldier of yours on an attack-move to the mission's objective
 ///   waitmatch            wait until a match is running (after Start match on the start screen; gives up
 ///                        after a minute)
 ///   key SPEC[*N]         press and release a key N times: space, pagedown, t, 1, ctrl+1, minus, ...
@@ -38,7 +44,9 @@ namespace Rts.Game;
 ///   blocks X1,Y1,Z1 X2,Y2,Z2 BLOCK   test mode: set every block of the box to BLOCK (Air, Water, Stone, ...),
 ///                        as the test panel's blocks do (a Y of g+N counts from the highest solid block at X1, Z1)
 ///   spawn UNIT X,Z [N] [OWNER]   test mode: put down N (1) units of that kind for OWNER (you) at column (X, Z)
+///                        ("event" for X,Z: by the world event coming or on)
 ///   valor A,B,C                  your newest soldiers earn A, B, C valour (newest first) toward their veteran ranks
+///   surrender [rivals]           you give up the match, or with "rivals" every other player in it does
 ///   tree X,Z [KIND]   test mode: grow a tree (broadleaf, or that kind) on column (X, Z)
 ///   building ID X,Z [OWNER]   test mode: put down that building, finished, for OWNER (you), its corner at column (X, Z)
 ///   site ID X,Z          all your workers start building that building, its corner at column (X, Z)
@@ -47,6 +55,12 @@ namespace Rts.Game;
 ///   lab YAW PITCH DISTANCE [SLOT [HEIGHT]]   look at the lab's row (--lab) from DISTANCE metres: at the model SLOT places
 ///                                     along it (0 the first; the row's middle without), HEIGHT metres up it (0.5)
 ///   lookomen [YAW PITCH DISTANCE]   move the camera focus to where the latest omen of the waking is
+///   lookevent [YAW PITCH DISTANCE]  move the camera focus to where the world event coming or on is (its star's
+///                        crater, the fair, the herd's first elk)
+///   lookwave [YAW PITCH DISTANCE]   move the camera focus to where Survival's next wave comes from, once told of it
+///                        (else to the first monster of the last wave out)
+///   hintsseen ID,ID      count those first-time hints seen already, so they never show
+///   hint ID              show that first-time hint now (see HintPopup; ids in Rts.Sim.Tutorial.Hints)
 ///   lighting LEVEL       the Options panel's Lighting choice for this run: low, medium, high or ultra
 ///   hour H|off           light the world as at hour H (0 to 24) whatever the match's clock says (the look only)
 ///   sky WEATHER|off      show that weather's sky and light (clear, cloudy, rain, storm, fog), the look only
@@ -56,7 +70,10 @@ namespace Rts.Game;
 ///   shot PATH            save a screenshot (after the frame has been drawn; a scripted run draws only these
 ///                        frames, the land's meshes finished first, unless started with --draw=all)
 ///   print                print a "UI ..." line describing the selection, clock and slice
+///   untiloil N           wait (up to 3600 frames) until N pools of boiling oil lie at the foot of the walls at once
 ///   untilstones N        wait (up to 3600 frames) until N stones in all have dropped through gates' murder holes
+///   untilwave [warned|out|beaten N]  wait (up to 20000 frames) until Survival's next wave is told of, a wave is out, or
+///                        N waves are beaten
 ///   untilbuilt           wait (up to 3600 frames) until none of your buildings is a site still being built (plans
 ///                        not yet started do not count)
 ///   waitnet paused|running   in a networked match, wait (up to 3600 frames) until a pause holds it, or until none does
@@ -69,6 +86,9 @@ namespace Rts.Game;
 public sealed class InputScript
 {
     private readonly Queue<string> _steps = new();
+    // A clickui step whose control was scrolled out of view: it is scrolled into view and the step runs again next frame.
+    private string? _again;
+    private int _scrolledFor;
     private int _waitFrames;
     private long _waitUntilTick = -1;
     private int _tickTimeout;
@@ -142,12 +162,22 @@ public sealed class InputScript
             if (main.Sim == null) GD.PrintErr("Input script: no match started");
             _waitForMatch = 0;
         }
-        while (_steps.Count > 0)
+        while (_again != null || _steps.Count > 0)
         {
-            var step = _steps.Dequeue();
+            var step = _again ?? _steps.Dequeue();
+            _again = null;
             if (!Run(step, main)) return; // the step waits for later frames
         }
         Finished = true;
+    }
+
+    /// <summary>True if unit <paramref name="id"/> is out on a lair's raid.</summary>
+    private static bool Raiding(Simulation sim, int id)
+    {
+        foreach (var l in sim.Monsters.Lairs)
+            foreach (int r in l.Raiders)
+                if (r == id) return true;
+        return false;
     }
 
     /// <summary>Runs one step; false if the script should continue on a later frame.</summary>
@@ -168,6 +198,96 @@ public sealed class InputScript
                 _untilStones = Int(parts, 1, 1);
                 _untilFrames = 3600;
                 return false;
+            case "untilwave":
+            {
+                // Survival: wait until the next wave is told of (warned), a wave is out (out), or N waves are beaten (beaten N).
+                string what = parts.Length > 1 ? parts[1] : "out";
+                int beaten = parts.Length > 2 ? Int(parts, 2, 1) : 1;
+                _until = () => main.Sim is { } sim && what switch
+                {
+                    "warned" => sim.Waves.Warned,
+                    "beaten" => sim.Waves.Beaten >= beaten,
+                    _ => sim.Waves.Out.Count > 0,
+                };
+                _untilWhat = $"Survival's waves: {what}";
+                _untilLeft = 20000;
+                return false;
+            }
+            case "untiloil":
+            {
+                // untiloil N: wait until N pools of boiling oil lie at the foot of the walls at once (see CombatSystem.OilPools).
+                int pools = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Combat.OilPools.Count >= pools;
+                _untilWhat = $"{pools} pools of boiling oil";
+                _untilLeft = 3600;
+                return false;
+            }
+            case "untilmission" when parts.Length > 1:
+            {
+                // untilmission stage N | force | won | over: a story mission's stage N started, one of the current stage's
+                // forces out, the mission won, or over either way (see Rts.Sim.World.CampaignSystem).
+                string what = parts[1].ToLowerInvariant();
+                int stage = parts.Length > 2 ? Int(parts, 2, 1) : 1;
+                _until = () => main.Sim is { } sim && sim.Mission != null && what switch
+                {
+                    "stage" => sim.Campaign.Stage >= stage,
+                    "force" => sim.Campaign.Forces.Any(f => f.Came && f.Stage == sim.Campaign.Stage),
+                    "won" => sim.Campaign.Won,
+                    _ => sim.Campaign.Over,
+                };
+                _untilWhat = $"the story mission: {what}";
+                _untilLeft = 20000;
+                return false;
+            }
+            case "lookmission":
+            {
+                // lookmission [YAW PITCH DISTANCE]: the camera where the mission's Look button takes it.
+                if (main.Sim is not { Campaign: var c }) return true;
+                var m = c.Mark() ?? (c.StartX, c.StartZ);
+                main.FocusCamera(m.X, m.Z, parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookconquest":
+            {
+                // lookconquest [YAW PITCH DISTANCE]: the camera on the honour guard a conquest battle started with.
+                if (main.Sim is not { } sim || sim.Conquest.GuardIds.Count == 0) return true;
+                int i = sim.Units.IndexOf(sim.Conquest.GuardIds[0]);
+                if (i < 0) return true;
+                main.FocusCamera(sim.Units.X[i].FloorToInt(), sim.Units.Z[i].FloorToInt(), parts.Length > 3 ? (float?)Float(parts[1]) : 30f,
+                    parts.Length > 3 ? Float(parts[2]) : 45f, parts.Length > 3 ? Float(parts[3]) : 34f);
+                _waitFrames = 2;
+                return false;
+            }
+            case "missionmarch":
+            {
+                // missionmarch: every soldier of yours on an attack-move to where the mission's objective is (as a player would).
+                if (main.Sim is not { } sim || sim.Campaign.Mark() is not { } m) return true;
+                var u = sim.Units;
+                var ids = new List<int>();
+                for (int i = 0; i < u.Count; i++)
+                    if (u.Owner[i] == PlayerControl.LocalPlayer && sim.Content.Units[u.Def[i]].Role is not (Rts.Sim.Units.UnitRole.Worker
+                        or Rts.Sim.Units.UnitRole.Trader or Rts.Sim.Units.UnitRole.Hauler or Rts.Sim.Units.UnitRole.Boat)) ids.Add(u.Id[i]);
+                if (ids.Count > 0) sim.Schedule(sim.Tick, new AttackMoveCommand(PlayerControl.LocalPlayer, ids.ToArray(), m.X, m.Z));
+                return true;
+            }
+            case "untilcombo":
+            {
+                // untilcombo KIND [N]: until N (1) elemental combos of that kind (conduct, freeze, shatter, melt) have gone off (CombatSystem.Elements.cs).
+                string kind = parts.Length > 1 ? parts[1].ToLowerInvariant() : "conduct";
+                int most = parts.Length > 2 ? Int(parts, 2, 1) : 1;
+                _until = () => main.Sim is { } sim && kind switch
+                {
+                    "freeze" => sim.Combat.FrozenFast,
+                    "shatter" => sim.Combat.Shattered,
+                    "melt" => sim.Combat.Melted,
+                    _ => sim.Combat.Conducted,
+                } >= most;
+                _untilWhat = $"{most} elemental combo(s): {kind}";
+                _untilLeft = 3600;
+                return false;
+            }
             case "untilbuilt":
                 // How long a site takes goes by when its builders set out, which a script cannot time to the tick.
                 _until = () =>
@@ -180,6 +300,187 @@ public sealed class InputScript
                 _untilWhat = "your building sites to be finished";
                 _untilLeft = 3600;
                 return false;
+            case "untilwarlord" when parts.Length > 1:
+            {
+                // untilwarlord STATE [TICKS]: until a warlord is doing that (mustering, hunting, fleeing, returning; MonsterSystem.Warlord.cs).
+                string state = parts[1].ToLowerInvariant();
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var l in sim.Monsters.Warlords)
+                        if (!l.Cleared && l.Warlord.ToString().ToLowerInvariant() == state) return true;
+                    return false;
+                };
+                _untilWhat = $"a warlord to be '{state}'";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "hurtwarlord":
+            {
+                // hurtwarlord: the newest warlord down to a fifth of his hit points, so he runs (test mode scripts only).
+                if (main.Sim is not { } sim) return true;
+                Rts.Sim.Units.Lair? last = null;
+                foreach (var l in sim.Monsters.Warlords)
+                    if (!l.Cleared && l.Pack.Count > 0) last = l;
+                if (last == null) return true;
+                sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, new[] { last.Pack[0] }, SandboxAction.Wound));
+                return true;
+            }
+            case "lookwarlord":
+            {
+                // lookwarlord [YAW PITCH DISTANCE]: the camera on the newest warlord and his warband (their middle).
+                if (main.Sim is not { } sim) return true;
+                Rts.Sim.Units.Lair? last = null;
+                foreach (var l in sim.Monsters.Warlords)
+                    if (!l.Cleared && l.Pack.Count > 0) last = l;
+                if (last == null) return true;
+                long sx = 0, sz = 0;
+                int n = 0;
+                foreach (int id in last.Pack.Concat(last.Band))
+                {
+                    int i = sim.Units.IndexOf(id);
+                    if (i < 0) continue;
+                    sx += sim.Units.X[i].FloorToInt();
+                    sz += sim.Units.Z[i].FloorToInt();
+                    n++;
+                }
+                if (n == 0) return true;
+                main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "untilboss" when parts.Length > 1:
+            {
+                // untilboss STATE [TICKS]: until a boss winds up a move (windup), a move has just landed (landed), a boss stands
+                // cracked open (open) or is wounded (wounded) (CombatSystem.Bosses.cs).
+                string state = parts[1].ToLowerInvariant();
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    var c = sim.Combat;
+                    return state switch
+                    {
+                        "windup" => c.Windups.Count > 0,
+                        "landed" => c.Landings.Count > 0,
+                        "open" => Enumerable.Range(0, sim.Units.Count).Any(c.IsOpen),
+                        "wounded" => Enumerable.Range(0, sim.Units.Count).Any(i => c.IsBoss(i) && c.IsWounded(i)),
+                        _ => true,
+                    };
+                };
+                _untilWhat = $"a boss to be '{state}'";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilnecro" when parts.Length > 1:
+            {
+                // untilnecro STATE: until a necromancer is doing that (home, going, raising, returning; MonsterSystem.Necromancers.cs).
+                string state = parts[1].ToLowerInvariant();
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var l in sim.Monsters.Lairs)
+                        if (l.Monster.Lair!.Necro != null && !l.Cleared && l.Necro.ToString().ToLowerInvariant() == state) return true;
+                    return false;
+                };
+                _untilWhat = $"a necromancer to be '{state}'";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilloot":
+            {
+                // untilloot [N [FRAMES]]: until flyers (harpies) carry N loads of goods they stole or snatched
+                // (MonsterSystem.Raids.cs, MonsterSystem.Flyers.cs), giving up after FRAMES frames.
+                int want = Int(parts, 1, 1);
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    int got = 0;
+                    foreach (var l in sim.Monsters.Lairs)
+                        if (l.Monster.Flies) got += l.Loads.Count;
+                    return got >= want;
+                };
+                _untilWhat = $"flyers to carry {want} loads";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilaloft":
+            {
+                // untilaloft [N [FRAMES]]: until N of the players' flyers are up in the air (UnitMovement.Flight.cs).
+                int want = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && Enumerable.Range(0, sim.Units.Count).Count(i =>
+                    sim.Units.Owner[i] < Rts.Sim.Simulation.WildPlayer && sim.Combat.Aloft(i)) >= want;
+                _untilWhat = $"{want} of the players' flyers aloft";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilmischief":
+            {
+                // untilmischief [N [FRAMES]]: until skinchangers have done N acts of mischief (MonsterSystem.Skinchangers.cs).
+                int want = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Monsters.Mischiefs >= want;
+                _untilWhat = $"skinchangers to do mischief {want} times";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilunmasked":
+            {
+                // untilunmasked [N [FRAMES]]: until N skinchangers have been unmasked.
+                int want = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Monsters.Unmaskings >= want;
+                _untilWhat = $"{want} skinchangers unmasked";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilsearched":
+            {
+                // untilsearched [FRAMES]: until the local player has searched a sealed vault (RuinSystem.Vaults),
+                // giving up after FRAMES frames.
+                _until = () => main.Sim is { } sim && sim.Ruins.Vaults.Any(v => v.SearchedBy == PlayerControl.LocalPlayer);
+                _untilWhat = "a sealed vault to be searched";
+                _untilLeft = Int(parts, 1, 1800);
+                return false;
+            }
+            case "untilburst":
+            {
+                // untilburst [N [FRAMES]]: until burrowers (rockmaws) have burst up out of the ground N times
+                // (MonsterSystem.Burrows.cs), giving up after FRAMES frames.
+                int want = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Monsters.Bursts >= want;
+                _untilWhat = $"burrowers to burst up {want} times";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilambush" when parts.Length > 1:
+            {
+                // untilambush STEP [FRAMES]: until an army of yours setting an ambush is at that step (hiding, waiting,
+                // sprung, slipping; ArmySystem.Ambush.cs).
+                var wanted = parts[1];
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var a in sim.Armies.All)
+                        if (a.Owner == PlayerControl.LocalPlayer && a.Ambush.ToString().Equals(wanted, StringComparison.OrdinalIgnoreCase)) return true;
+                    return false;
+                };
+                _untilWhat = $"an army of yours to be {wanted} in its ambush";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilacting":
+            {
+                // untilacting [FRAMES]: until an army of yours acts on a rule of its battle plan (ArmySystem.Plans.cs).
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var a in sim.Armies.All)
+                        if (a.Owner == PlayerControl.LocalPlayer && Rts.Sim.Units.ArmySystem.ActingRule(a) != null) return true;
+                    return false;
+                };
+                _untilWhat = "an army of yours to act on a rule of its plan";
+                _untilLeft = Int(parts, 1, 1800);
+                return false;
+            }
             case "waitmatch":
                 _waitForMatch = 3600;
                 return false;
@@ -252,6 +553,19 @@ public sealed class InputScript
                 Button(at, ButtonOf(parts), false, parts);
                 return false;
             }
+            case "clickvault":
+            {
+                // clickvault N [right]: a click on the middle of vault N's floor (the sealed vaults in the deep caves).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                int n = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                if (n < 0 || n >= sim.Ruins.Vaults.Count) return true;
+                var v = sim.Ruins.Vaults[n];
+                var at = main.BlockOnScreen(v.X, v.Y, v.Z);
+                Button(at, ButtonOf(parts), true, parts);
+                Button(at, ButtonOf(parts), false, parts);
+                return false;
+            }
             case "clickunit":
             {
                 // clickunit [N]: a left click where your Nth newest unit (1 the newest) is drawn, as on its middle.
@@ -293,10 +607,41 @@ public sealed class InputScript
                     GD.PrintErr($"Input script: no visible control named '{parts[1]}'");
                     return true;
                 }
+                // In a scrolled panel (the selection panel, when it holds more than the window has room for), a control
+                // out of view is scrolled into it first, and clicked on the next frame once it has moved.
+                for (Node? up = control.GetParent(); up != null; up = up.GetParent())
+                    if (up is ScrollContainer scroll)
+                    {
+                        if (!scroll.GetGlobalRect().Encloses(control.GetGlobalRect()) && _scrolledFor++ < 3)
+                        {
+                            scroll.EnsureControlVisible(control);
+                            _again = step;
+                            return false;
+                        }
+                        break;
+                    }
+                _scrolledFor = 0;
                 var at = control.GetGlobalRect().GetCenter();
                 Button(at, ButtonOf(parts), true);
                 Button(at, ButtonOf(parts), false);
                 return false;
+            }
+            case "clickalert":
+            {
+                // clickalert WORDS: a left click on the first alert shown whose text holds WORDS (say "sealed vault"), so
+                // a script can look at one alert however many others came in beside it.
+                string words = step.TrimStart()["clickalert".Length..].Trim();
+                for (int k = 0; k < 16; k++)
+                    if (main.FindChild($"alert_{k}", recursive: true, owned: false) is Button { } b && b.IsVisibleInTree()
+                        && b.Text.Contains(words, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var at = b.GetGlobalRect().GetCenter();
+                        Button(at, MouseButton.Left, true);
+                        Button(at, MouseButton.Left, false);
+                        return false;
+                    }
+                GD.PrintErr($"Input script: no alert saying '{words}'");
+                return true;
             }
             case "showui":
             {
@@ -389,6 +734,25 @@ public sealed class InputScript
                     int.Parse(xz[1], CultureInfo.InvariantCulture)));
                 return true;
             }
+            case "relic":
+            {
+                // relic ID: your first hero with room for it takes up the relic (scripted runs only; see "Hero relics").
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2 || !sim.Content.TryGetRelic(parts[1], out var relic)) return true;
+                for (int i = 0; i < sim.Units.Count; i++)
+                    if (sim.Units.Owner[i] == PlayerControl.LocalPlayer && sim.Heroes.IsHero(i) && sim.GiveRelic(i, relic)) break;
+                return true;
+            }
+            case "renown":
+            {
+                // renown N: your heroes earn N renown toward their hero levels (scripted runs only).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                int amount = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                for (int i = 0; i < sim.Units.Count; i++)
+                    if (sim.Units.Owner[i] == PlayerControl.LocalPlayer) sim.Heroes.Earn(i, amount);
+                return true;
+            }
             case "valor":
             {
                 // valor A,B,C: your newest soldiers earn A, B, C valour, newest first (veteran ranks; scripted runs only).
@@ -400,6 +764,24 @@ public sealed class InputScript
                         sim.Combat.AddValor(i, int.Parse(amounts[k++], CultureInfo.InvariantCulture));
                 return true;
             }
+            case "spawnvault":
+            {
+                // spawnvault N UNIT [COUNT]: COUNT of your UNIT on the floor of the deep cave by vault N's walls, south of it
+                // (the sealed vaults in the deep caves; scripted runs only), as a band that walked down there.
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 3) return true;
+                int n = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                if (n < 0 || n >= sim.Ruins.Vaults.Count) return true;
+                var vault = sim.Ruins.Vaults[n];
+                int count = parts.Length > 3 ? int.Parse(parts[3], CultureInfo.InvariantCulture) : 1;
+                for (int k = 0, made = 0; k < 40 && made < count; k++)
+                {
+                    int x = vault.X - 2 + k % 5, z = vault.Z - Rts.Sim.World.RegionGenerator.VaultHalf - 2 - k / 5;
+                    int y = Rts.Sim.Units.Walk.NearestStandLevel(sim.World, x, z, vault.Y + 1, 3);
+                    if (y >= 0 && sim.SpawnUnit(PlayerControl.LocalPlayer, parts[2], x, z, y) > 0) made++;
+                }
+                return true;
+            }
             case "spawn":
             {
                 var sim = main.Sim;
@@ -407,8 +789,30 @@ public sealed class InputScript
                 var xz = parts[2].Split(',');
                 int n = parts.Length > 3 ? int.Parse(parts[3], CultureInfo.InvariantCulture) : 1;
                 int owner = parts.Length > 4 ? int.Parse(parts[4], CultureInfo.InvariantCulture) : PlayerControl.LocalPlayer;
+                // "event" for X,Z: a few columns off the world event coming or on (the fair, the star's crater).
+                if (parts[2] == "event")
+                {
+                    if (sim.Happenings.Current is not { X: >= 0 } we) return true;
+                    xz = new[] { (we.X + 3).ToString(CultureInfo.InvariantCulture), (we.Z + 3).ToString(CultureInfo.InvariantCulture) };
+                }
+                // "impostor" for X,Z: a few columns off the last skinchanger out on a raid (MonsterSystem.Skinchangers.cs).
+                if (parts[2] == "impostor")
+                {
+                    if (sim.Monsters.Impostors.Count == 0 || sim.Units.IndexOf(sim.Monsters.Impostors[^1].Id) is not (>= 0 and var at)) return true;
+                    xz = new[] { (sim.Units.X[at].FloorToInt() + 3).ToString(CultureInfo.InvariantCulture), sim.Units.Z[at].FloorToInt().ToString(CultureInfo.InvariantCulture) };
+                }
                 sim.Schedule(sim.Tick, new SandboxUnitCommand(PlayerControl.LocalPlayer, owner, parts[1],
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture), n));
+                return true;
+            }
+            case "lair":
+            {
+                // lair MONSTER X,Z: test mode puts a lair of the monster there, its pack round the den (SandboxSystem.Lair).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 3) return true;
+                var xz = parts[2].Split(',');
+                sim.Schedule(sim.Tick, new SandboxLairCommand(PlayerControl.LocalPlayer, parts[1],
+                    int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture)));
                 return true;
             }
             case "board":
@@ -481,6 +885,127 @@ public sealed class InputScript
                 _waitFrames = 2;
                 return false;
             }
+            case "lookevent":
+            {
+                // The camera on the world event coming or on: where its star falls, the fair, the herd's first elk.
+                if (main.Sim?.Happenings.Current is not { } we) return true;
+                int ex = we.X, ez = we.Z;
+                if (we.Herd.Count > 0 && main.Sim.Units.IndexOf(we.Herd[0]) is int hi and >= 0)
+                    (ex, ez) = (main.Sim.Units.X[hi].FloorToInt(), main.Sim.Units.Z[hi].FloorToInt());
+                if (ex < 0) return true;
+                main.FocusCamera(ex, ez, parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookflyers":
+            {
+                // lookflyers [YAW PITCH DISTANCE]: the camera on the middle of the flyers out raiding (the harpies), or with
+                // none raiding, of the players' flyers up in the air (gliders and skyreavers).
+                if (main.Sim is not { } sim) return true;
+                long sx = 0, sz = 0;
+                int n = 0;
+                for (int pass = 0; pass < 2 && n == 0; pass++)
+                    for (int i = 0; i < sim.Units.Count; i++)
+                    {
+                        if (!sim.Content.Units[sim.Units.Def[i]].Flies) continue;
+                        if (pass == 0 ? !Raiding(sim, sim.Units.Id[i]) : sim.Units.Owner[i] >= Simulation.WildPlayer || !sim.Combat.Aloft(i)) continue;
+                        sx += sim.Units.X[i].FloorToInt();
+                        sz += sim.Units.Z[i].FloorToInt();
+                        n++;
+                    }
+                if (n == 0) return true;
+                main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookdragon":
+            {
+                // lookdragon [YAW PITCH DISTANCE]: the camera on the last dragon alive (MonsterSystem.Dragon.cs), over its feet.
+                if (main.Sim is not { } sim) return true;
+                int d = -1;
+                for (int i = 0; i < sim.Units.Count; i++)
+                    if (sim.Units.Hp[i] > 0 && sim.Content.Units[sim.Units.Def[i]].Dragon != null) d = i;
+                if (d < 0) return true;
+                main.FocusCamera(sim.Units.X[d].FloorToInt(), sim.Units.Z[d].FloorToInt(), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookimpostor":
+            {
+                // lookimpostor [YAW PITCH DISTANCE]: the camera on the last skinchanger out on a raid (MonsterSystem.Skinchangers.cs).
+                if (main.Sim is not { } sim || sim.Monsters.Impostors.Count == 0) return true;
+                int i = sim.Units.IndexOf(sim.Monsters.Impostors[^1].Id);
+                if (i < 0) return true;
+                main.FocusCamera(sim.Units.X[i].FloorToInt(), sim.Units.Z[i].FloorToInt(), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookburrow":
+            {
+                // lookburrow [YAW PITCH DISTANCE]: the camera on the middle of the burrowers under the ground (rockmaws,
+                // MonsterSystem.Burrows.cs), or with none under it, on where the last one came up.
+                if (main.Sim is not { } sim) return true;
+                long sx = 0, sz = 0;
+                int n = 0;
+                foreach (var d in sim.Monsters.Delves)
+                {
+                    int i = sim.Units.IndexOf(d.Id);
+                    if (i < 0) continue;
+                    sx += sim.Units.X[i].FloorToInt();
+                    sz += sim.Units.Z[i].FloorToInt();
+                    n++;
+                }
+                if (n == 0 && sim.Monsters.Ups.Count > 0) (sx, sz, n) = (sim.Monsters.Ups[^1].X, sim.Monsters.Ups[^1].Z, 1);
+                if (n == 0) return true;
+                main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookwave":
+            {
+                // Survival: the camera on where the next wave comes from, or on the last wave out.
+                if (main.Sim == null) return true;
+                var waves = main.Sim.Waves;
+                int x = -1, z = -1;
+                if (waves.Warned && waves.NextX >= 0) (x, z) = (waves.NextX, waves.NextZ);
+                else if (waves.Out.Count > 0 && main.Sim.Units.IndexOf(waves.Out[^1].Monsters[0]) is int i and >= 0)
+                    (x, z) = (main.Sim.Units.X[i].FloorToInt(), main.Sim.Units.Z[i].FloorToInt());
+                if (x < 0) return true;
+                main.FocusCamera(x, z, parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "looknecro":
+            {
+                // looknecro [YAW PITCH DISTANCE]: the camera on the newest necromancer's marching dead (their middle), else on him.
+                if (main.Sim is not { } sim) return true;
+                Rts.Sim.Units.Lair? last = null;
+                foreach (var l in sim.Monsters.Lairs)
+                    if (l.Monster.Lair!.Necro != null && !l.Cleared && l.Pack.Count > 0) last = l;
+                if (last == null) return true;
+                var ids = last.Marching.Count > 0 ? last.Marching : last.Pack;
+                long sx = 0, sz = 0;
+                int n = 0;
+                foreach (int id in ids)
+                {
+                    int i = sim.Units.IndexOf(id);
+                    if (i < 0) continue;
+                    sx += sim.Units.X[i].FloorToInt();
+                    sz += sim.Units.Z[i].FloorToInt();
+                    n++;
+                }
+                if (n == 0) return true;
+                main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
             case "camera":
             {
                 if (main.Sim == null) return true;
@@ -499,6 +1024,14 @@ public sealed class InputScript
                     parts.Length > 5 ? Float(parts[5]) : 0.5f);
                 _waitFrames = 2;
                 return false;
+            case "hintsseen":
+                // hintsseen ID,ID...: count those first-time hints seen already, so they don't show.
+                foreach (var id in parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries)) GameSettings.SeeHint(id);
+                return true;
+            case "hint":
+                // hint ID: show that first-time hint now, whatever the match says (for its screenshots).
+                if (!HintPopup.ShowNow(parts[1])) GD.PrintErr($"Input script: no hint '{parts[1]}'");
+                return true;
             case "lighting":
                 // lighting LEVEL: the Options panel's Lighting choice, for this run.
                 if (Enum.TryParse<LightingQuality>(parts[1], ignoreCase: true, out var quality)) GameSettings.ForceLighting(quality);
@@ -533,6 +1066,16 @@ public sealed class InputScript
             case "print":
                 GD.Print("UI " + main.DescribeUi());
                 return true;
+            case "surrender":
+            {
+                // surrender [rivals]: you give up the match, or with "rivals" every other player in it does (scripted runs only).
+                var sim = main.Sim;
+                if (sim == null) return true;
+                bool rivals = parts.Length > 1 && parts[1] == "rivals";
+                foreach (int p in sim.Match.Players)
+                    if ((p == PlayerControl.LocalPlayer) != rivals && sim.Match.InPlay(p)) sim.Schedule(sim.Tick, new SurrenderCommand(p));
+                return true;
+            }
             case "quit":
                 _steps.Clear();
                 return true;
@@ -588,6 +1131,7 @@ public sealed class InputScript
         "pagedown" or "pgdn" => Key.Pagedown,
         "pageup" or "pgup" => Key.Pageup,
         "home" => Key.Home,
+        "end" => Key.End,
         "tab" => Key.Tab,
         "delete" or "del" => Key.Delete,
         "escape" or "esc" => Key.Escape,

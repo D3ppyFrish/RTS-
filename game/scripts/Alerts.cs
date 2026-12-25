@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using Rts.Sim;
 using Rts.Sim.Content;
 using Rts.Sim.Economy;
+using Rts.Sim.Units;
 
 namespace Rts.Game;
 
@@ -17,7 +19,9 @@ namespace Rts.Game;
 /// pop-up with what your units found there and what it gave you (see <see cref="LairClearedPopup"/>). Right-clicking an
 /// alert dismisses it (issue #310). An alert goes after
 /// <see cref="ShowSeconds"/> seconds on screen, not counting time paused (so it does not flash by at 4x
-/// speed); the same alert again soon after is counted on the one showing instead of added.
+/// speed), or <see cref="MinorSeconds"/> for routine news (see <see cref="IsMinor"/>), which also goes first when the column is
+/// full; the same alert again while it shows is counted on it instead of added, and buildings under attack near each
+/// other share one alert.
 /// </summary>
 public partial class Alerts : VBoxContainer
 {
@@ -25,22 +29,29 @@ public partial class Alerts : VBoxContainer
     public const double ShowSeconds = 20;
     /// <summary>Alerts shown at once; older ones drop off.</summary>
     public const int MaxShown = 5;
-    /// <summary>Game seconds within which the same alert is counted on the last one rather than added.</summary>
-    private const int MergeSeconds = 10;
+    /// <summary>Seconds routine news (see <see cref="IsMinor"/>) stays on screen while the game runs.</summary>
+    public const double MinorSeconds = 12;
+    /// <summary>Columns apart within which two of your buildings under attack are counted as one fight, on one alert.</summary>
+    private const int SameFightColumns = 40;
 
     private static readonly Color AttackColour = new(0.62f, 0.16f, 0.14f);
     private static readonly Color GoodColour = new(0.18f, 0.45f, 0.24f);
     private static readonly Color ResearchColour = new(0.22f, 0.36f, 0.62f);
     /// <summary>The omens of the waking (see <see cref="Rts.Sim.World.OmenSystem"/>): the dark power's violet.</summary>
     private static readonly Color OmenColour = new(0.42f, 0.22f, 0.58f);
+    private static readonly Color WorldEventColour = new(0.62f, 0.44f, 0.12f);
     // Scout reports (what your units came upon): a sandy gold, apart from the good news and the attacks.
     private static readonly Color ScoutColour = new(0.55f, 0.42f, 0.14f);
+    /// <summary>A rival leader speaking (see <see cref="Rts.Sim.LeaderSystem"/>).</summary>
+    private static readonly Color LeaderColour = new(0.36f, 0.30f, 0.44f);
 
     private sealed class Alert
     {
         public required GameEvent Event;
         public required string Text;
         public required Color Colour;
+        /// <summary>Routine news (see <see cref="IsMinor"/>): shows for less time and goes first when the column is full.</summary>
+        public bool Minor;
         /// <summary>More to read on hovering it (what was written in a ruin), or null.</summary>
         public string? More;
         public int Count = 1;
@@ -55,6 +66,9 @@ public partial class Alerts : VBoxContainer
     private Button _armyButton = null!;
     private Button _townGuardButton = null!;
     private Button _scoutsButton = null!;
+    private Button _battleButton = null!;
+    private int _battlesSeen;
+    private double _battleFresh; // seconds left that the newest battle's report is news
     private readonly List<Alert> _alerts = new(); // newest first
     private readonly List<Button> _buttons = new();
     private long _lastSeq;
@@ -118,6 +132,17 @@ public partial class Alerts : VBoxContainer
         _scoutsButton.Pressed += () => _control.SelectScouts();
         AddChild(_scoutsButton);
 
+        _battleButton = Hud.MakeButton("");
+        _battleButton.Name = "battle_button";
+        _battleButton.ToggleMode = false;
+        _battleButton.Visible = false;
+        _battleButton.AddThemeFontSizeOverride("font_size", 14);
+        _battleButton.Alignment = HorizontalAlignment.Left;
+        _battleButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        _battleButton.Pressed += BattleClicked;
+        AddChild(_battleButton);
+        _battlesSeen = sim.Battles.Of(PlayerControl.LocalPlayer).Count; // reports from before the HUD came up are not news
+
         for (int k = 0; k < MaxShown; k++)
         {
             var b = Hud.MakeButton("");
@@ -145,6 +170,55 @@ public partial class Alerts : VBoxContainer
     /// <summary>The pop-up a cleared lair's alert opens (see <see cref="LairClearedPopup"/>); set by the HUD.</summary>
     public LairClearedPopup? LairPopup { get; set; }
 
+    /// <summary>The battle report panel the Battles button opens.</summary>
+    public BattleReportPanel? BattlePanel { get; set; }
+
+    /// <summary>The Battles button: the newest report while it is news, else the list of past battles.</summary>
+    private void BattleClicked()
+    {
+        var reports = _sim.Battles.Of(PlayerControl.LocalPlayer);
+        if (BattlePanel == null || reports.Count == 0) return;
+        if (_battleFresh > 0)
+        {
+            _battleFresh = 0;
+            BattlePanel.Toggle(reports[^1]);
+        }
+        else BattlePanel.ToggleList();
+    }
+
+    /// <summary>
+    /// The Battles button (shown once you have a battle report): after a battle, while it is news and battle alerts are on,
+    /// how it went in the colour of the outcome, opening its report; otherwise how many reports there are, opening the list.
+    /// </summary>
+    private void RefreshBattles(double delta, bool paused)
+    {
+        var reports = _sim.Battles.Of(PlayerControl.LocalPlayer);
+        int count = reports.Count > 0 ? reports[^1].Number : 0;
+        if (count > _battlesSeen)
+        {
+            _battlesSeen = count;
+            if (GameSettings.BattleAlerts) _battleFresh = ShowSeconds;
+        }
+        else if (!paused && _battleFresh > 0) _battleFresh = Math.Max(0, _battleFresh - delta);
+        if (!GameSettings.BattleAlerts) _battleFresh = 0;
+        _battleButton.Visible = reports.Count > 0;
+        if (reports.Count == 0) return;
+        var r = reports[^1];
+        if (_battleFresh > 0)
+        {
+            string how = r.Outcome switch { BattleOutcome.Won => "Battle won", BattleOutcome.Lost => "Battle lost", _ => "Battle drawn" };
+            _battleButton.Text = $"{how}: you lost {r.LostCount}, they lost {r.KilledCount}. Click for the report";
+            Hud.Frame(_battleButton, r.Outcome == BattleOutcome.Won ? GoodColour : r.Outcome == BattleOutcome.Lost ? AttackColour : ScoutColour);
+            _battleButton.TooltipText = "Who won, the losses, who stood out, what your armies decided and what to try next";
+        }
+        else
+        {
+            _battleButton.Text = $"Battles: {reports.Count}";
+            Hud.Frame(_battleButton, Hud.PlainColour);
+            _battleButton.TooltipText = "Your battle reports this match: click to see them";
+        }
+    }
+
     private void Clicked(int index)
     {
         if (index >= _alerts.Count) return;
@@ -156,8 +230,8 @@ public partial class Alerts : VBoxContainer
         }
         if (e.Kind == GameEventKind.LairCleared) LairPopup?.Toggle(e);
         // A great work stands in the deep caves: the height slice cuts the land over it away.
-        if (e.Kind is GameEventKind.GreatWorkBegun or GameEventKind.GreatWorkFinished or GameEventKind.GreatWorkLost) _control.FocusAt(e.X, e.Y, e.Z);
-        else _control.LookAt(e.X, e.Y, e.Z);
+        if (e.Kind is GameEventKind.GreatWorkBegun or GameEventKind.GreatWorkFinished or GameEventKind.GreatWorkLost or GameEventKind.VaultFound) _control.FocusAt(e.X, e.Y, e.Z);
+        else if (e.X >= 0 && e.Z >= 0) _control.LookAt(e.X, e.Y, e.Z);
     }
 
     /// <summary>Takes the alert at <paramref name="index"/> off the screen (a right-click on it), and closes its
@@ -191,13 +265,14 @@ public partial class Alerts : VBoxContainer
         int scouts = _sim.Combat.Scouts(PlayerControl.LocalPlayer).Count;
         _scoutsButton.Text = $"Scouts: {scouts}  [{KeyBindings.Text("select_scouts")}]";
         _scoutsButton.Visible = scouts > 0; // only once you have sent soldiers scouting
+        RefreshBattles(delta, paused);
 
         foreach (var e in _sim.Events.After(_lastSeq, PlayerControl.LocalPlayer)) Add(e);
         _lastSeq = _sim.Events.NextSeq - 1;
         int before = _alerts.Count;
         if (!paused)
             foreach (var a in _alerts) a.Age += delta;
-        _alerts.RemoveAll(a => a.Age > ShowSeconds);
+        _alerts.RemoveAll(a => a.Age > (a.Minor ? MinorSeconds : ShowSeconds));
         if (_alerts.Count != before) _dirty = true;
         if (!_dirty) return;
         _dirty = false;
@@ -221,10 +296,18 @@ public partial class Alerts : VBoxContainer
         var (text, colour) = Describe(e);
         if (text == null) return;
         _dirty = true;
-        long merge = MergeSeconds * Simulation.TicksPerSecond;
         foreach (var a in _alerts)
         {
-            if (a.Text != text || e.Tick - a.LastTick > merge) continue;
+            // The same alert again while it still shows is counted on it, not added: one fight's "under attack" stays one
+            // line however long it goes on. Buildings hit near each other are one fight too, whatever buildings they are.
+            bool same = a.Text == text;
+            if (!same && e.Kind == GameEventKind.BuildingAttacked && a.Event.Kind == GameEventKind.BuildingAttacked && e.X >= 0 && a.Event.X >= 0
+                && Math.Abs(e.X - a.Event.X) <= SameFightColumns && Math.Abs(e.Z - a.Event.Z) <= SameFightColumns)
+            {
+                a.Text = "Your buildings are under attack";
+                same = true;
+            }
+            if (!same) continue;
             a.Count++;
             a.LastTick = e.Tick;
             a.Age = 0;
@@ -233,9 +316,25 @@ public partial class Alerts : VBoxContainer
             _alerts.Insert(0, a);
             return;
         }
-        _alerts.Insert(0, new Alert { Event = e, Text = text, Colour = colour, LastTick = e.Tick, More = MoreOf(e) });
-        if (_alerts.Count > MaxShown) _alerts.RemoveRange(MaxShown, _alerts.Count - MaxShown);
+        _alerts.Insert(0, new Alert { Event = e, Text = text, Colour = colour, LastTick = e.Tick, More = MoreOf(e), Minor = IsMinor(e.Kind) });
+        // Over the limit, routine news (a house finished, a unit trained, a rival's taunt) goes first, oldest first, so
+        // it never pushes an attack or a warning off the column (news that comes to a column full of those is left out);
+        // only then the oldest of the rest.
+        while (_alerts.Count > MaxShown)
+        {
+            int drop = _alerts.FindLastIndex(a => a.Minor);
+            _alerts.RemoveAt(drop >= 0 ? drop : _alerts.Count - 1);
+        }
     }
+
+    /// <summary>
+    /// Routine news: good to see, never urgent. It shows for <see cref="MinorSeconds"/> rather than <see cref="ShowSeconds"/>,
+    /// and is the first to go when the column is full.
+    /// </summary>
+    public static bool IsMinor(GameEventKind kind) => kind is GameEventKind.BuildingFinished or GameEventKind.UnitTrained
+        or GameEventKind.UnitPromoted or GameEventKind.ResearchDone or GameEventKind.HeroLevelled or GameEventKind.LeaderSays
+        or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.CompanyLeft or GameEventKind.TributeSent or GameEventKind.OrderPosted
+        or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded or GameEventKind.ArmyLearned;
 
     /// <summary>Why a toll town's guards fight the player's units: they struck it, or cannot pay its toll.</summary>
     private string TollUnpaid(GameEvent e)
@@ -245,6 +344,27 @@ public partial class Alerts : VBoxContainer
         return town != null && town.FeudWith(e.Player) > 0
             ? $"The {name} is at feud with you: its guards fight your units there"
             : $"You cannot pay the {name}'s toll ({town?.Def.TollGold ?? 0} gold a unit): its guards fight your units there";
+    }
+
+    /// <summary>Survival: what the next wave is, where it comes from and how soon.</summary>
+    private string WaveComingText(GameEvent e)
+    {
+        var (def, _) = _sim.Waves.WaveOf(e.Def);
+        int seconds = (e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond;
+        string from = e.Subject >= 0 ? $" from the {Rts.Sim.World.SurvivalSystem.BearingNames[e.Subject]}" : "";
+        var twists = _sim.Waves.TwistsOf(e.Def);
+        string twist = twists.Count == 0 ? "" : ". " + string.Join(", ", System.Linq.Enumerable.Select(twists, t => t.Name));
+        if (_sim.Waves.SecondBearing >= 0) from += $" and the {Rts.Sim.World.SurvivalSystem.BearingNames[_sim.Waves.SecondBearing]}";
+        return $"{(def.Boss ? "Boss wave" : "Wave")} {e.Def} comes{from} in {seconds} seconds: {def.Name}, {_sim.Waves.Describe(e.Def)}{twist}";
+    }
+
+    /// <summary>A rival leader's line: "Vessa Quickbrand (Orcs): “Riders out!”".</summary>
+    private string? LeaderLine(GameEvent e)
+    {
+        var leaders = _sim.Content.Leaders;
+        if (e.Def < 0 || e.Def >= leaders.Count || e.Detail < 0 || e.Detail >= leaders[e.Def].Lines.Count) return null;
+        string side = e.Subject >= 0 && e.Subject < Rts.Sim.Simulation.WildPlayer ? $" ({_sim.Economy.Player(e.Subject).Faction.Name})" : "";
+        return $"{leaders[e.Def].Name}{side}: \u201c{leaders[e.Def].Lines[e.Detail].Text}\u201d";
     }
 
     private (string? Text, Color Colour) Describe(GameEvent e)
@@ -259,6 +379,9 @@ public partial class Alerts : VBoxContainer
             GameEventKind.ResearchRecommended => ($"Research {content.Techs[e.Def].Name}: {Advice(e)}", ResearchColour),
             GameEventKind.TechDiscovered => ($"Discovery: {content.Techs[e.Def].Name} can be researched", ResearchColour),
             GameEventKind.UnitTrained => ($"{content.Units[e.Def].Name} trained", Hud.PlainColour),
+            GameEventKind.LeaderSays => (LeaderLine(e), LeaderColour),
+            GameEventKind.HeroLevelled => ($"Your {content.Units[e.Def].Name} reached hero level {e.Detail}" +
+                (_sim.Heroes.Auto(e.Player) ? "" : ": pick a skill"), GoodColour),
             GameEventKind.UnitPromoted => ($"Your {Lower(content.Units[e.Def].Name)} rose to {Rts.Sim.Units.CombatSystem.RankNames[System.Math.Clamp(e.Detail, 0, Rts.Sim.Units.CombatSystem.MaxRank)]}", GoodColour),
             GameEventKind.TownHallDestroyed => ("Your town hall was destroyed", AttackColour),
             GameEventKind.TownHallCaptured => ("Your town hall was captured", AttackColour),
@@ -278,12 +401,28 @@ public partial class Alerts : VBoxContainer
             GameEventKind.UnitLostToHazard => ($"Your {Lower(content.Units[e.Def].Name)} {HazardDeath(e)}", AttackColour),
             GameEventKind.LightningStruck => (e.Def >= 0 ? $"Lightning struck your {Lower(content.Buildings[e.Def].Name)}" : "Lightning struck your units", AttackColour),
             GameEventKind.RuinSearched => (RuinFound(e), GoodColour),
+            GameEventKind.VaultFound => (e.Detail == 1
+                ? "The writing in the ruin tells of a sealed vault in the deep caves: click to look"
+                : "Your units found a sealed vault in the deep caves, its sentinels standing guard: click to look", ResearchColour),
             GameEventKind.BandJoined => (BandJoined(e), GoodColour),
+            GameEventKind.CompanyHired => (CompanyText(e, d => e.Detail == 1
+                ? $"You paid {d.Name} on: they fight for you a while longer"
+                : $"{Capital(d.Name)} fight for you now, {d.Captain} at their head: \"{d.Motto}\""), GoodColour),
+            GameEventKind.CompanyLost => (CompanyText(e, d => $"The {Faction(e.Subject)} bought {d.Name} away from you"), AttackColour),
+            GameEventKind.ContractEnding => (CompanyText(e, d => $"The contract of {d.Name} is nearly up: pay them on or they {(d.Temper == CompanyTemper.Raid ? "turn on you" : "go home")}"), ResearchColour),
+            GameEventKind.CompanyLeft => (CompanyText(e, d => $"{Capital(d.Name)} went home unpaid"), Hud.PlainColour),
+            GameEventKind.CompanyRaids => (CompanyText(e, d => $"{Capital(d.Name)} went unpaid and turned to raiding your town"), AttackColour),
+            GameEventKind.CompanyBroken => (CompanyText(e, d => $"{d.Captain} fell: {d.Name} go home to mourn"), AttackColour),
+            GameEventKind.QuestTaken => (QuestText(e, q => $"Quest: {q.Def.Name}, from {q.Def.Giver}: {QuestGoal(_sim, q)}"), ResearchColour),
+            GameEventKind.QuestDone => (QuestText(e, q => $"Quest done: {q.Def.Name}: {QuestReward(q.Def)}"), GoodColour),
+            GameEventKind.QuestLost => (QuestText(e, q => e.Subject >= 0 && e.Subject < Simulation.WildPlayer
+                ? $"{q.Def.Name} is gone: the {Faction(e.Subject)} finished it first"
+                : $"{q.Def.Name} can no longer be done"), Hud.PlainColour),
             GameEventKind.LairCleared => ($"You cleared a {Lower(content.Units[e.Def].Name)} lair: click to see what you found", GoodColour),
             GameEventKind.BandNeedsRoom => (e.Def >= 0 && e.Def < _sim.Bands.Bands.Count
                 ? $"{Capital(_sim.Bands.Bands[e.Def].Def.Name)} will come once you have room for {_sim.Bands.Bands[e.Def].Def.Workers}: build houses"
                 : "A band waits for room in your houses", Hud.PlainColour),
-            GameEventKind.SiteTaken => ($"You took an ancient site: you hold {_sim.Sites.Held(e.Player)} of {_sim.Ruins.Ruins.Count}", GoodColour),
+            GameEventKind.SiteTaken => ($"You took an ancient site: you hold {_sim.Sites.Held(e.Player)} of {_sim.Ruins.Sites.Count}", GoodColour),
             GameEventKind.SiteLost => ($"The {Faction(e.Subject)} took one of your ancient sites", AttackColour),
             GameEventKind.DominionStarted => e.Subject == e.Player
                 ? ($"You hold most of the ancient sites: hold them {Minutes(e.Def)} minutes to win", GoodColour)
@@ -318,20 +457,112 @@ public partial class Alerts : VBoxContainer
                 ? ($"You ended the trade deal with the {Faction(e.Subject)}", Hud.PlainColour)
                 : ($"The trade deal with the {Faction(e.Subject)} is over", AttackColour),
             GameEventKind.OmenCame => (OmenText(e), OmenColour),
+            GameEventKind.WorldEventComing or GameEventKind.WorldEventBegan or GameEventKind.WorldEventEnded => (WorldEventText(e), WorldEventColour),
+            GameEventKind.TownSpeciality => e.Detail > 0
+                ? ($"Your town is now a {SpecialityLook.Title((Speciality)e.Def, e.Detail).ToLowerInvariant()}: {SpecialityLook.Effect((Speciality)e.Def, e.Detail)}", GoodColour)
+                : ($"Your town is no longer a {SpecialityLook.Name((Speciality)e.Def).ToLowerInvariant()}: raids cost it too much", AttackColour),
             GameEventKind.TownNeedsHelp => (e.Def > 0
                 ? $"Your town guard is outmatched: the governor called {e.Def} spare soldier{(e.Def == 1 ? "" : "s")} to help"
                 : "Your town guard is outmatched and no spare soldiers are near: send help", AttackColour),
-            GameEventKind.BossRampage => ($"The {Lower(content.Units[e.Def].Name)} has left its lair and is coming to smash your town", AttackColour),
+            GameEventKind.GeneralNews => (_sim.Armies.NewsText(e), (Rts.Sim.Units.GeneralNote)e.Def is Rts.Sim.Units.GeneralNote.TownTaken or Rts.Sim.Units.GeneralNote.Attacking or Rts.Sim.Units.GeneralNote.StrikingBack ? GoodColour : (Rts.Sim.Units.GeneralNote)e.Def is Rts.Sim.Units.GeneralNote.TookCharge or Rts.Sim.Units.GeneralNote.NoTown ? Hud.PlainColour : AttackColour),
+            GameEventKind.WarlordTaunt => (_sim.Monsters.TauntText(e), e.Detail / 100 == (int)Rts.Sim.Units.WarlordMoment.Fallen ? GoodColour : AttackColour),
+            GameEventKind.BossWounded => (content.Units[e.Def].Boss is { Say.Length: > 0 } boss ? boss.Say
+                : $"The {Lower(content.Units[e.Def].Name)} is wounded and fights harder", AttackColour),
+            GameEventKind.BossRampage => (content.Units[e.Def].Dragon != null
+                ? $"The {Lower(content.Units[e.Def].Name)} has taken wing and is flying at your town: archers, towers and siege engines bring it down where blades can reach it"
+                : $"The {Lower(content.Units[e.Def].Name)} has left its lair and is coming to smash your town", AttackColour),
+            GameEventKind.DragonStirs => ($"The {Lower(content.Units[e.Def].Name)} stirs on its hoard: it wakes in {e.Detail} seconds and burns whatever it finds. Gather archers by your storage", AttackColour),
+            GameEventKind.DragonRobbed => (e.Detail == e.Player
+                ? $"Your workers stole from the {Lower(content.Units[e.Def].Name)}'s hoard and woke it: it is coming for you"
+                : $"The {Faction(e.Detail)} stole from the {Lower(content.Units[e.Def].Name)}'s hoard and woke it: it is going after them", AttackColour),
+            GameEventKind.DragonGrounded => ($"The {Lower(content.Units[e.Def].Name)} is brought down out of the air for {e.Detail} seconds: strike now, it takes more on the ground", GoodColour),
             GameEventKind.LairRaid => (content.Units[e.Def].Lair?.Barrow != null
                 ? $"{e.Detail} barrow wights rise from their barrow in the dark and walk on your town"
                 : content.Units[e.Def].Lair?.Sea != null
                 ? $"A {Lower(content.Units[e.Def].Lair!.Sea!.Ship.Name)} is making for your shore with {e.Detail} {Lower(content.Units[e.Def].Name)}s aboard"
+                : content.Units[e.Def].Lair?.Burrow != null
+                ? $"{e.Detail} {Many(content.Units[e.Def].Name)} have dug in at their pit and are tunnelling at your town under the walls: watch for churned earth, and listening posts drive them up"
+                : content.Units[e.Def].Flies
+                ? $"{e.Detail} {Many(content.Units[e.Def].Name)} from an eyrie are flying at your town: they come over the walls, so keep archers and towers by your storage"
                 : $"{e.Detail} {Lower(content.Units[e.Def].Name)}s from a war camp are coming to raid your town", AttackColour),
+            GameEventKind.Rumbling => ($"The ground rumbles under your town: {e.Detail} {Many(content.Units[e.Def].Name)} are about to burst up by your storage. Hold your ground there", AttackColour),
+            GameEventKind.BurstUp => (e.Detail > 0
+                ? $"A {Lower(content.Units[e.Def].Name)} burst up out of the ground and threw down {e.Detail} of yours"
+                : $"A {Lower(content.Units[e.Def].Name)} burst up out of the ground among yours, and none were thrown down", AttackColour),
+            GameEventKind.StrangerSeen => ("One of your workers is walking in from the wilds, but you never sent one out there: keep an eye on it, or have a soldier stand by it", AttackColour),
+            GameEventKind.Mischief => (e.Detail == (int)MischiefKind.Stole
+                ? "Goods are gone from your storehouse, taken by someone who looked like one of your workers: soldiers near it now will catch the thief"
+                : "Someone who looked like one of your workers has wrecked a workshop's works: it stands idle, and goods in it are spoiled. Soldiers near it now will catch them", AttackColour),
+            GameEventKind.Unmasked => (e.Detail switch
+            {
+                0 => $"Your soldier saw through a {Lower(content.Units[e.Def].Name)} posing as one of your workers: it shows its true shape",
+                1 => $"A {Lower(content.Units[e.Def].Name)} posing as one of your workers was caught in the act",
+                _ => $"Struck, one of your workers shows its true shape: a {Lower(content.Units[e.Def].Name)}",
+            }, GoodColour),
+            GameEventKind.DrivenUp => ($"Your listening post heard a {Lower(content.Units[e.Def].Name)} tunnelling and drove it up, dazed: strike now", GoodColour),
+            GameEventKind.Ambushed => ($"{content.Units[e.Def].Name}s ambushed your {Lower(content.Units[e.Detail].Name)} on the road: send an escort, or find their hideout in the woods", AttackColour),
+            GameEventKind.DeadRaised => (e.Detail == 0
+                ? "A necromancer is raising the dead of an old battlefield near your town"
+                : $"{e.Detail} {Lower(content.Units[e.Def].Name)} raised by a necromancer are marching on your town: hunt him down in the swamp", AttackColour),
+            GameEventKind.AmbushSpotted => ($"Your scouts spotted {e.Detail} {Lower(content.Units[e.Def].Name)}s lying in wait by the road", ScoutColour),
+            GameEventKind.WaveComing => (WaveComingText(e), OmenColour),
+            GameEventKind.WaveCame => ($"Wave {e.Def}{(e.Subject >= 0 ? $" comes out of the wild from the {Rts.Sim.World.SurvivalSystem.BearingNames[e.Subject]}" : " comes")}: {e.Detail} of them, making for your town hall", AttackColour),
+            GameEventKind.MissionStage when _sim.Mission is { } m && e.Def >= 0 && e.Def < m.Stages.Count => ($"New objective: {m.Stages[e.Def].Text}", OmenColour),
+            GameEventKind.MissionStageDone when _sim.Mission is { } m && e.Def >= 0 && e.Def < m.Stages.Count => ($"Objective done: {m.Stages[e.Def].Text}", GoodColour),
+            GameEventKind.MissionForce when _sim.Mission is { } m && e.Def >= 0 && e.Def < m.Stages.Count && e.Subject >= 0 && e.Subject < m.Stages[e.Def].Forces.Count =>
+                (m.Stages[e.Def].Forces[e.Subject].Text is { Length: > 0 } t ? $"{t}: {e.Detail} of them" : $"{e.Detail} enemies come out of the wild", AttackColour),
+            // A story line said partway through a stage (the panel shows it too): who says it, and what.
+            GameEventKind.MissionLine when _sim.Mission is { } m && e.Def >= 0 && Rts.Sim.World.CampaignSystem.LineOf(m, e.Def, e.Detail) is { } line && (e.Detail >= 1000 || line.At > 0) =>
+                ($"{_sim.Campaign.Speaker(line)}: \u201c{line.Text}\u201d", LeaderColour),
+            GameEventKind.MissionLost when _sim.Mission is { } m => ("Mission failed: " + MissionPanel.LossText((Rts.Sim.World.MissionLoss)e.Def, m), AttackColour),
+            GameEventKind.BoonOffered => (e.Subject == 1 ? "The boss is down: take a rare boon from the cards at the top" : "Take a boon from the cards at the top: it lasts the rest of the run", GoodColour),
+            GameEventKind.BoonTaken => ($"Boon taken: {_sim.Content.SurvivalBoons[e.Def].Name}", GoodColour),
+            GameEventKind.WaveBeaten => ($"Wave {e.Def} beaten: its spoils are in your town hall, and the next comes in {(e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond} seconds", GoodColour),
+            GameEventKind.ArmyAmbush => ((ArmyAmbushNews)e.Def switch
+            {
+                ArmyAmbushNews.Sprung => $"Army {e.Subject} sprang its ambush on {e.Detail} enemies",
+                ArmyAmbushNews.LetPass => $"Army {e.Subject} lets {e.Detail} enemies pass its ambush: too strong for it",
+                ArmyAmbushNews.Found => $"Army {e.Subject}'s ambush was found: it fights",
+                _ => $"Army {e.Subject}'s ambush was found: it slips away",
+            }, (ArmyAmbushNews)e.Def is ArmyAmbushNews.Sprung ? GoodColour : (ArmyAmbushNews)e.Def is ArmyAmbushNews.LetPass ? ScoutColour : AttackColour),
+            GameEventKind.ArmyAmbushFound => ($"Your scouts found {e.Detail} enemy soldiers lying in wait", ScoutColour),
+            GameEventKind.ArmyLearned when (ArmyLesson)e.Def == ArmyLesson.Trap =>
+                ($"Your armies learned: {Possessive(_sim.FactionOf(e.Subject).Name)} soldiers lie in wait here (met twice). They march round it now", ScoutColour),
+            GameEventKind.ArmyCounters => ($"Army {e.Subject} now trains {ArmySystem.Many(content.Units[e.Def])} to replace its losses: " +
+                $"they beat the {e.Detail % 1000} {ArmySystem.FoeWord((UnitRole)(e.Detail / 1000))} you have seen", ScoutColour),
+            GameEventKind.PowerComing when e.Subject != e.Player =>
+                ($"{Possessive(_sim.FactionOf(e.Subject).Name)} {_sim.FactionOf(e.Subject).Power?.Name ?? "power"} is coming down in " +
+                 $"{(e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond} seconds: get clear of the ring", AttackColour),
+            GameEventKind.PowerLanded => (PowerText(e), e.Detail < 0 ? ScoutColour : GoodColour),
+            GameEventKind.PowerEnded => ($"The enemy tore your {_sim.FactionOf(e.Player).Power?.Name ?? "power"} banner down", AttackColour),
             GameEventKind.BroodRising => ($"A brood of {e.Def} corrupted beasts rises from the Heartscar and comes for you", AttackColour),
             GameEventKind.Sighted => (Sighted(e), ScoutColour),
             GameEventKind.Prospected => (e.Def > 0 ? $"Your prospector sounded the ground: {e.Def} blocks of ore, coal, gold and crystal show through it"
                 : "Your prospector sounded the ground: no new ore there", GoodColour),
             _ => (null, Hud.PlainColour),
+        };
+    }
+
+    /// <summary>"Orcs'", "Clan Kage's".</summary>
+    private static string Possessive(string name) => name.EndsWith('s') ? $"The {name}'" : $"{name}'s";
+
+    /// <summary>What the player's power did where it landed.</summary>
+    private string PowerText(GameEvent e)
+    {
+        string name = _sim.FactionOf(e.Player).Power?.Name ?? "power";
+        int n = e.Detail;
+        if (n < 0) return $"Your {name} found nothing to work on there: its charge is back";
+        return (PowerKind)e.Def switch
+        {
+            PowerKind.Legends => $"{name}: {n} of yours rallied round the banner",
+            PowerKind.Roar => $"{name}: {n} enemies broke and ran",
+            PowerKind.Brood => $"{name}: {n} of the brood burst out of the ground",
+            PowerKind.Forest => $"{name}: {n} treants woke",
+            PowerKind.Quake => $"{name}: the earth split in {n} places",
+            PowerKind.Swamp => $"{name}: the swamp rose over {n} columns",
+            PowerKind.Night => $"{name}: {n} enemies blinded",
+            PowerKind.Graves => $"{name}: {n} of the dead clawed up out of the ground",
+            _ => $"{name}: {n} enemies fell asleep",
         };
     }
 
@@ -376,7 +607,7 @@ public partial class Alerts : VBoxContainer
         var parts = new List<string>();
         if (find.Goods.Length > 0) parts.Add(Hud.CostText(find.Goods));
         if (find.Relic is { } relic) parts.Add($"the {relic.Name}");
-        return $"Found {find.Name} in the ruin: {string.Join(" and ", parts)}";
+        return $"Found {find.Name} in the {(_sim.Ruins.Ruins[e.Def].Deep ? "sealed vault" : "ruin")}: {string.Join(" and ", parts)}";
     }
 
     /// <summary>Who joined you: "A band of woodcutters joined you: 3 workers, 60 wood".</summary>
@@ -386,6 +617,32 @@ public partial class Alerts : VBoxContainer
         var def = _sim.Bands.Bands[e.Def].Def;
         string goods = def.Goods.Length > 0 ? ", " + Hud.CostText(def.Goods) : "";
         return $"{Capital(def.Name)} joined you: {def.Workers} workers{goods}";
+    }
+
+    private string CompanyText(GameEvent e, Func<CompanyDef, string> text) =>
+        e.Def >= 0 && e.Def < _sim.Mercs.Companies.Count ? text(_sim.Mercs.Companies[e.Def].Def) : "A mercenary company";
+
+    private string QuestText(GameEvent e, Func<Rts.Sim.World.Quest, string> text) =>
+        e.Def >= 0 && e.Def < _sim.Quests.Quests.Count ? text(_sim.Quests.Quests[e.Def]) : "A quest";
+
+    /// <summary>What a quest asks, in a few words: "clear the Wolf den to the east".</summary>
+    public static string QuestGoal(Simulation sim, Rts.Sim.World.Quest q) => q.Def.Kind switch
+    {
+        QuestKind.Lair => $"clear the {Lower(sim.Quests.LairOf(q)?.Monster.Name ?? "beasts'")} den to the {q.Way}",
+        QuestKind.Caravan => $"drive the {Plural(Lower(q.Def.Guards?.Name ?? "beast"))} off the caravan to the {q.Way} and reach its wagon",
+        _ => $"bring the {q.Def.Relic?.Name ?? "relic"} back from the {q.Way}",
+    };
+
+    private static string Plural(string name) => name.EndsWith("f") ? name[..^1] + "ves" : name + "s";
+
+    /// <summary>A quest's reward: "100 food, 20 gold and 2 workers".</summary>
+    public static string QuestReward(QuestDef def)
+    {
+        var parts = new List<string>();
+        if (def.Goods.Length > 0) parts.Add(Hud.CostText(def.Goods));
+        if (def.Joins != null && def.Count > 0) parts.Add($"{def.Count} {Lower(def.Joins.Name)}{(def.Count > 1 ? "s" : "")} join you");
+        if (def.Relic != null) parts.Add($"the {def.Relic.Name} is yours to keep");
+        return parts.Count == 0 ? "thanks" : string.Join(", ", parts);
     }
 
     private static string Capital(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
@@ -409,6 +666,34 @@ public partial class Alerts : VBoxContainer
         return $"Omen: {Lower(def.Name)}: {what}";
     }
 
+    /// <summary>
+    /// A world event's alert (see <see cref="Rts.Sim.World.WorldEventSystem"/>): "In 90 seconds: a great star falls: it will
+    /// leave gold and crystal in its crater...", then what began, then that it is over.
+    /// </summary>
+    private string WorldEventText(GameEvent e)
+    {
+        var defs = _sim.Content.WorldEvents;
+        if (e.Def < 0 || e.Def >= defs.Count) return "Something stirs across the land";
+        var def = defs[e.Def];
+        if (e.Kind == GameEventKind.WorldEventComing) return $"In {e.Detail} seconds: {Lower(def.Name)}: {def.Hint}";
+        if (e.Kind == GameEventKind.WorldEventEnded) return def.Kind switch
+        {
+            WorldEventKind.Starfall => "The great star's crater is dug out or gone cold",
+            WorldEventKind.Migration => "The great herd has passed",
+            WorldEventKind.BloodMoon => "The blood moon sets: the wild calms",
+            WorldEventKind.Wreck => "The treasure wreck is stripped bare or gone under for good",
+            _ => "The travelling fair packs up and moves on",
+        };
+        return def.Kind switch
+        {
+            WorldEventKind.Starfall => "The great star has fallen: dig the gold and crystal out of its crater",
+            WorldEventKind.Migration => "The great herd is on the move: hunt it as it passes, but mind its temper",
+            WorldEventKind.BloodMoon => "The blood moon is up: the wild strikes harder and its lairs pay double",
+            WorldEventKind.Wreck => "The galleon has foundered: lie boats with a deck at the wreck to haul up its gold, and drive off enemy warships",
+            _ => "The travelling fair is open: bring a unit to its tents to trade (top bar)",
+        };
+    }
+
     /// <summary>The beasts of a fleeing pack, as a plural ("wolves", "wild boars").</summary>
     private string Beasts(GameEvent e)
     {
@@ -425,8 +710,15 @@ public partial class Alerts : VBoxContainer
 
     /// <summary>What to read on hovering the event's alert: the words found in a ruin, a band's tale, an omen's line.</summary>
     private string? MoreOf(GameEvent e) =>
+        e.Kind is GameEventKind.QuestTaken or GameEventKind.QuestDone && e.Def >= 0 && e.Def < _sim.Quests.Quests.Count
+            ? (e.Kind == GameEventKind.QuestTaken ? _sim.Quests.Quests[e.Def].Story : _sim.Quests.Quests[e.Def].Def.Thanks) is { Length: > 0 } words ? words : null
+        :
         e.Kind == GameEventKind.OmenCame && e.Def >= 0 && e.Def < _sim.Content.Omens.Count
             ? (_sim.Content.Omens[e.Def].Lore is { Length: > 0 } omenLore ? omenLore : null)
+        : e.Kind is GameEventKind.WorldEventComing or GameEventKind.WorldEventBegan && e.Def >= 0 && e.Def < _sim.Content.WorldEvents.Count
+            ? (_sim.Content.WorldEvents[e.Def].Lore is { Length: > 0 } eventLore ? eventLore : null)
+        : e.Kind == GameEventKind.CompanyHired && e.Detail == 0 && e.Def >= 0 && e.Def < _sim.Mercs.Companies.Count
+            ? (_sim.Mercs.Companies[e.Def].Def.Lore is { Length: > 0 } companyLore ? companyLore : null)
         : (e.Kind is GameEventKind.BandJoined or GameEventKind.BandNeedsRoom) && e.Def >= 0 && e.Def < _sim.Bands.Bands.Count
             ? (_sim.Bands.Bands[e.Def].Def.Lore is { Length: > 0 } lore ? lore : null)
         : e.Kind == GameEventKind.RuinSearched && e.Def >= 0 && e.Def < _sim.Ruins.Ruins.Count
@@ -469,6 +761,15 @@ public partial class Alerts : VBoxContainer
             if (town.Id == e.Subject && town.LastOrderIndex >= 0) return town.Def.Wants[town.LastOrderIndex].Gold;
         return 0;
     }
+    /// <summary>More than one of a unit, lower case: a harpy, harpies; a wolf, wolves.</summary>
+    private static string Many(string name)
+    {
+        string l = Lower(name);
+        return l.EndsWith('y') && l.Length > 1 && !"aeiou".Contains(l[^2]) ? l[..^1] + "ies"
+            : l.EndsWith('f') ? l[..^1] + "ves"
+            : l.EndsWith('s') || l.EndsWith("sh") || l.EndsWith("ch") ? l + "es" : l + "s";
+    }
+
 
     private static string Lower(string name) => name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name[1..];
 
@@ -483,9 +784,19 @@ public partial class Alerts : VBoxContainer
                 yield return (a.Event.X, a.Event.Z, a.Colour, a.Age);
     }
 
+    /// <summary>For scripted tests: each player's leader id (none for none), in player order.</summary>
+    private string LeadersNow()
+    {
+        var ids = new List<string>();
+        foreach (int p in _sim.Match.Players) ids.Add(_sim.Leaders.Of(p)?.Id ?? "none");
+        return ids.Count > 0 ? string.Join(',', ids) : "none";
+    }
+
     /// <summary>For scripted tests: how many alerts show, and the newest one's kind.</summary>
     public string Describe() =>
         $"alerts={_alerts.Count} alert0={(_alerts.Count > 0 ? _alerts[0].Event.Kind.ToString() : "none")} " +
         $"alert_kinds={(_alerts.Count > 0 ? string.Join(',', _alerts.ConvertAll(a => a.Event.Kind.ToString())) : "none")} " +
-        (LairPopup?.Describe() ?? "lair_popup=0");
+        $"leaders={LeadersNow()} " +
+        (LairPopup?.Describe() ?? "lair_popup=0") +
+        $" battle_button={(_battleButton.Visible ? _battleFresh > 0 ? 2 : 1 : 0)} " + (BattlePanel?.Describe() ?? "battle_report=0");
 }

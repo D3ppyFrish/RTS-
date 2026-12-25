@@ -225,7 +225,8 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   storage, then sets out from the lodge again. Hunters leave the last two of a herd alone, so a herd worked by lodges
   only always grows back; soldiers sent at it can still kill it off, and a herd killed to the last is gone for good.
   With no deer in reach, hunters wait at the lodge. A herd gives roughly 25 food a minute for as long as it lasts, more
-  while it is full. Automatic workers hunt there when food is the good needed most. Computer players (Easy and up) build a lodge
+  while it is full. Automatic workers hunt there when food is the good needed most and the lodge has more than two deer
+  in reach (with fewer they would only wait there, so they gather food some other way). Computer players (Easy and up) build a lodge
   by a herd too (see "Hunting deer" under computer players). All numbers are first guesses.
 - **Population**: the town hall houses 25 (every town hall, including one built later) and each house 5; the town hall trains workers for 30 food
   and the barracks trains soldiers (`TrainCommand`) while there is room. A building that trains units can have a
@@ -276,6 +277,39 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   wave) to capture it if it holds 30 goods or more or stands nearer their own town hall than its owner's, and to
   burn it otherwise. The wave's orders leave the raiders alone until the storehouse is taken or burned, a rival
   soldier comes within 10 blocks of it, or 30 seconds pass; then they are the wave's again. One raid at a time.
+
+## Town specialities
+
+(`Economy/EconomySystem.Specialities.cs`, `SpecialityTests`.) A town grows good at what it actually does. A town is a
+finished town hall and its owner's buildings within 48 columns of it (the nearer hall where two reach, as on the
+empire panel). The work done at its buildings counts for the hall, in seconds: the time a smelter or workshop works
+(**Forge**), a barracks, dock, siege workshop or brood chamber trains (**War**) or a shrine or fairy ring channels
+(**Magic**); an eighth of each round of farm work and of each orchard basket (**Farm**, since a town has many
+farmers); and ten seconds for each lot traded at a market (**Trade**).
+
+- Every 10 seconds each hall looks at its counts. Once one kind has 600 seconds it is the town's speciality, rank 1;
+  at 2400 seconds the town is renowned, rank 2. It keeps it until another kind has half again as much.
+- Its buildings of that kind then work 20% faster (35% when renowned): smelters and workshops make, barracks train
+  and shrines channel faster, a round of farm work takes less time, and a lot sold at its market brings that much
+  more gold (never more than buying it back costs). Orchards count toward Farm but are not sped up.
+- **A reason to raid**: every finished building of the town that is lost (burned, captured or knocked down; walls
+  and bridges aside) takes 15% of all its counts, and with its hall knocked down the speciality is gone. A town that
+  falls below 600 seconds loses its speciality. Its owner hears when a town earns, grows or loses one.
+- **Governors** pick one on their own: a governor's aim is the town's speciality, else the work it has done most,
+  else its focus's lean (Growth: Forge once you have a smelter, Farm before; Army and Defence: War); the hall's panel
+  shows it. Once the town has earned its speciality and you have 12 workers, with nothing more pressing (no building,
+  wall, upgrade or strengthening wanted) it grows it out of spare goods only (100 wood and 60 stone stay in hand, as
+  for upgrades): up to 2 smelters (while 20 iron ore waits), 6 farms (while every farm place is worked), a market,
+  2 barracks, or a shrine (while 10 crystal waits) in the town (`AutomationSystem.GovernorSpeciality.cs`).
+- **Computer players** go for a rival's valuable town: a town hall with a speciality counts as a quarter nearer (two
+  fifths when renowned) when they pick which hall a wave or raid goes for, so they will go a third further for one
+  (two thirds for a renowned one). Their own towns earn specialities from the work they do like anyone's.
+- The hall's panel says its speciality and how far along it is; any building getting the bonus says so; the empire
+  panel names each town's speciality; and banners in the speciality's colour fly by the hall (two for a renowned
+  town) with its sign on top (`game/scripts/SpecialityRenderer.cs`). Test mode's World page makes your towns
+  renowned for any of them (`SandboxTechCommand` with `speciality-KIND`).
+
+All the numbers are first guesses for playtesting.
 
 ## Moving
 
@@ -417,7 +451,7 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
     - **Plunder at sea** (`CombatSystem.SeaPlunder.cs`): a boat sunk with goods aboard (a schooner's cargo, a fishing
       boat's catch) loses them, and an enemy schooner that sank it takes half of them into its hold, as much as fits (only
       more of the same good if it already carries one).
-  - Computer players do not build schooners yet. All numbers are first guesses.
+  - Computer players from Normal up build 2 schooners once they meet rivals at sea (see Fleet goals below). All numbers are first guesses.
 - **Sea watch** (fleet automation; `SeaWatchTests`, `SeaWatchCommand`, `SeaDuty`, `Units/BoatSystem.Watch.cs`): a **warship** (a
   boat that fights: the schooner, the bombard ship, a taken pirate sloop) can be left to act on its own. Boats that do not
   fight ignore these orders.
@@ -438,8 +472,42 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   - **Pulling back**: down to **35% of its hit points** it breaks off, sails for its owner's nearest dock that mends it (the
     dock's yard, see Field repairs and yards) it can reach by water, and fights nothing on the way or while it lies there;
     once mended whole it goes back to its watch. With no such dock in reach (a taken pirate sloop has none) it fights on.
-  - The unit panel says what it is doing ("sea watch: keeping station", "escorting a ship", "pulling back to the dock",
-    "being mended at the dock"). Computer players do not use it yet. All numbers are first guesses.
+  - The unit panel says what it is doing ("sea watch: keeping station", "escorting a ship", "blockading", "raiding",
+    "supporting an army", "pulling back to the dock", "being mended at the dock"). All numbers are first guesses.
+- **Fleet goals and fleet tactics** (`FleetTests`, `Units/BoatSystem.Fleet.cs`; computer players: `AI/AiPlayer.SeaWatch.cs`):
+  three more sea watch goals, each a button that starts a click tool, and how a warship on watch fights.
+  - **Blockade** (click a harbour): it holds the water nearest the click (within 12 columns), goes after every enemy boat
+    within **18 columns** of it (a station's reach is 14) and, with nothing afloat to fight, **shells the enemy docks** it
+    sees there.
+  - **Raid** (click the enemy shore): it sails to the water nearest the click and falls on the enemy **boats that do not
+    fight** (fishing boats, transports; four times nearer) within 16 columns, then the buildings it can shoot from the water
+    (not walls, gates, towers or lights). It **never seeks out a warship**, and once the enemy warships within 10 columns
+    outweigh its side's it **runs for where it set out from** for 20 seconds, fighting nothing, then goes back.
+  - **Support army** (click one of your armies, or near it): it keeps to the water nearest the army's main body (within 12
+    columns) and shoots the enemies it sees within **12 columns of the army** that it can reach from the water, those
+    attacking the army four times nearer. With the army gone it keeps station where it is.
+  - A far target (more than 14 columns off) is sailed towards first and taken on once near.
+  - **Focus fire**: an enemy its fleet mates (its side's warships within 10 columns) already shoot at counts as a third as
+    far with one mate, a fifth with two; one shooting at something nobody else is on switches to a target its mates shoot,
+    unless what it shoots at is hitting it.
+  - **Broadsides**: a warship's shot at a unit **abeam** (60 to 120 degrees off its bow) deals **125%**. A warship on watch
+    in reach and lying still turns to put its target (or the building it shells) abeam.
+  - **Keeping at range**: one that outranges its foe by 3 or more stands off once the foe comes within 2 of its own reach,
+    or once a grappler closes to board it, sailing back to its own range less one; a ship with a least range (the bombard
+    ship) backs off from any enemy boat that fights inside it. One that can shoot inside a bombard ship's least range
+    **closes in under its guns**.
+  - **Boarding**: one with melee fighters aboard grapples the enemy boat it fights instead of shooting it when that wins:
+    the boat has no deck (a fishing boat, a bombard ship strikes its colours), or its boarders' hit points are at least
+    **150%** of the crew's; and no stronger enemy fleet lies round it. It tries each boat once.
+  - **Computer players**: from Normal up, once they have met rivals at sea (seen a rival's dock or an enemy boat, pirates
+    too, or lost a boat of their own; remembered for the rest of the match, `SeaFoes`), and while a treasure wreck is
+    announced or on, their docks keep **2 schooners** (before fishing boats; Hard saves up for them, and none trains carts
+    while it wants a schooner and has none, since both take the sawmill's planks). Their warships escort a ferry's lead
+    ship while it crosses; otherwise, while a **treasure wreck** is announced or on (see World events), they all blockade
+    the wreck, hauling its hoard while no enemy warship is near and fighting off those that come; otherwise **Hard
+    blockades the rival dock** it knows nearest its own and the rest blockade the water off their own dock. Bombard ships at
+    home and not out with a wave go on the same watch, and pull back to be mended on their own.
+  - All numbers are first guesses for playtesting.
 - **Computer players** (Easy and up) build docks, ferry waves across the water and send bombard ships out with them: see Ships under Computer players. Their docks also keep 2 fishing boats (`AiPlayer.FishingBoatsWanted`), which fish on their own. All numbers are first guesses.
 
 ## Combat
@@ -497,6 +565,20 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   workers. A unit chasing an enemy it cannot reach yet looks again a few times a second and turns on an enemy it can
   hit from where it stands, rather than walk past it. An attack order, a guard order and holding ground are left as
   they are, and wild monsters keep to the nearest. The weights are first guesses for playtesting.
+- **Reading the fight** (`CombatSystem.Openings.cs`, `OpeningsTests`): a player's soldier fighting on its own (a
+  computer player's too) goes for the enemy that has left itself open and keeps out of harm it can see coming.
+  In battle sense an enemy that cannot fight back for a moment (staggered, knocked down, rooted, frozen, asleep, a
+  boss cracked open, but not a boss winding up) or a melee enemy with a slow blow (1.5 seconds or slower) in the half
+  second after it lands counts a half, and an enemy with no other unit of its side within 5 columns 0.7. A soldier
+  already fighting an enemy that can fight back, with a helpless enemy within its reach (staggered, knocked down,
+  rooted, frozen, asleep or a boss cracked open; not one only recovering from a blow), turns on that one (looked at a
+  few times a second). A soldier in a fight standing where the ground hurts it (bog, quicksand, beside lava, beside a
+  burning tree) steps to the nearest safe column within 3, the one nearest its foe, and fights on from there; a melee
+  soldier whose foe stands in the same harm fights it there. Half a second before an enemy catapult, bombard or other
+  splash shooter with 3 seconds or more between shots looses at a unit, the soldiers round its target that are not
+  locked in a melee of their own step out of the splash (its target is struck all the same). A soldier on an attack
+  order or a guard keeps to its target, and none steps out holding ground, on the hold stance, in a shield wall, on a
+  wall or walking where it was sent, as with a boss's ring. The numbers are first guesses for playtesting.
 - **Skirmishing** (`CombatSystem.BattleSense.cs`, `StepBack`, `UnitStore.Kite`): a player's unit of the ranged role
   (archers, crossbowmen and the like; not casters, machines or ships) that has just shot an enemy unit, with a melee
   enemy within 3 columns that is no faster than it (its target, or the one that last hit it; not a worker), steps 4
@@ -681,6 +763,25 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   war, so it gives away where the army is. A drummer that is broken itself, beaten or aboard a ship does not drum.
   Computer players train one drummer, send it with each wave, and beat the charge once the wave is near its target.
   All numbers are first guesses for playtesting (`"drums": { "speed", "blow", "time", "wait", "heard" }`).
+- **Flyers** (`FlyerTests`; `glider` and `skyreaver` in `data/units.json`, the `flyer` role in `data/roles.json`,
+  `UnitRole.Flyer`; how they fly is the harpies', `flies` on a unit, `UnitMovement.Flight.cs`, `CombatSystem.Flight.cs`):
+  units the players train at the barracks that fly straight over walls, water, cliffs and chasms, out of reach of blows
+  struck hand to hand. The **glider** (Gliding, after Tools: 40 food and 60 wood, 35 seconds; every faction with a
+  barracks) is the scout: a light soldier on canvas wings, 45 hit points, 5 damage, the fastest unit on the map (9
+  blocks a second) and seeing 18 columns, flying 7 blocks up, for 40 food and 35 wood. The **skyreaver** (the Orcs'
+  Skyreavers, after Gliding: 80 food and 60 wood, 45 seconds) is the raider: a big orc on hide wings with a cleaver, 130
+  hit points, 13 damage, 7 blocks a second, flying 6 up, for 70 food, 40 wood and 15 iron. Both dive to strike and stay
+  low after each blow (1.2 seconds for the glider, 1.8 for the skyreaver), when spears and swords by their prey get
+  their hits in, then climb away. The flyer role is strong against workers, caravans, carts, casters and siege engines
+  and weak against ranged units, so archers, crossbows and the archers on towers hit flyers twice as hard; against
+  buildings a flyer deals a quarter. **Fighting them**: a player's ranged soldier fighting on its own weighs an enemy
+  flyer up in the air as if it were half as far off (`CombatSystem.SkyWeight`), so archers turn on the flyers
+  first; a flyer weighs workers, carts and caravans as it weighs soldiers (it is a raider), not as harmless. An army
+  that adapts sends its flyers, with its riders, after the enemy's casters, healers and engines (`ArmyTactic.Hunt`);
+  an army set to counter answers flyers it has seen with archers (`ArmySystem.Counter.cs`), and computer players from
+  Normal up train more archers when they see flyers (the role table in `Weight`). Computer players research Gliding
+  (Hard after Basic magic, the others after Sapping) and train a few gliders, the Orcs' Skyreavers last of their
+  own techs. The glider has no forms to evolve into yet. All numbers are first guesses for playtesting.
 - **Healing**: a unit that has not hit anything or been hit for 10 seconds gets back a quarter of a
   percent of its hit points a second (from half health, full in 3 minutes 20 seconds), or 2% a second
   within 12 columns of a town hall or house of its own, or near a goblin town it holds (full in 25 seconds), so a wounded army is
@@ -849,6 +950,30 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   unheld gate drops nothing, so the attacker's answer is to clear the walls first. Masonry no longer makes
   houses hold more: that bonus is gone (the manor and castle keep it unlocks are the roomier houses).
   Hard posts a ranged soldier from home by each of its gates that has murder holes, so they are held.
+- **Boiling oil** (every faction, no tech; `boilingOil` in `data/roles.json`, `OilRules`, `CombatSystem.Oil.cs`, `OilTests`):
+  any unit but a machine standing on a finished wall, gate or tower of its own side tips a pot of boiling oil onto the
+  enemy at the foot of it, on its own. Once a second each one that is ready looks at the ground within 2 columns of its
+  column, at least two levels below it and not under a building, for the 3 by 3 patch where the enemy is thickest: a
+  unit counts 1, a unit raising a ladder 2 and a machine (a battering ram, a siege tower, a catapult) 3, and it pours
+  only on a patch worth 2 or more that no oil is already falling or burning on. Each pot costs 4 wood from its side's
+  storage (with none, nothing is poured). The pot tips for a second, then the oil lands: everyone hostile in the patch is
+  scalded for 18 (no armour stops it; the kill is the pourer's), ladders raised there by hand catch and fall (a siege
+  tower's bridge, faced with hides, does not), and the oil burns there for 6 seconds, 7 a second to anyone hostile
+  standing in it. Machines, all timber, take three times both, so two pots burn a ram out. In rain or a storm the oil
+  scalds but does not catch. The pourer then waits 20 seconds. Those caught in burning oil who are free to move (not
+  holding their ground, not walking where they were sent, not machines, not on a wall) scramble out of it on their own,
+  keeping their orders, and come back at the wall once it has burnt out. So oil is the answer to a ram at the gate or
+  a crowd at a ladder, and the attacker's answer is to clear the walls first, or to come in the rain. Computer players
+  pour it like anyone (Hard already posts archers on its walls and by its gates). The unit panel of your unit on a wall
+  says "boiling oil ready" or "heating oil" with the seconds left, and of a unit in it "burning in boiling oil". The game
+  draws an iron pot over the edge tipping, the dark stream falling from its lip, a splash, and a pool burning under black
+  smoke that lights the wall (steaming in the rain) (`SiegeRenderer.cs`; `ui-oil-screenshots.sh`).
+- **Damage in stages** (look only, `SiegeRenderer.cs`): a wall, gate or tower that has lost a quarter of what it can take
+  shows hairline cracks across some of its faces, more and wider at half (branching) and at three quarters (with chips
+  knocked out of the face and dust trickling off its top), and the blocks beside a gap knocked in it are always a stage
+  further gone, so cracks spread out from a breach. Every block any building loses throws out chips of what it was made
+  of, tumbling and bouncing to the ground, and a puff of dust, and a wall, gate or tower knocked down raises a cloud of
+  dust along its whole length.
 - **Repair** (issue #150; `RepairCommand`, `UnitJob.Repair`, `EconomySystem.Repair.cs`, `RepairTests`): every
   player's workers, of every faction, repair their own damaged buildings, walls, gates and towers, with no tech
   needed. (It was first the Settlers' Craft guilds tech; Craft guilds gives salvage now, below.) Everyone gathers and
@@ -1234,7 +1359,7 @@ its commands played back ends the same. An order of the player's always comes fi
   your choice: once a wall of a Defence governor's town waits on it, masonry is recommended in the research alert.
   **Upgrading the town** (issue #445, `AutomationSystem.GovernorUpgrades.cs`): a governor (Zones or On) also grows
   its town's buildings, one at a time. Once nothing else is wanted (no building waiting for goods, no wall still to
-  lay), no site in the town is going up, you have 12 workers and nothing else in the town (walls aside) is being
+  lay), no site in the town is going up, you have 12 workers (or the town's housing is full, so it could train no more) and nothing else in the town (walls aside) is being
   upgraded, it upgrades the first building wanted, in its focus's order: Growth looks at the hall, houses, farms,
   smelters, storehouses, then barracks; Army at barracks first, then the hall, houses, farms, storehouses and
   smelters; Defence at storehouses (a warehouse cannot be captured or burned), barracks, the hall, houses, farms
@@ -1279,6 +1404,21 @@ its commands played back ends the same. An order of the player's always comes fi
   focus needs are recommended to you in an alert instead (see Research recommendations below). Nothing is
   trained without room in the houses and a minute's food left for everyone. With a governor in your town hall, the houses and farms for all-automatic workers above come
   from the governor instead.
+  **The steward's report, reserves and rebuilding** (`AutomationSystem.GovernorReport.cs`, `ReserveCommand`,
+  `StewardTests`): the governor finds where its next building goes even before you can pay for it, then saves up for
+  it (soldiers wait meanwhile, as above). Every look it notes what it is doing, for the hall's panel: building, saving
+  for a building (the good it is short of, how many more, and whether only because of your reserve), putting back a
+  building the town lost, walling, upgrading, strengthening the wall, paving a road, or nothing wanted; with the
+  workers it has and wants. The note decides nothing and is not part of the match's state. **Reserves**
+  (`ReserveCommand`, the Keep in reserve buttons, `PlayerEconomy.Reserve`, 0 to 5000 of each good): your governors
+  never spend below them, on buildings, upgrades, walls, roads or training (the 100 wood and 60 stone kept for upgrades
+  and walls, and the 100 stone kept for roads, become your reserve where it is more), and nor do rebuild orders, the
+  houses and farms of all-automatic workers, or automatic caravans (which keep 100 or your reserve, the more). Your own
+  orders, standing market orders and repeat training are yours and pay as before. **Rebuilding**: a finished building
+  that is destroyed in a governed town (within 48 columns of a governed hall of yours, the nearest hall where two reach)
+  is remembered as a ruin and put back as rebuild orders would, even with rebuild orders off, while that hall stands with
+  a governor; a building you take down yourself is not, and the hall itself is not (put back only by rebuild orders).
+  Turning rebuild orders off keeps a governed town's ruins. The numbers are first guesses for playtesting.
   **Town guard**: soldiers you hand to the governor (Shift+V or the Defend the town button with soldiers
   selected, which picks your nearest governed hall, or Alt+right click on the hall: a guard order on it)
   defend the whole town instead of only the hall. They fight enemies within 24 columns of the hall and let
@@ -1358,7 +1498,8 @@ its commands played back ends the same. An order of the player's always comes fi
   from the start for every unit a player trains (`PlayerEconomy.AutoCast`, `UnitStore.AutoCast`); computer players
   turn it off, since they cast their own. Every half second, for each player with a caster on auto-cast, automation
   looks at the enemy fighters that player sees within 24 columns (and 8 levels) of one, and in this order: mages
-  open a **chasm** on the line (across or along, through one of them) that catches the most of them, at least 3, and
+  freeze an **ice bridge** over the water where it freezes at least 2 of them fast (see
+  [Elemental combos](#elemental-combos)); they open a **chasm** on the line (across or along, through one of them) that catches the most of them, at least 3, and
   nobody else; failing that they raise an **earth wall** across the way of at least 2 enemy melee fighters on the
   move at the player's archers and casters, 4 to 16 columns off (none closer), halfway between and square to the
   way they come, if earth rises on 5 of its columns; marsh shamans **flood** the line under at least 2 enemies who
@@ -1390,7 +1531,8 @@ give, right after automation each tick, so a replay gives the same orders again.
   - *Attack a town* at a spot: the army goes for the enemy town hall nearest the spot within 24 columns (or,
     with none, their nearest building there), among buildings the player has seen. It forms up 10 columns short
     of it, then attacks it, fighting whoever comes; then the next building of theirs there, and so on. With
-    nothing of theirs left there, it holds the place it took.
+    nothing of theirs left there, it holds the place it took. A town it has not seen yet it marches to first, and
+    picks what to attack once it sees the place.
   - *Hold a place*: it goes there and fights what comes; a soldier that has strayed more than 6 columns walks back.
   - *Guard a road*: it goes to the road's first end, then walks up and down between its two ends on patrol,
     fighting what it meets.
@@ -1439,6 +1581,43 @@ give, right after automation each tick, so a replay gives the same orders again.
     one gone after, sends the whole main body at once. With every site in reach held it walks back to its post and holds
     it, so a site a rival takes back is retaken in turn. With dominion not played it only holds its post, and its button
     is hidden. The selection panel shows which site it is taking. All numbers are first guesses.
+  - *Set an ambush* (`ArmySystem.Ambush.cs`, `ArmyAmbushTests`): the player clicks the trap, a spot on a road, in a pass or
+    anywhere the enemy will come by.
+    - **Cover**: a column is in cover from the trap where a trunk, leaves or a bush stands at a soldier's height in two or more
+      of it and the eight round it, or leaves hang over its head (woods, bushes), or natural ground rises over a soldier's knees
+      one or two columns toward the trap (behind a ridge). Over ground walkable from the trap within 14 columns each way
+      (`HideReach`), dry and safe, at least 4 from the trap's spot (`HideGap`), the army takes as the middle of its cover the
+      covered column with the most covered columns within 3 of it (`HideSpread`), less a column for each column it lies from
+      the trap, and each soldier gets a covered column of its own round that middle, nearest first. With no cover at all it
+      lies on the trap's best ground, in plain sight. Worked out when the goal is set.
+    - **Getting into cover**: each soldier walks to its column without picking a fight. Set upon on the way, the ambush is
+      off and it fights. Once all are there (or after 30 seconds, `HideSeconds`) it lies in wait.
+    - **Lying in wait**: its soldiers hold their fire (they go for nobody on their own; one that is hit answers). A soldier
+      lying still in cover is hidden: an enemy sees it only from 3 columns (`VisionSystem.SpotSubmerged`, as a bog horror in
+      its pool), or from 8 (`KeenSpot`) with keen eyes, riders, flyers, heroes and anything that sees 12 columns or more
+      (`Keen`), and then only where it sees anyway (woods still screen sight); nobody goes for it on their own from further.
+      The army does not read the battle or adapt while it lies hidden. It knows of the enemy its player sees, and hears
+      those within 10 columns of one of its soldiers (`HearRadius`).
+    - **Springing it**: once the enemy is well inside the trap (one within 4 columns of its spot, `TrapInside`, with at least
+      60% of the enemy within 20 of the spot inside 8 of it, `TrapRadius`), or one comes within 4 of a soldier
+      (`AlertRadius`), or a soldier is hit, it strikes together: every soldier goes for the nearest enemy in the trap, war
+      drums beating. With the surprise, each soldier's first blow within 30 seconds (`SurpriseSeconds`) is 50% harder
+      (`SurprisePercent`) and every enemy in the trap loses 30 morale (`SurpriseMorale`; not monsters, heroes, ships or
+      machines). Sprung, it fights round the trap as any army does (reading the battle, adapting, its plan); once no enemy
+      has been round the trap for 8 seconds (`QuietSeconds`) it goes back into cover and waits for the next.
+    - **Too strong**: an enemy weighing 150% of its fit soldiers or more (`OutnumberedPercent`, the armies of its host by it
+      counting as its own) is let pass, the army keeping hidden, unless its battle plan says to fight (below).
+    - **Found**: once an enemy player sees one of its soldiers (with fog of war off: a soldier in cover from as near as it
+      would be found with it on, one in the open within an enemy's sight) the finder is warned ("Your scouts found 8 enemy
+      soldiers lying in wait") and the army fights at once, without the surprise, or slips away if the enemy outnumbers it
+      and its plan says so: the plan's rule for being outnumbered if it has one (a fall-back slips away, anything else
+      fights), otherwise any fall-back rule in it; with no plan, its own judgment (it slips away while it reads the battle).
+      Called to charge, it fights. Slipping away it walks, without fighting, to cover by the trap at least 12 columns from
+      whoever found it (`SlipGap`) and lies in wait there; with none it falls back to regroup as reading the battle does and
+      sets the trap again once it is back.
+    - The selection panel says where it stands ("lying in wait by 226,398, 8 of 8 hidden in cover", "letting 12 enemies pass:
+      too strong for it", "ambush sprung"), and the owner hears when it springs, lets an enemy pass or is found. Computer
+      players do not set ambushes yet. All numbers are first guesses.
   - *None*: it gathers where it is and waits.
 - **Main body**: the soldiers within 12 columns of where the army stands. Soldiers further off (reinforcements,
   the healed coming back, stragglers) walk out to it, fighting on the way, and join it once there.
@@ -1502,6 +1681,90 @@ give, right after automation each tick, so a replay gives the same orders again.
     attacks a town as before. The selection panel shows how it is getting in ("Siege: walled out, breaking through the gate at
     66,54, raising a ladder"). Like the rest of the army's orders it acts only through the commands a player could give, and
     only on soldiers with nothing to do (and the whole army when the breach changes). All numbers are first guesses.
+- **Adapting to the enemy** (`ArmySystem.Tactics.cs`, `ArmyTacticsTests`): once a second an army going about a goal reads the
+  enemy soldiers and monsters the player sees within 20 columns of its main body (`ReadEnemy`; wild monsters count here, beaten
+  and running units, workers, caravans and wild game do not), weighing each by `Power`, against its own main body, and picks the
+  tactics that suit (`Army.Tactics`, several at once). Each acts only through commands a player could give, and the soldiers it
+  gives orders to are left alone by the goal that step:
+  - *Spread out* (`Spread`): area attackers (anything with splash, bar keg bombers: mages, catapults, giants, the hydra) are at
+    least 20% of the enemy weight (`SpreadPercent`). Its marches send each soldier to its own place of the line, 3 columns from
+    the next and between ranks (`SpreadGap`, `MarchSpread`) instead of shoulder to shoulder; it spreads out at once when it
+    starts.
+  - *Brace for the charge* (`Brace`): riders are at least 30% of the enemy (`BracePercent`), one within 20 columns is charging
+    it (fighting one of the player's units or bound for its main body), none has yet struck home within 4 columns
+    (`BraceNear`), the army is not already at grips (half its main body fighting a foe within 4) and is not mostly riders
+    itself. It stops: its main body but its riders forms a line where it stands facing the riders, and once they are within 10
+    columns (`WallRadius`) those that can lock shields do. It holds until the riders strike home or turn away, then lowers the
+    shields it raised and takes up its goal again.
+  - *Hunt casters and engines* (`Hunt`): the enemy has casters, healers or siege engines in sight and the army has riders; each
+    rider not already on one attacks the nearest.
+  - *Rush the archers* (`Rush`, not while bracing): the enemy is at least 60% ranged (`RushPercent`) and the army at least 50%
+    melee (`RushMeleePercent`). Its soldiers not yet at grips attack-move straight at the archers' middle, loose (spread out if
+    it is spreading), and when it starts they beat war drums and set off on a forced march if they have them ready.
+  - *Keep away* (`Kite`): the enemy is at least 60% melee slower than the army's slowest archer (`KitePercent`) and archers are
+    at least 30% of the army (`KiteRangedPercent`). An archer such a foe comes within 5 columns of (`KiteRadius`) steps 5
+    columns straight away from it (`KiteBack`), then shoots again.
+  - *Gang up* (`GangUp`): one foe is at least 40% of the enemy weight (`BigPercent`) with at least 4 times the army's average
+    hit points (`BigHpTimes`): every soldier of the main body not hunting attacks it (`Army.BigFoe`).
+  - Breaking into a walled town under its siege plan it does not rush, brace or keep away. An army called to charge does not
+    brace or keep away. An army standing down (no goal) does not adapt, as it does not read the battle.
+  - **On or off** (`ArmyTacticsCommand`, `Army.Adapts`, the Adapts button on the second goal row, so the panel keeps its width):
+    on for a new army; off ("Fixed tactics") it forgets its tactics and drops a brace. The selection panel names the tactics it
+    fights with ("Tactics: closing fast on the archers, riders hunting casters and engines"). All numbers are first guesses.
+- **Battle plans** (`ArmySystem.Plans.cs`, `ArmyPlanTests`): the player gives an army a few "when this happens, do that"
+  rules (`ArmyPlanCommand`, `BattleRule`, at most 6, `MaxRules`), looked at in order once a second while it goes about a goal;
+  it acts on the first whose "when" holds (`Army.Acting`), and the selection panel says which in plain words ("Plan
+  (Cautious): when outnumbered, falling back to the nearest tower (rule 2)"). The plan steers the army's own judgment
+  rather than adding to it:
+  - *When*: outnumbered (the enemy within 20 columns at 150% of its main body or more, `OutnumberedPercent`), losing the
+    fight (as for reading the battle), down to half strength (`HurtPercent`), riders charge (as for bracing), facing archers
+    (60% of the enemy ranged), mages or catapults hit (20% of the enemy area attackers), a great monster comes (as for ganging
+    up), the enemy line breaks (40% of the enemy weight there running, `BreakPercent`), it has the upper hand (twice the
+    enemy's weight, `WinningPercent`). The armies of its host standing by it count as its own.
+  - *Do*: fall back to the nearest tower, the nearest town hall or the nearest safe place (regrouping as reading the battle
+    does, at a rally point of that kind if one is safe, otherwise at any; out again the same way); form a spear wall (a
+    brace facing the riders, or the enemy's middle, shields locked); hold its ground (its line where it stands, facing the
+    enemy, no chasing); spread out; close in fast (a rush at the archers, or the enemy's middle); charge (the nearest enemy,
+    drums beating); chase them down (each soldier not at grips attacks the nearest enemy running away within 20 columns);
+    use its abilities (once, as the rule starts).
+  - *Steering*: with a plan the army falls back only by a rule (it takes over reading the battle, and the Reads battle button
+    waits); spear wall, spreading out and closing in force those tactics of adapting to the enemy on while their rule acts,
+    even with Adapts off, and charging, chasing and holding keep it from bracing or keeping away. Holding, a spear wall and
+    chasing keep it from its goal while they act. With no rule acting it goes about its goal and adapts as without a plan.
+    An army called to charge skips its fall-back rules. A plan with no fall-back rule sends an army regrouping out again.
+  - *Ready-made plans* (`ArmySystem.Preset`, one click each in the panel's Battle plan row; changing one makes it the player's
+    own, `BattlePlan.Custom`): *Cautious* (down to half strength: the nearest town hall; outnumbered: the nearest tower;
+    losing: the nearest safe place; riders charge: spear wall; mages or catapults: spread out), *Aggressive* (the line
+    breaks: chase; riders charge: spear wall; archers: close in fast; a great monster: abilities; the upper hand: charge) and
+    *Hold the line* (riders charge: spear wall; mages or catapults: spread out; outnumbered: hold its ground; the line breaks:
+    hold its ground). No plan is the army's own judgment. Edit rules opens the rules: a click on either part steps to the
+    next choice (right click back), Up moves a rule up, X takes it out, Add a rule adds one. All numbers are first guesses.
+- **Fighting as one** (`ArmySystem.Joint.cs`, `ArmyJointTests`): the player joins two or more of their armies into a host
+  (`ArmyHostCommand`, the Join forces button with soldiers of several armies selected; with one army selected, Fight alone takes
+  it out again; a host left with one army is gone). The armies keep their own setup, but:
+  - *One goal*: Attack a town given to one army of a host goes to all of them (and an army joining a host where one is already
+    attacking a town takes that goal up). Other goals stay the army's own.
+  - *One target*: the armies attacking the same spot agree on the building the first of them picks, and on the next when it falls.
+  - *A side each*: the sides lie `SideDistance` (16) columns out from the target, fanned round the way the armies come from: two
+    armies 120 degrees apart (`SideAngle`), three or more 60 degrees apart, centred (six sides at most); each army takes the side
+    on its own hand of the others, so their ways do not cross. They are shared out again when an army joins the attack or drops
+    out of it (falling back, helping).
+  - *Waiting*: each marches to its side (in formation if it marches in one), fighting what comes, and waits there once its main
+    body is within `SideRadius` (6) of it, leaving the target alone.
+  - *The strike*: once every army going about the attack is on its side, they strike together: each sends its whole main body at
+    the target from its side, war drums beating, and from then on each fights its way in as an army attacking a town does (its
+    siege plan included). They strike early when a waiting army is set upon (a quarter of its main body fighting,
+    `SprungPercent`), or once the first army has waited 45 seconds (`WaitSeconds`). A new town to attack has them gather again.
+  - *Help*: once a second, an army of a host that is losing (fighting with the enemy within 20 columns at 120% of its main body
+    or more) or has fallen back outmatched within its regroup wait is sent help: the other armies of its host within 64 columns
+    (`HelpReach`) going about a goal, not striking, set upon or in trouble themselves, nearest first, until together with it they
+    weigh at least 150% of the enemy there (`ReengagePercent`). A helper marches on the enemy round the ally, fighting, and takes
+    up its own goal again once the ally is out of trouble with no enemy left round it, is gone or has left the host.
+  - *Counting allies*: an army reading the battle counts the main bodies of the other armies of its host within 20 columns of it
+    as its own, so it does not flee a fight its allies stand in; one regrouping counts those fighting where it fled, or standing by
+    it, toward going back in.
+  - The selection panel says who it fights with and where it stands ("With army 1: in place on its side, waiting for the others
+    (1 of 2 in place)", "striking together", "marching to help army 2, which is losing"). Computer players from Normal up attack this way too (see "Joint attacks" under Winning and computer players). All numbers are first guesses.
 - **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.
@@ -1523,11 +1786,107 @@ give, right after automation each tick, so a replay gives the same orders again.
   rallied to the army, and nothing is queued over the player's own training. A kept army is not disbanded when its last
   soldier falls: its rallied buildings build it up again, the recruits gather where they come out and the army takes up
   its goal again. Turning it off forgets the makeup.
+- **Training counters** (`ArmyCounterCommand`, `ArmySystem.Counter.cs`, `ArmyCounterTests`): off unless the player turns
+  it on for an army, which also keeps it up to strength. While any army of theirs counters, once a second the player
+  notes every enemy soldier and monster they see (not workers, caravans, carts or boats) and its role, and forgets one
+  not seen for 180 seconds. When a building rallied to a countering army trains one of its losses again, it trains the
+  kind that best beats what was seen instead of the kind the army is shortest of: each kind it can train (no hero,
+  nothing paid in clan honour, no more mana than the player has) scores 6 for every enemy seen of a role it is strong
+  against and loses 4 for every one of a role strong against it (the role table in `data/roles.json`: spearmen against
+  riders, riders against archers, archers against spear lines). The best score above 0 is trained, ties going to the
+  kind the army is kept at most of; with none above 0 (no enemy seen, or none any kind beats) the loss is trained in
+  kind. A counter it cannot pay for yet is waited for, not swapped for a lesser kind. Everything else is as for keeping
+  strength: the rallied buildings only, one at a time, while there is room in the houses, nothing over the player's own
+  queue. The makeup does not change, so once the enemy is forgotten losses are trained in kind again. Each time it
+  starts training a new kind it tells the player which and against what (an alert: "Army 1 now trains spearmen to
+  replace its losses: they beat the 11 riders you have seen"), and the army panel says what it trains now and why.
 - **Battle calls** (`ArmyCallCommand`): *charge* (every soldier attack-moves at the enemy nearest the body within
   20 columns that the player sees, or else at the goal, war drums beating; it also ends a retreat), *retreat*
   (home without fighting; it waits there until it is given a goal or a charge), and *abilities* (the soldiers and
   heroes use the abilities they have ready that need no target: the charge of war drums, forced march, glamour,
   caltrops and smoke bombs).
+
+- **The general** (`ArmySystem.General.cs`, `GeneralTests`): the player puts armies under their general
+  (`ArmyGeneralCommand`; the first appoints one, defending) and picks the war it runs (`GeneralCommand`,
+  `WarStrategy`). Every 2 seconds it gives the armies under it their goals, the same goals the player gives, so each
+  still marches, reads the battle, adapts and regroups on its own. *Home comes first*, whatever the war: a town whose
+  hall has enemies within 24 columns that outweigh the armies there is sent help, nearest first (those attacking a
+  town last), until ours weigh half again as much (a unit's weight is its hit points times its damage a second); an
+  enemy that outweighs all the armies two to one is met by every one of them at that town, under its towers.
+  *Defend our lands*: the rest are posted over the towns to defend them, and an enemy force seen within 56 columns of
+  a hall (outside the town) that they outweigh by half again is driven off by the nearest. *Wear them down*: one
+  army (with two or more) guards home, and the rest raid the enemy's outlying buildings, seen, more than 30 columns
+  from every town hall of theirs seen, not walls, gates or towers, with no more defenders seen round them than the army
+  weighs, nearest first and one army to a building; a raid that falls back outmatched leaves that building alone for
+  2 minutes; with nothing to raid they hold the border, a third of the way to the enemy. *Take a town* (a click on
+  it): all but one guard (with three or more) gather 56 columns short of it on the side of our nearest town (out of
+  reach of its towers and the defenders that turn out round it; 110 columns short on the way home, never past our own
+  town, whatever the approach, while they have less than the weight the attack takes (moving up only once strong enough), so they wait for reinforcements away from the enemy's
+  door; either spot moved toward home off any danger the player knows of, see "Safe marches"),
+  and once they weigh 150% of its defence as last seen and are all in place (or have waited 60 seconds with enough in
+  place, and those in place at least 60% of their whole weight, so one army never strikes alone while the rest are
+  still on the road) they strike together as one host (see "Fighting as one"). The attack fails when half its armies fall back
+  outmatched or it is down to 40% of the weight it struck with: the armies fall back 110 columns short of the town on
+  the way home, clear of known dangers (those regrouping on their own do so and come there after), and recover there
+  for at least 45 seconds and until none is still regrouping or healing (3 minutes at most). The defence that beat it
+  is remembered, and the approach changes: from another side a quarter turn round the town (the other way if that
+  side's gathering place is in danger), then wearing the town down first (raiding its outlying buildings within 64
+  columns until twice its defence), and so on in turn. Reinforcements put under the general mid-attack join the host. With nothing of the enemy's left
+  there the town is taken and the general goes back to defending. It says what it does and why (`Says`), and an
+  attack, a pull back, help sent home, a force driven off, a raid beaten off or a town taken comes as an alert
+  (`GameEventKind.GeneralNews`). Any order of the player's to one of its armies (a goal, a charge or a retreat,
+  joining or leaving a host) wins: that army leaves the general's command until it is put back. With no armies left
+  under it, it says so.
+- **Safe marches** (`ArmySystem.Route.cs`, `SafeMarchTests`): an army marching 40 columns or more plans its way round
+  the dangers its player knows of (`Perils`): monster lairs and camps it has seen that are not cleared (the warlord's
+  camp among them), out to how far their pack chases and roams plus 10 columns, and enemy town halls it has seen, out
+  to 40 columns. When the straight way passes within one, and neither end is inside it (an army clearing a lair, or
+  attacking a town, still goes there), it marches first to a waypoint beside it (`Army.ViaX`, `ViaZ`): to the side
+  the way already leans, 1 to 2.5 times the danger's reach out from its middle, on dry ground, with both legs and the
+  waypoint clear of every danger (or crossing just one other, when nothing better is found). From there it plans the
+  next leg, up to 4 waypoints a march; one it gets no nearer for 20 seconds (water or a cliff in the way) it gives up and goes on. It plans once for each place it is sent and again when it goes out after
+  falling back, so the cost is small. Every goal's march uses it, the general's armies too; a player's direct orders
+  to soldiers never do. Computer players from Normal up send their waves the same way (`AiPlayer.Launch`, `_via`).
+  Wild beasts falling on an army on its march (striking one of its soldiers more than 72 columns from where it is
+  going, `Beset`): the army closes ranks (`Army.ClosingRanks`), every soldier of it within 40 columns turning on the
+  beasts together rather than marching on and leaving those set upon to be pulled down one by one, until none has
+  struck it for 5 seconds (30 seconds at most, and not again for as long after); then it marches on. The spot is
+  remembered as a danger to its player for 10 minutes, 36 columns round (`FeltCount`, one spot for all within 36 of
+  it), and a march that learns of a new danger on the way plans again from where it stands, so the next army that
+  way goes round it. On a vast map's frontier the hurt of an army on the march stay with it rather than walk home
+  alone through the wilds. A player's soldiers marched by hand get none of this, so the frontier stays as deadly to
+  a blind march as ever.
+
+- **Battle lessons** (`ArmySystem.Lessons.cs`, `LessonTests`): each side keeps a short record, for the match, of what its
+  rivals have done to it, and only of what it could see itself. Nothing is learned from a rival's side of the fog.
+  - *Ambushes*: each side whose soldiers were caught in a rival's sprung ambush (with the surprise), or whose units found
+    one lying in wait, remembers the place (`LearnedTrap`; ambushes within 16 columns of one another, `TrapMerge`, are
+    one place). The second time at one place (`TrapTimes`) its armies learn it: the place becomes one more danger for safe
+    marches, 18 columns round (`TrapPeril`), so every army of theirs marching past goes round it (computer players' waves
+    from Normal up too), and the player is told once ("Your armies learned: the Orcs' soldiers lie in wait here (met
+    twice). They march round it now", a quiet alert). While an army goes round one the army panel says so ("Going round
+    the ambush at 220,310: lain in wait for you there twice"). A trap not met again for 10 minutes is forgotten
+    (`TrapForgetSeconds`), and at most 8 are kept (`MaxTraps`).
+  - *Ways in*: every 2 seconds each side looks round its finished town halls. Three or more soldiers of one rival seen within
+    24 columns of one (`RaidMin`), none of that rival seen there for the last minute (`RaidGapSeconds`), are a new raid, and
+    it is counted by the eighth of the compass round the town their middle is in (`SideOf`). Two raids from one side
+    (`ApproachTimes`) make it that rival's way in (`Approach`).
+  - *Banes*: each of the side's units that falls to a rival's soldier it can see at that moment is counted by the killer's
+    role (workers, caravans and carts left out). A role that dealt at least 40% of those losses (`BanePercent`), and at
+    least 4 (`BaneMin`), is that rival's bane (`Bane`).
+  - The counts of raids and losses halve every 5 minutes (`FadeSeconds`), so the newest habits count most and a habit
+    given up is forgotten.
+  - *Computer players* act on what they learned, so repeating one trick stops working: they march round the ambushes they
+    met twice; an ambush party of theirs that was found, beaten or waited out its time with nothing sprung leaves its place
+    spent for 10 minutes, and the next is laid on another spot of the way (more than 16 columns off), or there again if no
+    other has cover; once a rival has come at their town from one side twice, their ambushes lie on that side instead of on
+    the straight way to the rival's hall; and the battle plans of their armies (`PlanFor`) meet a kind of troops that dealt
+    35% or more of their remembered losses (`BaneRulePercent`) before any is in sight: archers rushed, riders met with a
+    spear wall, mages and catapults spread against. Their leader says a line when they learn something
+    (`LeaderMoment.Learned`, at most one every 2 minutes).
+  - Lessons only change the orders armies are given through the commands a player could give, so a replay learns the same
+    again. `--no-lessons` in the match runner turns learning off for a whole run, and `--lessons` prints what each side
+    learned. All numbers are first guesses.
 
 Armies are part of the game state. The Army rows of the selection panel (F8, issue #344) form armies and give
 goals, setups and calls; see [Playing](playing.md). All the numbers
@@ -1552,6 +1911,86 @@ fighting, so an army kept alive is worth more than a fresh one.
 - In the game: gold chevrons over the head, one a rank; a gold ring and a pop of the chevrons on rising; the rank
   and valour in the unit panel; the count of each rank in a group's panel. Test and scripted runs: `valor A,B,C` in
   `InputScript.cs`; `veterans`, `champions`, `promotions` in `print`.
+
+## Hero levels and skills
+
+`src/Sim/Units/HeroSystem.cs` and `src/Sim/Units/CombatSystem.HeroSkills.cs` (tests in `HeroSkillTests.cs`, skills in
+`data/heroskills.json`): every hero (the Settlers' six, Clan Kage's master ninja, the Reptilians' swamp king, the Elves' wildwood queen and the Gravebound's lich) grows as it fights, and picks how.
+
+- **Renown** (`UnitStore.Renown`): from the moment it is a hero, it earns 1 for each hit point it takes off an enemy
+  unit (as valour is earned) and 25 for each enemy unit it kills, and 2 for each second it spends building (so the
+  Master Builder rises too). It is apart from valour and experience: a hero earns all three.
+- **Levels**: a hero starts at level 1 and reaches level 2 at 150 renown, 3 at 400 and 4 at 800 (`HeroSystem.LevelRenown`).
+  Reaching a level it takes heart (full morale), its player gets an alert (`GameEventKind.HeroLevelled`), and two
+  gold-white rings swell out from under it.
+- **Skills**: at each level from 2 its type offers two skills (`HeroSkillDef`), and the player picks one, for good
+  (`LearnSkillCommand`). Picks are made in order: the level 3 pick waits on the level 2 one. A hero waiting on a pick
+  has a ring under it, the unit panel says so and the hero row has a button for each skill.
+- **What skills do** (the `kind` in the data, each with its own numbers; first guesses to be tuned in playtests):
+  - *strikes*: each blow or shot that lands on a unit also strikes up to `count` other enemies within `radius` of the
+    struck (nearest first), at `percent` of the damage, as a blast's splash is (Sweeping blows, Split shot, Trample,
+    Chain fire...).
+  - *finisher*: a blow that leaves an enemy unit at or under `percent` of its hit points kills it outright; never a
+    hero, a machine or a boat. A red ring snaps shut where it falls. A wild boss is not finished off: the finisher lands a
+    crushing blow on it instead (see Boss fights, below).
+  - *lifesteal*: `percent` of the damage its blows, splash and strikes deal to units comes back to it as hit points.
+  - *second wind*: brought under `below` percent of its hit points and still standing, it gets `percent` of them back
+    and full morale, at most once every `seconds`.
+  - *warcry*: each enemy unit it kills gives its side's units within `radius` `amount` morale and takes as much from the
+    enemies there (not from monsters, heroes, machines or boats).
+  - *dread*: each blow of its that lands takes `amount` morale from the struck, as a giant hornet's sting does.
+  - *aura*: its rally reaches `radius` blocks further and what it gives (steady, inspire, volley, spur, undermine,
+    quicken, hasten) is `percent` stronger; steady is at most 90.
+- **Letting the game choose** (`AutoSkillsCommand`, the hero row's Auto skills button): once a second each hero of the
+  player that waits on a pick takes the choice that best fits the fight round it (`HeroSystem.AutoPick`, within 10
+  blocks): strikes and dread are worth more with more enemies near, a finisher most against one to three, lifesteal and
+  second wind more the more the hero is hurt, aura and warcry more with more of its own side near. Ties go to the first
+  in the data. Computer players always let it choose (`AiPlayer.Start`).
+- Test and scripted runs: `renown N` in `InputScript.cs`; `hero_level`, `hero_pick`, `skills_learned`, `auto_skills`,
+  `hero_strikes`, `finishing_blows` in `print`; `scripts/ui-hero-skills-screenshots.sh`.
+
+## Hero tactics
+
+`src/Sim/Units/CombatSystem.HeroTactics.cs` (tests in `HeroTacticsTests.cs`): a player's hero fighting on its own fights
+like a hero, not like any soldier, as boldly as its player sets it (`HeroBoldnessCommand`, `UnitStore.Boldness`; the hero
+row's boldness button). Every hero starts **Steady**; it can be set **Bold**, **Cautious** or **Off** (no hero tactics: it
+fights as any soldier does). Computer players' heroes are Steady too.
+
+- **Sizing up** (`Beats`): an enemy hero or a wild boss in sight is weighed against the hero, each side's might (hit
+  points times damage a second, as armies weigh units) with half that of the fighters of its own side within 8 columns
+  (`HelpRadius`). Steady wants at least as much as the other side, Cautious half again as much, Bold 60% of it
+  (`MarginPercent`). One it is a match for it seeks out: it counts as nearer for its battle sense (30% of the distance,
+  `DuelWeight`); one it is not it leaves to the others (four times as far, `OutmatchedWeight`). So a lone Marshal leaves
+  a stone giant alone, but with a dozen knights round it a bold one leads the fight on it (and its finisher's crushing
+  blows land, see Boss fights).
+- **Finishing**: with a finishing blow learned, an enemy at or under the blow's mark counts as nearer (30%,
+  `FinishWeight`; not machines or boats).
+- **Guarding**: an enemy fighting a hero counts as nearer (50%, `GuardWeight`) for every other unit of the hero's side,
+  heroes and soldiers alike, so they close round a hero in trouble.
+- **Pulling out** (`StepHeroTactics`, twice a second): down to its boldness's mark (`PullOutPercent`: Cautious half its hit
+  points, Steady a third, Bold a fifth; 20 more when what hit it last is a hero or boss it is no match for,
+  `OutmatchedExtra`), with an enemy on it (it was hit, or an enemy fighter is within 6 columns), a hero not in an army
+  walks out of the fight without fighting. It does not if the enemy it fights would fall in under half the time the
+  enemies on it take to bring it down (`Winning`): it finishes that fight first. It goes to a healer of its side in sight;
+  else behind its own side, 5 columns beyond the middle of their fighters within 16 columns (two at least) on the far side
+  from the enemy (`HeroCover`); else, if no enemy melee fighter within 6 columns is faster than it (`Outrun`: then walking
+  off would only give it its back, and it fights on), to its nearest town hall within 120 columns (`PullOutReach`; at home
+  already it fights for it), or 14 columns straight away from the enemy. A melee hero with a healer in sight is patched up
+  behind it as any soldier is (see Patching up the wounded), and an army's hero is sent home or to a healer by its army:
+  both at the hero's own mark (`CombatSystem.Hurt` reads it), so a bold hero stays in the line longer and a cautious one
+  leaves sooner.
+- **Recovering** (`HeroRecovering`): until it is back to 90% of its hit points (`ArmySystem.HealedPercent`) a hero that
+  pulled out holds its ground, striking only what comes within its reach; then, standing idle, it attack-moves back to
+  where it left the fight (where it was going, if it was on an attack-move or a patrol), fighting on the way.
+- **Direct orders win**: all of this is only for its own fights (fighting what it meets, an attack-move or a patrol). A
+  hero told to attack, guard, move or hold its ground does as it is told however hurt, and any order given to one that
+  pulled out calls off its going back.
+- **On and off** (`HeroTacticsTests.Waves`): a Marshal and four spearmen holding a town against six waves of a rival's
+  spearmen (3 to 8 a wave, the last led by the rival's Marshal), two spearmen joining at each wave, twelve times over:
+  with tactics off the Marshal lived through 3 of the 12, Steady 5, Cautious 5, Bold 4; the Steady survivors earned
+  nearly twice the renown (3987 to 2111), and the side killed about as many (265 of the rival's units to 271).
+- Counted: `HeroPullOuts`, `HeroRejoins`; boldness and the spot to go back to are in the units' state hash. All numbers are
+  first guesses for playtesting.
 
 ## Evolution
 
@@ -1700,11 +2139,12 @@ areas, and Orcs who beat a wolf keep it.
   (`MonsterSystem.WildCount`, `BeyondWildness`): the land beyond the default map's area counts twice, so the
   large 1024 map (`RegionGenerator.LargeSize`, picked on the start screen) has 5.75 times the data's count
   rather than 4 (5, 11, 5, 11 and 11; any other kind likewise), and the default map and smaller ones get as
-  many as ever. Each den is at least 100 blocks from
+  many as ever (the vast 1536 map, `VastSize`, 15.75 times). Raiding camps beyond the default map's count go out to
+  the frontier rather than to the starts (see [The frontier](#the-frontier-of-the-large-and-vast-maps)). Each den is at least 100 blocks from
   every start and 40 from any other lair or town. A boar herd is three boars (80 hit points, quick, tusks
   that pierce) that pay 200 food; Orcs who beat a boar can ride it, and the spearman becomes a tusker (see
   Beast mounts, below). A stone giant stands alone and is a **late-game boss** (issue #308,
-  `StoneGiantTests`): 2000 hit points, slow, heavy armour (4 on every part) and crushing blows of 45
+  `StoneGiantTests`): 2400 hit points, slow, heavy armour (4 on every part) and crushing blows of 50
   every 1.75 seconds that sweep (`splash` 2: everyone within 2 blocks of whom it strikes is struck too), so the army a
   match starts with, or twice it, falls before it, and it takes a late army (ten knights, ten longbowmen, six
   lancers, six battle mages and three healers beat it). It pays 600
@@ -1921,6 +2361,173 @@ areas, and Orcs who beat a wolf keep it.
     damage). Computer players hunt a barrow only when they have a healer to bring along (`AiPlayer.Huntable`, `Healer`).
   With day and night off (as in AI matches) the wights only guard their barrow and rise again. All numbers are first guesses
   for playtesting.
+- **Bandits waylay the roads** (`BanditTests`; `bandit` in `data/units.json`, `waylay` in its lair, `LairDef.Waylay`/`WaylayDef`,
+  `bandit_hideout` in `data/buildings.json`, `MonsterSystem.Bandits.cs`): one **bandit hideout** for each 512 by 512 blocks of
+  map lies in the forest, at least 72 columns from every city-state and every start (`MonsterSystem.PlaceHideouts`, `HideoutTownGap`, placed after every other lair, its outlaws coming at the first step,
+  so the rest lie where they did and every unit keeps its number), spread like any lair, round a lookout platform of lashed
+  poles hung with green cloaks. **No glade is cleared round it**, so the trees hide it from afar (forests screen sight): it is
+  found by walking into the woods or looking down from high ground. Four **bandits** keep it: hooded outlaws in green
+  cloaks, 90 hit points, quick (6.5), long knives slashing 9 a second, armour 1 on the torso, sight 11, guarding 10 columns
+  with a leash of 16; the hideout takes in a new bandit every 60 seconds while it stands, up to seven, so only **knocking the
+  hideout down clears it**.
+  - **Lying in wait** (`"waylay": { "first": 600, "every": 180, "party": 4, "range": 160, "wait": 150, "spring": 10,
+    "escort": 8, "carry": 40, "strike": 50 }`): from the tenth minute, and three minutes after each ambush ends, a hideout more
+    than four strong with none of it fighting looks at the players' caravans and carts on the move within 160 columns. On each
+    one's straight way from where it is to where it is going it takes the column nearest the hideout, and of those the one
+    nearest the hideout, on dry ground at least 20 columns from every player's building (`MonsterSystem.AmbushSpot`,
+    `AmbushTownGap`): bandits waylay the roads, not the towns. With nothing on the move it looks again 5 seconds later. Four
+    of the newest go there and lie in wait (`WaylayState`). **Lying in wait they are hidden** as a bog horror in its pool is
+    (`MonsterSystem.LyingInWait`, `Hidden`): with fog of war on, players see them only within 3 columns of one of their units,
+    nobody's units go after them on their own from further, and they go for nobody on their own either. The game draws them
+    crouched. A player with a caravan or cart within the range whose unit comes close enough to see them is warned once
+    ("Your scouts spotted 4 bandits lying in wait by the road", `GameEventKind.AmbushSpotted`).
+  - **The ambush**: the first caravan or cart of a player's to come within 10 columns of them is fallen on, **unless it has
+    an escort**: at least as many of its owner's fighting units (not workers, caravans, carts or boats) within 8 columns of it
+    as there are bandits lying in wait. An escorted one is let pass and the bandits stay hidden. Each bandit's first blow out
+    of the ambush lands 50% harder (`MonsterSystem.Spring`), and the owner hears of it ("Bandits ambushed your caravan on the
+    road", `GameEventKind.Ambushed`). From then on the hideout counts as raiding that player (`Lair.RaidPlayer`), so
+    computer players fight the bandits like raiders and hunt the hideout first (see "Raided by monsters").
+  - **Robbing**: each bandit that comes within 2.5 blocks of the caravan or cart takes up to 40 of what it carries and makes
+    for the hideout with it, fighting nobody; the rest cut it down. A caravan robbed bare fetches a new load before it trades
+    again (`EconomySystem.Robbed`). Once it is down, robbed bare, or after 30 seconds, the party goes home; one that waits
+    150 seconds with nothing passing goes home empty-handed, and one that cannot reach its spot in 90 seconds gives it up.
+    Brought home, the goods go on the hideout's **hoard**; **a laden bandit killed on the way pays its load** into its killer's
+    storage nearest it, as the gnolls do.
+  **Whoever knocks the hideout down** gets 100 gold, 60 food and 40 wood and its whole hoard, no ambush comes from it after,
+  and either faction takes up the **bandit chief's hood** from its den (a relic: +20 hit points, +4 damage). Guard the
+  caravans (see Armies) answers an ambush, and Clear the lairs finds the hideout once its den is known. A hideout placed in
+  test mode takes in the bandits it needs and lays an ambush as soon as a caravan or cart is on the move. Orcs beat bandits
+  as they beat any monster, and keep them. All numbers are first guesses for playtesting.
+- **Harpies fly over the walls** (`HarpyTests`; `harpy` in `data/units.json`, `flies` on a unit, `UnitDef.Flight`/`FlightDef`,
+  `perch` in its lair, `harpy_eyrie` in `data/buildings.json`, `UnitMovement.Flight.cs`, `CombatSystem.Flight.cs`,
+  `MonsterSystem.Flyers.cs`): the first flyers. Two **harpy eyries** for each 512 by 512 blocks of map stand in the hills,
+  each climbed to the highest ground within 6 columns of where it was dealt (`MonsterSystem.Perch`), a ring of planks round
+  a nest on a stone footing. Three **harpies** keep one: winged women in slate feathers with yellow talons, 70 hit points,
+  speed 6, slashing blows of 9 every 2.2 seconds, sight 14; the eyrie hatches another every 45 seconds while it stands, up
+  to six, so only **knocking the eyrie down** clears it.
+  - **Flight** (`flies` with `height`, `low`, `snatch`): a flyer takes no path. It flies straight at where it is going, 6
+    blocks over the highest ground under it and up to 6 columns ahead, so walls, cliffs, rivers and the sea are nothing to
+    it; it does not fall, and rising ground lifts it at once. It climbs a level every 3 ticks (back up in about a second) and
+    drops a level a tick. With nothing to do it lands where it is.
+  - **Out of reach in the air**: while a flyer is more than 3 levels over the ground (`Aloft`) no one fighting on foot can
+    strike it; only shots (archers, towers, mages, siege engines) reach it. To strike, it **dives** at its foe, strikes from
+    beside it, and **stays down** for 1.5 seconds after each blow (`low`, `UnitStore.Low`), which is when spearmen and
+    swordsmen get their blows in; then it climbs away again.
+  - **Picking off the weak** (`CombatSystem.PreyWeight`): harpies go for workers, carts, herds and stragglers before
+    soldiers; a soldier with another of its side within 4 columns counts as 4 times as far off.
+  - **Snatching**: a harpy out on a raid with nothing in its talons that strikes a worker or cart carrying goods takes up
+    to 20 of them (`MonsterSystem.Snatch`), joins the raid if it was not on one, and flies them straight home to the hoard.
+  - **Raids** (`raid` in its lair, as the gnolls'): from minute 12, every 4 minutes, three harpies fly at the storage of
+    any player within 180 columns of the eyrie, straight over any wall round it and over anyone in the way (raiding
+    harpies are after the goods, not a fight: `MonsterSystem.GoRaid`), and carry off 20 goods each. The owner is warned
+    ("3 harpies from an eyrie are flying at your town"). A laden harpy killed on the way pays its load into its killer's
+    storage. An eyrie placed in test mode hatches up to raiding strength at once and sends its first raid within 5 seconds.
+  **Whoever knocks the eyrie down** gets 60 food, 40 iron and 60 gold and its whole hoard, and Orcs or Settlers take up the
+  **storm pinion** from its nest (a relic: +20 hit points, +3 damage). A harpy shot down out of the air plummets to the
+  ground. All numbers are first guesses for playtesting.
+- **Rockmaws burrow under the walls** (`RockmawTests`; `rockmaw` in `data/units.json`, `burrow` in its lair,
+  `LairDef.Burrow`/`BurrowDef`, `maw_pit` in `data/buildings.json`, `MonsterSystem.Burrows.cs`): one **maw pit** for each
+  512 by 512 blocks of map lies in the hills, a funnel of loose earth round a ring of standing teeth. Three **rockmaws**
+  keep it: grubs as long as a cart in plates of grey shell, 300 hit points, speed 3.5, crushing bites of 16 every 1.8
+  seconds, armour 2 to 3, sight 9; the pit breeds another every 90 seconds while it stands, up to four, so only
+  **knocking the pit down** clears it.
+  - **Raids from below** (`raid` and `burrow` in its lair): from minute 18, every 5 minutes, two rockmaws set out for the
+    storage of the nearest player within 200 columns. Each **digs in** where it stands (4 seconds, sinking into the
+    ground, open to blows the while), then **tunnels** straight at the storage at speed 3 under everything: walls,
+    gates, towers and rivers are nothing to it, and nothing on the surface can strike it (`UnitStore.Delving`). It goes
+    into no grid, no fight and no count of units in the way.
+  - **The churned-earth trail**: every column a burrower passes under is churned for 20 seconds, a line of heaving
+    clods anyone who sees the ground there can follow; a burrower itself is seen only as the ground heaving over its head
+    where the player sees or hears that column. Its target is warned when one comes within 40 columns of its storage
+    ("The ground rumbles under your town: 2 rockmaws are about to burst up by your storage"), and from then on feels the
+    burrowers coming even through the fog (`MonsterSystem.Felt`).
+  - **Bursting up** (`Surface`): a burrower comes up within 2 columns of the storage, or earlier **under an army in its
+    way**: 3 or more of a player's soldiers within 3 columns of it once it has been under the ground for its dig time and
+    3 seconds more. It throws up a crater a column round and **throws everyone within 3 columns off their feet** for 2
+    seconds (no walking, no blows), with a crushing blow of 30. Soldiers that are **braced** take half and keep their feet:
+    in a shield wall, holding a wall, or standing idle with nothing to do. Siege engines and heroes are never thrown. The
+    owners hear it ("A rockmaw burst up out of the ground and threw down 4 of yours").
+  - **Listening posts drive them up** (`VisionSystem.Hears`): a burrower under a column one of a player's listening posts
+    hears is driven up there with no burst, **dazed** for 6 seconds, and has to walk the rest of the way ("Your listening
+    post heard a rockmaw tunnelling and drove it up, dazed: strike now"). Once it has been above ground it digs in again only 10 columns or more
+    away from where it is going. The raid's first alert names the trail and the listening posts.
+  - **Going home**: a rockmaw carries off 25 goods, digs in at the storage again (that is when to catch a laden one) and
+    tunnels home, coming up quietly by its pit. A laden one killed pays its load into its killer's storage.
+  - **Answers**: armies automatically **brace** (`ArmySystem.Tactics`, `Burrower`): an army that is not committed to a
+    fight with a burrower it sees within 14 columns forms a shield wall line toward it. Computer players hear burrowers
+    as they hear diggers and build listening posts toward them (`AiPlayer.Listening`), put one right by any storehouse a
+    rockmaw raid comes for, however far out it stands, and fight raiding rockmaws as raiders (`AiPlayer.Raided`, through
+    `Lair.RaidPlayer`).
+  **Whoever knocks the pit down** gets 80 food, 120 stone and 60 iron and its whole hoard, and Orcs or Settlers take up
+  the **maw tooth** (a relic: +30 hit points, +3 damage). A pit placed in test mode breeds up to raiding strength at once
+  and sends its first raid within 5 seconds. All numbers are first guesses for playtesting.
+- **Skinchangers walk in as one of yours** (`SkinchangerTests`; `skinchanger` in `data/units.json`, `guise` in its lair,
+  `LairDef.Guise`/`GuiseDef`, `MonsterSystem.Skinchangers.cs`): one **skin hollow** for each 512 by 512 blocks of map lies
+  deep in the forest, with forest 12 columns every way round it (`MonsterSystem.DeepIn`), a ring of stakes hung with
+  flayed hides round a skull post. Its place is marked at the start, but nothing of it is in the world until minute 28
+  (`MonsterSystem.ComingHollows`), when it comes with its first skinchanger, so the first part of a match plays as it
+  would without it; it never comes if someone has built by its place by then. Skinchangers are grey, hairless things
+  that wear the faces of others: 100 hit points, speed 4, a slash of 9. They win by deceit, not force: more join the
+  first a minute apart, up to three, and at home they go only for those within 4 columns
+  (leash 10).
+  - **In disguise** (`raid` and `guise` in its lair): from minute 30, every 6 minutes, one sets out for the nearest
+    player's storage looking like one of that player's own **workers**: your colour, a worker's model, a worker's
+    panel (`UnitStore.Guise`). Your soldiers, towers, town guard and workers take no notice of it, it fights nobody,
+    and your own gates open for it (paths are found as the side it poses as: `UnitMovement.GateSide`). No raid alert is
+    given. Clues: a stranger is noted when one of yours sees it more than 30 columns from your storage ("One of your
+    workers is walking in from the wilds, but you never sent one out there"), and every few seconds its skin ripples
+    pale for a moment.
+  - **Mischief**: it goes first to the unguarded workshop nearest the storage (no soldier within 6 columns) and, after 6
+    seconds' work there, **wrecks** it: stalled for 60 seconds as sabotage stalls it (`Building.Sabotaged`) and a quarter
+    of its goods spoiled. Then it **steals** 30 goods from the storage and walks home still in disguise. Each act is an
+    alert ("Someone who looked like one of your workers has wrecked a workshop's works", "Goods are gone from your
+    storehouse, taken by someone who looked like one of your workers").
+  - **Unmasked** three ways: **hurt** by anything at all; **watched**: a soldier of yours within 4 columns for 5 seconds
+    (guards and patrols count double, the count wears off when nobody is looking), checked every 5 ticks; or **caught in
+    the act**: for 20 seconds after each act any soldier of yours within 8 columns who can see it unmasks it at once.
+    Unmasked, it shows as itself and fights like any raider; the alert says where ("A skinchanger posing as one of your
+    workers was caught in the act").
+  - **Hue and cry**: an act within a governed town hall's reach sets the town guard searching for 30 seconds, spread on
+    a ring 3 columns round the place it happened (`CombatSystem.TownWatch.Search`), so a governed town hunts it down with
+    no orders. Computer players, within 20 seconds of each act, send up to 3 idle soldiers to where the skinchanger goes
+    next: the storehouse it means to rob, once it has wrecked a workshop (they catch it in the act there), else the spot
+    (`AiPlayer.Skinchangers`, `MonsterSystem.LastMischief`), and fight unmasked skinchangers as raiders.
+  - **Going home**: home, it drops its load in the hoard and is a skinchanger again. One killed with a load pays it into
+    its killer's storage. **Whoever knocks the hollow down** gets 60 food, 40 wood and 80 gold and its hoard, and Orcs or
+    Settlers take up the **face of many** (a relic: +15 hit points, +4 damage, blows taking 4 morale). Opening gates and
+    starting fires were left out: fire here burns only trees. All numbers are first guesses for playtesting.
+- **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
+  `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
+  blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed
+  after every other lair, rising at the first step, so the rest lie where they did and every unit keeps its number), spread
+  like any lair. He is alone: a gaunt sorcerer in a black robe, 220 hit points, speed 5, bolts of grave-cold of 12 every 2
+  seconds at range 8 that take 8 morale (`fear`), armour 1, sight 11, undead (no bleeding, no taming). Two of the
+  **risen dead** guard him (70 hit points, slow (4), a slash of 7 every 1.5 seconds, undead): at home they go after
+  intruders within 10 columns (leash 16), and wherever he walks they keep by him.
+  - **Looking for a battlefield** (`"necro": { "first": 480, "every": 120, "range": 160, "blood": 480, "field": 8, "cast": 6,
+    "party": 6, "most": 12, "guards": 2, "march": 160, "risen": "risen_dead" }`): from the eighth minute, and two minutes after
+    each raising, he looks at the blood on the ground (see "Bleeding and blood on the ground") within 160 columns of his lair,
+    summed in squares of 8 columns (`MonsterSystem.FindField`, `FieldCell`); the square that with the eight round it holds the
+    most is the battlefield, its middle the stain with the most blood. **At least 480 must lie within 8 columns of it** (a
+    body leaves 160, so about three bodies); with less, or with 12 of his dead already standing, he looks again 15 seconds
+    later.
+  - **Raising** (`NecroState`): he walks there with his guard (given up after 2 minutes, or if the blood is gone first: rain
+    and cleaners wash it away), and within 3 columns of it he stands over it for 6 seconds. The player whose storage is
+    nearest the battlefield within 160 hears of it ("A necromancer is raising the dead of an old battlefield near your
+    town", `GameEventKind.DeadRaised`). Then **one of the dead rises for each 160 of blood** there (`RisenBlood`), at least
+    one, at most 6 at a time and 12 of his standing, on the stains themselves; **the blood there is gone**, so a field rises
+    once, and the dead do not bleed, so their own fall raises nothing.
+  - **The march**: the first of them make his guard whole again; the rest **march on the players' storage nearest the
+    battlefield** within 160 (the player hears how many: "6 risen dead raised by a necromancer are marching on your town"),
+    attack-moving so they fight whatever they meet, and batter it; one knocked down sends them to the next. With none in
+    reach they come to guard him. Computer players fight the marching dead as raiders and hunt his lair first (see "Raided by
+    monsters").
+  - **Hurt to half his hit points** while out, he gives up and flees home (`Returning`), and starts again two minutes later.
+  **Killing the necromancer clears the lair and every one of the dead he raised falls** where it stands (`MonsterSystem.Unraise`).
+  His killer gets 180 gold and 20 crystal, and either faction takes up the **necromancer's staff** from his ring (a relic: +25
+  hit points, +4 damage, blows taking 3 morale). So clean up after a battle near the swamps, or fight it far from them, and
+  hunt him down before the dead pile up. A necromancer placed in test mode looks for a battlefield at once. All numbers
+  are first guesses for playtesting.
 - **The hydra roams the map** (`HydraTests`; `hydra` in `data/units.json`, `rampage` in its lair, `LairDef.Rampage`,
   `RampageDef`, `MonsterSystem.Rampage.cs`): the map's roaming boss. **One hydra lives on every map** big enough for a
   swamp lair (`MonsterSystem.PlaceRoamers`, placed after every other lair so the rest lie where they did), in a wallow in
@@ -1942,6 +2549,104 @@ areas, and Orcs who beat a wolf keep it.
   storage nearest its den, and the **hydra scale falls where it died**, for the first fighting unit of anyone's to walk
   over (`DroppedItemSystem`). Orcs beat it as they beat any monster, and keep it. The game shows what it is doing in the
   unit panel ("on the march to smash a town"). All numbers are first guesses for playtesting.
+- **The dragon sleeps on its hoard** (`DragonTests`; `dragon` in `data/units.json`, `"dragon"` on a unit, `DragonDef`,
+  `MonsterSystem.Dragon.cs`, `CombatSystem.Dragon.cs`): the most dangerous thing on the map, **one on every map** in a
+  scorched hollow in the hills far from every start (placed last of all, after every other lair: `PlaceDragons`). A great red wyvern: 5,200 hit
+  points, a bite of 40 every 1.6 seconds that hits whoever stands within 2 of its target, armour 4, sight 16, its blows
+  costing morale (`fear`), its shots and breath setting things alight (`ignites`). It bears the **dragonscale** (a relic:
+  +90 hit points, +7 damage). Its lair holds a **hoard of 1,500 gold** besides the usual reward (600 gold, 300 iron, 300
+  stone), all paid to whoever kills it. It cannot be tamed, not even by the Orcs.
+  - **It truly sleeps** (`UnitStore.Asleep`, `Lair.Sleeping`): it does not guard its den, so workers can creep in. Harm
+    wakes it for 30 seconds (`DragonRousedSeconds`), after which it settles down again once nobody is near.
+  - **Stealing from the hoard**: a worker within 8 columns of it (`"reach"`) carries off 20 gold a second (`"steal"`)
+    into its side's nearest storage. The first theft wakes it for good **8 seconds later** (`"wake"`), and it **goes for
+    the thief's town first** (`Lair.Thief`). Everyone with a storage hears of it ("... stole from the dragon's hoard and
+    woke it", `GameEventKind.DragonRobbed`).
+  - **Otherwise it wakes in the twenty-eighth minute** (`"first": 1680`) and **everyone is warned a minute before**
+    (`"warn": 60`, `GameEventKind.DragonStirs`). Then it rampages as the hydra does (`Rampage`), 35 seconds of burning at
+    each town and four minutes' rest at home between them, but **it is drawn to gold**: unless a thief woke it, it goes
+    for the player with the most gold in storage, never the same player twice running while another has storage
+    (`RichestTown`), so the side that is ahead feels it most.
+  - **It flies** 9 blocks over the ground (`flies`), straight over walls and water, so **only shots reach it in the air**:
+    arrows, bolts, spells, towers and siege engines. Flying, it **sets the forests under it alight** (35% a second over a
+    tree, `"scorch"`, `DragonScorched`).
+  - **Bringing it down** (`"ground": 18`, `CombatSystem.Ground`): every shot that lands while it is aloft counts (a
+    flyer's 2, a siege engine's 4, `ShotWeight`/`FlyerWeight`/`SiegeWeight`); 18 within a few seconds of each other
+    (they fade by a quarter a second after 8 seconds without one) **ground it for 9 seconds** (`"grounded": 9`): it
+    crashes down, its wind-up broken off, stunned a second, crawling at 40% pace and **taking 25% more from everything**
+    (`GroundedPercent`). That is when swords and spears get at it. Then it climbs back up. Players near it are told ("The
+    dragon is brought down ...", `GameEventKind.DragonGrounded`).
+  - **Its moves** (`boss`): **fire breath** (a ring of 3.5 on a foe up to 9 off, 70, the trees in it catching and
+    buildings in it scorched for 60, `"burns"` on a move); a **tail sweep** round itself (55, knocking down, then it stands
+    open for 1.5 seconds); and once below half its hit points the sky goes red and it **rains fire** on the back line (a
+    ring of 3 up to 18 off, 55, burning 40). With no foe in reach its breath goes on the building it is battering.
+  - **Computer players** (`AiPlayer.Dragon.cs`): when it comes within 48 columns of their town hall, every archer, caster
+    and siege engine at home turns on it, and their blades join only while it is grounded (`DragonStep`). Their hunting
+    parties go after it only with 16 or more shooters strong enough at twice its strength, ranged units first, and break
+    off below half that (`TooFewShooters`, from `HuntStep`).
+  - **Automatic armies** clearing lairs leave it alone unless they have 16 shooters or more and the strength to win
+    (`ArmySystem.CanBringDown`), or it is already their target.
+  The game draws it as a sculpted wyvern (`scripts/restyle/dragon.py`) whose arms are its wings and flap as the harpy's
+  do, and its lair as a scorched hollow round a heap of gold (`UnitModels.Dens.cs`, `LowPolyDens.Dragon`). All numbers are
+  first guesses for playtesting.
+- **The warlord hunts you** (`WarlordTests`; `warlord` in `data/units.json`, `warlord` in its lair, `LairDef.Warlord`,
+  `WarlordDef`, `MonsterSystem.Warlord.cs`): a named raider chief with a war camp in the grassland, one on every map but in
+  Survival (`MonsterSystem.PlaceWarlords`, after every other lair). Unlike the hydra he does not visit every town in turn: he picks
+  one rival and hunts them, and he learns from every fight. He has 800 hit points, a cleaving blow of 26 every 1.4
+  seconds that hits whoever stands within 1.5 of his target, armour, and stings morale (`fear`). He bears the
+  **War-crown** (a relic: +50 hit points, +6 damage).
+  - **His name and temper** come from the data (`chiefs` in his lair, one picked by where his camp lies): **Skarn
+    Ashmantle the Grinning** (cunning) goes after stragglers, units 24 or more columns from any building of theirs;
+    **Vothra Ironbrow the Unbowed** (proud) goes after their soldiers; **Hesk Blackhollow, Breaker of Gates** (brutal)
+    goes after their storage. Each falls back on the next kind of prey when there is none. He **taunts** the player he
+    hunts through the alerts (`GameEventKind.WarlordTaunt`) as he sets out, runs, gets away, comes back, is cornered and
+    falls, and his name is drawn over him and a red diamond marks him on the minimap.
+  - **He musters a warband at his camp** (`Mustering`): marauders, shield-bearers, pikemen and bowmen, one joining every
+    30 seconds up to 6 (3 more for each time he got away, at most 15). They guard the camp with him and march with him.
+    He and they heal 2% a second at the camp.
+  - **From the twentieth minute he hunts** (`Hunting`, `"first": 1200`): the rival owning the storage nearest his camp at
+    first, after a getaway whoever beat him. He chases his prey with the warband round him, giving up after five
+    minutes and going home to muster again for two and a half (`"rest": 150`).
+  - **Beaten, he runs** (`Fleeing`): brought to 30% of his hit points while his camp stands and he has got away fewer
+    than 3 times, he and his warband run for the camp. Home, he has **got away**: he remembers which kind of troops hurt
+    him most (foot, ranged and casters, or riders, counted hit by hit; `Lair.Tally`, `Learn`) and comes back **prepared**
+    for them: they deal him and his warband 35% less, his new recruits are of the kind that beats them (shield-bearers
+    for ranged, pikemen for riders, bowmen for foot), striking them 40% harder, and every getaway hardens him and his
+    warband against everyone by 10% more (at most 75% in all).
+  - **Corner him to finish him**: with his war camp knocked down he recruits no more and has nowhere to run, so he
+    fights to the death (`LastStand`). Whoever kills him gets the camp's reward (300 gold, 120 iron, 150 food) and 50%
+    more for each time he got away, his warband goes wild as a plain pack, and the War-crown falls where he died. Neither
+    he nor his warband can be tamed: the Orcs take the reward instead. Computer players fight a warband hunting them as
+    raiders (`AiPlayer.Raided.cs`). All numbers are first guesses for playtesting.
+- **Boss fights** (`BossTests`; `boss` on a monster in `data/units.json`, `BossDef`, `BossMoveDef`,
+  `Units/CombatSystem.Bosses.cs`; game: `CombatRenderer.Bosses.cs`, `Alerts.cs`, `ui-boss-screenshots.sh`): the stone
+  giant, the cave wyrm, the hydra and the warlord fight with telegraphed moves, change as they weaken, and can be answered.
+  Only a wild boss fights so: one the Orcs keep or ride fights as an ordinary unit.
+  - **Telegraphed moves**: now and then a boss in a fight stops and winds up while a red ring on the ground shows where
+    the move will land, a glow filling it from the middle out, and light gathers on the boss. Then every foe still in the
+    ring takes the blow (armour counts; no shield stops it), and some knock the struck down. A move lands round the foe
+    the boss fights (`foe`), round the boss itself (`self`) or on the furthest foe within its reach, at least 6 columns
+    off (`far`: the archers at the back). The stone giant's **ground slam** (1.6 s wind-up, 4 columns, 80 crushing, knocks
+    down for 1 s, every 14 s); the wyrm's **tail sweep** round itself; the hydra's **triple bite**; the warlord's
+    **whirlwind** round himself.
+  - **Cracked open**: after its main move a boss stands spent for a moment (1 s for the giant), neither walking nor
+    striking, and takes 50% more from every hit (`open`; 40% for the warlord). That is the moment to pile in.
+  - **Wounded**: brought to half its hit points (60% for the warlord) a boss changes for good, and the players with units
+    within 32 columns are told (`GameEventKind.BossWounded`): the giant's hide cracks (armour 1 less everywhere), it
+    strikes 25% faster and starts hurling boulders at the back line; the wyrm calls up 4 cave crawlers and spits crystal
+    shards; the hydra strikes 30% faster and sprays venom at the back line; the warlord swings 25% faster. One already low
+    when first met is wounded quietly.
+  - **Answers**: a player's soldier in a ring steps out of it on its own once it has seen the wind-up (0.3 s; battle
+    sense), straight away from the ring's middle to just past its edge, and stays out until the move lands, then fights
+    on. It does not while holding its ground (the hold stance, a shield wall, on a wall), in a tunnel, or walking where it
+    was sent, so the player can keep a line standing. An army leaves its soldiers stepping out be. Slow soldiers deep in
+    the ring may not make it. A boss staggered as it winds up (the Dwarves' Staggering blows) loses the move. A hero's
+    finisher on a boss that is cracked open or at or under the finisher's mark is a crushing blow: 8% of the boss's hit
+    points at once, at most once every 10 seconds for each boss, and it breaks the boss's wind-up and staggers it for a
+    second (a gold burst where it lands).
+  - The stone giant was given 2400 hit points and 50-damage blows with these: an army of about twenty minutes (twelve
+    spearmen, ten archers, six mages, six knights, three healers) beats it in Survival's wave 10 most times, the army a
+    match starts with never. All numbers are first guesses for playtesting.
 - **Silk knives** (`silk_knives` in `data/techs.json`, the `cut_webs` effect, `EconomySystem.CutsWebs`; tests in
   `SpiderTests`): a shared tech after Better tools (30 wood, 30 stone, 30 seconds), for every faction. The player's
   units cut themselves out of a web the moment it lands: the giant spiders' bites and the blows of a spider silk's
@@ -1961,14 +2666,62 @@ areas, and Orcs who beat a wolf keep it.
   with 1 hit point, now the Orc player's, and does nothing until they choose (`TameCommand`): **ride**
   it (the nearest spearman of theirs within 12 blocks climbs on and becomes a wolf rider, with speed 9
   instead of 4, keeping its share of hit points; the wolf is gone) or **recruit** it (it joins
-  the army as it is, back at full health). Beaten wolves count as a kill, take housing and eat; an
-  explicit attack order or a blast can still finish them.
+  the army as it is, at half its hit points, healing the rest as any unit does: `MonsterSystem.RecruitHpPercent`).
+  Beaten wolves count as a kill, take housing and eat; an explicit attack order or a blast can still finish them.
+- **At most six beasts** (`tameMost` in `data/factions.json`, `MonsterSystem.Tamed`; tests in `MonsterTests`): an Orc
+  player keeps at most 6 tamed beasts at once, recruited or beaten and waiting (ridden ones are gone and do not count).
+  A monster an Orc unit beats while they have 6 is killed, as anyone else would kill it. Both this and the half hit points
+  are faction balance: Hard Orcs that tamed every hatching hornet, growing stalker pack and gnoll raider won 80% of
+  their matches against the other factions (`scripts/ai-pairs.sh`).
 - **Data**: a monster is a unit with the `monster` role and a `lair` (pack size, guard and leash
   radius, reward); `ride` says which unit rides it and what that unit becomes (the wolf rider is an
   Orc unit that is not trained). A faction with `tamesMonsters` beats monsters instead of killing them.
 - **In the game**: when your units beat a monster, the Beaten button in the top bar counts the ones
   waiting and selects the next on each click (a box around several selects them all). They have a gold
   ring under them, and their panel has Ride (greyed out until a spearman is near enough) and Recruit.
+
+### Living wilds
+
+`MonsterSystem.Wilds.cs`, tests in `LivingWildsTests`. The lairs are not only camps waiting for soldiers: the kinds of
+monster fight over the land, hunt, grow on what they kill and take each other's dens. None of it raises an alert; it is
+all seen on the map, as packs that fight, grow, walk off to new dens and give chase.
+
+- **Feuds** (`rivals` in a lair in `data/units.json`, `LairDef.Rivals`, `MonsterSystem.Feuds`): wolves feud with wild boar
+  and gnolls, shade stalkers with wolves, werewolves with wild boar, bog horrors with giant crabs (each feud goes both
+  ways). A pack at home with nobody of the players' to go after goes after the nearest wild unit of a kind it names
+  within its guard radius and 4 more (`FeudReach`), as it would a player's unit; when a player's unit and a rival are
+  both near, it goes for the nearer. It picks such a fight only at full strength, and once a feud is fought out it
+  licks its wounds for 2 minutes (`FeudRestSeconds`) before it picks another, so the borders flare up now and then
+  rather than all the time; it always fights back. A monster struck by a rival kind turns on it, even from a player's unit it was
+  chasing. Two packs of one kind never fight, and the city-states' monsters stay out of it.
+- **Hunting and feeding**: red deer among a kind's rivals are its prey (wolves, gnolls, shade stalkers, werewolves). A
+  pack hunts deer that stray near only while it is below its fed size, half as many again as it starts with
+  (`FedSize`: 6 wolves, 5 boar). Every rival or deer a pack kills feeds it: one more of its monster is born at its den,
+  up to that size (a pack that grows on its own, the stalkers', only counts the kill). So a pack left in good hunting
+  ground grows, and deer near dens are thinned by the wolves before the hunters get them.
+- **Taking dens**: a lair whose last beast falls to a rival kind's pack is the victors'. If the victors are a plain pack
+  spread across the map (wolves, boar, shade stalkers, giant crabs: no totem, raids, pools, pass, cave, hours or
+  rampage of their own, `Settles`), half of that pack (at least one, keeping at least one) moves into the den, a lair
+  of theirs that roams, feeds and spreads as theirs do. The old den is gone; nobody gets its reward or its prize.
+  Emptied by a kind that does not settle (gnolls, werewolves), the den is left as a player would leave it.
+- **New tenants** (`Resettle`): a cleared den nobody has used, left for 5 minutes (`ResettleSeconds`) with no building
+  of anyone's within 40 columns, no start within 100 and no player's unit within 16 (`ResettleWatch`), gets a new pack.
+  The nearest lair within 96 columns (`ResettleRange`) of a kind that spreads through the den's biome and settles dens,
+  at full strength, not fighting and under its spreading cap (see "Packs spread"), has a pack born at its den as when
+  it spreads, which walks over and makes the den its own. The old den is gone. Use a den, or build by it, to keep the
+  land calm.
+- **Riled packs** (`Riled`): a pack one of whose beasts is struck by a player's unit is riled for 15 seconds after the
+  last blow (`RileSeconds`). Riled, it gives chase up to 56 columns from home (`RileLeash`) rather than its leash, does
+  not wander on, and where it loses its quarry it stays and goes after whoever it sees before it calms down and goes
+  home. Strike one and run, and the pack follows into a rival kind's den, where the feud takes over, or into a rival
+  player's outpost.
+- **So**: a player can let two dens wear each other down and finish the winners, lead a riled pack into the rival's
+  woodcutters, or keep a cleared corner quiet with a lodge or an outpost. Left alone, the wild shifts on its own: dens
+  change hands, packs swell where the deer are and the strongest kinds take more of the map.
+- **In the game**: the unit panel of a wild beast says "fighting the wild boars over its ground", "hunting a red deer",
+  "riled: giving chase far from its den" or "of a pack grown on its kills"; a den taken over is drawn as the new
+  tenants' den, and the cleared-lair pop-up says "A pack of wolves has moved into the wild boar den". All numbers are
+  first guesses for playtesting.
 
 ### Cleared dens
 
@@ -2414,8 +3167,8 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   **elf archers** instead of archers, and **druids** instead of mages and healers. Riders, sappers, workers and the
   rest are everyone's. They start with as many units as anyone, their own in place of those they replace.
   - The **glade warden** (line infantry, 80 hit points, 9 slashing damage a second, speed 4.5, armoured like a
-    spearman) is quicker and harder-hitting than a spearman, and dearer (45 food, 30 wood).
-  - The **elf archer** (ranged, 45 hit points, 6 damage every 1.2 seconds, 35 food and 40 wood) shoots **12 blocks**, a third further than an
+    spearman) is quicker and harder-hitting than a spearman, and dearer (40 food, 25 wood).
+  - The **elf archer** (ranged, 45 hit points, 6 damage every 1.2 seconds, 30 food and 35 wood) shoots **12 blocks**, a third further than an
     archer, and sees 13; she wears no armour. Needs Archery, like the archer.
   - The **druid** (caster, 40 hit points) heals the most hurt ally within 7 blocks by 6 every 2 seconds and stems its
     bleeding, shoots thorny bolts (5 damage at 7 blocks) and casts Grow Forest (see [Terrain magic](#terrain-magic)),
@@ -2522,12 +3275,36 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   `Wound`): beyond the reach of anyone else's bow, so an elf archer kept at the end of her 12 columns wins every archery
   duel, but one the enemy has closed on shoots as before. Shots on buildings, archers aboard a ship and illusions gain
   nothing. Computer players research it after Grasping roots. The numbers are first guesses for playtesting.
+- **The wildwood queen** (`wildwood_queen`, ranged, a hero: one of a kind, never breaks; `WildwoodQueenTests`) is the
+  glade folk's queen and their best bow, crowned in antler and living leaf. The barracks trains her once they have Wake
+  the wood (120 food, 30 wood and 20 stone, 30 seconds, so she is paid for mostly in the food the Elves have to spare):
+  150 hit points, speed 5, 9 piercing damage every 1.2 seconds at **13 blocks**, sight 14, armour 1 on the head and 2 on
+  the torso. Her rally of 10 blocks steadies her side (30) and calls the volleys (their archers there hit 25% harder).
+  - **The wood answers her** (`"greening"`, `UnitDef.Greening`, `CombatSystem.Greening.cs`): every **4 seconds** she
+    looks, and if she has stood still since the last look (the same spot: shooting from where she stands counts, walking
+    does not), on open ground and out of the water, a **full-grown tree springs up** on the nearest tree square with room
+    within **8 columns** of her (`SpellSystem.GrowTreeAt`: no building, unit, water or anything else in the way), never
+    nearer than 3 columns so she and those by her are never hemmed in, until **8 trees** stand that near. Her people
+    then fight in a wood wherever she stops: Forest veil, Woodland stride, Barkskin and Heartwood all work round her in
+    the open field, where the Elves were as soft as anyone. The trees are trees like any other: cover from shots, in the
+    way of a charge, wood for workers, and they burn. `TreesGreened`; `greening` and `trees_greened` in `print`; the
+    unit panel says "the wood answers her" while she stands.
+  - Six hero skills of her own (`queen_*` in `data/heroskills.json`): Splitting arrow and Court of the glade (level 2),
+    Mercy of the wood and Green blood (3), Horn of the hunt and Evergreen (4).
+  - Computer players research Wake the wood early (right after Better tools on Hard, after Archery below it) and train
+    her at once, as every barracks hero (`AiPlayer.HonourHero`). From Normal up, while their wood is below 400 and no
+    enemy is near their town, she does not wait at the rally point: she stands at a spot 14 to 34 columns from the town
+    hall with the most room for trees (clear of the wall line, the quarry, lairs and the Heartscar, farthest from the
+    enemy among the best) and grows the woods back there for the wood cutters, who find the trees by themselves
+    (`AiPlayer.Wildwood.cs`, `QueenGrove`, `QueenSpot`). With wood to spare, or enemies at home, she is a soldier like
+    any other and goes out with the waves, growing a wood round her people wherever the fight stops. The numbers are
+    first guesses for playtesting.
 - **Their final tech** is the Song of the Eldertree (after Thornwood, Basic magic and Smelting), which opens their great
   work, the **Eldertree**: a living mound of wood as broad as a hall that also grows back (see
   [Ascendancy and great works](#ascendancy-and-great-works)).
 
 Computer players play the Elves as a balanced faction: they wall their town with living walls (the wall tool's
-building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil, Woodland stride, Grasping roots, Far shot, Barkskin, Return to the wood and Starsight, after their other
+building, `AiPlayer.FirstBuilding`), post archers on it, and research Wake the wood early (see the wildwood queen above), then Thornwood, Forest veil, Woodland stride, Grasping roots, Far shot, Barkskin, Return to the wood and Starsight, after their other
 techs; once they have Wake the wood their barracks train treants as any heavy infantry. All numbers are first guesses to be tuned
 in playtests.
 
@@ -2680,7 +3457,7 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   those they replace, so four scale guards where the others have two spearmen and two riders.
   - The **scale guard** (line infantry, 85 hit points, speed 4, 9 slashing damage every 1.1 seconds, thick scales on
     head and torso) is a little sturdier and dearer than a spearman (45 food, 20 wood).
-  - The **blowpiper** (ranged, 40 hit points, 4 damage a second at 8 blocks) shoots a block shorter than an archer and
+  - The **blowpiper** (ranged, 40 hit points, 5 damage a second at 8 blocks) shoots a block shorter than an archer and
     lighter but more often, and every dart is venomed: 1 more a second for 6 seconds (`poison`). 30 food and 30 wood;
     needs Archery.
   - The **marsh shaman** (caster, 45 hit points) spits swamp bile (8 crushing damage at 8 blocks, splashing) and casts
@@ -2801,13 +3578,29 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   strength, a torpid one holds out. There is no unit panel note, so the panel keeps its width; `print` counts
   `torpid`, `torpor_hits` and `torpor_turned`. Computer players research it after Swift swimmers. The number is a
   first guess for playtesting.
+- **The swamp king** (`swamp_king`, heavy infantry, a hero: one of a kind, never breaks; `SwampKingTests`) is the brood's
+  oldest bull, a head taller than any scale guard and crowned in bone. The barracks trains him once they have Lurkers'
+  strike (100 food, 40 wood and 10 iron, 30 seconds): 210 hit points, speed 4.5, 15 crushing damage every 1.2 seconds at
+  1.75 blocks, armour 2 on the head, 3 on the torso and 1 on the arms; he regenerates, is amphibious and cold-blooded
+  like the rest of the brood. He **carries the swamp with him** (`"mire": 100`, `UnitDef.Mire`, `CombatSystem.MireOf`,
+  used in `SwampRegen`): their amphibious units within his rally range of **10 blocks** (himself too) regenerate as if
+  they stood in the water, twice as fast; standing in the water as well gives no more (the better of the two counts),
+  and the cold still stops it. He also steadies them (`steady` 30). His skills (`data/heroskills.json`): at level 2
+  *Swallow whole* (finisher, 25%) or *Tail sweep* (strikes: the 3 nearest at 40%); at 3 *Blood in the jaws* (lifesteal
+  35%) or *Bellow* (warcry: 20 morale within 10 blocks); at 4 *Shed the old skin* (second wind under 25%: half his hit
+  points back, once every 90 seconds) or *King of the marsh* (aura: 4 blocks further, half as strong again). Computer
+  players train him as soon as they can (see below). The numbers are first guesses for playtesting.
 - **Their final tech** is the Brood Mother's call (after Lurkers' strike, Basic magic and Smelting), which opens their
   great work, the **Brood Mother's mound**, a mound of reed thatch (see
   [Ascendancy and great works](#ascendancy-and-great-works)). With their soldiers the Reptilians hack the dusk tree
   down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
-Computer players play the Reptilians as a waves faction and research Lurkers' strike, then Raptor pens, then Basking
-stones, after their other techs; once they have the pens their barracks train raptor riders as any cavalry. From Easy
+Computer players play the Reptilians as a waves faction and research Lurkers' strike right after Archery, then Raptor
+pens and Basking stones after their other techs. They leave out what does nothing for them in the match
+(`AiPlayer.Brood.cs`, `BroodHasNoUse`): Horse breeding (they ride no horses), Sun-warmed blood with day and night off,
+and Basking stones while their soldiers are never cold at home. As soon as they have Lurkers' strike, a barracks and the
+goods, they train their swamp king before anything else there, and again after he falls (`AiPlayer.Honour.cs`, as Clan
+Kage's master ninja); once they have the pens their barracks train raptor riders as any cavalry. From Easy
 up, once they have Basking stones and a finished barracks, and their soldiers would ever be cold at home (day and night
 are on, or the town hall stands in the hills), they lay basking stones whose warmth takes in their town hall, then,
 while they have twice the price in hand, a second lot by their barracks if the first does not reach it
@@ -3115,11 +3908,11 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
   riders, **wisps** instead of archers and **enchanters** instead of mages. Sappers, healers, workers and the rest are
   everyone's. They start with as many units as anyone, their own in place of those they replace.
   - The **sprite** (line infantry, 60 hit points, speed 6, 6 piercing damage every 0.8 seconds) is a little winged fey
-    with a thorn for a spear: cheap (25 food and 10 wood), trained in 8 seconds and quick on its feet, but no match for
+    with a thorn for a spear: cheap (30 food and 15 wood), trained in 8 seconds and quick on its feet, but no match for
     a spearman or a rider one to one.
     The Fey win by numbers and magic, not in the melee.
   - The **wisp** (ranged, 40 hit points, speed 5, 7 crushing damage every 1.2 seconds at 10 blocks) throws sparks of
-    witchfire a block further than an archer shoots. 25 food and 5 mana; it needs no Archery.
+    witchfire a block further than an archer shoots. 35 food and 5 mana; it needs no Archery.
   - The **enchanter** (caster, 40 hit points, 12 crushing damage every 2 seconds at 9 blocks, splashing 1.5 blocks)
     knows every terrain spell, Earth Wall, Ice Bridge, Chasm and Grow Forest (see Terrain magic). 40 food, 10 wood
     and 20 mana; needs Basic magic.
@@ -3283,6 +4076,83 @@ it that stand by one of their fairy rings take the paths to their finished ring 
 for them (`Weight` in `AiPlayer.Smart.cs`; the Classic level's barracks choice too), and the town governor likewise.
 All numbers are first guesses to be tuned in playtests.
 
+## The Gravebound
+
+The Gravebound are the ninth faction, an undead host that grows by the deaths round it instead of by feeding its towns
+(`GraveboundTests`; `Economy/EconomySystem.Souls.cs`). A faction can be marked as still being made (`"preview": true` in
+`data/factions.json`, `FactionDef.Preview`): the start screen, its rival lists and the conquest then leave it out, but a
+match set up with it still plays it; such a faction comes last in the data. No faction is marked so now. They are not the wild's dead (the barrows' wights, the
+necromancers' risen): those raise themselves from graves and blood; the Gravebound are a player's side with a town, and
+harvest souls.
+
+- **Their own units** (`"replaces"` in `data/factions.json`): the barracks trains **skeletons** instead of spearmen,
+  **bone archers** instead of archers, **grave riders** instead of riders and **gravecallers** instead of mages and
+  healers. Workers and sappers are everyone's: living thralls, paid in food as anyone's. They start with as many units
+  as anyone, their own in place of those they replace.
+  - The **skeleton** (line infantry, 70 hit points, speed 4, 8 slashing damage a second, a rusted shield that stops 15%
+    of blows from in front) costs 15 wood and 10 souls, trained in 12 seconds.
+  - The **bone archer** (ranged, 45 hit points, 6 piercing damage every 1.2 seconds at 9 blocks, as far as an archer)
+    costs 25 wood and 10 souls; needs Archery.
+  - The **grave rider** (cavalry, 110 hit points, speed 7.5, 12 piercing damage a second) costs 20 wood, 5 iron and 25
+    souls; needs Horse breeding.
+  - The **gravecaller** (caster, 45 hit points, 10 crushing damage every 2 seconds at 8 blocks, splashing 1.5 blocks)
+    can open a Chasm (see Terrain magic). 20 stone and 25 souls; needs Basic magic.
+- **Souls** (`"souls"` in `data/factions.json`, `FactionDef.Souls`, `EconomySystem.HarvestSouls`): the Gravebound's mana is
+  souls, the same pool, shown and spent as mana (`UnitDef.Mana`): their soldiers are paid in souls and a little wood,
+  stone or iron, never in food. Souls come
+  - from **every death near them**: each unit with life in it (one that bleeds: not one of the dead, a machine, a ship or
+    a golem; an illusion fades and gives none) that dies in a fight within 10 columns of one of their living units or
+    finished buildings gives them 3 souls, a hero 15, whoever killed it and whoever it served: a rival's, the wild's,
+    their own living workers. Two rivals fighting next to a skeleton feed the Gravebound. Each Gravebound player in reach
+    takes the soul;
+  - from **their town halls**: each finished one gives 1 soul every 5 seconds, the old graves under it, so a host that has
+    not fought yet can still raise a few;
+  - from a **shrine**, whose keeper channels crystal into mana as anyone's does.
+  They start with as much as anyone (50).
+- **The dead** (`"undead"` on a unit, `UnitDef.Undead`; `"bleeds": false`):
+  - they **never break and run**, however much heart they lose (`CombatSystem`, the rout check);
+  - they **do not bleed**, so they leave no blood and cannot bleed to death;
+  - **no healer mends them** (`StepHeals` passes them by for the living), and **they do not mend in the field**: out of
+    the fight they get their hit points back only at home (within reach of one of their town halls, houses or field
+    hospitals, at the home rate; `CombatSystem.GraveRest`). A Gravebound army far from home wears down and has to be
+    replaced with fresh dead or brought home.
+- **Their weakness**, then: no healing away from home, and soldiers that cost souls, which come from fighting. A rival who
+  turtles behind walls and keeps its dead away from them starves them of souls; one who meets them in open battle feeds
+  them.
+- **Their techs** (`Units/CombatSystem.SoulMending.cs`; `GraveboundTests`):
+  - **The reaping** (`grave_reaping`, 60 wood and 40 stone, no tech before it; the `reaping` tech effect): their harvest of
+    souls reaches half again as far, 15 columns.
+  - **Soul-mending** (`grave_soul_mending`, after Basic magic; the `soul_mending` tech effect): every 3 seconds each
+    gravecaller (one not running, asleep or frozen) mends 8 hit points of the most hurt of their dead within 5 blocks
+    (never itself, never the living) for 1 soul; with no souls left it mends nobody. The only mending their dead get in
+    the field, and it is drawn as a healer's.
+  - **Rise again** (`grave_rise_again`, after Soul-mending; the `rise_again` tech effect): an enemy soldier with life in it
+    (not a worker, hero, cart, machine, ship, illusion or wild monster) killed by one of their units within 6 columns of
+    one of their gravecallers (any caster of theirs that is one of the dead) rises where it fell, once the dead are
+    gone, as a skeleton of theirs, while they have the housing for it. It still gives its soul.
+  - **Bone ward** (`grave_bone_ward`, after The reaping; `unit_hp`): their skeletons have a third more hit points.
+  - **The Black Crown** (`grave_black_crown`, after The reaping, Basic magic and Smelting) lets them raise their great
+    work, **the Necropolis** (`necropolis`), in the deep caves (see Ascendancy and great works).
+- **The lich** (`lich`; a hero, one of a kind, trained at the barracks once they know Soul-mending, for 40 stone, 20 iron
+  and 120 souls, 40 seconds): a crowned skeleton caster (180 hit points, 16 crushing damage every 2 seconds at 9 blocks,
+  splashing 2 blocks, Chasm). Their bone archers within 10 blocks of it shoot a quarter harder and their casters there are
+  ready to cast again a third sooner (`volley` 25, `quicken` 50). It never runs, and no healer mends it.
+- **Their look** (look only; `scripts/restyle/gravebound.py`, `gravebound` in `scripts/restyle/buildings.py`): every one of
+  their soldiers is bare bone with violet soul-fire in its eyes, its owner's colour on a shield, a hood, a caparison or a
+  robe: the skeleton with a rusted spear and a round shield, the bone archer hooded with a quiver and a long bow, the grave
+  rider a skeleton knight with a lance on a dead horse whose ribs show, the gravecaller robed with a lantern of green
+  grave-light, the lich a head taller, crowned, with a soul crystal on its staff. Their town is a graveyard: the house a
+  crypt, the town hall a chapel of the dead with a bell spire, the barracks an ossuary stacked with skulls, the
+  storehouse a sepulchre with coffins outside, all dark stone and slate, windows lit violet, headstones and iron
+  railings about.
+- **Their power, The Dead Walk** (`"kind": "graves"`, `PowerSystem.Graves`; see Faction powers): after a 5-second warning
+  the ground round the spot splits and up to 10 skeletons claw up out of it (any open ground a unit can stand on within 7
+  columns, not water or a building), fighting for 40 seconds before they crumble; and every enemy within 7 columns (but
+  heroes, machines, ships and the dead) loses 30 morale at once. It charges on souls spent (40 a hundred, soldiers and
+  spells alike) and kills (10 each).
+- Everyone's buildings and the rest.
+- The numbers are first guesses, to be balanced against the others.
+
 ## Dropped relics and the Dusk Staff
 
 Issue #73. A unit that dies bearing a relic or the Dusk Staff drops it in the block where it fell
@@ -3292,7 +4162,8 @@ Issue #73. A unit that dies bearing a relic or the Dusk Staff drops it in the bl
   unit it is, enemies included. A relic goes to a fighting unit (not a worker) without a relic, as at a den;
   the staff to a unit that heals, as at the tree. Units that are beaten or running away, wild monsters and a
   city-state's guards and caravans leave it. The nearest takes it (ties to the lowest id), and gets the
-  item's hit points at once. To fetch one, move a unit onto it.
+  item's hit points at once. To fetch one, move a unit onto it. A hero has three slots for relics and a hero relic
+  goes only to a hero (see Hero relics, below).
 - **It lasts**: a dropped item never crumbles. If the ground under it is dug or falls away it falls too,
   and if rubble falls on it it comes up on top.
 - **Not dropped**: a beaten monster that is tamed instead of killed keeps what it bears. There is no
@@ -3306,6 +4177,51 @@ Issue #73. A unit that dies bearing a relic or the Dusk Staff drops it in the bl
   onto it, their nearest at home that is not hurt or one of their wave within 24 columns that is not fighting (it goes
   back to the wave after). One is out at a time; one that is killed, or has not got there in 2 minutes, gives up, and
   that item is left alone for 10 minutes. All numbers are first guesses for playtesting.
+
+## Hero relics
+
+`src/Sim/Content/RelicDef.cs` (`RelicPowerDef`), `src/Sim/Units/CombatSystem.Relics.cs`, `Simulation.RelicsOf`/`CanBear`/`GiveRelic`
+(tests in `HeroRelicTests.cs`, relics in `data/relics.json`). Heroes carry relics worth hunting for, and some of them change
+how the hero fights.
+
+- **Three slots**: a hero bears up to three relics (`Simulation.HeroRelicSlots`); any other fighting unit bears one. Every
+  relic a unit bears adds its hit points, damage, armour, fear and web, as one always did. A unit takes a relic up into its
+  first free slot: at a den, in a ruin, from a quest or off the ground. A hero that falls drops every relic it bore where it
+  fell, for anyone to fight over.
+- **Hero relics** (`"hero": true`) go only to a hero: a soldier walking over one leaves it lying. A hero relic may have a
+  **power** (`"power"`), what it does in a fight:
+  - *Quake* (Earthsplitter, the stone giant's): a blow of the bearer's that fells an enemy unit shakes the ground round
+    the fallen. Every other enemy within 3 columns takes half the blow (as a splash: no shield stops it) and is staggered
+    for 1.5 seconds, neither walking nor striking (machines, ships, heroes and illusions take the blow but keep their feet).
+    Then it waits 6 seconds.
+  - *Ward* (the Wyrmscale aegis, the cave wyrm's): the first blow or shot (not a splash) that would land on the bearer
+    once the ward is ready is turned aside whole, as a shield stops one; then it waits 5 seconds.
+  - *Thorns* (the Hydra-hide hauberk, the hydra's): a melee blow that lands on the bearer gives the striker 40% of its
+    damage back, at the legs.
+  - *Horn* (the Warlord's horn, the warlord's): when the bearer goes for an enemy unit 3 to 16 columns off, it sounds the
+    charge for 5 seconds, as a war drummer beats one: its side's units within 7 columns walk 30% faster and the first blow
+    each strikes in that time deals 40% more. Then it waits 25 seconds, counted from the call.
+  - *Veil* (the Grave-shroud, the necromancer's): the bearer and every unit of its side within 5 columns that has no
+    target and has been out of the fight for 2 seconds is hidden as an army lying in wait is: seen only from close by or by
+    keen eyes. Striking, or being struck, ends it for that unit for the moment.
+- **Where they come from**: each hero relic names the wild monster whose fall drops it (`"drops"`). The first time one of
+  that kind is killed (not tamed) in a match, the relic is left lying where it fell (`DroppedItemSystem.Felled`); later
+  ones drop nothing. Plain relics still come from dens, ruins and quests as before.
+- **Automation**: for a player who lets the game pick their heroes' skills (the hero row's Auto skills button), once a
+  second each of their heroes that stands idle, out of the fight and at half its hit points or more walks onto the
+  nearest dropped relic it can take up lying where they see within 20 columns, unless an enemy fighter stands within 8
+  columns of it (`Automation/AutomationSystem.Relics.cs`). The powers themselves need no orders.
+- **Computer players** fetch dropped relics as before (`AI/AiPlayer.Items.cs`); only a hero can be sent for a hero relic,
+  and one may leave its wave from twice as far (48 columns) to fetch one. For any relic they send a hero before a
+  soldier four times as near (by distance squared) and a soldier of the line, a rider or a caster before a sapper,
+  a siege engine or a flyer four times as near (`BearerWeight`).
+- **In the game**: a hero's relics turn as small icons over its head; the unit panel's hero line lists them with what
+  each power does and when it is ready. A quake throws a ring of dust and earth out from the fallen, a ward flashes a
+  pale blue shield, a sounding horn sends gold rings rolling out from its bearer, and your own units under a shroud stand
+  in a thin grey mist.
+- Test and scripted runs: `relic ID` in `InputScript.cs`; `hero_relics`, `quakes`, `wards_turned`, `relic_thorns`,
+  `horns_sounded`, `relic_veiled` in `print`; `scripts/ui-hero-relics-screenshots.sh`. All numbers are first guesses for
+  playtesting.
 
 ## Old ruins and what they hold
 
@@ -3338,6 +4254,49 @@ builders left, and a line of their writing, so the land tells its own story (the
   wood"); hover it to read the words found with it. Computer players from Easy up search them too, and go looking for them in the fog (see "Ruin parties" under
   the computer players). The classic level leaves ruins be. All numbers are first
   guesses for playtesting.
+
+## Sealed vaults in the deep caves
+
+`src/Sim/World/RegionGenerator.Vaults.cs`, `src/Sim/World/RuinSystem.cs` (tests in `VaultTests`): the old builders
+walled up their richest stores far under the land, in the chambers of the lower deep caves, so going below the surface
+is worth an army and not only a tunnel.
+
+- **Where** (`RegionGenerator.PlaceVaults`, the last thing a map is built with, from its own random stream so the rest
+  of the map is unchanged; `RegionMap.Vaults`, map files from format 7): 2 for every 512 by 512 blocks of map (4 on the
+  default map), in the lower deep caves' chambers, never a crawler nest, the heart's chamber or one near it, at least
+  150 columns apart and 110 from every start, the fairest chambers first (as near to the furthest start as to the
+  nearest). Each is a square stone-brick room 9 across with walls 4 high, a doorway 3 wide, crystal on its corners and
+  pillars, a gold-ore altar and fallen stone, on a cleared apron of floor. The cave rock within 16 columns facing the open
+  is gold ore one time in five and crystal one time in five (the floor one time in twenty each): rich veins to mine
+  once the guards are gone.
+- **Guards** (`vault: true` on a lair in `data/units.json`, `ContentDb.VaultGuards`, placed last of all lairs by
+  `RuinSystem.PlaceGuards`): 2 vault sentinels, bronze-bound stone guardians (360 hit points, 24 crushing damage every
+  2 seconds, heavy armour, slow, no blood) standing at the vault and keeping within 12 columns of it. They sleep
+  in the stone until a unit first comes within 14 columns (and 6 levels) of the vault underground, and only then
+  step out (`RuinSystem.Dormant`, `Wake`); a sleeping vault counts as guarded, so hearing of it from a surface ruin
+  is not enough to open it. Beating both pays
+  the usual lair bounty (60 gold, 30 crystal). While either stands the vault cannot be searched: the order is refused,
+  and searchers already inside add no work.
+- **Finding one** (`RuinSystem.LookForVaults`, `Knows`, `KnownBy`): a vault is hidden from each player until they find it.
+  A unit of theirs with rock over its head within 14 columns and 6 levels of it finds it (checked every 8 ticks), and
+  searching a surface ruin tells the finder where the nearest vault they do not know of lies (the ruin's writing points
+  the way). Either way an alert says so (`GameEventKind.VaultFound`). Vaults are not ancient sites (`RuinSystem.Sites`
+  holds those) and count for nothing toward dominion.
+- **What they hold** (`"deep": true` in `data/ruins.json`; only vaults get these, surface ruins never): a deep-king's hoard
+  (300 gold, 60 crystal, 60 iron), a crystal cutter's cache (200 crystal, 80 gold), a sealed forge (200 iron, 150 coal, 100
+  stone) and a deep-king's tomb (120 gold and the **Deepking's hammer**, a relic: +40 hit points, +5 damage, +1 armour).
+  Searching works as at a surface ruin once the guards are beaten.
+- **Computer players** (`AI/AiPlayer.Vaults.cs`, Normal and Hard): with no wave out, from 12 minutes in, they send a
+  delving party of spare soldiers (at least 2, strong enough by their lair odds; Hard keeps a wave's worth at home besides) at the nearest vault they know of within
+  320 columns, fight the sentinels and search it; a party that takes 6 minutes gives up and tries again 90 seconds later,
+  shunning that vault. Their hunting and ruin parties leave vaults be. Your armies with the goal "clear the lairs" go for
+  the sentinels of a vault you know of too.
+- **In the game**: a known, unsearched vault has a blue-lit tablet over it while the height slice shows its level. Right
+  click on it, or the "Open the sealed vault" button, sends the selected units to search it (greyed while the sentinels
+  stand, saying so). The alert that one was found looks there with the slice cut over it. End, or the Below button in the
+  height slice panel, cuts the slice just over the feet of your selected units underground (with none selected, over the
+  cave under the camera), so a band in the deep caves is seen and ordered as easily as on the land; again turns it off.
+  All numbers are first guesses for playtesting.
 
 ## Lost bands
 
@@ -3373,6 +4332,96 @@ in, and each tells a little of what drove them out, so the land tells its story.
   whole band, it sends its nearest unit at home that is not hurt to talk the band round. One unit is out at a time; one
   that dies, stops, loses the room or has not brought the band in within 2 minutes gives up, and that band is left
   alone for 10 minutes. The classic level leaves them be. All numbers are first guesses for playtesting.
+
+## Mercenary companies
+
+A usual match (a map of 256 blocks a side or more) puts the camps of named mercenary companies out in the grassland
+and the forests (`MercenarySystem.Place`, 3 for every two 512×512 blocks), away from the starts, ruins, lairs, herds,
+towns, lost bands and quest givers. Each is one company from `data/companies.json`, with its own captain, soldiers,
+colours, way of fighting, price and temper:
+
+| Company | Captain | Soldiers | Fee | Contract | Fights | Unpaid |
+| --- | --- | --- | --- | --- | --- | --- |
+| The Iron Ravens | Captain Orla Vane | 4 shields, 4 crossbows | 150 gold | 4 min | hold the line, holding its ground in formation | go home |
+| The Red Sashes | Brannoc Redhand | 5 blades, 3 archers | 100 gold | 3 min | aggressive, no formation | turn to raiding |
+| The Sandwolf Riders | Yusra Dunewind | 3 lancers, 3 outriders | 170 gold | 200 s | cautious, falling back at 40% | go home |
+| The Grey Cowls | Old Maddock | 5 longbows, 3 spears | 120 gold | 4 min | hold the line, falling back at 30% | go home |
+| The Ashen Oath | Mother Imra | 4 knights, 2 sisters (healers) | 200 gold | 4 min | hold the line, aggressive stance | go home |
+
+The camp shows three tents in the company's colour, a fire, a banner and the company standing round the fire, with
+its price floating over it.
+
+- **Hiring.** Any side that has seen the camp can hire the company for its fee in gold (`HireCompanyCommand`): select
+  any units and right click on the camp, or use the **Hire** button with a unit of yours near it. The captain and the
+  soldiers the company has stand up at the camp as your own units and your own army, set up the company's way
+  (formation, stance, fall back, battle plan) and sent to defend your towns, holding 8 columns out from your nearest
+  town hall towards the camp. If you have a general, the army is put under it. They need no houses. Hired soldiers
+  take your orders like any others; the army can be given any goal.
+- **The captain** is a hero while the company serves: earning renown, learning skills (`data/heroskills.json`) and
+  never breaking. Their aura (steadying, volleys, spurs or a blessing) helps the company and your own units near them.
+- **Paying on.** The contract runs out after its time; 30 seconds before it does you are warned. Paying the fee again
+  (the same button, or a right click on the camp) adds another contract's time, up to two contracts ahead.
+- **Buying away.** A rival who has seen the camp can buy a hired company away from you for half again what was last
+  paid for it (rounded up to 5 gold): its units change sides where they stand and you are told. The next rival pays
+  half again more.
+- **Unpaid.** When the contract runs out, a company that goes home stops taking orders and walks back to its camp,
+  where it can be hired again. The Red Sashes instead turn on the side that stopped paying: they go wild and attack
+  that side's nearest storehouse or town hall for up to 90 seconds, then go home (sooner if half of them fall, their
+  captain falls or there is nothing left to raid).
+- **Losses.** Soldiers lost come back one at a time at the camp, one every 45 seconds while the company is camped. If
+  the captain falls, the company breaks: the rest go home and the company cannot be hired for 5 minutes while it
+  mourns.
+
+Computer players from Normal up hire a company when their town is threatened or they have gold to spare (one at a
+time, Hard two), pay it on when they are threatened or rich, and Hard buys away a rival's company that is near its
+town (`AI/AiPlayer.Companies.cs`). The numbers are first guesses to be tuned in playtests.
+
+## Quests out in the wild
+
+`src/Sim/World/QuestSystem.cs` (tests in `QuestTests`): people met out in the open country who ask for something done,
+each with a few lines of story, a clear goal, a marker over it and a reward worth the walk. The quests are data
+(`data/quests.json`, `QuestDef`).
+
+- **Givers** (`QuestSystem.Place`, the usual start, placed last of the wild's features so nothing else moves): 3 for
+  every 512 by 512 blocks of map (6 on the default map; none on a map under 256 across), on open dry ground in the
+  grassland, forest or hills, at least 72 columns from every start, 100 from each other and 24 from the lairs, herds,
+  towns, ruins and lost bands. Each is dealt one quest, in an order shuffled by the map's seed; a quest whose goal
+  cannot be found from there gives way to the next, and none is dealt twice.
+- **Taking one**: any player's unit (not beaten, running away, aboard a ship or an illusion) standing within 3 columns of
+  the giver for 3 seconds hears them out, and the quest is that player's (an alert names it and its goal; hover it to
+  read the giver's words, which say which way to go). Talk done stays with the player. Any number of players can take
+  the same quest; the first to finish it gets the reward, once a match, and everyone else who took it is told it is gone.
+- **The goals** (`kind`):
+  - **Clear a lair** (`lair`): the nearest lair to the giver of the monsters the quest names (`beasts`), from 24 to 200
+    columns away, on the surface, that no other quest asks for. Done when it is cleared (see Monsters) by a player who
+    took the quest; if anyone else clears it, the quest is gone. The lair's own reward is paid as usual too.
+  - **Rescue a caravan** (`caravan`): a wagon lies stranded 48 to 120 columns from the giver (and 96 from every start),
+    with a den of the quest's `guards` and their usual pack beside it. Once that pack is gone (killed, or beaten and
+    tamed), a unit of a player who took the quest standing at the wagon for 4 seconds rescues the caravan.
+  - **Bring back a relic** (`relic`): the quest's relic, one only quests use, lies out in the wild as a caravan's wagon
+    does, by a den of guards. A fighting unit takes it up as any dropped relic (see Dropped relics); done when a unit of a
+    player who took the quest bears it to the giver (standing by them takes the quest on the spot if it was not taken
+    yet). The bearer keeps the relic. If the relic is gone from the match, so is the quest.
+- **The reward**: the quest's goods into the player's storage nearest the giver, and the units it names (`joins`,
+  `count`, as the player's own faction's) standing up round the giver; workers among them are automatic if the
+  player's workers are. The quests: the Howling Hollow (Old Maren, a shepherd: wolves, werewolves or shade stalkers;
+  100 food, 20 gold), the Goring Wood (Brother Tam, a woodsman: boars, hornets, spiders or werewolves; 150 wood and
+  2 workers), the Giant's Toll (Hild, a drover: a pass's stone giant; 60 iron, 40 gold), the Drowned Lights (Widow
+  Ashby, a reed-cutter: bog horrors, the hydra, a necromancer or giant crabs; 20 crystal, 60 food), the Robbers' Road
+  (Garrow, a toll-keeper: bandits, gnolls or pirates; 30 gold and 2 spearmen), the Lost Caravan (Ysolde, a merchant's
+  daughter: wolves; 80 food, 80 wood, 60 stone, 30 iron and 2 workers), the Salt Wagon (Pell, a salt-trader: wild
+  boars; 25 gold, 60 food and a worker), the Warden's Horn (Edric, the last warden: werewolves guard the **Warden's
+  horn**, +30 hit points, +2 damage, its blows taking 4 morale; 30 gold, 10 crystal) and the Pilgrim's Sunwheel
+  (Sister Odile, a pilgrim: shade stalkers guard the **Sunwheel amulet**, +40 hit points, +2 armour; 80 food, 20 gold).
+- **In the game**: a giver you have seen is a hooded figure with a staff by a lantern on a post, with a parchment
+  scroll floating over them while their quest is open and not yet yours. With your units selected within 24 columns of
+  one, a **Hear out ...** button sends them over and tells the reward. A caravan's wagon lies tipped on its side among
+  spilled crates. Over the goal of every quest you hold floats a gold mark (for a relic, over the relic or whoever bears
+  it; once your unit bears it, over the giver). The top bar's quests button ("Quests 2") lists your quests, their goals
+  and rewards in its tooltip, and clicking it looks at the next goal. Alerts say when you take a quest, finish one (hover
+  for the giver's thanks) or lose one to a rival.
+- **Computer players** do not go looking for quests yet; their units can still take one by standing by a giver, and
+  finish it as anyone does. All numbers are first guesses for playtesting.
 
 ## Discovery techs
 
@@ -3592,6 +4641,82 @@ over). All numbers are first guesses for playtesting.
 - **In the game**: the dark power button's tooltip says when the next omen comes. In test mode the World page's Omens
   buttons call one at once (`SandboxOmenCommand`), and `--omen=ID` calls one 5 seconds into a match.
 
+## World events
+
+`src/Sim/World/WorldEventSystem.cs` (tests in `WorldEventTests`, computer players in `AiWorldEventTests`): now and then
+something happens to the whole land that changes what everyone wants for a while. Unlike the omens, they come with or
+without the Awakening, and each is **announced ahead** to every player still in, as an amber alert and on the world
+event button in the top bar, with how long until it starts, so every side gets the same warning. Where one happens is
+picked to be **fair**: the open ground (dry, level, no trees, away from the map's edge, at least 64 columns from every
+start (a sixth of the map's side on small maps), 24 from every building and town, and away from the heart with the
+Awakening on) whose distances to every player's first town hall are most even, the one nearest the middle of them
+among those within 6 columns of the most even (`FairSpot`, `FairSlack`). The marked spot shows through the fog. They
+are the match setting **World events** (start screen, ticked by default; `--events[=off]`), off in Survival and the
+story missions.
+
+- **When**: the first is announced **15 minutes** into the match (`FirstTicks`); the next **9 minutes** after the last
+  ended (`GapTicks`), up to 3 minutes later by the map's seed (`JitterTicks`). Only one is coming or on at a time. They
+  come in an order shuffled by the map's seed, round again once each has come; one with no ground for it gives way to
+  the next. Each ends at its time, or sooner once what it brought is used up, and leaves nothing behind but what was
+  won: the herd walks off the map, the fair packs up. The events are data (`data/events.json`, `WorldEventDef`); all
+  numbers are first guesses for playtesting.
+- **A great star falls** (`starfall`, warned 90 seconds ahead): the spot is marked from the warning; it is seen
+  streaking down the sky for its last 3 seconds, twice an omen star's size, and blasts a crater 5 columns round
+  (`radius`), everyone in it losing 60 hit points (`damage`, by no one). Its floor holds **40 gold ore and 24 crystal**
+  (`lode`), the columns nearest the middle first. The event lasts 5 minutes or until the lode is dug out; what is left
+  then stays as ordinary ore. A race to dig it, and a place to fight over.
+- **A great herd of elk crosses the land** (`migration`, warned 60 seconds ahead): 14 elk (`count`, the `elk` monster
+  in `data/units.json`: 90 hit points (120 at first; lowered after playtests, when hunting parties too often broke off against a band), quick, horns that gore) come in bands of 4 every 12 seconds (`BandSize`,
+  `BandTicks`) from one edge of the map, through the fair spot between the towns, to the opposite edge, crossing the
+  line between the first two towns (or at an eighth of a turn from it), neither end within a sixth of the map's side of any town (`Crossing`), then leave the map. They belong to the wild and keep to their path, but **an elk
+  hurt turns its herd within 10 columns on its hunter** for 8 seconds (`AngryReach`, `AngryTicks`). Each elk killed
+  pays its bounty, 60 food and 2 gold, into the killer's nearest storage. The event lasts 5 minutes or until the whole
+  herd has come and gone.
+- **A blood moon rises** (`blood_moon`, warned 60 seconds ahead): for 3 minutes the wild's beasts strike half again as
+  hard (`percent`, `MonsterDamagePercent`, in `CombatSystem.AttackOf`), come out after intruders twice as far from
+  their dens and follow them further (`guard`, `GuardPercent`, in `MonsterSystem`), and a lair cleared while it is up
+  pays **twice its reward** (`reward`, `RewardPercent`, in `MonsterSystem.Clear`). The light goes red while it is up.
+  A time to keep out of the wilds, or to risk a lair for the spoils.
+- **A travelling fair makes camp** (`fair`, warned 90 seconds ahead): for 4 minutes a fair stands on the fair spot.
+  Anyone with a unit within 10 columns of it (`radius`, `AtFair`) trades its offers from the top bar, a lot at a time
+  (`FairTradeCommand`, Shift+click five): the goods are taken from their storage nearest the fair, and what they get
+  goes there. Each offer has so many lots for everyone (`lots`), first come first served: 100 food for 30 iron (4 lots),
+  100 wood for 20 gold (4), 80 stone for 20 crystal (3), 20 gold for 30 herbs (3). It packs up early once sold out.
+- **A treasure galleon founders at sea** (`wreck`, `WorldEventSystem.Wreck.cs`, `WreckTests`, warned 60 seconds ahead):
+  only once a player has a finished dock (nobody else could reach it). It lies out on the open sea (every column within 2
+  water at one level, reached by a deep-draft ship from the sea off the map's west edge: never the river, a coast channel
+  or a lake), at least 12 columns from the map's edge and 24 from any building, on the spot nearest equally far from the
+  players' town halls. For 5 minutes, every 3 seconds (`HaulTicks`) each player's boat with a deck (seats: a ship, a
+  schooner, a taken sloop) lying within **4 columns** of it (`radius`) and not held fast by grapples hauls up **10 goods**
+  (`count`) of its hoard (**300 gold, then 60 iron**, `lode`) into its owner's storage nearest the wreck. **Nobody hauls
+  while a warship hostile to them (a pirate sloop too) lies within 10 columns of it** (`ContestReach`): the enemy has to
+  be driven off or sunk first, so fleets fight over it, and the pirates' sloops hunt the boats gathered there. Over once
+  the hold is empty, or when its time is up (what is left goes down for good). The wreck is drawn listing in the water,
+  masts awry, barrels afloat round it and gold in its hold, settling lower as it is emptied; the top bar counts what is
+  left and says when enemy warships are at it. Computer players send their warships, not a party on foot (see Fleet goals
+  under Ships and docks).
+- **Computer players** (`AI/AiPlayer.WorldEvents.cs`): from Easy up they walk their units out of a star's blast before
+  it lands. From Normal up they answer an event within reach of their town (`EventReach`, nearer to them than to
+  their rivals by `EventNearPercent`): a party of up to 10 soldiers (`EventPartyMost`) holds the crater once the star
+  has landed while workers dig its lode: 4 (`StarDiggers`) and one more for each 40 columns the ore has to go to their
+  nearest storage (`StarDiggerSpan`), up to 10 and a quarter of their workers (`Diggers`). Those diggers dig on after
+  the event is over until the ore is all out, and are pulled back to other work while stronger enemy soldiers they can
+  see hold the crater (`HoldReach`). A party waits for the herd where its path passes nearest their town hall, off the
+  shadowed wilds and away from the lairs they know of (`Perilous`), goes to meet elk within 200 columns of there
+  (`MeetReach`) as they come, since the herd strays round woods and water, and hunts the band in front of it while it is
+  not outmatched (`HerdOddsPercent`), breaking off when it is and coming home once it is too weak for a band, or once the
+  whole herd is past the middle and none of it is within their reach. They walk out ready to fight, since rivals come
+  to the same ground. A
+  few units walk to the fair and buy each offer they can spare the goods for and want what it gives (`FairParty`,
+  `FairWants`). Under a blood moon from Normal up they launch no new wave unless twice as strong as the enemy
+  (`MoonHolds`), and weigh every lair half again as dangerous before hunting it. Classic plays on as if nothing
+  happened.
+- **In the game**: the world event button in the top bar says what is coming and when, then what is left of it and for
+  how long; click it to look there, hover it for its story. While the fair is open, its offers are buttons under the top
+  bar, greyed until a unit of yours is at it. In test mode the World page's World events buttons announce one at once
+  (`SandboxWorldEventCommand`), and `--event=ID` announces one 5 seconds into a match. Replays keep the setting
+  (`events 1` in the header, `fair-trade` commands).
+
 ## The shadowed wilds
 
 `src/Sim/World/RegionGenerator.Wilds.cs` (`PlaceWilds`), `Conditions.InGloom`, `MonsterSystem.Grow` (tests in
@@ -3629,6 +4754,31 @@ Heartscar. All numbers are first guesses for playtesting.
   monster, and keep them.
 - **In the game**: the stalkers have their own model (a big blue-black wolf with a grey-blue mane and pale eyes)
   and the shade pelt its own icon.
+
+## The frontier of the large and vast maps
+
+`src/Sim/Units/MonsterSystem.Frontier.cs` (`PlaceFrontier`, last of all in `Simulation.SpawnCities`; tests in
+`FrontierTests`): a map bigger than the default one (the large 1024 map and the vast 1536 one, `RegionGenerator.VastSize`)
+is more perilous the further you go from the towns, and richer. The default map and smaller ones have no frontier and
+play as they always did. All numbers are first guesses for playtesting.
+
+- **Where**: every column at least 360 columns from every start (`FrontierGap`). On the large map with four sides it
+  is the far corners and the middle; on the vast map most of the land.
+- **Raiding camps stay out of the towns' laps**: a raiding monster (gnoll war camps, harpy eyries, rockmaw pits) gets
+  more camps on a bigger map, but only as many are put in reach of the starts as each start gets on the default map with
+  two sides (at least one a start; `AimedRaidCamps`). The rest go out where no start is within their raid's range: a
+  side that settles out there meets them. (Before, every extra camp was put by a start, and on the large map two or
+  three camps raided each town from the first minutes.)
+- **Elder lairs**: every lair on the land whose den is in the frontier is an elder lair (`Lair.Elder`): half as many
+  again of its monster join its pack at the start (rounded up, at least one more), and clearing it pays double its
+  monster's reward. Lurkers in pools, hollows, necromancers, warlords, pirate coves and barrows keep their own ways.
+- **Motherlodes**: one for each 216,000 columns of land beyond the default map's area (2 on the large map, 8 on the
+  vast; `MotherlodeArea`), on nearly level, dry ground in the frontier, at least 120 columns apart: a mound five columns
+  across of gold ore over two layers of gold ore in the ground (over 60 blocks of gold), with a spire of crystal three
+  blocks tall in its middle. Each is kept by an elder lair of a monster of its biome, its den 9 columns off the lode
+  (`KeeperReach`). Gold ore is dug for gold and the crystal for mana, as anywhere.
+- **In the game**: the unit panel says a monster is of an elder lair of the frontier. Test and scripted runs:
+  `elder_lairs` and `motherlodes` in `print`.
 
 ## Natural hazards
 
@@ -4186,6 +5336,22 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   builds nothing there, and from 16 workers on keeps two to five of them digging it while stone is
   short. While enemies are at its buildings, and for 20 seconds after, it saves for nothing but
   soldiers.
+- **Joint attacks** (Normal and Hard; `AI/AiPlayer.Joint.cs`, tests in `AiJointTests`): a wave big enough, going
+  for an enemy building it knows of that it can walk to (not across the water or a long way round), does not set out
+  as one body. It is split into armies (see "Fighting as one" under Armies), dealt out kind by kind so each gets its
+  share, joined into a host and given the town to attack: each marches to a side of its own, they wait for each other
+  and strike together, and an army of the host that is losing gets help from the others. Normal splits a wave of 20 or
+  more into two armies. Hard splits a wave of 16 or more into two, of 24 or more into two and a **feint**, of 36 or
+  more into three. The feint is a fifth of the wave (at least 4), its fastest soldiers: it makes straight for the
+  front of their town, 12 columns out on the way the host comes from, and holds there, drawing the defenders out,
+  while the host comes in on the flanks; it joins the attack once the host strikes. While the attack is out Hard
+  sends the soldiers it trains (8 or more beyond its guard) to the army of it worst off, the one with the most enemy
+  weight round it for its own. The armies fight on their own, with the computer player's focus fire on top. When the
+  town falls the host goes on to the next enemy building it knows of. The attack is over, and its soldiers come home
+  out of their armies (one running away once it stops), when it is down to a quarter of the soldiers it set out
+  with, when every army has been falling back for 90 seconds, when it has taken nothing for 6 minutes, when nothing
+  of theirs it knows of is left, or when it is called home: by enemies at home while any of its armies is within 48
+  columns (Hard: as it calls a wave home). Easy and Classic never attack this way.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog
   horrors, crabs, wolves; not the cavern's, nor the dusk tree's warden unless it wants the tree: see "The dusk
@@ -4207,11 +5373,13 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   leads home), and its hunting parties go for that camp before any other lair within 200 columns. The gnolls
   out raiding are not counted in the camp's pack when it weighs the camp, so a party can go for it while they
   are away: a full camp of seven is too much for most armies to spare for, the three left at home are not.
+  In Survival the monsters of every wave out are raiders to the survivor too (they come from no lair to hunt), so
+  a computer survivor meets each wave at its buildings rather than leaving it to whoever happens to stand near.
 - **Cleared dens** (Easy, Normal and Hard; `AI/AiPlayer.Dens.cs`, tests in `AiDenTests`): once a lair it has seen
   within 200 columns of its town hall is cleared (by its hunting party or anyone) and the den is unused, it takes its
   faction's prize there (see "Cleared dens" under Monsters and taming). It sends one unit, its nearest that can use
   the den: a worker for a building (the wolf lodge, a boar pen, crab pots; only once it can pay for it, and the worker
-  builds it), a soldier at home that can take the form (a spearman becomes a Wolfheart), or a fighting unit at home,
+  builds it; it keeps on, and waits at the den, if the town spends the goods meanwhile), a soldier at home that can take the form (a spearman becomes a Wolfheart), or a fighting unit at home,
   not hurt and bearing no relic, for a relic (its hunting party is nearest a den it has just cleared). The unit is
   left out of the army while it is on its way, and uses the den once in reach. One unit is out at a time; one killed on
   the way, or not there within 3 minutes, gives up and that den is left alone for 10 minutes. The classic level leaves
@@ -4306,9 +5474,13 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   seconds, up to 3 a wave. With no burrower, or no crossing, a ladder goes up as before. The classic level never digs
   them. All numbers are first guesses.
 - **Ships** (Easy, Normal and Hard; `AI/AiPlayer.Ships.cs`, tests in `AiShipTests`): with a finished barracks and 14
-  workers it lays out a dock on the shore within 48 columns of its town hall, where the water by the dock opens onto
+  workers it lays out a dock on the shore within 80 columns of its town hall (`DockRadius`: the generated map puts
+  every start about 50 columns from its coast), where the water by the dock opens onto
   at least 300 columns a ship can sail (not a pond); with no sawmill yet it lays that out first, for the planks
-  (Hard: only while no enemies are at its buildings). A dock is not counted as one of its barracks, and ships are
+  (Hard: only while no enemies are at its buildings, early in its look, before research, farms and its wall, saving up
+  for whichever it cannot pay for yet; `PlanDock`). Room it cannot pay for yet counts while it looks for the spot, since
+  with no sawmill it has no planks for the dock. Hard's workers work its workshops and smelters (`Smelt` in their
+  lists, after the farms), so its sawmill makes the planks. A dock is not counted as one of its barracks, and ships are
   not soldiers: barracks training and waves leave them out. Its docks keep 2 fishing boats, one at a time as it can
   pay, which fish on their own (`FishingBoatsWanted`). Every 30 seconds it looks at the sea. While its way by
   land to the enemy (the town hall it knows, or where it guesses one stands) is cut off or more than twice the
@@ -4369,7 +5541,9 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   lay the bridge, and sends spare workers again while no one is building a column of it that can be built. Its waves
   then walk over it like any ground, so they need no ice or ships there; the enemy can walk over it too. One bridge at
   a time: while it stands whole it lays no other, and once a column of it is knocked out it looks afresh. A look that
-  finds no bridge worth laying waits 2 minutes before the next. Hard lays bridges only while no enemies are at its
+  finds no bridge worth laying waits 2 minutes before the next, 4 after two such looks in a row and 8 after three or
+  more, until the town hall it makes for changes (a look walks most of the map: on a big map with four Hard players, each
+  look was a stutter of up to a tenth of a second). Hard lays bridges only while no enemies are at its
   buildings. The classic level never lays bridges. All numbers are first guesses.
 - **Pack ponies** (Easy, Normal and Hard; `AiPlayer.Ponies` in `AI/AiPlayer.Carts.cs`, tests in `AiCartTests`): once
   it has Handcarts and a finished sawmill it trains 2 pack ponies at the town hall while it has room and the goods
@@ -4464,10 +5638,12 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   of with the least guard (the nearer of two guarded within a tenth of each other), not just the nearest one. And
   while no wave is out because their army is too strong to take on at their town, from 10 minutes on it sends a
   **foray**: its 6 to 10 fastest soldiers it can spare beyond the guard (no siege engines, healers or hurt soldiers)
-  at the nearest enemy building it knows of (not a town hall, wall, gate, tower or bridge) whose guard they
-  outweigh 2.5 times. They knock it down, go on to the next such building within 40 columns, and come home when
-  there is none, when what they see round them (within 18 columns) is worth more than they are, or after 4
-  minutes; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
+  at the nearest enemy building it knows of (not a wall, gate, tower or bridge) whose guard they outweigh 2.5
+  times; a town hall only when it has seen nobody at all round it lately, and then before anything else, wherever
+  it is. They knock it down, go on to the next such building within 40 columns (or to an unguarded town hall,
+  with their time counted afresh; with nobody of theirs round them, to the nearest such building however far, timed
+  afresh too, which is how a beaten enemy's town gets found), and come home when there is none, when what they see round them (within 18
+  columns) is worth more than they are, or after 4 minutes unless they hit their building in the last 10 seconds; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
   minutes, and the next foray sets out 90 seconds after one ends.
 - **Styles**: how the computer plays a faction is in the game data (`aiStyle` in `data/factions.json`).
   The Orcs are played in **waves**: no walls, and nearly every soldier goes with the wave. The Settlers
@@ -4548,6 +5724,49 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   Before issue #2 Normal (then called Hard) was told where the enemy starts and beat Classic in 15:
   finding the enemy itself costs it and Easy some of that, and Classic still sees through the fog.
 
+**Leaders** (`src/Sim/AI/AiPlayer.Leader.cs`, `data/leaders.json`, `src/Sim/LeaderSystem.cs`). Every computer
+player but Classic is led by a named leader with a temperament, picked on the start screen or dealt by chance (no two
+neighbours alike, and drawing on none of the match's random numbers). The temperament changes how it plays at its
+level, not how well:
+
+- **Raider** (Vessa Quickbrand, Korrak Ashmane): its first wave sets off at 4 minutes instead of 5, waves go 4 soldiers
+  smaller, Hard's attacks at 135% of the enemy's seen strength instead of 150% (and with 10 soldiers, not 12), a 5% smaller
+  home guard, and Hard's first foray at 6 minutes instead of 10, again every minute.
+- **Builder** (Old Maudrin, Talia Greywall): a wall round the town whatever the faction's style (so the Orcs wall up too),
+  a 5% bigger home guard, its first wave at 5 and a half minutes and Hard's forays later (12 minutes), and its armies
+  holding the line.
+- **Schemer** (Sel Varrow, Ilsabet Thorne): waits for an opening, a rival with at least half its seen strength seen away
+  from home (beyond 48 columns of the town hall it means to hit) in the last minute and at most 30% near it: then it goes
+  with 4 fewer, at 120%
+  (and from Easy up even at half the strength), otherwise it waits for 175% and 4 more. Its joint attacks split
+  smaller waves into a feint and the main blow. Its patience runs out: once it has held back for 3 minutes a wave its
+  level would send, it goes as a steady leader would until that wave sets out (`OutOfPatience`, `PatienceTicks`).
+- **Steady** (Bram Oakhelm, Ysolde Brightspear): plays as before.
+
+The armies of its joint attacks follow a battle plan (see [Armies](#armies)) chosen by `PlanFor` from the temperament
+(the raider Aggressive, the builder Hold the line, the schemer Cautious with a chase when the enemy breaks) with rules
+for the enemy it has seen put first: archers shot at 50% or more of their strength rushed, cavalry at 30% met with a
+spear wall, area attackers at 20% spread against, and a regroup when the army is the weaker. A leader speaks through
+the alerts of every other player (`LeaderSaysCommand`, `GameEventKind.LeaderSays`, a line a moment from its data:
+greeting, attacking, raiding, beaten, defending, a triumph, losing a town hall and learning a rival's habit, see "Battle lessons" under Armies), never more than once in 15 seconds,
+and a computer player at most once in 30 but for its greeting. The leader is recorded in the command log as `leader P L`
+and in a saved game's `computer` line, so replays and resumed matches keep it; `--leaders=A,B` in the match runner
+and `scripts/ai-leaders.sh` play one leader against another. A computer made with no leader plays as before.
+
+**Ambushes** (`src/Sim/AI/AiPlayer.Ambush.cs`). Where it suits the leader, a computer player sends a small party out as
+an army to set an ambush (see [Armies](#armies)) on the straight way from its town hall to the nearest rival town hall it
+knows of, with the same battle plan its joint attacks get, archers picked first, never machines or the hurt, and only
+with at least 6 soldiers left at home besides. A schemer does it from Normal up, from 4 minutes, with 5 soldiers (6 at
+Hard) 40 columns out; at Hard a raider from 4 minutes with 8 soldiers 56 columns out, on the rival's side, and a builder
+from 8 minutes with 6 soldiers 28 columns out, guarding the way to its town. A steady leader, Easy, Classic and a
+computer with no leader never do. Before it sends one it looks for cover to lie in round the spot (at least 6 covered
+columns, every other column, within the 14 an army hides in): if there is none it tries spots 8 and 16 columns nearer
+home or further out and 12 to either side of the way, nearest first, and with cover at none of them it sends no party
+and looks again 3 minutes later (a raider on open ground walked out and back every 4 minutes for nothing). The party is its own: no wave, hunt or defence takes it. It comes home (out of its
+army, the hurt to heal) when it is down to half its soldiers, when it found no cover there, when it is given other
+orders, or once it has waited 6 minutes with nothing sprung, and the next sets out 3 minutes after. What it has learned moves it (see "Battle lessons" under Armies): a spot that was found, beaten or waited out is
+spent for a while, and a rival's way in, once known, is where it lies in wait.
+
 `AiMatch.Play` plays computer players against each other from the usual start (town halls, four of every
 trained unit, the lairs and the city-states), and `--ai` in the match runner does it from the command
 line, prints the winner and fails if there is none:
@@ -4561,6 +5780,46 @@ won within 40 game minutes, and replaying its log must give the same hashes and 
 the matches are Hard against Classic with fog of war; Hard plays the Settlers there, and since
 it plays them balanced they are won in 23 to 34 minutes (20 to 27 before).
 All the numbers are first guesses for playtesting.
+
+## Faction powers
+
+`src/Sim/Units/PowerSystem.cs`: each faction has one spectacular late-game move of its own (`"power"` in
+`data/factions.json`, `PowerDef`), charged by playing the faction its way and called down on a spot to turn a battle.
+
+- **Charge**: a power fills to 1000 points from what its side does, never from waiting. Each faction's `charge` says
+  what counts: hit points its units take off enemy units (`damage`, with `ranged` on top for its ranged units and
+  `water` for units standing in water), hit points its units lose (`taken`), enemy units killed (`kill`), units of its
+  own lost (`loss`), monsters tamed (`tame`), units trained or hatched (`trained`), mana spent (`mana`) and clan
+  honour earned (`honour`). Units a power made give no charge.
+- **When**: once it is full and the match is 8 minutes old, the power button on the top bar lights up (Ctrl+A). Click
+  it, then a spot you see; it is called on that spot. Calling it empties the charge, which starts filling again.
+- **The warning**: every player sees a ring on the ground where it will land, its name in an alert, for 4 or 5
+  seconds before it lands (`warn`), so the enemy can get out of it, pull back or ready the counter. Computer players
+  from Normal up walk their units out of a rival's ring (but not out of a banner or a wood, which help the caller).
+- **A power that does nothing** (the brood under stone, no trees for the forest) gives the whole charge back.
+- **Auto-cast**: the Auto switch beside the button (Ctrl+Shift+A) calls it by itself once charged, on the biggest
+  crowd of enemy fighters you see (at least 6; for a power that helps your own side, at least 4 of yours in a
+  fight); Crack the Earth and the Swamp Rises count your own units caught in it against a spot. Computer players from Easy up call theirs the same way, Normal and Hard waiting for a bigger fight (10 enemy fighters for a power that strikes, 7 a side for one that helps), and Hard keeping the banner, the dark and the forest for fights on the rivals' side of the map, nearer a rival's town hall than its own.
+
+The powers (radius in columns round the spot):
+
+| Faction | Power | Charged by | What it does | The counter |
+| --- | --- | --- | --- | --- |
+| Settlers | Hour of Legends (12) | fighting: 40 per 100 damage, 10 a kill | A banner of the old heroes: your units round it are healed 40% of their hit points, rallied, strike 40% harder and take 25% less, for 20 seconds | Tear the banner down: an enemy fighter within 3 columns of it with none of yours there ends it |
+| Orcs | Beast-King's Roar (12) | killing (30 a kill), taming (150 a monster), 10 per 100 damage | Enemy fighters round it break and run (heroes, machines and great monsters stand); your fighters there strike 30% harder for 15 seconds | A hero of theirs within 8 columns steadies their units: none of them run |
+| Deepfolk | The Hive Erupts (5) | the swarm: 12 a unit hatched, 8 a unit lost, 10 per 100 damage | Up to 12 skitterlings burst out of the soft ground, each striking enemies within 2 columns for 20 and knocking them down; they fight 45 seconds and burrow home | Stone, roads, buildings and water keep the brood under |
+| Elves | Wake the Forest (14) | the bow: 20 per 100 damage, 30 more by archers | A treant steps out beside each tree trunk round it, up to 8; they fight 45 seconds and take root as new trees | Fight it away from the woods, or cut the woods down: no trees, no treants |
+| Dwarves | Crack the Earth (8) | the anvil: 50 per 100 damage taken, 15 a unit lost | Chasms split the ground in a star, swallowing whoever stands on them, and every enemy round it is thrown down for 2 seconds | Stone buildings and water hold; units out of the ring before it lands are spared |
+| Reptilians | The Swamp Rises (9) | 30 per 100 damage, 30 more fighting in water, 10 a kill | The soft ground round it floods for 40 seconds, enemies on it taking 15 and swept off their feet, then wading | Stone, roads and slopes stay dry |
+| Clan Kage | Night of Blades (14) | honour (20 a point), 25 per 100 damage | A great pall of darkness for 20 seconds: enemies in it are blinded and the clan strikes 50% harder in it | Step out of the dark to see again |
+| Fey | Midsummer Dream (10) | spending mana (80 per 100), 20 per 100 damage | Every enemy round it falls asleep for 12 seconds, waking when hurt | Heroes, machines, ships and great monsters never sleep |
+| Gravebound | The Dead Walk (7) | spending souls (40 per 100, soldiers and spells), 10 a kill | Up to 10 skeletons claw up out of the ground round it and fight for 40 seconds, then crumble; every enemy there loses 30 morale | Heroes, machines, ships and the dead feel no dread; water and buildings keep the dead under |
+
+In the game the warning is a ring in the power's colour with a column of light, the landing a flash and a shockwave,
+and each power its own look (the banner, the cracks, the brood bursting out, the flood). The first time a power is
+charged a hint points at the button, and the first time a rival's power comes down near you another warns of it;
+both are in the Encyclopedia's Guide. In test mode the "Charge power" buttons on the Cheats tab fill one at once.
+Tests in `tests/Sim.Tests/PowerTests.cs`; screenshots from `scripts/ui-powers-screenshots.sh`.
 
 ## Terrain magic
 
@@ -4646,6 +5905,47 @@ use (the design doc's "Shape with magic"). A unit type has its spells in `data/u
 - **In the game**: the Earth Wall button (Shift+Y), the Ice Bridge button (Shift+'), the Chasm button (Shift+Z) and the Grow
   Forest button (Shift+L) show with a mage selected, the Flood button (Ctrl+Y) with a marsh shaman, greyed out with the wait while none of the selected is ready. All numbers are starting guesses to
   be tuned in playtests.
+
+## Elemental combos
+
+`src/Sim/Units/CombatSystem.Elements.cs` (tests in `ElementTests`): spells, weapons and the ground react with each other,
+so one can be set up with another. All the numbers are first guesses for playtesting.
+
+- **Lightning through water** (`CombatSystem.Conduct`): the mages' blasts are charged with lightning (`"lightning"` in
+  `data/units.json`: the mage, the battle mage and the Archmage). A blast that lands on a unit with its feet in water
+  (wading a ford, a flooded pool, a shallow river) runs through the water to every other enemy of the mage's standing in
+  water within 5 columns (and a level), at 60% of the hit as a splash (shields do not stop it), and jolts them all and
+  the struck for a second: they neither walk nor strike. Heroes, machines and ships are not jolted.
+- **A storm's bolt in the water** (`CombatSystem.StrikeWater`, called by [Lightning](#lightning)): a bolt that strikes
+  water, or a unit standing in it, runs through the water to everyone standing in it within 6 columns, whoever they
+  are: 20 damage each by no one, and a jolt.
+- **Frozen in the ice** (`SpellSystem.FreezeWaders`, `CombatSystem.Freeze`): an [ice bridge](#terrain-magic) frozen
+  over shallow water where units wade (their feet in the block that freezes) lifts them onto the ice; the caster's
+  enemies are frozen fast in it for 6 seconds (`UnitStore.Frozen`): they neither walk nor strike nor heal, as if
+  asleep, but stay awake. Heroes, machines, ships and illusions are never frozen. One goes free when the time is up
+  or the ice under it is gone. Its unit panel says "frozen fast in the ice".
+- **Shattered** (`CombatSystem.Shatter`): a heavy blow (any crushing hit, a mage's blast on the one it strikes too, or any
+  blow of heavy infantry such as knights) that lands on a frozen unit shatters the ice round it: it deals twice as much,
+  and the unit is free.
+- **Melted** (`SpellSystem.MeltAround`): fire that lands within 2 columns of an ice bridge's ice (a siege engineer's fire
+  pot, a powder keg going up) melts it there at once, back into water, so whoever stands on it falls in (into deep
+  water: drowned), and the frozen there go free. A wave crossing on ice can be dropped into the river.
+- **Looking for them**: battle sense (see [Combat](#combat)) counts an enemy a soldier can set off a combo on as
+  nearer (40% of the distance): a mage's lightning on an enemy in the water, a heavy blow on a frozen one, a fire pot on
+  one standing on ice (`CombatSystem.Combo`). The computer players' fighting from Normal up goes for such an enemy as
+  for one it is strong against.
+- **Auto-cast** (see [Automation](#automation)): mages on auto-cast already in range freeze an ice bridge from bank to bank
+  over the water where it freezes at least 2 enemy fighters fast (`AutomationSystem.AutoFreeze`, `SpellSystem.BestFreeze`),
+  before they look at a chasm or an earth wall.
+- **Computer players** (`src/Sim/AI/AiPlayer.IceTraps.cs`), from Normal up, in the fighting: their ready mages freeze the
+  water under the rival soldiers wading near them, if it freezes at least 2 (`IceTraps`, `IceTrapLeast`).
+- **In the game** (`game/scripts/CombatRenderer.Reactions.cs`): a jagged, flickering blue-white arc runs low over the
+  water from the struck to each one jolted, a ring of light opening on the water under them; frost bursts up round a
+  wader as it freezes; the frozen stand in a crust of pale blue ice to the knees that glints; a shattering blow throws
+  a white flare and a spray of tumbling ice chunks; fire on the ice hisses up in steam. Test and scripted runs:
+  `untilcombo KIND [N]` in `InputScript.cs`; `conducted`, `frozen_fast`, `frozen_now`, `shattered`, `melted`,
+  `combo_effects`, `iced_drawn` in `print`; `scripts/ui-combo-screenshots.sh`.
+- The combos are counted in the state hash, and the frozen with the units, so replays react the same.
 
 ## Fog of war
 
@@ -4786,6 +6086,187 @@ saved games ("landfall 1" in the log), and the host's choice holds for every PC 
 - **No sea**: a start with no such water near it (a handmade map with its starts inland, say) has its people stand by the
   camp as at the usual start; the camp still has to be built.
 - **Computer players** play it at every level: their workers come ashore, build the camp and the town grows from it.
+
+## Survival
+
+`src/Sim/World/SurvivalSystem.cs` (`SurvivalTests`): a match setting for one player, holding a town against growing
+waves of the wild until it falls. Off unless the start screen's **Survival: hold out against the horde** box is ticked
+(or `--survival`). It is set before the match starts (`Simulation.Survival`, the player holding out, -1 off), counts in
+the state hash and is kept in replays and saved games ("survival P" in the log). It is not offered for network matches.
+
+- **Alone**: only the survivor's start gets a town hall and units; the other starts stay empty, and there are no
+  computer rivals. The lairs, herds, city-states and the rest of the map are as usual, but for the warlord: there is no
+  war camp in Survival, since the waves are the hunters there (his first hunt fell on the one player during the first
+  boss wave).
+- **The waves** are `data/waves.json` (`WaveDef`), in order: wolves, boar, gnoll raiders, bandits, then a cave wyrm (a
+  boss wave), crawlers and spiders, the walking dead, pirates, shade stalkers and werewolves, then a stone giant (a boss,
+  armoured against everything but crushing blows), with harpies and hornets before the dead and a warlord's marauders
+  before the shade stalkers. After the last, the waves marked `"repeat"` (blighted beasts, a raiders' warband, things of the night, the swarm,
+  blight horrors and the hydra, a boss) come round again, each round twice as many of every kind as the last (at most 60 of a kind), so
+  the horde outgrows any town in the end. The repeats are hardened too, once in their first round and once more every
+  round after (`HardenedOf`): each hardening strikes 40% harder and takes 15% less (at most 70% less, twists and all),
+  so the horde keeps growing in strength once its numbers stop. The wave button names it ("Hardened x2").
+- **Warning**: wave 1 comes 3 minutes in; 40 seconds before each wave (twice that with Long horns, half with a close twist) the player is told its name, what is in it and where
+  from: one of the eight bearings round the town hall, a spot about 70 columns out (a third of a small map's width) that
+  can be walked to from the hall, picked by the map's seed and never the last wave's bearing when another will do. A hall
+  nothing can walk to gets no wave that time.
+- **The attack**: the wave's monsters (wild, so the Orcs beat and can tame them, and bounties are paid) come out of the
+  wild there and make for the survivor's town hall nearest them, fighting what they meet, and batter it from 10 columns
+  out; with it down, the next of the player's buildings.
+- **Quiet**: a wave is beaten when the last of it is killed or beaten. Its goods (`"reward"`) go into the town hall, and
+  with no other wave out the next comes 75 seconds later (2 minutes after a boss wave). A wave not beaten in 4 minutes
+  does not hold the next back; with 120 monsters of the waves out the next waits until fewer are.
+- **Score**: each monster of the waves killed or beaten scores a tenth of its most hit points (at least 1), each wave
+  beaten 100 times its number, a boss wave 500 more.
+- **Boons** (`data/survivalboons.json`, `SurvivalBoonDef`, `SurvivalSystem.Boons.cs`): once a wave is beaten, three
+  boons are dealt (every wave up to the tenth, every second wave after: `DealsAfter`) and the survivor picks one for the
+  rest of the run on the cards under the top bar (`PickBoonCommand`, "boon P N" in the log; the next deal waits until it
+  is picked). A boss wave beaten deals three rare boons in place of any not picked. Each boon changes how the run plays
+  rather than adding a few percent, and they combine:
+  - *Head money* (King's ransom, rare: three times): every monster of the waves killed pays a fifth of its score in gold.
+  - *Blasting powder* (Black powder, rare): the waves' monsters burst as they fall, hurting the others round them (at
+    most 50 however many are held, less the wave's ironhide and hardening), so a packed horde goes up in chains.
+  - *Gravecaller* (Legion of bone, rare): every fourth (second) monster of the waves killed rises where it fell as one of
+    the survivor's skeletons, at most 12 (20) at once.
+  - *Beast binder* (Great binding, rare): two (five) of each wave's strongest kind but a boss come out of the wild on the
+    survivor's side and fight their own pack, slinking back into the wild once the waves are beaten.
+  - *Call to arms*: as each wave comes, three of the faction's own spearmen (one more every tenth wave) join at the town
+    hall; they go home once the waves are beaten.
+  - *Stone ward*: the survivor's buildings take 30% less from the wild (at most 50% less).
+  - *Blood oath*: the survivor's units heal 15% of what they deal to the waves.
+  - *Headsman* (Executioner, rare): the survivor's blows finish off any monster of the waves (not a boss) at 15% (a
+    quarter) of its hit points or less.
+  - *Gilded horde*: a gamble, every wave after half as big again for two and a half times the goods and score.
+  - *Hearth fires* (taken once): every unit of the survivor's healed whole, bleeding stopped, when a wave is beaten.
+  - *Long horns*: every warning twice as early and every quiet 60% longer.
+  - *Storm caller* (rare, taken once): while a wave is out, lightning strikes its biggest monster every 10 seconds,
+    hurting everything of the waves round it (less their ironhide and hardening).
+  A boon is dealt until it is held twice; boons of a kind add up (headsman and blood oath to a limit). Every boon held
+  makes every wave after 6% bigger, so the horde grows with the survivor's strength.
+- **Twists** (`data/wavetwists.json`, `WaveTwistDef`, `SurvivalSystem.TwistsOf`): from wave 3 every wave but a boss's
+  comes with a twist (two from wave 16), named in the warning and on the wave button, picked by the seed from those its
+  number has reached and never one the last wave had: *pincer* (split between two bearings at once), *close* (half as far
+  out with half the warning), *ironhide* (40% less from every blow), *frenzied* (striking 40% harder), *teeming* (twice
+  its smallest kind), *laden* (twice the goods), or the newer enemies joining it: harpies, a warlord's marauders, a
+  necromancer and his dead, skinchangers, rockmaws, a blight horror.
+- **Best runs** are kept by the game (`SurvivalRecord`, `game/scripts/SurvivalBook.cs`, user://survival.cfg): the ten
+  best by waves beaten then score, with the faction and boons; the end panel says where a run placed and the start
+  screen's Survival box lists them.
+- **The end**: the match ends, won by nobody, once the survivor has no finished town hall left (a Landfall camp still
+  being built keeps them in) or surrenders; the end panel says how far they got and the score.
+- All numbers are first guesses for playtesting.
+
+## Conquest
+
+`src/Sim/World/ConquestRun.cs`, `src/Sim/World/ConquestSystem.cs` (`ConquestTests`), regions in `data/conquest.json`
+(`ConquestRegionDef`), rewards in `data/boons.json` (`BoonDef`), twists in `data/twists.json` (`ConquestTwistDef`): a
+short run of linked battles across the map of the Sundered Realm, played from the start screen's **Conquest** button with
+one faction for the whole run.
+
+- **How hard** (`ConquestDifficulty`, picked with the faction): **Squire** starts with 5 banners, every rival a level
+  easier (Easy at the least) and the realm rallying at half; **Captain** with 3 banners and the regions' own levels;
+  **Warlord** with 2 banners, every rival a level harder (Hard at the most) and the realm rallying half as much again.
+- **The map.** Seven regions, each a match against the rivals who hold it (one or two computer players at their own
+  level and leader), on its own land (`ConquestRun.BattleSeed`: from the run's seed and the region, the same each
+  time it is fought) with its twist: fog and night (Mistfen), a walled, well-stocked foe (Ironcrag Pass, `rivalGoods`),
+  the ancient sites to hold (the Old Crown Lands, dominion), the Awakening (Heartscar Hollow), two rivals each against
+  all (the Burning Steppe), and the last battle against Korrak Ashmane, Hard (the Ashen Throne). A region can be
+  attacked if it is a start or borders one taken (links are read both ways). Taking the final region wins the conquest.
+- **The realm is dealt afresh** for every conquest from its seed (`ConquestRun.Deal`): the people holding each region
+  are drawn from the playable factions but the conqueror's, none twice in one region (`RivalsOf`; their levels and
+  leaders stay the region's), and every region but the starts and the final one gets one of the twists, none twice
+  (`TwistOf`): a veteran garrison (their soldiers start Veterans), dug in (more stone, wood and gold), the long night
+  (fog, day and night), restless skies (world events), a second warband (5 spearmen and 3 archers more each), a
+  champion (a level stronger, but four rewards to pick from), rich land (250 gold and 150 iron for you), a rallying cry
+  (a banner back when taken) or blighted earth (the Awakening).
+- **A battle** (`Simulation.ConquestBattle`, set before the first tick; "conquest BATTLE" in the command log, so replays
+  and saved games start it the same way, with its twist and rally) is played as player 0 in the west, and won as any
+  match is: every rival out, or the ancient sites held. On the first tick `ConquestSystem` gives the honour guard (with
+  their relics) and every boon picked so far beside the town hall, and the twist's goods; each rival gets the region's
+  `rivalGoods`, the twist's goods, soldiers and valour, and 40 each of food, wood, stone and gold for every region
+  already taken (`RallyGoods`, by the difficulty's percent: the realm rallies against the conqueror).
+- **Rewards.** Taking a region (not the last) offers three boons (four for a champion's), drawn by the run's seed from
+  those not used up, and the next attack waits until one is picked (`ConquestRun.Choose`). A boon gives goods, units
+  (base units, the faction's own in their place, some at a veteran rank) at the start of every battle after, or a banner
+  back once (at most 5). `once` boons are offered no more after they are picked.
+- **The honour guard** (`ConquestSystem.Survivors`): after a battle won, every hero of the player's still alive and up to 6
+  of their other soldiers with the most valour (more than none; oldest first on a tie) carry over to the next battle
+  with their valour, experience, renown, hero skills and the relics they bear. A battle lost leaves the guard as it was.
+- **Banners.** Each battle lost costs one; with none left the conquest is lost.
+- **The chronicle.** Every conquest won or lost is written down (`ConquestRun.Record`, `ConquestRecord`): the faction,
+  how hard, regions taken, battles, banners left and the heroes and veterans who lived to the end. The latest 20 are
+  shown under the faction pick, with a crown on each faction for the times it took the realm.
+- Kept between sessions in `user://conquest.cfg` with the chronicle (`ConquestRun.Save`/`Load`; game: `ConquestBook.cs`);
+  a conquest saved before the realm was dealt goes on as it began (the regions' own rivals, no twists, Captain). A
+  scripted run starts with none and saves nothing. Game: `ConquestPanel.cs` (the map, each region's twist as a badge;
+  it opens again on coming back from a conquest battle), `MatchSetup.ForConquest`, `Main.cs` (`EndMatch`). Scripted
+  input: `surrender rivals`, `lookconquest`; `conquest_*` in `print`; `scripts/ui-conquest-screenshots.sh`. Headless:
+  the match runner's `--conquest` plays a whole conquest with a computer player standing in for the conqueror.
+
+## Story missions
+
+`src/Sim/World/CampaignSystem.cs` (`CampaignTests`), missions in `data/missions.json` (`MissionDef`): a campaign of story
+missions, each a match set up for one objective after another, played from the start screen's **Campaign** button (or
+`--mission=ID`). A mission is set before the match starts (`Simulation.Mission`), sets the factions (the player is
+player 0 at the west start, any rival player 1) and the match settings it names (fog, day and night, Landfall, the
+Awakening), counts in the state hash and is kept in replays and saved games ("mission ID" in the log). It cannot be
+played with Survival, and is not offered for network matches.
+
+- **Setup**: with no rival only the player's start gets a town hall and units. On the first tick the mission's units
+  (its hero first, named by the mission) stand in rows north of the start, and its goods go into the town hall (or the
+  Landfall camp).
+- **Stages**, one at a time, each with its own text, story lines (speaker and words, shown in the panel) and goods
+  (`"reward"`) put in the town hall when it is done: **build** a count of a building (finished); **army**, a count of
+  fighting units; **defeat** every force of the stage; **reach**, the hero within a radius of a spot (a bearing and
+  distance from the start, or the start itself, `"home"`); **hold** for a number of seconds; **raze_camp**, the warlord's
+  war camp knocked down; **slay_warlord**; **conquer**, the rival beaten as in a usual match. A stage may have a time
+  limit.
+- **Forces**: wild monsters (so the Orcs can beat and tame them, and bounties are paid) coming out of the wild at a spot
+  a bearing and distance from the start that can be walked to, a delay after the stage starts; or lying in wait at a
+  share of the way to a reach stage's spot (`"along"`), coming out when the hero is within `"trigger"` columns. A force
+  goes for the town hall (battering it from 10 columns out, as a Survival wave does) or for the hero, turning after them
+  as they move. An alert says each one is coming, from where, and how many.
+- **Won** when the last stage is done (the match ends with the player the winner); **lost** when the player's town has
+  no finished town hall (a Landfall camp still being built keeps them in), when a hero the mission keeps (`"keepHero"`)
+  falls, when a stage's time runs out, or on surrender.
+- **The Ashmane War** (Settlers): *Ashes on the Shore* (a landfall, a camp and a barracks raised, then the coast's bandits
+  beaten off), *The Long Road* (the marshal to an old waystone and back, past bandits lying in wait by the road, with
+  wolves on the way home; he must live), *The Greywater Ford* (holding a ford for five and a half minutes against three
+  waves of beasts, then a stone giant and its crawlers, a boss fight), *The Warlord's Due* (the warlord's war camp
+  razed, then the warlord himself slain; he waits at his camp with his whole warband of 15 from the start, `"warband"`
+  in the data, where on a usual map he has only 3 by him and the starting army walked over him in a minute) and *Firstblood* (Korrak Ashmane's raiders beaten off, then his Orc town taken,
+  a Normal computer rival).
+- **Campaigns** (`"campaign"` on each mission, its first's `"campaignStory"` saying what it is about; `MissionDef.Campaign`,
+  `Previous`, `Next`, `Part`): missions of one campaign are played in the order written. The Campaign list has a tab for
+  each.
+- **More goals** (`HollowCrownTests`): **souls**, a count of souls gathered during the stage (from the dying and the town
+  halls, spent or not: `PlayerEconomy.SoulsGathered`); **army** with a `"unit"`, only units of that type count (one lich);
+  **relic**, the hero bears the relic named (a `"bearing"` and `"distance"` say where its keeper is, for the stage's
+  place); **vault**, the sealed vault nearest the start searched by the player, made known to them as the stage starts
+  (the alert and the panel's Look show it with the height slice cut over it; no vault on the map, nothing to do);
+  **cities**, a count of city-states' towns held at once (every town if the map has fewer). Forces may lie in wait
+  `"along"` the way to any stage's place (reach, relic, vault).
+- **Story said as it goes**: a stage's line with `"at"` is said that many seconds in, and a force's `"lines"` as it comes
+  (each with an alert, `GameEventKind.MissionLine`: line 1000 × (force + 1) + its line for a force's,
+  `CampaignSystem.LineOf`); the panel shows the last four said (`CampaignSystem.Story`).
+- **Given at the start** besides units and goods: `"techs"`, known with every tech they need first; and `"event"`, a
+  world event (`data/events.json`) announced `"at"` seconds in, though world events are otherwise off in a mission.
+- **The Hollow Crown** (Gravebound): under the barrows the bell tolls and the dead wake to crown the Hollow King, whom
+  the first Brightspear queen buried three hundred years ago; Morvaine the Unburied, Sexton Pell (the one living thrall)
+  and the King tell it, Hask Greyhand and Ysolde Brightspear stand against them. *The Bell Beneath* (40 souls gathered
+  from grave-robbers and wolves, then the lich raised: an ossuary, Basic magic, Soul-mending, a crypt and 120 souls,
+  with bounty-men and robbers coming), *The Grave-shroud* (the King, who must live, and a warband to the drowned chapel
+  past Hask's dead in the reeds; Hask himself and his dead slain, his Grave-shroud taken up by the King; home past
+  bounty-riders; Soul-mending given, the only mending out there), *The Sealed Deep* (down into the deep caves to the
+  nearest sealed vault, its sentinels beaten and it searched while crawlers and spiders come up at the barrow left
+  behind; then the barrow held 3½ minutes against crawlers and a cave wyrm), *Red Moon over the Free Towns* (a blood
+  moon announced 45 seconds in; a city-state's town taken, then two held at once, werewolves and the queen's hired
+  marauders coming at the barrow) and *The Hollow Crown* (the Necropolis raised in the deep caves, the Black Crown and its
+  goods given, against Ysolde Brightspear as a Hard computer rival; then kept standing five minutes, the match won by
+  ascendancy, or her town brought down; a great starfall announced 7 minutes in). Each opens with a goal of its own.
+- Missions won are kept per computer (`user://campaign.cfg`); each campaign's first is always open, each other once the
+  one before it in its campaign is won. Missions earn no achievements.
+- All numbers are first guesses for playtesting.
 
 ## Start screen, match end and replays
 
@@ -4969,7 +6450,7 @@ in `src/Sim/World/MapEditor.cs` (`MapEditorTests`), so the same strokes always m
 
 The editor says what stops a map being played (`MapEditor.Problems`): fewer than 2 starts, starts that do not run 1, 2,
 3 and so on, a start no longer on open dry ground, or two starts closer than 40 columns. Saved maps with two starts or
-more are listed in the start screen's **Map** list after Standard and Large, as "name (N sides)": picking one gives the
+more are listed in the start screen's **Map** list after Standard, Large and Vast, as "name (N sides)": picking one gives the
 match a side for each start (the rivals are added or taken away to fit), and the match is played on it with the usual
 start, lairs and city-states. Map files keep the tree size too (format 6, `VoxelWorld.TreeScale`), so trees on a
 loaded map are felled as on a generated one. A match on a handmade map is recorded like any other: its log names the
@@ -5114,6 +6595,38 @@ tree once instead of coming back after every tech (the player decides what, the 
   techs are blue and say "Queued 2 of 4"; right-click one to take it out. The status line names the next tech and
   what it waits for ("Next: Masonry, waiting for 20 stone").
 
+## Battle reports
+
+`src/Sim/BattleReports.cs` (`Simulation.Battles`), like the match statistics, only reads the game: nothing in it changes
+what happens, it is not part of the state hash, and a replay writes the same reports again. Once a second every unit that
+hit or was hit in the last second, and every unit that died, joins the battle whose ground it is on (the box round
+everything already in it, 20 columns wider) or starts a new one. A battle is over 12 seconds after the last blow in it,
+or when the match ends. It is reported only if at least 6 units of two hostile sides fought in it and at least 3 died, so
+skirmishes are left out; game animals and illusions never count. Each player of the match who fought there gets a
+`BattleReport` and a `BattleReported` event (the game lights up its Battles button, see playing.md); the last 30 are kept
+for each player.
+
+- **Who won**: the side holding the field, with units alive on the battle's ground and not running. If both or neither
+  hold it, the side whose losses come to 150% or more of the other's, counted in hit points' worth of units, lost;
+  otherwise it is a draw.
+- **Losses** by unit type on both sides; allies' losses together.
+- **Standouts**: up to 4 of the player's units by the valour they earned there (a point a hit point taken off an enemy,
+  25 a kill, as for veteran ranks), then kills; every hero that fought is among them. With each, its kills, whether it
+  rose a rank and whether it fell. The enemy unit that killed most of the player's (2 or more) is named too, and the one
+  enemy role that dealt at least 40% of the player's losses.
+- **What the armies decided**: for each army of the player's with soldiers in the battle, how it went in (its battle
+  plan, adapting, reading the battle, Counter), how many fought and fell, and, in order and at most 8 each, the plan rules
+  that started acting, falling back on its own judgment and going back in, the tactics it switched on (bracing, spreading
+  out, rushing, keeping away, hunting casters, ganging up) and a new kind it trains as a counter.
+- **Suggestions**, at most 2, most useful first: one enemy role did most of the killing, so turn on Counter for an army
+  of the player's there that does not train counters, or with none, train 3 of a soldier strong against that role at the
+  player's first building that trains one; an army with no plan was beaten and lost half its soldiers, so give it the
+  Cautious plan; an army that does not adapt lost to riders, archers, casters or siege, so turn adapting on; soldiers
+  fought and fell outside any army, so put them in one (text only). `BattleReports.Commands` gives the commands that
+  carry out a suggestion, the same commands as the army panel's and the barracks' buttons.
+
+`BattleReportTests` checks it.
+
 ## Alerts and idle workers
 
 `src/Sim/EventLog.cs`: the simulation keeps a log of what each player should hear about, filled as it
@@ -5170,5 +6683,9 @@ its spoils and what you can make of its den, with Look there and Close (clicking
 A research recommendation ("Research Archery: your barracks' archers need it", or "your Defence governor
 wants archers") opens the tech tree instead, with that tech picked out in gold and marked "recommended" until the tree closes.
 Right-clicking an alert dismisses it at once (and closes its pop-up if open); the rest move up. The
-same alert again within 10 seconds is counted on the one showing ("x3"); an alert goes after 20 seconds
-on screen, not counting time paused.
+same alert again while it still shows is counted on it ("x3") and moves to the top, and buildings of yours hit within 40
+columns of each other share one "Your buildings are under attack" alert, so one long fight stays one line. An alert goes
+after 20 seconds on screen, not counting time paused. Routine news (a building finished, a unit trained or promoted,
+research done, a hero's level, a rival leader's or the warlord's taunt, a band joined, tribute sent, an order posted or
+filled, a power or world event over) goes after 12 seconds, and is the first to drop off when the five are
+full, so it never pushes an attack or a warning off the column; news that comes to a column full of those is left out.

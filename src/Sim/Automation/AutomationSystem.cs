@@ -203,6 +203,7 @@ public sealed partial class AutomationSystem
         StepEvolution();
         StepRebuild();
         StepAutoCast(); // casters casting their spells on their own (AutomationSystem.AutoCast.cs)
+        StepHeroRelics(); // heroes fetching dropped relics near them (AutomationSystem.Relics.cs)
 
         if (tick % CleanupTicks == 0) Cleanup();
     }
@@ -514,7 +515,8 @@ public sealed partial class AutomationSystem
     /// <summary>
     /// The nearest of the player's finished quarries and mines to (x, z) that gives <paramref name="good"/> and has a
     /// free place, or null. Gathering a good such a building gives is done there rather than block by block: it
-    /// never runs out.
+    /// never runs out. A hunter's lodge counts only while it has game to spare in reach (more than
+    /// <see cref="EconomySystem.HerdKeep"/>).
     /// </summary>
     private Building? FreeQuarry(int owner, Good good, int x, int z, long tick)
     {
@@ -524,6 +526,8 @@ public sealed partial class AutomationSystem
         {
             if (b.Owner != owner || !b.Def.IsQuarry || !b.Active || !b.Def.Gives(good)) continue;
             if (_working.GetValueOrDefault(b.Id) >= b.Def.WorkerSlots || Avoided(-(long)b.Id, tick) || Unsafe(owner, b)) continue;
+            // A hunter's lodge with no game to spare in reach: a worker sent there would only stand and wait.
+            if (b.Def.Hunts > 0 && Economy.GameInReach(b) <= EconomySystem.HerdKeep) continue;
             long d = b.CentreDistance2(x, z);
             if (best != null && d >= bestD) continue;
             (best, bestD) = (b, d);
@@ -565,6 +569,9 @@ public sealed partial class AutomationSystem
         _misses.TryGetValue(u.Id[i], out var misses);
         var rings = Economy.NatureRings(u.Owner[i]); // the Fey leave their fairy rings' trees standing
         bool any = false;
+        // Columns of chunks with none of the kinds still looked for are passed over (the kinds looked for only grow
+        // fewer as the search goes out, so a column found to have none stays so). A shortcut only: the same is found.
+        _columnCall++;
         for (int r = 0; r <= FarSearchRadius && !have[top] && wanted > 0 && !(any && r > SearchRadius); r++)
         {
             _ring.Clear();
@@ -577,6 +584,7 @@ public sealed partial class AutomationSystem
                 {
                     int cx = ux + dx;
                     if (cx < 0 || cx >= w.SizeX) continue;
+                    if (!ColumnHas(w, cx >> 4, cz >> 4, need, have)) continue;
                     for (int y = Math.Max(1, uy - SearchHeight); y <= Math.Min(w.SizeY - 1, uy + SearchHeight); y++)
                     {
                         int k = KindOf(w.Get(cx, y, cz));
@@ -606,6 +614,45 @@ public sealed partial class AutomationSystem
         if (pick < 0) return false;
         (fx, fy, fz) = (hx[pick], hy[pick], hz[pick]);
         return true;
+    }
+
+    // FindGather's column-of-chunks check: per column, the search it was last checked in and what it found.
+    private int[]? _columnSeen;
+    private bool[]? _columnHas;
+    private int _columnCall;
+
+    /// <summary>The block types that give each kind in <see cref="Gatherable"/> (see <see cref="KindOf"/>).</summary>
+    private static readonly BlockType[][] GatherBlocks = BuildGatherBlocks();
+
+    private static BlockType[][] BuildGatherBlocks()
+    {
+        var lists = new System.Collections.Generic.List<BlockType>[Gatherable.Length];
+        for (int k = 0; k < lists.Length; k++) lists[k] = new();
+        for (int b = 1; b < 256; b++)
+            if (KindOf((BlockType)b) is int k and >= 0) lists[k].Add((BlockType)b);
+        return Array.ConvertAll(lists, l => l.ToArray());
+    }
+
+    /// <summary>True if the column of chunks (ccx, ccz) holds a block of a kind still looked for in this search.</summary>
+    private bool ColumnHas(VoxelWorld w, int ccx, int ccz, Span<long> need, Span<bool> have)
+    {
+        int c = ccz * w.ChunksX + ccx;
+        if (_columnSeen == null || _columnSeen.Length != w.ChunksX * w.ChunksZ)
+        {
+            _columnSeen = new int[w.ChunksX * w.ChunksZ];
+            _columnHas = new bool[_columnSeen.Length];
+        }
+        if (_columnSeen[c] == _columnCall) return _columnHas![c];
+        bool has = false;
+        for (int k = 0; k < GatherBlocks.Length && !has; k++)
+        {
+            if (need[k] == 0 || have[k]) continue;
+            foreach (var b in GatherBlocks[k])
+                if (w.CountInColumn(ccx, ccz, b) > 0) { has = true; break; }
+        }
+        _columnSeen[c] = _columnCall;
+        _columnHas![c] = has;
+        return has;
     }
 
     /// <summary>The index in <see cref="Gatherable"/> of the good a block gives, or -1.</summary>
@@ -736,7 +783,7 @@ public sealed partial class AutomationSystem
         bool foodShort = s.Stock[(int)Good.Food] < FoodShort;
         if (def == null && !s.FarmSite && foodShort && s.FreeFarmSlots == 0 && s.FarmSlots < Math.Max(2, s.Workers / 3))
             def = Unlocked(p, BuildingKind.Farm);
-        if (def == null || !Economy.CanAfford(p, def.Cost)) return;
+        if (def == null || !Economy.CanAffordKeeping(p, def.Cost)) return;
         if (Room(p, def, hall, out int x, out int z)) Issue(new BuildCommand(p, Array.Empty<int>(), def.Id, x, z));
         else _planRetry[p] = tick + PlanRetryTicks;
     }
@@ -764,10 +811,11 @@ public sealed partial class AutomationSystem
     /// blocked. False if there is no such spot. Computer players place their buildings with this too, and
     /// can rule spots out with <paramref name="allowed"/> (given the footprint's corner). With
     /// <paramref name="growRoom"/>, only spots that leave every building room for all its upgrades count (see
-    /// <see cref="LeavesRoomToGrow"/>).
+    /// <see cref="LeavesRoomToGrow"/>). With <paramref name="unpaid"/>, a spot counts even if the player cannot pay
+    /// for the building yet: a governor finds where its next building goes and then saves up for it.
     /// </summary>
     public bool FindRoom(int p, BuildingDef def, int cx, int cz, int radius, out int bx, out int bz, Func<int, int, bool>? allowed = null,
-        bool growRoom = false)
+        bool growRoom = false, bool unpaid = false)
     {
         bx = bz = -1;
         TownPlan? plan = null;
@@ -784,7 +832,7 @@ public sealed partial class AutomationSystem
                     if (ring == null && d >= best) continue;
                     int x = cx + dx - def.SizeX / 2, z = cz + dz - def.SizeZ / 2;
                     if (allowed != null && !allowed(x, z)) continue;
-                    if (Economy.CanPlace(p, def, x, z, out _) != PlaceResult.Ok || BlocksDoor(def, x, z)) continue;
+                    if (Economy.CanPlace(p, def, x, z, out _) is var fit && fit != PlaceResult.Ok && !(unpaid && fit == PlaceResult.CannotAfford) || BlocksDoor(def, x, z)) continue;
                     if (growRoom && !LeavesRoomToGrow(def, x, z)) continue;
                     if (ring != null)
                     {

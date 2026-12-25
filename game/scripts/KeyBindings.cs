@@ -102,6 +102,7 @@ public static class KeyBindings
             new("camera_turn_right", Camera, "Turn right", K(Key.E), HotkeyKind.Held),
             new("camera_tilt_up", Camera, "Tilt up", K(Key.R), HotkeyKind.Held),
             new("camera_tilt_down", Camera, "Tilt down", K(Key.F), HotkeyKind.Held),
+            new("action_camera", Camera, "Action camera (follow the action)", Shift(Key.C)),
 
             new("pause", GameGroup, "Pause", K(Key.Space)),
             new("slower", GameGroup, "Slower", K(Key.Minus)),
@@ -109,6 +110,7 @@ public static class KeyBindings
             new("slice_lower", GameGroup, "Height slice down", K(Key.Pagedown)),
             new("slice_raise", GameGroup, "Height slice up", K(Key.Pageup)),
             new("slice_off", GameGroup, "Height slice off", K(Key.Home)),
+            new("slice_selection", GameGroup, "Height slice to the selection's level", K(Key.End)),
             new("save", GameGroup, "Save the match", K(Key.F10)),
             new("sound", GameGroup, "Sound on, quiet, off", K(Key.F12)),
 
@@ -186,6 +188,8 @@ public static class KeyBindings
             new("stampede", Powers, "Stampede", Ctrl(Key.S)),
             new("gaze", Powers, "Gaze", Ctrl(Key.G)),
             new("shadow_step", Powers, "Shadow step", Ctrl(Key.H)),
+            new("faction_power", Powers, "Faction power", Ctrl(Key.A)),
+            new("faction_power_auto", Powers, "Faction power auto-cast", CtrlShift(Key.A)),
             new("darkness", Powers, "Blinding dark", Ctrl(Key.T)),
             new("curse", Powers, "Curse of ruin", Ctrl(Key.R)),
             new("slumber", Powers, "Enchanted sleep", Ctrl(Key.Q)),

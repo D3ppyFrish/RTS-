@@ -112,28 +112,115 @@ public sealed partial class AutomationSystem
         if (_dangers[player] is { } known) return known;
         var found = new List<(int X, int Y, int Z)>();
         var u = U;
-        for (int t = 0; t < u.Count; t++)
+        foreach (int t in Fighters())
             if (IsDanger(player, t) && _sim.Vision.SeesUnit(player, t))
                 found.Add((u.X[t].FloorToInt(), u.Y[t], u.Z[t].FloorToInt()));
         _dangers[player] = found;
         return found;
     }
 
-    /// <summary>True if a danger the player sees is within <see cref="DangerRadius"/> columns and <see cref="DangerHeight"/> levels of (x, y, z).</summary>
-    private bool DangerNear(int player, int x, int y, int z)
+    // The units this tick that may be a danger to someone (see IsDanger, but for whose), in index order.
+    private readonly List<int> _fighters = new();
+    private long _fightersTick = -1;
+
+    private List<int> Fighters()
     {
-        foreach (var (dx, dy, dz) in Dangers(player))
-            if (Math.Abs(dx - x) <= DangerRadius && Math.Abs(dz - z) <= DangerRadius && Math.Abs(dy - y) <= DangerHeight) return true;
+        if (_fightersTick == _sim.Tick) return _fighters;
+        _fightersTick = _sim.Tick;
+        _fighters.Clear();
+        var u = U;
+        for (int t = 0; t < u.Count; t++)
+        {
+            if (u.Hp[t] <= 0 || u.Aboard[t] != 0 || u.Subdued[t] || u.Guise[t] != 0) continue; // a skinchanger in disguise looks like nobody's danger
+            var def = _sim.Content.Units[u.Def[t]];
+            if (def.Damage > 0 && !def.IsGame && def.Role is not (UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler)) _fighters.Add(t);
+        }
+        return _fighters;
+    }
+
+    // Each player's dangers by cell of DangerCell by DangerCell columns, as of _dangerGridBuilt: the indices into
+    // Dangers(player) of those in each cell. Only looked up, never iterated, so its order is no matter.
+    private const int DangerShift = 4;
+    private readonly List<Dictionary<long, List<int>>> _dangerGrid = new();
+    private readonly List<long> _dangerGridBuilt = new(); // the tick each player's grid was filed for
+    private readonly Stack<List<int>> _dangerCellPool = new();
+
+    private Dictionary<long, List<int>> DangerGrid(int player)
+    {
+        long tick = _sim.Tick;
+        while (_dangerGrid.Count <= player)
+        {
+            _dangerGrid.Add(new Dictionary<long, List<int>>());
+            _dangerGridBuilt.Add(-1);
+        }
+        var grid = _dangerGrid[player];
+        if (_dangerGridBuilt[player] == tick) return grid;
+        _dangerGridBuilt[player] = tick;
+        // The grid and its cells' lists are kept from tick to tick and filled again: only looked up, never walked.
+        foreach (var cell in grid.Values)
+        {
+            cell.Clear();
+            _dangerCellPool.Push(cell);
+        }
+        grid.Clear();
+        var list = Dangers(player);
+        for (int k = 0; k < list.Count; k++)
+        {
+            long cell = CellKey(list[k].X >> DangerShift, list[k].Z >> DangerShift);
+            if (!grid.TryGetValue(cell, out var inCell))
+                grid[cell] = inCell = _dangerCellPool.Count > 0 ? _dangerCellPool.Pop() : new List<int>();
+            inCell.Add(k);
+        }
+        return grid;
+    }
+
+    private static long CellKey(int cx, int cz) => ((long)cz << 32) ^ (uint)cx;
+
+    /// <summary>
+    /// True if any of the player's dangers in the cells over columns x0..x1, z0..z1 passes <paramref name="near"/>
+    /// (all of those near enough are in them).
+    /// </summary>
+    private bool AnyDanger<T>(int player, int x0, int x1, int z0, int z1, T near) where T : struct, INear
+    {
+        var list = Dangers(player);
+        if (list.Count == 0) return false;
+        if (list.Count <= 8)
+        {
+            foreach (var d in list) if (near.Near(d)) return true;
+            return false;
+        }
+        var grid = DangerGrid(player);
+        for (int cz = z0 >> DangerShift; cz <= z1 >> DangerShift; cz++)
+        for (int cx = x0 >> DangerShift; cx <= x1 >> DangerShift; cx++)
+        {
+            if (!grid.TryGetValue(CellKey(cx, cz), out var inCell)) continue;
+            foreach (int k in inCell) if (near.Near(list[k])) return true;
+        }
         return false;
     }
 
-    /// <summary>True if a danger the player sees is within <see cref="DangerRadius"/> columns of building b (any level).</summary>
-    private bool DangerNear(int player, Building b)
+    private interface INear { bool Near((int X, int Y, int Z) d); }
+
+    private readonly record struct NearSpot(int X, int Y, int Z) : INear
     {
-        foreach (var (dx, dy, dz) in Dangers(player))
-            if (b.ColumnDistance(dx, dz) <= DangerRadius && dy >= b.Y - DangerHeight && dy <= b.Y + b.Def.Height + DangerHeight) return true;
-        return false;
+        public bool Near((int X, int Y, int Z) d) => Math.Abs(d.X - X) <= DangerRadius && Math.Abs(d.Z - Z) <= DangerRadius && Math.Abs(d.Y - Y) <= DangerHeight;
     }
+
+    private readonly record struct NearBuilding(Building B) : INear
+    {
+        public bool Near((int X, int Y, int Z) d) =>
+            B.ColumnDistance(d.X, d.Z) <= DangerRadius && d.Y >= B.Y - DangerHeight && d.Y <= B.Y + B.Def.Height + DangerHeight;
+    }
+
+    /// <summary>True if a danger the player sees is within <see cref="DangerRadius"/> columns and <see cref="DangerHeight"/> levels of (x, y, z).</summary>
+    private bool DangerNear(int player, int x, int y, int z) =>
+        AnyDanger(player, x - DangerRadius, x + DangerRadius, z - DangerRadius, z + DangerRadius,
+            new NearSpot(x, y, z));
+
+    /// <summary>True if a danger the player sees is within <see cref="DangerRadius"/> columns of building b (any level).</summary>
+    private bool DangerNear(int player, Building b) =>
+        AnyDanger(player, b.X - DangerRadius, b.MaxX + DangerRadius, b.Z - DangerRadius, b.MaxZ + DangerRadius,
+            new NearBuilding(b));
 
     /// <summary>True if work at building b is in danger for the player's automatic workers (take cover on and a danger near it).</summary>
     private bool Unsafe(int player, Building b) => Economy.Player(player).TakeCover && DangerNear(player, b);

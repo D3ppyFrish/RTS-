@@ -101,9 +101,9 @@ public sealed partial class AiPlayer
     /// <summary>Techs in the order it researches them (those its faction cannot have are skipped).</summary>
     public static readonly string[] TechOrder =
     {
-        "farming", "tools", "archery", "horse_breeding", "masonry", "sapping", "basic_magic", "crop_rotation",
-        "orc_war_drums", "orc_beast_pens", "orc_blood_rage", "orc_trophies", "orc_feast", "orc_plunder", "orc_run_down", "orc_thick_hides", "orc_bloodlust", "orc_horde", "deep_chitin", "deep_swarm", "deep_acid", "deep_trails", "deep_larder", "deep_teeming", "deep_acid_blood", "deep_terror", "deep_jaws", "settler_guilds", "settler_bell", "settler_veterans", "settler_march", "settler_mentors", "settler_camp", "settler_hearth", "settler_heirs", "settler_glory", "deep_warrens", "roads", "carts", "smelting",
-        "settler_drill", "settler_combined_arms", "elf_thornwood", "elf_treants", "elf_veil", "elf_stride", "elf_roots", "elf_far_shot", "elf_barkskin", "elf_return", "elf_starsight", "elf_heartwood", "dwarf_grudges", "dwarf_stubborn", "dwarf_stagger", "dwarf_brace", "dwarf_tunnel_fighters", "dwarf_hewn_stone", "dwarf_giant_slayers", "dwarf_vengeance", "dwarf_cave_in", "dwarf_wards", "reptile_lurkers", "reptile_raptors", "reptile_basking", "reptile_death_roll", "reptile_blood_scent", "reptile_shed_tail", "reptile_numbing", "reptile_sun_warmed", "reptile_low_water", "reptile_swift_swimmers", "reptile_torpor", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_caltrops", "kage_curse", "kage_cut_roads", "kage_night_runners", "kage_lick_wounds", "kage_lone_blade", "kage_watchers", "kage_shadow_dance", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "fey_moonlight", "fey_slumber", "fey_faerie_fire", "fey_mischief", "fey_ring_dance", "fey_tithe", "fey_quarry", "fey_will_o_wisp", "silk_knives", "field_dressings", "field_hospital",
+        "farming", "tools", "archery", "reptile_lurkers", "elf_treants", "horse_breeding", "masonry", "sapping", "gliding", "basic_magic", "crop_rotation",
+        "orc_war_drums", "orc_beast_pens", "orc_blood_rage", "orc_trophies", "orc_feast", "orc_plunder", "orc_run_down", "orc_thick_hides", "orc_bloodlust", "orc_horde", "orc_skyreavers", "deep_chitin", "deep_swarm", "deep_acid", "deep_trails", "deep_larder", "deep_teeming", "deep_acid_blood", "deep_terror", "deep_jaws", "settler_guilds", "settler_bell", "settler_veterans", "settler_march", "settler_mentors", "settler_camp", "settler_hearth", "settler_heirs", "settler_glory", "deep_warrens", "roads", "carts", "smelting",
+        "settler_drill", "settler_combined_arms", "elf_thornwood", "elf_veil", "elf_stride", "elf_roots", "elf_far_shot", "elf_barkskin", "elf_return", "elf_starsight", "elf_heartwood", "dwarf_grudges", "dwarf_stubborn", "dwarf_stagger", "dwarf_brace", "dwarf_tunnel_fighters", "dwarf_hewn_stone", "dwarf_giant_slayers", "dwarf_vengeance", "dwarf_cave_in", "dwarf_wards", "reptile_raptors", "reptile_basking", "reptile_death_roll", "reptile_blood_scent", "reptile_shed_tail", "reptile_numbing", "reptile_sun_warmed", "reptile_low_water", "reptile_swift_swimmers", "reptile_torpor", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_caltrops", "kage_curse", "kage_cut_roads", "kage_night_runners", "kage_lick_wounds", "kage_lone_blade", "kage_watchers", "kage_shadow_dance", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "fey_moonlight", "fey_slumber", "fey_faerie_fire", "fey_mischief", "fey_ring_dance", "fey_tithe", "fey_quarry", "fey_will_o_wisp", "grave_reaping", "grave_soul_mending", "grave_rise_again", "grave_bone_ward", "silk_knives", "field_dressings", "field_hospital",
     };
 
     /// <summary>The smart levels research the discovery techs they have opened after this many of their usual order.</summary>
@@ -138,6 +138,7 @@ public sealed partial class AiPlayer
     {
         // Classic puts up no field hospital, and the smart levels put theirs toward the enemy: not before they know where it is.
         if (OpensHospital(sim, tech) && (!Smart || !KnowsFront(sim))) return false;
+        if (BroodHasNoUse(sim, tech)) return false; // the Reptilians' horses and sun in a match without them (AiPlayer.Brood.cs)
         if (tech.Effects.Count == 0) return true;
         foreach (var e in tech.Effects)
             if (e.Type != TechEffectType.CutWebs) return true;
@@ -160,10 +161,12 @@ public sealed partial class AiPlayer
         UnitRole.Caster => 2,
         UnitRole.Sapper => 2,
         UnitRole.Siege => 1,
+        UnitRole.Flyer => 2,
         _ => 0,
     };
 
     private readonly DeterministicRandom _rng;
+    private readonly ulong _seed;
     private bool _started;
     // The wave out (unit ids), what it is after (a building id, or a lair id for the opening raid), and how big it set out.
     private readonly List<int> _wave = new();
@@ -191,10 +194,16 @@ public sealed partial class AiPlayer
     private readonly Dictionary<int, long> _rallied = new();
     private readonly List<int> _scratch = new();
 
-    public AiPlayer(int player, ulong seed, AiLevel level = AiLevel.Classic)
+    /// <param name="leader">
+    /// Its leader's id (see <c>AiPlayer.Leader.cs</c>, <c>data/leaders.json</c>), <see cref="AnyLeader"/> for one by chance,
+    /// or null for none (it plays as its level always has, and says nothing). Classic never has one.
+    /// </param>
+    public AiPlayer(int player, ulong seed, AiLevel level = AiLevel.Classic, string? leader = null)
     {
         Player = player;
         Level = level;
+        _seed = seed;
+        _leaderWanted = leader;
         _rng = new DeterministicRandom(seed ^ 0xA1u ^ (ulong)(player + 1) * 0x9E3779B97F4A7C15UL);
     }
 
@@ -232,20 +241,31 @@ public sealed partial class AiPlayer
     /// </summary>
     public void Think(Simulation sim, Action<Command> issue)
     {
+        BeginThink();
+        ThinkParts(sim, issue);
+        EndThink(sim.Tick);
+    }
+
+    private void ThinkParts(Simulation sim, Action<Command> issue)
+    {
         if (sim.Match.Players.Count > 0 && !sim.Match.InPlay(Player)) return;
         if (sim.Match.Over) return;
         var hall = sim.Economy.TownHall(Player);
         if (hall == null) return;
+        long t = Clock(); // for Timings (AiPlayer.Timings.cs)
         var raw = issue;
         if (Smart) issue = c => { if (SpareRaiders(c) is { } kept) raw(kept); }; // raiders left to it (AiPlayer.Raids.cs)
         for (int p = 0; p < Simulation.WildPlayer; p++) _peace[p] = sim.Truces.AtPeace(Player, p);
         SeeRaiders(sim); // monsters out raiding its storehouses (AiPlayer.Raided.cs)
+        PickBoon(sim, issue); // Survival's boons (AiPlayer.Boons.cs)
         if ((sim.Tick + Player * 5) % ArmyTicks == 0)
         {
             AnswerTruces(sim, issue);
             AnswerDeals(sim, issue);
+            LeaderStep(sim, issue); // its leader's greeting, and what it says of town halls won and lost
         }
         if (Smart && (sim.Tick + Player * 11) % TradeTicks == 0) Trade(sim, hall, issue);
+        StartLeader(sim, issue); // its leader, once (AiPlayer.Leader.cs)
         if (!_started)
         {
             _started = true;
@@ -253,20 +273,30 @@ public sealed partial class AiPlayer
         }
         if (Smart) SeeItems(sim); // dropped items lying where it sees (AiPlayer.Items.cs)
         if (Smart && sim.Bands.Bands.Count > 0) SeeBands(sim); // lost bands' camps it sees (AiPlayer.Bands.cs)
+        Lap("see", ref t);
         long tick = sim.Tick;
         // Players look on different ticks, so that two of them do not both work on the same tick.
-        if ((tick + Player * 7) % EconomyTicks == 0) Economy(sim, hall, issue);
-        if (Smart && (tick + Player * 7) % EconomyTicks == 0) Prospect(sim, issue);
-        if (Skilled && (tick + Player * 7) % EconomyTicks == 0) Charcoal(sim, issue); // burnt stumps dug for charcoal (AiPlayer.Charcoal.cs)
-        if (Skilled && (tick + Player * 7) % EconomyTicks == 0) Herbs(sim, issue); // herbs for its healers (AiPlayer.Herbs.cs)
+        if ((tick + Player * 7) % EconomyTicks == 0)
+        {
+            Economy(sim, hall, issue);
+            Lap("economy", ref t);
+            if (Smart) Prospect(sim, issue);
+            if (Skilled) Charcoal(sim, issue); // burnt stumps dug for charcoal (AiPlayer.Charcoal.cs)
+            if (Skilled) Herbs(sim, issue); // herbs for its healers (AiPlayer.Herbs.cs)
+            Lap("prospect, charcoal, herbs", ref t);
+        }
         if ((tick + Player * 3) % ArmyTicks == 0)
         {
             if (Smart) Fell(sim, issue);
+            Lap("fell", ref t);
             if (Skilled) Kindle(sim, hall, issue);
+            Lap("kindle", ref t);
             if (Smart) Raid(sim, raw);
             if (Smart) Sabotage(sim, raw);
             if (Smart) CutRoads(sim, raw); // Clan Kage's cutters tearing up rival roads (AiPlayer.CutRoads.cs)
+            Lap("raid, sabotage, cut roads", ref t);
             Bell(sim, hall, issue); // the Settlers' watch bell when the town is overrun (AiPlayer.Bell.cs)
+            SearchForSkinchangers(sim, issue); // soldiers sent to look where mischief was done (AiPlayer.Skinchangers.cs)
             Molt(sim, hall, issue);
             Smoke(sim, hall, issue);
             Caltrops(sim, issue); // Clan Kage's caltrops before rival fighters coming at them (AiPlayer.Caltrops.cs)
@@ -278,13 +308,17 @@ public sealed partial class AiPlayer
             CaveIns(sim, issue); // the Dwarves' sappers bringing roofs down on rival units underground (AiPlayer.CaveIn.cs)
             FairyPaths(sim, hall, issue); // the Fey's soldiers home through their fairy rings (AiPlayer.FairyPaths.cs)
             Bloom(sim, issue);
+            if (Smart) Powers(sim, raw); // its faction's power, and getting out from under a rival's (AiPlayer.Powers.cs)
+            Lap("faction skills", ref t);
             if (Hard) HardArmy(sim, hall, issue);
             else if (Smart) SmartArmy(sim, hall, issue);
             else Army(sim, hall, issue);
+            Lap("army", ref t);
         }
         if (Smart) Dams(sim, hall, issue);
         if (Smart && (tick + Player * 3) % ArmyTicks == 0) LeaveScar(sim, issue);
         if (Skilled && (tick + Player * 3) % WallCheckTicks == 0) LowerIdleWalls(sim, issue);
+        Lap("dams, scar, walls", ref t);
     }
 
     // --- Truces ------------------------------------------------------------------------------------
@@ -323,6 +357,7 @@ public sealed partial class AiPlayer
     {
         if (!Hard) issue(new AutomateAllCommand(Player, true)); // Hard: see AutomateNew
         issue(new AutoCastAllCommand(Player, false)); // it casts its own spells (AiPlayer.Spells.cs and the rest)
+        issue(new AutoSkillsCommand(Player, true)); // its heroes' skills picked by the fight they are in (HeroSystem.AutoPick)
         foreach (var def in sim.Content.Units)
         {
             if (def.Forms.Count == 0 || !sim.Economy.Unlocked(Player, def)) continue;
@@ -585,6 +620,7 @@ public sealed partial class AiPlayer
         long bestD = long.MaxValue;
         (x, y, z) = (-1, -1, -1);
         var rings = sim.Economy.NatureRings(Player); // the Fey leave their fairy rings' trees standing
+        Array.Clear(_trunkChunks); // the chunks' trunks as they are now (TrunksIn)
         for (int r = 0; r <= WoodReach && bestD == long.MaxValue; r++)
         {
             for (int dz = -r; dz <= r; dz++)
@@ -599,7 +635,7 @@ public sealed partial class AiPlayer
                     long d = (long)dx * dx + (long)dz * dz;
                     if (d >= bestD) continue;
                     if (Smart && vision.At(Player, cx, cz) == Sight.Unseen) continue; // only trees it has seen
-                    if (!TrunkBase(w, cx, cz, out int ty)) continue;
+                    if (!TrunksIn(w, cx, cz) || !TrunkBase(w, cx, cz, out int ty)) continue;
                     if (rings.Count > 0 && EconomySystem.Spared(rings, cx, cz)) continue;
                     if (enemy is { } e && Dist2(cx, cz, e.X, e.Z) <= d) continue;
                     if (NearLair(sim, cx, cz) || NearBadForest(cx, cz) || KeepsOff(sim, cx, cz)) continue;
@@ -614,6 +650,25 @@ public sealed partial class AiPlayer
         if (bestD == long.MaxValue) return false;
         _forest = (x, y, z);
         return true;
+    }
+
+    // By column of chunks, for TrunksIn: 0 not yet known, 1 a trunk in it, -1 none. Cleared for every search.
+    private sbyte[] _trunkChunks = Array.Empty<sbyte>();
+
+    /// <summary>
+    /// False only if the column of chunks holding column (x, z) has no block of a tree's trunk in it at all, read from
+    /// the block counts by column of chunks (a shortcut: <see cref="TrunkBase"/> finds no tree there either). Late on,
+    /// with the woods near its town cut down, the search for a tree to cut went out to <see cref="WoodReach"/> through
+    /// bare ground every few seconds.
+    /// </summary>
+    private bool TrunksIn(VoxelWorld w, int x, int z)
+    {
+        int cx = x >> 4, cz = z >> 4, k = cz * w.ChunksX + cx;
+        if (_trunkChunks.Length != w.ChunksX * w.ChunksZ) _trunkChunks = new sbyte[w.ChunksX * w.ChunksZ];
+        if (_trunkChunks[k] == 0)
+            _trunkChunks[k] = (sbyte)(w.CountInColumn(cx, cz, BlockType.Wood) + w.CountInColumn(cx, cz, BlockType.PineWood)
+                + w.CountInColumn(cx, cz, BlockType.BirchWood) + w.CountInColumn(cx, cz, BlockType.MushroomStem) > 0 ? 1 : -1);
+        return _trunkChunks[k] > 0;
     }
 
     /// <summary>The level of the base of a tree trunk in the column, if there is a tree there.</summary>
@@ -943,6 +998,7 @@ public sealed partial class AiPlayer
         }
         if (_wave.Count * 100 < _waveSize * RetreatPercent)
         {
+            Say(sim, LeaderMoment.Beaten, issue);
             var (rx, rz) = RallyAt(sim, hall, Spot(EnemyHall(sim, hx, hz)));
             issue(new MoveCommand(Player, _wave.ToArray(), rx, rz));
             EndWave();
@@ -1086,7 +1142,7 @@ public sealed partial class AiPlayer
         foreach (var b in sim.Buildings.All)
         {
             if (b.Owner != Player || !b.Active || b.Def.Kind != BuildingKind.Barracks || b.Queue.Count >= 2 || Docks(sim, b.Def)) continue;
-            // A hero paid for in clan honour first, once it has the honour (see AiPlayer.Honour.cs).
+            // A hero first, once it can have one (see AiPlayer.Honour.cs).
             if (!hero && TrainHonourHero(sim, b, issue))
             {
                 hero = true;
@@ -1100,12 +1156,12 @@ public sealed partial class AiPlayer
             }
             int total = 0;
             foreach (string id in b.Def.Trains)
-                if (sim.Content.TryGetUnit(id, out var d) && sim.Economy.Unlocked(Player, d) && !d.Ram && !d.SiegeTower && d.Drums == null && d.Honour == 0 && d.Mana <= sim.Economy.Player(Player).Mana) total += RoleWeight(d.Role);
+                if (sim.Content.TryGetUnit(id, out var d) && sim.Economy.Unlocked(Player, d) && !d.Ram && !d.SiegeTower && d.Drums == null && !TrainedAlone(d) && d.Mana <= sim.Economy.Player(Player).Mana) total += RoleWeight(d.Role);
             if (total == 0) continue;
             int roll = _rng.Range(0, total);
             foreach (string id in b.Def.Trains)
             {
-                if (!sim.Content.TryGetUnit(id, out var d) || !sim.Economy.Unlocked(Player, d) || d.Ram || d.SiegeTower || d.Drums != null || d.Honour > 0 || d.Mana > sim.Economy.Player(Player).Mana) continue;
+                if (!sim.Content.TryGetUnit(id, out var d) || !sim.Economy.Unlocked(Player, d) || d.Ram || d.SiegeTower || d.Drums != null || TrainedAlone(d) || d.Mana > sim.Economy.Player(Player).Mana) continue;
                 roll -= RoleWeight(d.Role);
                 if (roll >= 0) continue;
                 if (Affordable(sim, d.Cost)) issue(new TrainCommand(Player, b.Id, d.Id));
@@ -1149,6 +1205,8 @@ public sealed partial class AiPlayer
         if (_feller != 0) list.Remove(_feller); // felling a tree onto rivals (see AiPlayer.Fell.cs)
         if (_kindler != 0) list.Remove(_kindler); // setting a wood alight by rivals (see AiPlayer.Fire.cs)
         if (_treeParty.Count > 0) list.RemoveAll(_treeParty.Contains); // at the dusk tree (see AiPlayer.DuskTree.cs)
+        if (JointOut) list.RemoveAll(id => InJoint(sim, id)); // in the armies of a joint attack (see AiPlayer.Joint.cs)
+        if (_ambushArmy != 0 || _ambushForming.Count > 0) list.RemoveAll(id => InAmbush(sim, id)); // lying in wait (AiPlayer.Ambush.cs)
         return list;
     }
 
@@ -1159,7 +1217,7 @@ public sealed partial class AiPlayer
         var list = new List<int>();
         for (int i = 0; i < u.Count; i++)
         {
-            if (u.Owner[i] != player || u.Subdued[i] || u.Town[i] != 0 || u.Penned[i] != 0 || u.RunStage[i] != 0) continue;
+            if (u.Owner[i] != player || u.Subdued[i] || u.Town[i] != 0 || u.Company[i] < 0 || u.Penned[i] != 0 || u.RunStage[i] != 0) continue; // a company walking home takes no orders
             if (u.Illusion[i] > 0) continue; // the Fey's illusions are no army (AiPlayer.Glamour.cs)
             var def = sim.Content.Units[u.Def[i]];
             // A siege tower fights nothing but marches with the waves, for their ladders (AiPlayer.Ladders.cs).
@@ -1268,13 +1326,17 @@ public sealed partial class AiPlayer
     /// and whether it is finished. The classic player reads these off the game; the smart levels remember
     /// them from when they last saw it (see <see cref="Look"/>).
     /// </summary>
-    private readonly record struct Foe(int Id, int Owner, BuildingKind Kind, int X, int Z, int AX, int AZ, bool Active);
+    /// <summary>
+    /// An enemy building as it knows it; <see cref="Rank"/> is a town hall's speciality rank (0 to 2, see
+    /// EconomySystem.Specialities.cs), seen from its banners: a town worth hitting.
+    /// </summary>
+    private readonly record struct Foe(int Id, int Owner, BuildingKind Kind, int X, int Z, int AX, int AZ, bool Active, int Rank = 0);
 
     private static Foe AsFoe(Simulation sim, Building b)
     {
         var (mx, mz) = Middle(b);
         var (ax, az) = Approach(sim, b);
-        return new Foe(b.Id, b.Owner, b.Def.Kind, mx, mz, ax, az, b.Active);
+        return new Foe(b.Id, b.Owner, b.Def.Kind, mx, mz, ax, az, b.Active, b.SpecialityRank);
     }
 
     /// <summary>The enemy building with this id as the player knows it, or null if there is none (any more).</summary>
@@ -1284,7 +1346,10 @@ public sealed partial class AiPlayer
         return sim.Buildings.Get(id) is { } b && Rival(b.Owner) ? AsFoe(sim, b) : null;
     }
 
-    /// <summary>The nearest town hall of a player still in the match (any other player in a sandbox), or null.</summary>
+    /// <summary>The id of the enemy town hall it would go for from (x, z), or 0 (see <see cref="EnemyHall"/>).</summary>
+    public int HallToHit(Simulation sim, int x, int z) => EnemyHall(sim, x, z)?.Id ?? 0;
+
+    /// <summary>The nearest town hall of a player still in the match (any other player in a sandbox), a town with a speciality counting as nearer; or null.</summary>
     private Foe? EnemyHall(Simulation sim, int x, int z)
     {
         if (Smart) return KnownHall(x, z);
@@ -1295,11 +1360,17 @@ public sealed partial class AiPlayer
             if (!Rival(b.Owner) || !b.Active || b.Def.Kind != BuildingKind.TownHall) continue;
             if (sim.Match.Players.Count > 0 && !sim.Match.InPlay(b.Owner)) continue;
             var (bx, bz) = Middle(b);
-            long d = Dist2(bx, bz, x, z);
+            long d = ValuedDist2(Dist2(bx, bz, x, z), b.SpecialityRank);
             if (d < bestD) (bestD, best) = (d, b);
         }
         return best != null ? AsFoe(sim, best) : null;
     }
+
+    /// <summary>
+    /// How far off a town hall counts as when choosing which to go for: a town with a speciality (see
+    /// EconomySystem.Specialities.cs) is worth going further for: a third further at rank 1 and two thirds further at rank 2.
+    /// </summary>
+    private static long ValuedDist2(long d2, int rank) => rank <= 0 ? d2 : d2 * 9 / (rank >= 2 ? 25 : 16);
 
     /// <summary>What a wave goes for next: the nearest enemy town hall, or failing that the nearest enemy building.</summary>
     private Foe? NextTarget(Simulation sim, int x, int z)

@@ -220,7 +220,7 @@ public partial class NetLobby : CanvasLayer
                 var h = setup.Header;
                 if (setup.Map != null) KeepMap(h.MapName!, setup.Map);
                 var mine = new MatchSetup(h.Seed, player, Computer: false, h.Fog, DayNight: h.DayNight, Dominion: h.Dominion, Awakening: h.Awakening,
-                    Size: h.SizeX, Automation: _setup.Automation, Players: h.Players, Map: h.MapName, Landfall: h.Landfall);
+                    Size: h.SizeX, Automation: _setup.Automation, Players: h.Players, Map: h.MapName, Landfall: h.Landfall, WorldEvents: h.WorldEvents);
                 Started?.Invoke(setup, _join, mine);
                 return;
             }
@@ -313,11 +313,11 @@ public partial class NetLobby : CanvasLayer
             var w = map.World;
             header = CommandLog.UsualStart(_setup.Seed, w.SizeX, w.SizeY, w.SizeZ, _content, _setup.Fog, _setup.DayNight,
                 treeScale: w.TreeScale, dominion: _setup.Dominion, awakening: _setup.Awakening, factions: _setup.Factions,
-                players: map.Starts.Count, mapName: _setup.Map, mapHash: map.ComputeHash(), landfall: _setup.Landfall);
+                players: map.Starts.Count, mapName: _setup.Map, mapHash: map.ComputeHash(), landfall: _setup.Landfall, worldEvents: _setup.WorldEvents);
             size = w.SizeX;
         }
         else header = CommandLog.UsualStart(_setup.Seed, size, _worldY, size, _content, _setup.Fog, _setup.DayNight,
-            dominion: _setup.Dominion, awakening: _setup.Awakening, factions: _setup.Factions, players: _setup.Players, landfall: _setup.Landfall);
+            dominion: _setup.Dominion, awakening: _setup.Awakening, factions: _setup.Factions, players: _setup.Players, landfall: _setup.Landfall, worldEvents: _setup.WorldEvents);
         var setup = new NetSetup(header, controls, map: map);
         try { _host.Start(setup); }
         catch (ArgumentException)

@@ -263,12 +263,29 @@
   // The giant hornets' hive on a dead stump in the forests: knocking it down clears the nest (see "totem" on a lair).
   { "id": "hornet_hive", "name": "Hornet hive", "kind": "totem", "size": [3, 3], "wallHeight": 4,
     "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 7 },
+  // The harpies' eyrie on a hilltop: a nest of sticks and bones on a crag. Knocking it down clears the eyrie and ends its raids.
+  { "id": "harpy_eyrie", "name": "Harpy eyrie", "kind": "totem", "size": [3, 3], "wallHeight": 4,
+    "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 12 },
+  // The rockmaws' pit in the hills: a funnel of churned earth and broken rock. Knocking it down clears the burrow and ends its raids.
+  { "id": "maw_pit", "name": "Rockmaw pit", "kind": "totem", "size": [3, 3], "wallHeight": 3,
+    "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 8 },
+  // The skinchangers' hollow in the forest: a stump hung with stretched skins. Knocking it down clears the hollow and ends its raids.
+  { "id": "skin_hollow", "name": "Skinchanger hollow", "kind": "totem", "size": [3, 3], "wallHeight": 4,
+    "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 8 },
   // The gnolls' war camp in the grassland: a totem of hides and skulls. Knocking it down clears the camp and ends its raids.
   { "id": "gnoll_camp", "name": "Gnoll war totem", "kind": "totem", "size": [3, 3], "wallHeight": 4,
     "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 8 },
   // The pirates' hideout on the coast: a driftwood lookout under a black flag. Knocking it down clears the cove, ends its
   // raids and hands its sloop to whoever did it.
   { "id": "pirate_cove", "name": "Pirate lookout", "kind": "totem", "size": [3, 3], "wallHeight": 5,
+    "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 10 },
+  // The bandits' hideout in the forest: a lookout platform of lashed poles under the trees, with no glade round it.
+  // Knocking it down clears the hideout, ends its ambushes and pays back its hoard.
+  { "id": "bandit_hideout", "name": "Bandit hideout", "kind": "totem", "size": [3, 3], "wallHeight": 4,
+    "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 10 },
+  // The warlord's war camp in the grassland: a ring of hide tents round a war banner. While it stands he musters his
+  // warband there and runs home to it when beaten; knock it down and he has nowhere to run.
+  { "id": "war_camp", "name": "War camp", "kind": "totem", "size": [3, 3], "wallHeight": 5,
     "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 10 },
   { "id": "bridge", "name": "Bridge", "kind": "bridge", "size": [1, 1], "wallHeight": 1, "wall": "planks",
     "cost": { "planks": 2 }, "buildTime": 3, "sight": 2 },
@@ -314,6 +331,11 @@
     "wall": "livewood", "mound": true, "icon": "fairy_ring", "faction": "fey",
     "cost": { "wood": 30, "food": 20 }, "buildTime": 20, "light": 3,
     "mana": 1, "channelTime": 4, "nature": { "reach": 8, "trees": 12 } },
+  // The Gravebound's great work: the Necropolis, a city of the dead of black stone raised in the deep caves.
+  { "id": "necropolis", "name": "The Necropolis", "kind": "great_work", "size": [7, 7], "wallHeight": 5,
+    "wall": "stone_brick", "footing": "rampart", "roof": "roof_tile", "icon": "crown", "faction": "gravebound",
+    "cost": { "stone": 150, "cut_stone": 150, "wood": 150, "iron": 40, "crystal": 30, "gold": 30 }, "buildTime": 300,
+    "requires": "grave_black_crown", "sight": 10, "light": 6 },
   // The Fey's great work: the Hollow Hill, the high court of the fey under a living hill, sung up in the deep caves.
   { "id": "hollow_hill", "name": "The Hollow Hill", "kind": "great_work", "size": [7, 7], "wallHeight": 5,
     "wall": "livewood", "mound": true, "icon": "crown", "faction": "fey",

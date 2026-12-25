@@ -95,6 +95,15 @@ public static partial class UnitModels
     private static readonly Color HornetAmber = new(0.93f, 0.66f, 0.12f);
     private static readonly Color HornetBlack = new(0.11f, 0.08f, 0.06f);
     private static readonly Color HornetWing = new(0.8f, 0.86f, 0.9f);
+    private static readonly Color HarpyFeather = new(0.38f, 0.42f, 0.49f);
+    private static readonly Color SkinGrey = new(0.6f, 0.58f, 0.55f), SkinFold = new(0.45f, 0.42f, 0.41f);
+    private static readonly Color SkinEye = new(0.82f, 0.9f, 0.62f), SkinWorn = new(0.73f, 0.58f, 0.46f), SkinApron = new(0.55f, 0.43f, 0.28f);
+    private static readonly Color MawShell = new(0.42f, 0.41f, 0.38f), MawShellDark = new(0.27f, 0.26f, 0.25f);
+    private static readonly Color MawFlesh = new(0.66f, 0.5f, 0.42f), MawGullet = new(0.32f, 0.08f, 0.08f);
+    private static readonly Color MawTooth = new(0.86f, 0.82f, 0.68f), MawDirt = new(0.36f, 0.25f, 0.15f), MawDirtDark = new(0.24f, 0.16f, 0.1f);
+    private static readonly Color HarpyFeatherDark = new(0.21f, 0.22f, 0.27f);
+    private static readonly Color HarpyLeg = new(0.84f, 0.67f, 0.26f);
+    private static readonly Color HarpyHair = new(0.18f, 0.16f, 0.2f);
     private static readonly Color HivePaper = new(0.84f, 0.78f, 0.64f);
     private static readonly Color HivePaperDark = new(0.6f, 0.54f, 0.44f);
     private static readonly Color DeadWood = new(0.36f, 0.3f, 0.24f);
@@ -108,13 +117,38 @@ public static partial class UnitModels
     private static readonly Color WereEye = new(0.82f, 0.92f, 1f);
     private static readonly Color WightRust = new(0.42f, 0.27f, 0.17f);
     private static readonly Color WightCloth = new(0.24f, 0.3f, 0.24f);
+    private static readonly Color BanditGreen = new(0.24f, 0.35f, 0.2f);
+    private static readonly Color BanditGreenDark = new(0.16f, 0.24f, 0.14f);
+    private static readonly Color BanditScarf = new(0.2f, 0.16f, 0.13f);
     private static readonly Color WightEye = new(0.6f, 0.86f, 1f);
+    private static readonly Color WarRed = new(0.62f, 0.12f, 0.1f);
+    private static readonly Color WarRedDark = new(0.4f, 0.07f, 0.06f);
+    private static readonly Color WarIron = new(0.2f, 0.2f, 0.23f);
+    private static readonly Color WarSteel = new(0.55f, 0.56f, 0.6f);
+    private static readonly Color WarSkin = new(0.66f, 0.47f, 0.36f);
+    private static readonly Color WarHide = new(0.45f, 0.34f, 0.24f);
+    private static readonly Color WarEye = new(1f, 0.55f, 0.15f);
+    private static readonly Color NecroRobe = new(0.17f, 0.13f, 0.22f);
+    private static readonly Color NecroRobeLight = new(0.32f, 0.24f, 0.4f);
+    private static readonly Color NecroSkin = new(0.66f, 0.68f, 0.6f);
+    private static readonly Color NecroGreen = new(0.45f, 1f, 0.5f);
+    private static readonly Color BoneDark = new(0.72f, 0.68f, 0.55f);
+    /// <summary>The violet soul-fire that holds the Gravebound's dead together.</summary>
+    private static readonly Color SoulFire = new(0.72f, 0.45f, 1f);
+    private static readonly Color RisenFlesh = new(0.64f, 0.68f, 0.55f);
+    private static readonly Color RisenRag = new(0.52f, 0.44f, 0.32f);
     private static readonly Color HydraScale = new(0.22f, 0.42f, 0.26f);
     private static readonly Color HydraDark = new(0.13f, 0.27f, 0.17f);
     private static readonly Color HydraBelly = new(0.78f, 0.7f, 0.38f);
     private static readonly Color HydraFin = new(0.62f, 0.5f, 0.18f);
     private static readonly Color HydraMouth = new(0.55f, 0.16f, 0.14f);
     private static readonly Color HydraEye = new(1f, 0.86f, 0.2f);
+    private static readonly Color DragonScale = new(0.6f, 0.15f, 0.12f);
+    private static readonly Color DragonDark = new(0.38f, 0.09f, 0.08f);
+    private static readonly Color DragonBelly = new(0.81f, 0.6f, 0.29f);
+    private static readonly Color DragonHide = new(0.46f, 0.13f, 0.13f);
+    private static readonly Color DragonEye = new(1f, 0.77f, 0.21f);
+    private static readonly Color DragonFire = new(1f, 0.44f, 0.11f);
     private static readonly Color Bark = new(0.37f, 0.26f, 0.16f);
     private static readonly Color BarkDark = new(0.24f, 0.16f, 0.1f);
     private static readonly Color TreantEye = new(0.85f, 1f, 0.45f);
@@ -151,6 +185,8 @@ public static partial class UnitModels
     private static readonly Color LizardEye = new(1f, 0.78f, 0.15f);
     private static readonly Color RaptorHide = new(0.42f, 0.42f, 0.2f);
     private static readonly Color RaptorStripe = new(0.24f, 0.22f, 0.12f);
+    // The vault sentinels' black stone and old bronze.
+    private static readonly Color SentinelStone = new(0.2f, 0.2f, 0.24f), SentinelDark = new(0.13f, 0.13f, 0.16f), Bronze = new(0.66f, 0.45f, 0.2f);
     private static readonly Color Obsidian = new(0.1f, 0.09f, 0.13f);
     private static readonly Color RatFur = new(0.5f, 0.45f, 0.4f);
     private static readonly Color RatFurDark = new(0.36f, 0.32f, 0.29f);
@@ -173,9 +209,13 @@ public static partial class UnitModels
     private sealed partial class Builder
     {
         public readonly Dictionary<Vector3I, Color> Voxels = new();
+        /// <summary>The boxes laid down, in order, for the low-poly look (<see cref="LowPoly"/>); and whether any was cut into.</summary>
+        public readonly List<(Vector3I Lo, Vector3I Hi, Color C)> Boxes = new();
+        public bool Cut;
 
         public Builder Box(int x0, int y0, int z0, int x1, int y1, int z1, Color c)
         {
+            Boxes.Add((new Vector3I(x0, y0, z0), new Vector3I(x1, y1, z1), c));
             for (int x = x0; x <= x1; x++)
             for (int y = y0; y <= y1; y++)
             for (int z = z0; z <= z1; z++)
@@ -186,6 +226,7 @@ public static partial class UnitModels
         /// <summary>Paints every voxel of one colour another.</summary>
         public Builder Recolor(Color from, Color to)
         {
+            for (int i = 0; i < Boxes.Count; i++) if (Boxes[i].C == from) Boxes[i] = (Boxes[i].Lo, Boxes[i].Hi, to);
             foreach (var key in new List<Vector3I>(Voxels.Keys))
                 if (Voxels[key] == from) Voxels[key] = to;
             return this;
@@ -194,6 +235,7 @@ public static partial class UnitModels
         /// <summary>Removes the voxels in a box.</summary>
         public Builder Clear(int x0, int y0, int z0, int x1, int y1, int z1)
         {
+            Cut = true;
             for (int x = x0; x <= x1; x++)
             for (int y = y0; y <= y1; y++)
             for (int z = z0; z <= z1; z++)
@@ -260,6 +302,30 @@ public static partial class UnitModels
             Box(-2, lift + 11, -2, 1, lift + 12, -2, Hair);
             Box(-1, lift + 11, 1, -1, lift + 11, 1, Dark);            // eyes
             Box(0, lift + 11, 1, 0, lift + 11, 1, Dark);
+            return this;
+        }
+
+        /// <summary>
+        /// One of the Gravebound's dead: bare bone (thin limbs, a skull with dark sockets lit violet), its owner's colour on a
+        /// ragged tabard, violet soul-fire in the ribs.
+        /// </summary>
+        public Builder Skeleton(int lift = 0, bool legs = true)
+        {
+            if (legs)
+            {
+                Box(-2, lift, -1, -2, lift + 4, -1, Bone);
+                Box(1, lift, -1, 1, lift + 4, -1, Bone);
+                Box(-2, lift, -1, -1, lift, 0, Bone).Box(0, lift, -1, 1, lift, 0, Bone);  // feet
+            }
+            Box(-1, lift + 5, -1, 0, lift + 5, 0, Bone);                                  // pelvis
+            Box(-2, lift + 6, -1, 1, lift + 9, 0, Bone);                                  // ribs
+            Box(-1, lift + 7, 0, 0, lift + 8, 0, SoulFire);                               // the soul-fire in them
+            Box(-2, lift + 6, 1, 1, lift + 7, 1, Team).Box(-1, lift + 8, 1, 0, lift + 9, 1, TeamDark); // tabard
+            Box(-3, lift + 6, -1, -3, lift + 9, -1, Bone).Box(2, lift + 6, -1, 2, lift + 9, -1, Bone); // arms
+            Box(-3, lift + 5, -1, -3, lift + 5, 0, Bone).Box(2, lift + 5, -1, 2, lift + 5, 0, Bone);   // hands
+            Box(-2, lift + 10, -2, 1, lift + 13, 1, Bone);                                // skull
+            Box(-1, lift + 10, 1, 0, lift + 10, 2, BoneDark);                             // jaw
+            Box(-1, lift + 12, 1, -1, lift + 12, 1, SoulFire).Box(0, lift + 12, 1, 0, lift + 12, 1, SoulFire); // eyes
             return this;
         }
 
@@ -592,6 +658,20 @@ public static partial class UnitModels
     public const float TowerBridgeVoxels = 32f;
 
     /// <summary>The siege tower, its drawbridge up or let down forward (+Z) at the platform's height (see "siege_tower").</summary>
+    /// <summary>The body every one of the warlord's marauders shares; each adds his own gear.</summary>
+    private static Builder Marauder() => new Builder()
+        .Box(-2, 0, -1, -1, 5, 0, Leather).Box(1, 0, -1, 2, 5, 0, Leather)                      // legs wrapped in hide
+        .Box(-2, 0, -1, -1, 0, 1, Dark).Box(1, 0, -1, 2, 0, 1, Dark)                            // boots
+        .Box(-3, 5, -1, 2, 11, 1, WarRed).Box(-3, 5, -1, 2, 5, 1, Leather)                      // rust-red rags, a belt
+        .Box(-3, 9, -1, 2, 11, 1, WarHide).Box(-2, 6, 2, 1, 7, 2, WarRedDark)                   // a hide vest, a ragged hem
+        .Box(-4, 6, -1, -4, 10, 0, WarHide).Box(3, 6, -1, 3, 10, 0, WarHide)                    // arms
+        .Box(-4, 5, 0, -4, 5, 0, WarSkin).Box(3, 5, 0, 3, 5, 0, WarSkin)                        // hands
+        .Box(-2, 12, -1, 1, 15, 1, WarSkin)                                                     // the head
+        .Box(-2, 14, 2, 1, 14, 2, WarRed)                                                       // a stripe of war paint
+        .Box(-1, 13, 2, -1, 13, 2, Dark).Box(0, 13, 2, 0, 13, 2, Dark)                          // eyes
+        .Box(-2, 16, -1, 1, 16, 1, Iron).Box(-3, 16, 0, -3, 18, 0, Bone).Box(2, 16, 0, 2, 18, 0, Bone) // the horned cap
+        .Box(-3, 9, -1, 2, 9, 0, TeamDark);                                                     // a band, once it is someone's
+
     private static Builder SiegeTower(bool down)
     {
         var b = new Builder()
@@ -673,6 +753,22 @@ public static partial class UnitModels
 
     private static Builder? Make(string model) => model switch
     {
+        // The mercenary companies' soldiers: in the voxel look, the Settlers they are repainted from (see scripts/restyle/companies.py).
+        "raven_captain" => Make("marshal"),
+        "raven_shield" => Make("knight"),
+        "raven_crossbow" => Make("crossbowman"),
+        "sash_captain" => Make("wolfheart"),
+        "sash_blade" => Make("pathfinder"),
+        "sash_archer" => Make("ranger"),
+        "dune_captain" => Make("horselord"),
+        "dune_lancer" => Make("lancer"),
+        "dune_outrider" => Make("outrider"),
+        "cowl_captain" => Make("bowmaster"),
+        "cowl_longbow" => Make("longbowman"),
+        "cowl_spear" => Make("spearman"),
+        "oath_captain" => Make("battle_priest"),
+        "oath_knight" => Make("knight"),
+        "oath_sister" => Make("healer"),
         "worker" => new Builder().Humanoid()
             .Box(3, 3, 0, 3, 11, 0, Wood).Box(2, 11, -1, 4, 11, 1, Steel),               // pickaxe
         "spearman" => new Builder().Humanoid().Cape(bottom: 3)
@@ -705,6 +801,14 @@ public static partial class UnitModels
             .Box(-2, 13, -3, 1, 14, 1, ElfGreenDark).Box(-1, 15, -2, 0, 15, -1, ElfGreenDark)                  // pointed hood
             .Bow(1, 16, x: -4, wood: Yew)
             .Box(0, 6, -2, 1, 12, -2, Leather).Box(0, 13, -2, 1, 13, -2, Cloth),                                 // quiver and fletchings
+        // The wildwood queen (a hero): an elf archer's longbow of heartwood, a green cape, and a crown of antlers budding with
+        // leaves round a glowing green stone.
+        "wildwood_queen" => new Builder().Elf().Cape(bottom: 2)
+            .Box(-2, 14, -2, 1, 14, 1, Gold).Box(-1, 14, 2, 0, 14, 2, Lamp)                                      // circlet, green stone
+            .Box(-3, 15, 0, -3, 17, 0, Antler).Box(-4, 17, 0, -4, 18, 0, Antler).Box(2, 15, 0, 2, 17, 0, Antler).Box(3, 17, 0, 3, 18, 0, Antler) // antlers
+            .Box(-5, 18, 0, -5, 18, 0, Leaf).Box(4, 18, 0, 4, 18, 0, Leaf)                                       // budding leaves
+            .Bow(1, 16, x: -4, wood: Bark)
+            .Box(0, 6, -2, 1, 12, -2, Leather).Box(0, 13, -2, 1, 13, -2, Gold),                                  // quiver, golden fletchings
         // A druid: a long robe, a crown of leaves, and a crooked staff with green growing from its head.
         "druid" => new Builder().Elf(legs: false).Box(-2, 0, -1, 1, 4, 0, TeamDark).Box(-2, 0, 1, 1, 1, 1, TeamDark)
             .Box(-2, 9, 1, 1, 9, 1, ElfGreenDark)                                                             // mantle
@@ -753,6 +857,13 @@ public static partial class UnitModels
             .Box(-2, 7, -1, 1, 8, 0, LizardScaleDark).Box(-3, 9, -1, -3, 9, 0, Bone).Box(2, 9, -1, 2, 9, 0, Bone)  // thick scales, bone pauldrons
             .Box(-4, 4, -1, -4, 9, 1, Hide).Box(-4, 4, -1, -4, 4, 1, Bone).Box(-4, 9, -1, -4, 9, 1, Bone)         // hide shield rimmed with bone
             .Box(2, 4, 1, 2, 11, 1, Wood).Box(3, 8, 1, 3, 11, 1, Obsidian).Box(1, 9, 1, 1, 11, 1, Obsidian),       // club with obsidian teeth
+        // The swamp king (a hero): an old bull of a scale guard, crowned in bone, with an obsidian-toothed maul.
+        "swamp_king" => new Builder().Lizard()
+            .Box(-2, 7, -1, 1, 8, 0, LizardScaleDark).Box(-3, 9, -1, -3, 9, 0, Bone).Box(2, 9, -1, 2, 9, 0, Bone)  // thick scales, bone pauldrons
+            .Box(-2, 13, -2, 1, 13, 1, Bone).Box(-2, 14, -2, -2, 14, -2, Bone).Box(1, 14, -2, 1, 14, -2, Bone)    // bone crown
+            .Box(-1, 14, 1, 0, 15, 1, Bone)
+            .Box(-4, 4, -1, -4, 9, 1, Hide).Box(-4, 4, -1, -4, 4, 1, Bone).Box(-4, 9, -1, -4, 9, 1, Bone)         // hide shield rimmed with bone
+            .Box(2, 4, 1, 2, 12, 1, Wood).Box(2, 9, 0, 3, 12, 2, Obsidian),                                     // great maul
         // A blowpiper: a long reed blowpipe held to the snout, a pouch of darts.
         "blowpiper" => new Builder().Lizard()
             .Box(0, 11, 4, 0, 11, 10, Reed).Box(0, 11, 10, 0, 11, 10, Toxic)                                     // blowpipe, a venom-green dart
@@ -906,6 +1017,19 @@ public static partial class UnitModels
             .Box(-3, 4, 3, 2, 4, 6, Bone).Box(-3, 10, 3, 2, 10, 6, Bone)                // bone hoops
             .Box(-4, 6, 0, -4, 12, 0, Bone).Box(3, 6, 0, 3, 12, 0, Bone)                // drumsticks
             .Box(-4, 13, 0, -4, 13, 0, Hide).Box(3, 13, 0, 3, 13, 0, Hide),
+
+        // The glider (Gliding): a scout in a leather cap and goggles, its wings of cream canvas on cane spars behind its arms.
+        "glider" => new Builder().Humanoid()
+            .Box(-2, 13, -2, 1, 14, 1, Leather).Box(-2, 13, 2, 1, 13, 2, Iron)            // cap and goggles
+            .Box(-4, 4, -3, -4, 10, -1, Cloth).Box(3, 4, -3, 3, 10, -1, Cloth)            // the canvas wings
+            .Box(-4, 10, -1, -4, 10, -1, Team).Box(3, 10, -1, 3, 10, -1, Team)            // the owner's stripe
+            .Box(-4, 3, -3, -4, 10, -3, Wood).Box(3, 3, -3, 3, 10, -3, Wood),             // cane spars
+        // The Orcs' skyreaver (Skyreavers): a big orc on bat wings of dark hide over bone spars, an iron cleaver in its fist.
+        "skyreaver" => new Builder().Orc()
+            .Box(-4, 3, -3, -4, 11, -1, Hide).Box(3, 3, -3, 3, 11, -1, Hide)              // the hide wings
+            .Box(-4, 11, -3, -4, 11, -1, Bone).Box(3, 11, -3, 3, 11, -1, Bone)            // bone spars
+            .Box(-4, 2, -2, -4, 2, -2, Hide).Box(3, 2, -2, 3, 2, -2, Hide)
+            .Box(3, 3, 1, 3, 6, 2, Iron),                                                 // cleaver
 
         // The delver (Cave guides): a hooded guide with a lamp on its brow, a pack with a coil of rope and a crystal-tipped staff.
         "delver" => new Builder().Humanoid()
@@ -1164,9 +1288,63 @@ public static partial class UnitModels
             .Box(-6, 10, -2, -2, 10, 0, HornetWing).Box(1, 10, -2, 5, 10, 0, HornetWing)        // wings
             .Box(-5, 10, -4, -2, 10, -3, HornetWing).Box(1, 10, -4, 4, 10, -3, HornetWing)
             .Box(-1, 9, -1, 0, 9, -1, TeamDark),                                                // a mark, once it is someone's
+        // A rockmaw: a burrowing grub as long as a cart, low and heavy, its back armoured in overlapping plates of grey
+        // shell that narrow to the tail, soft pale flesh showing between them and underneath, stubby digging legs, and at the
+        // front no face but a round mouth ringed with grinding teeth round a red gullet, earth caked on its plates.
+        "rockmaw" => new Builder()
+            .Box(-4, 0, -14, 3, 4, -10, MawFlesh).Box(-3, 1, -17, 2, 3, -15, MawFlesh)              // tail, tapering
+            .Box(-5, 3, -14, 4, 5, -10, MawShell).Box(-4, 3, -17, 3, 4, -15, MawShellDark)
+            .Box(-6, 0, -9, 5, 6, 9, MawFlesh)                                                       // the long body
+            .Box(-7, 4, -9, 6, 7, -5, MawShell).Box(-7, 4, -4, 6, 8, 0, MawShell)                  // plates, front ones higher
+            .Box(-7, 5, 1, 6, 9, 5, MawShell).Box(-6, 5, 6, 5, 9, 9, MawShellDark)
+            .Box(-7, 7, -5, 6, 7, -5, MawShellDark).Box(-7, 8, 0, 6, 8, 0, MawShellDark).Box(-7, 9, 5, 6, 9, 5, MawShellDark) // plate edges
+            .Box(-6, 8, -3, -5, 8, -2, MawDirt).Box(3, 9, 2, 5, 9, 3, MawDirt).Box(-2, 7, -8, 0, 7, -7, MawDirt) // earth caked on
+            .Box(-6, 1, 10, 5, 8, 12, MawShell)                                                      // the head ring
+            .Clear(-3, 2, 12, 2, 7, 12).Box(-3, 2, 11, 2, 7, 11, MawGullet)                         // the mouth
+            .Box(-4, 2, 12, -4, 7, 12, MawTooth).Box(3, 2, 12, 3, 7, 12, MawTooth)                  // teeth all round it
+            .Box(-3, 8, 12, 2, 8, 12, MawTooth).Box(-3, 1, 12, 2, 1, 12, MawTooth)
+            .Box(-2, 3, 13, -2, 3, 13, MawTooth).Box(1, 6, 13, 1, 6, 13, MawTooth).Box(-1, 7, 13, 0, 7, 13, MawTooth)
+            .Box(-8, 0, 6, -7, 2, 8, MawShellDark).Box(6, 0, 6, 7, 2, 8, MawShellDark)            // digging legs
+            .Box(-8, 0, 0, -7, 2, 2, MawShellDark).Box(6, 0, 0, 7, 2, 2, MawShellDark)
+            .Box(-8, 0, -6, -7, 2, -4, MawShellDark).Box(6, 0, -6, 7, 2, -4, MawShellDark)
+            .Box(-1, 9, -1, 0, 9, 1, TeamDark),                                                     // a mark, once it is someone's
+        // A harpy: a lean bird-woman, pale, wild dark hair, a band of grey feathers over the breast, feathered thighs over
+        // yellow bird shanks and talons, and her arms her wings: grey feathers hanging behind each arm to below the knee.
+        "harpy" => new Builder()
+            .Box(-2, 0, 0, -2, 0, 2, Dark).Box(1, 0, 0, 1, 0, 2, Dark)                         // talons
+            .Box(-2, 1, 0, -2, 4, 0, HarpyLeg).Box(1, 1, 0, 1, 4, 0, HarpyLeg)                 // bird shanks
+            .Box(-3, 5, -1, 2, 7, 1, HarpyFeather)                                             // feathered thighs and hips
+            .Box(-1, 5, -3, 0, 6, -2, HarpyFeatherDark)                                        // tail feathers
+            .Box(-2, 8, -1, 1, 9, 0, Skin).Box(-2, 10, -1, 1, 11, 0, HarpyFeather)             // waist, breast band
+            .Box(-2, 12, -1, 1, 12, 0, Skin).Box(-1, 13, -1, 0, 13, 0, Skin)                   // shoulders, neck
+            .Box(-2, 14, -1, 1, 16, 1, Skin)                                                    // head
+            .Box(-2, 15, 2, -2, 15, 2, Dark).Box(1, 15, 2, 1, 15, 2, Dark)                     // eyes
+            .Box(-2, 16, -2, 1, 17, 0, HarpyHair).Box(-1, 13, -3, 0, 15, -2, HarpyHair)        // wild hair streaming back
+            .Box(-3, 7, -1, -3, 12, 0, Skin).Box(2, 7, -1, 2, 12, 0, Skin)                     // arms
+            .Box(-4, 3, -3, -4, 12, -1, HarpyFeather).Box(3, 3, -3, 3, 12, -1, HarpyFeather)   // the wings behind them
+            .Box(-4, 2, -3, -4, 4, -2, HarpyFeatherDark).Box(3, 2, -3, 3, 4, -2, HarpyFeatherDark)
+            .Box(-1, 9, -2, 0, 9, -2, TeamDark),                                                // a mark, once it is someone's
         // A gnoll: a lean, hunched raider taller than a person, with a hyena's head (a long dark muzzle, round ears pricked
         // up, amber eyes), a spotted tan hide, a bristling black mane down its neck and back, a hide kilt, a barbed flail of
         // iron on a bone haft in its right hand and an empty loot sack slung at its hip.
+        // A skinchanger in its own shape: tall and gaunt, grey skin hanging loose in folds, arms down past its knees ending
+        // in long fingers, a smooth face with no features but two pale eyes, and over its shoulder the worn skin of the
+        // last worker it was, face and apron and all, hung like a coat.
+        "skinchanger" => new Builder()
+            .Box(-3, 0, -1, -2, 7, 0, SkinGrey).Box(1, 0, -1, 2, 7, 0, SkinGrey)               // long thin legs
+            .Box(-3, 0, 0, -2, 0, 2, SkinFold).Box(1, 0, 0, 2, 0, 2, SkinFold)                 // long feet
+            .Box(-3, 8, -2, 2, 14, 1, SkinGrey)                                                // the narrow body
+            .Box(-3, 9, 1, 2, 9, 1, SkinFold).Box(-3, 11, 1, 2, 11, 1, SkinFold)               // loose folds of skin
+            .Box(-3, 13, 1, 2, 13, 1, SkinFold).Box(-3, 8, -2, 2, 8, 1, SkinFold)
+            .Box(-5, 4, -1, -4, 14, 0, SkinGrey).Box(3, 4, -1, 4, 14, 0, SkinGrey)             // arms down past the knees
+            .Box(-5, 1, 0, -5, 3, 1, SkinFold).Box(-4, 1, 0, -4, 2, 1, SkinFold)               // long fingers
+            .Box(4, 1, 0, 4, 3, 1, SkinFold).Box(3, 1, 0, 3, 2, 1, SkinFold)
+            .Box(-2, 15, -1, 1, 19, 2, SkinGrey).Box(-1, 20, 0, 0, 20, 1, SkinGrey)            // the long smooth head
+            .Box(-2, 17, 3, -2, 17, 3, SkinEye).Box(1, 17, 3, 1, 17, 3, SkinEye)               // two pale eyes, nothing else
+            .Box(-2, 15, 3, 1, 15, 3, SkinFold)                                                // a slit where a mouth would be
+            .Box(2, 9, -3, 3, 14, -2, SkinWorn).Box(3, 13, -3, 4, 15, -1, SkinWorn)            // a worker's skin over its shoulder
+            .Box(2, 8, -3, 3, 11, -3, SkinApron).Box(3, 15, -2, 3, 15, -2, Dark)               // its apron, its empty eye
+            .Box(-3, 12, -2, 2, 12, 1, TeamDark),                                              // a band, once it is someone's
         "gnoll" => new Builder()
             .Box(-3, 0, -1, -2, 5, 0, GnollFur).Box(1, 0, -1, 2, 5, 0, GnollFur)              // legs, digitigrade
             .Box(-3, 0, 0, -2, 1, 1, GnollSpot).Box(1, 0, 0, 2, 1, 1, GnollSpot)              // paws
@@ -1237,10 +1415,151 @@ public static partial class UnitModels
             .Box(-2, 12, -1, 1, 14, 1, Iron).Box(-2, 15, -1, 1, 15, 0, WightRust)              // the dented helm
             .Box(-1, 13, 2, 0, 13, 2, Dark).Box(-1, 13, 2, -1, 13, 2, WightEye).Box(0, 13, 2, 0, 13, 2, WightEye)
             .Box(-3, 11, -1, 2, 11, 0, TeamDark),                                              // a band, once it is someone's
+        // A necromancer: a gaunt sorcerer in a tattered black robe trailing to the ground, a deep hood over a grey, sunken
+        // face with green witch-light for eyes, a bone necklace, and a tall blackened staff crowned with a skull whose eyes
+        // burn green.
+        // The warlord: a big raider chief in black iron plate, a skull on his breastplate, spiked pauldrons, a red cloak, a
+        // horned helm crowned with iron spikes and a slit his eyes burn orange through, a great cleaver in his right fist, and a
+        // tall war banner on his back, red with a white skull, so he is known across the field.
+        "warlord" => new Builder()
+            .Box(-3, 0, -1, -1, 6, 1, WarIron).Box(1, 0, -1, 3, 6, 1, WarIron)                 // armoured legs
+            .Box(-3, 0, -1, -1, 1, 2, Dark).Box(1, 0, -1, 3, 1, 2, Dark)                       // boots
+            .Box(-4, 5, -2, 4, 8, 2, WarRed).Box(-4, 5, 3, -3, 6, 3, WarRedDark).Box(2, 5, 3, 3, 6, 3, WarRedDark) // the war-kilt
+            .Box(-5, 3, -3, 5, 15, -3, WarRed).Box(-5, 2, -3, -4, 2, -3, WarRedDark).Box(3, 2, -3, 4, 2, -3, WarRedDark) // the cloak
+            .Box(-4, 8, -2, 4, 15, 2, WarIron).Box(-4, 8, -2, 4, 8, 2, Leather).Box(0, 8, 3, 0, 8, 3, Gold) // plate, belt, buckle
+            .Box(-3, 10, 3, 3, 14, 3, WarSteel).Box(-1, 11, 4, 1, 13, 4, Bone)                 // breastplate, its skull
+            .Box(-1, 12, 4, -1, 12, 4, Dark).Box(1, 12, 4, 1, 12, 4, Dark)
+            .Box(-6, 14, -2, -5, 16, 2, WarIron).Box(5, 14, -2, 6, 16, 2, WarIron)             // spiked pauldrons
+            .Box(-6, 17, 0, -6, 18, 0, Bone).Box(6, 17, 0, 6, 18, 0, Bone)
+            .Box(-6, 8, -1, -5, 13, 1, WarIron).Box(5, 8, -1, 6, 13, 1, WarIron)               // arms
+            .Box(-6, 7, 0, -5, 7, 1, WarSkin).Box(5, 7, 0, 6, 7, 1, WarSkin)                   // fists
+            .Box(-2, 16, -2, 2, 19, 2, WarIron).Box(-2, 17, 3, 2, 17, 3, Dark)                 // the helm and its slit
+            .Box(-1, 17, 3, -1, 17, 3, WarEye).Box(1, 17, 3, 1, 17, 3, WarEye)                 // eyes burning through it
+            .Box(-4, 19, 0, -3, 20, 0, Bone).Box(-5, 21, 0, -5, 23, 0, Bone)                   // horns
+            .Box(3, 19, 0, 4, 20, 0, Bone).Box(5, 21, 0, 5, 23, 0, Bone)
+            .Box(-2, 20, -2, 2, 20, 2, WarIron).Box(-2, 21, 0, -2, 21, 0, WarIron)             // the crown of spikes
+            .Box(0, 21, 1, 0, 22, 1, WarIron).Box(2, 21, 0, 2, 21, 0, WarIron)
+            .Box(6, 4, 1, 6, 9, 1, Wood).Box(6, 9, 2, 6, 16, 4, WarSteel).Box(6, 9, 5, 6, 15, 5, Steel) // the great cleaver
+            .Box(0, 10, -4, 0, 34, -4, Wood).Box(-5, 33, -4, 5, 33, -4, Wood)                  // the banner pole on his back
+            .Box(-5, 24, -4, 5, 32, -4, WarRed).Box(-5, 23, -4, -4, 23, -4, WarRed).Box(4, 22, -4, 5, 23, -4, WarRed)
+            .Box(-2, 28, -5, 2, 30, -5, Bone).Box(-1, 26, -5, 1, 27, -5, Bone)                 // its white skull, both sides
+            .Box(-1, 29, -5, -1, 29, -5, Dark).Box(1, 29, -5, 1, 29, -5, Dark)
+            .Box(-2, 28, -3, 2, 30, -3, Bone).Box(-1, 26, -3, 1, 27, -3, Bone)
+            .Box(-1, 29, -3, -1, 29, -3, Dark).Box(1, 29, -3, 1, 29, -3, Dark)
+            .Box(-4, 9, -2, 4, 9, 2, TeamDark),                                                // a band, once it is someone's
+        // The warlord's marauders: rust-red rags over hide, an iron cap with two short horns, a red stripe of war paint, and
+        // each the gear of what he is: a broad axe; a great round shield and a club; a long pike; a horn bow and a quiver.
+        "marauder" => Marauder()
+            .Box(3, 4, 1, 3, 11, 1, Wood).Box(3, 10, 2, 3, 12, 3, Steel).Box(3, 10, 4, 3, 11, 4, WarSteel),
+        "marauder_shield" => Marauder()
+            .Box(-6, 3, 2, -1, 12, 2, WarHide).Box(-6, 3, 2, -1, 3, 2, Iron).Box(-6, 12, 2, -1, 12, 2, Iron)
+            .Box(-6, 4, 2, -6, 11, 2, Iron).Box(-1, 4, 2, -1, 11, 2, Iron).Box(-4, 7, 3, -3, 8, 3, Iron)
+            .Box(-5, 9, 3, -2, 9, 3, WarRed)
+            .Box(3, 4, 1, 3, 9, 1, Wood).Box(3, 9, 1, 3, 10, 2, Iron),
+        "marauder_pike" => Marauder()
+            .Box(3, 1, 1, 3, 22, 1, Wood).Box(3, 23, 1, 3, 25, 1, Steel).Box(3, 21, 1, 3, 21, 2, WarRed),
+        "marauder_bow" => Marauder()
+            .Box(3, 4, 2, 3, 13, 2, Wood).Box(3, 5, 3, 3, 12, 3, Rope).Box(3, 3, 3, 3, 4, 3, Bone).Box(3, 13, 3, 3, 14, 3, Bone)
+            .Box(-1, 8, -2, 0, 14, -2, Leather).Box(-1, 15, -2, 0, 15, -2, Bone),
+        "necromancer" => new Builder()
+            .Box(-3, 0, -2, 2, 9, 1, NecroRobe).Box(-2, 0, 2, 1, 1, 2, NecroRobe)              // the robe to the ground
+            .Box(-3, 0, -2, -3, 1, -2, NecroRobeLight).Box(2, 0, 1, 2, 2, 1, NecroRobeLight)    // tattered hem
+            .Box(-1, 2, 2, 0, 8, 2, NecroRobeLight)                                            // a paler stripe down the front
+            .Box(-3, 10, -1, 2, 11, 1, NecroRobe)                                              // shoulders
+            .Box(-2, 9, 2, 1, 9, 2, Bone).Box(-1, 8, 2, 0, 8, 2, Bone)                         // the bone necklace
+            .Box(-4, 6, -1, -4, 10, 0, NecroRobe).Box(3, 6, -1, 3, 10, 0, NecroRobe)           // sleeves
+            .Box(-4, 5, 0, -4, 5, 0, NecroSkin).Box(3, 5, 1, 3, 5, 1, NecroSkin)               // bony hands
+            .Box(-2, 12, -1, 1, 14, 1, NecroSkin)                                              // the sunken face
+            .Box(-1, 13, 2, -1, 13, 2, NecroGreen).Box(0, 13, 2, 0, 13, 2, NecroGreen)         // green eyes
+            .Box(-3, 12, -2, 2, 15, -2, NecroRobe).Box(-3, 15, -1, 2, 16, 1, NecroRobe)        // the deep hood
+            .Box(-3, 12, -1, -3, 15, 1, NecroRobe).Box(2, 12, -1, 2, 15, 1, NecroRobe)
+            .Box(-1, 16, -2, 0, 17, -1, NecroRobe)                                             // its point
+            .Box(4, 0, 1, 4, 16, 1, Dark)                                                      // the blackened staff
+            .Box(3, 17, 0, 5, 19, 2, Bone).Box(3, 18, 2, 3, 18, 2, NecroGreen).Box(5, 18, 2, 5, 18, 2, NecroGreen) // its skull
+            .Box(-3, 9, -1, 2, 9, 0, TeamDark),                                                // a band, once it is someone's
+        // The risen dead: a shambling corpse off an old battlefield, grey flesh and bare bone in rags and a rusted helm, one
+        // arm reaching out ahead of it, the other trailing a broken blade, faint green in its eye sockets.
+        "risen_dead" => new Builder()
+            .Box(-2, 0, -1, -1, 5, 0, RisenFlesh).Box(1, 0, -1, 2, 4, 0, Bone)                 // legs, one bare bone
+            .Box(-2, 3, 0, -1, 3, 0, Bone)
+            .Box(-3, 6, -1, 2, 10, 1, RisenRag).Box(-2, 7, 1, 1, 9, 1, Bone)                   // rags over bare ribs
+            .Box(-1, 8, 1, 0, 8, 1, RisenRag)
+            .Box(-4, 9, 0, -4, 9, 3, RisenFlesh).Box(-4, 9, 4, -4, 9, 4, Bone)                 // the arm reaching out
+            .Box(3, 5, -1, 3, 10, 0, RisenFlesh).Box(3, 4, 0, 3, 4, 0, Bone)                   // the other trailing
+            .Box(3, 1, 1, 3, 4, 1, Iron)                                                       // a broken blade
+            .Box(-2, 11, 0, 1, 14, 2, RisenFlesh).Box(-2, 11, 2, 1, 12, 2, Bone)               // the head hung forward, jaw bared
+            .Box(-1, 13, 3, -1, 13, 3, NecroGreen).Box(0, 13, 3, 0, 13, 3, Dark)               // one eye lit, one dark
+            .Box(-2, 15, 0, 1, 15, 2, WightRust).Box(-3, 14, 0, -3, 14, 1, WightRust)          // a rusted helm, askew
+            .Box(-3, 10, -1, 2, 10, 0, TeamDark),                                              // a band, once it is someone's
+        // The Gravebound's own (see "replaces" in factions.json): the dead raised to serve, bare bone held together by a
+        // violet soul-fire burning in the ribs and the eye sockets, in rags and rusted iron with their owner's colour on a
+        // tabard. A skeleton: a round rusted shield and a short sword.
+        "skeleton" => new Builder().Skeleton()
+            .Box(-4, 4, 1, -4, 9, 1, Iron).Box(-5, 5, 1, -5, 8, 1, WightRust)                   // round rusted shield
+            .Box(3, 5, 1, 3, 11, 1, Steel).Box(3, 5, 0, 3, 5, 2, Dark),                         // short sword
+        // A bone archer: a hood of grave cloth and a bow of black yew, a quiver on its back.
+        "bone_archer" => new Builder().Skeleton()
+            .Box(-2, 15, -2, 1, 15, 1, WightCloth).Box(-2, 12, -2, 1, 14, -2, WightCloth)       // hood
+            .Box(3, 4, 2, 3, 13, 2, Dark).Box(3, 5, 3, 3, 12, 3, Rope)                          // black yew bow
+            .Box(-1, 8, -2, 0, 14, -2, Leather),                                                // quiver
+        // A grave rider: a skeleton on the bones of a warhorse, soul-fire in the horse's skull, a long rusted lance.
+        "grave_rider" => new Builder().Mount(Bone)
+            .Box(-2, 6, -5, 1, 8, 4, Dark).Box(-1, 7, -4, 0, 7, 3, SoulFire)                    // the horse's hollow ribs, lit
+            .Box(-3, 5, -4, 2, 9, 1, TeamDark)                                                  // a torn caparison
+            .Skeleton(lift: 6, legs: false)
+            .Box(3, 12, 1, 3, 24, 1, Wood).Box(3, 25, 1, 3, 26, 1, WightRust),                  // rusted lance
+        // A gravecaller: a robe the colour of grave earth, a skull mask, and a staff hung with finger bones and a lantern of
+        // soul-fire.
+        "gravecaller" => new Builder().Skeleton(legs: false)
+            .Box(-2, 0, -1, 1, 5, 0, NecroRobe).Box(-2, 0, 1, 1, 1, 1, TeamDark)                // robe to the ground
+            .Box(-3, 6, -2, 2, 11, -2, NecroRobe).Box(-2, 15, -2, 1, 15, 1, NecroRobe)          // cloak and cowl
+            .Box(3, 0, 1, 3, 14, 1, Dark).Box(4, 14, 1, 4, 14, 1, Dark)                         // staff
+            .Box(4, 12, 0, 4, 13, 2, Bone).Box(4, 11, 1, 4, 11, 1, SoulFire),                   // finger bones and the lantern
+        // The lich: a crowned skeleton in long rotted robes of its owner's colour, its soul-fire burning bright, a tall staff
+        // topped with a skull.
+        "lich" => new Builder().Skeleton(legs: false)
+            .Box(-3, 0, -2, 2, 5, 1, NecroRobe).Box(-2, 0, 2, 1, 2, 2, TeamDark)                // long robes
+            .Box(-3, 6, -2, 2, 11, -2, TeamDark).Box(-3, 11, -1, 2, 11, 1, NecroRobe)           // cloak and mantle
+            .Box(-2, 14, -2, 1, 14, 1, Gold).Box(-2, 15, -2, -2, 16, -2, Gold).Box(1, 15, -2, 1, 16, -2, Gold) // the crown
+            .Box(-2, 15, 1, -2, 16, 1, Gold).Box(1, 15, 1, 1, 16, 1, Gold)
+            .Box(-1, 6, 1, 0, 9, 1, SoulFire)                                                   // soul-fire burning through
+            .Box(4, 0, 1, 4, 17, 1, Dark).Box(3, 18, 0, 5, 20, 2, Bone).Box(4, 19, 2, 4, 19, 2, SoulFire), // staff and skull
+        // A bandit: a hooded outlaw in a patched green cloak, a dark scarf drawn up over the face so only the eyes show,
+        // leather-wrapped legs and wrists, and a long knife held low in the right hand.
+        "bandit" => new Builder().Humanoid()
+            .Box(-3, 2, -2, 2, 11, -2, BanditGreen).Box(-2, 1, -2, 1, 1, -2, BanditGreenDark)   // the cloak behind
+            .Box(-3, 6, -1, 2, 11, 1, BanditGreen).Box(-2, 8, 1, -1, 9, 1, BanditGreenDark)     // the cloak over the body
+            .Box(-2, 0, -1, -1, 5, 0, Leather).Box(1, 0, -1, 2, 5, 0, Leather)                  // leather-wrapped legs
+            .Box(-2, 12, -2, 1, 15, 1, BanditGreen).Box(-1, 15, -2, 0, 16, -1, BanditGreenDark) // the hood
+            .Box(-2, 12, 2, 1, 12, 2, BanditScarf).Box(-1, 13, 2, 0, 13, 2, Skin)               // the scarf, the eyes above it
+            .Box(-1, 13, 2, -1, 13, 2, Dark).Box(0, 13, 2, 0, 13, 2, Dark)
+            .Box(3, 4, 1, 3, 4, 1, Leather).Box(3, 3, 1, 3, 3, 3, Steel)                        // the long knife
+            .Box(-3, 5, -1, 2, 5, 0, Leather),                                                  // a belt
         // The hydra, the map's roaming boss: a squat swamp serpent the size of a house on four stubby clawed legs, scaled
         // green with a pale gold belly, a ridge of gold fins down its back to a long tapering tail, and three long necks
         // rising off its shoulders, the middle one tallest and the other two fanning out, each with a wedge of a head,
         // gaping red jaws, white fangs and glowing yellow eyes. A band round the middle neck once it is someone's.
+        // The dragon: a wyvern standing on two great hind legs, blood-red scales, a plated gold belly, a long tail behind, a
+        // horned head held high, its forelimbs its wings: dark red hide hanging behind each arm to the ground. Amber eyes
+        // and the fire in its throat. (Close up it is the sculpted scripts/restyle/dragon.py.)
+        "dragon" => new Builder()
+            .Box(-7, 0, 0, -4, 1, 4, Dark).Box(3, 0, 0, 6, 1, 4, Dark)                         // talons
+            .Box(-6, 2, -1, -4, 8, 1, DragonScale).Box(3, 2, -1, 5, 8, 1, DragonScale)         // shanks
+            .Box(-7, 9, -3, 6, 14, 3, DragonScale)                                             // thighs and hips
+            .Box(-3, 8, -8, 2, 12, -4, DragonScale).Box(-2, 4, -14, 1, 8, -9, DragonScale)     // the tail, sweeping down
+            .Box(-1, 1, -20, 1, 3, -15, DragonDark).Box(-1, 0, -24, 0, 1, -21, Bone)
+            .Box(-6, 15, -3, 5, 24, 3, DragonScale).Box(-4, 14, 3, 3, 22, 4, DragonBelly)       // chest, gold belly plates
+            .Box(-5, 18, -4, 4, 24, -4, DragonDark).Box(-1, 25, -5, 0, 26, -4, Bone)            // dark back, a spine
+            .Box(-3, 25, -1, 2, 29, 3, DragonScale).Box(-1, 26, 4, 0, 28, 4, DragonFire)        // neck, the fire in it
+            .Box(-3, 30, -1, 2, 33, 4, DragonScale).Box(-2, 30, 5, 1, 32, 9, DragonScale)       // skull, long snout
+            .Box(-2, 29, 4, 1, 29, 8, DragonBelly)                                             // jaw
+            .Box(-3, 32, 4, -3, 32, 4, DragonEye).Box(2, 32, 4, 2, 32, 4, DragonEye)           // eyes
+            .Box(-4, 34, -3, -3, 36, 0, Bone).Box(2, 34, -3, 3, 36, 0, Bone)                   // horns sweeping back
+            .Box(-4, 37, -5, -4, 38, -3, Bone).Box(3, 37, -5, 3, 38, -3, Bone)
+            .Box(-8, 13, -1, -7, 23, 1, DragonScale).Box(6, 13, -1, 7, 23, 1, DragonScale)     // arms
+            .Box(-9, 2, -12, -9, 23, -2, DragonHide).Box(8, 2, -12, 8, 23, -2, DragonHide)     // the wings behind them
+            .Box(-9, 23, -2, -9, 23, 0, Bone).Box(8, 23, -2, 8, 23, 0, Bone)
+            .Box(-9, 2, -12, -9, 4, -6, DragonDark).Box(8, 2, -12, 8, 4, -6, DragonDark),
         "hydra" => new Builder()
             .Box(-10, 0, 3, -6, 6, 7, HydraDark).Box(5, 0, 3, 9, 6, 7, HydraDark)              // front legs
             .Box(-10, 0, -9, -6, 6, -5, HydraDark).Box(5, 0, -9, 9, 6, -5, HydraDark)          // hind legs
@@ -1327,6 +1646,23 @@ public static partial class UnitModels
             .Box(-6, 0, 7, -4, 0, 7, Bone).Box(3, 0, 7, 5, 0, 7, Bone)
             .Box(-5, 0, -5, -4, 2, -5, HiveChitinDark).Box(3, 0, -5, 4, 2, -5, HiveChitinDark)   // hind legs
             .Box(-5, 0, -2, -4, 2, -2, HiveChitinDark).Box(3, 0, -2, 4, 2, -2, HiveChitinDark),
+        // A vault sentinel: a hulking guardian of black stone banded with old bronze, as tall as a door and a half, with great
+        // fists, a bronze breastplate round a glowing crystal heart, a crystal slit for eyes and a shard of crystal on its brow.
+        "vault_sentinel" => new Builder()
+            .Box(-5, 0, -2, -2, 8, 2, SentinelStone).Box(1, 0, -2, 4, 8, 2, SentinelStone)      // legs
+            .Box(-6, 0, -3, -2, 1, 3, SentinelDark).Box(1, 0, -3, 5, 1, 3, SentinelDark)        // feet
+            .Box(-6, 8, -3, 5, 9, 3, Bronze)                                                    // belt
+            .Box(-6, 10, -3, 5, 19, 3, SentinelStone)                                           // body
+            .Box(-4, 12, 4, 3, 17, 4, Bronze)                                                   // breastplate
+            .Box(-1, 14, 5, 0, 15, 5, Crystal)                                                  // the crystal heart
+            .Box(-6, 18, -3, 5, 18, 3, TeamDark)                                                // a band, once it is someone's
+            .Box(-10, 17, -3, -6, 20, 3, Bronze).Box(5, 17, -3, 9, 20, 3, Bronze)               // shoulders
+            .Box(-9, 8, -2, -7, 16, 2, SentinelStone).Box(6, 8, -2, 8, 16, 2, SentinelStone)    // arms
+            .Box(-11, 2, -3, -6, 7, 3, SentinelDark).Box(5, 2, -3, 10, 7, 3, SentinelDark)      // fists
+            .Box(-3, 20, -2, 2, 24, 3, SentinelStone)                                           // head
+            .Box(-3, 24, -2, 2, 25, 3, Bronze)                                                  // brow
+            .Box(-2, 22, 4, 1, 22, 4, Crystal)                                                  // the eye slit
+            .Box(-1, 26, 0, 0, 28, 1, Crystal),                                                 // a shard on its brow
         // A cave wyrm: a long, blind serpent as big as a house, grey hide with crystals growing out of its back,
         // a wedge of a head with a jaw full of teeth and a crystal set in its skull.
         "cave_wyrm" => new Builder()
@@ -1746,9 +2082,42 @@ public static partial class UnitModels
             .Box(-1, 9, -1, 0, 12, 0, DeadWood).Box(0, 11, 0, 2, 11, 0, DeadWood)                // the stump's top
             .Box(5, 4, 3, 6, 4, 4, HornetAmber).Box(-6, 1, -3, -6, 1, -2, HornetAmber),
 
+        // The rockmaws' pit: a heap of churned earth and broken rock round a dark hole going down into the hill, shed
+        // teeth and a cracked shell plate stuck in the rim.
+        "maw_pit_band" => new Builder()
+            .Box(-7, 0, -7, 6, 5, 6, MawDirt).Box(-8, 0, -5, 7, 3, 4, MawDirt).Box(-5, 0, -8, 4, 3, 7, MawDirt)
+            .Box(-7, 2, 3, -5, 5, 6, Rock).Box(4, 1, -7, 7, 4, -4, Rock)                                     // broken rock
+            .Box(-5, 4, -5, 4, 4, 4, Team),
+        "maw_pit_head" => new Builder()
+            .Box(-7, 0, -7, 6, 2, 6, MawDirt).Box(-8, 0, -4, 7, 1, 3, MawDirt)
+            .Clear(-4, 1, -4, 3, 2, 3).Box(-4, 0, -4, 3, 0, 3, Dark)                                     // the hole
+            .Box(5, 2, -2, 6, 6, 1, MawShell).Box(5, 6, -2, 6, 6, 1, MawShellDark)                         // a shell plate
+            .Box(-6, 2, 4, -6, 4, 4, MawTooth).Box(-3, 2, -6, -3, 3, -6, MawTooth).Box(2, 2, 5, 2, 4, 5, MawTooth), // teeth
+        // The harpies' eyrie: a crag of grey rock heaped with a nest of sticks and bones, grey feathers caught in it, and
+        // on top the nest's rim round a clutch of pale eggs and a harpy skull.
+        "harpy_eyrie_band" => new Builder()
+            .Box(-6, 0, -6, 5, 7, 5, Rock).Box(-7, 0, -4, 6, 4, 3, DarkRock).Box(-4, 0, -7, 3, 5, 6, Rock)
+            .Box(-5, 4, -5, 4, 4, 4, Team)
+            .Box(-7, 6, -2, -6, 7, 1, HarpyFeather).Box(5, 2, 2, 6, 3, 4, HarpyFeather),       // feathers caught on the rock
+        "harpy_eyrie_head" => new Builder()
+            .Box(-7, 0, -7, 6, 2, 6, Wood).Box(-8, 1, -5, 7, 3, 4, Wood).Box(-5, 1, -8, 4, 3, 7, Wood)  // the nest of sticks
+            .Clear(-5, 2, -5, 4, 3, 4).Box(-5, 1, -5, 4, 1, 4, HarpyFeatherDark)                         // its hollow, lined with down
+            .Box(-2, 2, -2, -1, 3, -1, Bone).Box(1, 2, 0, 2, 3, 1, Bone).Box(-1, 2, 2, 0, 3, 3, Bone)    // a clutch of pale eggs
+            .Box(5, 3, -3, 7, 5, -1, Bone).Box(6, 4, -1, 6, 4, -1, Dark)                                // a skull on the rim
+            .Box(-8, 3, 3, -6, 4, 5, HarpyFeather).Box(-9, 2, -2, -8, 5, -1, Bone),                     // feathers and bones
         // The gnolls' war totem: a pole of lashed spear shafts hung with flayed hides and strings of bones, ringed by
         // the camp's loot (sacks, a bundle of timber), and on top a hyena's skull with a crest of black mane and red cloth
         // streamers.
+        // The skinchangers' hollow: a split old stump hung with skins stretched on bent sticks, a dark hollow at its foot.
+        "skin_hollow_band" => new Builder()
+            .Box(-5, 0, -5, 4, 6, 4, DeadWood).Clear(-2, 0, 4, 1, 3, 4).Box(-2, 0, 3, 1, 3, 3, Dark)   // the stump and its hollow
+            .Box(-7, 1, -2, -6, 6, -2, Wood).Box(-7, 2, -1, -6, 5, 1, SkinWorn)                         // a skin on its frame
+            .Box(6, 1, -3, 6, 6, -3, Wood).Box(5, 2, -2, 6, 5, 0, SkinGrey)
+            .Box(-5, 5, -5, 4, 5, 4, Team),
+        "skin_hollow_head" => new Builder()
+            .Box(-5, 0, -5, 4, 3, 4, DeadWood).Box(-4, 4, -4, -1, 7, -1, DeadWood).Box(1, 4, 0, 3, 6, 3, DeadWood) // split top
+            .Box(-3, 4, 1, 0, 6, 3, SkinWorn).Box(-2, 5, 3, -2, 5, 3, Dark).Box(-1, 5, 3, -1, 5, 3, Dark)        // a face, empty
+            .Box(1, 7, 0, 2, 9, 1, SkinApron),
         "gnoll_camp_band" => new Builder()
             .Box(-5, 0, -5, 4, 7, 4, Wood).Box(-6, 1, -6, 5, 5, 5, GnollFur).Box(-6, 2, -6, 5, 2, 5, GnollSpot)
             .Box(-5, 6, -5, 4, 6, 4, Leather).Box(-5, 3, -5, 4, 4, 4, Team)
@@ -1764,6 +2133,37 @@ public static partial class UnitModels
             .Box(-1, 8, -4, 0, 11, 2, GnollMane)                                                                   // the mane crest
             .Box(-6, 1, -2, -6, 6, -2, Fire).Box(5, 1, 1, 5, 5, 1, Fire),                                          // red streamers
 
+        // The bandits' hideout: a lookout platform of lashed poles hung with a green cloak for cover, a rope ladder up its
+        // side and a stack of stolen crates and sacks at its foot; on top a lean-to roof of brush and a lantern hooded dark.
+        // The warlord's war camp: a thick pole wrapped in hides and lashed with the shields of beaten foes, and on top his
+        // red war banner hung from a crossbar, a white skull on it, over a ring of spikes.
+        "war_camp_band" => new Builder()
+            .Box(-2, 0, -2, 1, 7, 1, Wood).Box(-3, 1, -3, 2, 5, 2, WarHide).Box(-3, 3, -3, 2, 3, 2, Rope)
+            .Box(-6, 2, -1, -4, 5, 1, Iron).Box(-6, 3, 0, -6, 4, 0, Steel)                                                    // a beaten foe's shield
+            .Box(3, 1, -2, 5, 4, 0, Team).Box(5, 2, -1, 5, 3, -1, Gold)                                                      // another, in its owner's colour
+            .Box(-1, 5, 3, 0, 7, 5, Bone)                                                                                     // a skull on a stake
+            .Box(-3, 6, -3, 2, 6, 2, Team),
+        "war_camp_head" => new Builder()
+            .Box(-2, 0, -2, 1, 14, 1, Wood).Box(-7, 13, -1, 6, 13, 0, Wood)                                                   // pole and crossbar
+            .Box(-7, 4, 0, 6, 12, 0, WarRed).Box(-7, 3, 0, -6, 3, 0, WarRedDark).Box(5, 2, 0, 6, 3, 0, WarRedDark)            // the banner
+            .Box(-2, 8, 1, 1, 10, 1, Bone).Box(-1, 6, 1, 0, 7, 1, Bone).Box(-1, 9, 1, -1, 9, 1, Dark).Box(0, 9, 1, 0, 9, 1, Dark)
+            .Box(-2, 8, -1, 1, 10, -1, Bone).Box(-1, 6, -1, 0, 7, -1, Bone)
+            .Box(-5, 0, -5, -5, 3, -5, Iron).Box(4, 0, -5, 4, 3, -5, Iron).Box(-5, 0, 4, -5, 3, 4, Iron).Box(4, 0, 4, 4, 3, 4, Iron) // spikes
+            .Box(-2, 15, -1, 1, 16, 0, Iron).Box(-1, 17, -1, 0, 18, 0, Iron)                                                   // an iron finial
+            .Box(-4, 0, -4, 3, 0, 3, Team),
+        "bandit_hideout_band" => new Builder()
+            .Box(-5, 0, -5, -4, 7, -4, Wood).Box(3, 0, -5, 4, 7, -4, Wood).Box(-5, 0, 3, -4, 7, 4, Wood).Box(3, 0, 3, 4, 7, 4, Wood) // the poles
+            .Box(-5, 2, -5, 4, 2, 4, Rope).Box(-5, 5, -5, 4, 5, 4, Rope)
+            .Box(-4, 3, 4, 3, 6, 4, BanditGreen).Box(-4, 3, -5, 3, 6, -5, BanditGreenDark)                                   // cloaks hung for cover
+            .Box(-2, 0, 5, -2, 7, 5, Rope).Box(1, 0, 5, 1, 7, 5, Rope).Box(-2, 1, 5, 1, 1, 5, Wood).Box(-2, 4, 5, 1, 4, 5, Wood) // the rope ladder
+            .Box(6, 0, -3, 9, 3, 0, Wood).Box(6, 1, -3, 9, 1, 0, Dark).Box(-9, 0, 2, -6, 2, 5, Leather)                       // stolen crates and sacks
+            .Box(-3, 3, -3, 2, 4, 2, Team),
+        "bandit_hideout_head" => new Builder()
+            .Box(-6, 0, -6, 5, 1, 5, Wood).Box(-6, 2, -6, 5, 3, -6, Wood).Box(-6, 2, -6, -6, 3, 5, Wood)                     // the platform and its rail
+            .Box(5, 2, -6, 5, 3, 5, Wood).Box(-6, 4, -6, 5, 4, 5, Team)
+            .Box(-7, 6, -7, 6, 6, 6, BanditGreenDark).Box(-6, 7, -5, 5, 7, 4, BanditGreen).Box(-4, 8, -3, 3, 8, 2, BanditGreenDark) // a lean-to roof of brush
+            .Box(-5, 2, 4, -5, 5, 4, Wood).Box(4, 2, 4, 4, 5, 4, Wood)
+            .Box(0, 2, 0, 1, 3, 1, Iron).Box(0, 3, 0, 0, 3, 0, Fire),                                                         // a hooded lantern
         // The pirates' lookout: a post of lashed driftwood hung with a coil of rope, nets and a ship's lantern, kegs and a sea
         // chest round its foot, and on top a crow's nest with a black flag on a pole, a skull on it.
         "pirate_cove_band" => new Builder()

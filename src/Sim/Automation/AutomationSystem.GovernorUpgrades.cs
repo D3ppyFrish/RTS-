@@ -10,7 +10,8 @@ namespace Rts.Sim.Automation;
 /// small houses with a plain hall until the player comes back to click each one:
 ///
 /// - **When**: only once nothing else is wanted (no building waiting for goods, no wall still to lay), no site of
-///   the player's in the town is going up, the player has <see cref="UpgradeWorkers"/> workers, and no other
+///   the player's in the town is going up, the player has <see cref="UpgradeWorkers"/> workers (or its housing is
+///   full, so it could train no more: a town full in its homes zones would otherwise stall), and no other
 ///   building in the town (walls aside) is being upgraded: one upgrade at a time.
 /// - **What**, in the focus's order (see <see cref="UpgradeOrder"/>), each while the town needs it:
 ///   the town hall (a great hall, then a castle keep: always worth it); a house while fewer than
@@ -46,7 +47,9 @@ public sealed partial class AutomationSystem
     /// <summary>Upgrades one building of the governor's town, the first wanted (see the summary above). True if it ordered one.</summary>
     private bool UpgradeTown(int p, Building hall, Stats s, GovernorFocus focus, GovernorMode mode, int cx, int cz)
     {
-        if (s.Workers < UpgradeWorkers) return false;
+        // A town with no room left in its housing grows only by upgrading (no house fitted, or it would be going
+        // up), so a full town does not wait for workers it cannot train.
+        if (s.Workers < UpgradeWorkers && s.Population + s.Waiting < s.Housing) return false;
         long r2 = 4L * GovernFar * GovernFar; // CentreDistance2 is in half-columns
         var all = Buildings.All;
         for (int k = 0; k < all.Count; k++)

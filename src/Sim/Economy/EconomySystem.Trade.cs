@@ -19,11 +19,24 @@ public sealed partial class EconomySystem
     /// </summary>
     public const int CaravanReserve = 100;
 
-    /// <summary>True if the player can spare a load of the good for an automatic caravan: a whole load and <see cref="CaravanReserve"/> besides.</summary>
-    public bool CanSpare(int player, Good good, int load) => Stock(player, good) >= load + CaravanReserve;
+    /// <summary>True if the player can spare a load of the good for an automatic caravan: a whole load and <see cref="CaravanReserve"/> besides (or the player's reserve of it, if more: see <see cref="ReserveCommand"/>).</summary>
+    public bool CanSpare(int player, Good good, int load) => Stock(player, good) >= load + Math.Max(CaravanReserve, Reserve(player, good));
 
     /// <summary>True if unit i may take a load of the good: any caravan sent by hand, an automatic one only from what its player can spare.</summary>
     private bool MayLoad(int i, Good good, int load) => !U.Auto[i] || CanSpare(U.Owner[i], good, load);
+
+    /// <summary>
+    /// Caravan or cart i was robbed bare by bandits (see MonsterSystem.Bandits.cs): it carries nothing now, so a caravan on a
+    /// route fetches a new load before it trades again (and earns nothing for the load it lost).
+    /// </summary>
+    internal void Robbed(int i)
+    {
+        var u = U;
+        u.CarryAmount[i] = 0;
+        u.JobX[i] = 0;
+        if (u.Job[i] == UnitJob.Trade && _sim.Cities.Get(u.JobTarget[i]) is { } town) DecideTrade(i, town);
+        else if (u.Job[i] == UnitJob.Market && PartnerHall(u.Owner[i], u.JobTarget[i]) is { } hall) DecideMarket(i, hall);
+    }
 
     /// <summary>Unit i takes what it carries to the storage building, then stops (a city-state's tribute caravan).</summary>
     internal void Deliver(int i, Building store)

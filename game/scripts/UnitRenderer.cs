@@ -24,6 +24,10 @@ public partial class UnitRenderer : Node3D
 {
     /// <summary>How far (blocks) a lurking monster lying in the water sinks below where it stands: to its shoulders, feet already in the water.</summary>
     private const float SubmergedSink = 0.7f;
+    /// <summary>How deep (blocks) a burrower has sunk into the ground when it has dug in, and rises from coming up.</summary>
+    private const float BurrowSink = 2.4f;
+    /// <summary>Per unit id: under the ground at the last frame it was looked at (so it rises out of the ground when it comes up).</summary>
+    private bool[] _burrowedById = new bool[1024];
     /// <summary>How far a unit hiding as it stands still (Clan Kage) crouches.</summary>
     private const float HidingCrouch = 0.2f;
     private float[] _sinkById = new float[256];
@@ -108,6 +112,40 @@ public partial class UnitRenderer : Node3D
     public readonly record struct Poser(string Model, Vector3 At, float Yaw, Color Team, Strike Style, bool Shield,
         string Mode = "strike", float Period = PoseSeconds, int Kind = 0);
     public readonly List<Poser> Posers = new();
+
+    /// <summary>
+    /// A figure or thing drawn this frame that is not a unit of the rules: townsfolk, their animals and goods piled
+    /// outside workshops (see <see cref="TownLife"/>). Drawn detailed with <see cref="Motion"/> where its model has a
+    /// rig and it is near and in view, else with its plain model (tipped forward by <see cref="Tip"/> radians,
+    /// stretched upright by <see cref="Tall"/>). <see cref="Id"/> keeps its pose from frame to frame: negative, and
+    /// unique among the extras. Positions in metres. The list is filled again every frame by whoever owns it.
+    /// </summary>
+    public readonly record struct Extra(string Model, Vector3 At, float Yaw, Color Team, DetailedUnits.Motion Motion, int Id,
+        float Tip = 0f, float Tall = 1f);
+    public readonly List<Extra> Extras = new();
+
+    /// <summary>Adds a plain model that extras can be drawn with (a hen, a crate), if there is none of that name yet.</summary>
+    public void AddModel(string name, ArrayMesh? mesh)
+    {
+        if (mesh == null || _batches.ContainsKey(name)) return;
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            UseCustomData = true,
+            Mesh = mesh,
+        };
+        AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = _material, CustomAabb = _worldBox });
+        _batches[name] = new Batch { Mesh = mm };
+    }
+
+    /// <summary>Whether extras can be drawn with <paramref name="model"/> (plain, or detailed near).</summary>
+    public bool CanDraw(string model) => _batches.ContainsKey(model) || DetailedUnits.Has(model);
+
+    private Aabb _worldBox;
+
+    /// <summary>Blocks walked per stride by a model's walk cycle.</summary>
+    public float StrideBlocks(string model) => _detail.StrideBlocks(model);
     /// <summary>Seconds from one fall of a dying poser to the next, and from one round of a reel to the next.</summary>
     public const float FallLoopSeconds = 3.6f, ReelSeconds = 12f;
 
@@ -140,6 +178,8 @@ public partial class UnitRenderer : Node3D
     private string[][] _modelByOwnerDef = Array.Empty<string[]>();
     private float[] _phaseById = new float[1024];
     private float[] _strideById = new float[1024];
+    /// <summary>How far each flyer is on the wing (0 standing, 1 flying) and into a dive (0..1), smoothed.</summary>
+    private float[] _flyById = new float[1024], _diveById = new float[1024];
     // Per unit id: its walking speed smoothed (blocks a second), how far it is between blows, and how much it is
     // fighting rather than walking (0..1, eased).
     private float[] _speedById = new float[1024];
@@ -261,6 +301,8 @@ public partial class UnitRenderer : Node3D
         public DetailedUnits.Motion Was;
         /// <summary>How far (blocks) it is knocked back as it falls, and which way.</summary>
         public float PushX, PushZ;
+        /// <summary>How high (blocks) over the ground a flyer was when it was shot down: it plummets that far first.</summary>
+        public float Drop;
     }
     private readonly List<Corpse> _corpses = new();
 
@@ -552,6 +594,7 @@ void fragment() {
             new Vector3(sim.World.SizeX + 16, sim.World.SizeY + 16, sim.World.SizeZ + 16) * ChunkMesher.BlockSize);
         _batchByOwnerDef = new Batch[Simulation.WildPlayer + 1][];
         _modelByOwnerDef = new string[Simulation.WildPlayer + 1][];
+        _worldBox = worldBox;
         _detail = new DetailedUnits();
         AddChild(_detail);
         _detail.Init(worldBox);
@@ -590,15 +633,15 @@ void fragment() {
         AddChild(new MultiMeshInstance3D { Multimesh = loads, MaterialOverride = _material, CustomAabb = worldBox });
         _loads = new Batch { Mesh = loads };
         _batches["load"] = _loads;
-        // City-state totems: a carved band per block of the pole, and a head on the top one.
-        Batch Totem(string model)
+        // City-state totems: a carved band per block of the pole, and a head on the top one (hewn faces in the low-poly look).
+        Batch Totem(string model, bool carved = false)
         {
             var mesh = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                 UseColors = true,
                 UseCustomData = true,
-                Mesh = UnitModels.Build(model),
+                Mesh = carved ? UnitModels.BuildCarved(model) : UnitModels.Build(model),
             };
             AddChild(new MultiMeshInstance3D { Multimesh = mesh, MaterialOverride = _material, CustomAabb = worldBox });
             var batch = new Batch { Mesh = mesh };
@@ -608,10 +651,10 @@ void fragment() {
         _staff = Totem("dusk_staff_bearer");
         _towerDown = Totem("siege_tower_down");
         foreach (var city in sim.Content.CityStates)
-            if (city.Totem is { } t && !_totems.ContainsKey(t.Id)) _totems[t.Id] = (Totem(t.Id + "_band"), Totem(t.Id + "_head"));
+            if (city.Totem is { } t && !_totems.ContainsKey(t.Id)) _totems[t.Id] = (Totem(t.Id + "_band", true), Totem(t.Id + "_head", true));
         // The wild lairs' totems (the giant spiders' at the bottom of their hill caves).
         foreach (var monster in sim.Content.WildMonsters)
-            if (monster.Lair?.Totem is { } t && !_totems.ContainsKey(t.Id)) _totems[t.Id] = (Totem(t.Id + "_band"), Totem(t.Id + "_head"));
+            if (monster.Lair?.Totem is { } t && !_totems.ContainsKey(t.Id)) _totems[t.Id] = (Totem(t.Id + "_band", true), Totem(t.Id + "_head", true));
 
         AddDens();
     }
@@ -647,10 +690,15 @@ void fragment() {
         for (; _densSeen < lairs.Count; _densSeen++)
         {
             var lair = lairs[_densSeen];
-            if (lair.Monster.Lair!.DuskTree) continue;
+            if (lair.Monster.Lair!.DuskTree || lair.Monster.Lair.Vault) continue; // the tree, or the vault, is its den
             string id = lair.Monster.Id;
             if (!_denMeshes.TryGetValue(id, out var mesh))
-                _denMeshes[id] = mesh = UnitModels.Build(UnitModels.Has("den_" + id) ? "den_" + id : "den");
+            {
+                string look = UnitModels.Has("den_" + id) ? id : "den";
+                // The low-poly look draws each den in faceted shapes (LowPolyDens); the voxel looks keep the voxel dens.
+                mesh = ChunkRenderer.LowPoly && LowPolyDens.Has(look) ? LowPolyDens.Build(look) : null;
+                _denMeshes[id] = mesh ??= UnitModels.Build(look == "den" ? "den" : "den_" + id);
+            }
             var node = new MeshInstance3D { Mesh = mesh, MaterialOverride = _material, Position = new Vector3(lair.X + 0.5f, lair.Y, lair.Z + 0.5f) * bs };
             AddChild(node);
             _dens.Add((node, lair));
@@ -677,6 +725,8 @@ void fragment() {
         foreach (var corpse in _corpses) _batchByOwnerDef[corpse.Death.Owner & 7][corpse.Death.Def].Count++;
         foreach (var piece in Showpieces)
             if (_batches.TryGetValue(piece.Model, out var plain)) plain.Count++;
+        foreach (var extra in Extras)
+            if (_batches.TryGetValue(extra.Model, out var plain)) plain.Count++;
         foreach (var town in _sim.Cities.Towns)
         {
             if (town.Def.Totem is not { } t) continue;
@@ -719,6 +769,15 @@ void fragment() {
         for (int i = 0; i < u.Count; i++)
         {
             if (!_fog.Shows(i)) continue;
+            // A burrower under the ground is not drawn: the churned earth over it is (BurrowRenderer.cs). Coming up, it
+            // rises out of the ground.
+            if (u.Delving[i])
+            {
+                int did = u.Id[i];
+                if (did >= _burrowedById.Length) Array.Resize(ref _burrowedById, Math.Max(did + 1, _burrowedById.Length * 2));
+                _burrowedById[did] = true;
+                continue;
+            }
             var b = BatchOf(i);
             float px = u.PrevX[i].ToFloat(), pz = u.PrevZ[i].ToFloat();
             float cx = u.X[i].ToFloat(), cz = u.Z[i].ToFloat();
@@ -739,8 +798,17 @@ void fragment() {
             // A lurking monster lying in the water sinks to its eyes, and rises as it comes out at someone.
             if (id >= _sinkById.Length) Array.Resize(ref _sinkById, Math.Max(id + 1, _sinkById.Length * 2));
             // A Reptilian lying in the water sinks too; Clan Kage's shinobi and kunoichi hiding crouch low.
-            float sinkTo = _sim.Combat.Hiding(i) ? HidingCrouch : _sim.Monsters.Submerged(i) || _sim.Combat.Lurking(i) ? SubmergedSink : 0f;
-            _sinkById[id] = Mathf.MoveToward(_sinkById[id], sinkTo, delta * 3f);
+            float sinkTo = _sim.Combat.Hiding(i) || _sim.Monsters.LyingInWait(i) || _sim.Armies.Hidden(i) ? HidingCrouch : _sim.Monsters.Submerged(i) || _sim.Combat.Lurking(i) ? SubmergedSink : 0f;
+            // A burrower digging in sinks into the ground as it digs; one just come up rises out of it, fast after a burst.
+            if (_sim.Monsters.DelveOf(id) is { Under: false } digging && defs[u.Def[i]].Lair?.Burrow is { } burrow)
+                sinkTo = BurrowSink * Math.Clamp((float)(_sim.Tick - digging.Since) / Math.Max(1, burrow.DigTicks), 0f, 1f);
+            if (id < _burrowedById.Length && _burrowedById[id])
+            {
+                _burrowedById[id] = false;
+                _sinkById[id] = BurrowSink;
+            }
+            float sinkRate = _sinkById[id] > sinkTo && sinkTo == 0f && _sinkById[id] > SubmergedSink ? 4.5f : 3f;
+            _sinkById[id] = Mathf.MoveToward(_sinkById[id], sinkTo, delta * sinkRate);
             y -= _sinkById[id];
             float dx = cx - px, dz = cz - pz;
             // Fighting: the blend from walking to fighting eases in and out, so the weapon arm never jumps between the
@@ -803,9 +871,14 @@ void fragment() {
             // In the Orcs' blood rage: flushed a deep red that pulses like a heartbeat.
             else if (pale == 0f && sick == 0f && _sim.Combat.Raging(i)) sick = -(0.35f + 0.15f * Mathf.Max(0f, Mathf.Sin(_time * 9f + id)));
             float s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
-            var team = TeamColors[u.Owner[i] & 7];
-            // Asleep under the Fey's enchanted sleep: it lies on its side where it fell, breathing slowly.
-            bool asleep = u.Asleep[i] > 0;
+            var team = TeamColors[LookOwner(i) & 7];
+            // A skinchanger in disguise (MonsterSystem.Skinchangers.cs) wears the shape of the worker it poses as; every
+            // few seconds its borrowed skin ripples, a pale shiver that a watchful player can catch.
+            if (u.Guise[i] != 0 && pale == 0f && Mathf.PosMod(_time + id * 0.37f, 7f) < 0.25f)
+                pale = 0.35f + 0.3f * Mathf.Sin(Mathf.PosMod(_time + id * 0.37f, 7f) * Mathf.Pi * 4f);
+            // Asleep under the Fey's enchanted sleep: it lies on its side where it fell, breathing slowly. A dragon asleep on
+            // its hoard (MonsterSystem.Dragon.cs) is drawn standing over it, its wings folded, as it would be awake.
+            bool asleep = u.Asleep[i] > 0 && defs[u.Def[i]].Dragon == null;
             if (asleep) y += 0.3f + 0.02f * Mathf.Sin(_time * 1.5f + id);
             // Staggered by a dwarf's hammer blow (the Dwarves' Staggering blows): it reels where it stands, swaying side to side.
             else if (u.Staggered[i] > 0) yaw += Mathf.Sin(_time * 14f + id) * 0.3f;
@@ -818,7 +891,7 @@ void fragment() {
 
             if (u.CarryAmount[i] > 0) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
             var at = new Vector3(x * bs, y * bs, z * bs);
-            string model = _modelByOwnerDef[u.Owner[i] & 7][u.Def[i]];
+            string model = _modelByOwnerDef[LookOwner(i) & 7][LookDef(i)];
             float d2 = at.DistanceSquaredTo(eye);
             if (detailed && camera != null && pale == 0f && sick == 0f && !asleep && !_sim.DuskTree.HasStaff(i) && _detail.Covers(model, d2)
                 && InView(at))
@@ -828,6 +901,11 @@ void fragment() {
                     Array.Resize(ref _phaseById, _yawById.Length);
                     Array.Resize(ref _strideById, _yawById.Length);
                     Array.Resize(ref _speedById, _yawById.Length);
+                }
+                if (id >= _flyById.Length)
+                {
+                    Array.Resize(ref _flyById, Math.Max(id + 1, _yawById.Length));
+                    Array.Resize(ref _diveById, _flyById.Length);
                 }
                 if (id >= _guardById.Length) Array.Resize(ref _guardById, Math.Max(id + 1, _yawById.Length));
                 // Walk cycle: one stride every 1.6 blocks walked; the stride eases in and out. The speed it walks at is
@@ -845,6 +923,20 @@ void fragment() {
                 mo.Speed = _speedById[id] * bs;
                 mo.Fight = fight;
                 mo.Death = null;
+                if (def.Flies)
+                {
+                    // On the wing while it is off the ground or going somewhere; diving while it drops or swoops low.
+                    // Its legs do not walk in the air.
+                    int ground = _sim.Movement.GroundUnder(u.X[i].FloorToInt(), u.Z[i].FloorToInt());
+                    bool aloft = u.Y[i] > ground || u.PrevY[i] > ground || _speedById[id] > 0.3f;
+                    bool diving = u.Y[i] < u.PrevY[i] || u.Low[i] > 0;
+                    _flyById[id] = Mathf.Lerp(_flyById[id], aloft ? 1f : 0f, 1f - Mathf.Exp(-delta * 6f));
+                    _diveById[id] = Mathf.Lerp(_diveById[id], diving && aloft ? 1f : 0f, 1f - Mathf.Exp(-delta * 9f));
+                    mo.Fly = _flyById[id];
+                    mo.Dive = _diveById[id];
+                    mo.Stride *= 1f - mo.Fly;
+                }
+                else (mo.Fly, mo.Dive) = (0f, 0f);
                 if (work != Strike.Jab)
                 {
                     // Work keeps a steady beat of the match's own clock, each worker a little out of step with the next.
@@ -942,6 +1034,13 @@ void fragment() {
             var (mo, round) = PoseOf(poser, k);
             // A new id each round, so it stands up again at once rather than easing up off the ground.
             _detail.Add(poser.Model, poser.At, poser.At.DistanceSquaredTo(eye), poser.Yaw, poser.Team, in mo, _time, -1000 - k - 100000 * (round & 1));
+        }
+        foreach (var e in Extras)
+        {
+            if (detailed && camera != null && InView(e.At)
+                && _detail.Add(e.Model, e.At, e.At.DistanceSquaredTo(eye), e.Yaw, e.Team, e.Motion, _time, e.Id)) continue;
+            if (_batches.TryGetValue(e.Model, out var plain))
+                Write(plain, Mathf.Cos(e.Yaw), Mathf.Sin(e.Yaw), e.At.X, e.At.Y, e.At.Z, e.Team, tall: e.Tall, tip: e.Tip);
         }
         AddDens();
         foreach (var (node, lair) in _dens) node.Visible = !lair.Used && _fog.HasSeen(lair.X, lair.Z); // a used den is gone
@@ -1261,6 +1360,7 @@ void fragment() {
                 turn = Math.Clamp(Mathf.Wrap((forward ? Mathf.Atan2(ax, az) : Mathf.Atan2(-ax, -az)) - yaw, -Mathf.Pi, Mathf.Pi), -1.1f, 1.1f);
             var doing = posed ? _motionById[d.Id] : new DetailedUnits.Motion { Since = 100f };
             (doing.Flinch, doing.Flourish, doing.Guard, doing.Jolt, doing.Finisher) = (0f, 0f, 0f, 0f, -1);
+            (doing.Fly, doing.Dive) = (0f, 0f); // a flyer shot down falls limp, its wings no longer beating
             _corpses.Add(new Corpse
             {
                 Death = d,
@@ -1280,6 +1380,7 @@ void fragment() {
                 Boat = def.IsBoat,
                 PushX = away > 0.05f ? ax / away * push : 0f,
                 PushZ = away > 0.05f ? az / away * push : 0f,
+                Drop = def.Flies ? Math.Max(0f, (was.Seen ? was.Y : d.Y) - _sim.Movement.GroundUnder((int)MathF.Floor(x), (int)MathF.Floor(z))) : 0f,
             });
         }
         _lastDeathTick = newest;
@@ -1296,7 +1397,7 @@ void fragment() {
     /// <summary>The models of riders on their mounts (and centaurs), who go over sideways rather than backwards.</summary>
     private static readonly HashSet<string> MountedModels = new()
     {
-        "rider", "lancer", "outrider", "horselord", "wolf_rider", "raptor_rider", "giant_rider", "centaur_archer", "centaur_lancer", "pack_pony",
+        "rider", "lancer", "outrider", "horselord", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "raptor_rider", "giant_rider", "centaur_archer", "centaur_lancer", "pack_pony",
     };
     private static bool Mounted(string model) => MountedModels.Contains(model[(model.LastIndexOf('/') + 1)..]);
 
@@ -1322,6 +1423,8 @@ void fragment() {
             z += c.PushZ * knock;
             // Thrown back over sloping ground, it follows the ground.
             float y = c.Y + ChunkRenderer.GroundDrop(x, d.Y, z) - ChunkRenderer.GroundDrop(c.X, d.Y, c.Z);
+            // Shot down out of the air, it plummets to the ground first.
+            if (c.Drop > 0f) y -= Math.Min(c.Drop, t <= 0f ? 0f : 0.5f * 19.6f * t * t);
             if (c.Boat) y += Bob(d.Id) - Math.Max(0f, t) * 0.5f;
             else if (t > CorpseSeconds) y -= (t - CorpseSeconds) / SinkSeconds * 1.2f;
             var at = new Vector3(x * bs, y * bs, z * bs);
@@ -1340,7 +1443,28 @@ void fragment() {
     private Batch BatchOf(int i) =>
         _sim.DuskTree.HasStaff(i) ? _staff
         : BridgeDown(i) != null ? _towerDown
-        : _batchByOwnerDef[_sim.Units.Owner[i] & 7][_sim.Units.Def[i]];
+        : _batchByOwnerDef[LookOwner(i) & 7][LookDef(i)];
+
+    // Whose and what unit i looks like: a skinchanger in disguise looks like a worker of the side it poses as.
+    private int _workerDef = -2;
+
+    private int LookOwner(int i) => _sim.Units.Guise[i] != 0 && WorkerDef >= 0 ? _sim.Units.Guise[i] - 1 : _sim.Units.Owner[i];
+
+    private int LookDef(int i) => _sim.Units.Guise[i] != 0 && WorkerDef >= 0 ? WorkerDef : _sim.Units.Def[i];
+
+    private int WorkerDef
+    {
+        get
+        {
+            if (_workerDef == -2)
+            {
+                _workerDef = -1;
+                for (int d = 0; d < _sim.Content.Units.Count; d++)
+                    if (_sim.Content.Units[d].Id == "worker") _workerDef = d;
+            }
+            return _workerDef;
+        }
+    }
 
     /// <summary>The bridge a siege tower has let down onto a wall, or null (not a tower, or its bridge is up).</summary>
     private Rts.Sim.Economy.Ladder? BridgeDown(int i) =>

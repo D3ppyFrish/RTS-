@@ -102,7 +102,9 @@ public sealed partial class CombatSystem
     private void EarnValor(int i, int t, int damage)
     {
         if (damage <= 0 || U.Owner[t] == U.Owner[i]) return;
+        _sim.Powers.Dealt(i, t, damage); // faction powers' charge (PowerSystem.cs)
         AddValor(i, damage);
+        _sim.Heroes.Damaged(i, damage); // hero renown (HeroSystem.cs)
     }
 
     /// <summary>Unit i killed an enemy unit: valour for it.</summary>

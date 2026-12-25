@@ -93,28 +93,38 @@ public sealed partial class ArmySystem
         }
         var economy = _sim.Economy;
         int room = economy.Housing(p) - economy.Population(p) - waiting;
+        var seen = a.Counters ? Seen(p) : null;
 
         for (int k = 0; k < all.Count && missing > 0 && room > 0; k++)
         {
             var b = all[k];
             if (b.Owner != p || b.RallyArmy != a.Id || !b.Active || b.Planned || b.Queue.Count > 0) continue;
-            UnitDef? pick = null;
-            int most = 0;
-            foreach (var id in b.Def.Trains)
-            {
-                if (!_sim.Content.TryGetUnit(id, out var def) || def.Hero || !economy.Unlocked(p, def)) continue;
-                int short_ = Kept(a, def.Index) - count[def.Index];
-                if (short_ <= most) continue;
-                most = short_;
-                pick = def;
-            }
+            var counter = a.Counters ? CounterAt(a, b, seen!) : null; // training counters (ArmySystem.Counter.cs)
+            var pick = counter ?? Shortest(a, b, count);
             if (pick == null || !economy.CanAfford(p, pick.Cost)) continue;
             Issue(new TrainCommand(p, b.Id, pick.Id));
             if (b.Queue.Count == 0) continue; // refused (clan honour, mana): it tries again next second
+            if (counter != null) Countering(a, counter, seen!);
             count[pick.Index]++;
             missing--;
             room--;
         }
+    }
+
+    /// <summary>Of the kinds the building can train for the player, the one the kept army is shortest of; null if it is short of none of them.</summary>
+    private UnitDef? Shortest(Army a, Building b, int[] count)
+    {
+        UnitDef? pick = null;
+        int most = 0;
+        foreach (var id in b.Def.Trains)
+        {
+            if (!_sim.Content.TryGetUnit(id, out var def) || def.Hero || !_sim.Economy.Unlocked(a.Owner, def)) continue;
+            int short_ = Kept(a, def.Index) - count[def.Index];
+            if (short_ <= most) continue;
+            most = short_;
+            pick = def;
+        }
+        return pick;
     }
 
     /// <summary>How many soldiers of a kind (unit definition index) the kept army is kept at.</summary>

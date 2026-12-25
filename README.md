@@ -38,9 +38,15 @@ scripts/ui-achievements-screenshots.sh # scripted achievements: a win against a 
 scripts/ui-save-screenshots.sh        # scripted save and carry on: a match saved, Continue on the start screen plays it back to the same state, --load
 scripts/ui-dominion-screenshots.sh    # scripted ancient sites: soldiers walk into a ruin and take it; its banner, the sites button, the alert
 scripts/ui-ascendancy-screenshots.sh  # scripted great work (--great-work): the Hall of Legends in the deep caves, the crown countdown, the win
+scripts/ui-boss-screenshots.sh        # scripted boss fight: the stone giant's ground slam winding up, landing, the giant cracked open
 scripts/ui-landfall-screenshots.sh    # scripted Landfall start (--landfall): ships sailing in, everyone put ashore, the camp built
+scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten, a boon picked, a twist
+scripts/ui-campaign-screenshots.sh   # scripted story missions: the campaign list, the first mission's landfall, the long road's ambush (--mission=ID), the ford's first wave
+scripts/ui-hollow-crown-screenshots.sh   # the second campaign: its tab, the Bell Beneath, Hask's dead rising, the sealed vault, the blood moon
+scripts/ui-conquest-screenshots.sh   # scripted conquest: the difficulty and faction pick, the dealt map, a battle won, a reward picked, the next battle with the honour guard
 scripts/ui-awakening-screenshots.sh   # scripted dark power (--awakening --awaken=2): the corrupted Heartscar, its button, broods rising
 scripts/ui-omens-screenshots.sh       # scripted omens of the waking (--omen=ID): a falling star and its crater of crystal, an eclipse, beasts fleeing the heart
+scripts/ui-events-screenshots.sh      # scripted world events (--event=ID): a great starfall and its crater, a travelling fair traded at, a blood moon, a great herd of elk
 scripts/ui-fog-screenshots.sh         # scripted fog of war: the start screen switch, enemies hidden until in sight
 scripts/ui-dig-screenshots.sh         # scripted dig tool: workers and sappers dig out a dragged area
 scripts/ui-wall-screenshots.sh        # scripted walls: a gate placed, a wall drawn through it and built, upgraded twice, archers posted on it, a stone tower put onto it and a watchtower beside it
@@ -53,7 +59,9 @@ scripts/determinism.sh              # 10-minute headless match, replayed twice, 
 scripts/net-match.sh [OUT] [PEERS]  # computer players across PEERS processes over localhost in lockstep; every PC must end on the same hash
 scripts/ai-matches.sh               # Hard computer against Classic, five matches with fog; each must have a winner within 40 minutes
 scripts/ai-versus.sh [A] [B] [N]    # level A against level B over N seeds with fog (default hard, classic, 20), both sides of the map
+scripts/ai-leaders.sh [A] [B] [LEVEL] [N]  # computer leader A against leader B (ids in data/leaders.json) at one level over N seeds, sides swapped each seed
 scripts/ai-ffa.sh [N] [OUT]         # faction balance (#324): N 4-player Hard free-for-alls, one faction a seat, rotated; wins and outs per faction
+scripts/ai-pairs.sh [SEEDS] [OUT]   # faction balance head to head: every pair of factions 1v1 at LEVEL (default hard) over SEEDS seeds, both ways round; a win table
 scripts/benchmark.sh [SECONDS]      # load the 512x512 region, dig 100 blocks/s, log frame times
 scripts/setup.sh --with-export-templates && scripts/export-windows.sh
 ```
@@ -62,7 +70,8 @@ scripts/setup.sh --with-export-templates && scripts/export-windows.sh
 
 `RegionGenerator` (src/Sim/World) builds the region from a seed with integer maths, 768×128×768 by default
 (`RegionGenerator.DefaultSize`, issue #45, and `DefaultHeight`; the start screen's Map size picks it or the large
-1024×128×1024 map, `RegionGenerator.LargeSize`, the most the flow fields reach; `--world=WxHxD` picks another size, and the features are laid out
+1024×128×1024 map, `RegionGenerator.LargeSize`, or the vast 1536×128×1536 one, `VastSize`, both with a frontier of
+elder lairs and motherlodes far from the starts (`MonsterSystem.Frontier.cs`), (flow fields reach maps up to 2048 across); `--world=WxHxD` picks another size, and the features are laid out
 for 512 across and 64 high and scale with it). On a map at least 96 high, the land's 64 layers sit on
 `RegionGenerator.DeepLayers` more of deep rock (64 on the default map), with **the deep caves** running through it:
 two levels of domed chambers on a grid about `DeepSpacing` (120) blocks apart under most of the map, joined by
@@ -79,7 +88,7 @@ small boats can cross the land by water while the deep-draft ships go round, gra
 a hill range with stone ridges and a sheer ridge across it with a pass a stone giant guards (`RaiseRidges`, see Monsters and taming in [the rules](docs/rules.md#monsters-and-taming)), lodes of gold ore (`PlaceGold`, see Gold in [Economy](docs/rules.md#economy)) and pools of lava, a swamp with patches of poison bog (see
 [Natural hazards](docs/rules.md#natural-hazards)), a cavern with ore, crystal and a little gold under the hills, and old
 stone ruins (broken stone brick walls and fallen stone to clear for stone, `RegionGenerator.RuinsPer512` for
-each 512×512 blocks), each holding a find from `data/ruins.json` for the first side to search it. A usual match also puts the camps of lost bands out in the open country (`BandSystem.Place`, 2 for each 512×512 blocks), each one band from `data/bands.json` for the first side to talk it round (but the bands marked `"omen": true`, which only an omen of the waking brings, from `data/omens.json`). A bigger map gets more features, not just bigger ones (issue #67,
+each 512×512 blocks), each holding a find from `data/ruins.json` for the first side to search it. A usual match also puts the camps of lost bands out in the open country (`BandSystem.Place`, 2 for each 512×512 blocks), each one band from `data/bands.json` for the first side to talk it round (but the bands marked `"omen": true`, which only an omen of the waking brings, from `data/omens.json`), then the quest givers (`QuestSystem.Place`, 3 for each 512×512 blocks), each with a quest from `data/quests.json`, and last the camps of mercenary companies (`MercenarySystem.Place`, 3 for every two 512×512 blocks), each one company from `data/companies.json`. A bigger map gets more features, not just bigger ones (issue #67,
 `RegionGenerator.FeatureSets`): one more, smaller hill range (with its own cavern, crawler nests and lava) in
 the swamp's half and one more swamp in the hills' half for each further 512×512 blocks of land, so the 768
 map has two of each. `RegionMap.Caverns` and `RegionMap.Ruins` list where they are. Each
@@ -126,13 +135,14 @@ behind the first and both hold their ground (a healer to tend the one shot at).
 `--player=1` plays the Orcs at the east start instead of the Settlers at the west one, `--factions=orcs,orcs`
 sets each player's faction in player order (any faction for any player; the match runner takes it with `--ai`
 too), `--ai` has
-the computer play the other players (see [Winning and computer players](docs/rules.md#winning-and-computer-players)), at `--ai-level=easy`, `normal` (the default), `hard` or `classic`, and `--fog` turns fog of war on
+the computer play the other players (see [Winning and computer players](docs/rules.md#winning-and-computer-players)), at `--ai-level=easy`, `normal` (the default), `hard` or `classic`, led by `--ai-leader=A,B` in player order (a leader's id from `data/leaders.json`, `random` or `none`; the match runner takes `--leaders=A,B` with `--ai`), and `--fog` turns fog of war on
 (see [Fog of war](docs/rules.md#fog-of-war)). `--dominion` plays with dominion, winning by holding most of the old
 ruins (see [Ancient sites and dominion](docs/rules.md#ancient-sites-and-dominion)); the match runner takes `--dominion` with `--ai` too. `--awakening` plays with the dark power waking (see
 [The dark power](docs/rules.md#the-dark-power-the-awakening)), and `--awaken=N` starts it at stage N; `--omen=ID` calls the
 omen of the waking with that id in `data/omens.json` 5 seconds in (see [Omens of the waking](docs/rules.md#omens-of-the-waking)); the match
-runner takes `--awakening` with `--ai`. `--landfall` starts with the Landfall start, every side but Clan Kage coming ashore by
-ship to build its first town hall (see [Landfall](docs/rules.md#landfall)); the match runner takes it with `--ai` too. `--daynight` plays with day, night and weather, and
+runner takes `--awakening` with `--ai`. `--events` plays with world events and `--event=ID` announces the one with that id in `data/events.json` 5 seconds in (see [World events](docs/rules.md#world-events)); the match runner takes `--events` with `--ai`. `--landfall` starts with the Landfall start, every side but Clan Kage coming ashore by
+ship to build its first town hall (see [Landfall](docs/rules.md#landfall)); the match runner takes it with `--ai` too. The match runner's `--survival` with
+`--ai` plays Survival with the first computer player holding out alone, printing each wave as it comes and is beaten. `--mission=ID` starts the campaign's story mission with that id in `data/missions.json` (see [Story missions](docs/rules.md#story-missions)). `--daynight` plays with day, night and weather, and
 `--time-of-day=H` does too, starting at hour H (8 morning, 13 noon, 19.3 dusk, 0 midnight);
 `--weather=W` makes the first day's weather W (clear, cloudy, rain, storm or fog), `--wet=N` starts the ground N% wet (soft ground turns to mud from 30; screenshots only, not in the command log), `--lights=N` puts N
 torches and a campfire around your town hall, and `--focus=swamp` or `--focus=lava` looks at the swamp
@@ -171,7 +181,7 @@ onto it.
 ### Game data
 
 Factions, techs, buildings, units, the combat role table and the city-states are data, in six JSON files under `data/`
-(with relics, ruin finds, lost bands, omens and achievements in their own files)
+(with relics, ruin finds, lost bands, mercenary companies (`data/companies.json`), omens, quests, achievements, the campaign's story missions (`data/missions.json`) and the computer players' leaders, `data/leaders.json`, in their own files)
 (comments and trailing commas allowed; each file describes its fields at the top). They are built into the simulation core,
 so the game, the tests and the match runner all play with the same content; `--data=DIR` makes the game
 load a folder of edited copies instead. `ContentLoader` checks everything before the game starts and
@@ -191,6 +201,8 @@ replay made with different data says so instead of drifting apart.
   `"assassin"` in `data/units.json`, and the same `ambush` tech effect for a first blow out of hiding; see
   [Clan Kage](docs/rules.md#clan-kage)) and the Fey (units paid in mana too, `"mana"` in `data/units.json`, and a
   shrine channelling from the trees round it, `"nature"` in `data/buildings.json`; see [The Fey](docs/rules.md#the-fey)).
+  The Gravebound, an undead host, pay their soldiers in souls, their mana, harvested from every death near them (`"souls"` in
+  `data/factions.json`; see [The Gravebound](docs/rules.md#the-gravebound)).
   Player 0 plays the first
   faction, player 1 the second, and so on; picking a faction on the start screen picks the player who
   has it.
@@ -269,11 +281,45 @@ back to watch (`ReplayPlayback`, `game/scripts/ReplayBar.cs`; `scripts/ui-replay
 
 `--profile` with `--ai` prints, every five game minutes and at the end, where the time went: the
 simulation's systems one by one (`Simulation.Timings`), the computer players' thinking, and how many
-path nodes were searched. For example, the large map with everything on:
+path nodes were searched. Each computer player's thinking is timed by part too (`AiTimings`, set on
+`AiPlayer.Timings`; timing changes nothing in the match): every five minutes its slowest single think and the
+part, and the part within it, that took most of it (`p3 46.7 (economy, shipyard 23.4)`), and at the end every
+part's time in all and slowest once (a part after a colon, `economy: bridges`, is within the one before it). A
+stutter in a match is usually one slow think; to see inside a part, sample the match runner with `dotnet-trace`
+(`--profile dotnet-sampled-thread-time --format Speedscope`). For example, the large map with everything on:
 
 ```bash
 dotnet run -c Release --project tools/MatchRunner -- --ai --levels=hard,hard --world=1024x128x1024 \
   --minutes=40 --fog --daynight --dominion --awakening --profile --runs=1
+```
+
+On the vast map the whole-map searches were the stutters: so the ways over the water (`Ways`, from
+`BoatSystem.WaysTo`) are worked out only as far as something reads them, over the water as it was when they were
+asked for, and the path searches' distances to the nearest road (`PathService.RoadDistance`) are brought up to date
+only round the roads laid or taken up. Both give the same numbers as the whole-map search (`WaysTests`,
+`RoadDistanceTests`), so matches play out the same.
+
+`--conquest` plays a whole conquest headless (`tools/MatchRunner/ConquestPlay.cs`), a computer player standing in for
+the conqueror in every battle as the game sets it up: `--faction` (default settlers), `--level` (the stand-in's, default
+normal), `--difficulty` (squire, captain or warlord), `--seed` (the run's), `--route=short` to march on the last region
+as soon as it can be attacked, `--minutes` a battle at most (default 60, then counted lost), `--as-made` for the realm as
+it was made. Each battle prints its holders and twists, how it ended, the reward picked and the honour guard carried.
+
+`--battle` plays a stress match for timing a big late game (`BattleBench`): six sides from the usual start in test
+mode (`--players`), each given at once a town of about 32 finished buildings in its faction's looks with its workers
+on automatic, and `--soldiers=N` (default 80) of its own soldiers attack-moving into one battle in the middle of the
+starts, sent in again whenever they stand idle; `--minutes` defaults to 3. With `--profile` any replay (a `--log`, or
+`--battle`) prints how long the match took to build (map, walk graph, wilds), then each game minute the time a tick took,
+the slowest tick and what took it, the memory the rules hold (`heap`, after a full collection) and allocated that minute
+(`made`), and the biggest systems; at the end, the average and slowest tick after the first minute (the first ticks
+warm the code up). `--max-tick-ms=N` and `--max-slowest-ms=N` fail the run (exit code 1, `TOO SLOW`) when those are
+over N: CI's speed check runs the battle bench with `--max-tick-ms=8 --max-slowest-ms=150`, about four and ten times
+what it takes on a 4-core machine.
+The first line names the battlefield's column. `--record=FILE` saves the battle as a scenario for the game's drawing benchmark (see Benchmark):
+
+```bash
+dotnet run -c Release --project tools/MatchRunner -- --battle --profile --runs=1
+dotnet run -c Release --project tools/MatchRunner -- --battle --minutes=0.5 --runs=1 --record=build/battle.rtslog
 ```
 
 With `--ai`, `--players=N` (2 to 7) plays a free-for-all of N computer players (issue #323): the map gets a
@@ -282,6 +328,16 @@ evenly from north to south. A command log records it as `players N`. For example
 
 ```bash
 dotnet run -c Release --project tools/MatchRunner -- --ai --players=4 --levels=hard,normal,classic,easy --fog --minutes=40
+```
+
+For balance runs with `--ai`: `--runs=0` plays the match without replaying it (half the time), `--armies` prints each
+player's soldiers by kind and its tamed monsters every 5 game minutes, and `--mission=ID` plays a story mission from
+`data/missions.json` (give its factions, leaders and levels too). Campaign mission 5, Hard Settlers against its Normal
+Orc rival:
+
+```bash
+dotnet run -c Release --project tools/MatchRunner -- --ai --mission=firstblood --factions=settlers,orcs --leaders=none,korrak \
+  --levels=hard,normal --fog --daynight --minutes=60 --runs=0 --armies
 ```
 
 Scripted players dig and build near their home and, once a second, send a slice of their army (100
@@ -323,7 +379,7 @@ in `game/scripts/InputScript.cs`; `clickworld X,Y,Z` clicks a block wherever the
 clicks the minimap where that column is drawn; `clickunit [N]` clicks where your Nth newest unit is drawn (`scripts/ui-canopy-screenshots.sh` clicks spearmen under the trees with it); `dragworld` drags
 between two blocks; `waitmatch` waits for a match started from the start screen; in test mode `damage X,Z AMOUNT`
 knocks blocks out of the building on that column, as `scripts/ui-repair-screenshots.sh` does before its workers repair the wall,
-and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does;
+and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does, and `lair MONSTER X,Z` puts down a lair of that monster with its pack, as `scripts/ui-living-wilds-screenshots.sh` does to set a wolf pack and a boar herd at feud;
 for the look alone, changing nothing in the match: `lighting LEVEL` sets the Lighting quality, `hour H` lights the
 world as at that hour and `sky WEATHER` as in that weather (`off` gives each back to the match), `flash LEVEL` holds
 a flash of lightning at that strength (0 to 1, `off` lets it go), `env PROPERTY VALUE`
@@ -409,6 +465,11 @@ triangles at each level of detail (half-size ground / full detail / bigger voxel
 the time spent keeping them right as blocks changed (`fine_upkeep_columns` block columns of steps worked
 out again; the benchmark digs a hundred blocks a second, far more than a match does).
 
+To time the drawing of big towns and a big battle, play a battle bench scenario (above) without digging:
+`scripts/benchmark.sh 20 --scenario=build/battle.rtslog --benchmark-digs=off --focus=start0 --cam-distance=90` for
+a town, `--focus=X,Z` with the battlefield's column for the battle (the scenario plays on, not paused). The line adds
+`dressed`, `modelled`, `dressing_tris`, `model_meshes` (meshes made and shared) and `units_alive`.
+
 ### Levels of detail and half-size ground
 
 `ChunkRenderer` draws each chunk as finely as its distance from the camera calls for (`ChunkLod`), and
@@ -425,6 +486,15 @@ and onto the screen, so what was dug or fell shows at once however fast the came
   the triangles. Crowns get the colour their leaves have on average (`ChunkMesher.HorizonColor`).
 
 `--lod=off` draws everything as finely as the nearest; `--lod-reach=A,B,C` sets the three distances.
+
+Memory on the big maps: from 100 m a chunk with solid ground over every one of its columns (the deep rock
+and its caves, under the land) is not meshed at all (`ChunkRenderer.Buried`); it was a quarter of the far
+land's triangles. With the height slice on they are meshed again (`SetSliced`), and digging down to one
+makes it dirty, so it is looked at again then. Loading meshes the chunks in batches of 512
+(`LoadBatch`), each batch's vertex arrays handed to the engine before the next is made, and collects
+the garbage before the match starts: holding every chunk's arrays at once was gigabytes at the peak.
+Peak memory with the fog off, after (before): usual map 2.2 GB (3.5), large 2.5 GB (4.7), vast 4.2 GB (8.2),
+measured on the software renderer, where the meshes are in the same memory.
 
 The ground and water are drawn **low-poly** by default (`LowPolyMesher`, `ChunkRenderer.LowPoly`): the
 ground is one smoothed surface over the blocks (surface nets: a vertex in each cell between eight block
@@ -562,6 +632,50 @@ material so fog, the height slice and lamplight work on it; `--dressing=off` lea
 `dressed`, `dressing_tris` and `scaffolds`. Building windows count only the sides open to the outside, so room
 walls get their windows.
 
+Towns are lived in (`TownLife.cs`, with `TownLife.Folk.cs`, `TownLife.Goods.cs` and `TownLife.Looks.cs`): each
+town hall the player has seen gets a 64 by 64 walking grid round it (the ground level in each column, building
+footprints shut), townsfolk (the faction's worker model, its team colour toned to cloth) walking it by
+breadth-first search between homes, the market, the well, fires, workshops and storehouses, the faction's animals
+wandering in straight lines (a hand-made hen and dog, else the boar, deer, pack pony and wisp models), and goods
+pieces heaped beside workshops and storehouses by their `Stock`. The mood: enemies fighting near the hall, the
+governor's alarm or a building hit in the last 5 seconds make it raided (folk run in), the end of a raid or an
+enemy town hall taken or destroyed sets it cheering for 24 seconds, the night sends home all but the faction's
+night owls. All of it is drawn as `UnitRenderer.Extras` (detailed near, plain far), on the frame's time scaled
+by the game speed, with its own random numbers; nothing is written to the simulation. The Town life option or
+`--town-life=off|low|full` sets how much; `--town-life-check` compares the match's checksum before and after its
+frame every 20 frames (`life_checks`, `life_changed`); `print` gives `life_towns`, `folk_out`, `folk_inside`,
+`town_animals`, `goods_piles`, `towns_raided`, `towns_cheering` and `town_life_ms` (its cost a frame, averaged).
+
+Some kinds of building have a sculpted model in place of their blocks (`BuildingModels.cs`, models in
+`game/models/buildings/*.msh.gz` made in Blender by `scripts/restyle/buildings.py`, run with
+`python3 scripts/restyle/buildings.py [NAME ...]` after `pip install bpy`): the house (a storybook cottage, its
+thatch laid in rows of reed bundles), the barracks (a log hall under slates, a shield and crossed swords over the door), the town
+hall (stone below, half-timbering above, a clock and bell tower with a spire) and the storehouse (a plank barn with
+a hoist); then the rest of the common buildings in the same style: the large house, manor, market, smelter (its
+furnace mouth always glowing: A 160), sawmill, mason's yard, hunter's and forester's lodges, fishing hut, quarry,
+mine, siege workshop, field hospital, listening post, dock, great hall, warehouse, great barracks, castle keep,
+shrine, sanctum, foundry and crystal lens; the Orcs' wolf lodge, the boar pen and the crab pots; and the great works:
+the Hall of Legends (a columned hall under a gilded dome), the Beast Throne (a hide longhouse, a throne of tusks),
+the Mountain King's hall (dressed stone, bronze doors, glowing runes), the Shrine of the Moonless Night (a pagoda
+behind a torii gate), the Eldertree (a vast tree, a door in its roots), the Brood Mother's mound (mud, reeds and
+eggs) and the Hollow Hill (a grassy hill with a round door). The Queen's Chamber keeps its hive earth. A chimney
+stands at the back corner, where the smoke rises. A faction can have its own model of a kind (`ID.FACTION.msh.gz`,
+drawn for that faction's buildings in place of `ID.msh.gz`: `BuildingModels.ModelOf`). Every faction but the
+Settlers and the Deepfolk has its own house, town hall, barracks and storehouse (`FACTION_STYLES` in the script): the
+Orcs' log longhouses under hides with tusks and totems, the Dwarves' granite halls with stepped stone roofs and rune-lit
+lintels, Clan Kage's dark wood houses with lacquered posts, paper screens and pagoda roofs, the Elves' homes of living
+wood under leaves (the hall a hollow tree), the Reptilians' mud and reed huts on stilts (the hall a ribbed mud dome) and
+the Fey's toadstools. A great work keeps its model
+with blocks knocked out (it stands in the deep caves, where a few of its blocks often go). Roofs are laid piece by piece (`cover`: curved clay tiles, slates with clipped corners, wooden
+shingles, thatch bundles), each course staggered on the one below. A model is drawn by the dressing on a finished building with no block knocked out and the standard look;
+`BuildingStyles` marks it so the chunks leave its blocks out. Sites, damaged buildings and buildings being taken
+down show their blocks. Shutters, banners, flags and the spire are in the owner's colour, glass lights at night.
+`--models=off` keeps every building in blocks; `print` gives `modelled`. Each model is made into a mesh once for every
+owner's colour and shared by all the buildings of that kind and colour (`BuildingModels.MeshOf`), with two lighter
+levels of detail drawn by distance: past 80 m its corners snapped to a quarter of a block, past 160 m to half a block,
+the triangles that fold away left out (`LevelFrom`, `Coarse`; about a third and a tenth of the triangles, a pixel or
+two out from that far). `--model-lod=off` draws every model as made.
+
 ### Detail prototype
 
 A prototype of finer buildings and units, to see how close the game can get to the moodboard's
@@ -688,12 +802,19 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   dressed in leaf green, moss and gold; the warden's spear made a leaf-bladed sword, the druid's staff blossom lit),
   and the treant is sculpted at the Meshy scale with its eyes lit; `scripts/ui-restyle-elves-screenshots.sh` stands
   them in a row.
+  Their hero, the wildwood queen, is the low-poly elf archer made over by `scripts/restyle/wildwood_queen.py` (no Meshy
+  model): mesh and voxel copy grown an eighth bigger, the tunic emerald, the leather dark heartwood, the hair gold, and a
+  crown of antlers budding with leaves round a lit green stone; rigged after with `scripts/rig-lowpoly.py wildwood_queen`.
+  `scripts/ui-wildwood-queen-screenshots.sh` shows the wood springing up round her and a fight in it.
   The Reptilians' worker, sapper, scale guard, blowpiper and marsh shaman are Sawyer's Settlers made lizards by
   `scripts/restyle/reptilians.py` (`lizardify`: teal-green scales, a long toothed snout, amber eyes on the sides of
   the head, a crest of red spines and a long tail, dressed in hide, bone and reed; the scale guard's spear made an
   obsidian-toothed club, the archer's bow a reed blowpipe, the shaman's crystal a lit bog light), and the raptor
   rider's swamp raptor is sculpted at the Meshy scale with the scale guard astride it;
-  `scripts/ui-restyle-reptilians-screenshots.sh` stands them in a row.
+  `scripts/ui-restyle-reptilians-screenshots.sh` stands them in a row. Their hero, the swamp king, is the low-poly
+  scale guard itself made over by `scripts/restyle/swamp_king.py` (no Meshy model): mesh and voxel copy grown a quarter
+  bigger, the scales darkened and mossy, the club's teeth black obsidian, and a round crown of bone spikes with a lit
+  amber stone set on the skull; rigged after with `scripts/rig-lowpoly.py swamp_king`.
   Clan Kage's worker, sapper, kunoichi, shinobi, shuriken thrower, shadow caster and master ninja are Sawyer's
   Settlers made ratfolk by `scripts/restyle/kage.py` (`ratify`: grey-brown fur with a pale muzzle, a pointed snout
   with a pink nose and whiskers, red eyes, big round ears and a long bare tail, dressed in dark ninja wrappings with a
@@ -736,8 +857,18 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `scripts/meshy-lowpoly.py` with `NOTEAM=1`, so a wild beast's red eyes are not taken for an owner's colour, and
   `WARM` to keep orange coats from reading red): the gnoll (cut into limbs, so its flail swings), wolf, wild boar, red
   deer, giant spider, giant hornet (made from its lowest point up and drawn 11 voxels over the ground, `Low(lift:)`),
-  giant crab, cave crawler, bog horror, shade stalker, blight hound and blight brute. The cave wyrm, blight horror and
-  dusk warden keep their sculpted voxels.
+  giant crab, cave crawler, bog horror, shade stalker, blight hound and blight brute.
+  Every unit with no Meshy model is low-poly too, made from its voxels by `python3 scripts/voxel-lowpoly.py --all`
+  (or `NAME ...`): the voxels smoothed a little (taken twice as fine for a model under 120 voxels, so faces keep their
+  edges), their surface taken and cut down to about 4000 faceted triangles, painted from a palette of 16 of the model's
+  own colours, the owner's magenta and the lit colours kept (each lit speck keeps at least its nearest triangle). The
+  voxel copy (`game/models/lowpoly/NAME.vox.gz`) stays as it is, cut into limbs as before and drawn far away; `MODELS`
+  in the script lists what each needs (lit colours, glowing boxes, triangles, smoothing). These are the pirate, the
+  city-states' twelve troops, the delver, the catapult and battering ram, the caravan, pack pony and cart, the cave
+  wyrm, blight horror, dusk warden, stone giant and the hydra (`scripts/restyle/boxmodels.py` reads its boxes out of
+  `UnitModels.cs` into a voxel copy four times finer first). The werewolf is the low-poly gnoll made over by
+  `scripts/restyle/werewolf.py` (a third as tall again, the flail gone, grey fur, a dark mane, lit silver eyes) and
+  rigged as the gnoll is. Run `voxel-lowpoly.py` again whenever one of those voxel copies is made again.
   The siege engines (every faction's catapult and battering ram) come from `scripts/restyle/siege.py`, sculpted at the
   Meshy scale with the same Painter: planked timbers with grain, iron-shod spoked wheels, rope and riveted iron; the
   catapult's arm drawn back in its torsion bundle with a stone in the cup and spares in a crate, the ram's iron-headed

@@ -109,10 +109,21 @@ public sealed partial class AiPlayer
             if (i < 0 || u.Aboard[i] != 0 || _mending.Contains(id) || !sim.Items.CanTake(i, item)) return;
             if (Hurt(sim, i, HealedPercent)) return;
             long d = Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), item.X, item.Z);
-            if (wave && (d > (long)ItemWaveReach * ItemWaveReach || u.Target[i] != 0 || u.TargetBuilding[i] != 0)) return;
+            // A hero relic is worth a longer walk out of the wave: only a hero can take it up (see "Hero relics").
+            long reach = item.Relic is { Hero: true } ? 2L * ItemWaveReach : ItemWaveReach;
+            if (wave && (d > reach * reach || u.Target[i] != 0 || u.TargetBuilding[i] != 0)) return;
+            d = d * BearerWeight(sim.Content.Units[u.Def[i]]) / 4;
             if (d < bestD || (d == bestD && id < runner)) (bestD, best, runner, fromWave) = (d, item, id, wave);
         }
     }
+
+    /// <summary>
+    /// How much nearer (in quarters of the distance squared) a unit must be to be sent for a relic over another: a hero
+    /// at a quarter (it keeps the relic longest and fights with it most), a soldier of the line, a rider or a caster as
+    /// it is, a sapper, a siege engine or a flyer at four times (a sapper bearing the Storm pinion helps no one).
+    /// </summary>
+    private static long BearerWeight(UnitDef def) =>
+        def.Hero ? 1 : def.Role is UnitRole.Sapper or UnitRole.Siege or UnitRole.Flyer or UnitRole.Worker ? 16 : 4;
 
     // The name of the item its unit is out on (kept for the note once the item is gone).
     private string _itemName = "";
@@ -153,7 +164,7 @@ public sealed partial class AiPlayer
 
     /// <summary>True if unit i bears the item its unit was sent for: the staff, or a relic of that name.</summary>
     private bool Bears(Simulation sim, int i) =>
-        _itemName == "Dusk Staff" ? sim.DuskTree.HasStaff(i) : sim.RelicOf(i) is { } r && r.Name == _itemName;
+        _itemName == "Dusk Staff" ? sim.DuskTree.HasStaff(i) : sim.RelicsOf(i).Exists(r => r.Name == _itemName);
 
     private static string UnitName(Simulation sim, int i) => i >= 0 ? sim.Content.Units[sim.Units.Def[i]].Name : "unit";
 

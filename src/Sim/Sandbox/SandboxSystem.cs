@@ -78,6 +78,9 @@ public sealed class SandboxSystem
             case SandboxLightningCommand c:
                 if (On && _sim.World.InBounds(c.X, 0, c.Z)) _sim.Lightning.StrikeAt(c.X, c.Z);
                 return true;
+            case SandboxWorldEventCommand c:
+                if (On && c.Event >= 0 && c.Event < _sim.Content.WorldEvents.Count) _sim.Happenings.Announce(_sim.Content.WorldEvents[c.Event]);
+                return true;
             case SandboxOmenCommand c:
                 if (On && c.Omen >= 0 && c.Omen < _sim.Content.Omens.Count) _sim.Omens.Call(_sim.Content.Omens[c.Omen]);
                 return true;
@@ -197,9 +200,21 @@ public sealed class SandboxSystem
         // A roaming boss placed in test mode wakes at once (see MonsterSystem.Rouse), so its rampage can be watched.
         if (_sim.Monsters.Place(def, c.X, c.Z) is not { } lair) return;
         if (def.Lair.Rampage != null) _sim.Monsters.Rouse(lair);
+        // A bandit hideout placed in test mode is strong enough to waylay the roads at once (see MonsterSystem.Bandits.cs).
+        if (def.Lair.Waylay != null) _sim.Monsters.ReadyAmbush(lair);
         // A barrow placed in test mode walks from the first night on (see MonsterSystem.Barrows.cs), so it can be watched.
         if (def.Lair.Barrow != null) _sim.Monsters.RouseBarrow(lair);
+        // A necromancer placed in test mode looks for a battlefield at once (see MonsterSystem.Necromancers.cs).
+        if (def.Lair.Necro != null) _sim.Monsters.RouseNecromancer(lair);
+        // A lair that raids (gnolls, harpies) placed in test mode is strong enough to raid and sends its first raid within
+        // seconds, so it can be watched.
+        if (def.Lair.Raid != null) _sim.Monsters.ReadyRaid(lair, SandboxRaidTicks);
+        // A warlord placed in test mode has his whole warband and sets out at once (see MonsterSystem.Warlord.cs).
+        if (def.Lair.Warlord != null) _sim.Monsters.RouseWarlord(lair);
     }
+
+    /// <summary>Ticks after a raiding lair is placed in test mode that it sends its first raid.</summary>
+    public const int SandboxRaidTicks = 5 * Simulation.TicksPerSecond;
 
     private void Blood(SandboxBloodCommand c)
     {
@@ -240,6 +255,20 @@ public sealed class SandboxSystem
     private void Tech(SandboxTechCommand c)
     {
         if (!ValidOwner(c.Owner)) return;
+        if (c.Tech == "power")
+        {
+            // The player's faction power charged, and every power awake at once (Units/PowerSystem.cs).
+            _sim.Powers.WakeTicks = 0;
+            _sim.Powers.Fill(c.Owner);
+            return;
+        }
+        if (c.Tech.StartsWith("speciality-", StringComparison.Ordinal))
+        {
+            // "speciality-forge": every finished town hall of the player's a renowned town of that kind (EconomySystem.Specialities.cs).
+            if (Enum.TryParse<Economy.Speciality>(c.Tech["speciality-".Length..], true, out var kind) && kind != Economy.Speciality.None)
+                _sim.Economy.MakeSpecial(c.Owner, kind);
+            return;
+        }
         foreach (var t in _sim.Content.Techs)
             if (c.Tech == "all" || t.Id == c.Tech) _sim.Economy.Grant(c.Owner, t);
     }

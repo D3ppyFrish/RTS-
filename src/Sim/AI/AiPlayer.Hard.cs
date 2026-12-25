@@ -66,9 +66,9 @@ public sealed partial class AiPlayer
     /// <summary>Techs in the order Hard researches them (those its faction cannot have are skipped).</summary>
     public static readonly string[] HardTechOrder =
     {
-        "farming", "tools", "crop_rotation", "deep_warrens", "horse_breeding", "roads", "carts", "archery", "masonry",
-        "settler_guilds", "settler_bell", "settler_veterans", "settler_march", "settler_mentors", "settler_camp", "settler_hearth", "settler_heirs", "settler_glory", "orc_beast_pens", "orc_war_drums", "orc_blood_rage", "orc_trophies", "orc_feast", "orc_plunder", "orc_run_down", "orc_thick_hides", "orc_bloodlust", "orc_horde", "deep_chitin", "deep_swarm", "deep_acid", "deep_trails", "deep_larder", "deep_teeming", "deep_acid_blood", "deep_terror", "deep_jaws", "sapping", "basic_magic", "smelting",
-        "settler_drill", "settler_combined_arms", "elf_thornwood", "elf_treants", "elf_veil", "elf_stride", "elf_roots", "elf_far_shot", "elf_barkskin", "elf_return", "elf_starsight", "elf_heartwood", "dwarf_grudges", "dwarf_stubborn", "dwarf_stagger", "dwarf_brace", "dwarf_tunnel_fighters", "dwarf_hewn_stone", "dwarf_giant_slayers", "dwarf_vengeance", "dwarf_cave_in", "dwarf_wards", "reptile_lurkers", "reptile_raptors", "reptile_basking", "reptile_death_roll", "reptile_blood_scent", "reptile_shed_tail", "reptile_numbing", "reptile_sun_warmed", "reptile_low_water", "reptile_swift_swimmers", "reptile_torpor", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_caltrops", "kage_curse", "kage_cut_roads", "kage_night_runners", "kage_lick_wounds", "kage_lone_blade", "kage_watchers", "kage_shadow_dance", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "fey_moonlight", "fey_slumber", "fey_faerie_fire", "fey_mischief", "fey_ring_dance", "fey_tithe", "fey_quarry", "fey_will_o_wisp", "silk_knives", "field_dressings", "field_hospital",
+        "farming", "tools", "elf_treants", "crop_rotation", "deep_warrens", "horse_breeding", "roads", "carts", "archery", "reptile_lurkers", "masonry",
+        "settler_guilds", "settler_bell", "settler_veterans", "settler_march", "settler_mentors", "settler_camp", "settler_hearth", "settler_heirs", "settler_glory", "orc_beast_pens", "orc_war_drums", "orc_blood_rage", "orc_trophies", "orc_feast", "orc_plunder", "orc_run_down", "orc_thick_hides", "orc_bloodlust", "orc_horde", "orc_skyreavers", "deep_chitin", "deep_swarm", "deep_acid", "deep_trails", "deep_larder", "deep_teeming", "deep_acid_blood", "deep_terror", "deep_jaws", "sapping", "basic_magic", "gliding", "smelting",
+        "settler_drill", "settler_combined_arms", "elf_thornwood", "elf_veil", "elf_stride", "elf_roots", "elf_far_shot", "elf_barkskin", "elf_return", "elf_starsight", "elf_heartwood", "dwarf_grudges", "dwarf_stubborn", "dwarf_stagger", "dwarf_brace", "dwarf_tunnel_fighters", "dwarf_hewn_stone", "dwarf_giant_slayers", "dwarf_vengeance", "dwarf_cave_in", "dwarf_wards", "reptile_raptors", "reptile_basking", "reptile_death_roll", "reptile_blood_scent", "reptile_shed_tail", "reptile_numbing", "reptile_sun_warmed", "reptile_low_water", "reptile_swift_swimmers", "reptile_torpor", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_caltrops", "kage_curse", "kage_cut_roads", "kage_night_runners", "kage_lick_wounds", "kage_lone_blade", "kage_watchers", "kage_shadow_dance", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "fey_moonlight", "fey_slumber", "fey_faerie_fire", "fey_mischief", "fey_ring_dance", "fey_tithe", "fey_quarry", "fey_will_o_wisp", "grave_reaping", "grave_soul_mending", "grave_rise_again", "grave_bone_ward", "silk_knives", "field_dressings", "field_hospital",
     };
 
     /// <summary>What the player has, counted once each time Hard looks at its economy.</summary>
@@ -85,11 +85,12 @@ public sealed partial class AiPlayer
     private long _assignAt;
 
     // Its workers' lists stop at food and wood: one with neither in reach stands idle, and is sent to trees
-    // further off (see Assign) rather than wandering off to dig whatever is near.
+    // further off (see Assign) rather than wandering off to dig whatever is near. Workshops and smelters (Smelt) come
+    // after the farms: without it nobody ever worked its sawmill, so it never had the planks for a dock or a siege engine.
     private static readonly ulong FoodFirst = Automation.WorkPriorities.Pack(Automation.WorkKind.Build, Automation.WorkKind.Farm,
-        Automation.WorkKind.Food, Automation.WorkKind.Wood);
+        Automation.WorkKind.Smelt, Automation.WorkKind.Food, Automation.WorkKind.Wood);
     private static readonly ulong WoodFirst = Automation.WorkPriorities.Pack(Automation.WorkKind.Build, Automation.WorkKind.Wood,
-        Automation.WorkKind.Farm, Automation.WorkKind.Food);
+        Automation.WorkKind.Farm, Automation.WorkKind.Smelt, Automation.WorkKind.Food);
     // Its quarry (the pit's corners and floor), if it has marked one out, and every pit it has dug (nothing
     // is built in them: a building's footing would level the stair the diggers climb out by).
     private (int X1, int Z1, int X2, int Z2, int Floor)? _quarry;
@@ -205,6 +206,7 @@ public sealed partial class AiPlayer
     /// </summary>
     private void HardEconomy(Simulation sim, Building hall, Action<Command> issue)
     {
+        long clock = Clock(); // its parts timed (AiPlayer.Timings.cs)
         var econ = sim.Economy;
         Array.Clear(_keep);
         KeepForHall(sim);
@@ -218,6 +220,7 @@ public sealed partial class AiPlayer
         PlanWall(sim, hall);
         if (_quarry == null && sim.Tick % QuarryLookTicks < EconomyTicks) MarkQuarry(sim, hall, settle: sim.Tick >= QuarrySettleTicks);
 
+        Lap("economy: plans", ref clock);
         // Houses: room for what is being trained and a little more, more of it the more buildings train.
         var house = FirstBuilding(sim, BuildingKind.House);
         if (house != null)
@@ -276,6 +279,9 @@ public sealed partial class AiPlayer
             }
         }
 
+        Lap("economy: houses, workers, stores", ref clock);
+        // Its dock (and the sawmill for it), cheap and wanted once: before research and all below save the goods up.
+        if (calm) PlanDock(sim, hall, c.Workers, issue);
         // Research, one tech at a time, in order. The first two (fields, and better tools) come before
         // anything below; then the discovery techs it has opened (see InLine), which it saves up for at once;
         // for the rest it saves up once it has a barracks.
@@ -301,6 +307,7 @@ public sealed partial class AiPlayer
             }
         }
 
+        Lap("economy: research", ref clock);
         // Farms: places for its share of farmers and a couple more, two sites at a time.
         var farm = FirstBuilding(sim, BuildingKind.Farm);
         if (farm != null && c.FarmSites < HardSitesAtOnce
@@ -312,33 +319,57 @@ public sealed partial class AiPlayer
             && c.Housing > c.Population + c.Queued && Spare(sim, barracks.Cost, HardSpareFood, HardSpareWood))
             Want(sim, barracks, hall, HardTownRadius, false, issue);
 
+        Lap("economy: farms, barracks", ref clock);
         // Its wall (a faction it plays balanced), before it settles new ground.
         if (calm) HardWall(sim, hall, c, issue);
+        Lap("economy: wall", ref clock);
         if (calm) HardExpand(sim, hall, c, issue);
+        Lap("economy: new towns", ref clock);
         if (calm) Orchards(sim, hall, issue);
+        Lap("economy: orchards", ref clock);
         if (calm) Fishing(sim, hall, issue);
+        Lap("economy: fishing", ref clock);
         if (calm) Hunting(sim, hall, issue);
+        Lap("economy: hunting", ref clock);
         if (calm) Foresting(sim, hall, issue);
+        Lap("economy: foresting", ref clock);
         if (calm) PassMines(sim, hall, issue);
+        Lap("economy: pass mines", ref clock);
         if (calm) SiegeEconomy(sim, hall, c.Workers, issue);
+        Lap("economy: siege economy", ref clock);
         if (calm) Shipyard(sim, hall, c.Workers, issue);
+        Lap("economy: shipyard", ref clock);
         if (calm) Carts(sim, hall, issue);
+        Lap("economy: carts", ref clock);
         if (calm) Roads(sim, hall, issue);
+        Lap("economy: roads", ref clock);
         if (calm) Bridges(sim, hall, issue);
+        Lap("economy: bridges", ref clock);
         ListeningPosts(sim, hall, issue);
+        Lap("economy: listening posts", ref clock);
         if (calm) Hospitals(sim, hall, issue);
+        Lap("economy: hospitals", ref clock);
         Rods(sim, hall, calm, issue);
+        Lap("economy: rods", ref clock);
         Wells(sim, hall, calm, issue);
+        Lap("economy: wells", ref clock);
         Basking(sim, hall, calm, issue);
+        Lap("economy: basking", ref clock);
         if (calm) CrystalLens(sim, hall, issue);
+        Lap("economy: crystal lens", ref clock);
         if (calm) Shrine(sim, hall, issue);
+        Lap("economy: shrine", ref clock);
         Ascend(sim, hall, calm, issue); // its own great work (AiPlayer.Ascend.cs)
+        Lap("economy: ascend", ref clock);
         Market(sim, hall, calm, issue);
+        Lap("economy: market", ref clock);
         if (!armyFirst) SmartTrain(sim, issue, anyAffordable: false);
+        Lap("economy: soldiers", ref clock);
         if (sim.Tick >= _assignAt)
         {
             _assignAt = sim.Tick + AssignTicks;
             Assign(sim, hall, c, issue);
+            Lap("economy: assign", ref clock);
         }
     }
 

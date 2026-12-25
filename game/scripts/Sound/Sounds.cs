@@ -25,9 +25,9 @@ namespace Rts.Game.Sound;
 public partial class Sounds : Node3D
 {
     /// <summary>Players for sounds in the world, reused round-robin (the oldest is cut off when all are busy).</summary>
-    private const int Voices = 32;
-    /// <summary>The most of one kind started in one tick, and in all.</summary>
-    private const int PerKindPerTick = 3, PerTick = 10;
+    private const int Voices = 40;
+    /// <summary>The most of one kind started in one tick (blows on units count as one kind, a few more of them), and in all.</summary>
+    private const int PerKindPerTick = 3, HitsPerTick = 5, PerTick = 12;
     /// <summary>Metres from the camera's ground point a sound is heard from, at the closest zoom and per metre of zoom.</summary>
     private const float HearNear = 30f, HearPerZoom = 0.7f;
 
@@ -36,7 +36,16 @@ public partial class Sounds : Node3D
     private CameraRig _rig = null!;
     private AudioListener3D _listener = null!;
     private readonly List<AudioStreamPlayer3D> _voices = new();
-    private int _nextVoice;
+    // How much each voice's sound matters, and when it started: a busy voice is only taken for a sound that matters more.
+    private readonly List<float> _voiceWeight = new();
+    private readonly List<double> _voiceStart = new();
+    /// <summary>Sounds dropped because every voice was busy with something that mattered more (for scripted checks).</summary>
+    public int Dropped { get; private set; }
+    private readonly AudioStreamPlayer[] _music = new AudioStreamPlayer[3];
+    private readonly float[] _musicLevel = new float[3];
+    // How fierce things are near the camera (0 calm .. 1 a big fight), what it is easing toward, and its parts.
+    private float _intensity, _threat, _townNear;
+    private int _enemiesNear;
     private readonly AudioStreamPlayer[] _ui = new AudioStreamPlayer[4];
     private int _nextUi;
     private readonly Dictionary<Loop, AudioStreamPlayer> _loops = new();
@@ -44,7 +53,7 @@ public partial class Sounds : Node3D
     private readonly Random _rng = new(386);
 
     // The tick's candidates: what, where (metres), how far from the camera's ground point.
-    private readonly List<(Sfx Sound, Vector3 At, float Distance)> _pending = new();
+    private readonly List<(Sfx Sound, Vector3 At, float Score, float GainDb, float Pitch)> _pending = new();
     private readonly Dictionary<Sfx, int> _startedThisTick = new();
     // Units seen last tick: id -> (where, hurt), to hear them fall.
     private Dictionary<int, (Vector3 At, bool Hurt)> _alive = new(), _aliveNext = new();
@@ -63,7 +72,15 @@ public partial class Sounds : Node3D
         _sim = sim;
         _fog = fog;
         _rig = rig;
-        SoundBank.Build();
+        SoundSettings.Load();
+        SoundSettings.Apply(); // makes the buses the players below play on
+        // The sounds and the music take a second or so to write: that is done beside the game, which goes on
+        // silent until they are ready (see Ready), rather than holding up the match's first frame.
+        _making ??= System.Threading.Tasks.Task.Run(() =>
+        {
+            SoundBank.Make();
+            MusicBank.Make();
+        });
         _listener = new AudioListener3D();
         AddChild(_listener);
         _listener.MakeCurrent();
@@ -77,30 +94,70 @@ public partial class Sounds : Node3D
                 AttenuationFilterCutoffHz = 6000f,
                 AttenuationFilterDb = -12f,
                 DopplerTracking = AudioStreamPlayer3D.DopplerTrackingEnum.Disabled,
+                Bus = SoundSettings.Bus(SoundGroup.Effects),
             };
             AddChild(p);
             _voices.Add(p);
+            _voiceWeight.Add(0);
+            _voiceStart.Add(0);
         }
         for (int i = 0; i < _ui.Length; i++)
         {
-            _ui[i] = new AudioStreamPlayer();
+            _ui[i] = new AudioStreamPlayer { Bus = SoundSettings.Bus(SoundGroup.Effects) };
             AddChild(_ui[i]);
         }
         foreach (Loop l in Enum.GetValues<Loop>())
         {
-            var p = new AudioStreamPlayer { Stream = SoundBank.LoopOf(l), VolumeDb = -80f };
+            var p = new AudioStreamPlayer
+            {
+                VolumeDb = -80f,
+                Bus = SoundSettings.Bus(l == Loop.Battle ? SoundGroup.Effects : SoundGroup.Ambience),
+            };
             AddChild(p);
-            p.Play((float)(_rng.NextDouble() * 4)); // not every loop from its start together
             _loops[l] = p;
             _loopLevel[l] = 0;
+        }
+        // The music's layers start together and are the same length, so they stay in step whatever is faded in.
+        for (int l = 0; l < _music.Length; l++)
+        {
+            _music[l] = new AudioStreamPlayer { VolumeDb = -80f, Bus = SoundSettings.Bus(SoundGroup.Music) };
+            AddChild(_music[l]);
         }
         _lastSeq = sim.Events.NextSeq - 1;
         _lastShotTick = sim.Tick - 1;
         _lastTick = sim.Tick - 1;
-        SoundSettings.Load();
-        SoundSettings.Apply();
         Limit();
-        GD.Print($"Sound bank made in {SoundBank.BuildMs:F0} ms");
+        Ready();
+    }
+
+    private static System.Threading.Tasks.Task? _making;
+    private bool _ready;
+
+    /// <summary>
+    /// Once the sounds are written: makes their streams, starts the loops and the music. False until then (checked
+    /// every tick and frame; a match that starts with the bank already made is ready at once).
+    /// </summary>
+    private bool Ready()
+    {
+        if (_ready) return true;
+        if (_making is { IsCompleted: false } && !SoundBank.Ready) return false;
+        _making?.Wait(); // done: rethrows if writing failed
+        bool fresh = !SoundBank.Ready;
+        SoundBank.Build();
+        MusicBank.Finish();
+        foreach (var (l, p) in _loops)
+        {
+            p.Stream = SoundBank.LoopOf(l);
+            p.Play((float)(_rng.NextDouble() * 4)); // not every loop from its start together
+        }
+        // The music's layers start together and are the same length, so they stay in step whatever is faded in.
+        for (int l = 0; l < _music.Length; l++) _music[l].Stream = MusicBank.Layer((MusicLayer)l);
+        foreach (var m in _music) m.Play();
+        _ready = true;
+        if (fresh)
+            GD.Print($"Sound bank made in {SoundBank.BuildMs:F0} ms, music in {MusicBank.BuildMs:F0} ms, off the main thread " +
+                     $"(layer peaks {MusicBank.Peaks[0]:F2} {MusicBank.Peaks[1]:F2} {MusicBank.Peaks[2]:F2}, all together {MusicBank.Peaks[3]:F2})");
+        return true;
     }
 
     /// <summary>
@@ -124,7 +181,7 @@ public partial class Sounds : Node3D
     {
         _pending.Clear();
         long tick = _sim.Tick - 1;
-        if (tick != _lastTick + 1)
+        if (!Ready() || tick != _lastTick + 1)
         {
             // Ticks run without us (a saved game played back): catch up without a burst of old sounds.
             _lastTick = tick;
@@ -155,22 +212,27 @@ public partial class Sounds : Node3D
             }
             int a = u.IndexOf(shot.Attacker);
             var def = a >= 0 ? defs[u.Def[a]] : null;
+            Sfx cast = def?.Lightning == true ? Sfx.Zap : Sfx.MagicBolt;
             if (!shot.Ranged)
             {
                 blows++;
                 if (shot.Blocked) Want(Sfx.ShieldBlock, to);
-                else Want(def?.Attack switch { AttackKind.Pierce => Sfx.SpearThrust, AttackKind.Crush => Sfx.Crush, _ => Sfx.SwordClash }, to);
+                else Landed(shot, def, to, false);
                 continue;
             }
             if (shot.Splash)
             {
-                Want(def?.Role == UnitRole.Caster ? Sfx.MagicBolt : Sfx.BowRelease, from);
+                Want(def?.Role == UnitRole.Caster ? cast : Sfx.BowRelease, from);
                 Want(Sfx.Blast, to); // heard as it is loosed: close enough to its landing a moment later
                 continue;
             }
-            if (def?.Role == UnitRole.Caster) Want(Sfx.MagicBolt, from);
+            if (def?.Role == UnitRole.Caster) Want(cast, from);
             else if (seenFrom) Want(Sfx.BowRelease, from);
-            if (seenTo) Want(shot.Blocked ? Sfx.ShieldBlock : Sfx.ArrowHit, to);
+            if (seenTo)
+            {
+                if (shot.Blocked) Want(Sfx.ShieldBlock, to);
+                else Landed(shot, def, to, true);
+            }
         }
         _lastShotTick = tick;
 
@@ -178,6 +240,8 @@ public partial class Sounds : Node3D
         foreach (var heal in _sim.Combat.Heals)
             if (heal.Tick == tick && _fog.Sees(heal.ToX.FloorToInt(), heal.ToZ.FloorToInt()))
                 Want(Sfx.Heal, new Vector3(heal.ToX.ToFloat(), heal.ToY + 1, heal.ToZ.ToFloat()) * bs);
+
+        Specials(tick, bs);
 
         // Deaths: a unit seen hurt last tick and gone now fell.
         _aliveNext.Clear();
@@ -218,6 +282,87 @@ public partial class Sounds : Node3D
     }
 
     /// <summary>
+    /// A blow or a shot that landed on something: on a unit, by its weapon and the armour where it struck (steel rings
+    /// on plate, chinks on mail and leather, thuds into flesh), heavier and lower the bigger a share of the target's life
+    /// it took, with a deep thump under the heaviest; on a building or a machine, the weapon on wood.
+    /// </summary>
+    private void Landed(Shot shot, Rts.Sim.Units.UnitDef? by, Vector3 to, bool ranged)
+    {
+        var u = _sim.Units;
+        int t = shot.Target != 0 ? u.IndexOf(shot.Target) : -1;
+        var weapon = ranged ? HitWeapon.Arrow : by?.Attack switch { AttackKind.Pierce => HitWeapon.Stab, AttackKind.Crush => HitWeapon.Crush, _ => HitWeapon.Slash };
+        if (shot.Target == 0 || shot.Part is not { } part)
+        {
+            // A building, a miss, or the ground.
+            Want(ranged ? Sfx.ArrowHit : weapon switch { HitWeapon.Stab => Sfx.SpearThrust, HitWeapon.Crush => Sfx.Crush, _ => Sfx.SwordClash }, to);
+            return;
+        }
+        // A unit gone this tick took its death blow: as heavy as they come.
+        float share = t >= 0 ? shot.Damage / (float)Math.Max(1, _sim.MaxHpOf(t)) : 1f;
+        var def = t >= 0 ? _sim.Content.Units[u.Def[t]] : null;
+        if (def != null && def.Machine)
+        {
+            Want(ranged ? Sfx.ArrowHit : Sfx.ShieldBlock, to);
+            return;
+        }
+        float weight = Math.Clamp(share * 2.5f, 0, 1); // a quarter of its life or more: full weight
+        Want(SoundBank.Hit(weapon, ArmourOf(def, part)), to, gainDb: -2f + 4f * weight, pitch: 1.04f - 0.14f * weight);
+        if (share >= 0.25f && shot.Damage > 0) Want(Sfx.HeavyImpact, to, gainDb: -3f + 3f * weight);
+    }
+
+    /// <summary>How the armour on that part of a unit of that type sounds when struck.</summary>
+    public static ArmourSound ArmourOf(Rts.Sim.Units.UnitDef? def, BodyPart part)
+    {
+        int armour = def?.ArmourOn(part) ?? 0;
+        return armour >= 3 ? ArmourSound.Plate : armour >= 1 ? ArmourSound.Mail : ArmourSound.Flesh;
+    }
+
+    /// <summary>
+    /// The tick's set pieces: heroes' finishing blows, bosses gathering themselves and their moves landing, elemental
+    /// combos, terrain spells and the spells the clans and the fey cast, each heard where it happens if it is seen.
+    /// </summary>
+    private void Specials(long tick, float bs)
+    {
+        var c = _sim.Combat;
+        Vector3 At(Fix64 x, int y, Fix64 z) => new Vector3(x.ToFloat(), y + 1, z.ToFloat()) * bs;
+        Vector3 AtCell(int x, int y, int z) => new Vector3(x + 0.5f, y + 1, z + 0.5f) * bs;
+        bool Seen(Fix64 x, Fix64 z) => _fog.Sees(x.FloorToInt(), z.FloorToInt());
+
+        foreach (var f in c.Finishes)
+            if (f.Tick == tick && Seen(f.X, f.Z)) Want(Sfx.Finisher, At(f.X, f.Y, f.Z), gainDb: f.Boss ? 3f : 0f, pitch: f.Boss ? 0.85f : 1f);
+        foreach (var w in c.Windups)
+            if (w.Began == tick && Seen(w.X, w.Z))
+            {
+                // Stretched to the move's own wind-up, so the swell peaks as it lands.
+                float seconds = (w.Lands - w.Began) / (float)Simulation.TicksPerSecond;
+                Want(Sfx.BossWindup, At(w.X, w.Y, w.Z), gainDb: 2f, pitch: Mathf.Clamp(0.8f / Math.Max(0.3f, seconds), 0.7f, 1.4f));
+            }
+        foreach (var l in c.Landings)
+            if (l.Tick == tick && Seen(l.X, l.Z)) Want(Sfx.BossSlam, At(l.X, l.Y, l.Z), gainDb: 2f);
+        foreach (var r in c.Reactions)
+            if (r.Tick == tick && Seen(r.ToX, r.ToZ))
+                Want(r.Kind switch { ReactionKind.Conduct => Sfx.Conduct, ReactionKind.Freeze => Sfx.Freeze, ReactionKind.Shatter => Sfx.Shatter, _ => Sfx.Melt }, At(r.ToX, r.ToY, r.ToZ));
+
+        var sp = _sim.Spells;
+        foreach (var w in sp.Walls) if (w.Raised == tick) SpellAt(Sfx.SpellEarth, w.Blocks);
+        foreach (var i in sp.IceBridges) if (i.Frozen == tick) SpellAt(Sfx.Freeze, i.Blocks);
+        foreach (var ch in sp.Chasms) if (ch.Opened == tick) SpellAt(Sfx.SpellEarth, ch.Blocks);
+        foreach (var fl in sp.Floods) if (fl.Flooded == tick) SpellAt(Sfx.SpellWater, fl.Blocks);
+        foreach (var s in c.Sleeps) if (s.Cast == tick && _fog.Sees(s.X, s.Z)) Want(Sfx.SpellSleep, AtCell(s.X, s.Y, s.Z));
+        foreach (var p in c.Palls) if (p.Cast == tick && _fog.Sees(p.X, p.Z)) Want(Sfx.SpellDark, AtCell(p.X, p.Y, p.Z));
+        foreach (var k in c.Clouds) if (k.Thrown == tick && Seen(k.X, k.Z)) Want(Sfx.SmokePuff, At(k.X, k.Y, k.Z));
+        foreach (var w in c.Runes) if (w.Carved == tick && _fog.Sees(w.X, w.Z)) Want(Sfx.Ward, AtCell(w.X, w.Y, w.Z));
+    }
+
+    /// <summary>A terrain spell, heard from the middle of the blocks it changed.</summary>
+    private void SpellAt(Sfx s, List<(int X, int Y, int Z)> blocks)
+    {
+        if (blocks.Count == 0) return;
+        var (x, y, z) = blocks[blocks.Count / 2];
+        if (_fog.Sees(x, z)) Want(s, new Vector3(x + 0.5f, y + 0.5f, z + 0.5f) * ChunkMesher.BlockSize);
+    }
+
+    /// <summary>
     /// A worker's stroke at its work, heard in the tick it is seen to land (see <see cref="UnitRenderer.StrokeAt"/>:
     /// each worker keeps its own beat, so a crew does not strike as one).
     /// </summary>
@@ -247,44 +392,105 @@ public partial class Sounds : Node3D
         return Sfx.Dig;
     }
 
-    private void Want(Sfx s, Vector3 at)
+    /// <summary>
+    /// Asks for a sound this tick. Of all asked for, the ones that matter most are played: the nearer to where the
+    /// camera looks, the more if it is on screen, and the bigger the moment (a boss's slam over a footstep's worth).
+    /// </summary>
+    private void Want(Sfx s, Vector3 at, float gainDb = 0, float pitch = 1)
     {
         var flat = new Vector2(at.X - Focus.X, at.Z - Focus.Z);
         float d = flat.Length();
         if (d > HearRange) return;
-        _pending.Add((s, at, d));
+        bool onScreen = _rig.Camera.IsPositionInFrustum(at);
+        _pending.Add((s, at, (d + 4) * (onScreen ? 1 : 2.5f) / Weight(s), gainDb, pitch));
     }
+
+    /// <summary>How much a kind of sound matters when there are more than can be played.</summary>
+    private static float Weight(Sfx s) => s switch
+    {
+        Sfx.BossSlam or Sfx.BossWindup or Sfx.Finisher => 4f,
+        Sfx.Blast or Sfx.Conduct or Sfx.Shatter or Sfx.Freeze or Sfx.SpellEarth or Sfx.SpellWater or Sfx.SpellDark or Sfx.SpellSleep => 2.5f,
+        Sfx.Death or Sfx.TreeFall or Sfx.Rumble or Sfx.HeavyImpact => 1.8f,
+        Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer => 0.6f,
+        _ => 1f,
+    };
+
+    /// <summary>Blows that land on units are counted together against <see cref="HitsPerTick"/>.</summary>
+    private static bool IsHit(Sfx s) => s >= Sfx.SlashPlate && s <= Sfx.ArrowFlesh;
+
+    /// <summary>A blow of hand to hand (on a unit, a shield or a building), for the din.</summary>
+    private static bool IsBlow(Sfx s) => s is Sfx.SwordClash or Sfx.SpearThrust or Sfx.Crush or Sfx.ShieldBlock
+        || (s >= Sfx.SlashPlate && s <= Sfx.CrushFlesh);
 
     /// <summary>Starts the nearest of the tick's sounds, a few of each kind; blows beyond those swell the battle loop.</summary>
     private void StartPending(int blows)
     {
         _startedThisTick.Clear();
-        _pending.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-        int started = 0, blowsPlayed = 0;
-        foreach (var (s, at, _) in _pending)
+        _pending.Sort((a, b) => a.Score.CompareTo(b.Score));
+        int started = 0, blowsPlayed = 0, hits = 0;
+        foreach (var (s, at, score, gain, pitch) in _pending)
         {
             if (started >= PerTick) break;
-            int n = _startedThisTick.GetValueOrDefault(s);
-            if (n >= PerKindPerTick) continue;
-            _startedThisTick[s] = n + 1;
+            if (IsHit(s))
+            {
+                if (hits >= HitsPerTick) continue;
+                hits++;
+            }
+            else
+            {
+                int n = _startedThisTick.GetValueOrDefault(s);
+                if (n >= PerKindPerTick) continue;
+                _startedThisTick[s] = n + 1;
+            }
+            if (!PlayAt(s, at, Weight(s) / Math.Max(1, score), gain, pitch)) continue;
             started++;
-            if (s is Sfx.SwordClash or Sfx.SpearThrust or Sfx.Crush or Sfx.ShieldBlock) blowsPlayed++;
-            PlayAt(s, at);
+            if (IsBlow(s)) blowsPlayed++;
         }
         // Every blow heard adds to the din; it fades over a couple of seconds once the fighting stops.
         _din = Math.Min(1.5f, _din + Math.Max(0, blows - blowsPlayed) * 0.03f + blowsPlayed * 0.01f);
+        int fighting = 0;
+        foreach (var w in _pending)
+            if (IsHit(w.Sound) || IsBlow(w.Sound) || w.Sound is Sfx.Blast or Sfx.Finisher or Sfx.BossSlam or Sfx.ArrowHit) fighting++;
+        _fight = Math.Min(1f, _fight + fighting * 0.05f);
     }
 
-    private void PlayAt(Sfx s, Vector3 at)
+    /// <summary>
+    /// Plays a sound on a free voice, or else on the one playing what matters least (weighed down the longer it has
+    /// played), if that matters less than this; false if nothing could be given up for it.
+    /// </summary>
+    private bool PlayAt(Sfx s, Vector3 at, float weight, float gainDb, float pitch)
     {
-        var p = _voices[_nextVoice];
-        _nextVoice = (_nextVoice + 1) % _voices.Count;
+        int pick = -1;
+        float least = float.MaxValue;
+        for (int i = 0; i < _voices.Count; i++)
+        {
+            if (!_voices[i].Playing)
+            {
+                pick = i;
+                break;
+            }
+            float left = _voiceWeight[i] / (1 + 3 * (float)(_now - _voiceStart[i]));
+            if (left < least)
+            {
+                least = left;
+                pick = i;
+            }
+        }
+        if (pick < 0 || (_voices[pick].Playing && least >= weight))
+        {
+            Dropped++;
+            return false;
+        }
+        var p = _voices[pick];
+        _voiceWeight[pick] = weight;
+        _voiceStart[pick] = _now;
         p.Stream = SoundBank.Effect(s, _rng.Next(SoundBank.Takes));
-        p.PitchScale = 0.93f + 0.14f * (float)_rng.NextDouble();
-        p.VolumeDb = Gain(s);
+        p.PitchScale = pitch * (0.94f + 0.12f * (float)_rng.NextDouble());
+        p.VolumeDb = Gain(s) + gainDb;
         p.Position = at;
         p.Play();
         Played[s] = Played.GetValueOrDefault(s) + 1;
+        return true;
     }
 
     /// <summary>Decibels each kind is played at in the world.</summary>
@@ -292,8 +498,12 @@ public partial class Sounds : Node3D
     {
         Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer => -14f,
         Sfx.BowRelease or Sfx.ArrowHit or Sfx.MagicBolt => -13f,
-        Sfx.Heal => -15f,
-        Sfx.Blast or Sfx.Rumble or Sfx.TreeFall => -8f,
+        Sfx.Heal or Sfx.Ward or Sfx.SpellSleep => -15f,
+        Sfx.ArrowPlate or Sfx.ArrowMail or Sfx.ArrowFlesh => -12f,
+        Sfx.HeavyImpact or Sfx.SmokePuff or Sfx.Melt => -11f,
+        Sfx.Blast or Sfx.Rumble or Sfx.TreeFall or Sfx.SpellEarth or Sfx.SpellWater or Sfx.SpellDark or Sfx.Shatter or Sfx.Conduct => -8f,
+        Sfx.Finisher or Sfx.BossWindup => -6f,
+        Sfx.BossSlam => -4f,
         _ => -10f,
     };
 
@@ -320,14 +530,25 @@ public partial class Sounds : Node3D
             case GameEventKind.BuildingFinished or GameEventKind.GreatWorkBegun or GameEventKind.BandJoined or GameEventKind.TributeSent or GameEventKind.OrderPosted:
                 PlayUi(Sfx.Built, 0.7f, minGap: 1.5);
                 break;
-            case GameEventKind.ResearchDone or GameEventKind.TechDiscovered or GameEventKind.RuinSearched or GameEventKind.LairCleared:
+            case GameEventKind.ResearchDone or GameEventKind.TechDiscovered or GameEventKind.RuinSearched or GameEventKind.VaultFound or GameEventKind.LairCleared:
                 PlayUi(Sfx.Researched, 0.7f, minGap: 1.5);
+                break;
+            case GameEventKind.Ambushed:
+                PlayUi(Sfx.Ambush, 0.85f, minGap: 6);
+                _intensity = Math.Max(_intensity, 0.6f); // the music answers at once
+                break;
+            case GameEventKind.ArmyAmbush when e.Def is (int)ArmyAmbushNews.Sprung or (int)ArmyAmbushNews.Found:
+                PlayUi(Sfx.Ambush, 0.8f, minGap: 6);
+                _intensity = Math.Max(_intensity, 0.6f);
+                break;
+            case GameEventKind.UnitPromoted or GameEventKind.HeroLevelled:
+                PlayUi(Sfx.Promoted, 0.55f, minGap: 2);
                 break;
             case GameEventKind.UnitTrained:
                 PlayUi(Sfx.Trained, 0.6f, minGap: 1);
                 break;
             case GameEventKind.TownHallDestroyed or GameEventKind.TownHallCaptured or GameEventKind.TownLost or GameEventKind.SiteLost
-                or GameEventKind.AwakeningStage or GameEventKind.BroodRising or GameEventKind.LairRaid or GameEventKind.UnitLostToHazard or GameEventKind.BoatLost or GameEventKind.BossRampage or GameEventKind.TownNeedsHelp:
+                or GameEventKind.AwakeningStage or GameEventKind.BroodRising or GameEventKind.WaveCame or GameEventKind.LairRaid or GameEventKind.DeadRaised or GameEventKind.UnitLostToHazard or GameEventKind.BoatLost or GameEventKind.BossRampage or GameEventKind.WarlordTaunt or GameEventKind.TownNeedsHelp:
                 PlayUi(Sfx.Doom, 0.8f, minGap: 6);
                 break;
             case GameEventKind.EnemyTownHallDestroyed or GameEventKind.EnemyTownHallTaken or GameEventKind.TownConquered or GameEventKind.SiteTaken
@@ -341,6 +562,7 @@ public partial class Sounds : Node3D
     public void UpdateFrame(float delta, bool paused)
     {
         _now += delta;
+        if (!Ready()) return;
         var cam = _rig.Camera.GlobalTransform;
         var back = cam.Basis.Z.Normalized();
         // A little above the ground the camera looks at, further up the further out it is zoomed.
@@ -358,8 +580,13 @@ public partial class Sounds : Node3D
         {
             _fireCheck = 0.5f;
             _fireNear = FireNear();
+            LookAround();
         }
-        if (!paused) _din = Math.Max(0, _din - delta * 0.5f);
+        if (!paused)
+        {
+            _din = Math.Max(0, _din - delta * 0.5f);
+            _fight = Math.Max(0, _fight - delta * 0.3f);
+        }
 
         Level(Loop.Wind, 0.18f + 0.35f * (1 - near) + (weather == Weather.Storm ? 0.35f : 0), delta);
         Level(Loop.Birds, part == DayPart.Day && !wet ? 0.35f * near : part == DayPart.Twilight && !wet ? 0.12f * near : 0, delta);
@@ -367,6 +594,96 @@ public partial class Sounds : Node3D
         Level(Loop.Rain, weather == Weather.Storm ? 0.7f : weather == Weather.Rain ? 0.45f : 0, delta);
         Level(Loop.Fire, _fireNear * 0.8f, delta);
         Level(Loop.Battle, Mathf.Clamp(_din, 0, 1) * 0.55f * Mathf.Lerp(0.5f, 1, near), delta);
+        // Folk in the street: by day, and hushed while there is fighting near.
+        float awake = part == DayPart.Day ? 1 : part == DayPart.Twilight ? 0.6f : 0.25f;
+        Level(Loop.Town, _townNear * 0.4f * awake * (wet ? 0.6f : 1) * near * (1 - Mathf.Clamp(_din, 0, 1)), delta);
+        Music(delta, paused);
+    }
+
+    /// <summary>
+    /// How fierce things are near the camera, from the blows heard (the din), the enemies in sight round the camera's
+    /// ground point and a boss winding up there: 0 calm, about 0.4 enemies about, 1 a big fight.
+    /// </summary>
+    public float Target => Mathf.Clamp(Math.Max(_fight, _threat) + (_bossNear ? 0.35f : 0), 0, 1);
+
+    /// <summary>
+    /// How hard the fighting heard is (0..1): every hit, blow and blast near the camera adds to it, and it ebbs over a
+    /// few seconds. About a dozen a second keeps it full; a pair trading blows keeps it low.
+    /// </summary>
+    private float _fight;
+
+    private bool _bossNear;
+
+    /// <summary>
+    /// Fades the music's layers by <see cref="Target"/>: quick to rise as a fight starts, slow to settle after it, so
+    /// it does not drop out between blows. Calm alone in peace; the tension layer as enemies show up; the battle layer
+    /// swelling over it.
+    /// </summary>
+    private void Music(float delta, bool paused)
+    {
+        float target = Target;
+        float rate = target > _intensity ? 0.8f : paused ? 0 : 0.06f;
+        _intensity = Mathf.MoveToward(_intensity, target, rate * delta);
+        float i = _intensity;
+        float calm = 1 - Smooth(0.3f, 0.65f, i);
+        float tension = Smooth(0.1f, 0.4f, i) * (1 - 0.3f * Smooth(0.7f, 1f, i));
+        float battle = Smooth(0.45f, 0.85f, i);
+        Fade(MusicLayer.Calm, 0.55f * Math.Max(calm, 0.0f), delta);
+        Fade(MusicLayer.Tension, 0.6f * tension, delta);
+        Fade(MusicLayer.Battle, 0.7f * battle, delta);
+    }
+
+    private static float Smooth(float a, float b, float x)
+    {
+        float t = Mathf.Clamp((x - a) / (b - a), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    private void Fade(MusicLayer l, float target, float delta)
+    {
+        int k = (int)l;
+        _musicLevel[k] = Mathf.Lerp(_musicLevel[k], target, Mathf.Min(1, delta * 2f));
+        _music[k].VolumeDb = _musicLevel[k] < 0.001f ? -80f : Mathf.LinearToDb(_musicLevel[k]);
+    }
+
+    /// <summary>
+    /// Twice a second: the enemy fighters seen round the camera's ground point (the music's threat), a boss winding up
+    /// there, and how much of the local player's town is round it (the bustle of the streets).
+    /// </summary>
+    private void LookAround()
+    {
+        float bs = ChunkMesher.BlockSize, range = HearRange;
+        int me = PlayerControl.LocalPlayer;
+        var u = _sim.Units;
+        var defs = _sim.Content.Units;
+        int enemies = 0;
+        for (int i = 0; i < u.Count; i++)
+        {
+            int owner = u.Owner[i];
+            if (owner == me || (me >= 0 && !_sim.Truces.Hostile(me, owner))) continue;
+            var def = defs[u.Def[i]];
+            if (!def.CanAttack || def.Role == UnitRole.Worker || !_fog.Shows(i)) continue;
+            // Beasts at their lairs are not a threat until they are on someone.
+            if (owner == Simulation.WildPlayer && u.Target[i] == 0 && u.TargetBuilding[i] == 0 && u.Order[i] != UnitOrder.Chase) continue;
+            float d = new Vector2(u.X[i].ToFloat() * bs - Focus.X, u.Z[i].ToFloat() * bs - Focus.Z).Length();
+            if (d < range) enemies++;
+        }
+        _enemiesNear = enemies;
+        _threat = enemies == 0 ? 0 : Mathf.Clamp(0.3f + enemies / 40f, 0, 0.55f);
+        _bossNear = false;
+        foreach (var w in _sim.Combat.Windups)
+            if (_fog.Sees(w.X.FloorToInt(), w.Z.FloorToInt())
+                && new Vector2(w.X.ToFloat() * bs - Focus.X, w.Z.ToFloat() * bs - Focus.Z).Length() < range)
+                _bossNear = true;
+        float town = 0;
+        if (me >= 0)
+            foreach (var b in _sim.Buildings.All)
+            {
+                if (b.Owner != me) continue;
+                float d = new Vector2(b.X * bs - Focus.X, b.Z * bs - Focus.Z).Length();
+                if (d < range * 0.8f) town += 1 - d / (range * 0.8f);
+            }
+        _townNear = Mathf.Clamp(town / 4f, 0, 1);
     }
 
     /// <summary>Eases a loop toward a level (0..1) over about a second.</summary>
@@ -403,7 +720,10 @@ public partial class Sounds : Node3D
                 kinds.Add($"{s}:{n}");
             }
         string loops = string.Join(",", LoopLevels());
-        return $"sound={SoundSettings.Level.ToString().ToLowerInvariant()} sounds_played={total} sound_kinds={(kinds.Count > 0 ? string.Join(",", kinds) : "none")} loops={loops}";
+        string music = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"Calm:{_musicLevel[0]:F2},Tension:{_musicLevel[1]:F2},Battle:{_musicLevel[2]:F2}");
+        return $"sound={SoundSettings.Level.ToString().ToLowerInvariant()} sounds_played={total} sound_kinds={(kinds.Count > 0 ? string.Join(",", kinds) : "none")} loops={loops} " +
+               string.Create(System.Globalization.CultureInfo.InvariantCulture, $"music={music} intensity={_intensity:F2} enemies_near={_enemiesNear} sounds_dropped={Dropped}");
     }
 
     private IEnumerable<string> LoopLevels()

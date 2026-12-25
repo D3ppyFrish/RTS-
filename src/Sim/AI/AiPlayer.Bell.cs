@@ -21,7 +21,7 @@ public sealed partial class AiPlayer
         int enemies = 0, mine = 0;
         for (int i = 0; i < u.Count; i++)
         {
-            if (u.Hp[i] <= 0 || u.Subdued[i] || u.Aboard[i] != 0) continue;
+            if (u.Hp[i] <= 0 || u.Subdued[i] || u.Aboard[i] != 0 || u.Guise[i] != 0) continue;
             var def = sim.Content.Units[u.Def[i]];
             if (!def.CanAttack || def.IsGame || def.Role is UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler) continue;
             if (hall.ColumnDistance(u.X[i].FloorToInt(), u.Z[i].FloorToInt()) > bell.Radius) continue;

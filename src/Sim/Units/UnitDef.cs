@@ -23,6 +23,11 @@ public enum UnitRole : byte
     Hauler,
     /// <summary>A boat: sails on water and carries units across it (see <see cref="UnitDef.Seats"/> and <see cref="BoatSystem"/>), and does not fight.</summary>
     Boat,
+    /// <summary>
+    /// A flyer a player trains (the glider, the skyreaver): it flies over walls and water (see <see cref="UnitDef.Flight"/>),
+    /// scouts and raids, and is shot down by archers and towers. Wild flyers (the harpies) stay monsters.
+    /// </summary>
+    Flyer,
 }
 
 /// <summary>Static description of a unit type, loaded from <c>data/units.json</c>.</summary>
@@ -114,6 +119,11 @@ public sealed class UnitDef
     /// <see cref="World.FireSystem.IgniteAround"/>).
     /// </summary>
     public bool Ignites { get; init; }
+    /// <summary>
+    /// Its hits are charged with lightning (<c>"lightning"</c> in the data: the mages' blasts): one that lands on a unit
+    /// standing in water runs through the water to the enemies wading near it (see <see cref="CombatSystem.Conduct"/>).
+    /// </summary>
+    public bool Lightning { get; init; }
     /// <summary>
     /// Extra damage it takes from attacks by each role, in percent (indexed by <see cref="UnitRole"/>), or
     /// null if it has no weakness beyond the role table's.
@@ -274,6 +284,18 @@ public sealed class UnitDef
     /// the work (see <c>CombatSystem.HasteOf</c>).
     /// </summary>
     public int Hasten { get; init; }
+    /// <summary>
+    /// Percent faster its own side's amphibious units (itself included) regenerate while within its
+    /// <see cref="Rally"/> range, as if they stood in the water (which doubles it, so 100 matches the water; the
+    /// better of the two counts, not both). The cold still stops it. The Reptilians' Swamp king carries its mire with
+    /// it (see <c>CombatSystem.MireOf</c>).
+    /// </summary>
+    public int Mire { get; init; }
+    /// <summary>
+    /// The wood answers it (<c>"greening"</c>, the Elves' Wildwood queen; see <c>CombatSystem.Greening.cs</c>): while it
+    /// stands still, trees spring up round it. Null for every other unit.
+    /// </summary>
+    public GreeningDef? Greening { get; init; }
 
     /// <summary>
     /// A war drummer (<c>"drums"</c> in the data; the Orcs'): its own side's broken units within its
@@ -305,6 +327,24 @@ public sealed class UnitDef
     /// <see cref="GoreDef.Blow"/> percent more and knocking it down. Null for every other unit.
     /// </summary>
     public GoreDef? Gore { get; init; }
+    /// <summary>
+    /// Flight (<c>"flies"</c>, the harpies; see <c>UnitMovement.Flight.cs</c>): it flies straight wherever it goes, over
+    /// walls, water and cliffs, <see cref="FlightDef.Height"/> blocks over the ground, out of reach of blows struck
+    /// hand to hand, and comes down to strike, staying low <see cref="FlightDef.LowTicks"/> after. Null for every other unit.
+    /// </summary>
+    public FlightDef? Flight { get; init; }
+    /// <summary>True if the unit flies (see <see cref="Flight"/>).</summary>
+    public bool Flies => Flight != null;
+    /// <summary>
+    /// A boss's fight (<c>"boss"</c> on a monster, see <c>CombatSystem.Bosses.cs</c>): its telegraphed moves, how long it
+    /// stands cracked open after one, and how it changes once wounded. Null for every other unit.
+    /// </summary>
+    public BossDef? Boss { get; init; }
+    /// <summary>
+    /// The monster is a dragon (<c>"dragon"</c>; see <c>MonsterSystem.Dragon.cs</c>): its den is a hoard that can be robbed,
+    /// it wakes with warning and scorches the forests it flies over. Null for any other unit.
+    /// </summary>
+    public DragonDef? Dragon { get; init; }
     /// <summary>
     /// A powder keg it carries (<c>"keg"</c>, the goblins' gadget; see <c>CombatSystem.Kegs.cs</c>): its first blow at a
     /// building lights it, and it blows up there and dies with it. Null for every other unit.
@@ -519,6 +559,20 @@ public sealed class WebDef
     public int EveryTicks { get; init; }
 }
 
+/// <summary>
+/// Trees springing up round a unit that stands still (see <see cref="UnitDef.Greening"/>): every <see cref="EveryTicks"/>
+/// one grows on the nearest tree square with room within <see cref="Radius"/> columns, until <see cref="Most"/> stand that near.
+/// </summary>
+public sealed class GreeningDef
+{
+    /// <summary>Ticks between two trees (<c>"every"</c> in the data, seconds).</summary>
+    public int EveryTicks { get; init; } = 4 * Simulation.TicksPerSecond;
+    /// <summary>Columns from the unit within which a tree may spring up, and within which they are counted.</summary>
+    public int Radius { get; init; } = 8;
+    /// <summary>Trees standing within <see cref="Radius"/> at which no more spring up.</summary>
+    public int Most { get; init; } = 8;
+}
+
 /// <summary>A bewitching blow (<c>"bewitch"</c> on a unit): the struck unit's blows deal less for a while.</summary>
 public sealed class BewitchDef
 {
@@ -526,6 +580,99 @@ public sealed class BewitchDef
     public int Percent { get; init; } = 40;
     /// <summary>Ticks the bewitching lasts (<c>"time"</c> in the data, seconds).</summary>
     public int Ticks { get; init; } = 3 * Simulation.TicksPerSecond;
+}
+
+/// <summary>Flight (<c>"flies"</c> on a unit): how high it flies and how long it stays low after a blow.</summary>
+public sealed class FlightDef
+{
+    /// <summary>Blocks over the highest ground under it and ahead that it flies at (<c>"height"</c>).</summary>
+    public int Height { get; init; } = 6;
+    /// <summary>Ticks it stays down after striking a blow before it climbs again (<c>"low"</c> in the data, tenths of a second).</summary>
+    public int LowTicks { get; init; } = 3 * Simulation.TicksPerSecond / 2;
+    /// <summary>
+    /// True if it snatches what a worker it strikes carries (<c>"snatch"</c>) and flies it home to its lair's hoard,
+    /// as a raider does (see <c>MonsterSystem.Raids.cs</c>).
+    /// </summary>
+    public bool Snatch { get; init; }
+    /// <summary>
+    /// Shots that bring it down out of the air (<c>"ground"</c>; 0 never): a shot that lands on it counts 1, a flyer's
+    /// blow 2 and a siege engine's 4, and the count wanes by a quarter each second (see <c>CombatSystem.Dragon.cs</c>).
+    /// </summary>
+    public int Ground { get; init; }
+    /// <summary>Ticks it is held down on the ground once brought down (<c>"grounded"</c>, in seconds).</summary>
+    public int GroundedTicks { get; init; }
+}
+
+/// <summary>Where a boss's move lands (see <see cref="BossMoveDef.At"/>).</summary>
+public enum BossAim : byte
+{
+    /// <summary>Round the foe it is fighting (or the nearest within reach).</summary>
+    Foe,
+    /// <summary>Round the boss itself.</summary>
+    Self,
+    /// <summary>Round the furthest foe within reach, at least a few columns off: the archers at the back.</summary>
+    Far,
+}
+
+/// <summary>
+/// One of a boss's telegraphed moves (an entry of <c>"moves"</c> in <c>"boss"</c>): the boss stops and winds up for
+/// <see cref="WindupTicks"/> while a ring on the ground shows where it will land, then everyone of its foes standing in
+/// the ring takes the blow. A move with <see cref="ExposedTicks"/> leaves the boss cracked open after.
+/// </summary>
+public sealed class BossMoveDef
+{
+    /// <summary>Its id (<c>"id"</c>), for the looks.</summary>
+    public required string Id { get; init; }
+    /// <summary>What the player is told it is (<c>"name"</c>): "Ground slam".</summary>
+    public required string Name { get; init; }
+    /// <summary>Where it lands (<c>"at"</c>: <c>"foe"</c>, <c>"self"</c> or <c>"far"</c>).</summary>
+    public BossAim At { get; init; }
+    /// <summary>How far from the boss the ring's middle can be (<c>"range"</c>, columns; 0 round itself).</summary>
+    public Fix64 Range { get; init; }
+    /// <summary>The ring's radius (<c>"radius"</c>, columns).</summary>
+    public Fix64 Radius { get; init; } = Fix64.FromInt(3);
+    /// <summary>Ticks the boss winds up before it lands (<c>"windup"</c> in the data, tenths of a second).</summary>
+    public int WindupTicks { get; init; } = 2 * Simulation.TicksPerSecond;
+    /// <summary>The blow everyone in the ring takes, before armour (<c>"damage"</c>).</summary>
+    public int Damage { get; init; }
+    /// <summary>How it hurts (<c>"attack"</c>, the boss's own if not given).</summary>
+    public AttackKind Attack { get; init; }
+    /// <summary>Ticks between one of these moves and the next (<c>"every"</c>, seconds).</summary>
+    public int EveryTicks { get; init; } = 10 * Simulation.TicksPerSecond;
+    /// <summary>Ticks after the boss first fights before it first uses it (<c>"first"</c>, seconds).</summary>
+    public int FirstTicks { get; init; } = 4 * Simulation.TicksPerSecond;
+    /// <summary>Ticks the boss stands cracked open after it lands (<c>"exposed"</c>, tenths of a second; 0 for none).</summary>
+    public int ExposedTicks { get; init; }
+    /// <summary>True if it uses it only once wounded (<c>"wounded"</c>).</summary>
+    public bool Wounded { get; init; }
+    /// <summary>Ticks the struck are knocked down (<c>"down"</c>, tenths of a second; 0 for none).</summary>
+    public int DownTicks { get; init; }
+    /// <summary>
+    /// Fire (<c>"burns"</c>): the damage the move does to each building in its ring, and every block of tree in it catches
+    /// alight (in weather a fire can be lit in); 0 for a move that does not burn.
+    /// </summary>
+    public int Burns { get; init; }
+}
+
+/// <summary>A boss's fight (<c>"boss"</c> on a monster): see <see cref="UnitDef.Boss"/> and <c>CombatSystem.Bosses.cs</c>.</summary>
+public sealed class BossDef
+{
+    /// <summary>Its telegraphed moves (<c>"moves"</c>), in the order it tries them.</summary>
+    public required BossMoveDef[] Moves { get; init; }
+    /// <summary>Percent more damage it takes while cracked open after a move (<c>"open"</c>).</summary>
+    public int OpenPercent { get; init; } = 50;
+    /// <summary>The percent of its hit points at or under which it is wounded for good (<c>"wounded"</c>, in <c>"at"</c>).</summary>
+    public int WoundedAt { get; init; } = 50;
+    /// <summary>Armour it loses on every part once wounded (<c>"armour"</c> in <c>"wounded"</c>).</summary>
+    public int WoundedArmour { get; init; }
+    /// <summary>Percent faster it strikes once wounded (<c>"faster"</c> in <c>"wounded"</c>).</summary>
+    public int WoundedFaster { get; init; }
+    /// <summary>The monster it calls up once wounded (<c>"summon"</c>'s <c>"unit"</c> in <c>"wounded"</c>), or null.</summary>
+    public UnitDef? Summon { get; internal set; }
+    /// <summary>How many it calls up (<c>"summon"</c>'s <c>"count"</c>).</summary>
+    public int SummonCount { get; init; }
+    /// <summary>What the players near are told as it is wounded (<c>"say"</c> in <c>"wounded"</c>).</summary>
+    public string Say { get; init; } = "";
 }
 
 /// <summary>A charge that gores (<c>"gore"</c> on a unit): the run it needs, the blow it lands and how long it knocks down.</summary>
@@ -583,6 +730,11 @@ public sealed class LairDef
     /// </summary>
     public bool DuskTree { get; init; }
     /// <summary>
+    /// The monster guards a sealed vault in the deep caves (see <see cref="World.RuinSystem.Vaults"/>): a lair of it
+    /// stands in each vault's doorway, it has no lair at the starts, and the vault cannot be searched while it lives.
+    /// </summary>
+    public bool Vault { get; init; }
+    /// <summary>
     /// Where lairs of this monster are spread across the map besides the starts' (see
     /// <see cref="MonsterSystem.PlaceWild"/>): the biome their dens are in, or null for none.
     /// </summary>
@@ -634,12 +786,23 @@ public sealed class LairDef
     /// </summary>
     public bool Cave { get; init; }
     /// <summary>
+    /// True if its den is put on high ground (<c>perch</c> in the data, the harpies' eyries): of the columns of its
+    /// biome that would do, only one at least as high as the ground for <see cref="MonsterSystem.PerchRadius"/> round it.
+    /// </summary>
+    public bool Perch { get; init; }
+    /// <summary>
     /// A totem the wild side raises at each lair spread across the map (see <see cref="MonsterSystem"/>): at the back
     /// of a hill cave's chamber, else beside the den. The lair is cleared, and its reward paid, only when the totem is
     /// knocked down, to the player who struck it last; until then a pack killed to the last leaves the lair standing.
     /// Null for none. <c>totem</c> in the data, a building of kind totem.
     /// </summary>
     public Economy.BuildingDef? Totem { get; internal set; }
+    /// <summary>
+    /// The other kinds of monster this one fights over the land (<c>rivals</c> in the data, see MonsterSystem.Wilds.cs):
+    /// a pack at home goes after one of them that comes within its guard radius as it would a player's unit, and wild
+    /// game named here is its prey, hunted while the pack is hungry. Empty for none.
+    /// </summary>
+    public IReadOnlyList<UnitDef> Rivals { get; internal set; } = Array.Empty<UnitDef>();
     /// <summary>
     /// The packs spread across the map found new lairs the longer they are left (see <see cref="MonsterSystem"/>,
     /// "Spreading"): every this many ticks a lair whose pack is at full strength and not fighting has a new pack born
@@ -662,6 +825,19 @@ public sealed class LairDef
     /// "Raids"), or null if it never does. <c>raid</c> in the data.
     /// </summary>
     public RaidDef? Raid { get; init; }
+    /// <summary>
+    /// The lair's raiders go under the ground (the rockmaws, see <see cref="MonsterSystem"/>, "Burrowers"): they dig in at
+    /// the den, tunnel straight at the storage they raid under walls and all, and burst up beside it, or under an army in
+    /// their way; null for raiders that walk or fly. Needs <see cref="Raid"/>. <c>burrow</c> in the data.
+    /// </summary>
+    public BurrowDef? Burrow { get; init; }
+    /// <summary>
+    /// The lair's raiders go in disguise (the skinchangers, see <c>MonsterSystem.Skinchangers.cs</c>): each takes the shape of
+    /// a worker of the player it raids at the den, walks into their town as one of theirs, does mischief there and slips
+    /// away with what it stole, until someone catches it; null for raiders that come as they are. Needs <see cref="Raid"/>.
+    /// <c>guise</c> in the data.
+    /// </summary>
+    public GuiseDef? Guise { get; init; }
     /// <summary>
     /// The pack hunts by night (the werewolves, see <see cref="MonsterSystem"/>, "Night hunters"): by day it sleeps at its
     /// den, and by night it goes after units this far (blocks) from the den that stand out of the light; 0 for a pack that
@@ -687,6 +863,25 @@ public sealed class LairDef
     /// killed, and only a rite of a unit that heals, said at it, clears it; null for any other lair. <c>barrow</c> in the data.
     /// </summary>
     public BarrowDef? Barrow { get; init; }
+    /// <summary>
+    /// The lair is a bandit hideout (the bandits, see <see cref="MonsterSystem"/>, "Bandits"): its camp lies hidden under the
+    /// trees, and from time to time it sends a party out to lie in wait by the road a player's caravan or cart is on, fall on
+    /// the next one that passes without a strong escort and carry its load home; null for any other lair. <c>waylay</c>.
+    /// </summary>
+    public WaylayDef? Waylay { get; init; }
+    /// <summary>
+    /// The lair is a necromancer's (see <see cref="MonsterSystem"/>, "Necromancers"): its pack is the necromancer alone, who
+    /// from time to time walks out to the place nearby where most blood was spilled and raises the dead there, sending them
+    /// on the nearest town; killing the necromancer clears it and every one of the dead it raised falls; null for any other
+    /// lair. <c>necro</c> in the data.
+    /// </summary>
+    public NecroDef? Necro { get; init; }
+    /// <summary>
+    /// The lair is a warlord's war camp (see <see cref="MonsterSystem"/>, "The warlord"): its pack is the warlord alone, a
+    /// named raider chief who musters a warband at the camp, picks a rival player to hunt, runs home when beaten and comes
+    /// back stronger and ready for the troops that beat him, until he is killed; null for any other lair. <c>warlord</c>.
+    /// </summary>
+    public WarlordDef? Warlord { get; init; }
     /// <summary>A cleared lair leaves a den some faction can use once: the lair has a prize. Never the dusk tree's.</summary>
     public bool Den => Prizes.Count > 0;
 
@@ -722,6 +917,63 @@ public sealed class RaidDef
 }
 
 /// <summary>
+/// How a lair's raiders go in disguise (see <see cref="LairDef.Guise"/>, the skinchangers): each takes the shape of a worker
+/// of the player it raids, does <see cref="Acts"/> acts of mischief in their town (wrecking a workshop, then stealing from
+/// the storage), each taking <see cref="WorkTicks"/>, and slips away home. A soldier of theirs that keeps within
+/// <see cref="Spot"/> columns of it for <see cref="WatchTicks"/> unmasks it, and so does any blow; right after an act it is
+/// caught in the act by any of theirs who sees it near.
+/// </summary>
+public sealed class GuiseDef
+{
+    /// <summary>Columns from it within which a soldier of the player it fools watches it (<c>spot</c>).</summary>
+    public int Spot { get; init; }
+    /// <summary>Ticks of being watched (a soldier within <see cref="Spot"/>) that unmask it (<c>watch</c>, in seconds); a guard watches twice as hard.</summary>
+    public int WatchTicks { get; init; }
+    /// <summary>Acts of mischief it does in the town before it slips away home (<c>acts</c>); the last is always a theft.</summary>
+    public int Acts { get; init; }
+    /// <summary>Ticks each act takes, standing at the building (<c>work</c>, in seconds).</summary>
+    public int WorkTicks { get; init; }
+    /// <summary>Ticks a workshop it wrecks stands idle (<c>stall</c>, in seconds).</summary>
+    public int StallTicks { get; init; }
+    /// <summary>Percent of each good in a workshop it wrecks that is spoiled (<c>spoil</c>).</summary>
+    public int Spoil { get; init; }
+    /// <summary>Ticks after an act it is caught in the act: any soldier of theirs within twice <see cref="Spot"/> that sees it unmasks it at once (<c>caught</c>, in seconds).</summary>
+    public int CaughtTicks { get; init; }
+    /// <summary>Columns from the storage it goes for beyond which a worker of theirs seen walking in from the wilds is a stranger to them (<c>town</c>).</summary>
+    public int Town { get; init; }
+}
+
+/// <summary>
+/// How a lair's raiders burrow (see <see cref="LairDef.Burrow"/>): each digs in where it stands for <see cref="DigTicks"/>
+/// (still, and open to blows), then goes under the ground and tunnels straight for where it is going at
+/// <see cref="Speed"/> blocks a second, unseen but for the churned earth over it, under walls, water and buildings
+/// alike. It bursts up beside the storage it raids, or under <see cref="Army"/> or more enemy soldiers within
+/// <see cref="Radius"/> of it on the way: everyone within <see cref="Radius"/> takes <see cref="Burst"/> damage and is
+/// thrown down for <see cref="KnockTicks"/>, those holding their ground half the damage and keeping their feet. A
+/// listening post that hears it drives it up where it is, dazed for <see cref="DazeTicks"/>, with no burst. The player
+/// it is coming for feels the ground rumble once it is within <see cref="Warn"/> columns of the storage.
+/// </summary>
+public sealed class BurrowDef
+{
+    /// <summary>Blocks a second it tunnels (<c>speed</c> in the data).</summary>
+    public Fix64 Speed { get; init; }
+    /// <summary>Ticks it takes to dig in (<c>dig</c>, in seconds).</summary>
+    public int DigTicks { get; init; }
+    /// <summary>Damage to each enemy within <see cref="Radius"/> when it bursts up (<c>burst</c>).</summary>
+    public int Burst { get; init; }
+    /// <summary>Columns round it that a burst reaches, and that it feels an army in (<c>radius</c>).</summary>
+    public int Radius { get; init; }
+    /// <summary>Enemy soldiers within <see cref="Radius"/> it bursts up under on the way (<c>army</c>).</summary>
+    public int Army { get; init; }
+    /// <summary>Columns from the storage it is coming for at which its owner feels the ground rumble (<c>warn</c>).</summary>
+    public int Warn { get; init; }
+    /// <summary>Ticks those it bursts under lie thrown down (<c>knock</c>, in tenths of a second).</summary>
+    public int KnockTicks { get; init; }
+    /// <summary>Ticks it lies dazed when a listening post drives it up (<c>daze</c>, in seconds).</summary>
+    public int DazeTicks { get; init; }
+}
+
+/// <summary>
 /// How a pirate cove raids by sea (see <see cref="LairDef.Sea"/>): from <see cref="FirstTicks"/> into the match, and every
 /// <see cref="EveryTicks"/> after, a cove more than <see cref="Party"/> strong whose <see cref="Ship"/> lies at its berth
 /// sends that many of its pack aboard and sails for the players' boats within <see cref="Range"/> columns of the den, then
@@ -746,6 +998,27 @@ public sealed class SeaRaidDef
     public int GiveUpTicks { get; init; }
     /// <summary>Ticks after the ship is lost before the cove has a new one at its berth (<c>rebuild</c>, in seconds).</summary>
     public int RebuildTicks { get; init; }
+}
+
+/// <summary>
+/// A dragon's ways (see <see cref="UnitDef.Dragon"/> and <c>MonsterSystem.Dragon.cs</c>): the gold heaped in its den, what a
+/// thief takes of it, how long it takes to wake once robbed, the warning everyone has before it sets out, and how its
+/// flights set the forests under it alight.
+/// </summary>
+public sealed class DragonDef
+{
+    /// <summary>Gold heaped in its den at match start (<c>hoard</c>); whoever kills it takes what is left.</summary>
+    public int Hoard { get; init; }
+    /// <summary>Gold a worker of a player's standing in the hoard takes each second it sleeps (<c>steal</c>).</summary>
+    public int Steal { get; init; }
+    /// <summary>Columns from the den within which a worker is in the hoard (<c>reach</c>).</summary>
+    public int Reach { get; init; }
+    /// <summary>Ticks from the first theft to its waking (<c>wake</c>, in seconds).</summary>
+    public int WakeTicks { get; init; }
+    /// <summary>Ticks before it sets out on a rampage that every player is warned (<c>warn</c>, in seconds).</summary>
+    public int WarnTicks { get; init; }
+    /// <summary>Percent chance each second, flying out on a rampage, that it sets the tree under it alight (<c>scorch</c>).</summary>
+    public int Scorch { get; init; }
 }
 
 /// <summary>
@@ -781,6 +1054,181 @@ public sealed class BarrowDef
     public int Range { get; init; }
     /// <summary>Ticks a unit that heals has to stand at the barrow to lay it to rest (<c>rite</c>, in seconds).</summary>
     public int RiteTicks { get; init; }
+}
+
+/// <summary>
+/// How a bandit hideout waylays the roads (see <see cref="LairDef.Waylay"/>): from <see cref="FirstTicks"/> into the match,
+/// and <see cref="EveryTicks"/> after each ambush is over, a hideout more than <see cref="Party"/> strong sends that many to
+/// lie in wait on the route of a player's caravan or cart within <see cref="Range"/> columns of the camp. Lying there they are
+/// hidden; the first caravan or cart to come within <see cref="Spring"/> columns of them with fewer than a party's worth of
+/// fighting units within <see cref="Escort"/> columns of it is fallen on (first blows <see cref="Strike"/> percent harder),
+/// and each bandit that reaches it takes up to <see cref="Carry"/> of its load home. A party that waits
+/// <see cref="WaitTicks"/> with nothing passing goes home.
+/// </summary>
+public sealed class WaylayDef
+{
+    /// <summary>Ticks into the match before the first ambush is laid (<c>first</c> in the data, in seconds).</summary>
+    public int FirstTicks { get; init; }
+    /// <summary>Ticks from one ambush's end to the next one's laying (<c>every</c>, in seconds).</summary>
+    public int EveryTicks { get; init; }
+    /// <summary>Bandits sent each time; the hideout keeps at least one more at home.</summary>
+    public int Party { get; init; }
+    /// <summary>How far from the camp (columns) a caravan or cart may be for its road to be waylaid.</summary>
+    public int Range { get; init; }
+    /// <summary>Ticks a party lies in wait before it gives up and goes home (<c>wait</c>, in seconds).</summary>
+    public int WaitTicks { get; init; }
+    /// <summary>Columns from the ambush a caravan or cart has to come for the party to fall on it.</summary>
+    public int Spring { get; init; }
+    /// <summary>Columns from a caravan or cart within which its owner's fighting units count as its escort.</summary>
+    public int Escort { get; init; }
+    /// <summary>The most goods each bandit takes from what a caravan or cart carries.</summary>
+    public int Carry { get; init; }
+    /// <summary>How many percent harder each bandit's first blow out of the ambush is.</summary>
+    public int Strike { get; init; }
+}
+
+/// <summary>
+/// How a necromancer raises the dead (see <see cref="LairDef.Necro"/>): from <see cref="FirstTicks"/> into the match, and
+/// <see cref="EveryTicks"/> after each raising, the necromancer looks for the battlefield within <see cref="Range"/> columns
+/// of the lair: the spot with the most blood on the ground within <see cref="Field"/> columns of it, at least
+/// <see cref="Blood"/>. He walks there, stands over it for <see cref="CastTicks"/>, and raises one of <see cref="Risen"/> for
+/// each <see cref="Units.MonsterSystem.RisenBlood"/> of blood, up to <see cref="Party"/> at a time and <see cref="Most"/> of
+/// them standing at once; the blood is gone. The first <see cref="Guards"/> keep by him; the rest march on the players'
+/// storage nearest the battlefield within <see cref="March"/> columns.
+/// </summary>
+public sealed class NecroDef
+{
+    /// <summary>Ticks into the match before the first raising (<c>first</c> in the data, in seconds).</summary>
+    public int FirstTicks { get; init; }
+    /// <summary>Ticks from one raising to the next (<c>every</c>, in seconds).</summary>
+    public int EveryTicks { get; init; }
+    /// <summary>How far from the lair (columns) a battlefield may be.</summary>
+    public int Range { get; init; }
+    /// <summary>The least blood on the ground within <see cref="Field"/> of a spot for it to be a battlefield worth raising.</summary>
+    public int Blood { get; init; }
+    /// <summary>Columns from a battlefield's middle whose blood counts, and whose dead rise.</summary>
+    public int Field { get; init; }
+    /// <summary>Ticks the necromancer stands over the battlefield before the dead rise (<c>cast</c>, in seconds).</summary>
+    public int CastTicks { get; init; }
+    /// <summary>The most dead raised at one time.</summary>
+    public int Party { get; init; }
+    /// <summary>The most dead of the necromancer's standing at once; at that many he raises no more.</summary>
+    public int Most { get; init; }
+    /// <summary>How many of the dead keep by the necromancer as his guard (and rise with him at the start); the rest march.</summary>
+    public int Guards { get; init; }
+    /// <summary>How far from the battlefield (columns) a storage may be and still be marched on.</summary>
+    public int March { get; init; }
+    /// <summary>What the dead rise as (<c>risen</c>, a unit id): a monster with no lair.</summary>
+    public UnitDef Risen { get; internal set; } = null!;
+}
+
+/// <summary>
+/// How a warlord hunts (see <see cref="LairDef.Warlord"/> and "The warlord" in docs/rules.md): at his camp he musters a
+/// recruit every <see cref="MusterTicks"/> while the camp stands, up to <see cref="Band"/> and <see cref="Grow"/> more for
+/// each time he got away (at most <see cref="Most"/>). From <see cref="FirstTicks"/>, and <see cref="RestTicks"/> after each
+/// hunt, he sets out with them after his rival. Hurt to <see cref="Flee"/> percent of his hit points he runs for his camp,
+/// up to <see cref="Escapes"/> times while it stands; each time he gets home he is harder to hurt
+/// (<see cref="Hardened"/>), his warband is ready for the kind of troops that hurt it most
+/// (<see cref="Prepared"/>), and his bounty grows (<see cref="Bounty"/>).
+/// </summary>
+public sealed class WarlordDef
+{
+    /// <summary>Ticks into the match before his first hunt (<c>first</c> in the data, in seconds).</summary>
+    public int FirstTicks { get; init; }
+    /// <summary>Ticks he rests at his camp after a hunt (<c>rest</c>, in seconds).</summary>
+    public int RestTicks { get; init; }
+    /// <summary>Ticks between recruits joining at the camp (<c>muster</c>, in seconds).</summary>
+    public int MusterTicks { get; init; }
+    /// <summary>The warband he musters before his first hunt, and sets out with at least (if the camp stands).</summary>
+    public int Band { get; init; }
+    /// <summary>More recruits the warband grows to for each time he got away (<c>grow</c>).</summary>
+    public int Grow { get; init; }
+    /// <summary>The most the warband grows to.</summary>
+    public int Most { get; init; }
+    /// <summary>Percent of his hit points at or below which he runs for his camp.</summary>
+    public int Flee { get; init; }
+    /// <summary>How many times he can get away; after that he fights to the death.</summary>
+    public int Escapes { get; init; }
+    /// <summary>Ticks a hunt lasts before he turns for home (<c>give</c>, in seconds).</summary>
+    public int GiveUpTicks { get; init; }
+    /// <summary>Percent less his warband and he take from the kind of troops they are ready for.</summary>
+    public int Prepared { get; init; }
+    /// <summary>Percent less he and his warband take from everything for each time he got away.</summary>
+    public int Hardened { get; init; }
+    /// <summary>Percent more of the lair's reward he is worth for each time he got away.</summary>
+    public int Bounty { get; init; }
+    /// <summary>His recruits: the plain axe and the three he trains against riders, bowmen and foot soldiers (unit ids <c>band</c>).</summary>
+    public UnitDef Axe { get; internal set; } = null!;
+    /// <summary>Shield-bearers: ready for bowmen and casters.</summary>
+    public UnitDef Shield { get; internal set; } = null!;
+    /// <summary>Pikemen: ready for riders.</summary>
+    public UnitDef Pike { get; internal set; } = null!;
+    /// <summary>Bowmen: ready for foot soldiers.</summary>
+    public UnitDef Bow { get; internal set; } = null!;
+    /// <summary>The relic he bears, dropped where he dies (<c>relic</c>), or null.</summary>
+    public Content.RelicDef? Relic { get; internal set; }
+    /// <summary>The warlords he can be, one picked for each map from its seed (<c>chiefs</c>).</summary>
+    public IReadOnlyList<WarlordChief> Chiefs { get; init; } = Array.Empty<WarlordChief>();
+
+    /// <summary>The recruit trained to stand against that kind of foe, or the plain axe.</summary>
+    public UnitDef Against(WarbandFoe foe) => foe switch
+    {
+        WarbandFoe.Ranged => Shield,
+        WarbandFoe.Riders => Pike,
+        WarbandFoe.Foot => Bow,
+        _ => Axe,
+    };
+}
+
+/// <summary>Which of a player's troops a warlord's warband learned to stand against (see <see cref="WarlordDef"/>).</summary>
+public enum WarbandFoe : byte
+{
+    /// <summary>Nothing yet.</summary>
+    None,
+    /// <summary>Foot soldiers and anything else that fights close up.</summary>
+    Foot,
+    /// <summary>Bowmen, gunners and casters: anything that strikes from afar.</summary>
+    Ranged,
+    /// <summary>Riders (the cavalry role).</summary>
+    Riders,
+}
+
+/// <summary>What a warlord goes after on a hunt (see <see cref="WarlordChief.Prey"/>).</summary>
+public enum WarlordPrey : byte
+{
+    /// <summary>The rival's units out on their own, away from their buildings: workers at the far woods, scouts.</summary>
+    Stragglers,
+    /// <summary>The rival's soldiers, nearest first: he wants a fight.</summary>
+    Army,
+    /// <summary>The rival's storage nearest him: he wants to burn it.</summary>
+    Town,
+}
+
+/// <summary>A moment a warlord says something to the players (see <see cref="WarlordChief.Taunts"/>).</summary>
+public enum WarlordMoment : byte
+{
+    Hunt,
+    Flee,
+    Escaped,
+    Return,
+    Cornered,
+    Fallen,
+}
+
+/// <summary>One of the warlords a map can have: name, temper, and what he says (see <see cref="WarlordDef.Chiefs"/>).</summary>
+public sealed class WarlordChief
+{
+    public required string Name { get; init; }
+    /// <summary>What he is called after his name ("the Grinning").</summary>
+    public string Title { get; init; } = "";
+    /// <summary>His temper in a word, for the unit panel.</summary>
+    public string Temper { get; init; } = "";
+    /// <summary>What he hunts (<c>prey</c>).</summary>
+    public WarlordPrey Prey { get; init; }
+    /// <summary>What he says, by <see cref="WarlordMoment"/>: one or more lines each. "{foe}" stands for the troops his warband is ready for.</summary>
+    public IReadOnlyList<string>[] Taunts { get; init; } = Array.Empty<IReadOnlyList<string>>();
+    /// <summary>His name with his title.</summary>
+    public string FullName => Title.Length == 0 ? Name : Title.StartsWith("the ", StringComparison.Ordinal) ? $"{Name} {Title}" : $"{Name}, {Title}";
 }
 
 /// <summary>Where in the map's cavern a monster's lairs lie (see <see cref="LairDef.Cavern"/>).</summary>

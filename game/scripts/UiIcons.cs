@@ -888,6 +888,36 @@ public static class UiIcons
             "............", "...kk.......", "..kwbk......", ".kwwbbk.....", ".kwkkbk.....", "kwwkckbk..f.",
             "kwkcckbk.fyf", "kwkcckbbkfyf", "kkkkkkkkkkfk", "........kBBk", "............", "............",
         },
+        // A mercenary company: its banner on a pole, a gold coin on it (what it fights for).
+        ["company"] = new[]
+        {
+            "kk..........", "kkkkkkkkkk..", "kkrrrrrrrk..", "kkrryyyrrk..", "kkryYYyyrk..", "kkryYyyyrk..",
+            "kkrryyyrrk..", "kkrrrrrrrk..", "kkrrkrrkrk..", "kkkk.kk.kk..", "kk..........", "kk..........",
+        },
+        // A quest giver's scroll: parchment with lines of writing and a red seal.
+        ["quest"] = new[]
+        {
+            "............", ".kkkkkkkkkk.", "kBbwwwwwwbBk", ".kwkkkkkwwk.", ".kwwwwwwwwk.", ".kwkkkkkkwk.",
+            ".kwwwwwwwwk.", ".kwkkkkwrrk.", ".kwwwwwwrRk.", "kBbwwwwwwbBk", ".kkkkkkkkkk.", "............",
+        },
+        // A quest's goal: a gold mark.
+        ["quest_goal"] = new[]
+        {
+            "....kkkk....", "...kyyyyk...", "...kyYYyk...", "...kyYYyk...", "....kyyk....", "....kyyk....",
+            "....kyyk....", ".....kk.....", "....kkkk....", "...kyyyyk...", "...kyYYyk...", "....kkkk....",
+        },
+        // The Warden's horn: a curved horn banded in old silver.
+        ["wardens_horn"] = new[]
+        {
+            "............", "..........kk", ".........kwk", "........klsk", ".......klsk.", "..kk..klsk..",
+            ".klsk.kSk...", ".klllklsk...", "..kllllsk...", "...klllk....", "....kkk.....", "............",
+        },
+        // The Sunwheel amulet: a gold wheel of spokes on a cord.
+        ["sunwheel"] = new[]
+        {
+            ".....kk.....", "....kyyk....", "..kkkyykkk..", ".kyk.yy.kyk.", ".ky.kyyk.yk.", "kyyyyyyyyyyk",
+            "kyyyyyyyyyyk", ".ky.kyyk.yk.", ".kyk.yy.kyk.", "..kkkyykkk..", "....kyyk....", ".....kk.....",
+        },
         // The sunstone circlet: a gold band with a glowing orange stone at its front.
         ["sunstone_circlet"] = new[]
         {
@@ -942,6 +972,12 @@ public static class UiIcons
             "..........k.", ".........ksk", "........kslk", ".......kslk.", "......kslk..", ".....kslk...",
             "..k.kslk....", ".kyksllk....", "..kyyk......", ".kyBkyk.....", "kBk..kyk....", ".k....k.....",
         },
+        // The dragonscale: a broad red-black scale, ridged, glowing orange at its heart, shaped like a shield.
+        ["dragonscale"] = new[]
+        {
+            "............", "..kkkkkkkk..", ".kRRRRRRRRk.", ".kRrrrrrrRk.", ".kRrRrrRrRk.", ".kRrroorrRk.",
+            ".kRryooyrRk.", "..kRryyrRk..", "..kRrrrrRk..", "...kRRRRk...", "....kRRk....", ".....kk.....",
+        },
         // The hydra scale: a broad green scale edged in gold, shaped like a shield.
         ["hydra_scale"] = new[]
         {
@@ -960,11 +996,89 @@ public static class UiIcons
             "..........kk", ".........ksk", "........kslk", ".......ksuk.", "......kslk..", ".....kulk...",
             "..k.kslk....", ".kgkslk.....", "..kggk......", ".kgkkgk.....", "kgk..kgk....", ".k....k.....",
         },
+        // The necromancer's staff: a blackened staff crowned with a skull, its eyes burning green.
+        ["necro_staff"] = new[]
+        {
+            "......kkkk..", ".....kwwwwk.", ".....kgwgwk.", ".....kwwwwk.", "......kwwk..", "......kBk...",
+            ".....kBk....", "....kBk.....", "...kBk......", "..kBk.......", ".kBk........", "kBk.........",
+        },
+        // The war-crown: a warlord's crown of black iron spikes, a red stone set in it, on a red band.
+        ["warlord_crown"] = new[]
+        {
+            "............", ".k...kk...k.", ".kk.kSSk.kk.", ".kSkkSSkkSk.", ".kSSSSSSSSk.", ".kSCSSSSCSk.",
+            ".kSSSrrSSSk.", ".kSSrRRrSSk.", ".kSSSrrSSSk.", ".kkkkkkkkkk.", ".kRRRRRRRRk.", "..kkkkkkkk..",
+        },
+        // Earthsplitter: a grey stone hammer head on an iron haft, cracks of orange light in it.
+        ["earthsplitter"] = new[]
+        {
+            "..kkkkkkk...", ".kSsssssSk..", ".ksSfsSssk..", ".kssfSsfsk..", ".kSsssssSk..", "..kkkSkkk...",
+            ".....kIk....", ".....kIk....", ".....kik....", "....kfIfk...", "...kfk.kfk..", "....k...k...",
+        },
+        // Wyrmscale aegis: a round shield of a pale blue crystal scale in a dark rim, a white gleam on it.
+        ["wyrmscale_aegis"] = new[]
+        {
+            "...kkkkkk...", "..kittttik..", ".kittwwttik.", ".kitwwtttik.", ".kittttttik.", ".kIittttiIk.",
+            ".kIiittiiIk.", "..kIittiIk..", "..kIIiiIIk..", "...kIIIIk...", "....kIIk....", ".....kk.....",
+        },
+        // Hydra-hide hauberk: a green coat of scales with barbs sticking out at the edges.
+        ["hydra_hauberk"] = new[]
+        {
+            ".w.kk..kk.w.", "..kGGkkGGk..", ".kGgGggGgGk.", "wkGgggggggkw", ".kGgGgGgGGk.", "..kGgggggk..",
+            "..kGgGgGGk..", ".wkGgggggkw.", "..kGgGgGGk..", "..kGgggggk..", "..kkkkkkkk..", "............",
+        },
+        // Warlord's horn: a curled ram's horn banded in red, its mouth wide.
+        ["warlords_horn"] = new[]
+        {
+            "............", "........kkk.", ".......kwpwk", "......kppppk", ".....kRRkpk.", "....kppk.kk.",
+            "...kRRk.....", "..kppk......", ".kpppk......", "kpppk.......", "kkpk........", "..k.........",
+        },
+        // Grave-shroud: a grey hooded cloak fading into mist at its foot, two pale eyes in the hood.
+        ["grave_shroud"] = new[]
+        {
+            "....kkkk....", "...kSSSSk...", "..kSccccSk..", "..kSctctSk..", "..kSccccSk..", ".kSSSccSSSk.",
+            ".kSlSSSSlSk.", ".kSSlSSlSSk.", "kSlSSSSSSlSk", ".lSlSlSlSl..", "..l.l.l.l...", "............",
+        },
+        // The bandit chief's hood: a green hood with a dark opening, a long knife crossed behind it.
+        ["bandit_hood"] = new[]
+        {
+            "..........k.", ".........ksk", "...kkkk.kslk", "..kGggGkslk.", ".kGgggGkslk.", ".kGkkkkGlk..",
+            ".kGkcckGk...", ".kGkcckGk...", "kGGkkkkGGk..", "kGgggggGGkk.", "kGGGGGGGGkBk", ".kkkkkkkkk.k",
+        },
         // The queen's sting: a long black and amber sting, a bead of venom at its tip.
         ["queens_sting"] = new[]
         {
             "........kkk.", ".......kyyk.", "......kyYyk.", ".....kkkkk..", "....kyyyk...", "...kkkkk....",
             "..kyyyk.....", "..kkkk......", ".kkk........", ".kk.........", "kgk.........", ".k..........",
+        },
+        // Gliding: a glider seen from below, canvas wings spread wide on cane spars, the scout hanging under them.
+        ["glider"] = new[]
+        {
+            "............", "............", "kk........kk", "kwkk....kkwk", "kwwwkkkkwwwk", "kwwwwbbwwwwk",
+            ".kwwkppkwwk.", "..kk.kk.kk..", ".....kk.....", ".....kk.....", "....k..k....", "............",
+        },
+        // Skyreavers: dark ragged bat wings on bone spars, a green orc between them, a red eye.
+        ["skyreaver"] = new[]
+        {
+            "............", "l..........l", "kl........lk", "kBl..gg..lBk", "kBBlkgrklBBk", "kBBBkggkBBBk",
+            "kBkBkggkBkBk", ".k.kkBBkk.k.", ".....kk.....", ".....kk.....", "....k..k....", "............",
+        },
+        // The storm pinion: a long storm-grey harpy feather, a spark crackling off it.
+        ["storm_pinion"] = new[]
+        {
+            "..........k.", ".........ksk", "........kslk", ".......kslsk", "......kslsk.", ".....kslsk..",
+            "....kSlsk...", "...kSlsk....", "..kSlsk..t..", ".kSsk...ttt.", ".kk......t..", "k...........",
+        },
+        // The face of many: a pale borrowed face, dried thin, with empty eyes.
+        ["face_of_many"] = new[]
+        {
+            "...kkkkkk...", "..kwwwwwwk..", ".kwwwwwwwwk.", ".kwkkwwkkwk.", ".kwkkwwkkwk.", ".kwwwwwwwwk.",
+            ".kwwwllwwwk.", ".kswwwwwwsk.", "..kswkkwsk..", "..kssssssk..", "...kssssk...", "....kkkk....",
+        },
+        // The maw tooth: a rockmaw's great grinding fang, stone-grey at its root.
+        ["maw_tooth"] = new[]
+        {
+            "....kkkk....", "...kSSSSk...", "..kSsssSSk..", "..kwwwwwlk..", "..kwwwwwlk..", "..kwwwwllk..",
+            "...kwwwlk...", "...kwwwlk...", "....kwlk....", "....kwlk....", ".....kk.....", "............",
         },
         // The wyrm crystal: a violet crystal, glowing at its heart.
         ["wyrm_crystal"] = new[]
@@ -972,11 +1086,29 @@ public static class UiIcons
             ".....kk.....", "....kvvk....", "...kvttvk...", "...kvwtvk...", "..kvtwwtvk..", "..kvtwwtvk..",
             "..kvttttvk..", "..kvttttvk..", "...kvttvk...", "...kvttvk...", "....kvvk....", ".....kk.....",
         },
+        // The Deepking's hammer: a black iron hammer head banded with gold, on a long haft.
+        ["deepking_hammer"] = new[]
+        {
+            "..kkkkkkkk..", ".kCCCCCCCCk.", ".kcCyyyyCck.", ".kcCyyyyCck.", ".kCCCCCCCCk.", "..kkkbBkkk..",
+            ".....bBk....", ".....bBk....", ".....bBk....", ".....bBk....", ".....yyk....", ".....kkk....",
+        },
+        // A sealed vault: a door of dark stone under a carved arch, a gold seal across it, crystal lamps at its sides.
+        ["vault"] = new[]
+        {
+            "....kkkk....", "..kkSSSSkk..", ".kSSkkkkSSk.", ".kSkCCCCkSk.", "tkSkCCCCkSkt", "tkSkyyyykSkt",
+            ".kSkCyyCkSk.", ".kSkCCCCkSk.", ".kSkCCCCkSk.", "kkSkCCCCkSkk", "kssssssssssk", "kkkkkkkkkkkk",
+        },
         // A crown: the great works (see Rts.Sim.World.AscendancySystem) and the final techs that open them.
         ["crown"] = new[]
         {
             "............", "............", "k....k....k.", "ky..kyk..yk.", "kyk.kyk.kyk.", "kyykyyykyyk.",
             "kyyyyryyyyk.", "kyyyrRryyyk.", "kyyyyryyyyk.", "kYYYYYYYYYk.", ".kkkkkkkkkk.", "............",
+        },
+        // A faction power (see Rts.Sim.Units.PowerSystem): a burst of gold light with a white heart.
+        ["power"] = new[]
+        {
+            ".....kk.....", ".....yk.....", "..k..yy..k..", "...kyYYyk...", "...yYwwYy...", "kyyYwwwwYyyk",
+            "kyyYwwwwYyyk", "...yYwwYy...", "...kyYYyk...", "..k..yy..k..", ".....ky.....", ".....kk.....",
         },
         ["paw"] = new[]
         {

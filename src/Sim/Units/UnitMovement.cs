@@ -80,7 +80,7 @@ public sealed partial class UnitMovement
         // Boats and those aboard them are moved by the boat system, never here.
         var units = _sim.Content.Units;
         for (int i = 0; i < u.Count; i++)
-            if (u.Aboard[i] == 0 && !units[u.Def[i]].IsBoat) Settle(w, u, i);
+            if (u.Aboard[i] == 0 && !u.Delving[i] && !units[u.Def[i]].IsBoat && !units[u.Def[i]].Flies) Settle(w, u, i); // flyers never fall (UnitMovement.Flight.cs)
 
         // 2. Separation forces from current positions (computed for all units before anyone moves).
         _grid.Build(u);
@@ -91,10 +91,18 @@ public sealed partial class UnitMovement
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Aboard[i] != 0 || units[u.Def[i]].IsBoat) continue;
+            // Tunnelling under the ground: the monsters move it (MonsterSystem.Burrows.cs).
+            if (u.Delving[i]) continue;
             // In a shield wall, lowering one, or thrown back by one: it stands where it is, and is not shoved.
             if (_sim.Combat.Rooted(i)) continue;
             // Kept in a beast pen, or running in a stampede: the stampede moves it (see CombatSystem.Stampede.cs).
             if (u.Penned[i] != 0 || u.RunStage[i] != 0) continue;
+            // A flyer goes straight wherever it is going, up in the air (UnitMovement.Flight.cs).
+            if (units[u.Def[i]] is { Flies: true } flyer)
+            {
+                Fly(u, i, flyer);
+                continue;
+            }
             Fix64 vx = _pushX[i], vz = _pushZ[i];
             // A unit with no order is only ever nudged (by the crowd, or sliding on ice): that never drops it
             // more than a level, so a worker beside a hole is not shoved down into it.
@@ -450,7 +458,7 @@ public sealed partial class UnitMovement
             if (nx != cx && nz != cz
                 && (!Walk.TryStep(w, cx, cz, cy, nx, cz, out _) || !Walk.TryStep(w, cx, cz, cy, cx, nz, out _)))
                 return false;
-            if (!Walk.TryStep(w, cx, cz, cy, nx, nz, out int ny) || ny < cy - 1 || Shut(w, u.Owner[i], nx, ny, nz)) return false;
+            if (!Walk.TryStep(w, cx, cz, cy, nx, nz, out int ny) || ny < cy - 1 || Shut(w, GateSide(u, i), nx, ny, nz)) return false;
             (cx, cz, cy) = (nx, nz, ny);
         }
         return true;
@@ -517,7 +525,7 @@ public sealed partial class UnitMovement
         int x = g.ColumnX(n), z = g.ColumnZ(n);
         Fix64 dx = Fix64.FromInt(x) + Fix64.Half - u.X[i], dz = Fix64.FromInt(z) + Fix64.Half - u.Z[i];
         if (Fix64.Sqrt(dx * dx + dz * dz) <= u.ArriveRadius[i] + Fix64.One) return; // already about as near as it gets
-        var near = _sim.Paths.Request(x, z, g.Level(n), u.Owner[i]);
+        var near = _sim.Paths.Request(x, z, g.Level(n), GateSide(u, i));
         near.Fallback = true;
         // A formation that cannot get to its places gathers there as a crowd does (see Simulation.ApplyMove).
         if (u.Formation[i])
@@ -556,8 +564,7 @@ public sealed partial class UnitMovement
         if (start < 0) return -1;
         // One bit a node: a big map's few million nodes fit in half a megabyte, which stays in cache.
         int words = (g.NodeCount + 63) >> 6;
-        if (_seen.Length < words) _seen = new ulong[words];
-        else Array.Clear(_seen, 0, words);
+        if (_seen.Length < words) _seen = new ulong[words]; // all clear: each search clears the bits it set
         var seen = _seen;
         var open = _open;
         int head = 0, tail = 0;
@@ -589,6 +596,9 @@ public sealed partial class UnitMovement
                 open[tail++] = b;
             }
         }
+        // Clear the bits this search set (every node it saw is in open), not the whole map's: this runs for
+        // every unit giving up on its way, and a big map's bits are a few hundred kilobytes.
+        for (int k = 0; k < tail; k++) seen[open[k] >> 6] = 0;
         // The nearest of them, but not on a ledge or in a hole it could not walk out of again (#319): a few tries,
         // each ruling out the whole trap the last one was in, then it stays where it is.
         bool startTrapped = !OutInTheOpen(start, _beyond);
@@ -684,6 +694,7 @@ public sealed partial class UnitMovement
         }
         for (int i = 0; i < u.Count; i++)
         {
+            if (u.Delving[i]) continue; // under the ground (MonsterSystem.Burrows.cs)
             // Units later in the same column, then every unit in the four forward columns. A unit that
             // already has its fill of neighbours stops looking, so a pile costs time linear in its size.
             for (int j = _grid.Next(i); j >= 0 && _neighbours[i] < MaxNeighbours; j = _grid.Next(j)) Separate(u, i, j);
@@ -757,10 +768,10 @@ public sealed partial class UnitMovement
                 // Diagonal: both side cells must be enterable too, so units cannot squeeze between corners.
                 if (!Walk.TryStep(w, cx, cz, u.Y[i], tx, cz, out int sy) || !Walk.TryStep(w, cx, cz, u.Y[i], cx, tz, out int sy2))
                     return false;
-                if (Shut(w, u.Owner[i], tx, sy, cz) || Shut(w, u.Owner[i], cx, sy2, tz)) return false;
+                if (Shut(w, GateSide(u, i), tx, sy, cz) || Shut(w, GateSide(u, i), cx, sy2, tz)) return false;
             }
             if (!Walk.TryStep(w, cx, cz, u.Y[i], tx, tz, out ny)) return false;
-            if (Shut(w, u.Owner[i], tx, ny, tz)) return false;
+            if (Shut(w, GateSide(u, i), tx, ny, tz)) return false;
             if (waypoint >= 0 && ny < u.Y[i] - 1 && tz * w.SizeX + tx != waypoint) return false;
         }
         u.X[i] = nx;
@@ -768,6 +779,12 @@ public sealed partial class UnitMovement
         u.Y[i] = ny;
         return true;
     }
+
+    /// <summary>
+    /// The side whose gates let unit i through: its owner's, or for a skinchanger in disguise the side whose worker it
+    /// looks like (the gatekeeper takes it for one of theirs; MonsterSystem.Skinchangers.cs).
+    /// </summary>
+    internal static int GateSide(UnitStore u, int i) => u.Guise[i] != 0 ? u.Guise[i] - 1 : u.Owner[i];
 
     /// <summary>True if standing at level y of column (x, z) puts a unit of the player in someone else's gate.</summary>
     private bool Shut(VoxelWorld w, int player, int x, int y, int z)

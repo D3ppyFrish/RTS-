@@ -78,7 +78,7 @@ public sealed class LandfallSystem
         var ship = _sim.FactionOf(start.Player).Own(_sim.Content.Unit("ship"));
         if (ship.Seats <= 0) return null;
         if (!Shore(start, out int wx, out int wz, out int landX, out int landZ)) return null;
-        var dist = boats.WaysTo(wx, wz);
+        var dist = boats.WaysTo(wx, wz)?.All();
         if (dist == null) return null;
         // Where the ships start: the water within SailIn of the landing spot furthest from the start, a few columns apart.
         int sx = _sim.World.SizeX;
@@ -162,10 +162,7 @@ public sealed class LandfallSystem
     {
         var dist = _sim.Boats.WaysTo(x, z);
         if (dist == null) return false;
-        int n = 0;
-        foreach (int d in dist)
-            if (d >= 0 && ++n >= OpenWater) return true;
-        return false;
+        return dist.Reaches(OpenWater);
     }
 
     /// <summary>

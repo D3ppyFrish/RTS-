@@ -118,6 +118,7 @@ public sealed partial class CombatSystem
         if (_sim.Sandbox.Invulnerable(b.Owner)) return;
         damage = CursedDamage(b, damage); // a cursed building takes every hit harder (CombatSystem.Curse.cs)
         damage = HewnStone(b, damage); // the Dwarves' Deep-hewn stone takes every hit softer (CombatSystem.HewnStone.cs)
+        damage = StoneWard(b, damage, by); // Survival's Stone ward against the waves (CombatSystem.Survival.cs)
         b.Damage += damage;
         if (by != b.Owner)
         {

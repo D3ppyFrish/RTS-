@@ -50,6 +50,8 @@ public sealed partial class AiPlayer
 
         if (carts > 0) KeepHallStocked(sim, hall, issue);
         if (!sawmill || stores < CartStores || carts + queued >= MostCarts || queued > 0) return;
+        // A warship it wants and has none of comes first: the sawmill's planks go to the dock (see AiPlayer.SeaWatch.cs).
+        if (WantsWarships && Count(sim, Cruiser) == 0) return;
         var econ = sim.Economy;
         if (econ.Housing(Player) <= econ.Population(Player) + QueuedAll(sim) || !Affordable(sim, cart.Cost)) return;
         issue(new TrainCommand(Player, hall.Id, cart.Id));

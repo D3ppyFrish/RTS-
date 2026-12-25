@@ -35,6 +35,8 @@ public partial class Hud : CanvasLayer
     private PlayerControl _control = null!;
 
     private readonly Label[] _stockLabels = new Label[Goods.Count];
+    /// <summary>The goods the local player has had any of this match: shown on the top bar from then on (see <see cref="ShowStock"/>).</summary>
+    private readonly bool[] _goodsHad = new bool[Goods.Count];
     private Label _popLabel = null!;
     private Label _manaLabel = null!;
     private Label _honourLabel = null!;
@@ -46,11 +48,26 @@ public partial class Hud : CanvasLayer
     private Button _pauseButton = null!;
     private readonly List<Button> _speedButtons = new();
     private Button _soundButton = null!;
+    private Button _actionCamButton = null!;
+    private ActionCamera? _actionCam;
+
+    /// <summary>The action camera the Action cam button turns on and off (set by Main once both exist).</summary>
+    public ActionCamera? ActionCam
+    {
+        get => _actionCam;
+        set
+        {
+            _actionCam = value;
+            if (value != null) value.Toggled += on => _actionCamButton.SetPressedNoSignal(on);
+        }
+    }
     private Control _pausedBanner = null!;
     private Label _pausedHint = null!;
     private VSlider _slider = null!;
     private Label _sliceLabel = null!;
     private PanelContainer _selectionPanel = null!;
+    private ScrollContainer _selectionScroll = null!;
+    private VBoxContainer _selectionColumn = null!;
     private Label _selectionLabel = null!;
     private Label _descriptionLabel = null!;
     private BodyChart _bodyChart = null!;
@@ -65,8 +82,26 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _armyBox = null!, _armyOrders = null!;
     private Label _armyLabel = null!;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _rallyArmyButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyTacticsButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
+    // The general (ArmySystem.General.cs): the selected army under it or not, and the war it runs.
+    private Button _armyGeneralButton = null!, _generalOffButton = null!;
+    private readonly List<(Button Button, WarStrategy Strategy)> _strategyButtons = new();
+    // Battle plans (ArmySystem.Plans.cs): the ready-made plans, and the rule rows of the plan being edited.
+    private readonly List<(Button Button, BattlePlan Plan)> _armyPlanButtons = new();
+    private readonly List<(HBoxContainer Row, Button When, Button Do)> _armyRuleRows = new();
+    private Button _armyPlanEditButton = null!, _armyRuleAddButton = null!;
+    private VBoxContainer _armyRules = null!;
+    private PanelContainer _planPanel = null!;
+    private Label _planTitle = null!;
+    /// <summary>The narrowest an army panel button is, so the flows of goals and settings line up in columns.</summary>
+    private const float ArmyButtonWidth = 112;
+    /// <summary>
+    /// The width of each "How it fights" button: enough for its longest wording ("Stance: aggressive", "No siege plan"),
+    /// so turning one on or off never changes its width and moves the others along the flow.
+    /// </summary>
+    private const float SetupButtonWidth = 120;
+    private bool _editingPlan;
     private readonly List<(Button Button, GovernorFocus Focus)> _governorButtons = new();
     private readonly List<(Button Button, GovernorMode Mode)> _governorModeButtons = new();
     private HBoxContainer _governorFocusRow = null!;
@@ -83,12 +118,22 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _evolveBox = null!;
     private readonly List<EvolveRow> _evolveRows = new();
     private string _evolveKey = "";
+    private HBoxContainer _skillRow = null!;
+    private Label _skillLabel = null!;
+    private Button _autoSkillButton = null!;
+    private Button _boldnessButton = null!;
+    private readonly List<Button> _skillButtons = new();
+    private string _skillKey = "";
     private HBoxContainer _tameRow = null!;
     private Label _tameLabel = null!;
     private Button _rideButton = null!, _recruitButton = null!, _beatenButton = null!;
     private Button _denButton = null!;
     private Button _ruinButton = null!;
     private Button _bandButton = null!;
+    private Button _companyButton = null!;
+    private Button _questButton = null!;
+    private Button _questsButton = null!;
+    private int _nextQuest;
     private Button _bloomButton = null!;
     private Button _earthWallButton = null!;
     private Button _chasmButton = null!;
@@ -103,6 +148,7 @@ public partial class Hud : CanvasLayer
     private Button _unloadButton = null!;
     private Button _fishButton = null!;
     private Button _seaWatchButton = null!;
+    private Button _blockadeButton = null!, _raidButton = null!, _supportButton = null!;
     private Button _digButton = null!;
     private readonly List<(Button Button, UnitDef Unit)> _trainButtons = new();
     private readonly List<(Button Button, CityState Town)> _cityButtons = new();
@@ -116,8 +162,18 @@ public partial class Hud : CanvasLayer
     private Button _greatWorkButton = null!;
     private Button _darkPowerButton = null!;
     private int _darkPowerFramed = -1;
+    private Button _waveButton = null!;
+    private Button _eventButton = null!;
+    private HFlowContainer _fairRow = null!;
+    private readonly List<Button> _fairButtons = new();
+    private string _eventIcon = "";
+    private int _waveFramed = -1;
     // The owner the great work button was last framed for (-1 nobody, -2 not yet).
     private int _greatWorkFramedFor = -2;
+    // The faction power (Rts.Sim.Units.PowerSystem): its button, its auto-cast switch, and the colour it is framed in.
+    private Button _powerButton = null!;
+    private Button _powerAutoButton = null!;
+    private int _powerFramed = -1;
     private int _nextSite;
     // The leader the sites button was last framed for (-1 nobody, -2 not yet).
     private int _sitesFramedFor = -2;
@@ -136,6 +192,11 @@ public partial class Hud : CanvasLayer
     private HBoxContainer _scoutRow = null!, _fireRow = null!;
     private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _autoCastButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
+    private Label _governorReportLabel = null!;
+    private VBoxContainer _reserveBox = null!;
+    private readonly List<(Button Button, Good Good)> _reserveButtons = new();
+    /// <summary>The goods the governor's Keep in reserve buttons offer.</summary>
+    private static readonly Good[] ReserveGoods = { Good.Food, Good.Wood, Good.Stone, Good.IronOre, Good.Gold };
     private Button _bellButton = null!;
     private Button _townDefenceButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
@@ -160,7 +221,20 @@ public partial class Hud : CanvasLayer
     private Alerts _alerts = null!;
     // The row of city-state, rival and site buttons under the middle of the top bar.
     private Control _underBar = null!;
+    private Control _bar = null!, _corner = null!, _slicePanel = null!;
+    private HFlowContainer _barFlow = null!;
+    // Where the empty left part of the top bar's second line starts and ends (the bar's bottom and the screen's
+    // right edge while it is one line): see PlaceTopRows.
+    private float _freeTop = 54, _freeRight = 1600;
+
+    /// <summary>How wide the buttons under the top bar are, on one row.</summary>
+    private float UnderWidth()
+    {
+        var shown = _underBar.GetChildren().OfType<Control>().Where(c => c.Visible).ToList();
+        return shown.Sum(c => c.GetCombinedMinimumSize().X) + 6 * Math.Max(0, shown.Count - 1);
+    }
     private LairClearedPopup _lairPopup = null!;
+    private BattleReportPanel _battlePanel = null!;
 
     /// <summary>The alerts column and idle workers button (see <see cref="Alerts"/>).</summary>
     public Alerts AlertFeed => _alerts;
@@ -244,6 +318,14 @@ public partial class Hud : CanvasLayer
         _lairPopup.GrowVertical = Control.GrowDirection.Both;
         root.AddChild(_lairPopup);
         _alerts.LairPopup = _lairPopup;
+
+        _battlePanel = new BattleReportPanel();
+        _battlePanel.Init(_sim, _control);
+        Place(_battlePanel, Control.LayoutPreset.Center, 0, -40);
+        _battlePanel.GrowHorizontal = Control.GrowDirection.Both;
+        _battlePanel.GrowVertical = Control.GrowDirection.Both;
+        root.AddChild(_battlePanel);
+        _alerts.BattlePanel = _battlePanel;
 
         _techPanel = new TechTreePanel { Visible = false };
         _techPanel.Init(_sim, _control);
@@ -379,7 +461,29 @@ public partial class Hud : CanvasLayer
     public string DescribeTabs() => $"controls_tab={(ControlsOpen ? 1 : 0)} build_tab={(BuildOpen ? 1 : 0)} " +
                                     $"alerts_left={(int)_alerts.OffsetLeft} alerts_over_build={(AlertsOverBuild() ? 1 : 0)} " +
                                     $"alerts_over_bar={(AlertsOverBar() ? 1 : 0)} controls_tab_key={Bracketed(_controlsTab.Text)} " +
-                                    $"techs_key={Bracketed(_techButton.Text)} hints_pause_key={HintsPauseKey()}";
+                                    $"techs_key={Bracketed(_techButton.Text)} hints_pause_key={HintsPauseKey()} {DescribeLayout()}";
+
+    /// <summary>
+    /// For scripted checks that the HUD fits the window: how many of the buttons under the top bar run off the screen
+    /// or under the panels on the left, whether every top bar button is on screen, how far the selection panel
+    /// reaches up over the top bar, and whether a battle plan's rules have their own panel open (and overlap nothing).
+    /// </summary>
+    private string DescribeLayout()
+    {
+        var view = GetViewport().GetVisibleRect();
+        var shown = _underBar.GetChildren().OfType<Control>().Where(c => c.Visible)
+            .SelectMany(c => c is HBoxContainer pair ? pair.GetChildren().OfType<Control>().Where(b => b.Visible) : new[] { c }).ToList();
+        var left = new[] { _buildPanel, _selectionPanel, _planPanel }.Where(p => p.Visible).Select(p => p.GetGlobalRect()).ToList();
+        left.AddRange(_barFlow.GetChildren().OfType<HBoxContainer>().Select(g => g.GetGlobalRect()));
+        int under = shown.Count(b => !view.Encloses(b.GetGlobalRect()) || left.Any(r => r.Intersects(b.GetGlobalRect())));
+        bool bar = _bar.FindChildren("*", "Button", true, false).OfType<Button>().Where(b => b.IsVisibleInTree())
+            .All(b => view.Encloses(b.GetGlobalRect()));
+        float over = _selectionPanel.Visible ? Math.Max(0, _freeTop - 2 - _selectionPanel.GetGlobalRect().Position.Y) : 0;
+        bool planOver = _planPanel.Visible && (_planPanel.GetGlobalRect().Intersects(_selectionPanel.GetGlobalRect()) ||
+                                               _planPanel.GetGlobalRect().Intersects(_minimap.GetGlobalRect()) || !view.Encloses(_planPanel.GetGlobalRect()));
+        return $"under_bar_buttons={shown.Count} under_bar_hidden={under} top_bar_fits={(bar ? 1 : 0)} " +
+               $"selection_over_bar={(int)over} plan_panel={(_planPanel.Visible ? 1 : 0)} plan_panel_over={(planOver ? 1 : 0)}";
+    }
 
     /// <summary>The key written in brackets on a button ("Controls [F4]": F4), for scripted checks.</summary>
     private static string Bracketed(string text)
@@ -395,24 +499,129 @@ public partial class Hud : CanvasLayer
         return _control.Tool == PlayerControl.ToolMode.Select && lines.Length > 1 ? lines[1].Split(':')[0] : "none";
     }
 
-    /// <summary>Where the alerts column starts, under the top bar on the left.</summary>
+    /// <summary>Where the alerts column starts, under the top bar on the left (lower when the top bar takes two lines).</summary>
     private const float AlertsLeft = 12, AlertsTop = 54;
+
+    /// <summary>A group of the top bar that stays on one line (the stocks, the clock, the buttons).</summary>
+    private static HBoxContainer BarGroup(HFlowContainer flow)
+    {
+        var group = new HBoxContainer();
+        group.AddThemeConstantOverride("separation", 6);
+        flow.AddChild(group);
+        return group;
+    }
+
+    /// <summary>Under the top bar, however many lines it takes: the row of town and rival buttons (between the left
+    /// edge and the corner buttons), the corner buttons, the saved note and the height slice. Every frame, before the alerts.</summary>
+    private void PlaceTopRows()
+    {
+        float top = _bar.Size.Y + 6;
+        var size = GetViewport().GetVisibleRect().Size;
+        float view = size.Y;
+        // When the bar takes two lines, its buttons are on the right of the second: left of them the bar is empty, and
+        // the row of town and rival buttons, the alerts and the panels on the left may come up into that space, where
+        // they sat while the bar was one line (they sit no lower in a window that is a little too narrow).
+        _freeTop = top;
+        _freeRight = size.X;
+        var lower = _barFlow.GetChildren().OfType<HBoxContainer>().Where(g => g.Visible && g.Position.Y > 4).ToList();
+        if (lower.Count > 0)
+        {
+            float right = lower.Min(g => g.GetGlobalRect().Position.X) - 12;
+            if (right > 400)
+            {
+                _freeTop = lower.Min(g => g.GetGlobalRect().Position.Y) + 2;
+                _freeRight = right;
+            }
+        }
+        _corner.OffsetTop = top;
+        _savedLabel.OffsetTop = _savedLabel.OffsetBottom = top + _corner.Size.Y + 6;
+        // The build menu sits a little above the middle of the left side, but never up over the top bar.
+        float buildTop = view / 2 - 30 - _buildPanel.Size.Y / 2, buildLeast = _buildPanel.GetRect().End.X < _freeRight ? _freeTop : top;
+        _buildPanel.OffsetTop = _buildPanel.OffsetBottom = -30 + Math.Max(0, buildLeast - buildTop);
+        // The height slice is centred a little above the middle, but never up over the corner buttons.
+        float sliceTop = view / 2 - 100 - _slicePanel.Size.Y / 2, least = top + _corner.Size.Y + 8;
+        _slicePanel.OffsetTop = _slicePanel.OffsetBottom = -100 + Math.Max(0, least - sliceTop);
+        // The selection panel as tall as what it holds, up to just under the top bar; past that it scrolls.
+        _selectionRoom = view - (_selectionPanel.GetRect().End.X < _freeRight ? _freeTop : top) - 12 - (_selectionPanel.Size.Y - _selectionScroll.Size.Y);
+        FitSelection();
+        // A battle plan's rules open beside the selection panel, lined up with its bottom.
+        _planPanel.OffsetLeft = _planPanel.OffsetRight = _selectionPanel.GetRect().End.X + 8;
+        if (!_selectionPanel.Visible) _planPanel.Visible = false;
+    }
+
+    private float _selectionRoom = 10000;
+
+    /// <summary>
+    /// The selection panel's scroll as tall as what it holds, up to the room under the top bar. Also run as soon as
+    /// what it holds changes size, so the panel grows in the same frame and no button sits a frame out of place.
+    /// </summary>
+    private void FitSelection() =>
+        _selectionScroll.CustomMinimumSize = new Vector2(0, Math.Max(80, Math.Min(_selectionColumn.GetCombinedMinimumSize().Y, _selectionRoom)));
+
+    /// <summary>
+    /// The row of town and rival buttons, after the alerts are placed: between whatever is down the left side under
+    /// the top bar (the build menu or a tall selection reaching into the top half, and the alerts column) and the
+    /// corner buttons, wrapping onto more rows if it must. Up in the empty part of the bar's second line if it fits there.
+    /// </summary>
+    private void PlaceUnderBar()
+    {
+        var size = GetViewport().GetVisibleRect().Size;
+        float top = _bar.Size.Y + 6, left = AlertsLeft;
+        foreach (var panel in new Control[] { _buildPanel, _selectionPanel })
+            if (panel.Visible && panel.GetRect().Position.Y < size.Y / 2) left = Math.Max(left, panel.GetRect().End.X + 8);
+        // The corner column on the right is only as wide as Surrender and Save up by the row; the wider buttons
+        // under them start lower down, so the row may reach past them while it stays above.
+        float rowHeight = _underBar.GetChildren().OfType<Control>().Where(c => c.Visible)
+            .Select(c => c.GetCombinedMinimumSize().Y).DefaultIfEmpty(0).Max();
+        float RightOf(float from, float to)
+        {
+            float widest = _corner.GetChildren().OfType<Control>()
+                .Where(c => c.Visible && c.GetGlobalRect().Position.Y < to && c.GetGlobalRect().End.Y > from)
+                .Select(c => c.Size.X).DefaultIfEmpty(0).Max();
+            return size.X - 12 - widest - 12;
+        }
+        float wide = RightOf(top, top + Math.Max(rowHeight, _underBar.GetCombinedMinimumSize().Y));
+        float underRight = Math.Min(RightOf(_freeTop, _freeTop + rowHeight), _freeRight);
+        // Beside the alerts column too, while that leaves the row room for a few buttons; in a narrow window the row
+        // takes the width and the alerts go under it instead.
+        bool besideAlerts = _alerts.Visible && _alerts.GetCombinedMinimumSize().Y > 0 && _alerts.GetRect().Position.X <= left + 8;
+        if (besideAlerts && wide - (_alerts.GetRect().End.X + 8) >= 400) left = Math.Max(left, _alerts.GetRect().End.X + 8);
+        else if (besideAlerts && HasUnderButtons())
+        {
+            PlaceAlerts(top + _underBar.GetCombinedMinimumSize().Y + 6);
+        }
+        bool up = _freeTop < top && UnderWidth() <= underRight - left;
+        _underBar.OffsetTop = up ? _freeTop : top;
+        _underBar.OffsetLeft = left;
+        _underBar.OffsetRight = (up ? underRight : wide) - size.X;
+    }
 
     /// <summary>
     /// Alerts never cover the build menu (issue #315): while the build menu is open and the alerts column, as long as
     /// it is now, would reach down over it, the column moves to the right of the menu; otherwise it sits in the top
-    /// left corner, and below the row of buttons under the top bar if it would overlap them. Call every frame, after the alerts are refreshed.
+    /// left corner (in the empty part of the top bar's second line when it takes two). Call every frame, after the alerts are refreshed.
     /// </summary>
-    private void PlaceAlerts()
+    private void PlaceAlerts(float minTop = 0)
     {
-        float height = _alerts.GetCombinedMinimumSize().Y;
-        var menu = _buildPanel.GetRect();
-        float left = _buildPanel.Visible && AlertsTop + height > menu.Position.Y - 4 ? menu.End.X + 8 : AlertsLeft;
-        // Moved right, it may run into the row of city-state and rival buttons under the top bar: then it goes below it.
         var size = _alerts.GetCombinedMinimumSize();
-        var under = _underBar.GetRect();
-        float top = AlertsTop;
-        if (_underBar.GetCombinedMinimumSize().X > 0 && new Rect2(left, top, size).Intersects(under)) top = under.End.Y + 6;
+        float left = AlertsLeft, top = Math.Max(minTop, _freeTop);
+        // Nor the selection panel or a battle plan's rules beside it: the column steps right past each it would reach down over.
+        void StepPastPanels()
+        {
+            foreach (var panel in new Control[] { _buildPanel, _selectionPanel, _planPanel })
+            {
+                var r = panel.GetRect();
+                if (panel.Visible && new Rect2(left, top, size.X, size.Y + 4).Intersects(r) && left < r.End.X) left = r.End.X + 8;
+            }
+        }
+        StepPastPanels();
+        // Up in the top bar's empty second line only if the whole column is left of the bar's buttons there.
+        if (top < _bar.Size.Y + 6 && left + size.X >= _freeRight)
+        {
+            top = _bar.Size.Y + 6;
+            StepPastPanels();
+        }
+        // The row of city-state and rival buttons under the top bar keeps clear of the column (see PlaceUnderBar).
         _alerts.OffsetLeft = _alerts.OffsetRight = left;
         _alerts.OffsetTop = _alerts.OffsetBottom = top;
     }
@@ -421,16 +630,35 @@ public partial class Hud : CanvasLayer
     private bool AlertsOverBuild() => _buildPanel.Visible && _alerts.Visible && _alerts.GetRect().Intersects(_buildPanel.GetRect());
 
     /// <summary>For scripted tests: whether the alerts column overlaps the row of buttons under the top bar.</summary>
-    private bool AlertsOverBar() => _underBar.GetCombinedMinimumSize().X > 0 && _alerts.GetRect().Intersects(_underBar.GetRect());
+    private bool AlertsOverBar() => HasUnderButtons() && _alerts.GetRect().Intersects(UnderButtons());
+
+    /// <summary>Whether any button under the top bar shows.</summary>
+    private bool HasUnderButtons() => _underBar.GetChildren().OfType<Control>().Any(c => c.Visible);
+
+    /// <summary>The span the buttons under the top bar take (the row itself reaches across the screen).</summary>
+    private Rect2 UnderButtons()
+    {
+        Rect2? span = null;
+        foreach (var c in _underBar.GetChildren().OfType<Control>())
+            if (c.Visible) span = span is { } s ? s.Merge(c.GetGlobalRect()) : c.GetGlobalRect();
+        return span ?? new Rect2();
+    }
 
     private void BuildTopBar(Control root)
     {
         var bar = new PanelContainer { ThemeTypeVariation = UiStyle.Bar };
         bar.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
         root.AddChild(bar);
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 6);
-        bar.AddChild(row);
+        _bar = bar;
+        // Three groups (the stocks; the clock and the day; the buttons) in a flow: in a window too narrow for them on one
+        // line the buttons go onto a second line instead of running off both edges of the screen.
+        // Right-aligned, so the buttons' second line sits on the right, clear of the panels down the left side.
+        var flow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.End };
+        flow.AddThemeConstantOverride("h_separation", 6);
+        flow.AddThemeConstantOverride("v_separation", 2);
+        bar.AddChild(flow);
+        _barFlow = flow;
+        var row = BarGroup(flow);
 
         foreach (var good in Goods.All)
         {
@@ -451,7 +679,8 @@ public partial class Hud : CanvasLayer
             "and spent on the master ninja and the Moonless Night");
         _honourLabel.GetParent().Name = "honour_stat";
         _popLabel = Stat(row, UiIcons.Get("people"), "People over housing");
-        row.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+        flow.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+        row = BarGroup(flow);
         _clockLabel = Stat(row, UiIcons.Get("time"), "Match time and game speed");
         // The time of day (see DayCycle): click to keep it day.
         _dayButton = MakeButton("");
@@ -461,7 +690,8 @@ public partial class Hud : CanvasLayer
         _dayButton.Alignment = HorizontalAlignment.Left;
         _dayButton.Toggled += on => _lighting.Cycle.AlwaysDay = on;
         row.AddChild(_dayButton);
-        row.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+        flow.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+        row = BarGroup(flow);
 
         _researchLabel = MakeLabel("", 15);
         _researchLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
@@ -497,9 +727,12 @@ public partial class Hud : CanvasLayer
                                     "(or drag a box around several to choose for all of them at once)";
         _beatenButton.Pressed += () => _control.SelectNextBeaten();
         row.AddChild(_beatenButton);
-        // Under the middle of the top bar, which is full: a button per city-state town, and the ancient sites.
-        var under = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        under.AddThemeConstantOverride("separation", 6);
+        // Under the middle of the top bar, which is full: a button per city-state town, the rivals' truce and trade
+        // buttons, and the ancient sites. A flow between the left edge and the corner buttons (see PlaceTopRows), so with
+        // many towns and rivals it wraps onto a second row instead of running off the screen.
+        var under = new HFlowContainer { Name = "under_bar", MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = FlowContainer.AlignmentMode.Center };
+        under.AddThemeConstantOverride("h_separation", 6);
+        under.AddThemeConstantOverride("v_separation", 4);
         foreach (var town in _sim.Cities.Towns)
         {
             var b = MakeButton("");
@@ -516,12 +749,16 @@ public partial class Hud : CanvasLayer
         foreach (int rival in _sim.Match.Players)
         {
             if (rival == PlayerControl.LocalPlayer) continue;
+            // A rival's truce and trade buttons side by side, its name on the first only, so they read as one and take less room.
+            var pair = new HBoxContainer { Name = $"rival_{rival}", MouseFilter = Control.MouseFilterEnum.Ignore };
+            pair.AddThemeConstantOverride("separation", 2);
+            under.AddChild(pair);
             var b = MakeButton("");
             b.Name = $"truce_{rival}";
             b.ToggleMode = false;
             b.AddThemeFontSizeOverride("font_size", 14);
             b.Pressed += () => _control.Truce(rival);
-            under.AddChild(b);
+            pair.AddChild(b);
             _rivalButtons.Add((b, rival));
 
             var d = MakeButton("");
@@ -529,7 +766,7 @@ public partial class Hud : CanvasLayer
             d.ToggleMode = false;
             d.AddThemeFontSizeOverride("font_size", 14);
             d.Pressed += () => _control.Deal(rival);
-            under.AddChild(d);
+            pair.AddChild(d);
             _dealButtons.Add((d, rival));
         }
 
@@ -540,12 +777,26 @@ public partial class Hud : CanvasLayer
         _sitesButton.Visible = false;
         _sitesButton.Pressed += () =>
         {
-            int n = _sim.Ruins.Ruins.Count;
+            int n = _sim.Ruins.Sites.Count;
             if (n == 0) return;
             _control.FocusSite(_nextSite % n);
             _nextSite = (_nextSite + 1) % n;
         };
         under.AddChild(_sitesButton);
+
+        _questsButton = MakeButton("");
+        _questsButton.Name = "quests_button";
+        _questsButton.ToggleMode = false;
+        _questsButton.Icon = UiIcons.Get("quest");
+        _questsButton.Visible = false;
+        _questsButton.Pressed += () =>
+        {
+            var mine = MyQuests();
+            if (mine.Count == 0) return;
+            _control.FocusQuest(mine[_nextQuest % mine.Count]);
+            _nextQuest = (_nextQuest + 1) % mine.Count;
+        };
+        under.AddChild(_questsButton);
 
         _greatWorkButton = MakeButton("");
         _greatWorkButton.Name = "great_work_button";
@@ -558,6 +809,22 @@ public partial class Hud : CanvasLayer
         };
         under.AddChild(_greatWorkButton);
 
+        // The faction power: its charge, then ready to call down (Ctrl+A); the Auto switch beside it (Ctrl+Shift+A).
+        _powerButton = MakeButton("");
+        _powerButton.Name = "power_button";
+        _powerButton.ToggleMode = false;
+        _powerButton.Icon = UiIcons.Get("power");
+        _powerButton.Visible = false;
+        _powerButton.Pressed += () => _control.TogglePower();
+        under.AddChild(_powerButton);
+        _powerAutoButton = MakeButton("Auto");
+        _powerAutoButton.Name = "power_auto";
+        _powerAutoButton.ToggleMode = true;
+        _powerAutoButton.Visible = false;
+        _powerAutoButton.TooltipText = "Auto-cast your faction's power: once it is charged it comes down by itself on the biggest fight you see.  [Ctrl+Shift+A]";
+        _powerAutoButton.Pressed += () => _control.TogglePowerAuto();
+        under.AddChild(_powerAutoButton);
+
         _darkPowerButton = MakeButton("");
         _darkPowerButton.Name = "dark_power_button";
         _darkPowerButton.ToggleMode = false;
@@ -569,9 +836,61 @@ public partial class Hud : CanvasLayer
             _control.LookAt(dp.HeartX, dp.ScarY, dp.HeartZ);
         };
         under.AddChild(_darkPowerButton);
-        Place(under, Control.LayoutPreset.CenterTop, 0, 54);
-        under.GrowHorizontal = Control.GrowDirection.Both;
+
+        // Survival (see Rts.Sim.World.SurvivalSystem): the next wave, or the waves out, and the score.
+        _waveButton = MakeButton("");
+        _waveButton.Name = "wave_button";
+        _waveButton.ToggleMode = false;
+        _waveButton.Icon = UiIcons.Get("horde");
+        _waveButton.Visible = false;
+        _waveButton.Pressed += () =>
+        {
+            var waves = _sim.Waves;
+            if (waves.Warned && waves.NextX >= 0)
+                _control.LookAt(waves.NextX, Math.Max(0, _sim.World.SurfaceHeight(waves.NextX, waves.NextZ)), waves.NextZ);
+            else if (waves.Out.Count > 0 && _sim.Units.IndexOf(waves.Out[^1].Monsters[0]) is int i and >= 0)
+                _control.LookAt(_sim.Units.X[i].FloorToInt(), _sim.Units.Y[i], _sim.Units.Z[i].FloorToInt());
+        };
+        under.AddChild(_waveButton);
+
+        // World events (see Rts.Sim.World.WorldEventSystem): the one coming or on, and while a travelling fair is open
+        // and a unit of yours is at it, a button per offer.
+        _eventButton = MakeButton("");
+        _eventButton.Name = "world_event_button";
+        _eventButton.ToggleMode = false;
+        _eventButton.Visible = false;
+        _eventButton.Pressed += () =>
+        {
+            if (_sim.Happenings.Current is not { } e) return;
+            int x = e.X, z = e.Z;
+            if (e.Def.Kind == Rts.Sim.Content.WorldEventKind.Migration && e.Herd.Count > 0 && _sim.Units.IndexOf(e.Herd[0]) is int i and >= 0)
+                (x, z) = (_sim.Units.X[i].FloorToInt(), _sim.Units.Z[i].FloorToInt());
+            if (x >= 0 && z >= 0) _control.LookAt(x, Math.Max(0, _sim.World.SurfaceHeight(x, z)), z);
+        };
+        under.AddChild(_eventButton);
+        _fairRow = new HFlowContainer { Name = "fair_row", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = FlowContainer.AlignmentMode.Center };
+        _fairRow.AddThemeConstantOverride("separation", 4);
+        for (int k = 0; k < 6; k++)
+        {
+            int offer = k;
+            var b = MakeToolButton("");
+            b.Name = $"fair_offer_{k}";
+            b.ToggleMode = false;
+            b.Visible = false;
+            b.Pressed += () => _control.FairTrade(offer);
+            _fairRow.AddChild(b);
+            _fairButtons.Add(b);
+        }
+        under.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
+        under.OffsetTop = 54;
         bar.GetParent().AddChild(under);
+        // The fair's offers on a row of their own, under the bar's second row (placed in RefreshWorldEvent).
+        // Right of the alerts and left of the height slice, so it covers neither.
+        _fairRow.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
+        _fairRow.OffsetLeft = 760;
+        _fairRow.OffsetRight = -280;
+        _fairRow.Alignment = FlowContainer.AlignmentMode.Begin;
+        bar.GetParent().AddChild(_fairRow);
         _underBar = under;
 
         _pauseButton = MakeButton("Pause");
@@ -611,11 +930,13 @@ public partial class Hud : CanvasLayer
         _saveButton.ToggleMode = false;
         _saveButton.AddThemeFontSizeOverride("font_size", 14);
         _saveButton.Pressed += () => SaveRequested?.Invoke();
-        var corner = new VBoxContainer { Name = "corner_buttons" };
+        // Clicks go through the column's empty left part, to the row of town and rival buttons reaching under it.
+        var corner = new VBoxContainer { Name = "corner_buttons", MouseFilter = Control.MouseFilterEnum.Ignore };
         corner.AddThemeConstantOverride("separation", 6);
         Place(corner, Control.LayoutPreset.TopRight, -12, 54);
         corner.GrowHorizontal = Control.GrowDirection.Begin;
         root.AddChild(corner);
+        _corner = corner;
         _surrenderButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         _saveButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         _saveButton.CustomMinimumSize = new Vector2(_surrenderButton.GetCombinedMinimumSize().X, 0);
@@ -646,6 +967,17 @@ public partial class Hud : CanvasLayer
         codex.AddThemeFontSizeOverride("font_size", 14);
         codex.TooltipText = "[F1] Look up every unit, building and tech";
         codex.Pressed += ToggleEncyclopedia;
+        // The action camera: the game takes the camera to the best of the fighting until you move it or give an order (also Shift+C).
+        _actionCamButton = MakeButton("Action cam");
+        _actionCamButton.Name = "action_cam_button";
+        _actionCamButton.AddThemeFontSizeOverride("font_size", 14);
+        _actionCamButton.TooltipText = "[Shift+C] Let the camera follow the action: big fights, bosses, sieges, faction powers.\nMove the camera or give an order to take it back.";
+        _actionCamButton.Toggled += on =>
+        {
+            if (ActionCam == null || on == ActionCam.On) return;
+            ActionCam.Toggle();
+        };
+        soundRow.AddChild(_actionCamButton);
         soundRow.AddChild(codex);
         soundRow.AddChild(options);
         soundRow.AddChild(_soundButton);
@@ -717,8 +1049,9 @@ public partial class Hud : CanvasLayer
     private void BuildSlicePanel(Control root)
     {
         var panel = new PanelContainer();
-        // A little above the middle, to leave room for the minimap under it.
+        // A little above the middle, to leave room for the minimap under it (and below the corner buttons: see PlaceTopRows).
         Place(panel, Control.LayoutPreset.CenterRight, -12, -100);
+        _slicePanel = panel;
         panel.GrowHorizontal = Control.GrowDirection.Begin;
         panel.GrowVertical = Control.GrowDirection.Both;
         root.AddChild(panel);
@@ -750,8 +1083,18 @@ public partial class Hud : CanvasLayer
         keys.HorizontalAlignment = HorizontalAlignment.Center;
         keys.ThemeTypeVariation = UiStyle.Dim;
         column.AddChild(keys);
+        // Down to the selection: one press cuts the land away just over the heads of the selected units underground.
+        var down = new Button { Text = "Below", FocusMode = Control.FocusModeEnum.None, Name = "slice_selection" };
+        down.Icon = UiIcons.Get("vault");
+        down.Pressed += () => _control.SliceToSelection();
+        column.AddChild(down);
         // The slice keys, as the player has them.
-        void ShowSliceKeys() => keys.Text = $"{KeyOf("slice_raise")} / {KeyOf("slice_lower")}\n{KeyOf("slice_off")}: off";
+        void ShowSliceKeys()
+        {
+            keys.Text = $"{KeyOf("slice_raise")} / {KeyOf("slice_lower")}\n{KeyOf("slice_off")}: off";
+            down.TooltipText = $"Cut the land away just over the heads of your selected units underground, in a tunnel or the deep " +
+                               $"caves (or over the cave under the camera), to see and order them there ({KeyOf("slice_selection")}; again: off)";
+        }
         ShowSliceKeys();
         KeyBindings.Changed += ShowSliceKeys;
         keys.TreeExiting += () => KeyBindings.Changed -= ShowSliceKeys;
@@ -980,9 +1323,15 @@ public partial class Hud : CanvasLayer
         _selectionPanel.GrowVertical = Control.GrowDirection.Begin;
         _selectionPanel.CustomMinimumSize = new Vector2(380, 0);
         root.AddChild(_selectionPanel);
-        var column = new VBoxContainer();
+        // In a scroll that only scrolls once the panel would reach up over the top bar (see PlaceTopRows): a big mixed
+        // selection in a small window scrolls instead of running off the top of the screen.
+        _selectionScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _selectionPanel.AddChild(_selectionScroll);
+        var column = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         column.AddThemeConstantOverride("separation", 6);
-        _selectionPanel.AddChild(column);
+        _selectionScroll.AddChild(column);
+        _selectionColumn = column;
+        column.MinimumSizeChanged += FitSelection;
         _selectionLabel = MakeLabel("", 16);
         column.AddChild(_selectionLabel);
         _bodyChart = new BodyChart { Name = "body_chart", Visible = false };
@@ -1037,6 +1386,7 @@ public partial class Hud : CanvasLayer
         _evolveBox = new VBoxContainer();
         _evolveBox.AddThemeConstantOverride("separation", 4);
         column.AddChild(_evolveBox);
+        BuildSkillRow(column);
 
         _digButton = MakeToolButton("Dig an area  [Z]");
         _digButton.Name = "dig_button";
@@ -1088,6 +1438,9 @@ public partial class Hud : CanvasLayer
 
         BuildArmyRows(column);
 
+        // The abilities, two to a row (one each to a row, a mage or a mixed army made the panel taller than the screen).
+        var abilities = AbilityGrid(column);
+
         _shieldWallButton = MakeToolButton("Shield wall  [Ctrl+V]");
         _shieldWallButton.Name = "shield_wall";
         _shieldWallButton.TooltipText = "The selected line infantry lock shields facing the way they face now: they cannot move, but arrows " +
@@ -1095,7 +1448,7 @@ public partial class Hud : CanvasLayer
                                         "Any move or attack order lowers it, and they need a second before they can walk.";
         _shieldWallButton.Toggled += on => _control.SetShieldWall(on);
         _shieldWallButton.Visible = false;
-        column.AddChild(_shieldWallButton);
+        abilities.AddChild(_shieldWallButton);
 
         _chargeButton = MakeToolButton("Beat the charge  [Ctrl+C]");
         _chargeButton.Name = "beat_charge";
@@ -1105,7 +1458,7 @@ public partial class Hud : CanvasLayer
                                     "and its first blow lands harder. Then the drum needs a while. While it drums, rivals nearby see the drummer through the fog.";
         _chargeButton.Pressed += () => _control.BeatCharge();
         _chargeButton.Visible = false;
-        column.AddChild(_chargeButton);
+        abilities.AddChild(_chargeButton);
 
         _marchButton = MakeToolButton("Forced march  [Ctrl+W]");
         _marchButton.Name = "forced_march";
@@ -1116,7 +1469,7 @@ public partial class Hud : CanvasLayer
             "For the long road, not the last stretch: an army that arrives winded fights badly. (Settlers, needs Forced march.)";
         _marchButton.Pressed += () => _control.ForceMarch();
         _marchButton.Visible = false;
-        column.AddChild(_marchButton);
+        abilities.AddChild(_marchButton);
 
         _smokeButton = MakeToolButton("Smoke bomb  [Ctrl+B]");
         _smokeButton.Name = "smoke_bomb";
@@ -1127,7 +1480,7 @@ public partial class Hud : CanvasLayer
             "Each thrower then needs 45 seconds before the next. (Clan Kage, needs Smoke bombs.)";
         _smokeButton.Pressed += () => _control.ThrowSmoke();
         _smokeButton.Visible = false;
-        column.AddChild(_smokeButton);
+        abilities.AddChild(_smokeButton);
 
         var caltrops = _sim.Content.Combat.Caltrops;
         _caltropsButton = MakeToolButton("Caltrops  [Ctrl+F]");
@@ -1140,7 +1493,7 @@ public partial class Hud : CanvasLayer
             $"Scatter them on the run and whoever gives chase limps. Each scatterer then needs {caltrops.WaitTicks / Simulation.TicksPerSecond} seconds. (Clan Kage, needs Caltrops.)";
         _caltropsButton.Pressed += () => _control.ScatterCaltrops();
         _caltropsButton.Visible = false;
-        column.AddChild(_caltropsButton);
+        abilities.AddChild(_caltropsButton);
         var glamour = _sim.Content.Combat.Glamour;
         _glamourButton = MakeToolButton("Glamour  [Ctrl+L]");
         _glamourButton.Name = "glamour";
@@ -1151,7 +1504,7 @@ public partial class Hud : CanvasLayer
             $"or after {glamour.Ticks / Simulation.TicksPerSecond} seconds. Each enchanter then needs {glamour.WaitTicks / Simulation.TicksPerSecond} seconds before the next. (The Fey, needs Glamour.)";
         _glamourButton.Pressed += () => _control.WeaveGlamour();
         _glamourButton.Visible = false;
-        column.AddChild(_glamourButton);
+        abilities.AddChild(_glamourButton);
         var paths = _sim.Content.Combat.FairyPaths;
         _pathButton = MakeToolButton("Fairy path  [Ctrl+P]");
         _pathButton.Name = "fairy_path";
@@ -1161,7 +1514,7 @@ public partial class Hud : CanvasLayer
             $"The ring they went through then rests {paths.WaitTicks / Simulation.TicksPerSecond} seconds. (The Fey, needs Fairy paths.)";
         _pathButton.Pressed += () => _control.ToggleFairyPath();
         _pathButton.Visible = false;
-        column.AddChild(_pathButton);
+        abilities.AddChild(_pathButton);
         var step = _sim.Content.Combat.ShadowStep;
         _stepButton = MakeToolButton("Shadow step  [Ctrl+H]");
         _stepButton.Name = "shadow_step";
@@ -1172,7 +1525,7 @@ public partial class Hud : CanvasLayer
             $"{step.Mana} mana; each caster then needs {step.WaitTicks / Simulation.TicksPerSecond} seconds. (Clan Kage, needs Shadow step.)";
         _stepButton.Pressed += () => _control.ToggleShadowStep();
         _stepButton.Visible = false;
-        column.AddChild(_stepButton);
+        abilities.AddChild(_stepButton);
         var dark = _sim.Content.Combat.Darkness;
         _darkButton = MakeToolButton("Blinding dark  [Ctrl+T]");
         _darkButton.Name = "darkness";
@@ -1183,7 +1536,7 @@ public partial class Hud : CanvasLayer
             $"{dark.Mana} mana; each caster then needs {dark.WaitTicks / Simulation.TicksPerSecond} seconds. (Clan Kage, needs Blinding dark.)";
         _darkButton.Pressed += () => _control.ToggleDarkness();
         _darkButton.Visible = false;
-        column.AddChild(_darkButton);
+        abilities.AddChild(_darkButton);
         var sleep = _sim.Content.Combat.Slumber;
         _sleepButton = MakeToolButton("Enchanted sleep  [Ctrl+Q]");
         _sleepButton.Name = "slumber";
@@ -1194,7 +1547,7 @@ public partial class Hud : CanvasLayer
             $"{sleep.Mana} mana; each enchanter then needs {sleep.WaitTicks / Simulation.TicksPerSecond} seconds. (The Fey, needs Enchanted sleep.)";
         _sleepButton.Pressed += () => _control.ToggleSlumber();
         _sleepButton.Visible = false;
-        column.AddChild(_sleepButton);
+        abilities.AddChild(_sleepButton);
         var curse = _sim.Content.Combat.Curse;
         _curseButton = MakeToolButton("Curse of ruin  [Ctrl+R]");
         _curseButton.Name = "curse";
@@ -1204,7 +1557,7 @@ public partial class Hud : CanvasLayer
             $"{curse.Mana} mana; each caster then needs {curse.WaitTicks / Simulation.TicksPerSecond} seconds. (Clan Kage, needs Curse of ruin.)";
         _curseButton.Pressed += () => _control.ToggleCurse();
         _curseButton.Visible = false;
-        column.AddChild(_curseButton);
+        abilities.AddChild(_curseButton);
         var ward = _sim.Content.Combat.Ward;
         _wardButton = MakeToolButton("Rune of warding  [Ctrl+O]");
         _wardButton.Name = "ward";
@@ -1215,7 +1568,7 @@ public partial class Hud : CanvasLayer
             $"{ward.Mana} mana; each runesmith then needs {ward.WaitTicks / Simulation.TicksPerSecond} seconds. (Dwarves, needs Runes of warding.)";
         _wardButton.Pressed += () => _control.ToggleWard();
         _wardButton.Visible = false;
-        column.AddChild(_wardButton);
+        abilities.AddChild(_wardButton);
         _autoCastButton = MakeToolButton("Auto-cast: on  [J]");
         _autoCastButton.Name = "auto_cast";
         _autoCastButton.ToggleMode = false;
@@ -1239,7 +1592,7 @@ public partial class Hud : CanvasLayer
             $"{cave.WaitTicks / Simulation.TicksPerSecond} seconds. (Dwarves, needs Bring down the roof.)";
         _caveInButton.Pressed += () => _control.ToggleCaveIn();
         _caveInButton.Visible = false;
-        column.AddChild(_caveInButton);
+        abilities.AddChild(_caveInButton);
         var sabotage = _sim.Content.Combat.Sabotage;
         _sabotageButton = MakeToolButton("Sabotage  [Ctrl+N]");
         _sabotageButton.Name = "sabotage";
@@ -1250,7 +1603,7 @@ public partial class Hud : CanvasLayer
             $"gates, towers or bridges. Each saboteur then needs {sabotage.WaitTicks / Simulation.TicksPerSecond} seconds. (Clan Kage's kunoichi and shinobi, needs Saboteurs.)";
         _sabotageButton.Pressed += () => _control.ToggleSabotage();
         _sabotageButton.Visible = false;
-        column.AddChild(_sabotageButton);
+        abilities.AddChild(_sabotageButton);
         var climb = _sim.Content.Combat.Climb;
         _climbButton = MakeToolButton("Climb  [Ctrl+K]");
         _climbButton.Name = "climb";
@@ -1261,7 +1614,7 @@ public partial class Hud : CanvasLayer
             "(Clan Kage's kunoichi, shinobi and shuriken throwers, needs Wall climbing.)";
         _climbButton.Pressed += () => _control.ToggleClimb();
         _climbButton.Visible = false;
-        column.AddChild(_climbButton);
+        abilities.AddChild(_climbButton);
         var cut = _sim.Content.Combat.CutRoads;
         _cutRoadButton = MakeToolButton("Cut road  [Ctrl+D]");
         _cutRoadButton.Name = "cut_road";
@@ -1271,7 +1624,7 @@ public partial class Hud : CanvasLayer
             $"it is cleared and laid again. Each cutter then needs {cut.WaitTicks / Simulation.TicksPerSecond} seconds. (Clan Kage's kunoichi and shinobi, needs Cut roads.)";
         _cutRoadButton.Pressed += () => _control.ToggleCutRoad();
         _cutRoadButton.Visible = false;
-        column.AddChild(_cutRoadButton);
+        abilities.AddChild(_cutRoadButton);
 
         _moltButton = MakeToolButton("Molt  [Ctrl+M]");
         _moltButton.Name = "molt";
@@ -1281,7 +1634,7 @@ public partial class Hud : CanvasLayer
                                   "heals back to full over a few seconds, then stays soft for a while (no armour, hit harder, slower). Pull them back first.";
         _moltButton.Pressed += () => _control.Molt();
         _moltButton.Visible = false;
-        column.AddChild(_moltButton);
+        abilities.AddChild(_moltButton);
 
         _stampedeButton = MakeToolButton("Stampede  [Ctrl+S]");
         _stampedeButton.Name = "stampede";
@@ -1291,14 +1644,14 @@ public partial class Hud : CanvasLayer
                                       "and stone stops them. Afterwards they are tired and slow for a while.";
         _stampedeButton.Pressed += () => _control.ToggleStampede();
         _stampedeButton.Visible = false;
-        column.AddChild(_stampedeButton);
+        abilities.AddChild(_stampedeButton);
 
         _gazeButton = MakeToolButton("Gaze  [Ctrl+G]");
         _gazeButton.Name = "gaze";
         _gazeButton.Icon = UiIcons.Get("lens");
         _gazeButton.Pressed += () => _control.ToggleGaze();
         _gazeButton.Visible = false;
-        column.AddChild(_gazeButton);
+        abilities.AddChild(_gazeButton);
 
         _letOutButton = MakeToolButton("Let the beasts out");
         _letOutButton.Name = "pen_let_out";
@@ -1307,7 +1660,7 @@ public partial class Hud : CanvasLayer
         _letOutButton.TooltipText = "The beasts kept in this pen are let out, free to take orders and fight. Right-click the pen with beasts selected to send them back in.";
         _letOutButton.Pressed += () => _control.LetOut();
         _letOutButton.Visible = false;
-        column.AddChild(_letOutButton);
+        abilities.AddChild(_letOutButton);
 
         _fellButton = MakeToolButton("Fell tree  [Ctrl+X]");
         _fellButton.Name = "fell_tree";
@@ -1318,7 +1671,7 @@ public partial class Hud : CanvasLayer
                                   "and its wood lies where it fell.";
         _fellButton.Toggled += _ => _control.ToggleFell();
         _fellButton.Visible = false;
-        column.AddChild(_fellButton);
+        abilities.AddChild(_fellButton);
 
         _prospectButton = MakeToolButton("Sound for ore  [Ctrl+Z]");
         _prospectButton.Name = "prospect";
@@ -1327,7 +1680,7 @@ public partial class Hud : CanvasLayer
                                       "block of iron ore, coal, gold and crystal round the spot, however deep, shows through the ground.";
         _prospectButton.Toggled += _ => _control.ToggleProspect();
         _prospectButton.Visible = false;
-        column.AddChild(_prospectButton);
+        abilities.AddChild(_prospectButton);
 
         _kindleButton = MakeToolButton("Set fire  [Ctrl+I]");
         _kindleButton.Name = "set_fire";
@@ -1360,17 +1713,18 @@ public partial class Hud : CanvasLayer
         _recruitButton.Name = "tame_recruit";
         _recruitButton.ToggleMode = false;
         _recruitButton.CustomMinimumSize = new Vector2(90, 0);
-        _recruitButton.TooltipText = "It joins your army as it is, back at full health.";
+        _recruitButton.TooltipText = "It joins your army as it is, at half its hit points. You keep only so many tamed beasts at once (tameMost in the faction data, 6 for the Orcs).";
         _recruitButton.Pressed += () => _control.TameSelected(TameChoice.Recruit);
         _tameRow.AddChild(_recruitButton);
         column.AddChild(_tameRow);
+        abilities = AbilityGrid(column);
 
         _denButton = MakeToolButton("Use the den");
         _denButton.Name = "den_use";
         _denButton.ToggleMode = false;
         _denButton.Visible = false;
         _denButton.Pressed += () => _control.UseDen();
-        column.AddChild(_denButton);
+        abilities.AddChild(_denButton);
 
         _ruinButton = MakeToolButton("Search the ruin");
         _ruinButton.Name = "ruin_search";
@@ -1378,7 +1732,7 @@ public partial class Hud : CanvasLayer
         _ruinButton.ToggleMode = false;
         _ruinButton.Visible = false;
         _ruinButton.Pressed += () => _control.SearchRuin();
-        column.AddChild(_ruinButton);
+        abilities.AddChild(_ruinButton);
 
         _bandButton = MakeToolButton("Welcome the band");
         _bandButton.Name = "band_welcome";
@@ -1386,7 +1740,22 @@ public partial class Hud : CanvasLayer
         _bandButton.ToggleMode = false;
         _bandButton.Visible = false;
         _bandButton.Pressed += () => _control.WelcomeBand();
-        column.AddChild(_bandButton);
+        abilities.AddChild(_bandButton);
+        _companyButton = MakeToolButton("Hire the company");
+        _companyButton.Name = "company_hire";
+        _companyButton.Icon = UiIcons.Get("company");
+        _companyButton.ToggleMode = false;
+        _companyButton.Visible = false;
+        _companyButton.Pressed += () => _control.HireCompany();
+        abilities.AddChild(_companyButton);
+
+        _questButton = MakeToolButton("Hear the quest");
+        _questButton.Name = "quest_hear";
+        _questButton.Icon = UiIcons.Get("quest");
+        _questButton.ToggleMode = false;
+        _questButton.Visible = false;
+        _questButton.Pressed += () => _control.HearQuest();
+        abilities.AddChild(_questButton);
 
         _sluiceButton = MakeToolButton("Open the sluice");
         _sluiceButton.Name = "dam_sluice";
@@ -1394,14 +1763,14 @@ public partial class Hud : CanvasLayer
         _sluiceButton.ToggleMode = false;
         _sluiceButton.Visible = false;
         _sluiceButton.Pressed += () => _control.ToggleSluice();
-        column.AddChild(_sluiceButton);
+        abilities.AddChild(_sluiceButton);
         _salvageButton = MakeToolButton("Take down");
         _salvageButton.Name = "salvage";
         _salvageButton.Icon = UiIcons.Get("hammer");
         _salvageButton.ToggleMode = false;
         _salvageButton.Visible = false;
         _salvageButton.Pressed += () => _control.ToggleSalvage();
-        column.AddChild(_salvageButton);
+        abilities.AddChild(_salvageButton);
 
         _unloadButton = MakeToolButton("Put ashore");
         _unloadButton.Name = "ship_unload";
@@ -1409,7 +1778,7 @@ public partial class Hud : CanvasLayer
         _unloadButton.ToggleMode = false;
         _unloadButton.Visible = false;
         _unloadButton.Pressed += () => _control.Unload();
-        column.AddChild(_unloadButton);
+        abilities.AddChild(_unloadButton);
 
         _fishButton = MakeToolButton("Go fishing");
         _fishButton.Name = "go_fishing";
@@ -1417,7 +1786,7 @@ public partial class Hud : CanvasLayer
         _fishButton.ToggleMode = false;
         _fishButton.Visible = false;
         _fishButton.Pressed += () => _control.GoFishing();
-        column.AddChild(_fishButton);
+        abilities.AddChild(_fishButton);
 
         _seaWatchButton = MakeToolButton("Sea watch");
         _seaWatchButton.Name = "sea_watch";
@@ -1425,7 +1794,12 @@ public partial class Hud : CanvasLayer
         _seaWatchButton.ToggleMode = false;
         _seaWatchButton.Visible = false;
         _seaWatchButton.Pressed += () => _control.ToggleSeaWatch();
-        column.AddChild(_seaWatchButton);
+        abilities.AddChild(_seaWatchButton);
+
+        // Fleet goals (BoatSystem.Fleet.cs): each starts a click tool for its spot (Support: the army).
+        (_blockadeButton, _raidButton, _supportButton) = (FleetButton("Blockade", "fleet_blockade", SeaDuty.Blockade),
+            FleetButton("Raid", "fleet_raid", SeaDuty.Raid), FleetButton("Support army", "fleet_support", SeaDuty.Support));
+        foreach (var b in new[] { _blockadeButton, _raidButton, _supportButton }) abilities.AddChild(b);
 
         _bloomButton = MakeToolButton("Dusk Bloom [,]");
         _bloomButton.Name = "dusk_bloom";
@@ -1433,41 +1807,41 @@ public partial class Hud : CanvasLayer
         _bloomButton.ToggleMode = false;
         _bloomButton.Visible = false;
         _bloomButton.Pressed += () => _control.Bloom();
-        column.AddChild(_bloomButton);
+        abilities.AddChild(_bloomButton);
 
         _earthWallButton = MakeToolButton("Earth Wall  [Shift+Y]");
         _earthWallButton.Name = "earth_wall";
         _earthWallButton.Icon = UiIcons.Get("earth_wall");
         _earthWallButton.Visible = false;
         _earthWallButton.Pressed += () => _control.ToggleEarthWall();
-        column.AddChild(_earthWallButton);
+        abilities.AddChild(_earthWallButton);
 
         _iceBridgeButton = MakeToolButton("Ice Bridge  [Shift+']");
         _iceBridgeButton.Name = "ice_bridge";
         _iceBridgeButton.Icon = UiIcons.Get("ice_bridge");
         _iceBridgeButton.Visible = false;
         _iceBridgeButton.Pressed += () => _control.ToggleIceBridge();
-        column.AddChild(_iceBridgeButton);
+        abilities.AddChild(_iceBridgeButton);
 
         _chasmButton = MakeToolButton("Chasm  [Shift+Z]");
         _chasmButton.Name = "chasm";
         _chasmButton.Icon = UiIcons.Get("chasm");
         _chasmButton.Visible = false;
         _chasmButton.Pressed += () => _control.ToggleChasm();
-        column.AddChild(_chasmButton);
+        abilities.AddChild(_chasmButton);
 
         _growForestButton = MakeToolButton("Grow Forest  [Shift+L]");
         _growForestButton.Name = "grow_forest";
         _growForestButton.Icon = UiIcons.Get("grow_forest");
         _growForestButton.Visible = false;
         _growForestButton.Pressed += () => _control.ToggleGrowForest();
-        column.AddChild(_growForestButton);
+        abilities.AddChild(_growForestButton);
         _floodButton = MakeToolButton("Flood  [Ctrl+Y]");
         _floodButton.Name = "flood";
         _floodButton.Icon = UiIcons.Get("flood");
         _floodButton.Visible = false;
         _floodButton.Pressed += () => _control.ToggleFlood();
-        column.AddChild(_floodButton);
+        abilities.AddChild(_floodButton);
 
         _cityBox = new VBoxContainer { Visible = false };
         _cityBox.AddThemeConstantOverride("separation", 4);
@@ -1494,6 +1868,143 @@ public partial class Hud : CanvasLayer
             _hireRow.AddChild(b);
             _hireButtons.Add((b, unit));
         }
+    }
+
+    /// <summary>The hero skill row: which hero picks, a button per skill offered (skill_ID) and the automatic choice (auto_skills).</summary>
+    private void BuildSkillRow(VBoxContainer column)
+    {
+        _skillRow = new HBoxContainer { Name = "skill_row", Visible = false };
+        _skillRow.AddThemeConstantOverride("separation", 4);
+        _skillLabel = MakeLabel("", 13);
+        _skillLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        _skillLabel.CustomMinimumSize = new Vector2(170, 0);
+        _skillRow.AddChild(_skillLabel);
+        _autoSkillButton = MakeToolButton("Auto skills: off");
+        _autoSkillButton.Name = "auto_skills";
+        _autoSkillButton.TooltipText = "Let the game pick your heroes' skills as they level, by the fight each is in: fighting skills " +
+                                       "with many enemies near, staying alive when hurt, leading with many of your own near.";
+        _autoSkillButton.Pressed += () => _control.ToggleAutoSkills();
+        _skillRow.AddChild(_autoSkillButton);
+        _boldnessButton = MakeToolButton("Steady");
+        _boldnessButton.Name = "hero_boldness";
+        _boldnessButton.ToggleMode = false;
+        _boldnessButton.TooltipText = "How boldly the selected heroes fight on their own. Steady: take on an enemy hero or boss they are a " +
+                                      "match for, pull out at a third of their health. Cautious: only fights they clearly win, out at half. " +
+                                      "Bold: fights they might win, out at a fifth. Off: fight as any soldier. They come back once healed; " +
+                                      "your own orders always come first.";
+        _boldnessButton.Pressed += () => _control.CycleHeroBoldness();
+        _skillRow.AddChild(_boldnessButton);
+        column.AddChild(_skillRow);
+    }
+
+    /// <summary>
+    /// The hero skill row, for the first hero of yours selected: while it waits on a pick, a button per skill it is offered;
+    /// otherwise only the automatic choice, while a hero is selected.
+    /// </summary>
+    private void RefreshSkillRow()
+    {
+        int player = PlayerControl.LocalPlayer;
+        var u = _sim.Units;
+        var heroes = _sim.Heroes;
+        int hero = -1;
+        foreach (int id in _control.Selected)
+        {
+            int i = u.IndexOf(id);
+            if (i >= 0 && u.Owner[i] == player && heroes.IsHero(i)) { hero = i; break; }
+        }
+        _skillRow.Visible = hero >= 0;
+        if (hero < 0) return;
+        int level = heroes.PickLevel(hero);
+        var choices = heroes.Choices(hero);
+        string key = $"{u.Id[hero]}:{level}";
+        if (key != _skillKey)
+        {
+            _skillKey = key;
+            foreach (var b in _skillButtons)
+            {
+                _skillRow.RemoveChild(b);
+                b.QueueFree();
+            }
+            _skillButtons.Clear();
+            int heroId = u.Id[hero];
+            foreach (var skill in choices)
+            {
+                var b = MakeToolButton(skill.Name);
+                b.Name = "skill_" + skill.Id;
+                b.ToggleMode = false;
+                b.CustomMinimumSize = new Vector2(60, 0);
+                b.TooltipText = $"{skill.Name} ({SkillKindName(skill.Kind)}): {skill.Description}";
+                string id = skill.Id;
+                b.Pressed += () => _control.LearnSkill(heroId, id);
+                _skillRow.AddChild(b);
+                _skillRow.MoveChild(b, _skillRow.GetChildCount() - 2); // before the automatic choice
+                _skillButtons.Add(b);
+            }
+        }
+        var def = _sim.Content.Units[u.Def[hero]];
+        _skillLabel.Text = level > 0 ? $"{def.Name} reached level {level}, pick a skill:" : $"{def.Name}, hero level {heroes.Level(hero)}:";
+        bool auto = heroes.Auto(player);
+        _autoSkillButton.Text = auto ? "Auto skills: on" : "Auto skills: off";
+        _autoSkillButton.SetPressedNoSignal(auto);
+        _boldnessButton.Text = BoldnessName(u.Boldness[hero]);
+    }
+
+    /// <summary>A hero's boldness as its button says it.</summary>
+    public static string BoldnessName(HeroBoldness b) => b switch
+    {
+        HeroBoldness.Cautious => "Cautious",
+        HeroBoldness.Bold => "Bold",
+        HeroBoldness.Off => "Tactics: off",
+        _ => "Steady",
+    };
+
+    /// <summary>What a kind of hero skill is, in a word or two, for tooltips and the unit panel.</summary>
+    public static string SkillKindName(HeroSkillKind kind) => kind switch
+    {
+        HeroSkillKind.Strikes => "strikes several",
+        HeroSkillKind.Finisher => "finishing blow",
+        HeroSkillKind.Lifesteal => "lifesteal",
+        HeroSkillKind.SecondWind => "second wind",
+        HeroSkillKind.Warcry => "warcry",
+        HeroSkillKind.Dread => "dread",
+        _ => "aura",
+    };
+
+    /// <summary>For a hero: its level, renown toward the next and the skills it has learned (HeroSystem).</summary>
+    private string DescribeHero(int i)
+    {
+        var heroes = _sim.Heroes;
+        if (!heroes.IsHero(i)) return "";
+        int level = heroes.Level(i), next = heroes.NextLevelRenown(i);
+        var text = new StringBuilder($"\nHero level {level}    renown {_sim.Units.Renown[i]}");
+        if (next > 0) text.Append($" / {next} for level {level + 1}");
+        var learned = new List<string>();
+        for (int l = 2; l <= HeroSystem.MaxLevel; l++)
+            if (heroes.LearnedAt(i, l) is { } s) learned.Add(s.Name);
+        if (learned.Count > 0) text.Append("    skills: ").Append(string.Join(", ", learned));
+        if (heroes.PickLevel(i) > 0) text.Append("    a skill to pick!");
+        // Its relics (up to three), and what the powers of hero relics do in a fight (CombatSystem.Relics.cs).
+        var borne = _sim.RelicsOf(i);
+        text.Append($"\nRelics {borne.Count}/{Simulation.HeroRelicSlots}");
+        foreach (var r in borne)
+            text.Append(r.Power is { } p ? $"    {r.Name} ({PowerText(i, p)})" : $"    {r.Name}");
+        return text.ToString();
+    }
+
+    /// <summary>What a hero relic's power does, in a few words, and whether it is ready.</summary>
+    private string PowerText(int i, RelicPowerDef p)
+    {
+        var u = _sim.Units;
+        long tick = _sim.Tick;
+        string Wait(long ready) => ready > tick ? $", ready in {(ready - tick + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s" : "";
+        return p.Kind switch
+        {
+            RelicPowerKind.Quake => "a felling blow shakes the ground" + Wait(u.QuakeReady[i]),
+            RelicPowerKind.Ward => "turns a blow aside" + Wait(u.WardReady[i]),
+            RelicPowerKind.Veil => _sim.Combat.RelicVeiled(i) ? "hides those by it: hidden" : "hides those by it",
+            RelicPowerKind.Thorns => $"cuts melee strikers for {p.Percent}%",
+            _ => u.HornLeft[i] > 0 ? "sounding the charge" : "sounds the charge" + Wait(u.HornReady[i]),
+        };
     }
 
     /// <summary>The evolve buttons for one type of selected unit: what they are, a button per form, and the form they take on their own.</summary>
@@ -1580,6 +2091,10 @@ public partial class Hud : CanvasLayer
             lines.Add($"Quickens the spells: your casters within {Number(form.Rally)} blocks are ready to cast again {form.Quicken}% sooner");
         if (form.Rally > Fix64.Zero && form.Hasten > 0 && (form.Rally != from.Rally || form.Hasten != from.Hasten))
             lines.Add($"Drives the work: your workers within {Number(form.Rally)} blocks gather, build and farm {form.Hasten}% faster");
+        if (form.Rally > Fix64.Zero && form.Mire > 0 && (form.Rally != from.Rally || form.Mire != from.Mire))
+            lines.Add($"Carries the mire: your brood within {Number(form.Rally)} blocks regenerate {form.Mire}% faster, as if in the water");
+        if (form.Greening is { } green && from.Greening == null)
+            lines.Add($"The wood answers it: while it stands still a tree springs up within {green.Radius} blocks every {green.EveryTicks / Simulation.TicksPerSecond} seconds, until {green.Most} stand there");
         var spells = new List<string>();
         if (form.EarthWall && !from.EarthWall) spells.Add("Earth Wall");
         if (form.IceBridge && !from.IceBridge) spells.Add("Ice Bridge");
@@ -1820,6 +2335,40 @@ public partial class Hud : CanvasLayer
         }
     }
 
+    /// <summary>Two columns of ability buttons, each button half the panel wide.</summary>
+    private static GridContainer AbilityGrid(VBoxContainer parent)
+    {
+        var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        grid.AddThemeConstantOverride("h_separation", 4);
+        grid.AddThemeConstantOverride("v_separation", 4);
+        parent.AddChild(grid);
+        grid.ChildEnteredTree += c =>
+        {
+            if (c is Control control) control.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        };
+        return grid;
+    }
+
+    /// <summary>A row of buttons that wraps onto the next line when the panel is too narrow for them all.</summary>
+    private static HFlowContainer Flow(VBoxContainer parent, string name)
+    {
+        var flow = new HFlowContainer { Name = name, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        flow.AddThemeConstantOverride("h_separation", 4);
+        flow.AddThemeConstantOverride("v_separation", 4);
+        parent.AddChild(flow);
+        return flow;
+    }
+
+    /// <summary>A dim heading at the start of a row of buttons ("Battle calls:").</summary>
+    private static Label RowHeading(string text)
+    {
+        var label = MakeLabel(text, 13);
+        label.ThemeTypeVariation = UiStyle.Dim;
+        label.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        label.CustomMinimumSize = new Vector2(84, 0);
+        return label;
+    }
+
     private static HBoxContainer Row(VBoxContainer parent)
     {
         var row = new HBoxContainer();
@@ -1864,6 +2413,18 @@ public partial class Hud : CanvasLayer
         _armyLeaveButton.TooltipText = "The selected soldiers leave their army and take your orders only. An army left with nobody is gone.";
         _armyLeaveButton.Pressed += () => _control.LeaveArmy();
         top.AddChild(_armyLeaveButton);
+        // Fighting as one (ArmySystem.Joint.cs): soldiers of two or more armies selected join their armies into a host.
+        _armyHostButton = MakeToolButton("Join forces");
+        _armyHostButton.Name = "army_host";
+        _armyHostButton.ToggleMode = false;
+        _armyHostButton.CustomMinimumSize = new Vector2(110, 0);
+        _armyHostButton.TooltipText = "Select soldiers of two or more armies: their armies fight as one. Give one of them Attack a town and they all go: " +
+                                      $"they agree on the building to attack, each marches to a side of its own {ArmySystem.SideDistance} columns out, waits there " +
+                                      "until all are in place and then they strike together, war drums beating (early if one is set upon, or after " +
+                                      $"{ArmySystem.WaitSeconds} seconds). One that is losing a fight is sent help by the others near it, and armies standing " +
+                                      "together count each other when they size up the enemy. With one army selected: it leaves the host and fights alone.";
+        _armyHostButton.Pressed += () => _control.JoinForces();
+        top.AddChild(_armyHostButton);
 
         _armyOrders = new VBoxContainer { Name = "army_orders" };
         _armyOrders.AddThemeConstantOverride("separation", 4);
@@ -1871,8 +2432,8 @@ public partial class Hud : CanvasLayer
         var goalTitle = MakeLabel("Goal (click it on the map):", 13);
         goalTitle.ThemeTypeVariation = UiStyle.Dim;
         _armyOrders.AddChild(goalTitle);
-        HBoxContainer? goalRow = null, firstGoalRow = null;
-        int n = 0;
+        // The goals wrap in a flow to the panel's width, so a new goal takes the next free place instead of a new row.
+        var goalFlow = Flow(_armyOrders, "army_goals");
         foreach (var (goal, label, tip) in new[]
         {
             (ArmyGoal.AttackTown, "Attack a town", $"Click an enemy town: the army forms up {ArmySystem.StageDistance} columns short of it and attacks its town hall, " +
@@ -1890,14 +2451,14 @@ public partial class Hud : CanvasLayer
             (ArmyGoal.TakeSites, "Take the sites", $"Click where the army waits: it takes the ancient sites you have seen within {ArmySystem.SiteReach} columns of that spot " +
                 "that you do not hold, one at a time, nearest first, standing inside each until it is yours. Once it holds them all it walks back " +
                 "to wait, ready to take back any a rival takes. Only in a match won by holding the sites."),
+            (ArmyGoal.Ambush, "Set an ambush", "Click the trap: a spot on a road or in a pass the enemy will come by. The army hides in cover near it (woods, bushes, " +
+                "or behind a rise), each soldier in a covered spot of its own, and holds its fire. Enemies see a soldier in cover only from " +
+                $"{Rts.Sim.VisionSystem.SpotSubmerged} columns, or {ArmySystem.KeenSpot} with keen eyes (riders, flyers, heroes, scouts). Once they are well " +
+                $"inside the trap it strikes together: each soldier's first blow {ArmySystem.SurprisePercent}% harder and the enemy shaken. Too strong " +
+                "an enemy it lets pass. Found, it fights, or slips away to other cover if it is outnumbered and its battle plan says to fall back."),
             (ArmyGoal.None, "Stand down", "No goal: the army gathers where it is and waits."),
         })
         {
-            if (n++ % 3 == 0)
-            {
-                goalRow = Row(_armyOrders);
-                firstGoalRow ??= goalRow;
-            }
             var g = goal;
             var button = MakeToolButton(label);
             button.Name = "army_goal_" + (g == ArmyGoal.None ? "none" : g switch
@@ -1909,33 +2470,44 @@ public partial class Hud : CanvasLayer
                 ArmyGoal.GuardCaravans => "escort",
                 ArmyGoal.ClearLairs => "lairs",
                 ArmyGoal.TakeSites => "sites",
+                ArmyGoal.Ambush => "ambush",
                 _ => "raid",
             });
-            button.CustomMinimumSize = new Vector2(118, 0);
+            button.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
             button.ToggleMode = g != ArmyGoal.None;
             button.TooltipText = tip + (g == ArmyGoal.None ? "" : " A new goal also sends a retreated army out again. Right click or Esc to stop.");
             button.Pressed += () => _control.ToggleArmyGoal(g);
-            goalRow!.AddChild(button);
+            goalFlow.AddChild(button);
             _armyGoalButtons.Add((button, g));
         }
-        // The siege plan sits by Attack the town: it is how the army gets into a walled one (ArmySystem.Siege.cs).
+        // After the goals, in the same flow, the settings for how it goes about them: the siege plan (how it gets into a
+        // walled town, ArmySystem.Siege.cs), adapting to the enemy (ArmySystem.Tactics.cs) and counters.
         _armySiegeButton = MakeToolButton("Siege plan");
         _armySiegeButton.Name = "army_siege";
-        _armySiegeButton.CustomMinimumSize = new Vector2(118, 0);
+        _armySiegeButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
         _armySiegeButton.TooltipText = "On: attacking a walled town, the army works out how to get in. With a way round it simply goes in. Walled out, it picks one " +
                                        "breach (the most damaged section on the shortest way, a gate if it has rams, away from towers) and breaks it together: " +
                                        "rams and sappers at it, catapults on the towers covering it first, a few soldiers screening the engines, archers covering " +
                                        "from behind. Its siege towers roll up beside the breach, or its sappers raise a ladder, and soldiers climb over. Once the " +
                                        "breach falls the whole army pours through. Off: each soldier finds its own way in.";
         _armySiegeButton.Toggled += on => _control.SetArmySiege(on);
-        firstGoalRow!.AddChild(_armySiegeButton);
+        _armyTacticsButton = MakeToolButton("Adapts");
+        _armyTacticsButton.Name = "army_tactics";
+        _armyTacticsButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
+        _armyTacticsButton.TooltipText = "On: the army reads the enemy in front of it and fights to suit. Against mages, catapults and other area attacks it " +
+                                         "spreads out; against a charge of riders it stops, faces them in a line and locks shields if it can; its riders " +
+                                         "go for the enemy's casters, healers and engines; a melee army closes fast on archers instead of forming up under " +
+                                         "their arrows; its archers step back from slow, heavy foes and shoot again; and against one great monster or " +
+                                         "boss everyone fights it at once. Off: it fights the same way whatever it faces.";
+        _armyTacticsButton.Toggled += on => _control.SetArmyTactics(on);
+        // How it fights: formation, stance, fall back, kept strength and reading the battle, wrapped to the panel's width.
         var setupTitle = MakeLabel("How it fights:", 13);
         setupTitle.ThemeTypeVariation = UiStyle.Dim;
         _armyOrders.AddChild(setupTitle);
-        var setup = Row(_armyOrders);
+        var setup = Flow(_armyOrders, "army_setup");
         _armyFormationButton = MakeToolButton("Formation");
         _armyFormationButton.Name = "army_formation";
-        _armyFormationButton.CustomMinimumSize = new Vector2(100, 0);
+        _armyFormationButton.CustomMinimumSize = new Vector2(SetupButtonWidth, 0);
         _armyFormationButton.TooltipText = "On: it marches as a line across its way, melee in front and ranged behind, at the pace of the slowest. Off: each walks on its own.";
         _armyFormationButton.Toggled += on =>
         {
@@ -1945,7 +2517,7 @@ public partial class Hud : CanvasLayer
         _armyStanceButton = MakeToolButton("Stance");
         _armyStanceButton.Name = "army_stance";
         _armyStanceButton.ToggleMode = false;
-        _armyStanceButton.CustomMinimumSize = new Vector2(130, 0);
+        _armyStanceButton.CustomMinimumSize = new Vector2(SetupButtonWidth, 0);
         _armyStanceButton.TooltipText = "The stance every soldier of the army takes: aggressive (chases what it sees), hold (fights only what it reaches) " +
                                         "or retreat (walks home once badly hurt).";
         _armyStanceButton.Pressed += () => _control.CycleArmyStance();
@@ -1953,23 +2525,32 @@ public partial class Hud : CanvasLayer
         _armyFallBackButton = MakeToolButton("Fall back");
         _armyFallBackButton.Name = "army_fall_back";
         _armyFallBackButton.ToggleMode = false;
-        _armyFallBackButton.CustomMinimumSize = new Vector2(130, 0);
+        _armyFallBackButton.CustomMinimumSize = new Vector2(SetupButtonWidth, 0);
         _armyFallBackButton.TooltipText = "When the whole army falls back: once its hit points are down to this share of its full strength it walks home without " +
                                           $"fighting, and goes out again at {ArmySystem.ResumePercent}%. A soldier down to a third goes home to heal on its own either way.";
         _armyFallBackButton.Pressed += () => _control.CycleArmyFallBack();
         setup.AddChild(_armyFallBackButton);
         _armyKeepButton = MakeToolButton("Keep strength");
         _armyKeepButton.Name = "army_keep";
-        _armyKeepButton.CustomMinimumSize = new Vector2(130, 0);
+        _armyKeepButton.CustomMinimumSize = new Vector2(SetupButtonWidth, 0);
         _armyKeepButton.TooltipText = "On: the army is kept at the soldiers it has now. The buildings you rally to it (Reinforce army on a barracks) train " +
                                       "each one it loses again, the same kind, one at a time while you can pay and have room in the houses, and send them out " +
                                       "to it. Soldiers you add to the army or take out of it change what it is kept at. A kept army that loses everyone is built up again.";
         _armyKeepButton.Toggled += on => _control.SetArmyKeep(on);
         setup.AddChild(_armyKeepButton);
-        var callTitle = MakeLabel("Battle calls:", 13);
-        callTitle.ThemeTypeVariation = UiStyle.Dim;
-        _armyOrders.AddChild(callTitle);
+        _armyCounterButton = MakeToolButton("Counter");
+        _armyCounterButton.Name = "army_counter";
+        _armyCounterButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
+        _armyCounterButton.TooltipText = "On: the army is kept up to strength, and each soldier it loses is trained again as the kind that best beats the " +
+                                         "enemies you have seen lately (spearmen against riders, riders against archers, archers against spear lines), " +
+                                         "at the buildings you rally to it, while you can pay and have room. With no such enemy seen, losses are trained in kind.";
+        _armyCounterButton.Toggled += on => _control.SetArmyCounters(on);
+        goalFlow.AddChild(_armySiegeButton);
+        goalFlow.AddChild(_armyTacticsButton);
+        goalFlow.AddChild(_armyCounterButton);
+        // Battle calls and plans: the heading on the row itself, so each takes one row, not two.
         var calls = Row(_armyOrders);
+        calls.AddChild(RowHeading("Battle calls:"));
         foreach (var (call, label, icon, tip) in new[]
         {
             (ArmyCall.Charge, "Charge!", "drum", $"Every soldier attack-moves at the enemy nearest the army within {ArmySystem.ChargeRadius} columns that you see, " +
@@ -1983,7 +2564,7 @@ public partial class Hud : CanvasLayer
             var button = MakeToolButton(label);
             button.Name = "army_" + c.ToString().ToLowerInvariant();
             button.ToggleMode = false;
-            button.CustomMinimumSize = new Vector2(118, 0);
+            button.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
             if (icon.Length > 0) button.Icon = UiIcons.Get(icon);
             button.TooltipText = tip;
             button.Pressed += () => _control.CallArmy(c);
@@ -1991,12 +2572,276 @@ public partial class Hud : CanvasLayer
         }
         _armySenseButton = MakeToolButton("Reads battle");
         _armySenseButton.Name = "army_sense";
-        _armySenseButton.CustomMinimumSize = new Vector2(118, 0);
+        _armySenseButton.CustomMinimumSize = new Vector2(SetupButtonWidth, 0);
         _armySenseButton.TooltipText = "On: the army sizes up the fight as it goes. Outmatched two to one, or losing the fight, it falls back in good order " +
                                        "(together, keeping its shape, dropping caltrops and smoke if it has them) to the nearest safe town hall, tower or healer, " +
                                        $"regroups and is reinforced, and goes back in once it is {ArmySystem.ReengagePercent}% of the enemy it fled. Off: it fights on whatever the odds.";
         _armySenseButton.Toggled += on => _control.SetArmySense(on);
-        calls.AddChild(_armySenseButton);
+        setup.AddChild(_armySenseButton);
+        BuildGeneralRow();
+        BuildArmyPlanRows();
+    }
+
+    /// <summary>
+    /// "General:" for one army selected (ArmySystem.General.cs): Under the general, and the general's strategy for every army
+    /// under it, wrapped to the panel's width.
+    /// </summary>
+    private void BuildGeneralRow()
+    {
+        var flow = Flow(_armyOrders, "army_general_row");
+        flow.AddChild(RowHeading("General:"));
+        _armyGeneralButton = MakeToolButton("Under the general");
+        _armyGeneralButton.Name = "army_general";
+        _armyGeneralButton.CustomMinimumSize = new Vector2(ArmyButtonWidth + 20, 0);
+        _armyGeneralButton.Icon = UiIcons.Get("crown");
+        _armyGeneralButton.TooltipText = "On: your general gives this army its goals, with every other army under it, toward the strategy you pick. " +
+                                         "The army still marches, reads the battle and adapts on its own. Give it a goal, a charge or a retreat yourself " +
+                                         "and it leaves the general's command until you put it back here.";
+        _armyGeneralButton.Pressed += () => _control.ToggleUnderGeneral();
+        flow.AddChild(_armyGeneralButton);
+        foreach (var (strategy, label, tip) in new[]
+        {
+            (WarStrategy.Defend, "Defend our lands", "The armies are posted over your towns. A town the enemy outweighs is sent help from the nearest armies, " +
+                "an enemy too strong for each is met by all of them together at the town, and an enemy force in your lands " +
+                $"(within {ArmySystem.BorderReach} columns of a town hall) that they outweigh is driven off."),
+            (WarStrategy.WearDown, "Wear them down", "One army guards home and the rest raid the enemy's outlying buildings, far from their town halls, " +
+                "never where more defenders are seen than the raiders weigh. A raid beaten off leaves that building alone for a while " +
+                "and raids somewhere weaker. Home is helped first."),
+            (WarStrategy.TakeTown, "Take a town", $"Click an enemy town. The armies gather {ArmySystem.StageBack} columns short of it, wait until they are " +
+                $"{ArmySystem.AttackPercent}% of its defence and all in place, then strike together as one host. If the attack fails they pull back, " +
+                "and the general tries another side, then wears the town down first. Once the town is taken it defends again."),
+        })
+        {
+            var st = strategy;
+            var button = MakeToolButton(label);
+            button.Name = "army_strategy_" + st.ToString().ToLowerInvariant();
+            button.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
+            button.TooltipText = tip;
+            button.Pressed += () => _control.SetStrategy(st);
+            flow.AddChild(button);
+            _strategyButtons.Add((button, st));
+        }
+        _generalOffButton = MakeToolButton("Dismiss");
+        _generalOffButton.Name = "army_general_off";
+        _generalOffButton.ToggleMode = false;
+        _generalOffButton.CustomMinimumSize = new Vector2(70, 0);
+        _generalOffButton.TooltipText = "Stands the general down: every army under it keeps the goal it has and takes your orders again.";
+        _generalOffButton.Pressed += () => _control.SetStrategy(WarStrategy.None);
+        flow.AddChild(_generalOffButton);
+    }
+
+    /// <summary>For an army under the general, or with a general at war: what the general is doing and why.</summary>
+    private string GeneralText(Army a)
+    {
+        if (_sim.Armies.GeneralOf(PlayerControl.LocalPlayer) is not { } g) return "";
+        if (!a.UnderGeneral) return "";
+        string task = a.Task switch
+        {
+            GeneralTask.Guard => "guarding the towns",
+            GeneralTask.Reinforce => "sent home to help",
+            GeneralTask.StrikeBack => "driving off an enemy force",
+            GeneralTask.Raid => "raiding",
+            GeneralTask.Border => "holding the border",
+            GeneralTask.Gather => "gathering for the attack",
+            GeneralTask.Strike => "in the attack",
+            _ => "awaiting orders",
+        };
+        return $"\nGeneral ({task}): {_sim.Armies.Says(g)}";
+    }
+
+    /// <summary>
+    /// "Battle plan:" for one army selected (ArmySystem.Plans.cs): the ready-made plans, a click each, and Edit rules, which
+    /// opens the plan's "when this happens, do that" rules, each part a click to step through the choices (right click back).
+    /// </summary>
+    private void BuildArmyPlanRows()
+    {
+        var row = Row(_armyOrders);
+        row.AddChild(RowHeading("Battle plan:"));
+        foreach (var (plan, label, tip) in new[]
+        {
+            (BattlePlan.None, "No plan", "The army uses its own judgment: it reads the battle (if Reads battle is on) and adapts to the enemy (if Adapts is on)."),
+            (BattlePlan.Cautious, "Cautious", PlanTip(BattlePlan.Cautious)),
+            (BattlePlan.Aggressive, "Aggressive", PlanTip(BattlePlan.Aggressive)),
+            (BattlePlan.HoldTheLine, "Hold the line", PlanTip(BattlePlan.HoldTheLine)),
+        })
+        {
+            var p = plan;
+            var button = MakeToolButton(label);
+            button.Name = "army_plan_" + p.ToString().ToLowerInvariant();
+            button.CustomMinimumSize = new Vector2(80, 0);
+            button.TooltipText = tip;
+            button.Pressed += () => _control.SetArmyPlan(p);
+            row.AddChild(button);
+            _armyPlanButtons.Add((button, p));
+        }
+        _armyPlanEditButton = MakeToolButton("Edit rules");
+        _armyPlanEditButton.Name = "army_plan_edit";
+        _armyPlanEditButton.CustomMinimumSize = new Vector2(80, 0);
+        _armyPlanEditButton.TooltipText = "Opens the plan's rules: when this happens, do that. The army looks at them in order once a second and acts on " +
+                                          "the first that holds. Changing a ready-made plan makes it your own.";
+        _armyPlanEditButton.Toggled += on => _editingPlan = on;
+        row.AddChild(_armyPlanEditButton);
+
+        // The rules open in a panel of their own beside the selection panel (see PlacePlanPanel), so editing a plan
+        // does not make the army panel twice as tall.
+        _planPanel = new PanelContainer { Name = "army_plan_panel", Visible = false };
+        Place(_planPanel, Control.LayoutPreset.BottomLeft, 12, -12);
+        _planPanel.GrowVertical = Control.GrowDirection.Begin;
+        _selectionPanel.GetParent().AddChild(_planPanel);
+        _armyRules = new VBoxContainer { Name = "army_rules" };
+        _armyRules.AddThemeConstantOverride("separation", 2);
+        _planPanel.AddChild(_armyRules);
+        _planTitle = MakeLabel("Battle plan rules", 15);
+        _planTitle.ThemeTypeVariation = UiStyle.Heading;
+        _armyRules.AddChild(_planTitle);
+        var planHint = MakeLabel("Looked at in order once a second; the first that holds wins. Click a part for the next choice, right click for the one before.", 13);
+        planHint.ThemeTypeVariation = UiStyle.Dim;
+        planHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        planHint.CustomMinimumSize = new Vector2(400, 0);
+        _armyRules.AddChild(planHint);
+        for (int k = 0; k < ArmySystem.MaxRules; k++)
+        {
+            int rule = k;
+            var r = Row(_armyRules);
+            r.Name = $"army_rule_{k}";
+            var when = MakeToolButton("When");
+            when.Name = $"army_rule_{k}_when";
+            when.ToggleMode = false;
+            when.CustomMinimumSize = new Vector2(180, 0);
+            when.TooltipText = "What the rule watches for: click for the next, right click for the one before.";
+            when.Pressed += () => _control.StepArmyRule(rule, when: true, 1);
+            when.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) _control.StepArmyRule(rule, when: true, -1);
+            };
+            r.AddChild(when);
+            var does = MakeToolButton("Do");
+            does.Name = $"army_rule_{k}_do";
+            does.ToggleMode = false;
+            does.CustomMinimumSize = new Vector2(200, 0);
+            does.TooltipText = "What the army does then: click for the next, right click for the one before.";
+            does.Pressed += () => _control.StepArmyRule(rule, when: false, 1);
+            does.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) _control.StepArmyRule(rule, when: false, -1);
+            };
+            r.AddChild(does);
+            var up = MakeToolButton("Up");
+            up.Name = $"army_rule_{k}_up";
+            up.ToggleMode = false;
+            up.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+            up.CustomMinimumSize = new Vector2(48, 0);
+            up.TooltipText = "Looked at sooner: a rule higher up wins when two hold at once.";
+            up.Pressed += () => _control.MoveArmyRule(rule);
+            r.AddChild(up);
+            var drop = MakeToolButton("X");
+            drop.Name = $"army_rule_{k}_drop";
+            drop.ToggleMode = false;
+            drop.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+            drop.CustomMinimumSize = new Vector2(40, 0);
+            drop.TooltipText = "Takes the rule out of the plan.";
+            drop.Pressed += () => _control.DropArmyRule(rule);
+            r.AddChild(drop);
+            _armyRuleRows.Add((r, when, does));
+        }
+        _armyRuleAddButton = MakeToolButton("Add a rule");
+        _armyRuleAddButton.Name = "army_rule_add";
+        _armyRuleAddButton.ToggleMode = false;
+        _armyRuleAddButton.TooltipText = $"Adds a rule at the bottom of the plan (at most {ArmySystem.MaxRules}).";
+        _armyRuleAddButton.Pressed += () => _control.AddArmyRule();
+        _armyRules.AddChild(_armyRuleAddButton);
+    }
+
+    /// <summary>A ready-made plan's rules, in words, for its button's tooltip.</summary>
+    private static string PlanTip(BattlePlan plan) =>
+        string.Join("\n", ArmySystem.Preset(plan).Select(r => $"{Capital(WhenText(r.When))}: {DoText(r.Do)}."));
+
+    /// <summary>What a rule watches for, in plain words.</summary>
+    public static string WhenText(BattleWhen w) => w switch
+    {
+        BattleWhen.Outnumbered => "when outnumbered",
+        BattleWhen.Losing => "when losing the fight",
+        BattleWhen.Hurt => "when down to half strength",
+        BattleWhen.RidersCharge => "when riders charge",
+        BattleWhen.ArchersShoot => "when facing archers",
+        BattleWhen.AreaAttack => "when mages or catapults hit",
+        BattleWhen.GreatFoe => "when a great monster comes",
+        BattleWhen.EnemyBreaks => "when the enemy line breaks",
+        BattleWhen.Winning => "when it has the upper hand",
+        _ => w.ToString(),
+    };
+
+    /// <summary>What a rule has the army do, in plain words.</summary>
+    public static string DoText(BattleDo d) => d switch
+    {
+        BattleDo.FallBackTower => "fall back to the nearest tower",
+        BattleDo.FallBackTown => "fall back to the nearest town hall",
+        BattleDo.Regroup => "fall back to the nearest safe place",
+        BattleDo.SpearWall => "form a spear wall",
+        BattleDo.Hold => "hold its ground",
+        BattleDo.Spread => "spread out",
+        BattleDo.Rush => "close in fast",
+        BattleDo.Charge => "charge",
+        BattleDo.Chase => "chase them down",
+        BattleDo.Abilities => "use its abilities",
+        _ => d.ToString(),
+    };
+
+    /// <summary>What a rule has the army doing now, in plain words, for the panel.</summary>
+    private static string DoingText(BattleDo d) => d switch
+    {
+        BattleDo.FallBackTower => "falling back to the nearest tower",
+        BattleDo.FallBackTown => "falling back to the nearest town hall",
+        BattleDo.Regroup => "falling back to the nearest safe place",
+        BattleDo.SpearWall => "forming a spear wall",
+        BattleDo.Hold => "holding its ground",
+        BattleDo.Spread => "spreading out",
+        BattleDo.Rush => "closing in fast",
+        BattleDo.Charge => "charging",
+        BattleDo.Chase => "chasing them down",
+        BattleDo.Abilities => "using its abilities",
+        _ => d.ToString(),
+    };
+
+    private static string PlanName(BattlePlan p) => p switch
+    {
+        BattlePlan.Cautious => "Cautious",
+        BattlePlan.Aggressive => "Aggressive",
+        BattlePlan.HoldTheLine => "Hold the line",
+        BattlePlan.Custom => "your own",
+        _ => "none",
+    };
+
+    /// <summary>For an army with a battle plan: which plan, and the rule it acts on now, in plain words.</summary>
+    private static string PlanText(Army a)
+    {
+        if (a.Plan == BattlePlan.None) return "";
+        string what = ArmySystem.ActingRule(a) is { } r
+            ? $"{WhenText(r.When)}, {DoingText(r.Do)} (rule {a.Acting + 1})"
+            : a.Goal == ArmyGoal.None ? "waits for a goal" : "no rule acting, going about its goal";
+        return $"\nPlan ({PlanName(a.Plan)}): {what}";
+    }
+
+    /// <summary>The battle plan rows for the selected army: the plan picked, and its rules while they are being edited.</summary>
+    private void RefreshArmyPlan(Army army)
+    {
+        foreach (var (button, plan) in _armyPlanButtons) button.SetPressedNoSignal(army.Plan == plan);
+        _armyPlanEditButton.SetPressedNoSignal(_editingPlan);
+        _planPanel.Visible = _editingPlan;
+        if (!_editingPlan) return;
+        _planTitle.Text = $"Army {army.Id}: battle plan rules ({PlanName(army.Plan)})";
+        var rules = army.PlanRules;
+        for (int k = 0; k < _armyRuleRows.Count; k++)
+        {
+            var (row, when, does) = _armyRuleRows[k];
+            row.Visible = k < rules.Count;
+            if (k >= rules.Count) continue;
+            bool acting = army.Acting == k;
+            when.Text = (acting ? "> " : "") + Capital(WhenText(rules[k].When));
+            does.Text = DoText(rules[k].Do);
+            row.GetNode<Button>($"army_rule_{k}_up").Disabled = k == 0;
+        }
+        _armyRuleAddButton.Visible = rules.Count < ArmySystem.MaxRules;
     }
 
     private string GoalText(Army a) => a.Goal switch
@@ -2017,7 +2862,20 @@ public partial class Hud : CanvasLayer
         ArmyGoal.TakeSites => a.Target > 0 && a.Target <= _sim.Ruins.Ruins.Count && _sim.Ruins.Ruins[a.Target - 1] is var site
             ? $"taking the ancient site at {site.X},{site.Z}"
             : $"waiting at {a.X},{a.Z} to take the sites",
+        ArmyGoal.Ambush => AmbushText(a),
         _ => "no goal, waiting",
+    };
+
+    /// <summary>What an army setting an ambush is doing, for the army panel (ArmySystem.Ambush.cs).</summary>
+    private string AmbushText(Army a) => a.Ambush switch
+    {
+        AmbushStep.Hiding => $"setting an ambush at {a.X},{a.Z}: getting into cover at {a.HideX},{a.HideZ}",
+        AmbushStep.Waiting when a.LetPass > 0 => $"lying in wait at {a.X},{a.Z}, letting {a.LetPass} enemies pass: too strong for it",
+        AmbushStep.Waiting => $"lying in wait by {a.X},{a.Z}, {a.HiddenCount} of {a.Count} hidden in cover" +
+                              (a.HiddenCount < a.Count ? " (the rest in plain sight)" : ""),
+        AmbushStep.Sprung => $"ambush sprung at {a.X},{a.Z}: fighting" + (a.Surprises > 0 ? $" ({a.Surprises} surprises so far)" : ""),
+        AmbushStep.Slipping => $"ambush found: slipping away to other cover at {a.HideX},{a.HideZ}",
+        _ => $"setting an ambush at {a.X},{a.Z}",
     };
 
     /// <summary>The Explore and Patrol an area buttons: shown for selected soldiers that can scout, pressed while they all do.</summary>
@@ -2043,6 +2901,7 @@ public partial class Hud : CanvasLayer
         // A lone soldier in no army is no army to form: the rows wait for two or more, or one already serving. A
         // selection with workers in it is about work, so they wait for the soldiers alone (F8 still forms one).
         _armyBox.Visible = (serving.Count > 1 || any) && _control.OwnWorkers().Count == 0;
+        _planPanel.Visible = false; // shown again below while one army's plan is being edited
         if (!_armyBox.Visible) return;
         var army = _control.SelectedArmy();
         var join = _control.ArmyToJoin();
@@ -2050,6 +2909,9 @@ public partial class Hud : CanvasLayer
         _armySelectButton.Visible = any;
         _armyLeaveButton.Visible = any;
         _armyOrders.Visible = army != null;
+        var hosting = _control.SelectedArmies();
+        _armyHostButton.Visible = hosting.Count >= 2 || army != null && army.Host != 0;
+        _armyHostButton.Text = hosting.Count >= 2 ? $"Join forces ({hosting.Count} armies)" : "Fight alone";
         if (army == null)
         {
             _armyLabel.Text = any ? "Army: these soldiers are in different armies, or some in none" : "Army: none (these soldiers take your orders only)";
@@ -2066,10 +2928,16 @@ public partial class Hud : CanvasLayer
         _armyLabel.Text = $"Army {army.Id}: {army.Count} soldiers, {GoalText(army)}{state}" +
                           $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
-                          KeepText(army) + SiegeText(army);
+                          KeepText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + PlanText(army) + GeneralText(army)
+                          + (_sim.Armies.LessonText(army) is { } lesson ? "\n" + lesson : "");
+        var general = _sim.Armies.GeneralOf(PlayerControl.LocalPlayer);
+        _armyGeneralButton.SetPressedNoSignal(army.UnderGeneral);
+        foreach (var (button, st) in _strategyButtons)
+            button.SetPressedNoSignal(st == WarStrategy.TakeTown && goalTool && _control.GeneralTool || general != null && general.Strategy == st && !(goalTool && _control.GeneralTool));
+        _generalOffButton.Visible = general != null;
         foreach (var (button, goal) in _armyGoalButtons)
         {
-            button.SetPressedNoSignal(goalTool && goal == _control.GoalTool);
+            button.SetPressedNoSignal(goalTool && !_control.GeneralTool && goal == _control.GoalTool);
             if (goal == ArmyGoal.TakeSites) button.Visible = _sim.Sites.Active;
         }
         _armyFormationButton.SetPressedNoSignal(army.Formation);
@@ -2082,10 +2950,36 @@ public partial class Hud : CanvasLayer
         _armyFallBackButton.Text = army.FallBack == 0 ? "Fall back: never" : $"Fall back at {army.FallBack}%";
         _armyKeepButton.SetPressedNoSignal(army.Keep);
         _armyKeepButton.Text = army.Keep ? $"Kept at {army.KeptAt}" : "Keep strength";
+        _armyCounterButton.SetPressedNoSignal(army.Counters);
+        _armyCounterButton.Text = army.Counters ? "Counters" : "Counter";
         _armySiegeButton.SetPressedNoSignal(army.Siege);
         _armySiegeButton.Text = army.Siege ? "Siege plan" : "No siege plan";
+        _armyTacticsButton.SetPressedNoSignal(army.Adapts);
+        _armyTacticsButton.Text = army.Adapts ? "Adapts" : "Fixed tactics";
         _armySenseButton.SetPressedNoSignal(army.ReadsBattle);
         _armySenseButton.Text = army.ReadsBattle ? "Reads battle" : "Fights on";
+        // With a plan, its rules say when it falls back: reading the battle on its own waits.
+        _armySenseButton.Disabled = army.Plan != BattlePlan.None;
+        RefreshArmyPlan(army);
+    }
+
+    /// <summary>For an army fighting as one with others (see ArmySystem.Joint.cs): who with, and where it stands with them.</summary>
+    private string JointText(Army a)
+    {
+        if (_sim.Armies.HostOf(a) is not { } h) return "";
+        var others = h.Armies.Where(id => id != a.Id).ToList();
+        string with = others.Count == 1 ? $"army {others[0]}" : "armies " + string.Join(", ", others);
+        int ready = h.Armies.Count(id => _sim.Armies.Get(id) is { Joint: JointStep.Waiting });
+        int going = h.Armies.Count(id => _sim.Armies.Get(id) is { Joint: JointStep.Waiting or JointStep.Closing });
+        string what = a.State != ArmyState.Advancing ? "fighting as one" : a.Joint switch
+        {
+            JointStep.Closing => $"marching to its side of the town ({ready} of {going} in place)",
+            JointStep.Waiting => $"in place on its side, waiting for the others ({ready} of {going} in place)",
+            JointStep.Striking => "striking together",
+            JointStep.Helping => $"marching to help army {a.HelpFor}, which is losing",
+            _ => "fighting as one",
+        };
+        return $"\nWith {with}: {what}";
     }
 
     /// <summary>For an army attacking a town with its siege plan on: how it is getting in (see ArmySystem.Siege.cs).</summary>
@@ -2102,6 +2996,21 @@ public partial class Hud : CanvasLayer
             SiegeStep.Pouring => "\nSiege: the way is open, pouring through",
             _ => "",
         };
+    }
+
+    /// <summary>For an army adapting to the enemy: the tactics it fights with now (see ArmySystem.Tactics.cs).</summary>
+    private string TacticsText(Army a)
+    {
+        if (!a.Adapts || a.Tactics == ArmyTactic.None) return "";
+        var parts = new List<string>();
+        if ((a.Tactics & ArmyTactic.Brace) != 0) parts.Add("bracing for the riders' charge");
+        if ((a.Tactics & ArmyTactic.Rush) != 0) parts.Add("closing fast on the archers");
+        if ((a.Tactics & ArmyTactic.GangUp) != 0)
+            parts.Add(_sim.Units.IndexOf(a.BigFoe) is >= 0 and var b ? $"all on the {_sim.Content.Units[_sim.Units.Def[b]].Name.ToLowerInvariant()}" : "all on the great foe");
+        if ((a.Tactics & ArmyTactic.Hunt) != 0) parts.Add("riders hunting casters and engines");
+        if ((a.Tactics & ArmyTactic.Kite) != 0) parts.Add("archers keeping out of reach");
+        if ((a.Tactics & ArmyTactic.Spread) != 0) parts.Add("spread out against area attacks");
+        return "\nTactics: " + string.Join(", ", parts);
     }
 
     /// <summary>For an army regrouping: where it is falling back to, and how its odds stand against the enemy it fled.</summary>
@@ -2130,7 +3039,19 @@ public partial class Hud : CanvasLayer
             : manned >= a.KeptAt ? "up to strength"
             : training > 0 ? $"{training} training, {a.KeptAt - manned} more wanted"
             : $"{a.KeptAt - manned} short, waiting for goods or houses";
-        return $"\nKept at {a.KeptAt} ({kinds}): {state}";
+        return $"\nKept at {a.KeptAt} ({kinds}): {state}" + CounterText(a);
+    }
+
+    /// <summary>For an army training counters (ArmySystem.Counter.cs): what it trains for its losses now, and why.</summary>
+    private string CounterText(Army a)
+    {
+        if (!a.Counters) return "";
+        if (!_sim.Buildings.All.Any(b => b.Owner == a.Owner && b.RallyArmy == a.Id)) return "";
+        var (unit, foe, foes) = _sim.Armies.CounterPlan(a);
+        if (unit != null) return $"\nCountering: losses trained as {ArmySystem.Many(unit)}, who beat the {foes} {ArmySystem.FoeWord(foe)} you have seen";
+        return _sim.Armies.Seen(a.Owner).Any(n => n > 0)
+            ? "\nCountering: nothing it trains beats the enemy seen, so losses are trained in kind"
+            : "\nCountering: no enemy seen yet, so losses are trained in kind";
     }
 
     private void RefreshRallyArmy(Building? b)
@@ -2155,6 +3076,12 @@ public partial class Hud : CanvasLayer
         title.CustomMinimumSize = new Vector2(360, 0);
         title.ThemeTypeVariation = UiStyle.Dim;
         _governorBox.AddChild(title);
+        // What the governor is doing, in a line (AutomationSystem.Report).
+        _governorReportLabel = MakeLabel("", 14);
+        _governorReportLabel.Name = "governor_report";
+        _governorReportLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _governorReportLabel.CustomMinimumSize = new Vector2(360, 0);
+        _governorBox.AddChild(_governorReportLabel);
         var modes = new HBoxContainer();
         modes.AddThemeConstantOverride("separation", 4);
         _governorBox.AddChild(modes);
@@ -2234,6 +3161,7 @@ public partial class Hud : CanvasLayer
             _zoneButtons.Add((button, k));
         }
         _governorBox.AddChild(_zoneBox);
+        BuildReserveRow();
         _townGuardLabel = MakeLabel("", 13);
         _townGuardLabel.Name = "town_guard";
         _townGuardLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -2256,6 +3184,77 @@ public partial class Hud : CanvasLayer
         column.AddChild(_governorBox);
     }
 
+    /// <summary>
+    /// "Keep in reserve": a button per good with the amount your governors (and rebuild orders, automatic houses and farms,
+    /// automatic caravans) leave untouched (see <see cref="ReserveCommand"/>). Click for more, right click for less.
+    /// </summary>
+    private void BuildReserveRow()
+    {
+        _reserveBox = new VBoxContainer { Name = "reserve_box" };
+        _reserveBox.AddThemeConstantOverride("separation", 4);
+        var title = MakeLabel("Keep in reserve (the governor spends none of it; your own orders still may):", 13);
+        title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        title.CustomMinimumSize = new Vector2(360, 0);
+        title.ThemeTypeVariation = UiStyle.Dim;
+        _reserveBox.AddChild(title);
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 4);
+        _reserveBox.AddChild(row);
+        foreach (var good in ReserveGoods)
+        {
+            var g = good;
+            var button = MakeToolButton("");
+            button.Name = "reserve_" + g.ToString().ToLowerInvariant();
+            button.Icon = UiIcons.For(g);
+            button.CustomMinimumSize = new Vector2(70, 0);
+            button.TooltipText = $"{Goods.Name(g)} your governors keep in reserve, in every town: they wait rather than spend it on buildings, " +
+                                 "upgrades, walls, roads or training, and so do rebuild orders, the houses and farms of automatic workers, " +
+                                 "and automatic caravans. Click for more, right click for less.";
+            button.Pressed += () => _control.CycleReserve(g);
+            button.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
+                    _control.CycleReserve(g, back: true);
+            };
+            row.AddChild(button);
+            _reserveButtons.Add((button, g));
+        }
+        _governorBox.AddChild(_reserveBox);
+    }
+
+    /// <summary>The governor's last report as a line: "Building a house: housing is nearly full (12 of 30 workers)".</summary>
+    private string GovernorReportText(Building hall)
+    {
+        if (_sim.Automation.Report(hall.Id) is not { } r) return "The governor is looking the town over.";
+        string what = r.Building == null ? "" : Article(r.Building.Name.ToLowerInvariant());
+        string why = r.Building == null ? "" : r.Building.IsQuarry ? ": the town is short of stone or ore" : r.Building.Kind switch
+        {
+            BuildingKind.House => ": housing is nearly full",
+            BuildingKind.Farm => ": food is running short",
+            BuildingKind.Storehouse => ": to keep stores near the work",
+            BuildingKind.Smelter => ": there is iron ore to smelt",
+            BuildingKind.Barracks => ": to train the town's soldiers",
+            BuildingKind.Tower => ": to watch the town's corners",
+            BuildingKind.ListeningPost => ": to listen toward the enemy",
+            _ => "",
+        };
+        string line = r.Task switch
+        {
+            GovernorTask.Building => $"Building {what}{why}",
+            GovernorTask.Saving => $"Saving for {what}{why}: {r.Need} more {Goods.Name(r.Short).ToLowerInvariant()}" +
+                                   (r.Reserved ? " (you keep it in reserve)" : ""),
+            GovernorTask.Rebuilding => $"Putting back the {r.Building?.Name.ToLowerInvariant() ?? "building"} the town lost",
+            GovernorTask.Walling => "Walling the town",
+            GovernorTask.Upgrading => "Upgrading the town's buildings out of spare goods",
+            GovernorTask.Strengthening => "Strengthening the town's wall out of spare goods",
+            GovernorTask.Paving => "Paving a road",
+            _ => "All is well: the town has what it needs",
+        };
+        return $"{line} ({r.Workers} of {r.WorkerTarget} workers).";
+    }
+
+    private static string Article(string name) => (name.Length > 0 && "aeiou".Contains(name[0]) ? "an " : "a ") + name;
+
     /// <summary>Shows the governor buttons for a town hall of yours.</summary>
     private void RefreshGovernor(Building? b)
     {
@@ -2266,6 +3265,14 @@ public partial class Hud : CanvasLayer
         foreach (var (button, focus) in _governorButtons) button.SetPressedNoSignal(b!.Governor == focus);
         bool painting = _control.Tool == PlayerControl.ToolMode.Zone;
         _zoneBox.Visible = b!.GovernorMode != GovernorMode.Off || painting;
+        _governorReportLabel.Visible = _reserveBox.Visible = b.Governor != GovernorFocus.None;
+        if (_governorReportLabel.Visible) _governorReportLabel.Text = GovernorReportText(b);
+        foreach (var (button, good) in _reserveButtons)
+        {
+            int keep = _sim.Economy.Reserve(PlayerControl.LocalPlayer, good);
+            button.Text = keep.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            button.SetPressedNoSignal(keep > 0);
+        }
         foreach (var (button, kind) in _zoneButtons) button.SetPressedNoSignal(painting && _control.PaintZone == kind);
         int guard = _sim.Combat.TownGuardCount(b!);
         _townGuardLabel.Visible = b.Governor != GovernorFocus.None || guard > 0;
@@ -2358,7 +3365,9 @@ public partial class Hud : CanvasLayer
         _box.Rect = _control.DragRect;
         _box.QueueRedraw();
         _alerts.Refresh(delta, _clock.Paused);
+        PlaceTopRows();
         PlaceAlerts();
+        PlaceUnderBar();
         // The tabs sit just above the key hints in the bottom right corner, however many lines they take, and the
         // minimap just above the tabs.
         _tabs.OffsetBottom = _tabs.OffsetTop = _toolLabel.Text.Length > 0 ? -10 - _toolLabel.Size.Y - 6 : -12;
@@ -2984,10 +3993,13 @@ public partial class Hud : CanvasLayer
         _fireRow.Visible = _kindleButton.Visible || _autoCastButton.Visible;
         _kindleButton.SetPressedNoSignal(_control.Tool == PlayerControl.ToolMode.Kindle);
         RefreshEvolveRows();
+        RefreshSkillRow();
         RefreshTaming();
         RefreshDen();
         RefreshRuin();
         RefreshBand();
+        RefreshCompany();
+        RefreshQuest();
         RefreshSluice();
         RefreshSalvage();
         RefreshShips();
@@ -2999,8 +4011,12 @@ public partial class Hud : CanvasLayer
         RefreshFlood();
         RefreshCities();
         RefreshSites();
+        RefreshQuests();
         RefreshGreatWork();
+        RefreshPower();
         RefreshDarkPower();
+        RefreshWaves();
+        RefreshWorldEvent();
     }
 
 
@@ -3096,6 +4112,7 @@ public partial class Hud : CanvasLayer
             string name = _sim.Economy.Player(rival).Faction.Name;
             bool inPlay = _sim.Match.InPlay(rival);
             button.Visible = inPlay;
+            button.GetParent<Control>().Visible = inPlay;
             if (!inPlay) continue;
             button.Disabled = false;
             Color frame = PlainColour;
@@ -3136,6 +4153,9 @@ public partial class Hud : CanvasLayer
                 button.TooltipText = $"After a truce ends, the two sides cannot agree another for {TruceSystem.CooldownTicks / (60 * Simulation.TicksPerSecond)} minutes.";
                 button.Disabled = true;
             }
+            // A computer rival's leader (see LeaderSystem): who leads them, and how they play.
+            if (_sim.Leaders.Of(rival) is { } leader)
+                button.TooltipText = $"Led by {leader.FullName}: {leader.Description}\n" + button.TooltipText;
             Frame(button, frame);
         }
     }
@@ -3158,7 +4178,7 @@ public partial class Hud : CanvasLayer
             Color frame = PlainColour;
             if (deals.Partners(me, rival))
             {
-                button.Text = $"{name}: trading";
+                button.Text = "trading";
                 button.TooltipText = $"A trade deal with the {name}: right-click their town hall with caravans selected to trade there. {pay}\n" +
                                      "Neither side's soldiers go after the other's caravans on their own, but a deal is not a truce: " +
                                      "soldiers still fight, and anyone else can raid the caravans.\nClick to end the deal at once.";
@@ -3166,23 +4186,23 @@ public partial class Hud : CanvasLayer
             }
             else if (deals.Offered(rival, me))
             {
-                button.Text = $"{name} offer trade: accept {Countdown(deals.OfferEnds(rival, me) - now)}";
+                button.Text = $"they offer trade: accept {Countdown(deals.OfferEnds(rival, me) - now)}";
                 button.TooltipText = $"The {name} offer a trade deal. Click to accept it. {pay}";
                 frame = new Color(0.22f, 0.36f, 0.62f);
             }
             else if (deals.Offered(me, rival))
             {
-                button.Text = $"{name}: trade offered {Countdown(deals.OfferEnds(me, rival) - now)}";
+                button.Text = $"trade offered {Countdown(deals.OfferEnds(me, rival) - now)}";
                 button.TooltipText = $"You offered the {name} a trade deal: it starts if they accept before the offer runs out. Click to take it back.";
             }
             else if (deals.CanOffer(me, rival))
             {
-                button.Text = $"{name}: offer trade";
+                button.Text = "offer trade";
                 button.TooltipText = $"Offer the {name} a trade deal: then each side's caravans can trade at the other's town hall. {pay}";
             }
             else
             {
-                button.Text = $"{name}: no trade for {Countdown(deals.FreeAt(me, rival) - now)}";
+                button.Text = $"no trade for {Countdown(deals.FreeAt(me, rival) - now)}";
                 button.TooltipText = $"After a deal ends, the two sides cannot agree another for {TradeDealSystem.CooldownTicks / (60 * Simulation.TicksPerSecond)} minute.";
                 button.Disabled = true;
             }
@@ -3209,6 +4229,9 @@ public partial class Hud : CanvasLayer
         {
             // The race alone (the id, "Goblins"), so three towns' buttons fit in the top bar; the tooltip has the name.
             button.Text = $"{char.ToUpperInvariant(town.Def.Id[0])}{town.Def.Id[1..]}: {HolderText(town, player)}";
+            // Only once you have found the town (or someone holds it), so the row under the top bar is not six buttons for
+            // places you have never heard of; with fog of war off every town is in sight from the start.
+            button.Visible = town.Holder >= 0 || _sim.Vision.At(player, town.X, town.Z) != Rts.Sim.Sight.Unseen;
             button.SetPressedNoSignal(_control.SelectedCity == town.Id);
         }
         RefreshTruces();
@@ -3229,12 +4252,57 @@ public partial class Hud : CanvasLayer
     /// The ancient sites button: how many you hold of how many, or, while someone's dominion clock runs, who wins in
     /// how long. Its tooltip says what everyone holds and how dominion works.
     /// </summary>
+    /// <summary>Your quests still open, in the order the givers were placed.</summary>
+    private List<Quest> MyQuests()
+    {
+        var mine = new List<Quest>();
+        foreach (var q in _sim.Quests.Quests)
+            if (q.Open && q.Has(PlayerControl.LocalPlayer)) mine.Add(q);
+        return mine;
+    }
+
+    /// <summary>The top bar's quests button: how many quests you hold, each listed in its tooltip with its goal and reward.</summary>
+    private void RefreshQuests()
+    {
+        var mine = MyQuests();
+        int done = 0;
+        foreach (var q in _sim.Quests.Quests)
+            if (q.DoneBy == PlayerControl.LocalPlayer) done++;
+        _questsButton.Visible = mine.Count > 0 || done > 0;
+        if (!_questsButton.Visible) return;
+        _questsButton.Text = mine.Count > 0 ? $"Quests {mine.Count}" : $"Quests done {done}";
+        var text = new StringBuilder("Quests: people met out in the wild asked these of you. The first side to do one gets its reward.");
+        foreach (var q in mine)
+        {
+            string progress = q.Def.Kind == QuestKind.Caravan && _sim.Quests.GuardsGone(q)
+                ? $" The beasts are gone: reach the wagon ({_sim.Quests.RescueProgress(PlayerControl.LocalPlayer, q) * 100 / QuestSystem.RescueTicks}%)."
+                : "";
+            text.Append($"\n\n{q.Def.Name}, for {q.Def.Giver}, {q.Def.Who}: {Alerts.QuestGoal(_sim, q)}.{progress}\nReward: {Alerts.QuestReward(q.Def)}.");
+        }
+        if (done > 0) text.Append($"\n\nDone: {done}.");
+        if (mine.Count > 0) text.Append("\nClick to look at the next quest's goal (the marker over it).");
+        _questsButton.TooltipText = text.ToString();
+    }
+
+    /// <summary>The button to hear out a quest giver your selected units are near (see <see cref="PlayerControl.NearQuest"/>).</summary>
+    private void RefreshQuest()
+    {
+        var q = _control.NearQuest();
+        _questButton.Visible = q != null;
+        if (q == null) return;
+        int done = _sim.Quests.TalkProgress(PlayerControl.LocalPlayer, q) * 100 / QuestSystem.TalkTicks;
+        _questButton.Text = done > 0 ? $"Hear out {q.Def.Giver} ({done}%)" : $"Hear out {q.Def.Giver}";
+        _questButton.TooltipText = $"{q.Def.Giver}, {q.Def.Who}, has something to ask: {q.Def.Name}.\n" +
+                                   $"Your selected units walk over and hear it out ({QuestSystem.TalkTicks / Simulation.TicksPerSecond} s). " +
+                                   $"Reward: {Alerts.QuestReward(q.Def)}.";
+    }
+
     private void RefreshSites()
     {
         var sites = _sim.Sites;
         _sitesButton.Visible = sites.Active;
         if (!sites.Active) return;
-        int me = PlayerControl.LocalPlayer, count = _sim.Ruins.Ruins.Count;
+        int me = PlayerControl.LocalPlayer, count = _sim.Ruins.Sites.Count;
         if (sites.Leader >= 0)
         {
             int left = (sites.TicksLeft + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond;
@@ -3308,6 +4376,66 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>
+    /// The faction power button: the power's name and how charged it is; once it is charged, ready (framed gold) and
+    /// pressed or Ctrl+A to aim it; while it comes down or works, that. The Auto switch beside it.
+    /// </summary>
+    private void RefreshPower()
+    {
+        int me = PlayerControl.LocalPlayer;
+        var powers = _sim.Powers;
+        var def = powers.PowerOf(me);
+        // Shown once it starts charging (or is called, or set on auto), so it takes no room on the bar before it matters.
+        bool show = def != null && !_sim.Match.Over && (powers.Charge(me) > 0 || powers.CallOf(me) != null || powers.Auto(me));
+        _powerButton.Visible = show;
+        _powerAutoButton.Visible = show;
+        if (!show) return;
+        var why = powers.CanCall(me);
+        int framed;
+        if (powers.CallOf(me) is { } call)
+        {
+            _powerButton.Text = call.Landed ? $"{def!.Name}: working" : $"{def!.Name}: coming down";
+            framed = 2;
+        }
+        else if (why == PowerResult.Ok)
+        {
+            _powerButton.Text = _control.Tool == PlayerControl.ToolMode.Power ? $"{def!.Name}: click where  [Ctrl+A]" : $"{def!.Name} ready  [Ctrl+A]";
+            framed = 1;
+        }
+        else
+        {
+            int pct = powers.Charge(me) * 100 / PowerSystem.Full;
+            long wake = Math.Max(0, powers.WakeTicks - _sim.Tick) / Simulation.TicksPerSecond;
+            _powerButton.Text = why == PowerResult.Asleep && powers.Charged(me) ? $"{def!.Name} in {wake / 60}:{wake % 60:00}" : $"{def!.Name} {pct}%";
+            framed = 0;
+        }
+        if (_powerFramed != framed)
+        {
+            _powerFramed = framed;
+            Frame(_powerButton, framed == 1 ? new Color(0.62f, 0.48f, 0.12f) : framed == 2 ? new Color(0.45f, 0.18f, 0.12f) : PlainColour);
+        }
+        _powerButton.TooltipText = $"{def!.Name}: {def.Description}\n\nCharged by {ChargedBy(def)}. Once full and {powers.WakeTicks / (60 * Simulation.TicksPerSecond)} minutes into the match, " +
+            $"click it (Ctrl+A), then a spot you see. Everyone sees it coming for {def.WarnTicks / Simulation.TicksPerSecond} seconds before it lands, {def.Radius} columns round.";
+        _powerAutoButton.SetPressedNoSignal(powers.Auto(me));
+    }
+
+    /// <summary>What fills the power, in words.</summary>
+    internal static string ChargedBy(PowerDef def)
+    {
+        var parts = new List<string>();
+        if (def.PerDamage > 0) parts.Add("your units' blows on the enemy");
+        if (def.PerRanged > 0) parts.Add("your archers' shots most of all");
+        if (def.PerWater > 0) parts.Add("blows struck from the water most of all");
+        if (def.PerTaken > 0) parts.Add("every blow your units take (a grudge borne)");
+        if (def.PerKill > 0) parts.Add("enemies slain");
+        if (def.PerLoss > 0) parts.Add("your own fallen");
+        if (def.PerTame > 0) parts.Add("monsters tamed");
+        if (def.PerTrained > 0) parts.Add("every unit hatched");
+        if (def.PerMana > 0) parts.Add("mana spent");
+        if (def.PerHonour > 0) parts.Add("clan honour earned");
+        return parts.Count == 0 ? "nothing" : parts.Count == 1 ? parts[0] : string.Join(", ", parts.GetRange(0, parts.Count - 1)) + " and " + parts[^1];
+    }
+
+    /// <summary>
     /// The dark power button, in a match with the Awakening: how long until it wakes, then its stage and how long
     /// until the next (red once it is awake). Click it to look at the Heartscar.
     /// </summary>
@@ -3343,6 +4471,120 @@ public partial class Hud : CanvasLayer
                 ? $"\nOmens of its waking come every {OmenSystem.OmenGapTicks / (60 * Simulation.TicksPerSecond)} minutes or so until it stirs: falling stars, beasts and folk fleeing the heart, the sun going dark. The next comes in about {Clock(_sim.Omens.NextAt - _sim.Tick)}."
                 : "") +
             "\nClick to look at the Heartscar.";
+    }
+
+    /// <summary>
+    /// The world event button: the event coming and how long until it starts, or the one on, what is left of it and how
+    /// long it lasts. Click it to look where it is. While a travelling fair is open, a button per offer: greyed until a
+    /// unit of yours stands by its tents, and while you cannot pay.
+    /// </summary>
+    private void RefreshWorldEvent()
+    {
+        var e = _sim.Happenings.Current;
+        _eventButton.Visible = e != null && !_sim.Match.Over;
+        _fairRow.Visible = false;
+        if (e == null || !_eventButton.Visible) return;
+        string Clock(long t)
+        {
+            long sec = Math.Max(0, (t + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond);
+            return $"{sec / 60}:{sec % 60:00}";
+        }
+        var def = e.Def;
+        string icon = def.Kind switch
+        {
+            Rts.Sim.Content.WorldEventKind.Starfall => "star",
+            Rts.Sim.Content.WorldEventKind.Migration => "paw",
+            Rts.Sim.Content.WorldEventKind.BloodMoon => "moon",
+            Rts.Sim.Content.WorldEventKind.Wreck => "ship",
+            _ => "market",
+        };
+        if (icon != _eventIcon)
+        {
+            _eventIcon = icon;
+            _eventButton.Icon = UiIcons.Get(icon);
+        }
+        long left = e.EndsAt - _sim.Tick;
+        _eventButton.Text = !e.On ? $"{def.Name} in {Clock(e.StartsAt - _sim.Tick)}" : def.Kind switch
+        {
+            Rts.Sim.Content.WorldEventKind.Starfall => $"Star crater: {e.Left} blocks of ore, {Clock(left)}",
+            Rts.Sim.Content.WorldEventKind.Migration => $"The great herd: {e.Left} elk, {Clock(left)}",
+            Rts.Sim.Content.WorldEventKind.BloodMoon => $"Blood moon: {Clock(left)}",
+            Rts.Sim.Content.WorldEventKind.Wreck => $"Treasure wreck: {e.Left} goods left, {Clock(left)}"
+                + (_sim.Happenings.WreckContested(PlayerControl.LocalPlayer) ? " (enemy warships at it)" : ""),
+            _ => $"Travelling fair: open {Clock(left)}",
+        };
+        _eventButton.TooltipText = $"{def.Name}: {def.Hint}." + (def.Lore.Length > 0 ? "\n" + def.Lore : "") +
+            (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Migration && e.Hunted > 0 ? $"\n{e.Hunted} elk hunted so far." : "") +
+            (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Wreck ? $"\nYour boats have hauled up {e.Salvaged[PlayerControl.LocalPlayer]} goods." : "") +
+            (def.Kind == Rts.Sim.Content.WorldEventKind.BloodMoon ? "" : "\nClick to look where it is.");
+        if (_sim.Happenings.Fair is not { } fair) return;
+        int me = PlayerControl.LocalPlayer;
+        bool there = _sim.Happenings.AtFair(me);
+        _fairRow.Visible = true;
+        _fairRow.OffsetTop = _underBar.OffsetTop + _underBar.Size.Y + 4;
+        for (int k = 0; k < _fairButtons.Count; k++)
+        {
+            var b = _fairButtons[k];
+            b.Visible = k < def.Offers.Length;
+            if (!b.Visible) continue;
+            var o = def.Offers[k];
+            b.Text = $"{o.Give.Amount} {Goods.Name(o.Give.Good).ToLowerInvariant()} → {o.Get.Amount} {Goods.Name(o.Get.Good).ToLowerInvariant()} ×{fair.Stock[k]}";
+            var why = _sim.Happenings.CheckFair(me, k);
+            b.Disabled = why != Rts.Sim.World.FairResult.Ok;
+            b.TooltipText = why switch
+            {
+                Rts.Sim.World.FairResult.Ok => "Trade a lot: the goods are taken from your storage nearest the fair, and what you get goes there. Shift+click trades five.",
+                Rts.Sim.World.FairResult.SoldOut => "The fair has sold out of this.",
+                Rts.Sim.World.FairResult.NobodyThere => there ? "" : $"Bring a unit of yours within {def.Radius} columns of the fair's tents to trade.",
+                _ => $"You have not got {o.Give.Amount} {Goods.Name(o.Give.Good).ToLowerInvariant()} to give.",
+            };
+        }
+    }
+
+    /// <summary>
+    /// The wave button, in Survival: the next wave and how long until it comes (where from once you are told), or how many
+    /// of the waves are still out (red while they are), with the score. Click it to look where the next wave comes from,
+    /// or at the last wave out.
+    /// </summary>
+    private void RefreshWaves()
+    {
+        var waves = _sim.Waves;
+        _waveButton.Visible = _sim.Survival >= 0 && !_sim.Match.Over;
+        if (!_waveButton.Visible) return;
+        long s = (waves.TicksToNext + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond;
+        string clock = $"{s / 60}:{s % 60:00}";
+        int next = waves.Came + 1;
+        int left = waves.MonstersOut;
+        string from = waves.Warned && waves.NextBearing >= 0 ? $" from the {SurvivalSystem.BearingNames[waves.NextBearing]}" : "";
+        bool boss = waves.WaveOf(next).Def.Boss;
+        _waveButton.Text = left > 0
+            ? $"Wave {waves.Came}: {left} left   ·   next in {clock}   ·   score {waves.Score:N0}"
+            : $"{(boss ? "Boss wave" : "Wave")} {next} in {clock}{from}{TwistNames(waves, next)}   ·   score {waves.Score:N0}";
+        int framed = left > 0 ? 2 : waves.Warned ? 1 : 0;
+        if (_waveFramed != framed)
+        {
+            _waveFramed = framed;
+            Frame(_waveButton, framed == 2 ? MatchEndPanel.DefeatColor.Darkened(0.45f) : framed == 1 ? MatchEndPanel.VictoryColor.Darkened(0.5f) : PlainColour);
+        }
+        var (def, _) = waves.WaveOf(next);
+        _waveButton.TooltipText =
+            $"Survival: hold your town against the wild. Wave {next}, {def.Name}{(def.Boss ? " (a boss wave)" : "")}: {waves.Describe(next)}." +
+            (waves.Warned && waves.NextBearing >= 0 ? $"\nIt comes{from} in {clock}." : $"\nYou will be told where it comes from {SurvivalSystem.WarnTicks / Simulation.TicksPerSecond} seconds before it comes.") +
+            (left > 0 ? $"\n{left} of the waves out are still coming for you; a wave not beaten in {SurvivalSystem.HoldTicks / (60 * Simulation.TicksPerSecond)} minutes does not hold the next back." : "") +
+            (waves.Warned && waves.TwistsOf(next).Count > 0 ? "\n" + string.Join("\n", waves.TwistsOf(next).Select(t => $"{t.Name}: {t.Text}")) : "") +
+            $"\nBeaten: {waves.Beaten} wave{(waves.Beaten == 1 ? "" : "s")}, {waves.Slain} monsters slain. Score {waves.Score:N0}." +
+            (waves.Held.Count > 0 ? $"\nBoons held: {string.Join(", ", waves.Held.Select(b => b.Name))}." : "") +
+            "\nEach wave beaten leaves goods in your town hall and a quiet spell before the next. Click to look where it comes from.";
+    }
+
+    /// <summary>The next wave's twists once you are told of it, for the wave button: "  ·  Ironhide".</summary>
+    private static string TwistNames(SurvivalSystem waves, int next)
+    {
+        if (!waves.Warned) return "";
+        var names = waves.TwistsOf(next).Select(t => t.Name).ToList();
+        int hard = waves.HardenedOf(next);
+        if (hard > 0) names.Add(hard > 1 ? $"Hardened x{hard}" : "Hardened");
+        return names.Count > 0 ? "   ·   " + string.Join(", ", names) : "";
     }
 
     /// <summary>Who holds the town, as the player sees it: neutral, yours, or another player's.</summary>
@@ -3559,6 +4801,17 @@ public partial class Hud : CanvasLayer
               "a dug channel, a pit or the enemy's tunnels. The top board stays, so units still walk across.";
     }
 
+    private Button FleetButton(string text, string name, SeaDuty duty)
+    {
+        var b = MakeToolButton(text);
+        b.Name = name;
+        b.Icon = UiIcons.Get("ship");
+        b.ToggleMode = false;
+        b.Visible = false;
+        b.Pressed += () => _control.ToggleFleetGoal(duty);
+        return b;
+    }
+
     private void RefreshShips()
     {
         var (boats, fishing) = _control.SelectedFishers();
@@ -3582,7 +4835,24 @@ public partial class Hud : CanvasLayer
                   BoatSystem.WatchRange + " columns (pirates too), answer whoever hits them, and give up a chase more than " +
                   BoatSystem.WatchLeash + " columns out. Badly hurt (" + BoatSystem.WatchRetreatPercent + "% or less) they pull back to " +
                   "your nearest dock to be mended, then go back. Alt+right-click water to patrol there and back, or one of your boats " +
-                  "to escort it. Any other order ends the watch.";
+                  "to escort it. Any other order ends the watch. On watch they fight well: they turn their broadside to what they shoot (" +
+                  BoatSystem.BroadsidePercent + "% damage abeam), join their fleet mates' fire, keep at range from foes they outrange, " +
+                  "close in under a bombard ship's guns, and board an enemy boat when their boarders can take it.";
+        }
+        foreach (var b in new[] { _blockadeButton, _raidButton, _supportButton }) b.Visible = warships > 0;
+        if (warships > 0)
+        {
+            var tool = _control.Tool == PlayerControl.ToolMode.FleetGoal ? _control.FleetTool : SeaDuty.None;
+            _blockadeButton.Text = tool == SeaDuty.Blockade ? "Blockade: click the water" : "Blockade";
+            _blockadeButton.TooltipText = "Click a harbour: your selected warships hold the water off it, sink every enemy boat within " +
+                BoatSystem.BlockadeRange + " columns, and with nothing afloat shell the enemy docks there.";
+            _raidButton.Text = tool == SeaDuty.Raid ? "Raid: click a spot" : "Raid";
+            _raidButton.TooltipText = "Click a spot by the enemy's shore: your selected warships sail there and fall on the boats that do " +
+                "not fight (fishing boats, transports), then the buildings they can shoot from the water. They leave warships be, and " +
+                "run for home when a stronger fleet comes at them.";
+            _supportButton.Text = tool == SeaDuty.Support ? "Support army: click the army" : "Support army";
+            _supportButton.TooltipText = "Click one of your armies (or near it): your selected warships keep to the water nearest it and " +
+                "shoot the enemies fighting it within " + BoatSystem.SupportRange + " columns, from the water.";
         }
         var (ships, aboard, seats) = _control.SelectedShips();
         _unloadButton.Visible = ships > 0;
@@ -3601,6 +4871,21 @@ public partial class Hud : CanvasLayer
         _ruinButton.Visible = ruin != null;
         if (ruin == null) return;
         int done = _sim.Ruins.Progress(PlayerControl.LocalPlayer, ruin.Index) * 100 / RuinSystem.SearchTicks;
+        if (ruin.Deep)
+        {
+            bool guarded = _sim.Ruins.Guarded(ruin);
+            _ruinButton.Disabled = guarded;
+            _ruinButton.Icon = UiIcons.Get("vault");
+            _ruinButton.Text = guarded ? "Open the sealed vault (its sentinels stand guard)"
+                : done > 0 ? $"Open the sealed vault ({done}% searched)" : "Open the sealed vault";
+            _ruinButton.TooltipText = "A vault cut into the deep caves by an older people, holding more than any ruin above. " +
+                                      (guarded ? "Its sentinels must all fall before anyone can search it: right click on them to attack. " : "") +
+                                      $"Your selected units walk in and search it: {RuinSystem.SearchTicks / Simulation.TicksPerSecond} s for one, " +
+                                      $"faster with up to {RuinSystem.MaxHands} together. The first side to finish gets it, once a match.";
+            return;
+        }
+        _ruinButton.Disabled = false;
+        _ruinButton.Icon = UiIcons.Get("ruin");
         _ruinButton.Text = done > 0 ? $"Search the old ruin ({done}% searched)" : "Search the old ruin";
         _ruinButton.TooltipText = "Your selected units walk into the old ruin and search it for what its builders left behind: " +
                                   $"{RuinSystem.SearchTicks / Simulation.TicksPerSecond} s for one, faster with up to {RuinSystem.MaxHands} together. " +
@@ -3622,6 +4907,36 @@ public partial class Hud : CanvasLayer
                                   $"{band.Def.Workers} join you as workers once you have room for them in your houses" +
                                   (band.Def.Goods.Length > 0 ? $", bringing {CostText(band.Def.Goods)}" : "") +
                                   ". The first side to take them in gets them. Right click on the camp does the same.";
+    }
+
+    private void RefreshCompany()
+    {
+        var co = _control.NearCompany();
+        _companyButton.Visible = co != null;
+        if (co == null) return;
+        int player = PlayerControl.LocalPlayer;
+        var mercs = _sim.Mercs;
+        int price = mercs.PriceFor(player, co);
+        string name = co.Def.Name;
+        bool mine = co.State == Rts.Sim.Units.CompanyState.Hired && co.Holder == player;
+        _companyButton.Disabled = !mercs.CanHire(player, co);
+        _companyButton.Text = co.State switch
+        {
+            _ when mine && price > 0 => $"Pay {name} on   {price} gold ({mercs.SecondsLeft(co)}s left)",
+            _ when mine => $"{Capital(name)}: paid two contracts ahead ({mercs.SecondsLeft(co)}s left)",
+            Rts.Sim.Units.CompanyState.Hired when price > 0 => $"Buy {name} away   {price} gold",
+            Rts.Sim.Units.CompanyState.Broken => $"{Capital(name)} mourn their captain",
+            Rts.Sim.Units.CompanyState.Raiding => $"{Capital(name)} are out raiding",
+            _ when price > 0 => $"Hire {name}   {price} gold",
+            _ => $"{Capital(name)} are on the road",
+        };
+        int seconds = co.Def.ContractTicks / Simulation.TicksPerSecond;
+        _companyButton.TooltipText = $"{Capital(name)}, led by {co.Def.Captain}: {co.Def.Style}. {co.Def.Lore}\n" +
+            $"A contract is {co.Def.Fee} gold for {seconds} s. Hired, the captain and {co.AtCamp + co.Out.Count} soldiers come out " +
+            "as your own army, set to defend your towns (under your general if you have one); they need no houses. " +
+            "Pay them on before the contract runs out, or they " + (co.Def.Temper == Rts.Sim.Content.CompanyTemper.Raid ? "turn on you and raid your town" : "walk home") +
+            ". A rival who has seen the camp can buy them away for half again what you paid. If the captain falls, the company breaks. " +
+            "Right click on the camp hires them too.";
     }
 
     private void RefreshDen()
@@ -3768,6 +5083,8 @@ public partial class Hud : CanvasLayer
                 return "Tunnel: left click where the selected sappers dig to (on a building: under it, to bring it down)" +
                        (_control.OwnSappers().Count == 0 ? "   (select sappers first)" : "") +
                        "\nShift+click to dig another, right click or Esc to stop";
+            case PlayerControl.ToolMode.ArmyGoal when _control.GeneralTool:
+                return "Take a town: click the enemy town for your general to take, with every army under it\nRight click or Esc to stop";
             case PlayerControl.ToolMode.ArmyGoal:
             {
                 string what = _control.GoalTool switch
@@ -3779,10 +5096,18 @@ public partial class Hud : CanvasLayer
                     ArmyGoal.GuardCaravans => "Guard caravans: click where the army waits, by a trade road",
                     ArmyGoal.ClearLairs => "Clear the lairs: click where the army waits, by the lairs to clear",
                     ArmyGoal.TakeSites => "Take the sites: click where the army waits, by the ancient sites to take",
+                    ArmyGoal.Ambush => "Set an ambush: click the trap, on a road or in a pass the enemy will come by",
                     _ => "Raid caravans: click where the army lies in wait",
                 };
                 return what + (_control.SelectedArmy() is { } a ? $" (army {a.Id})" : "") + "\nThe buttons pick another goal   Right click or Esc to stop";
             }
+            case PlayerControl.ToolMode.FleetGoal:
+                return (_control.FleetTool switch
+                {
+                    SeaDuty.Blockade => "Blockade: click the harbour or water your warships hold",
+                    SeaDuty.Raid => "Raid: click the enemy shore or water your warships raid",
+                    _ => "Support army: click one of your armies (or near it) for your warships to support from the water",
+                }) + "\nThe buttons pick another goal   Right click or Esc to stop";
             case PlayerControl.ToolMode.PatrolArea:
                 return (_control.AreaStarted
                            ? "Patrol an area: let go to send the selected soldiers on rounds of it"
@@ -3991,6 +5316,17 @@ public partial class Hud : CanvasLayer
                        }) +
                        $"\nThe caster takes up to {rules.Carry - 1} of the selected units within {rules.Gather} columns of it   Right click or Esc to stop";
             }
+            case PlayerControl.ToolMode.Power:
+            {
+                var def = _sim.Powers.PowerOf(PlayerControl.LocalPlayer);
+                string name = def?.Name ?? "Power";
+                return (_control.PowerHere() switch
+                       {
+                           PowerResult.Ok => $"{name}: click to call it down here",
+                           PowerResult.NotSeen => $"{name}: call it down where you can see",
+                           _ => $"{name}: click a spot you see",
+                       }) + $"\nEveryone sees it coming for {(def?.WarnTicks ?? 0) / Simulation.TicksPerSecond} seconds, {def?.Radius ?? 0} columns round   Right click or Esc to stop";
+            }
             case PlayerControl.ToolMode.Darkness:
             {
                 var rules = _sim.Content.Combat.Darkness;
@@ -4193,13 +5529,43 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.TakenRoot(i)) heals += " (rooted)"; // a treant standing its ground heals even in a fight
             if (_sim.Combat.InSmoke(i)) heals += " (in smoke)";
             if (_sim.Combat.Blinded(i)) heals += " (blinded by the dark)";
+            if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Elder && l.Pack.Contains(u.Id[i])) is { } elder)
+                heals += elder.Monster.Lair!.Reward.Length > 0 ? " (of an elder lair of the frontier: a bigger pack, double the reward)" : " (of an elder lair of the frontier: a bigger pack)"; // MonsterSystem.Frontier.cs
             if (u.Asleep[i] > 0 && _sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Sleeping && l.Pack.Contains(u.Id[i])) is { } den)
                 heals += den.Monster.Lair!.Barrow != null ? " (lying still in its barrow till nightfall)" : " (asleep in its den till nightfall)"; // the werewolves (MonsterSystem.Night.cs), barrow wights (MonsterSystem.Barrows.cs)
             if (_sim.Monsters.WalkingDead(i)) heals += " (walking on a town in the dark)";
+            heals += WildsText(i); // the living wilds (MonsterSystem.Wilds.cs)
+            // Necromancers and the dead they raise (MonsterSystem.Necromancers.cs).
+            if (_sim.Monsters.NecromancerLair(i) is { } necro)
+                heals += necro.Necro switch
+                {
+                    Rts.Sim.Units.NecroState.Going => " (walking to an old battlefield to raise its dead)",
+                    Rts.Sim.Units.NecroState.Raising => $" (raising the dead, {Math.Clamp(100 - (int)((necro.RaiseTick - _sim.Tick) * 100 / Math.Max(1, necro.Monster.Lair!.Necro!.CastTicks)), 0, 100)}%)",
+                    Rts.Sim.Units.NecroState.Returning => " (going back to his grave-stones)",
+                    _ => $" ({necro.Risen.Count} of the dead at his call)",
+                };
+            else if (_sim.Monsters.RaisedDead(i, out bool marching))
+                heals += marching ? " (marching on a town)" : " (guarding the necromancer)";
+            if (_sim.Monsters.LyingInWait(i)) heals += " (lying in wait by the road)"; // bandits (MonsterSystem.Bandits.cs)
+            else if (_sim.Armies.Hidden(i)) heals += " (lying in ambush, hidden)"; // an army's ambush (ArmySystem.Ambush.cs)
+            else if (_sim.Armies.HoldsFire(i)) heals += " (lying in ambush, in plain sight)";
+            else if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Waylay != null && l.Raiders.Contains(u.Id[i])) is { } hideout)
+                heals += hideout.Loads.Any(ld => ld.Id == u.Id[i]) ? " (running for the hideout with stolen goods)"
+                    : hideout.Waylay switch
+                    {
+                        Rts.Sim.Units.WaylayState.Going => " (slipping off to lie in wait by a road)",
+                        Rts.Sim.Units.WaylayState.Robbing => " (robbing a caravan)",
+                        _ => " (making for the hideout)",
+                    };
             if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Barrow is { } b && l.Rite > 0 && l.Pack.Contains(u.Id[i])) is { } rite)
                 heals += $" (its barrow being consecrated, {rite.Rite * 100 / rite.Monster.Lair!.Barrow!.RiteTicks}%)";
+            if (_sim.Monsters.WarlordLair(i) is { } warCamp) heals += WarlordText(warCamp, i); // the warlord (MonsterSystem.Warlord.cs)
             if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Rampage != null && l.Pack.Contains(u.Id[i])) is { } boss)
-                heals += boss.Rampage switch // a roaming boss (MonsterSystem.Rampage.cs)
+                heals += boss.Monster.Dragon != null && _sim.Combat.Grounded(i) // the dragon (CombatSystem.Dragon.cs)
+                    ? $" (brought down, {(_sim.Combat.GroundedLeft(i) + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s: strike now)"
+                    : boss.Monster.Dragon != null && boss.Sleeping ? " (asleep on its hoard)"
+                    : (boss.Monster.Dragon != null && _sim.Combat.GroundingPercent(i) > 0 ? $" ({_sim.Combat.GroundingPercent(i)}% of the way to being brought down)" : "")
+                    + boss.Rampage switch // a roaming boss (MonsterSystem.Rampage.cs)
                 {
                     Rts.Sim.Units.RampageState.Asleep => " (asleep in its lair)",
                     Rts.Sim.Units.RampageState.Marching => " (on the march to smash a town)",
@@ -4211,7 +5577,10 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.Warded(i)) heals += " (warded by a rune)";
             if (_sim.Combat.Chilled(i)) heals += " (sluggish in the cold)"; // the cold-blooded at night and in the hills
             else if (_sim.Combat.KeptWarm(i)) heals += " (warmed by basking stones)";
+            if (!_sim.Combat.InWater(i) && _sim.Combat.MireOf(i) > 0 && !_sim.Combat.Chilled(i)) heals += " (in the swamp king's mire)"; // healing as if in the water
+            if (_sim.Combat.Greening(i)) heals += " (the wood answers her: trees spring up round her)"; // the Elves' Wildwood queen standing still
             if (u.Staggered[i] > 0) heals += " (staggered by a hammer blow)"; // the Dwarves' Staggering blows
+            if (u.Frozen[i] > 0) heals += " (frozen fast in the ice: a heavy blow shatters it)"; // elemental combos (CombatSystem.Elements.cs)
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.IsBraced(i)) heals += " (braced)"; // the Dwarves' Braced crossbows
             if (_sim.Combat.IsGiantTo(PlayerControl.LocalPlayer, i)) heals += $" (a giant to your axes, +{_sim.Economy.GiantSlayer(PlayerControl.LocalPlayer)?.Percent}% from your hits)"; // the Dwarves' Giant-slayers
             if (u.Entangled[i] > 0) heals += " (held by grasping roots)"; // the Elves' Grasping roots
@@ -4251,13 +5620,21 @@ public partial class Hud : CanvasLayer
             if (u.Poisoned[i] > 0) heals += $" (poisoned, {(u.Poisoned[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
             if (u.Plagued[i] > 0) heals += $" (sick with the plague, {(u.Plagued[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
             else if (_sim.Combat.PlagueImmune(i)) heals += " (over the plague)";
+            if (_sim.Combat.InBurningOil(i)) heals += " (burning in boiling oil)";
+            if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.CanPourOil(i))
+            {
+                long oilAt = _sim.Combat.OilReadyAt(i);
+                heals += oilAt > 0 ? $" (heating oil, {(oilAt - _sim.Tick + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)" : " (boiling oil ready)";
+            }
             int hurt = _sim.Hazards.DamageAt(u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt());
             if (hurt > 0) heals += _sim.World.Get(u.X[i].FloorToInt(), u.Y[i] + 1, u.Z[i].FloorToInt()) == BlockType.Water ? " (drowning)"
                 : _sim.Fire.HeatAt(u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt()) > 0 ? " (burning in the fire)"
                 : hurt >= Rts.Sim.World.HazardSystem.LavaDamage ? " (scorched by lava)"
                 : _sim.World.Get(u.X[i].FloorToInt(), u.Y[i] - 1, u.Z[i].FloorToInt()) == BlockType.Quicksand ? " (caught in quicksand)" : " (poisoned by the bog)";
             string staff = _sim.DuskTree.HasStaff(i) ? " with the Dusk Staff" : "";
-            if (_sim.RelicOf(i) is { } relic) staff += $" with the {relic.Name}";
+            var borne = _sim.RelicsOf(i);
+            for (int r = 0; r < borne.Count; r++)
+                staff += (r == 0 ? " with the " : r == borne.Count - 1 ? " and the " : ", the ") + borne[r].Name;
             int tend = _sim.DuskTree.TendProgress(u.Id[i]);
             int talking = _sim.Bands.Talking(u.Id[i]);
             if (talking >= 0)
@@ -4269,9 +5646,13 @@ public partial class Hud : CanvasLayer
                 heals += _sim.DuskTree.Razing(u.Id[i])
                     ? $" (hacking at the dusk tree, {_sim.DuskTree.RazeWork * 100 / DuskTreeSystem.RazeTicks}%)"
                     : $" (healing the dusk tree, {tend * 100 / DuskTreeSystem.TendTicks}%)";
+            // A skinchanger in disguise (MonsterSystem.Skinchangers.cs) shows as the worker it poses as, whole and unhurt.
+            if (u.Guise[i] != 0 && _sim.Content.Units.FirstOrDefault(d => d.Id == "worker") is { } seen)
+                return $"{seen.Name}   ({PlayerName(u.Guise[i] - 1)})   {_sim.Content.Combat.Job(seen.Role)}\n" +
+                       $"HP {seen.MaxHp} / {seen.MaxHp}    {(u.Order[i] == UnitOrder.Move ? "walking" : "standing about")}    height {u.Y[i]}";
             return $"{def.Name}{staff}   ({PlayerName(u.Owner[i])})   {_sim.Content.Combat.Job(def.Role)}\n" +
                    $"HP {u.Hp[i]} / {_sim.MaxHpOf(i)}{heals}    {Activity(u, i)}{load}{morale}{rule}    height {u.Y[i]}" +
-                   DescribeRank(i) + DescribeExperience(u, i);
+                   DescribeRank(i) + DescribeHero(i) + DescribeExperience(u, i);
         }
         var counts = new int[defs.Count];
         int moving = 0, working = 0, fighting = 0, routing = 0, automatic = 0, ready = 0, beaten = 0, healing = 0, patrolling = 0, guarding = 0, walled = 0, exploring = 0, rounds = 0, queued = 0;
@@ -4365,12 +5746,42 @@ public partial class Hud : CanvasLayer
         return text.ToString();
     }
 
+    /// <summary>A town's speciality (EconomySystem.Specialities.cs): on a hall what it is and how far along; on a building the bonus it gets.</summary>
+    private void AppendSpeciality(StringBuilder text, Building b)
+    {
+        if (b.Def.Kind == BuildingKind.TownHall && b.Active)
+        {
+            var spec = b.Speciality;
+            if (spec != Speciality.None)
+            {
+                int work = EconomySystem.SpecialityWork(b, spec);
+                text.Append($"{SpecialityLook.Title(spec, b.SpecialityRank)}: {SpecialityLook.Effect(spec, b.SpecialityRank)}");
+                if (b.SpecialityRank < 2) text.Append($" ({work} of {EconomySystem.RankTwoWork} seconds to renown)");
+                text.Append($"\nEach building of it lost to raiders costs it {EconomySystem.LostPercent}% of its work\n");
+            }
+            else if (b.Owner == PlayerControl.LocalPlayer)
+            {
+                var (lead, seconds) = EconomySystem.LeadingWork(b);
+                var aim = b.Governor != GovernorFocus.None ? _sim.Automation.SpecialityAim(b) : lead;
+                text.Append(seconds > 0
+                    ? $"No speciality yet: {seconds} of {EconomySystem.RankOneWork} seconds of {SpecialityLook.Work(lead)} for a {SpecialityLook.Name(lead).ToLowerInvariant()}"
+                    : "No speciality yet: a town grows good at what it does");
+                if (aim != Speciality.None && b.Governor != GovernorFocus.None) text.Append($"; the governor grows it toward a {SpecialityLook.Name(aim).ToLowerInvariant()}");
+                text.Append('\n');
+            }
+            return;
+        }
+        if (b.TownBonus > 0 && _sim.Buildings.Get(b.TownHall) is { } hall)
+            text.Append($"In a {SpecialityLook.Name(hall.Speciality).ToLowerInvariant()}: {(b.Def.Kind == BuildingKind.Market ? $"sells for {b.TownBonus}% more gold" : $"works {b.TownBonus}% faster")}\n");
+    }
+
     private string DescribeBuilding(Building b)
     {
         var u = _sim.Units;
         var text = new StringBuilder($"{b.Def.Name}   ({PlayerName(b.Owner)})");
         if (b.MaxHealth > 0) text.Append($"   health {b.Health} / {b.MaxHealth}");
         text.Append('\n');
+        AppendSpeciality(text, b);
         if (b.Owner == PlayerControl.LocalPlayer && _sim.Economy.Repairable(b))
         {
             int repairers = 0;
@@ -4743,6 +6154,10 @@ public partial class Hud : CanvasLayer
         return duty switch
         {
             SeaDuty.Patrol => "sea watch: patrolling",
+            SeaDuty.Blockade => "sea watch: blockading",
+            SeaDuty.Raid when _sim.Boats.Fleeing(i) => "sea watch: raiding, running from a stronger fleet",
+            SeaDuty.Raid => "sea watch: raiding",
+            SeaDuty.Support => "sea watch: supporting an army",
             SeaDuty.Escort when w >= 0 => $"sea watch: escorting a {_sim.Content.Units[u.Def[w]].Name.ToLowerInvariant()}",
             _ => "sea watch: keeping station",
         };
@@ -4875,11 +6290,21 @@ public partial class Hud : CanvasLayer
         var econ = _sim.Economy;
         int player = PlayerControl.LocalPlayer;
         var stock = econ.Stockpile(player);
-        foreach (var good in Goods.All) _stockLabels[(int)good].Text = stock[(int)good].ToString(CultureInfo.InvariantCulture);
-        // Herbs only once you have some: the top bar is full, and most sides never pick any.
-        _stockLabels[(int)Good.Herbs].GetParent<Control>().Visible = stock[(int)Good.Herbs] > 0;
+        foreach (var good in Goods.All)
+        {
+            _stockLabels[(int)good].Text = stock[(int)good].ToString(CultureInfo.InvariantCulture);
+            // Food, wood and stone always; every other good (ore, coal, iron, gold, crystal, planks, cut stone, bricks...)
+            // from the first time you have any, then for good, so the first minutes' top bar is not a row of zeros for
+            // goods you cannot make yet. Herbs only while you have some: most sides never pick any.
+            if (stock[(int)good] > 0) _goodsHad[(int)good] = true;
+            _stockLabels[(int)good].GetParent<Control>().Visible = good == Good.Herbs ? stock[(int)good] > 0
+                : good is Good.Food or Good.Wood or Good.Stone || _goodsHad[(int)good];
+        }
         _popLabel.Text = $"{econ.Population(player)} / {econ.Housing(player)}";
         _manaLabel.Text = econ.Player(player).Mana.ToString(CultureInfo.InvariantCulture);
+        // The Gravebound's mana is souls, harvested from the dying near them (EconomySystem.Souls.cs).
+        if (econ.SoulsOf(player) is { } souls)
+            _manaLabel.GetParent<Control>().TooltipText = $"Souls (your mana): every living unit that dies within {souls.Reach} columns of your units or buildings gives you {souls.PerDeath} (a hero {souls.Hero}), whoever killed it, and each town hall {souls.Hall} every {souls.HallTicks / Simulation.TicksPerSecond} seconds. Spent on your soldiers and spells. Souls harvested this match: {econ.SoulsHarvested}";
         // Clan honour, for a faction that keeps it (Clan Kage).
         _honourLabel.GetParent<Control>().Visible = econ.HonourOf(player) != null;
         _honourLabel.Text = econ.Honour(player).ToString(CultureInfo.InvariantCulture);
@@ -4889,7 +6314,7 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>A picture and a number beside it in the top bar; <paramref name="tooltip"/> says what it counts.</summary>
-    private static Label Stat(HBoxContainer row, Texture2D icon, string tooltip)
+    private static Label Stat(Container row, Texture2D icon, string tooltip)
     {
         var box = new HBoxContainer { TooltipText = tooltip, MouseFilter = Control.MouseFilterEnum.Pass };
         box.AddThemeConstantOverride("separation", 5);
@@ -4902,8 +6327,46 @@ public partial class Hud : CanvasLayer
         return label;
     }
 
-    private static string Plural(string name) =>
-        name.EndsWith("shaman") ? name + "s" : name.EndsWith("man") ? name[..^3] + "men" : name + "s";
+    public static string Plural(string name) =>
+        name.EndsWith("shaman") ? name + "s" : name.EndsWith("man") ? name[..^3] + "men" : name.EndsWith("deer") ? name
+        : name.EndsWith("f") ? name[..^1] + "ves" : name + "s";
+
+    /// <summary>What a wild monster is up to among the other kinds (MonsterSystem.Wilds.cs): a feud, a hunt, a riled chase, a fed pack.</summary>
+    private string WildsText(int i)
+    {
+        var u = _sim.Units;
+        if (!_sim.Monsters.IsWild(i) || _sim.Monsters.PackOf(i) is not { } pack) return "";
+        string text = "";
+        int t = u.Target[i] != 0 ? u.IndexOf(u.Target[i]) : -1;
+        if (t >= 0 && _sim.Monsters.Feuds(i, t))
+        {
+            var foe = _sim.Content.Units[u.Def[t]];
+            text += foe.IsGame ? $" (hunting a {foe.Name.ToLowerInvariant()})" : $" (fighting the {Plural(foe.Name.ToLowerInvariant())} over its ground)";
+        }
+        else if (_sim.Monsters.Riled(pack)) text += " (riled: giving chase far from its den)";
+        if (pack.Pack.Count > pack.Monster.Lair!.Pack && pack.Kills > 0) text += " (of a pack grown on its kills)";
+        return text;
+    }
+
+    /// <summary>The unit panel's words for a warlord or one of his warband: who he is, whom he hunts, and what he has learned.</summary>
+    private string WarlordText(Rts.Sim.Units.Lair camp, int i)
+    {
+        var chief = Rts.Sim.Units.MonsterSystem.ChiefOf(camp);
+        string name = chief?.FullName ?? "the warlord";
+        if (!_sim.Monsters.IsWarlord(i)) return $" (of {chief?.Name ?? "the warlord"}'s warband)";
+        string doing = camp.Warlord switch
+        {
+            Rts.Sim.Units.WarlordState.Hunting => camp.LastStand ? "making his last stand" : $"hunting {(camp.Rival == PlayerControl.LocalPlayer ? "you" : PlayerName(camp.Rival))}",
+            Rts.Sim.Units.WarlordState.Fleeing => "running for his camp",
+            Rts.Sim.Units.WarlordState.Returning => "going home to his camp",
+            _ => _sim.Monsters.TotemDown(camp) ? "at his burnt camp" : "mustering his warband",
+        };
+        string text = $" ({name}{(chief is { Temper.Length: > 0 } ? $", {chief.Temper}" : "")}; {doing}; {camp.Band.Count} in his warband";
+        if (camp.Escapes > 0) text += $"; got away {(camp.Escapes == 1 ? "once" : camp.Escapes == 2 ? "twice" : $"{camp.Escapes} times")}";
+        if (camp.Prepared != Rts.Sim.Units.WarbandFoe.None) text += $"; ready for {Rts.Sim.Units.MonsterSystem.FoeWords(camp.Prepared)}";
+        if (!_sim.Monsters.CanFlee(camp)) text += "; nowhere left to run";
+        return text + ")";
+    }
 
     private static string PlayerName(int owner) =>
         owner == PlayerControl.LocalPlayer ? "you" : owner == Simulation.WildPlayer ? "wild" : $"player {owner + 1}";

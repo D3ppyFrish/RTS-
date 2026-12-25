@@ -142,7 +142,8 @@ public class WildsTests
         var sim = DefaultMatch();
         var fixedLairs = 2 + 1 + sim.Cities.Towns.Count(t => t.LairId > 0);
         // Then those spread across the map; the cavern's come last, underground (see CavernTests).
-        var wild = sim.Monsters.Lairs.Skip(fixedLairs).Where(l => l.Monster.Lair!.Cavern == CavernSpot.None).ToList();
+        // Quests' guard dens (see QuestSystem) are not the map's own.
+        var wild = sim.Monsters.Lairs.Skip(fixedLairs).Where(l => l.Monster.Lair!.Cavern == CavernSpot.None && !l.Monster.Lair.Vault && !sim.Quests.IsGuardDen(l)).ToList();
         long area = (long)sim.World.SizeX * sim.World.SizeZ;
         foreach (var id in new[] { "boar", "stone_giant", "wolf", "bog_horror", "giant_crab", "giant_spider" })
         {
@@ -156,12 +157,12 @@ public class WildsTests
         {
             var def = lair.Monster.Lair!;
             Assert.Equal(def.Biome, sim.Map.BiomeAt(lair.X, lair.Z));
-            // A pirate cove's crew and a barrow's dead come at its first step (see PirateTests, BarrowTests).
-            Assert.Equal(def.Sea != null || def.Barrow != null ? 0 : def.Pack, lair.Pack.Count);
+            // A pirate cove's crew, a barrow's dead, a bandit hideout's outlaws, a necromancer and a warlord come at its first step (see PirateTests, BarrowTests, BanditTests, WarlordTests).
+            Assert.Equal(def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Warlord != null ? 0 : def.Pack, lair.Pack.Count);
             foreach (var s in sim.Map.Starts)
                 Assert.True(IntMath.Distance(lair.X, lair.Z, s.X, s.Z) >= MonsterSystem.WildStartGap, $"{lair.Monster.Id} lair near a start");
             foreach (var other in sim.Monsters.Lairs)
-                if (other != lair && other.Monster.Lair!.Cavern == CavernSpot.None) Assert.True(IntMath.Distance(lair.X, lair.Z, other.X, other.Z) >= MonsterSystem.WildGap, $"{lair.Monster.Id} lair crowds another");
+                if (other != lair && other.Monster.Lair!.Cavern == CavernSpot.None && !other.Monster.Lair.Vault && !sim.Quests.IsGuardDen(other)) Assert.True(IntMath.Distance(lair.X, lair.Z, other.X, other.Z) >= MonsterSystem.WildGap, $"{lair.Monster.Id} lair crowds another");
             foreach (var town in sim.Cities.Towns.Where(t => !t.Deep)) // a deep town (the kobolds') is under the land
                 Assert.True(IntMath.Distance(lair.X, lair.Z, town.X, town.Z) >= MonsterSystem.WildGap, $"{lair.Monster.Id} lair crowds {town.Def.Id}");
         }
@@ -249,7 +250,7 @@ public class WildsTests
         Assert.True(db.Unit("wolf").Lair!.Den);
         Assert.False(db.Unit("dusk_warden").Lair!.Den);
         Assert.Equal(new[] { "wolf" }, db.LairMonsters.Select(u => u.Id));
-        Assert.Equal(new[] { "wolf", "boar", "stone_giant", "bog_horror", "giant_crab", "shade_stalker", "giant_spider", "giant_hornet", "gnoll", "werewolf", "hydra", "pirate", "barrow_wight" }, db.WildMonsters.Select(u => u.Id));
+        Assert.Equal(new[] { "wolf", "boar", "stone_giant", "bog_horror", "giant_crab", "shade_stalker", "giant_spider", "giant_hornet", "gnoll", "werewolf", "hydra", "pirate", "barrow_wight", "bandit", "necromancer", "harpy", "warlord", "rockmaw", "skinchanger", "dragon" }, db.WildMonsters.Select(u => u.Id));
 
         var hall = sim.Economy.PlaceFinished(Settlers, db.Building("town_hall"), 10, 40)!;
         var lair = sim.Monsters.Place(db.Unit("stone_giant"), 60, 48)!;

@@ -3,8 +3,9 @@
 # counters in the UI print line) and saves a screenshot of each scene:
 #  1. The town in the rain: every worker made automatic (Shift+J), so they chop, dig, quarry and build; the rain,
 #     wind and work strokes are heard; the Sound button and F12 step the volume on, quiet, off and on.
-#  2. A battle (as in ui-combat-screenshots.sh): blades, spears, clubs, bows, arrows and the fallen are heard, and
-#     the war horn sounds once for the attack.
+#     The calm music plays and the town's bustle is heard.
+#  2. A battle (as in ui-combat-screenshots.sh): blades, spears, clubs, bows, arrows and the fallen are heard, hits
+#     differ by the armour they land on, the war horn sounds once for the attack, and the battle music rises.
 # With RECORD=1 the battle is also filmed with Godot's movie writer (slow: several minutes) and its sound track
 # is saved as OUT_DIR/ui-sound-battle.wav and checked: not silent, and never clipping.
 # Usage: [RECORD=1] scripts/ui-sound-screenshots.sh [OUT_DIR]
@@ -20,6 +21,7 @@ field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 # How many times one kind of sound played, from a sound_kinds list such as SwordClash:3,Death:1.
 kind() { local list; list="$(field "$1" sound_kinds)"; [[ ",$list," =~ ,$2:([0-9]+), ]] && echo "${BASH_REMATCH[1]}" || echo 0; }
 loop() { local list; list="$(field "$1" loops)"; [[ ",$list," =~ ,$2:([0-9.]+), ]] && echo "${BASH_REMATCH[1]}" || echo 0; }
+music() { local list; list="$(field "$1" music)"; [[ ",$list," =~ ,$2:([0-9.]+), ]] && echo "${BASH_REMATCH[1]}" || echo 0; }
 above() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a > b) }'; }
 
 # 1. Seed 1234, west start: town hall at 128..134 x 381..387 with the starting units south of it, in the rain.
@@ -49,12 +51,18 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 4 ] || fail "expected 4 UI lines in the town, got ${#UI[@]}"
 grep -q '^Sound bank made' "$LOG" || fail "the sound bank was not made"
+# The music's layers mixed together at full volume stay under full scale.
+peak="$(grep -o 'all together [0-9.]*' "$LOG" | awk '{print $3}')"
+above 0.98 "${peak:-9}" || fail "the music's layers clip together: $peak"
 work=$(( $(kind "${UI[0]}" Chop) + $(kind "${UI[0]}" Pick) + $(kind "${UI[0]}" Dig) + $(kind "${UI[0]}" Hammer) ))
 [ "$work" -ge 5 ] || fail "workers were not heard at work: ${UI[0]}"
 above "$(loop "${UI[0]}" Rain)" 0.2 || fail "no rain heard: ${UI[0]}"
 above "$(loop "${UI[0]}" Wind)" 0.05 || fail "no wind heard: ${UI[0]}"
 above 0.05 "$(loop "${UI[0]}" Birds)" || fail "birds sing in the rain: ${UI[0]}"
 [ "$(field "${UI[0]}" sound)" = on ] || fail "sound not on: ${UI[0]}"
+above "$(music "${UI[0]}" Calm)" 0.2 || fail "no calm music in the town: ${UI[0]}"
+above 0.05 "$(music "${UI[0]}" Battle)" || fail "battle music in a quiet town: ${UI[0]}"
+above "$(loop "${UI[0]}" Town)" 0.02 || fail "the town is not heard: ${UI[0]}"
 [ "$(field "${UI[1]}" sound)" = quiet ] || fail "the Sound button did not make it quiet: ${UI[1]}"
 [ "$(field "${UI[2]}" sound)" = off ] || fail "F12 did not turn it off: ${UI[2]}"
 [ "$(field "${UI[3]}" sound)" = on ] || fail "F12 did not turn it back on: ${UI[3]}"
@@ -79,7 +87,16 @@ xvfb-run -a -s "-screen 0 1280x720x24" \
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 1 ] || fail "expected 1 UI line in the battle, got ${#UI[@]}"
 blows=$(( $(kind "${UI[0]}" SwordClash) + $(kind "${UI[0]}" SpearThrust) + $(kind "${UI[0]}" Crush) + $(kind "${UI[0]}" ShieldBlock) ))
-[ "$blows" -ge 10 ] || fail "too few blows heard: ${UI[0]}"
+hits=0
+for w in Slash Stab Crush Arrow; do for a in Plate Mail Flesh; do hits=$(( hits + $(kind "${UI[0]}" "$w$a") )); done; done
+[ $(( blows + hits )) -ge 10 ] || fail "too few blows heard: ${UI[0]}"
+# Blows on units are heard by weapon and armour: at least two different kinds of armour answer.
+armours=0
+for a in Plate Mail Flesh; do n=0; for w in Slash Stab Crush Arrow; do n=$(( n + $(kind "${UI[0]}" "$w$a") )); done; [ "$n" -gt 0 ] && armours=$(( armours + 1 )); done
+[ "$armours" -ge 2 ] || fail "hits do not differ by armour: ${UI[0]}"
+# The music has risen with the fight: the battle layer up, the calm one down.
+above "$(music "${UI[0]}" Battle)" 0.2 || fail "the battle music did not rise: ${UI[0]}"
+above 0.3 "$(music "${UI[0]}" Calm)" || fail "the calm music played on through the battle: ${UI[0]}"
 [ "$(kind "${UI[0]}" BowRelease)" -ge 3 ] || fail "no bows heard: ${UI[0]}"
 [ "$(kind "${UI[0]}" Death)" -ge 3 ] || fail "nobody heard falling: ${UI[0]}"
 [ "$(kind "${UI[0]}" Alarm)" -ge 1 ] && [ "$(kind "${UI[0]}" Alarm)" -le 2 ] || fail "the war horn did not sound once: ${UI[0]}"

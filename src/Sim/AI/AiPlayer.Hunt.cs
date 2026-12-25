@@ -65,7 +65,8 @@ public sealed partial class AiPlayer
     }
 
     /// <summary>True if soldiers worth <paramref name="force"/> are enough to send at the lair's pack (see <see cref="LairOddsPercent"/>).</summary>
-    private static bool Outweighs(Simulation sim, long force, Lair lair) => force * 100 >= PackWorth(sim, lair) * LairOddsPercent;
+    private static bool Outweighs(Simulation sim, long force, Lair lair) =>
+        force * 100 >= PackWorth(sim, lair) * LairOddsPercent * (MoonUp(sim) ? 3 : 2) / 2; // a blood moon's beasts strike harder (AiPlayer.WorldEvents.cs)
 
     /// <summary>
     /// A lair a hunting party may go for: on open ground (not the cavern; the dusk tree's only while it wants the tree,
@@ -76,6 +77,7 @@ public sealed partial class AiPlayer
         // A nest whose pack is dead still stands until its totem is down (see LairDef.Totem).
         if (lair.Cleared || (lair.Pack.Count == 0 && sim.Monsters.TotemOf(lair) == null)) return false;
         if (lair.Monster.Lair is not { Cavern: CavernSpot.None } def) return false;
+        if (def.Vault) return false; // a vault's guardians are a delve's (see AiPlayer.Vaults.cs)
         if (def.DuskTree && !WantsDuskTree(sim)) return false; // the warden only for a player that wants the tree
         foreach (var s in _shunned)
             if (s.Lair == lair.Id && sim.Tick < s.Until) return false;
@@ -129,7 +131,8 @@ public sealed partial class AiPlayer
             if (d > (long)HuntReach * HuntReach || (d >= bestD && !(raider && !bestRaider))) continue;
             // What it can spare: all but the guard, those nearest the den first.
             SortNearest(sim, ready, lair.X, lair.Z);
-            if (!Outweighs(sim, PowerOf(sim, ready.GetRange(0, spare)), lair)) continue;
+            if (lair.Monster.Dragon != null) RangedFirst(sim, ready); // a dragon is brought down by shots (AiPlayer.Dragon.cs)
+            if (lair.Monster.Dragon != null ? TooFewShooters(sim, ready.GetRange(0, spare), lair) : !Outweighs(sim, PowerOf(sim, ready.GetRange(0, spare)), lair)) continue;
             (bestD, best, bestRaider) = (d, lair, raider);
         }
         if (best == null) return;
@@ -142,11 +145,13 @@ public sealed partial class AiPlayer
             _huntParty.Add(priest);
             ready.Remove(priest);
         }
+        bool dragon = best.Monster.Dragon != null;
+        if (dragon) RangedFirst(sim, ready);
         long worth = 0, pack = PackWorth(sim, best);
         foreach (int id in ready)
         {
             if (_huntParty.Count >= spare) break;
-            if (_huntParty.Count >= LeastHunt && worth * 100 >= pack * LairOddsPercent) break;
+            if (!dragon && _huntParty.Count >= LeastHunt && Outweighs(sim, worth, best)) break; // all it can spare at a dragon
             _huntParty.Add(id);
             worth += PowerOf(sim, [id]);
         }
@@ -170,7 +175,7 @@ public sealed partial class AiPlayer
             return;
         }
         long worth = PowerOf(sim, _huntParty), pack = PackWorth(sim, lair);
-        if (worth * 100 < pack * BreakOffPercent)
+        if (lair.Monster.Dragon != null ? TooFewShooters(sim, _huntParty, lair, odds: 1, least: DragonShooters / 2) : worth * 100 < pack * BreakOffPercent)
         {
             HuntsBrokenOff++;
             _shunned.Add((lair.Id, sim.Tick + ShunTicks));

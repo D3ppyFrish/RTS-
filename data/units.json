@@ -88,6 +88,9 @@
 // spread across the map found new lairs: every spread seconds (the first time after twice that) a lair whose pack is at full strength and not
 // fighting has a new pack born at its den, which goes off to a new den of its own in the same biome, up to
 // spreadTo lairs of the monster standing for each 512 by 512 blocks of map (twice count if left out).
+// rivals (optional): the kinds of monster this one fights over the land (see Living wilds in docs/rules.md): a pack
+// at home goes after one of them near it, kills of them feed it, and a den it empties becomes its own. Wild game
+// named there (deer) is its prey, hunted while the pack is below its fed size.
 // prizes (optional): what each faction gets for beating the monster, by faction id. A cleared lair leaves
 // a den that one player of a faction with a prize can use, once: { "building": id } puts that building (one
 // with "fromDen" in buildings.json) up on the den as a site to build, { "form": id } has the nearest unit
@@ -124,6 +127,8 @@
 // crater (optional, blocks, needs
 // blast and range) is how far round where its shots land they blow a crater in the open ground, throwing the earth
 // out onto the rim.
+// lightning (optional) charges its hits with lightning: one landing on a unit with its feet in water runs through the
+// water to the enemies wading near it (see "Elemental combos" in docs/rules.md).
 // City-states (see citystates.json): a unit with the trader role is a caravan, which trades with a
 // city-state's town; caravans are trained but no player starts with one. A unit with hiredFrom is a
 // mercenary: not trained, but hired for its cost at that city-state's town by the city-state's ally.
@@ -150,7 +155,7 @@
     "cost": { "food": 40, "wood": 20, "stone": 10 }, "trainTime": 15, "trainedAt": "barracks", "requires": "sapping" },
   { "id": "mage", "name": "Mage", "role": "caster", "speed": 4, "hp": 45, "model": "mage",
     "damage": 10, "attackTime": 2, "range": 8, "sight": 9, "splash": 1.5,
-    "attack": "crush", "earthWall": true, "iceBridge": true, "chasm": true, "growForest": true,
+    "attack": "crush", "lightning": true, "earthWall": true, "iceBridge": true, "chasm": true, "growForest": true,
     "cost": { "food": 50, "stone": 20 }, "trainTime": 20, "trainedAt": "barracks", "requires": "basic_magic" },
   { "id": "catapult", "name": "Catapult", "role": "siege", "speed": 2, "hp": 160, "model": "catapult",
     "description": "A wooden throwing arm on wheels, crewed by two. Lobs stones over walls from far off and topples thick walls, but cannot hit anything closer than 5 blocks: keep it behind your line.",
@@ -256,11 +261,11 @@
   { "id": "battle_mage", "name": "Battle mage", "evolvesFrom": "mage", "faction": "settlers", "role": "caster",
     "description": "Bigger blasts over a wider area, fed by a bigger appetite.",
     "speed": 4, "hp": 45, "model": "battle_mage", "damage": 14, "attackTime": 2, "range": 8, "sight": 9, "splash": 2,
-    "blast": true, "attack": "crush" },
+    "blast": true, "attack": "crush", "lightning": true },
   { "id": "archmage", "name": "Archmage", "evolvesFrom": "battle_mage", "faction": "settlers", "role": "caster",
     "description": "A hero, one of a kind: the battle mages' last form. It casts all four terrain spells again and quickens the spells: your casters near the Archmage are ready to cast again in half the time, and it never runs.",
     "speed": 4, "hp": 90, "model": "archmage", "damage": 16, "attackTime": 2, "range": 9, "sight": 10, "splash": 2,
-    "blast": true, "attack": "crush", "armor": { "torso": 1 },
+    "blast": true, "attack": "crush", "lightning": true, "armor": { "torso": 1 },
     "earthWall": true, "iceBridge": true, "chasm": true, "growForest": true, "hero": true, "rally": 10, "quicken": 100 },
   { "id": "seer", "name": "Seer", "evolvesFrom": "mage", "faction": "settlers", "role": "caster",
     "description": "Sees and strikes from far off, but walks slowly.",
@@ -279,7 +284,7 @@
     "attack": "slash", "body": "beast", "armor": { "body": 1 }, "tracksBlood": true, "pen": true,
     "lair": { "lore": "The last of the pack lies still in the long grass. Their den is a hollow under a fallen oak, floored with bones gnawed white and the scraps of travellers who took the short way past it. Among the bones: a drover's lost stores, and the iron of spearheads the wolves outlived.",
       "pack": 4, "guard": 12, "leash": 20, "reward": { "food": 150, "iron": 20 },
-      "biome": "grassland", "count": 1, "atStarts": true, "roam": 32, "spread": 300, "spreadTo": 2,
+      "biome": "grassland", "count": 1, "atStarts": true, "roam": 32, "spread": 300, "spreadTo": 2, "rivals": [ "boar", "gnoll", "deer" ],
       "prizes": { "orcs": { "building": "wolf_lodge" }, "settlers": { "form": "wolfheart" } } },
     "ride": { "rider": "spearman", "becomes": "wolf_rider" } },
   { "id": "boar", "name": "Wild boar", "role": "monster",
@@ -287,30 +292,35 @@
     "speed": 6, "hp": 80, "model": "boar", "damage": 9, "attackTime": 1.25, "range": 1.25, "sight": 8,
     "attack": "pierce", "body": "beast", "armor": { "body": 2 }, "pen": true,
     "lair": { "lore": "The wallow is quiet at last, a churned mud hole under the beeches that stinks of musk. The herd fattened on acorns all autumn, and there is meat enough on them to feed a village for a week.",
-      "pack": 3, "guard": 10, "leash": 16, "reward": { "food": 200 }, "biome": "forest", "count": 2, "roam": 24, "spread": 360, "spreadTo": 3,
+      "pack": 3, "guard": 10, "leash": 16, "reward": { "food": 200 }, "biome": "forest", "count": 2, "roam": 24, "spread": 360, "spreadTo": 3, "rivals": [ "wolf" ],
       "prizes": { "orcs": { "building": "boar_pen" }, "settlers": { "building": "boar_pen" } } },
     "ride": { "rider": "spearman", "becomes": "tusker" } },
   { "id": "stone_giant", "name": "Stone giant", "role": "monster",
     "description": "A hulk of living rock that guards a pass in the hills, a match for a whole late army: slow, but each blow crushes and sweeps aside whoever stands round its target. It leaves stone, iron and gold behind. Orcs who beat one keep it or ride it; Settlers take up its glowing heart.",
-    "speed": 3, "hp": 2000, "model": "stone_giant", "damage": 45, "attackTime": 1.75, "range": 2, "sight": 10, "splash": 2,
+    "speed": 3, "hp": 2400, "model": "stone_giant", "damage": 50, "attackTime": 1.75, "range": 2, "sight": 10, "splash": 2,
     "attack": "crush", "armor": { "head": 4, "torso": 4, "arms": 4, "legs": 4 },
     "lair": { "lore": "The giant crumbles where it fell, and the pass it held for a hundred years is open. Its lair is a cleft heaped with what it took from those who tried the road: cut stone, iron and the gold of caravans that never came down the other side. In the rubble of its chest something still glows.",
       "pack": 1, "guard": 10, "leash": 14, "reward": { "stone": 600, "iron": 200, "gold": 100 }, "biome": "hills", "count": 1, "pass": true,
       "prizes": { "settlers": { "relic": "giant_heart" } } },
-    "ride": { "rider": "spearman", "becomes": "giant_rider" } },
+    "ride": { "rider": "spearman", "becomes": "giant_rider" }
+    ,"boss": { "open": 50,
+      "moves": [
+        { "id": "slam", "name": "Ground slam", "at": "foe", "range": 3, "radius": 4, "windup": 16, "damage": 80, "attack": "crush", "every": 14, "first": 6, "exposed": 10, "down": 10 },
+        { "id": "boulder", "name": "Hurled boulder", "at": "far", "range": 16, "radius": 2.5, "windup": 15, "damage": 60, "attack": "crush", "every": 7, "first": 2, "wounded": true } ],
+      "wounded": { "at": 50, "armour": 1, "faster": 25, "say": "The stone giant's hide cracks open: softer now, it tears up boulders and hurls them at your archers" } } },
   { "id": "bog_horror", "name": "Bog horror", "role": "monster",
     "description": "A hunched thing of mud and reeds that lurks under the swamp's pools in pairs, comes up out of the water at whoever wades too near, heals in the muck and follows the smell of blood. Whoever clears a pair takes up its bog lantern.",
     "speed": 4, "hp": 140, "model": "bog_horror", "damage": 12, "attackTime": 1.25, "range": 1.5, "sight": 9,
     "attack": "slash", "armor": { "torso": 1 }, "regen": 2, "tracksBlood": true,
     "lair": { "lore": "The things sink back into the pools they came from and do not rise again. On the bank where they dragged their kills, under the reeds, is a cold green lantern that never goes out, and the bog is only a bog again.",
-      "pack": 2, "guard": 9, "leash": 14, "reward": { "food": 120 }, "biome": "swamp", "count": 2, "lurk": true, "ambush": 100,
+      "pack": 2, "guard": 9, "leash": 14, "reward": { "food": 120 }, "biome": "swamp", "count": 2, "lurk": true, "ambush": 100, "rivals": [ "giant_crab" ],
       "prizes": { "orcs": { "relic": "bog_lantern" }, "settlers": { "relic": "bog_lantern" } } } },
   { "id": "giant_crab", "name": "Giant crab", "role": "monster",
     "description": "A shore crab the size of a cart, in pairs on the beaches: slow, shelled hard all over, with claws that crush. Settlers make shields of its shell; Orcs set crab pots where it lived.",
     "speed": 3.5, "hp": 160, "model": "giant_crab", "damage": 10, "attackTime": 1.25, "range": 1.25, "sight": 7,
     "attack": "crush", "body": "beast", "armor": { "head": 3, "body": 5, "legs": 2 },
     "lair": { "lore": "The crabs lie on their backs at the tide line, claws still twitching. Their shells are as broad as a door and harder than oak, and under them is sweet white meat by the barrel.",
-      "pack": 2, "guard": 8, "leash": 12, "reward": { "food": 150 }, "biome": "beach", "count": 2,
+      "pack": 2, "guard": 8, "leash": 12, "reward": { "food": 150 }, "biome": "beach", "count": 2, "rivals": [ "bog_horror" ],
       "prizes": { "orcs": { "building": "crab_pots" }, "settlers": { "relic": "crab_shell" } } } },
   { "id": "cave_crawler", "name": "Cave crawler", "role": "monster",
     "description": "A pale, many-legged thing the size of a dog that nests in the cavern in swarms. Each bite is small, but they come quickly and many at once.",
@@ -324,7 +334,12 @@
     "attack": "crush", "body": "beast", "armor": { "head": 4, "body": 4, "legs": 3 },
     "lair": { "lore": "The wyrm's coils go slack across the deepest chamber, and the cavern is silent for the first time in an age. It lay on a bed of stone and ore it had ground smooth with its belly, and the crystal grown through its skull still hums.",
       "pack": 1, "guard": 12, "leash": 18, "reward": { "stone": 150, "iron": 120 }, "cavern": "deepest", "count": 1,
-      "prizes": { "orcs": { "relic": "wyrm_crystal" }, "settlers": { "relic": "wyrm_crystal" } } } },
+      "prizes": { "orcs": { "relic": "wyrm_crystal" }, "settlers": { "relic": "wyrm_crystal" } } }
+    ,"boss": { "open": 50,
+      "moves": [
+        { "id": "sweep", "name": "Tail sweep", "at": "self", "radius": 4, "windup": 15, "damage": 45, "attack": "crush", "every": 10, "first": 5, "exposed": 25, "down": 8 },
+        { "id": "crystal", "name": "Crystal shards", "at": "far", "range": 12, "radius": 2.5, "windup": 18, "damage": 35, "attack": "pierce", "every": 9, "first": 3, "wounded": true } ],
+      "wounded": { "at": 50, "faster": 20, "summon": { "unit": "cave_crawler", "count": 4 }, "say": "The cave wyrm shrieks and its brood swarms out of the rock to its side" } } },
   { "id": "dusk_warden", "name": "Dusk Warden", "role": "monster",
     "description": "A hulking husk of bark and bone that guards the dusk tree. Only once it falls can a battle priest heal the tree.",
     "speed": 3.5, "hp": 500, "model": "dusk_warden", "damage": 18, "attackTime": 1.5, "range": 1.75, "sight": 10,
@@ -338,7 +353,7 @@
     "speed": 6.5, "hp": 110, "model": "shade_stalker", "damage": 10, "attackTime": 1, "range": 1.25, "sight": 11,
     "attack": "slash", "body": "beast", "armor": { "body": 1 }, "tracksBlood": true,
     "lair": { "lore": "The stalkers fade like smoke when the last one falls, and the gloom round their den thins. Their den is a pit of black glass where the dark power seeped up; shadow crystal grows from its walls, and the gold of those they hunted lies in the dust.",
-      "pack": 3, "guard": 12, "leash": 18, "reward": { "crystal": 40, "gold": 20 }, "biome": "wilds", "count": 2,
+      "pack": 3, "guard": 12, "leash": 18, "reward": { "crystal": 40, "gold": 20 }, "biome": "wilds", "count": 2, "rivals": [ "wolf", "deer" ],
       "grow": 150, "growTo": 9, "spread": 300, "spreadTo": 3,
       "prizes": { "orcs": { "relic": "shade_pelt" }, "settlers": { "relic": "shade_pelt" } } } },
 
@@ -372,7 +387,7 @@
     "speed": 6, "hp": 120, "model": "gnoll", "damage": 10, "attackTime": 1.1, "range": 1.5, "sight": 11,
     "attack": "slash", "armor": { "torso": 1 },
     "lair": { "lore": "The totem of hides and skulls topples and the last of the pack scatters yipping into the long grass. The camp is a ring of lean-tos round a fire pit of cracked bones, and heaped behind them is everything the raiders carried off: sacks of grain, bundles of timber, stone and coin, tossed together with no thought of who it belonged to. On top of the heap lies the packlord's flail.",
-      "pack": 4, "guard": 12, "leash": 18, "reward": { "food": 120, "wood": 40, "gold": 40 }, "biome": "grassland", "count": 1, "totem": "gnoll_camp",
+      "pack": 4, "guard": 12, "leash": 18, "reward": { "food": 120, "wood": 40, "gold": 40 }, "biome": "grassland", "count": 1, "totem": "gnoll_camp", "rivals": [ "wolf", "deer" ],
       "grow": 60, "growTo": 7,
       "raid": { "first": 900, "every": 300, "party": 4, "range": 160, "carry": 25, "give": 180 },
       "prizes": { "orcs": { "relic": "packlord_flail" }, "settlers": { "relic": "packlord_flail" } } } },
@@ -385,7 +400,7 @@
     "speed": 7, "hp": 160, "model": "werewolf", "damage": 14, "attackTime": 1, "range": 1.5, "sight": 12,
     "attack": "slash", "body": "beast", "armor": { "body": 1 }, "regen": 3, "nightRegen": true, "tracksBlood": true,
     "lair": { "lore": "The last of the pack falls, and as the light touches it the grey fur seems thinner, the shape under it almost a man's. Their den is a hollow under the roots of an old oak, strewn with the packs and purses of travellers who walked the forest road after dark. On a cord among the bones hangs a fang that gleams like silver.",
-      "pack": 3, "guard": 10, "leash": 16, "hunt": 80, "reward": { "food": 60, "gold": 60 }, "biome": "forest", "count": 1,
+      "pack": 3, "guard": 10, "leash": 16, "hunt": 80, "reward": { "food": 60, "gold": 60 }, "biome": "forest", "count": 1, "rivals": [ "boar", "deer" ],
       "prizes": { "orcs": { "relic": "moonfang" }, "settlers": { "relic": "moonfang" } } } },
 
   // The hydra: the map's roaming boss. It sleeps in its swamp until the twentieth minute, then crosses the map to each
@@ -398,7 +413,12 @@
     "attack": "pierce", "body": "beast", "armor": { "body": 3 },
     "lair": { "lore": "The last head sinks into the mud and the hydra is still at last. Its wallow in the reeds is ringed with the wreckage of the towns it walked through: a cart wheel, a bell, shields of every colour, and gold, sunk in the silt where it slept on it.",
       "pack": 1, "guard": 12, "leash": 20, "reward": { "gold": 400, "food": 200, "iron": 100 }, "biome": "swamp", "count": 1,
-      "rampage": { "first": 1200, "stay": 60, "rest": 150, "give": 300, "relic": "hydra_scale" } } },
+      "rampage": { "first": 1200, "stay": 60, "rest": 150, "give": 300, "relic": "hydra_scale" } }
+    ,"boss": { "open": 50,
+      "moves": [
+        { "id": "bite", "name": "Triple bite", "at": "foe", "range": 4, "radius": 3.5, "windup": 12, "damage": 65, "attack": "pierce", "every": 12, "first": 4, "exposed": 10 },
+        { "id": "venom", "name": "Venom spray", "at": "far", "range": 14, "radius": 3, "windup": 18, "damage": 40, "attack": "pierce", "every": 9, "first": 2, "wounded": true } ],
+      "wounded": { "at": 50, "faster": 30, "say": "The hydra's cut heads grow back two for one: it strikes faster and spits venom at your back line" } } },
 
   // Pirates: cutthroats in a hideout on the coast, round a lookout of driftwood that takes in a new hand every "grow"
   // seconds while it stands. Their sloop lies at the cove's berth; from the "first" second on, every "every" seconds after
@@ -465,6 +485,21 @@
     "rally": 14, "inspire": 2,
     "drums": { "speed": 40, "blow": 50, "time": 6, "wait": 60, "heard": 40 },
     "cost": { "food": 40, "wood": 30 }, "trainTime": 15, "trainedAt": "barracks", "requires": "orc_war_drums", "start": false },
+
+  // Flyers the players train (see "Flyers" under Combat in docs/rules.md; how they fly is "flies", from the harpies).
+  // The glider: anyone's scout over the walls. The skyreaver: the Orcs' raider from the sky.
+  { "id": "glider", "name": "Glider", "role": "flyer",
+    "description": "A light scout strapped into wings of oiled canvas on cane spars. Gliders fly straight over walls, rivers and cliffs, 7 blocks up, and see far: send them ahead to find the enemy's town and army. Out of reach of swords and spears in the air, they dive on workers, casters and siege engines with a short spear and climb away. Frail: archers and towers shoot them down at double damage.",
+    "speed": 9, "hp": 45, "model": "glider", "damage": 5, "attackTime": 1.2, "range": 1.5, "sight": 18,
+    "attack": "pierce",
+    "flies": { "height": 7, "low": 12 },
+    "cost": { "food": 40, "wood": 35 }, "trainTime": 18, "trainedAt": "barracks", "requires": "gliding", "start": false },
+  { "id": "skyreaver", "name": "Skyreaver", "faction": "orcs", "role": "flyer",
+    "description": "A big orc in a harness of stitched hide wings on bone spars, a heavy cleaver in the fist. Skyreavers fly over walls and water and fall on what lies behind them: workers in the fields, casters, healers and siege engines. Tough for a flyer, but slow to climb away after each blow, when spears and swords get their chance, and archers and towers shoot them down at double damage.",
+    "speed": 7, "hp": 130, "model": "skyreaver", "damage": 13, "attackTime": 1.8, "range": 1.5, "sight": 12,
+    "attack": "slash", "armor": { "torso": 1 },
+    "flies": { "height": 6, "low": 18 },
+    "cost": { "food": 70, "wood": 40, "iron": 15 }, "trainTime": 28, "trainedAt": "barracks", "requires": "orc_skyreavers", "start": false },
 
   // The delver (Cave guides, a discovery tech): a scout for the deep caves.
   { "id": "delver", "name": "Delver", "role": "line_infantry",
@@ -614,6 +649,11 @@
     "speed": 6, "hp": 30, "model": "deer", "sight": 10, "body": "beast",
     "game": { "food": 25 },
     "lair": { "pack": 4, "guard": 1, "leash": 20, "biome": "grassland", "count": 3, "roam": 28, "grow": 60, "growTo": 6 } },
+  // The great herd of a world event (data/events.json, "migration"): it crosses the land and turns on its hunters.
+  { "id": "elk", "name": "Elk", "role": "monster",
+    "description": "A great northern elk of the herd that crosses the whole land once in a lifetime. It walks on through anything in its way, but hurt one and the elk round it turn on whoever did with their antlers. Each one killed pays its meat and hide into the killer's nearest storage.",
+    "speed": 3.5, "hp": 90, "model": "deer", "damage": 10, "attackTime": 1.5, "range": 1.25, "sight": 9,
+    "attack": "pierce", "body": "beast", "armor": { "body": 1 }, "bounty": { "food": 60, "gold": 2 } },
 
   // The Deepfolk's hive (see "replaces" in factions.json): cheap insects hatched in batches at a brood chamber, weak one
   // on one, that win by numbers and by coming up out of the ground all at once (burst).
@@ -639,12 +679,12 @@
     "description": "An elf swordsman in leaf-green mail: quicker and harder-hitting than a spearman, and dearer. Holds the gap while the archers shoot.",
     "speed": 4.5, "hp": 80, "model": "glade_warden", "damage": 9, "attackTime": 1, "range": 1.5, "sight": 9,
     "attack": "slash", "armor": { "head": 1, "torso": 1 },
-    "cost": { "food": 45, "wood": 30 }, "trainTime": 15, "trainedAt": "barracks" },
+    "cost": { "food": 40, "wood": 25 }, "trainTime": 15, "trainedAt": "barracks" },
   { "id": "elf_archer", "name": "Elf archer", "faction": "elves", "role": "ranged",
     "description": "A longbow of yew and a keen eye: shoots 12 blocks, a third further than an archer, and sees further still. Wears no armour and dies quickly once anything reaches her.",
     "speed": 4, "hp": 45, "model": "elf_archer", "damage": 6, "attackTime": 1.2, "range": 12, "sight": 13,
     "attack": "pierce",
-    "cost": { "food": 35, "wood": 40 }, "trainTime": 18, "trainedAt": "barracks", "requires": "archery" },
+    "cost": { "food": 30, "wood": 35 }, "trainTime": 18, "trainedAt": "barracks", "requires": "archery" },
   { "id": "druid", "name": "Druid", "faction": "elves", "role": "caster",
     "description": "Keeper of the old groves. Tends the most hurt ally nearby and stems its bleeding, strikes with thorny bolts, and can raise a row of trees (Grow Forest). The Elves' only magic: they have no mage.",
     "speed": 4, "hp": 40, "model": "druid", "damage": 5, "attackTime": 1.5, "range": 7, "sight": 10,
@@ -658,6 +698,16 @@
     "speed": 2.5, "hp": 200, "model": "treant", "damage": 14, "attackTime": 1.5, "range": 1.75, "sight": 8,
     "attack": "crush", "armor": { "head": 2, "torso": 3, "arms": 2, "legs": 2 }, "rooted": 3, "fallsAsTree": true,
     "cost": { "food": 40, "wood": 90 }, "trainTime": 25, "trainedAt": "barracks", "requires": "elf_treants", "start": false },
+  // The wildwood queen (a hero, one of a kind, after Wake the wood): the glade folk's queen and their best bow. The wood
+  // answers her ("greening"): while she stands still, every "every" seconds a full-grown tree springs up on the nearest
+  // tree square with room within "radius" columns of her, until "most" trees stand that near; so her people fight in a
+  // wood wherever she stops, with their Forest veil, Woodland stride, Barkskin and Heartwood. Calls the volleys too.
+  { "id": "wildwood_queen", "name": "Wildwood queen", "faction": "elves", "role": "ranged",
+    "description": "A hero, one of a kind: the glade folk's queen, crowned in antler and living leaf, with a great bow of heartwood. The wood answers her: while she stands still a tree springs up near her every 4 seconds, until 8 stand round her, so her people fight in a wood wherever she stops. Your archers near her hit a quarter harder, and your side holds its nerve. Shoots 13 blocks, and never runs. Needs Wake the wood.",
+    "speed": 5, "hp": 150, "model": "wildwood_queen", "damage": 9, "attackTime": 1.2, "range": 13, "sight": 14,
+    "attack": "pierce", "armor": { "head": 1, "torso": 2 },
+    "hero": true, "rally": 10, "steady": 30, "volley": 25, "greening": { "every": 4, "radius": 8, "most": 8 },
+    "cost": { "food": 120, "wood": 30, "stone": 20 }, "trainTime": 30, "trainedAt": "barracks", "requires": "elf_treants", "start": false },
 
   // The Dwarves' own (see "replaces" in factions.json): short, stout and iron-clad, with no horses. Their hammerers in
   // place of spearmen and riders, crossbowmen in place of archers and runesmiths in place of mages all see in the dark.
@@ -688,7 +738,7 @@
     "cost": { "food": 45, "wood": 20 }, "trainTime": 16, "trainedAt": "barracks" },
   { "id": "blowpiper", "name": "Blowpiper", "faction": "reptilians", "role": "ranged",
     "description": "A lean lizard with a long reed blowpipe. Shoots a block shorter than an archer and lighter, but quicker, and every dart is tipped with swamp venom that keeps hurting for 6 seconds. Regenerates, wades as fast as she walks and lies hidden in the water. Cold-blooded.",
-    "speed": 4, "hp": 40, "model": "blowpiper", "damage": 4, "attackTime": 1, "range": 8, "sight": 10,
+    "speed": 4, "hp": 40, "model": "blowpiper", "damage": 5, "attackTime": 1, "range": 8, "sight": 10,
     "attack": "pierce", "armor": { "torso": 1 }, "poison": { "damage": 1, "time": 6 }, "regen": 1, "amphibious": true, "coldBlooded": true,
     "cost": { "food": 30, "wood": 30 }, "trainTime": 15, "trainedAt": "barracks", "requires": "archery" },
   { "id": "marsh_shaman", "name": "Marsh shaman", "faction": "reptilians", "role": "caster",
@@ -703,6 +753,14 @@
     "speed": 8, "hp": 95, "model": "raptor_rider", "damage": 10, "attackTime": 1, "range": 1.5, "sight": 10,
     "attack": "slash", "armor": { "head": 1, "torso": 1 }, "hobble": { "pace": 50, "time": 2 }, "regen": 1, "amphibious": true, "coldBlooded": true,
     "cost": { "food": 55, "wood": 30 }, "trainTime": 18, "trainedAt": "barracks", "requires": "reptile_raptors", "start": false },
+  // The swamp king (a hero, one of a kind, after Lurkers' strike): the brood's old bull, huge and scarred, who carries the
+  // swamp with it ("mire": the brood near it regenerates as if in the water) and grows by the fight as every hero does.
+  { "id": "swamp_king", "name": "Swamp king", "faction": "reptilians", "role": "heavy_infantry",
+    "description": "A hero, one of a kind: the brood's oldest bull, a head taller than any scale guard, crowned in bone and swinging a great obsidian-toothed maul. Carries the swamp with it: your brood within 10 blocks regenerate as if they stood in the water, and hold their nerve. Regenerates, wades as fast as he walks and lies hidden in the water. Cold-blooded, and never runs. Needs Lurkers' strike.",
+    "speed": 4.5, "hp": 210, "model": "swamp_king", "damage": 15, "attackTime": 1.2, "range": 1.75, "sight": 10,
+    "attack": "crush", "armor": { "head": 2, "torso": 3, "arms": 1 }, "regen": 1, "amphibious": true, "coldBlooded": true,
+    "hero": true, "rally": 10, "steady": 30, "mire": 100,
+    "cost": { "food": 100, "wood": 40, "iron": 10 }, "trainTime": 30, "trainedAt": "barracks", "requires": "reptile_lurkers", "start": false },
 
   // Clan Kage's own (see "replaces" in factions.json): ratfolk ninja, natives of the continent. Frail in open battle, they
   // hide while they stand still (shinobi and kunoichi), strike harder in the shadowed wilds and softer in the daylight.
@@ -740,12 +798,12 @@
     "description": "A little winged fey with a thorn for a spear. Cheap and quick to train, and quick on its feet, but no match for a spearman or a rider one to one: the Fey win by numbers and magic, not in the melee. They stand in for spearmen and riders.",
     "speed": 6, "hp": 60, "model": "sprite", "damage": 6, "attackTime": 0.8, "range": 1.5, "sight": 9,
     "attack": "pierce",
-    "cost": { "food": 25, "wood": 10 }, "trainTime": 8, "trainedAt": "barracks" },
+    "cost": { "food": 30, "wood": 15 }, "trainTime": 8, "trainedAt": "barracks" },
   { "id": "wisp", "name": "Wisp", "faction": "fey", "role": "ranged",
     "description": "A drifting mote of old magic with a small fey at its heart. Throws sparks of witchfire a little further than an archer shoots, but has few hit points. Costs mana to call up.",
     "speed": 5, "hp": 40, "model": "wisp", "damage": 7, "attackTime": 1.2, "range": 10, "sight": 11,
     "attack": "crush",
-    "cost": { "food": 25 }, "mana": 5, "trainTime": 10, "trainedAt": "barracks" },
+    "cost": { "food": 35 }, "mana": 5, "trainTime": 10, "trainedAt": "barracks" },
   { "id": "enchanter", "name": "Enchanter", "faction": "fey", "role": "caster",
     "description": "A tall fey in a cloak of leaves, crowned with antlers. Hurls bursts of wild magic that hit everyone near where they land, and knows every terrain spell: Earth Wall, Ice Bridge, Chasm and Grow Forest; with Enchanted sleep it lulls the enemy round a spot to sleep. Costs mana to call up.",
     "speed": 4, "hp": 40, "model": "enchanter", "damage": 12, "attackTime": 2, "range": 9, "sight": 10, "splash": 1.5,
@@ -758,6 +816,36 @@
     "speed": 8, "hp": 75, "model": "wild_huntsman", "damage": 8, "attackTime": 1, "range": 1.5, "sight": 10,
     "attack": "pierce", "armor": { "torso": 1 }, "bewitch": { "percent": 40, "time": 3 },
     "cost": { "food": 40, "wood": 15 }, "mana": 15, "trainTime": 16, "trainedAt": "barracks", "requires": "fey_wild_hunt", "start": false },
+  // The Gravebound's own (see "replaces" in factions.json): the dead raised to serve, paid in souls (their mana, see "souls"
+  // in factions.json) and a little wood, stone or iron, never food. They do not bleed, never break and run, and get no
+  // healer's help: they mend only at home (see "The Gravebound" in docs/rules.md).
+  { "id": "skeleton", "name": "Skeleton", "faction": "gravebound", "role": "line_infantry",
+    "description": "Bare bones held together by a soul-fire, with a rusted shield and a short sword. Paid in souls, not food. Never runs, never bleeds, but no healer can mend it: it mends only at home. They stand in for spearmen.",
+    "speed": 4, "hp": 70, "model": "skeleton", "damage": 8, "attackTime": 1, "range": 1.5, "sight": 8,
+    "attack": "slash", "armor": { "head": 1, "torso": 1 }, "shield": 15, "bleeds": false, "undead": true,
+    "cost": { "wood": 15 }, "mana": 10, "trainTime": 12, "trainedAt": "barracks" },
+  { "id": "bone_archer", "name": "Bone archer", "faction": "gravebound", "role": "ranged",
+    "description": "A hooded skeleton with a bow of black yew. Shoots as far as an archer. Paid in souls, not food; never runs, but mends only at home.",
+    "speed": 4, "hp": 45, "model": "bone_archer", "damage": 6, "attackTime": 1.2, "range": 9, "sight": 10,
+    "attack": "pierce", "bleeds": false, "undead": true,
+    "cost": { "wood": 25 }, "mana": 10, "trainTime": 14, "trainedAt": "barracks", "requires": "archery" },
+  { "id": "grave_rider", "name": "Grave rider", "faction": "gravebound", "role": "cavalry",
+    "description": "A dead knight on the bones of a warhorse, with a long rusted lance. Paid in souls and iron, not food; never runs, but mends only at home.",
+    "speed": 7.5, "hp": 110, "model": "grave_rider", "damage": 12, "attackTime": 1, "range": 1.5, "sight": 10,
+    "attack": "pierce", "armor": { "head": 1, "torso": 1 }, "bleeds": false, "undead": true,
+    "cost": { "wood": 20, "iron": 5 }, "mana": 25, "trainTime": 18, "trainedAt": "barracks", "requires": "horse_breeding" },
+  { "id": "gravecaller", "name": "Gravecaller", "faction": "gravebound", "role": "caster",
+    "description": "A robed skeleton in a skull mask, with a staff hung with finger bones. Hurls bolts of grave-cold that hit everyone near where they land, and can open a chasm. Paid in souls and stone; never runs, but mends only at home. It stands in for both mage and healer: the Gravebound have no healers.",
+    "speed": 4, "hp": 45, "model": "gravecaller", "damage": 10, "attackTime": 2, "range": 8, "sight": 9, "splash": 1.5,
+    "attack": "crush", "chasm": true, "bleeds": false, "undead": true,
+    "cost": { "stone": 20 }, "mana": 25, "trainTime": 20, "trainedAt": "barracks", "requires": "basic_magic" },
+  // The Gravebound's lich: a hero, one of a kind, raised for souls once its gravecallers know Soul-mending.
+  { "id": "lich", "name": "Lich", "faction": "gravebound", "role": "caster",
+    "description": "A hero, one of a kind, raised for 120 souls: a crowned skeleton in rotted robes, the soul-fire in it burning bright. Hurls great bolts of grave-cold that hit everyone near where they land, and can open a chasm. Your bone archers near the Lich shoot a quarter harder and your casters there cast again sooner. Never runs; no healer can mend it.",
+    "speed": 4, "hp": 180, "model": "lich", "damage": 16, "attackTime": 2, "range": 9, "sight": 11, "splash": 2,
+    "attack": "crush", "chasm": true, "bleeds": false, "undead": true, "armor": { "head": 1, "torso": 2 },
+    "hero": true, "rally": 10, "volley": 25, "quicken": 50,
+    "cost": { "stone": 40, "iron": 20 }, "mana": 120, "trainTime": 40, "trainedAt": "barracks", "requires": "grave_soul_mending", "start": false },
   // Barrow wights: the old dead of the burial mounds out in the grassland, four to a barrow. By day they lie still in it and
   // stir only when hurt; by night they walk on the players' storage nearest the barrow within "range" columns, fighting
   // whatever they meet, and batter it till dawn sends them home. The barrow raises a new one every "grow" seconds even once
@@ -771,5 +859,264 @@
     "lair": { "lore": "The last words of the rite are said and the cold goes out of the air. Under the capstone the barrow is only an old grave again: a chieftain's bones on a bier of rotted oak, and round him the grave goods his people buried with him, bronze and gold green with age. In his folded hands lies a sword that has not rusted.",
       "pack": 4, "guard": 10, "leash": 16, "grow": 60, "growTo": 6, "reward": { "gold": 150, "iron": 40 }, "biome": "grassland", "count": 1,
       "barrow": { "first": 600, "range": 160, "rite": 20 },
-      "prizes": { "orcs": { "relic": "barrow_blade" }, "settlers": { "relic": "barrow_blade" } } } }
+      "prizes": { "orcs": { "relic": "barrow_blade" }, "settlers": { "relic": "barrow_blade" } } } },
+
+  // Bandits: outlaws whose hideout lies hidden under the trees of the forest (no glade round it). From the tenth minute,
+  // three minutes after each ambush, a hideout more than four strong sends four to lie in wait, hidden, by the road of a
+  // player's caravan or cart within "range" of it. The first caravan or cart within "spring" of them with fewer than four
+  // fighting units of its owner's within "escort" of it is fallen on (first blows "strike" percent harder); each bandit that
+  // reaches it takes up to "carry" of its load home to the hoard. Knocking the hideout down ends the ambushes and pays
+  // the hoard. First guesses for playtesting.
+  { "id": "bandit", "name": "Bandit", "role": "monster",
+    "description": "A hooded outlaw in a green cloak with a scarf over the face and a long knife, living in hideouts hidden deep in the forests. From the tenth minute bandits lie in wait by the roads your caravans and carts travel, unseen until you are close, and fall on the first that passes without a strong escort: each grabs what it can carry and runs for the hideout. Send four soldiers with a caravan and they let it pass. Kill a laden bandit to get its load back; find the hideout under the trees and knock it down to end the ambushes and take back all it hoarded.",
+    "speed": 6.5, "hp": 90, "model": "bandit", "damage": 9, "attackTime": 1, "range": 1.5, "sight": 11,
+    "attack": "slash", "armor": { "torso": 1 },
+    "lair": { "lore": "The hideout's lookout platform comes down in a crash of branches and the last of the outlaws melt away into the trees. Under the canopy is a camp of brush shelters round a smokeless fire, and stacked in a dug-out store behind them is the take of a hundred ambushes: bolts of cloth, sacks of grain, crates still stamped with the marks of the towns they were bound for, and a strongbox of coin. Hung on a peg above it is the bandit chief's hood.",
+      "pack": 4, "guard": 10, "leash": 16, "reward": { "gold": 100, "food": 60, "wood": 40 }, "biome": "forest", "count": 1, "totem": "bandit_hideout",
+      "grow": 60, "growTo": 7,
+      "waylay": { "first": 600, "every": 180, "party": 4, "range": 160, "wait": 150, "spring": 10, "escort": 8, "carry": 40, "strike": 50 },
+      "prizes": { "orcs": { "relic": "bandit_hood" }, "settlers": { "relic": "bandit_hood" } } } },
+
+  // Necromancers: a sorcerer of the dead alone in a ring of grave-stones in the swamp, with a guard of "guards" of the dead
+  // he raised. From "first" seconds, and "every" seconds after each raising, he looks for the place within "range" of his
+  // lair where most blood lies on the ground within "field" columns (where the battles were), at least "blood" of it (a
+  // body leaves 160), walks there with his guard, and stands over it "cast" seconds: one of the dead rises for each body's
+  // worth of blood, up to "party", and at most "most" of them standing at once. The blood is gone, so a field rises once.
+  // They fill his guard, and the rest march on the players' storage nearest the field within "march". Hurt to half, he
+  // flees home. Killing him clears the lair and every one of his dead falls. First guesses for playtesting.
+  { "id": "necromancer", "name": "Necromancer", "role": "monster",
+    "description": "A gaunt sorcerer in a tattered black robe, more dead than alive, with a skull-topped staff and green witch-light burning in his eyes. He keeps a ring of grave-stones out in the swamps and goes out to the places where battles were fought to raise the fallen: every body's worth of blood spilled on a field is one more corpse that gets up and marches on your town. Clean up after your battles, or keep them far from his swamp. Hurt him badly and he runs home; kill him and every one of the dead he raised falls with him. His bolts of grave-cold chill the heart. He is undead himself and cannot be tamed.",
+    "speed": 5, "hp": 220, "model": "necromancer", "damage": 12, "attackTime": 2, "range": 8, "sight": 11,
+    "attack": "crush", "armor": { "torso": 1 }, "fear": 8, "bleeds": false, "undead": true,
+    "lair": { "lore": "The necromancer falls among his grave-stones and the green light goes out of his eyes. All across the swamp the dead he raised drop where they stand, only bones again. In the ring, under a slab carved with names nobody can read, lies what he gathered from the battlefields: the purses and rings of the fallen. His staff lies where he dropped it, the skull's eyes still faintly glowing.",
+      "pack": 1, "guard": 10, "leash": 16, "reward": { "gold": 180, "crystal": 20 }, "biome": "swamp", "count": 1,
+      "necro": { "first": 480, "every": 120, "range": 160, "blood": 480, "field": 8, "cast": 6, "party": 6, "most": 12, "guards": 2, "march": 160, "risen": "risen_dead" },
+      "prizes": { "orcs": { "relic": "necro_staff" }, "settlers": { "relic": "necro_staff" } } } },
+  // The risen dead: what a necromancer raises from the battlefields (see "necro" above). Slow, tireless and fearless; they do
+  // not bleed, so their own fall raises nothing, and they fall when he does.
+  { "id": "risen_dead", "name": "Risen dead", "role": "monster",
+    "description": "A corpse off an old battlefield, raised by a necromancer: grey flesh and bare bone in the rags and rusted gear it died in, shambling on whatever town he sends it at. Slow and weak alone, but never tired and never afraid, and they come in numbers wherever much blood was spilled. They do not bleed. Kill the necromancer and they all fall.",
+    "speed": 4, "hp": 70, "model": "risen_dead", "damage": 7, "attackTime": 1.5, "range": 1.5, "sight": 9,
+    "attack": "slash", "bleeds": false, "undead": true },
+
+  // Harpies: the first flyers (see "flies"; UnitMovement.Flight.cs). An eyrie of three on the highest ground of the hills
+  // ("perch"), round a nest of sticks and bones that takes in a new harpy every "grow" seconds while it stands. They fly
+  // "height" blocks over the ground, over walls, water and cliffs, out of reach of anyone fighting on foot, and dive to
+  // strike, staying down "low" tenths of a second after each blow. They go for workers, carts and stragglers before
+  // soldiers in company; a harpy that strikes a worker or cart carrying goods snatches them ("snatch") and flies them home.
+  // From the twelfth minute an eyrie more than three strong sends three on a raid of the nearest storage every four
+  // minutes, over the walls (see "raid" on a lair). First guesses for playtesting.
+  { "id": "harpy", "name": "Harpy", "role": "monster",
+    "description": "A shrieking bird-woman with storm-grey wings and hooked talons, nesting in eyries on the highest hilltops. Harpies fly over walls and water, out of reach of swords and spears: only archers, towers and spells reach them up there. They dive on workers and stragglers, rake them and climb away, and snatch whatever a worker carries to hoard at the eyrie. From the twelfth minute they raid the nearest storehouse over the walls. Shoot down a laden harpy to get its load back; knock the nest down to clear the eyrie.",
+    "speed": 6, "hp": 70, "model": "harpy", "damage": 9, "attackTime": 2.2, "range": 1.5, "sight": 14,
+    "attack": "slash", "body": "beast", "armor": { "body": 1 },
+    "flies": { "height": 6, "low": 15, "snatch": true },
+    "lair": { "lore": "The nest of sticks and bones tumbles off the crag and the last of the harpies wheels away shrieking over the hills. Wedged among the bones is everything they snatched: sacks torn open, ingots, gold, a worker's tools, all of it dropped from a height. Caught in the sticks is a long storm-grey pinion, still crackling faintly.",
+      "pack": 3, "guard": 14, "leash": 24, "reward": { "food": 60, "iron": 40, "gold": 60 }, "biome": "hills", "count": 2, "totem": "harpy_eyrie",
+      "grow": 45, "growTo": 6, "perch": true,
+      "raid": { "first": 720, "every": 240, "party": 3, "range": 180, "carry": 20, "give": 150 },
+      "prizes": { "orcs": { "relic": "storm_pinion" }, "settlers": { "relic": "storm_pinion" } } } },
+
+  // The warlord: a named raider chief in a war camp out in the grassland, one on every map. He musters a warband at the
+  // camp ("band" recruits, one every "muster" seconds while the camp stands), and from the "first" second on hunts a rival
+  // player with it: the player whose storage is nearest his camp at first, after that whoever beat him last. Hurt to "flee"
+  // percent he runs for his camp; each time he gets home ("escapes" times at most, and only while the camp stands) he is
+  // "hardened" percent harder to hurt, his warband grows "grow" more and is ready for the kind of troops that hurt it most
+  // ("prepared": that much less from them, and his recruits are the ones trained against them), and he is worth "bounty"
+  // percent more. Knock the camp down and he has nowhere to run. Each map's warlord is one of the "chiefs", picked by the
+  // map's seed: his name, his temper, what he hunts ("prey": stragglers, army or town) and what he says. "{foe}" in a line
+  // is the troops his warband is ready for.
+  { "id": "warlord", "name": "Warlord", "role": "monster",
+    "description": "A raider chief in black iron and a red cloak, with a horned helm, a great cleaver and a war banner on his back, who keeps a war camp out in the grassland. He gathers a warband, picks a rival and hunts them. Beat him and he runs for his camp, and comes back with more raiders trained against whatever beat him. Catch him before he gets home, or knock his camp down so he has nowhere to run, and kill him for a bounty that grows each time he got away.",
+    "speed": 5.5, "hp": 800, "model": "warlord", "damage": 26, "attackTime": 1.4, "range": 1.75, "sight": 13, "splash": 1.5,
+    "attack": "slash", "armor": { "head": 3, "torso": 4, "arms": 2, "legs": 2 }, "fear": 6,
+    "lair": { "lore": "The warlord goes down at last, and his banner with him. His war camp is a ring of hide tents round a fire, and in the biggest of them is everything his warband took: coin, iron, and the trophies of every fight he ran from. His war-crown rolls in the dust where he fell.",
+      "pack": 1, "guard": 12, "leash": 18, "reward": { "gold": 300, "iron": 120, "food": 150 }, "biome": "grassland", "count": 1,
+      "totem": "war_camp",
+      "warlord": { "first": 1200, "rest": 150, "muster": 30, "band": 6, "grow": 3, "most": 15, "flee": 30, "escapes": 3,
+        "give": 300, "prepared": 35, "hardened": 10, "bounty": 50, "relic": "warlord_crown",
+        "recruits": { "axe": "marauder", "shield": "marauder_shield", "pike": "marauder_pike", "bow": "marauder_bow" },
+        "chiefs": [
+          { "name": "Skarn Ashmantle", "title": "the Grinning", "temper": "cunning", "prey": "stragglers",
+            "taunts": {
+              "hunt": [ "I've smelled your woodcutters from three valleys off. Keep them close.", "Your lands are wide and your people walk alone. Good." ],
+              "flee": [ "Ha! A scratch. We'll dance again.", "Not today, little lord!" ],
+              "escaped": [ "You almost had me. Almost. I'll remember the {foe} who bled me." ],
+              "return": [ "I've brought friends who know all about your {foe}.", "Back again, and this time my lads are ready for your {foe}." ],
+              "cornered": [ "No hole left to crawl into? Then come and finish it!" ],
+              "fallen": [ "Heh. You hunted better than I did." ] } },
+          { "name": "Vothra Ironbrow", "title": "the Unbowed", "temper": "proud", "prey": "army",
+            "taunts": {
+              "hunt": [ "Send me your best. I will break them in the open.", "Your soldiers hide behind walls. Come out and face me!" ],
+              "flee": [ "Fall back! This field is not worth my death.", "Enough! Back to the camp!" ],
+              "escaped": [ "You won the day, not the war. Remember my name." ],
+              "return": [ "I have studied your {foe}. My warband has an answer for them now." ],
+              "cornered": [ "Then I stand here. Let them sing of how I fell!" ],
+              "fallen": [ "A worthy end. Ironbrow bows to no one, but to you, perhaps." ] } },
+          { "name": "Hesk Blackhollow", "title": "Breaker of Gates", "temper": "brutal", "prey": "town",
+            "taunts": {
+              "hunt": [ "I'll warm my hands at your storehouse fire.", "Your gates are made of sticks. I've broken stronger." ],
+              "flee": [ "Back to camp! We'll burn it all next time!" ],
+              "escaped": [ "I'll lick my wounds. Then I'll lick your town clean." ],
+              "return": [ "Your {foe} won't save your granary this time." ],
+              "cornered": [ "Nowhere to run? Good. I never liked running." ],
+              "fallen": [ "The fires... go out..." ] } } ] } },
+    "boss": { "open": 40,
+      "moves": [
+        { "id": "whirl", "name": "Whirlwind", "at": "self", "radius": 3, "windup": 12, "damage": 40, "attack": "slash", "every": 10, "first": 4, "exposed": 20 } ],
+      "wounded": { "at": 60, "faster": 25, "say": "The warlord roars, bleeding: he swings his cleaver faster now" } } },
+  // The warlord's warband (see "warlord" above): raiders he musters at his war camp. The plain marauders first; once he has
+  // been beaten, the ones he trains against what beat him: shield-bearers for bowmen and casters, pikemen for riders and
+  // bowmen for foot soldiers. Each of those strikes its own kind of foe 40% harder (MonsterSystem.WarbandEdge).
+  { "id": "marauder", "name": "Marauder", "role": "monster",
+    "description": "One of a warlord's raiders: rust-red rags over hide armour, a horned cap and a broad axe. They gather at his war camp and follow him on the hunt.",
+    "speed": 5.5, "hp": 110, "model": "marauder", "damage": 11, "attackTime": 1.1, "range": 1.5, "sight": 11,
+    "attack": "slash", "armor": { "head": 1, "torso": 1 } },
+  { "id": "marauder_shield", "name": "Marauder shield-bearer", "role": "monster",
+    "description": "A warlord's raider behind a great round shield of hide on wood, trained after his warband was shot to pieces: arrows and bolts mostly thud into the shield, and his band takes far less from bowmen and casters. He strikes bowmen and casters harder.",
+    "speed": 5, "hp": 130, "model": "marauder_shield", "damage": 8, "attackTime": 1.2, "range": 1.5, "sight": 11,
+    "attack": "crush", "armor": { "head": 2, "torso": 3, "arms": 1 }, "shield": 50 },
+  { "id": "marauder_pike", "name": "Marauder pikeman", "role": "monster",
+    "description": "A warlord's raider with a long iron-headed pike, trained after riders broke his warband: he strikes riders from beyond their reach and hard, and his band takes far less from them.",
+    "speed": 5, "hp": 100, "model": "marauder_pike", "damage": 13, "attackTime": 1.3, "range": 2.75, "sight": 11,
+    "attack": "pierce", "armor": { "head": 1, "torso": 1 } },
+  { "id": "marauder_bow", "name": "Marauder bowman", "role": "monster",
+    "description": "A warlord's raider with a horn bow, trained after foot soldiers cut his warband down: he shoots them as they come, and his band takes far less from them.",
+    "speed": 5.5, "hp": 80, "model": "marauder_bow", "damage": 9, "attackTime": 1.6, "range": 9, "sight": 12,
+    "attack": "pierce", "armor": { "torso": 1 } },
+
+  // Rockmaws: the enemy that goes under the walls (see "burrow" on a lair; MonsterSystem.Burrows.cs). A burrow of three in the
+  // hills round a maw pit that takes in a new one every "grow" seconds while it stands, up to four. From the eighteenth minute,
+  // every five minutes, a burrow more than two strong sends two at the nearest storage within 200 columns, under the ground:
+  // each digs in at the den for "dig" seconds, then tunnels "speed" blocks a second straight under walls, water and all,
+  // heaving up a trail of churned earth, and bursts up beside the storage (or under "army" or more soldiers on the way),
+  // striking everyone within "radius" for "burst" and throwing them down for "knock" tenths of a second, those holding
+  // their ground half and keeping their feet. The town feels the ground rumble "warn" columns out. A listening post that
+  // hears one drives it up where it is, dazed "daze" seconds, and it walks the rest of the raid. First guesses for playtesting.
+  { "id": "rockmaw", "name": "Rockmaw", "role": "monster",
+    "description": "A burrowing grub as long as a cart, armoured in plates of grey shell, with a round mouth ringed in grinding teeth that chews through earth and stone. Rockmaws den in pits in the hills and raid the nearest storehouse from below: they tunnel straight under walls and burst up beside it, or under an army in their way, throwing everyone round them off their feet. Watch for the trail of churned earth coming at you, and for the ground rumbling under your town; brace in a shield wall or hold your ground where they will come up. A listening post drives a rockmaw up out of the ground dazed wherever it hears one, so it has to walk the rest of the way. Catch a laden one as it digs in to go home.",
+    "speed": 3.5, "hp": 300, "model": "rockmaw", "damage": 16, "attackTime": 1.8, "range": 1.75, "sight": 9,
+    "attack": "crush", "body": "beast", "bleeds": true, "armor": { "head": 2, "body": 3, "legs": 2 },
+    "lair": { "lore": "The last rockmaw curls up in its pit and goes still, its plates grinding shut. The pit is a funnel of loose earth and broken rock going down into the dark, and at the bottom, chewed out of the hill, is everything the burrow dragged home: sacks and barrels gone soft with damp, lumps of iron ore and stone ground smooth, and a ring of shed teeth as long as daggers.",
+      "pack": 3, "guard": 12, "leash": 20, "reward": { "food": 80, "stone": 120, "iron": 60 }, "biome": "hills", "count": 1, "totem": "maw_pit",
+      "grow": 90, "growTo": 4,
+      "raid": { "first": 1080, "every": 300, "party": 2, "range": 200, "carry": 25, "give": 200 },
+      "burrow": { "speed": 3, "dig": 4, "burst": 30, "radius": 3, "army": 3, "warn": 40, "knock": 20, "daze": 6 },
+      "prizes": { "orcs": { "relic": "maw_tooth" }, "settlers": { "relic": "maw_tooth" } } } },
+
+  // Skinchangers: the enemy that wins by deceit (see "guise" on a lair; MonsterSystem.Skinchangers.cs). A hollow of two in the
+  // forest round a stump of skins that takes in a new one every "grow" seconds while it stands, up to three. From the
+  // twentieth minute, every six minutes, a hollow more than one strong sends one at the nearest storage within 220 columns,
+  // in the shape of a worker of that storage's owner: it walks in through their gates as one of theirs, nobody fights it
+  // on their own, and it fights nobody. It wrecks the works of the unwatched workshop nearest the storage (idle "stall"
+  // seconds, "spoil" percent of its goods spoiled), then steals "carry" from the storage and slips away home. Any blow
+  // unmasks it; so does a soldier of theirs keeping within "spot" columns of it for "watch" seconds (a guard or patroller
+  // twice as fast), and for "caught" seconds after each act any soldier of theirs within twice that who sees it. A worker
+  // of theirs seen walking in further than "town" columns from the storage is a stranger to them. First guesses for playtesting.
+  { "id": "skinchanger", "name": "Skinchanger", "role": "monster",
+    "description": "A gaunt grey thing of loose skin and long fingers that dens in hollows deep in the forests and wears the faces of others. A skinchanger walks into a town in the shape of one of its workers, through the gates and past the guards, wrecks a workshop's works, steals from the storehouse and slips away home. Nobody fights a worker of their own, so watch for one that never works: a stranger walking in from the woods, mischief at a workshop, goods gone from the storehouse. Keep soldiers on guard or patrol about the town, since a soldier that stays by one long enough sees through it, and anyone near catches it in the act right after its mischief. Order an attack on a worker you doubt: the first blow shows what it is.",
+    "speed": 4, "hp": 100, "model": "skinchanger", "damage": 9, "attackTime": 1.1, "range": 1.5, "sight": 10,
+    "attack": "slash", "bleeds": true, "armor": { "torso": 1 },
+    "lair": { "lore": "The last skinchanger falls and its borrowed faces slide off it like wet cloth. The hollow under the old tree is hung with skins stretched on bent sticks, a worker's apron, a soldier's cloak, a trader's hat, each kept as carefully as a coat, and heaped in the dark at the back is all it carried off from the towns it walked into, sacks and tools and coin.",
+      "pack": 2, "guard": 4, "leash": 10, "reward": { "food": 60, "wood": 40, "gold": 80 }, "biome": "forest", "count": 1, "totem": "skin_hollow",
+      "grow": 60, "growTo": 3,
+      "raid": { "first": 1800, "every": 360, "party": 1, "range": 220, "carry": 30, "give": 420 },
+      "guise": { "spot": 4, "watch": 5, "acts": 2, "work": 6, "stall": 60, "spoil": 25, "caught": 20, "town": 30 },
+      "prizes": { "orcs": { "relic": "face_of_many" }, "settlers": { "relic": "face_of_many" } } } },
+  // The vaults' guardians: stone sentinels the vault-builders left standing in each sealed vault in the deep caves'
+  // lower level (World/RuinSystem.cs). Nobody can search a vault while one stands. "vault" keeps their lair there only.
+  { "id": "vault_sentinel", "name": "Vault sentinel", "role": "monster",
+    "description": "A hulking guardian of black stone and old bronze, left standing in a sealed vault of the deep caves by the people who cut it. Slow and hard to hurt, its fists come down like a falling roof. Nobody searches the vault while one stands.",
+    "speed": 3, "hp": 360, "model": "vault_sentinel", "damage": 24, "attackTime": 2, "range": 1.75, "sight": 10,
+    "attack": "crush", "bleeds": false, "armor": { "head": 5, "torso": 6, "arms": 4, "legs": 4 },
+    "lair": { "lore": "The last sentinel grinds to its knees and the crystal in its brow goes dark. The vault's door stands open to whoever comes.",
+      "pack": 2, "guard": 9, "leash": 12, "reward": { "gold": 60, "crystal": 30 }, "vault": true } },
+
+  // Mercenary companies (see data/companies.json, Units/MercenarySystem.cs): free companies camped out in the wild that
+  // any side hires for gold, for a while. Not trained: a company's captain and soldiers stand up at its camp when it is
+  // hired and walk back to it when the contract ends. Their looks are the Settlers' repainted in each company's colours
+  // (scripts/restyle/companies.py). A captain is a hero: the company breaks when the captain falls.
+  { "id": "raven_captain", "name": "Raven captain", "role": "heavy_infantry",
+    "description": "Captain Orla Vane of the Iron Ravens, in blackened plate with a raven's wing on her helm. Steadies the company round her, and never runs. The company breaks if she falls.",
+    "speed": 3.5, "hp": 220, "model": "raven_captain", "damage": 14, "attackTime": 1, "range": 1.5, "sight": 10,
+    "attack": "slash", "armor": { "head": 4, "torso": 5, "arms": 3, "legs": 3 }, "shield": 30, "hero": true, "rally": 8, "steady": 50, "inspire": 3 },
+  { "id": "raven_shield", "name": "Raven shield", "role": "heavy_infantry",
+    "description": "One of the Iron Ravens' front rank: black mail, a tall shield and a short sword, there to hold the line while the crossbows work.",
+    "speed": 3.5, "hp": 130, "model": "raven_shield", "damage": 10, "attackTime": 1.1, "range": 1.5, "sight": 8,
+    "attack": "slash", "armor": { "head": 3, "torso": 4, "arms": 2, "legs": 2 }, "shield": 35 },
+  { "id": "raven_crossbow", "name": "Raven crossbow", "role": "ranged",
+    "description": "An Iron Ravens crossbowman: slow to load, but each bolt punches through mail.",
+    "speed": 4, "hp": 65, "model": "raven_crossbow", "damage": 13, "attackTime": 2, "range": 8, "sight": 10,
+    "attack": "pierce", "armor": { "head": 1, "torso": 2 } },
+  { "id": "sash_captain", "name": "Red Sash chief", "role": "line_infantry",
+    "description": "Brannoc Redhand of the Red Sashes, a wolf pelt over his shoulders and a sash dyed in someone else's blood. His raiders strike harder round him, and he never runs. The company breaks if he falls.",
+    "speed": 5.5, "hp": 170, "model": "sash_captain", "damage": 15, "attackTime": 0.9, "range": 1.5, "sight": 12,
+    "attack": "slash", "armor": { "head": 1, "torso": 2, "arms": 1 }, "hero": true, "rally": 10, "inspire": 2, "volley": 15 },
+  { "id": "sash_blade", "name": "Red Sash blade", "role": "line_infantry",
+    "description": "A Red Sash raider in light leather with a crimson sash and a long knife: quick, hits hard, and soft to magic.",
+    "speed": 6, "hp": 85, "model": "sash_blade", "damage": 10, "attackTime": 0.9, "range": 1.5, "sight": 12,
+    "attack": "slash", "armor": { "torso": 1 }, "weakTo": { "caster": 50 } },
+  { "id": "sash_archer", "name": "Red Sash archer", "role": "ranged",
+    "description": "A Red Sash bowman who shoots on the run.",
+    "speed": 5.5, "hp": 55, "model": "sash_archer", "damage": 7, "attackTime": 1.2, "range": 9, "sight": 13,
+    "attack": "pierce", "armor": { "torso": 1 } },
+  { "id": "dune_captain", "name": "Sandwolf captain", "role": "cavalry",
+    "description": "Yusra Dunewind of the Sandwolf Riders, in sun-bleached silks over scale on a tall grey horse. Riders round her ride faster, and she never runs. The company breaks if she falls.",
+    "speed": 8.5, "hp": 180, "model": "dune_captain", "damage": 20, "attackTime": 1, "range": 1.5, "sight": 12,
+    "attack": "pierce", "armor": { "head": 2, "torso": 4, "arms": 2, "legs": 2 }, "hero": true, "rally": 12, "spur": 25 },
+  { "id": "dune_lancer", "name": "Sandwolf lancer", "role": "cavalry",
+    "description": "A Sandwolf lancer: a long lance and a fast horse, best at the charge.",
+    "speed": 8.5, "hp": 120, "model": "dune_lancer", "damage": 16, "attackTime": 1, "range": 1.5, "sight": 10,
+    "attack": "pierce", "armor": { "head": 1, "torso": 3, "arms": 1, "legs": 1 } },
+  { "id": "dune_outrider", "name": "Sandwolf outrider", "role": "cavalry",
+    "description": "A light Sandwolf horseman with a curved sabre, out ahead of the company.",
+    "speed": 10, "hp": 105, "model": "dune_outrider", "damage": 11, "attackTime": 0.9, "range": 1.5, "sight": 14,
+    "attack": "slash", "armor": { "torso": 1 } },
+  { "id": "cowl_captain", "name": "Grey Cowl elder", "role": "ranged",
+    "description": "Old Maddock of the Grey Cowls, a hunter half his life and a soldier the other half. He calls the volleys: archers round him hit a quarter harder. He never runs. The company breaks if he falls.",
+    "speed": 3.5, "hp": 95, "model": "cowl_captain", "damage": 10, "attackTime": 1.2, "range": 13, "sight": 15,
+    "attack": "pierce", "armor": { "head": 1, "torso": 2 }, "hero": true, "rally": 10, "volley": 25 },
+  { "id": "cowl_longbow", "name": "Grey Cowl longbow", "role": "ranged",
+    "description": "A Grey Cowl bowman in a hooded cloak the colour of wet stone: a tall bow that reaches far.",
+    "speed": 3.5, "hp": 50, "model": "cowl_longbow", "damage": 7, "attackTime": 1.2, "range": 12, "sight": 12,
+    "attack": "pierce", "armor": { "torso": 1 } },
+  { "id": "cowl_spear", "name": "Grey Cowl spear", "role": "line_infantry",
+    "description": "A Grey Cowl spearman who keeps the enemy off the bows.",
+    "speed": 4, "hp": 85, "model": "cowl_spear", "damage": 8, "attackTime": 1, "range": 1.75, "sight": 9,
+    "attack": "pierce", "armor": { "head": 1, "torso": 1 } },
+  { "id": "oath_captain", "name": "Ashen Oath abbess", "role": "line_infantry",
+    "description": "Mother Imra of the Ashen Oath, a battle priest in ash-white robes over mail. She heals the most hurt near her and steadies the line, and never runs. The company breaks if she falls.",
+    "speed": 4, "hp": 160, "model": "oath_captain", "damage": 10, "attackTime": 1, "range": 1.5, "sight": 9,
+    "attack": "crush", "armor": { "head": 2, "torso": 4, "arms": 2, "legs": 2 }, "heal": 6, "healTime": 2, "healRange": 6,
+    "hero": true, "rally": 8, "steady": 40, "inspire": 2 },
+  { "id": "oath_knight", "name": "Ashen Oath knight", "role": "heavy_infantry",
+    "description": "A knight sworn to the Ashen Oath, in pale plate and a white surcoat: slow, heavily armoured, and hard to break.",
+    "speed": 3, "hp": 140, "model": "oath_knight", "damage": 12, "attackTime": 1, "range": 1.5, "sight": 8,
+    "attack": "slash", "armor": { "head": 4, "torso": 5, "arms": 3, "legs": 3 }, "shield": 30 },
+  { "id": "oath_sister", "name": "Ashen Oath sister", "role": "caster",
+    "description": "A sister of the Ashen Oath, who tends the hurt behind the knights and stems their bleeding.",
+    "speed": 4, "hp": 50, "model": "oath_sister", "damage": 3, "attackTime": 1.5, "range": 1.25, "sight": 8,
+    "attack": "crush", "armor": { "torso": 1 }, "heal": 5, "healTime": 2, "healRange": 6 },
+  // The dragon: the map's greatest boss, one on a map big enough, asleep on a hoard of gold in the hills. It sets out on its
+  // first rampage at the "first" second (everyone warned "warn" seconds before), or "wake" seconds after a worker first
+  // steals from its hoard ("steal" gold a second each, within "reach" columns of the den), and then goes for the thief's
+  // town first. It flies, so only shots reach it up there; "ground" shots' worth (a shot 1, a flyer's blow 2, a siege
+  // engine's 4, waning by a quarter a second) brings it down for "grounded" seconds, when blades can reach it. Its breath
+  // "burns": trees in the ring catch alight and buildings in it take that much. Out flying, each second it sets the tree
+  // under it alight with a chance of "scorch" percent. It cannot be tamed. See MonsterSystem.Dragon.cs, CombatSystem.Dragon.cs.
+  { "id": "dragon", "name": "Dragon", "role": "monster",
+    "description": "A great red dragon asleep on a hoard of gold in the hills. Half an hour in, or the moment someone steals from its hoard, it wakes and flies out to burn the towns one after another, setting the forests under it alight and breathing fire on armies and roofs alike. Up in the air only arrows, bolts, spells and siege engines reach it: enough of them at once bring it crashing down for a few seconds, and that is when swords and spears can get at it. Whoever kills it takes the gold it slept on.",
+    "speed": 7, "hp": 5200, "model": "dragon", "damage": 40, "attackTime": 1.6, "range": 2.5, "sight": 16, "splash": 2,
+    "attack": "slash", "body": "beast", "armor": { "body": 4 }, "fear": 8, "ignites": true,
+    "flies": { "height": 9, "low": 20, "ground": 18, "grounded": 9 },
+    "dragon": { "hoard": 1500, "steal": 20, "reach": 8, "wake": 8, "warn": 60, "scorch": 35 },
+    "lair": { "lore": "The dragon comes down for the last time and the hills shake under it. Its lair is a scorched hollow in the crags, the rock fused to glass, and on the floor is the gold it slept on: crowns, coins and cups of every town it ever burned, heaped up and half melted together. One of its scales, as wide as a shield and still warm, lies where it fell.",
+      "pack": 1, "guard": 3, "leash": 30, "reward": { "gold": 600, "iron": 300, "stone": 300 }, "biome": "hills", "count": 1,
+      "rampage": { "first": 1680, "stay": 35, "rest": 240, "give": 240, "relic": "dragonscale" } }
+    ,"boss": { "open": 40,
+      "moves": [
+        { "id": "breath", "name": "Fire breath", "at": "foe", "range": 9, "radius": 3.5, "windup": 15, "damage": 70, "attack": "crush", "every": 9, "first": 2, "burns": 60 },
+        { "id": "tail", "name": "Tail sweep", "at": "self", "radius": 3.5, "windup": 10, "damage": 55, "attack": "crush", "every": 12, "first": 6, "exposed": 15, "down": 10 },
+        { "id": "firerain", "name": "Rain of fire", "at": "far", "range": 18, "radius": 3, "windup": 18, "damage": 55, "attack": "crush", "every": 8, "first": 2, "burns": 40, "wounded": true } ],
+      "wounded": { "at": 50, "faster": 25, "say": "The dragon roars and the sky goes red: it rains fire on your back line now" } } }
 ]

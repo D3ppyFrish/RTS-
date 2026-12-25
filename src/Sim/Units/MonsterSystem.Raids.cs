@@ -33,9 +33,13 @@ public sealed partial class MonsterSystem
             lair.RaidEnds = 0;
             lair.RaidPlayer = -1;
             lair.RaidTarget = 0;
+            lair.Rumbled = false;
+            lair.WalkerIds.Clear();
             if (!lair.Cleared && _sim.Tick >= lair.NextRaid) SendRaid(lair, raid);
         }
-        if (lair.RaiderIds.Count > 0) DriveRaid(lair, raid);
+        if (lair.RaiderIds.Count == 0) return;
+        if (Guises(lair)) DriveGuise(lair, raid); // they go in disguise (MonsterSystem.Skinchangers.cs)
+        else DriveRaid(lair, raid);
     }
 
     /// <summary>The storage of any player's nearest (x, z) within the raid's range of the lair's den (ties to the lowest id), or null.</summary>
@@ -66,8 +70,13 @@ public sealed partial class MonsterSystem
         lair.RaidTarget = target.Id;
         lair.RaidEnds = _sim.Tick + raid.GiveUpTicks;
         var (gx, gz) = (target.X + target.Def.SizeX / 2, target.Z + target.Def.SizeZ / 2);
-        _sim.Issue(new AttackMoveCommand(Simulation.WildPlayer, lair.RaiderIds.ToArray(), gx, gz));
-        _sim.Events.LairRaid(target.Owner, target, lair, lair.RaiderIds.Count);
+        if (Guises(lair))
+            foreach (int id in lair.RaiderIds) Disguise(lair, id, target.Owner); // they take a worker's shape (MonsterSystem.Skinchangers.cs)
+        else if (Burrows(lair))
+            foreach (int id in lair.RaiderIds) StartDelve(lair, id, gx, gz, home: false); // they dig in at the den (MonsterSystem.Burrows.cs)
+        else GoRaid(lair, lair.RaiderIds.ToArray(), gx, gz);
+        // Nobody hears of a raid in disguise: they see only a worker walking in (MonsterSystem.Skinchangers.cs).
+        if (!Guises(lair)) _sim.Events.LairRaid(target.Owner, target, lair, lair.RaiderIds.Count);
     }
 
     private void DriveRaid(Lair lair, RaidDef raid)
@@ -82,6 +91,7 @@ public sealed partial class MonsterSystem
             lair.RaidTarget = target?.Id ?? 0;
         }
         bool givenUp = target == null || _sim.Tick >= lair.RaidEnds;
+        bool burrow = Burrows(lair);
         Fix64 home = Fix64.FromInt(HomeRadius);
         _raidWalk.Clear();
         _raidBatter.Clear();
@@ -91,6 +101,14 @@ public sealed partial class MonsterSystem
             int id = lair.RaiderIds[k];
             int i = u.IndexOf(id);
             int load = LoadOf(lair, id);
+            // A burrower under the ground (or digging in) goes on where it was going; once laden or the raid is over it
+            // turns for home under the ground (MonsterSystem.Burrows.cs).
+            if (burrow && DelveOf(id) is { } delve)
+            {
+                if ((load >= 0 || givenUp) && !delve.Home) StartDelve(lair, id, lair.HomeX, lair.HomeZ, home: true);
+                else if (!delve.Home && target != null && delve.GoalX != target.X + target.Def.SizeX / 2) StartDelve(lair, id, target.X + target.Def.SizeX / 2, target.Z + target.Def.SizeZ / 2, home: false);
+                continue;
+            }
             if (load >= 0 || givenUp)
             {
                 if (Distance2(i, lair) <= home * home)
@@ -105,6 +123,7 @@ public sealed partial class MonsterSystem
                     lair.RaiderIds.RemoveAt(k--);
                     continue;
                 }
+                if (burrow && DelveFor(lair, id, lair.HomeX, lair.HomeZ, home: true, target)) continue;
                 bool headed = u.Order[i] == UnitOrder.Move && u.OrderX[i] == lair.HomeX && u.OrderZ[i] == lair.HomeZ && !u.FightsOnTheWay(i);
                 if (!headed) _raidHome.Add(id);
                 continue;
@@ -125,12 +144,23 @@ public sealed partial class MonsterSystem
                 continue;
             }
             if (u.TargetBuilding[i] != 0 || u.Order[i] != UnitOrder.Idle) continue; // on its way
+            if (burrow && DelveFor(lair, id, target.X + target.Def.SizeX / 2, target.Z + target.Def.SizeZ / 2, home: false, target)) continue;
             _raidWalk.Add(id);
         }
         if (_raidHome.Count > 0) _sim.Issue(new MoveCommand(Simulation.WildPlayer, _raidHome.ToArray(), lair.HomeX, lair.HomeZ, lair.HomeY));
         if (_raidBatter.Count > 0) _sim.Issue(new AttackBuildingCommand(Simulation.WildPlayer, _raidBatter.ToArray(), target!.Id));
         if (_raidWalk.Count > 0)
-            _sim.Issue(new AttackMoveCommand(Simulation.WildPlayer, _raidWalk.ToArray(), target!.X + target.Def.SizeX / 2, target.Z + target.Def.SizeZ / 2));
+            GoRaid(lair, _raidWalk.ToArray(), target!.X + target.Def.SizeX / 2, target.Z + target.Def.SizeZ / 2);
+    }
+
+    /// <summary>
+    /// Sends raiders at the storage at (x, z): walkers fight their way there; flyers (harpies) fly straight over whoever
+    /// is in the way, after the goods and not a fight.
+    /// </summary>
+    private void GoRaid(Lair lair, int[] ids, int x, int z)
+    {
+        if (lair.Monster.Flies) _sim.Issue(new MoveCommand(Simulation.WildPlayer, ids, x, z));
+        else _sim.Issue(new AttackMoveCommand(Simulation.WildPlayer, ids, x, z));
     }
 
     /// <summary>The good building b holds most of (the first in <see cref="Goods.All"/> on a tie).</summary>
@@ -186,5 +216,22 @@ public sealed partial class MonsterSystem
             if (!listed) list.Add(new GoodAmount(g, lair.Hoard[(int)g]));
         }
         return list.ToArray();
+    }
+
+    /// <summary>
+    /// A raiding lair placed in test mode (<see cref="Sandbox.SandboxSystem"/>): a pack that grows hatches at once until it is
+    /// strong enough to send a raid (more than <see cref="RaidDef.Party"/>, as it would be in the middle of a match), and
+    /// the first raid goes out after <paramref name="ticks"/>, so it can be watched.
+    /// </summary>
+    public void ReadyRaid(Lair lair, int ticks)
+    {
+        var def = lair.Monster.Lair!;
+        while (def.GrowTicks > 0 && lair.PackIds.Count <= def.Raid!.Party && lair.PackIds.Count < def.GrowTo)
+        {
+            int had = lair.PackIds.Count;
+            Grow(lair);
+            if (lair.PackIds.Count == had) break; // no ground by the den for another
+        }
+        lair.NextRaid = _sim.Tick + ticks;
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace Rts.Game;
@@ -35,6 +36,12 @@ public partial class CameraRig : Node3D
 
     public Camera3D Camera => _camera;
 
+    /// <summary>
+    /// The player moved the camera themselves: a camera key, the window's edge, the middle mouse button or the wheel.
+    /// The action camera (<see cref="ActionCamera"/>) hands the camera back at once.
+    /// </summary>
+    public event Action? Moved;
+
     public override void _Ready()
     {
         _camera = new Camera3D { Projection = Camera3D.ProjectionType.Perspective, Fov = 50f, Near = 0.1f, Far = 1000f };
@@ -61,13 +68,19 @@ public partial class CameraRig : Node3D
         if (keys && (KeyBindings.Held("camera_right") || Input.IsKeyPressed(Key.Right))) input.X += 1;
         if (!EncyclopediaPanel.IsOpen) input += EdgeInput();
         if (input != Vector2.Zero)
+        {
+            Moved?.Invoke();
             Pan(input.Normalized() * PanSpeed * PanScale * dt * (Distance / 60f));
+        }
 
         float turn = KeyRotateSpeed * TurnScale * dt;
         if (keys && KeyBindings.Held("camera_turn_left")) Yaw -= turn;
         if (keys && KeyBindings.Held("camera_turn_right")) Yaw += turn;
         if (keys && KeyBindings.Held("camera_tilt_up")) Pitch += turn * 0.5f;
         if (keys && KeyBindings.Held("camera_tilt_down")) Pitch -= turn * 0.5f;
+        if (keys && (KeyBindings.Held("camera_turn_left") || KeyBindings.Held("camera_turn_right")
+                     || KeyBindings.Held("camera_tilt_up") || KeyBindings.Held("camera_tilt_down")))
+            Moved?.Invoke();
 
         Distance = Mathf.Lerp(Distance, _targetDistance, Mathf.Min(1f, dt * 10f));
         UpdateTransform();
@@ -75,6 +88,8 @@ public partial class CameraRig : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Middle or MouseButton.WheelUp or MouseButton.WheelDown })
+            Moved?.Invoke();
         switch (e)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Middle } mb:
@@ -129,6 +144,14 @@ public partial class CameraRig : Node3D
     public void SetView(float yaw, float pitch, float distance)
     {
         Yaw = yaw; Pitch = pitch; Distance = _targetDistance = distance;
+        if (_camera != null) UpdateTransform();
+    }
+
+    /// <summary>Puts the camera where the action camera wants it this frame: the focus point and the view, at once.</summary>
+    public void Drive(Vector3 focus, float yaw, float pitch, float distance)
+    {
+        Position = focus;
+        Yaw = yaw; Pitch = pitch; Distance = _targetDistance = Mathf.Clamp(distance, MinDistance, MaxDistance);
         if (_camera != null) UpdateTransform();
     }
 

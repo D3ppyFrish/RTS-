@@ -73,6 +73,8 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// 59 prospect 0 40 52 8             (unit 8 sounds the ground at 40,52)
 /// 59 evolve 0 knight 1,2            (units 1 and 2 take the form "knight", if they can)
 /// 60 auto-evolve 0 spearman knight  (player 0's spearmen become knights on their own; off: the player picks)
+/// 60 learn-skill 0 7 marshal_sweep  (player 0's hero, unit 7, learns the skill "marshal_sweep")
+/// 60 auto-skills 0 on               (the game picks player 0's heroes' skills from now on; off: the player picks)
 /// 61 tame 1 ride 90,91              (player 1's beaten monsters 90 and 91 are ridden; recruit: they join the army)
 /// 62 den 1 2 5,6                   (player 1 uses cleared den 2, with units 5 and 6 near it)
 /// 63 trade 0 1 7,8                  (caravans 7 and 8 trade with town 1)
@@ -103,7 +105,7 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// fog of war (see <see cref="Simulation.Fog"/>), and "daynight 1" (optional) with day, night and weather
 /// (see <see cref="Simulation.DayNight"/>), starting at minute M of the day with "daystart M" (optional, 480 if not given), and
 /// "test-mode 1" (optional) in test mode, "dominion 1" (optional) with dominion, the ancient sites' win (see
-/// <see cref="Simulation.Dominion"/>), "landfall 1" (optional) with the Landfall start (see <see cref="Simulation.Landfall"/>), and "trees N" for trees N times the first size (optional, 1 if not
+/// <see cref="Simulation.Dominion"/>), "landfall 1" (optional) with the Landfall start (see <see cref="Simulation.Landfall"/>), "events 1" (optional) with world events (see <see cref="Simulation.WorldEvents"/>), "survival P" (optional) with player P holding out in Survival (see <see cref="Simulation.Survival"/>), "mission ID" (optional) played as that story mission (see <see cref="Simulation.Mission"/>), "conquest BATTLE" (optional) played as that conquest battle (see <see cref="Simulation.ConquestBattle"/>, <see cref="Rts.Sim.World.ConquestBattle.Encode"/>), and "trees N" for trees N times the first size (optional, 1 if not
 /// given, see <see cref="VoxelWorld.TreeScale"/>), and "faction P id" (optional, one line a player) has player P play the
 /// faction with that id (see <see cref="Simulation.SetFaction(int, string)"/>; players without one play the factions in data
 /// order), and "players N" (optional, 2 if not given) generates the map with a start for each of N players, a free-for-all
@@ -143,6 +145,14 @@ public sealed class CommandLog
     public bool Awakening { get; init; }
     /// <summary>The match is played with the Landfall start, every side but the natives coming ashore by ship (see <see cref="Simulation.Landfall"/>).</summary>
     public bool Landfall { get; init; }
+    /// <summary>The match is played with world events ("events 1" in the log; see <see cref="Simulation.WorldEvents"/>).</summary>
+    public bool WorldEvents { get; init; }
+    /// <summary>The player holding out in Survival, or -1 for the usual match (see <see cref="Simulation.Survival"/>).</summary>
+    public int Survival { get; init; } = -1;
+    /// <summary>The story mission played ("mission ID" in the log), or null (see <see cref="Simulation.Mission"/>).</summary>
+    public string? Mission { get; init; }
+    /// <summary>The conquest battle played ("conquest BATTLE" in the log, <see cref="Rts.Sim.World.ConquestBattle.Encode"/>), or null.</summary>
+    public string? Conquest { get; init; }
     /// <summary>
     /// How big the map's trees grow (see <see cref="VoxelWorld.TreeScale"/>): "trees N" in the log, and 1, the
     /// first trees, for logs recorded before trees grew bigger.
@@ -166,10 +176,10 @@ public sealed class CommandLog
     /// </summary>
     public int? You { get; set; }
     /// <summary>
-    /// A saved game's computer players and the level each plays at, in player order ("computer P level" in the log,
-    /// issue #379): resuming the match puts them back (see <see cref="MatchResume"/>).
+    /// A saved game's computer players, the level each plays at and its leader's id (null for none), in player order
+    /// ("computer P level [leader]" in the log, issue #379): resuming the match puts them back (see <see cref="MatchResume"/>).
     /// </summary>
-    public List<(int Player, AI.AiLevel Level)> Computers { get; } = new();
+    public List<(int Player, AI.AiLevel Level, string? Leader)> Computers { get; } = new();
     /// <summary>
     /// A saved game's state hash at <see cref="Ticks"/> ("hash H" in the log, issue #379): resuming checks that playing
     /// the log back reaches the same state (see <see cref="MatchResume.Matches"/>).
@@ -218,14 +228,14 @@ public sealed class CommandLog
     public static CommandLog UsualStart(ulong seed, int sizeX, int sizeY, int sizeZ, ContentDb? content = null, bool fog = false, bool dayNight = false,
         int dayStart = Conditions.StartMinute, bool testMode = false, int treeScale = Rts.Sim.World.RegionGenerator.DefaultTreeScale,
         bool dominion = false, bool awakening = false, IReadOnlyList<string?>? factions = null, int players = 2,
-        string? mapName = null, ulong mapHash = 0, bool landfall = false)
+        string? mapName = null, ulong mapHash = 0, bool landfall = false, int survival = -1, string? mission = null, bool worldEvents = false, string? conquest = null)
     {
         content ??= ContentDb.Default;
         return new CommandLog
         {
             Seed = seed, SizeX = sizeX, SizeY = sizeY, SizeZ = sizeZ, StartUnits = Simulation.UsualStartUnits(content),
             StartBuildings = true, StartLairs = true, StartCities = true, ContentHash = content.Hash, Fog = fog, DayNight = dayNight, DayStart = dayStart,
-            TestMode = testMode, TreeScale = treeScale, Dominion = dominion, Awakening = awakening, Landfall = landfall,
+            TestMode = testMode, TreeScale = treeScale, Dominion = dominion, Awakening = awakening, Landfall = landfall, Survival = survival, Mission = mission, WorldEvents = worldEvents, Conquest = conquest,
             Factions = factions is { Count: > 0 } ? factions.ToArray() : null, Players = players,
             MapName = mapName, MapHash = mapHash,
         };
@@ -259,6 +269,13 @@ public sealed class CommandLog
         sim.Dominion = Dominion;
         sim.Awakening = Awakening;
         sim.Landfall = Landfall;
+        sim.WorldEvents = WorldEvents;
+        sim.Survival = Survival;
+        if (Mission != null)
+            sim.Mission = content.Mission(Mission) ?? throw new InvalidOperationException($"This match was played as a story mission this game does not have: {Mission}");
+        if (Conquest != null)
+            sim.ConquestBattle = Rts.Sim.World.ConquestBattle.Parse(content, Conquest)
+                ?? throw new InvalidOperationException($"This match was played as a conquest battle this game cannot set up: {Conquest}");
         if (Factions != null)
             for (int p = 0; p < Factions.Count; p++)
                 if (Factions[p] is { } id)
@@ -286,7 +303,7 @@ public sealed class CommandLog
         {
             Seed = Seed, SizeX = SizeX, SizeY = SizeY, SizeZ = SizeZ, Ticks = Ticks, StartUnits = StartUnits,
             StartBuildings = StartBuildings, StartLairs = StartLairs, StartCities = StartCities, Fog = Fog, DayNight = DayNight,
-            DayStart = DayStart, TestMode = TestMode, Dominion = Dominion, Awakening = Awakening, Landfall = Landfall, TreeScale = TreeScale,
+            DayStart = DayStart, TestMode = TestMode, Dominion = Dominion, Awakening = Awakening, Landfall = Landfall, WorldEvents = WorldEvents, Survival = Survival, Mission = Mission, Conquest = Conquest, TreeScale = TreeScale,
             Factions = Factions, Players = Players, ContentHash = ContentHash, You = You, StateHash = StateHash,
             MapName = MapName, MapHash = MapHash,
         };
@@ -322,6 +339,10 @@ public sealed class CommandLog
         if (Dominion) w.WriteLine("dominion 1");
         if (Awakening) w.WriteLine("awakening 1");
         if (Landfall) w.WriteLine("landfall 1");
+        if (WorldEvents) w.WriteLine("events 1");
+        if (Survival >= 0) w.WriteLine(string.Create(ci, $"survival {Survival}"));
+        if (Mission != null) w.WriteLine($"mission {Mission}");
+        if (Conquest != null) w.WriteLine($"conquest {Conquest}");
         if (TreeScale != 1) w.WriteLine(string.Create(ci, $"trees {TreeScale}"));
         if (Players != 2) w.WriteLine(string.Create(ci, $"players {Players}"));
         if (MapName != null) w.WriteLine(string.Create(ci, $"map {MapName} {MapHash:x16}"));
@@ -329,7 +350,8 @@ public sealed class CommandLog
             for (int p = 0; p < Factions.Count; p++)
                 if (Factions[p] is { } id) w.WriteLine(string.Create(ci, $"faction {p} {id}"));
         if (You is { } you) w.WriteLine(string.Create(ci, $"you {you}"));
-        foreach (var (player, level) in Computers) w.WriteLine(string.Create(ci, $"computer {player} {level}"));
+        foreach (var (player, level, leader) in Computers)
+            w.WriteLine(string.Create(ci, $"computer {player} {level}") + (leader != null ? " " + leader : ""));
         if (StateHash is { } stateHash) w.WriteLine(string.Create(ci, $"hash {stateHash:x16}"));
         foreach (var (tick, cmd) in Commands)
         {
@@ -363,6 +385,7 @@ public sealed class CommandLog
                 GrappleCommand gr => string.Create(ci, $"{tick} grapple {gr.PlayerId} {gr.Boat} {Ids(gr.Units)}"),
                 FishCommand fi => string.Create(ci, $"{tick} fish {fi.PlayerId} {fi.Dock} {Ids(fi.Units)}"),
                 ShipGoodsCommand sg => string.Create(ci, $"{tick} shipgoods {sg.PlayerId} {sg.Dock} {Ids(sg.Units)}"),
+                SeaWatchCommand sw => string.Create(ci, $"{tick} seawatch {sw.PlayerId} {sw.Duty.ToString().ToLowerInvariant()} {sw.X} {sw.Z} {sw.Unit} {Ids(sw.Units)}"),
                 RoadCommand r => string.Create(ci, $"{tick} road {r.PlayerId} {r.X1} {r.Z1} {r.X2} {r.Z2}"),
                 TrainCommand t => string.Create(ci, $"{tick} train {t.PlayerId} {t.Building} {Name(t.Unit)}"),
                 ResearchCommand rs => string.Create(ci, $"{tick} research {rs.PlayerId} {Name(rs.Tech)}"),
@@ -415,6 +438,8 @@ public sealed class CommandLog
                 PenCommand pn => string.Create(ci, $"{tick} pen {pn.PlayerId} {pn.Building} {Ids(pn.Units)}"),
                 StampedeCommand sd => string.Create(ci, $"{tick} stampede {sd.PlayerId} {sd.Building} {sd.X1} {sd.Z1} {sd.X2} {sd.Z2}"),
                 GazeCommand gz => string.Create(ci, $"{tick} gaze {gz.PlayerId} {gz.Building} {gz.X} {gz.Z}"),
+                PowerCommand pw => string.Create(ci, $"{tick} power {pw.PlayerId} {pw.X} {pw.Z}"),
+                PowerAutoCommand pa => string.Create(ci, $"{tick} power-auto {pa.PlayerId} {OnOff(pa.On)}"),
                 UnpenCommand up => string.Create(ci, $"{tick} unpen {up.PlayerId} {up.Building}"),
                 AutomateCommand au => string.Create(ci, $"{tick} automate {au.PlayerId} {OnOff(au.On)} {Ids(au.Units)}"),
                 AutomateAllCommand aa => string.Create(ci, $"{tick} automate-all {aa.PlayerId} {OnOff(aa.On)}"),
@@ -423,12 +448,15 @@ public sealed class CommandLog
                 GovernCommand gv => string.Create(ci, $"{tick} governor {gv.PlayerId} {gv.Building} {gv.Focus.ToString().ToLowerInvariant()}{(gv.Mode == Economy.GovernorMode.On ? "" : " " + gv.Mode.ToString().ToLowerInvariant())}"),
                 ZoneCommand zn => string.Create(ci, $"{tick} zone {zn.PlayerId} {ZoneName(zn.Kind)} {zn.X1} {zn.Z1} {zn.X2} {zn.Z2}"),
                 RebuildCommand rb => string.Create(ci, $"{tick} rebuild {rb.PlayerId} {OnOff(rb.On)}"),
+                ReserveCommand rs => string.Create(ci, $"{tick} reserve {rs.PlayerId} {rs.Good} {rs.Amount}"),
                 TakeCoverCommand tc => string.Create(ci, $"{tick} take-cover {tc.PlayerId} {OnOff(tc.On)}"),
                 TownDefenceCommand td => string.Create(ci, $"{tick} town-defence {td.PlayerId} {td.Building} {OnOff(td.On)}"),
                 PriorityCommand pr => string.Create(ci, $"{tick} priority {pr.PlayerId} {WorkPriorities.ToLog(pr.List)} {Ids(pr.Units)}"),
                 DefaultPriorityCommand dp => string.Create(ci, $"{tick} default-priority {dp.PlayerId} {WorkPriorities.ToLog(dp.List)}"),
                 RepeatCommand rp => string.Create(ci, $"{tick} repeat {rp.PlayerId} {rp.Building} {OnOff(rp.On)}"),
                 SupplyCommand sp => string.Create(ci, $"{tick} supply {sp.PlayerId} {sp.Building} {sp.Good} {sp.Amount}"),
+                FairTradeCommand ft => string.Create(ci, $"{tick} fair-trade {ft.PlayerId} {ft.Offer} {ft.Lots}"),
+                SandboxWorldEventCommand se => string.Create(ci, $"{tick} sandbox-event {se.PlayerId} {se.Event}"),
                 ExchangeCommand ex => string.Create(ci, $"{tick} exchange {ex.PlayerId} {ex.Building} {ex.Good} {(ex.Buy ? "buy" : "sell")} {ex.Lots}"),
                 MarketOrderCommand mo => string.Create(ci, $"{tick} market-order {mo.PlayerId} {mo.Good} {mo.BuyBelow} {mo.SellAbove}"),
                 StanceCommand st => string.Create(ci, $"{tick} stance {st.PlayerId} {StanceName(st.Stance)} {Ids(st.Units)}"),
@@ -440,8 +468,19 @@ public sealed class CommandLog
                 ArmyStrengthCommand ak => string.Create(ci, $"{tick} army-strength {ak.PlayerId} {ak.Army} {OnOff(ak.On)}"),
                 ArmySenseCommand ase => string.Create(ci, $"{tick} army-sense {ase.PlayerId} {ase.Army} {OnOff(ase.On)}"),
                 ArmySiegeCommand asg => string.Create(ci, $"{tick} army-siege {asg.PlayerId} {asg.Army} {OnOff(asg.On)}"),
+                ArmyTacticsCommand atc => string.Create(ci, $"{tick} army-tactics {atc.PlayerId} {atc.Army} {OnOff(atc.On)}"),
+                ArmyCounterCommand acc => string.Create(ci, $"{tick} army-counter {acc.PlayerId} {acc.Army} {OnOff(acc.On)}"),
+                LeaderCommand ld => string.Create(ci, $"{tick} leader {ld.PlayerId} {ld.Leader}"),
+                LeaderSaysCommand ls => string.Create(ci, $"{tick} leader-says {ls.PlayerId} {ls.Line}"),
+                ArmyHostCommand ah => string.Create(ci, $"{tick} army-host {ah.PlayerId} {Ids(ah.Armies)}"),
+                GeneralCommand gc => string.Create(ci, $"{tick} general {gc.PlayerId} {gc.Strategy} {gc.X} {gc.Z}"),
+                ArmyGeneralCommand agc => string.Create(ci, $"{tick} army-general {agc.PlayerId} {OnOff(agc.On)} {Ids(agc.Armies)}"),
+                ArmyPlanCommand apl => string.Create(ci, $"{tick} army-plan {apl.PlayerId} {apl.Army} {apl.Plan} {PlanRules(apl.Rules)}"),
                 EvolveCommand ev => string.Create(ci, $"{tick} evolve {ev.PlayerId} {ev.Form} {Ids(ev.Units)}"),
                 AutoEvolveCommand ae => string.Create(ci, $"{tick} auto-evolve {ae.PlayerId} {ae.Unit} {ae.Form ?? "off"}"),
+                LearnSkillCommand ls => string.Create(ci, $"{tick} learn-skill {ls.PlayerId} {ls.Unit} {ls.Skill}"),
+                AutoSkillsCommand ask => string.Create(ci, $"{tick} auto-skills {ask.PlayerId} {OnOff(ask.On)}"),
+                HeroBoldnessCommand hb => string.Create(ci, $"{tick} hero-boldness {hb.PlayerId} {hb.Boldness.ToString().ToLowerInvariant()} {Ids(hb.Units)}"),
                 TameCommand tm => string.Create(ci, $"{tick} tame {tm.PlayerId} {ChoiceName(tm.Choice)} {Ids(tm.Units)}"),
                 TradeCommand tr => string.Create(ci, $"{tick} trade {tr.PlayerId} {tr.City} {Ids(tr.Units)}"),
                 MarketCommand mk => string.Create(ci, $"{tick} market {mk.PlayerId} {mk.Hall} {Ids(mk.Units)}"),
@@ -450,6 +489,7 @@ public sealed class CommandLog
                 BloomCommand bl => string.Create(ci, $"{tick} bloom {bl.PlayerId} {Ids(bl.Units)}"),
                 SearchRuinCommand sr => string.Create(ci, $"{tick} search-ruin {sr.PlayerId} {sr.Ruin} {Ids(sr.Units)}"),
                 WelcomeBandCommand wb => string.Create(ci, $"{tick} welcome-band {wb.PlayerId} {wb.Band} {Ids(wb.Units)}"),
+                HireCompanyCommand hc => string.Create(ci, $"{tick} hire-company {hc.PlayerId} {hc.Company}"),
                 EarthWallCommand ew => string.Create(ci, $"{tick} earthwall {ew.PlayerId} {ew.X1} {ew.Z1} {ew.X2} {ew.Z2} {Ids(ew.Units)}"),
                 IceBridgeCommand ib => string.Create(ci, $"{tick} icebridge {ib.PlayerId} {ib.X1} {ib.Z1} {ib.X2} {ib.Z2} {Ids(ib.Units)}"),
                 ChasmCommand ch => string.Create(ci, $"{tick} chasm {ch.PlayerId} {ch.X1} {ch.Z1} {ch.X2} {ch.Z2} {Ids(ch.Units)}"),
@@ -457,6 +497,7 @@ public sealed class CommandLog
                 GrowForestCommand gf => string.Create(ci, $"{tick} growforest {gf.PlayerId} {gf.X1} {gf.Z1} {gf.X2} {gf.Z2} {Ids(gf.Units)}"),
                 HireCommand hr => string.Create(ci, $"{tick} hire {hr.PlayerId} {hr.City} {Name(hr.Unit)}"),
                 SurrenderCommand su => string.Create(ci, $"{tick} surrender {su.PlayerId}"),
+                PickBoonCommand pb => string.Create(ci, $"{tick} boon {pb.PlayerId} {pb.Boon}"),
                 TruceCommand tr => string.Create(ci, $"{tick} truce {tr.PlayerId} {tr.Other}"),
                 EndTruceCommand et => string.Create(ci, $"{tick} endtruce {et.PlayerId} {et.Other}"),
                 TradeDealCommand td => string.Create(ci, $"{tick} deal {td.PlayerId} {td.Other}"),
@@ -498,13 +539,16 @@ public sealed class CommandLog
         int[]? world = null;
         long ticks = 0;
         int startUnits = 0;
-        bool startBuildings = false, startLairs = false, startCities = false, fog = false, dayNight = false, testMode = false, dominion = false, awakening = false, landfall = false;
+        bool startBuildings = false, startLairs = false, startCities = false, fog = false, dayNight = false, testMode = false, dominion = false, awakening = false, landfall = false, worldEvents = false;
+        int survival = -1;
+        string? mission = null;
+        string? conquest = null;
         int treeScale = 1;
         int players = 2;
         var factions = new List<string?>();
         int? you = null;
         ulong? stateHash = null;
-        var computers = new List<(int, AI.AiLevel)>();
+        var computers = new List<(int, AI.AiLevel, string?)>();
         int dayStart = Conditions.StartMinute;
         ulong? content = null;
         int? version = null;
@@ -543,6 +587,16 @@ public sealed class CommandLog
                     case "dominion": dominion = Flag(f); break;
                     case "awakening": awakening = Flag(f); break;
                     case "landfall": landfall = Flag(f); break;
+                    case "events": worldEvents = Flag(f); break;
+                    case "survival": survival = Int(f[1]); break;
+                    case "mission":
+                        if (!ContentLoader.IsId(f[1])) throw new FormatException($"mission: bad mission id {f[1]}");
+                        mission = f[1];
+                        break;
+                    case "conquest":
+                        if (f[1].Length == 0 || f[1].Length > 4000) throw new FormatException("conquest: bad battle");
+                        conquest = f[1];
+                        break;
                     case "trees": treeScale = Int(f[1]); break;
                     case "map":
                         if (!IsMapName(f[1])) throw new FormatException($"map: bad map name {f[1]}");
@@ -562,7 +616,7 @@ public sealed class CommandLog
                     {
                         int player = Int(f[1]);
                         if (player < 0 || player >= Simulation.WildPlayer) throw new FormatException($"computer: no player {player}");
-                        computers.Add((player, ParseEnum<AI.AiLevel>(f[2])));
+                        computers.Add((player, ParseEnum<AI.AiLevel>(f[2]), f.Length > 3 ? f[3] : null));
                         break;
                     }
                     case "hash": stateHash = ulong.Parse(f[1], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture); break;
@@ -606,6 +660,7 @@ public sealed class CommandLog
                             "grapple" => new GrappleCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "fish" => new FishCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "shipgoods" => new ShipGoodsCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
+                            "seawatch" => new SeaWatchCommand(Int(f[2]), ParseIds(f[7]), ParseDuty(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "road" => new RoadCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "train" => new TrainCommand(Int(f[2]), Int(f[3]), Name(f[4])),
                             "research" => new ResearchCommand(Int(f[2]), Name(f[3])),
@@ -656,6 +711,8 @@ public sealed class CommandLog
                             "pen" => new PenCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "stampede" => new StampedeCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6]), Int(f[7])),
                             "gaze" => new GazeCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5])),
+                            "power" => new PowerCommand(Int(f[2]), Int(f[3]), Int(f[4])),
+                            "power-auto" => new PowerAutoCommand(Int(f[2]), ParseOnOff(f[3])),
                             "unpen" => new UnpenCommand(Int(f[2]), Int(f[3])),
                             "automate" => new AutomateCommand(Int(f[2]), ParseIds(f[4]), ParseOnOff(f[3])),
                             "automate-all" => new AutomateAllCommand(Int(f[2]), ParseOnOff(f[3])),
@@ -664,6 +721,7 @@ public sealed class CommandLog
                             "governor" => new GovernCommand(Int(f[2]), Int(f[3]), ParseFocus(f[4]), f.Length > 5 ? ParseMode(f[5]) : Economy.GovernorMode.On),
                             "zone" => new ZoneCommand(Int(f[2]), ParseZone(f[3]), Int(f[4]), Int(f[5]), Int(f[6]), Int(f[7])),
                             "rebuild" => new RebuildCommand(Int(f[2]), ParseOnOff(f[3])),
+                            "reserve" => new ReserveCommand(Int(f[2]), Goods.Parse(f[3]), Int(f[4])),
                             "take-cover" => new TakeCoverCommand(Int(f[2]), ParseOnOff(f[3])),
                             "town-defence" => new TownDefenceCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "priority" => new PriorityCommand(Int(f[2]), ParseIds(f[4]), WorkPriorities.ParseLog(f[3])),
@@ -676,6 +734,8 @@ public sealed class CommandLog
                                 "sell" => false,
                                 _ => throw new FormatException($"exchange: \"{f[5]}\" should be buy or sell"),
                             }, Int(f[6])),
+                            "fair-trade" => new FairTradeCommand(Int(f[2]), Int(f[3]), Int(f[4])),
+                            "sandbox-event" => new SandboxWorldEventCommand(Int(f[2]), Int(f[3])),
                             "market-order" => new MarketOrderCommand(Int(f[2]), Goods.Parse(f[3]), Int(f[4]), Int(f[5])),
                             "guard" => new GuardCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4])),
                             "rally" => new RallyCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
@@ -695,8 +755,19 @@ public sealed class CommandLog
                             "army-strength" => new ArmyStrengthCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "army-sense" => new ArmySenseCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "army-siege" => new ArmySiegeCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
+                            "army-tactics" => new ArmyTacticsCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
+                            "army-counter" => new ArmyCounterCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
+                            "leader" => new LeaderCommand(Int(f[2]), Int(f[3])),
+                            "leader-says" => new LeaderSaysCommand(Int(f[2]), Int(f[3])),
+                            "army-host" => new ArmyHostCommand(Int(f[2]), ParseIds(f[3])),
+                            "general" => new GeneralCommand(Int(f[2]), ParseEnum<WarStrategy>(f[3]), Int(f[4]), Int(f[5])),
+                            "army-general" => new ArmyGeneralCommand(Int(f[2]), ParseIds(f[4]), ParseOnOff(f[3])),
+                            "army-plan" => new ArmyPlanCommand(Int(f[2]), Int(f[3]), ParseEnum<BattlePlan>(f[4]), ParsePlanRules(f[5])),
                             "evolve" => new EvolveCommand(Int(f[2]), ParseIds(f[4]), Name(f[3])),
                             "auto-evolve" => new AutoEvolveCommand(Int(f[2]), Name(f[3]), f[4] == "off" ? null : Name(f[4])),
+                            "learn-skill" => new LearnSkillCommand(Int(f[2]), Int(f[3]), Name(f[4])),
+                            "auto-skills" => new AutoSkillsCommand(Int(f[2]), ParseOnOff(f[3])),
+                            "hero-boldness" => new HeroBoldnessCommand(Int(f[2]), ParseIds(f[4]), Enum.Parse<HeroBoldness>(f[3], ignoreCase: true)),
                             "tame" => new TameCommand(Int(f[2]), ParseIds(f[4]), ParseChoice(f[3])),
                             "trade" => new TradeCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "market" => new MarketCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
@@ -705,6 +776,7 @@ public sealed class CommandLog
                             "bloom" => new BloomCommand(Int(f[2]), ParseIds(f[3])),
                             "search-ruin" => new SearchRuinCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "welcome-band" => new WelcomeBandCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
+                            "hire-company" => new HireCompanyCommand(Int(f[2]), Int(f[3])),
                             "earthwall" => new EarthWallCommand(Int(f[2]), ParseIds(f[7]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "icebridge" => new IceBridgeCommand(Int(f[2]), ParseIds(f[7]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "chasm" => new ChasmCommand(Int(f[2]), ParseIds(f[7]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
@@ -712,6 +784,7 @@ public sealed class CommandLog
                             "growforest" => new GrowForestCommand(Int(f[2]), ParseIds(f[7]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "hire" => new HireCommand(Int(f[2]), Int(f[3]), Name(f[4])),
                             "surrender" => new SurrenderCommand(Int(f[2])),
+                            "boon" => new PickBoonCommand(Int(f[2]), Int(f[3])),
                             "truce" => new TruceCommand(Int(f[2]), Int(f[3])),
                             "endtruce" => new EndTruceCommand(Int(f[2]), Int(f[3])),
                             "deal" => new TradeDealCommand(Int(f[2]), Int(f[3])),
@@ -758,6 +831,10 @@ public sealed class CommandLog
             Dominion = dominion,
             Awakening = awakening,
             Landfall = landfall,
+            WorldEvents = worldEvents,
+            Survival = survival,
+            Mission = mission,
+            Conquest = conquest,
             TreeScale = treeScale,
             Players = players,
             MapName = mapName,
@@ -812,6 +889,21 @@ public sealed class CommandLog
         Enum.TryParse<T>(s, ignoreCase: false, out var v) && Enum.IsDefined(v) && !int.TryParse(s, out _)
             ? v : throw new FormatException($"Unknown {typeof(T).Name} '{s}'");
 
+    /// <summary>A battle plan's rules as "when:do,when:do" ("-" with none).</summary>
+    private static string PlanRules(BattleRule[] rules) =>
+        rules.Length == 0 ? "-" : string.Join(',', rules.Select(r => $"{r.When}:{r.Do}"));
+
+    private static BattleRule[] ParsePlanRules(string s)
+    {
+        if (s == "-") return Array.Empty<BattleRule>();
+        return s.Split(',').Select(r =>
+        {
+            var p = r.Split(':');
+            if (p.Length != 2) throw new FormatException($"army-plan: \"{r}\" should be when:do");
+            return new BattleRule(ParseEnum<BattleWhen>(p[0]), ParseEnum<BattleDo>(p[1]));
+        }).ToArray();
+    }
+
     private static string Ids(int[] ids) => ids.Length == 0 ? "-" : string.Join(',', ids);
 
     private static string OnOff(bool on) => on ? "on" : "off";
@@ -862,6 +954,7 @@ public sealed class CommandLog
         ArmyGoal.GuardCaravans => "guard-caravans",
         ArmyGoal.ClearLairs => "clear-lairs",
         ArmyGoal.TakeSites => "take-sites",
+        ArmyGoal.Ambush => "ambush",
         _ => throw new NotSupportedException($"No log name for army goal {(int)g}"),
     };
 
@@ -876,8 +969,13 @@ public sealed class CommandLog
         "guard-caravans" => ArmyGoal.GuardCaravans,
         "clear-lairs" => ArmyGoal.ClearLairs,
         "take-sites" => ArmyGoal.TakeSites,
+        "ambush" => ArmyGoal.Ambush,
         _ => throw new FormatException($"Unknown army goal '{s}'"),
     };
+
+    private static SeaDuty ParseDuty(string s) =>
+        Enum.TryParse<SeaDuty>(s, ignoreCase: true, out var d) && Enum.IsDefined(d) && s == s.ToLowerInvariant() && !char.IsDigit(s[0])
+            ? d : throw new FormatException($"Unknown sea duty '{s}'");
 
     private static ArmyCall ParseCall(string s) => s switch
     {

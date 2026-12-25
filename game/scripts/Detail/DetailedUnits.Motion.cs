@@ -50,6 +50,11 @@ public partial class DetailedUnits
         public float Flinch, FlinchX, FlinchZ;
         /// <summary>How far into raising its weapon over a foe it has just cut down it is (0..1).</summary>
         public float Flourish;
+        /// <summary>
+        /// A flyer (the harpies): how far it is up in the air on its wings rather than standing (0..1), and how far into a
+        /// dive or a strike from the air it is (0..1), wings swept back and talons thrown forward (see <c>Flap</c>).
+        /// </summary>
+        public float Fly, Dive;
         /// <summary>Dead: how it falls.</summary>
         public Death? Death;
     }

@@ -38,6 +38,8 @@ public sealed partial class CombatSystem
             && hall.ColumnDistance(on.X + on.Def.SizeX / 2, on.Z + on.Def.SizeZ / 2) <= TownReach) return;
         // The governor raised the alarm (AutomationSystem.TownDefence.cs): it gathers on the side the enemy comes from.
         if (hall.AlarmUntil > _sim.Tick && Rally(i, hall)) return;
+        // The hue and cry (MonsterSystem.Skinchangers.cs): mischief was done in the town, and it searches round where.
+        if (hall.SearchUntil > _sim.Tick && Search(i, hall)) return;
         // On its way somewhere: it goes on.
         if (u.Order[i] == UnitOrder.Move) return;
         // At a point of its rounds (or before its first): an archer climbs a tower with room, else on to the next point.
@@ -52,6 +54,29 @@ public sealed partial class CombatSystem
             u.ArriveRadius[i] = GuardArrive;
             return;
         }
+    }
+
+    /// <summary>How far (columns) from where mischief was done the town guard spreads out to search for whoever did it.</summary>
+    public const int SearchSpread = 3;
+
+    /// <summary>
+    /// Town guard i of <paramref name="hall"/> during the hue and cry: it walks to (or holds) its own point on a ring
+    /// <see cref="SearchSpread"/> columns round where the mischief was done (each guard's by its id), so the guard spreads
+    /// over the spot and looks over everyone there. False if there is no ground to stand on there.
+    /// </summary>
+    private bool Search(int i, Building hall)
+    {
+        var u = U;
+        var (sx, sz) = RoundSteps[(int)((uint)u.Id[i] % RoundPoints)];
+        int x = hall.SearchX + sx * SearchSpread, z = hall.SearchZ + sz * SearchSpread;
+        if (!World.InBounds(x, 0, z)) return false;
+        if (u.Order[i] == UnitOrder.Move && Math.Max(Math.Abs(u.OrderX[i] - x), Math.Abs(u.OrderZ[i] - z)) <= 1) return true;
+        if (Math.Max(Math.Abs(u.X[i].FloorToInt() - x), Math.Abs(u.Z[i].FloorToInt() - z)) <= 2) return true;
+        int y = Walk.NearestStandLevel(World, x, z, u.Y[i], 6);
+        if (y < 0) return false;
+        _sim.SendUnit(i, x, z, y);
+        u.ArriveRadius[i] = GuardArrive;
+        return true;
     }
 
     /// <summary>

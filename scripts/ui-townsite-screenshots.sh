@@ -25,7 +25,7 @@ shot $OUT/ui-townsite-panel.png
 clickui empire_site_1
 wait 3
 key n
-mouse 800,120
+mouse 800,400
 wait 3
 print
 shot $OUT/ui-townsite-marked.png

@@ -20,6 +20,9 @@ public static partial class UnitModels
     private static readonly Color CrystalPale = new(0.86f, 0.74f, 1f);
     private static readonly Color Husk = new(0.66f, 0.62f, 0.52f);
     private static readonly Color BarrowGrass = new(0.36f, 0.46f, 0.26f);
+    private static readonly Color GraveStone = new(0.6f, 0.6f, 0.62f);
+    private static readonly Color GraveMoss = new(0.25f, 0.33f, 0.2f);
+    private static readonly Color Candle = new(0.45f, 1f, 0.5f);
     private static readonly Color BarrowGrassDark = new(0.28f, 0.37f, 0.2f);
     private static readonly Color BarrowStone = new(0.55f, 0.54f, 0.5f);
 
@@ -136,7 +139,34 @@ public static partial class UnitModels
             .Box(-16, 0, 15, -13, 1, 17, HivePaperDark).Box(-2, 0, 15, 1, 0, 17, HivePaper)
             .Box(10, 0, 18, 11, 1, 19, HornetAmber).Box(12, 0, 18, 12, 1, 19, HornetBlack)          // dead hornets
             .Box(-11, 0, -18, -10, 1, -17, HornetAmber).Box(-12, 0, -18, -12, 1, -17, HornetBlack),
+        // Rockmaws: round their pit, heaps of churned earth thrown up out of the hill, broken rock, and the tunnels' mouths
+        // fallen in where they came and went.
+        "rockmaw" => new Builder()
+            .Box(-19, 0, -18, -13, 3, -13, MawDirt).Box(-18, 4, -17, -14, 4, -14, MawDirtDark)           // spoil heaps
+            .Box(13, 0, 12, 18, 3, 17, MawDirt).Box(14, 4, 13, 17, 4, 16, MawDirtDark)
+            .Box(-18, 0, 10, -14, 1, 15, MawDirtDark).Clear(-17, 1, 11, -15, 1, 14)                      // a fallen-in mouth
+            .Box(13, 0, -17, 17, 2, -13, Rock).Box(14, 3, -16, 16, 3, -14, DarkRock)                   // broken rock
+            .Box(-4, 0, 15, 2, 1, 18, MawDirt).Box(4, 0, 16, 5, 2, 17, Bone).Box(-9, 0, -18, -8, 2, -17, Bone), // shed teeth
+        // Harpies: round their eyrie on its crag, rocks split off it, white droppings streaked down them, cracked bones and
+        // what they dropped from a height: a torn sack, an ingot, a worker's spade.
+        "harpy" => new Builder()
+            .Box(-19, 0, -18, -13, 6, -13, Rock).Box(-18, 7, -17, -14, 7, -14, DarkRock)            // split rocks
+            .Box(-17, 4, -13, -16, 6, -13, Bone)                                                     // white streaks
+            .Box(13, 0, 12, 18, 4, 17, Rock).Box(14, 5, 13, 17, 5, 16, DarkRock).Box(15, 2, 17, 16, 4, 17, Bone)
+            .Box(-18, 0, 10, -15, 2, 14, DarkRock)
+            .Box(12, 0, -14, 14, 1, -12, Bone).Box(16, 0, -18, 18, 0, -18, Bone)                     // cracked bones
+            .Box(-4, 0, 15, 0, 1, 18, Leather).Box(2, 0, 16, 4, 0, 17, Iron)                         // a torn sack, an ingot
+            .Box(6, 0, 15, 6, 0, 19, Wood).Box(5, 0, 19, 7, 0, 20, Iron)                             // a spade
+            .Box(-11, 0, -18, -9, 0, -17, HarpyFeather).Box(9, 0, 9, 10, 0, 11, HarpyFeather),       // dropped feathers
         // Gnolls: round their war totem, a ring of hide lean-tos, a fire pit of cracked bones and stolen sacks heaped up.
+        // Skinchangers: round their hollow, frames of bent sticks with skins stretched to dry, a worker's cart they took
+        // apart, and the tools and clothes of those they wore.
+        "skinchanger" => new Builder()
+            .Box(-18, 0, -16, -17, 5, -16, Wood).Box(-18, 1, -15, -17, 4, -13, SkinWorn)               // drying frames
+            .Box(15, 0, 13, 15, 5, 13, Wood).Box(14, 1, 14, 15, 4, 16, SkinGrey)
+            .Box(-17, 0, 11, -13, 1, 14, Wood).Box(-12, 0, 12, -12, 2, 12, Wood)                       // a cart, taken apart
+            .Box(13, 0, -16, 16, 0, -14, SkinApron).Box(12, 0, -12, 12, 2, -12, Iron)                  // an apron, a spade
+            .Box(-3, 0, 15, 2, 1, 17, Leather),                                                        // stolen sacks
         "gnoll" => new Builder()
             .Box(-19, 0, -18, -13, 5, -13, Hide).Box(-18, 6, -17, -14, 6, -14, Leather)                // lean-tos of hide
             .Box(13, 0, 12, 19, 5, 17, Hide).Box(14, 6, 13, 18, 6, 16, Leather)
@@ -192,6 +222,51 @@ public static partial class UnitModels
 
         // The hydra: a great wallow trampled into the swamp's mud, a dark pool in its middle where it sleeps, reeds round
         // it, and the wreckage of the towns it walked through: a cart wheel, a bell, shields and spilled gold.
+        // A necromancer: a ring of old grave-stones leaning every way on the swamp's mud, a black altar slab in the middle
+        // with green candles burning at its corners, a dead tree hung with bones, and skulls set out along the way in.
+        // The warlord: a ring of hide tents round a fire pit, a rack of spare axes and pikes, and the shields of beaten foes
+        // stuck on stakes along the way in.
+        "warlord" => new Builder()
+            .Box(-19, 0, -18, -12, 6, -12, Hide).Box(-18, 7, -17, -13, 7, -13, Leather)               // the tents
+            .Box(12, 0, -18, 19, 6, -12, Hide).Box(13, 7, -17, 18, 7, -13, Leather)
+            .Box(-19, 0, 11, -13, 5, 17, Hide).Box(13, 0, 11, 19, 5, 17, Hide)
+            .Box(-2, 0, -17, 1, 0, -14, DarkRock).Box(-1, 1, -16, 0, 1, -15, Fire)                    // the fire pit
+            .Box(6, 0, 14, 10, 0, 14, Wood).Box(6, 1, 14, 6, 6, 14, Wood).Box(10, 1, 14, 10, 6, 14, Wood) // the weapon rack
+            .Box(7, 2, 14, 7, 8, 14, Wood).Box(9, 2, 14, 9, 9, 14, Wood).Box(7, 8, 15, 7, 9, 15, Iron).Box(9, 9, 15, 9, 10, 15, Iron)
+            .Box(-8, 0, 12, -8, 4, 12, Wood).Box(-9, 3, 13, -7, 5, 13, Iron)                          // shields on stakes
+            .Box(-4, 0, 16, -4, 4, 16, Wood).Box(-5, 3, 17, -3, 5, 17, Leather)
+            .Box(-12, 0, -2, -9, 0, 1, Mud),
+        "necromancer" => new Builder()
+            .Box(-12, 0, -12, 11, 0, 12, BogMud).Box(-7, 0, -6, 6, 0, 6, MudWet)
+            .Box(-3, 1, -2, 2, 2, 1, Dark).Box(-4, 3, -3, 3, 3, 2, Dark)                       // the altar slab
+            .Box(-4, 4, -3, -4, 5, -3, Candle).Box(3, 4, -3, 3, 5, -3, Candle)                 // green candles at its corners
+            .Box(-4, 4, 2, -4, 4, 2, Candle).Box(3, 4, 2, 3, 4, 2, Candle)
+            .Box(-1, 4, -1, 0, 5, 0, Bone)                                                     // a skull on it
+            .Box(-11, 1, -4, -10, 6, -3, GraveStone).Box(-11, 7, -4, -11, 7, -3, GraveMoss)    // the ring of grave-stones
+            .Box(9, 1, -5, 10, 5, -4, GraveStone).Box(-8, 1, -11, -7, 7, -10, GraveStone)
+            .Box(5, 1, -11, 6, 6, -10, GraveStone).Box(6, 7, -11, 6, 7, -11, GraveMoss)
+            .Box(-11, 1, 6, -10, 5, 7, GraveStone).Box(10, 1, 5, 11, 6, 6, GraveStone)
+            .Box(-2, 1, -12, 1, 4, -11, GraveStone).Box(-1, 5, -12, 0, 5, -11, GraveStone)     // the tallest, a cross-headed one
+            .Box(-9, 1, 8, -9, 14, 8, BarkDark).Box(-9, 10, 8, -6, 10, 8, BarkDark)            // the dead tree
+            .Box(-12, 12, 8, -9, 12, 8, BarkDark).Box(-6, 7, 8, -6, 9, 8, Bone)                // bones hung from it
+            .Box(-3, 1, 9, -3, 1, 9, Bone).Box(2, 1, 9, 2, 1, 9, Bone)                         // skulls along the way in
+            .Box(-3, 1, 12, -3, 1, 12, Bone).Box(2, 1, 12, 2, 1, 12, Bone)
+            .Box(6, 1, 9, 8, 1, 9, Bone).Box(-6, 1, 3, -6, 1, 5, Bone),
+
+        // The dragon's lair: a scorched hollow in the hills, a ring of blackened boulders, the hoard heaped in the middle,
+        // the bones and broken arms of those who came for it, embers still glowing.
+        "dragon" => new Builder()
+            .Box(-13, 0, -13, 12, 0, 12, DarkRock).Box(-9, 0, -9, 8, 0, 8, Dark)                 // scorched ground
+            .Box(-13, 1, -13, -10, 5, -6, DarkRock).Box(9, 1, -12, 12, 6, -5, DarkRock)          // blackened boulders round it
+            .Box(-13, 1, 3, -10, 4, 10, DarkRock).Box(9, 1, 4, 12, 5, 11, DarkRock).Box(-4, 1, -13, 4, 7, -10, DarkRock)
+            .Box(-6, 1, -5, 5, 2, 4, Gold).Box(-4, 3, -3, 3, 4, 2, Gold).Box(-2, 5, -1, 1, 5, 0, Gold) // the hoard
+            .Box(6, 1, 6, 7, 1, 8, Gold).Box(-8, 1, 6, -7, 1, 6, Gold)                          // spilled coin
+            .Box(-2, 6, -2, -2, 6, -2, Crystal).Box(3, 3, 3, 3, 3, 3, CrystalPale)                // gems in it
+            .Box(7, 1, -3, 7, 1, 1, Bone).Box(-8, 1, -2, -8, 1, 2, Bone).Box(2, 1, 8, 5, 1, 8, Bone) // bones
+            .Box(-7, 2, -4, -7, 3, -4, Bone)                                                    // a skull
+            .Box(5, 1, -7, 5, 6, -7, Iron).Box(4, 4, -7, 6, 4, -7, Iron)                         // a sword stood in the ground
+            .Box(-6, 1, 7, -4, 3, 9, Iron),                                                      // a dented helm and shield
+
         "hydra" => new Builder()
             .Box(-12, 0, -12, 11, 0, 12, BogMud).Box(-9, 0, -8, 8, 0, 8, MudWet)
             .Box(-6, 0, -5, 5, 0, 5, BogPool)                                                  // the pool it sleeps in

@@ -73,6 +73,18 @@ public class GovernorUpgradeTests
     }
 
     [Fact]
+    public void AFullTownUpgradesItsHallWithoutWaitingForWorkers()
+    {
+        // Five workers and twenty soldiers fill the hall's 25 places; with no homes zone painted, a Zones governor
+        // has nowhere to put a house, so the great hall is the only way the town can grow.
+        var (sim, hall, cx, cz) = Town(workers: 5);
+        for (int k = 0; k < 20; k++) sim.SpawnUnit(0, "spearman", cx - 10 + k % 20, cz - 12 - k / 20);
+        Govern(sim, hall, GovernorFocus.Growth, GovernorMode.Zones);
+        for (int t = 0; t < 60 * Tps && hall.Upgrade == null; t++) sim.Step();
+        Assert.NotNull(hall.Upgrade);
+    }
+
+    [Fact]
     public void ItUpgradesOnlyOutOfWhatItCanSpare()
     {
         // A great hall is 150 wood and 150 stone: 249 wood leaves less than the 100 kept in hand.

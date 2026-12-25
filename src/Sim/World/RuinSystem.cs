@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Rts.Sim.Content;
 using Rts.Sim.Units;
 
@@ -26,6 +27,19 @@ public sealed class AncientRuin
     internal readonly int[] Work = new int[Simulation.WildPlayer + 1];
 
     public bool Searched => SearchedBy >= 0;
+
+    /// <summary>
+    /// A sealed vault in the deep caves (see <see cref="RuinSystem.Vaults"/>), not a ruin on the surface: not an ancient
+    /// site, known to a player only once found (see <see cref="RuinSystem.Knows"/>), and guarded.
+    /// </summary>
+    public bool Deep { get; init; }
+    /// <summary>
+    /// The lair (id) of the vault's guardians, 0 (a ruin on the surface, or a vault with none), or
+    /// <see cref="RuinSystem.Dormant"/> while they have not woken.
+    /// </summary>
+    public int Guards { get; internal set; }
+    /// <summary>For a vault: a bit for each player who knows where it is (see <see cref="RuinSystem.Knows"/>).</summary>
+    public int KnownBy { get; internal set; }
 
     /// <summary>As an ancient site (see <see cref="DominionSystem"/>): the player who holds it, or -1.</summary>
     public int Holder { get; internal set; } = -1;
@@ -65,6 +79,8 @@ public sealed class RuinSystem
 
     private readonly Simulation _sim;
     private readonly List<AncientRuin> _ruins = new();
+    private readonly List<AncientRuin> _sites = new();
+    private readonly List<AncientRuin> _vaults = new();
     // Units searching (in the order they started) and the ruin each searches.
     private readonly List<Searcher> _searchers = new();
 
@@ -83,8 +99,55 @@ public sealed class RuinSystem
 
     private UnitStore U => _sim.Units;
 
-    /// <summary>The map's ruins, in the map's order.</summary>
+    /// <summary>The map's ruins, in the map's order, then its sealed vaults (see <see cref="Vaults"/>).</summary>
     public IReadOnlyList<AncientRuin> Ruins => _ruins;
+
+    /// <summary>The old ruins on the surface, in the map's order: the first of <see cref="Ruins"/>, and the ancient sites (see <see cref="DominionSystem"/>).</summary>
+    public IReadOnlyList<AncientRuin> Sites => _sites;
+
+    /// <summary>
+    /// The sealed vaults in the deep caves (see <see cref="RegionMap.Vaults"/>), after the ruins in <see cref="Ruins"/>:
+    /// searched as a ruin is, but each holds one of the finds kept for them (<see cref="RuinFindDef.Deep"/>), is guarded
+    /// by a lair of <see cref="Content.ContentDb.VaultGuards"/> and cannot be searched while one of them lives (see
+    /// <see cref="Guarded"/>), and is known to a player only once found (see <see cref="Knows"/>).
+    /// </summary>
+    public IReadOnlyList<AncientRuin> Vaults => _vaults;
+
+    /// <summary>Columns (across) and levels within which a player's unit underground finds a vault.</summary>
+    public const int FindReach = 14, FindHeight = 6;
+
+    /// <summary>Vaults are looked for every this many ticks.</summary>
+    public const int FindEvery = 8;
+
+    /// <summary>
+    /// True if the player knows of the ruin: a ruin on the surface always (they see it as they see the land); a vault once
+    /// one of their units underground has come within <see cref="FindReach"/> of it, or the writing in an old ruin they
+    /// searched told them of it.
+    /// </summary>
+    public bool Knows(int player, AncientRuin ruin) =>
+        !ruin.Deep || (player >= 0 && player < Simulation.WildPlayer && (ruin.KnownBy & (1 << player)) != 0);
+
+    /// <summary>The vault the lair (id) guards, or null.</summary>
+    public AncientRuin? VaultGuardedBy(int lair)
+    {
+        if (lair == 0) return null;
+        foreach (var v in _vaults)
+            if (v.Guards == lair) return v;
+        return null;
+    }
+
+    /// <summary>
+    /// True while the vault's guardians are not all dead (always false for a ruin on the surface), and while they still
+    /// stand asleep in their niches, not yet woken (<see cref="Dormant"/>).
+    /// </summary>
+    public bool Guarded(AncientRuin ruin)
+    {
+        if (ruin.Guards == Dormant) return true;
+        if (ruin.Guards == 0 || _sim.Monsters.GetLair(ruin.Guards) is not { Cleared: false } lair) return false;
+        foreach (int id in lair.Pack)
+            if (U.IndexOf(id) is var i and >= 0 && U.Hp[i] > 0 && !U.Subdued[i]) return true;
+        return false;
+    }
 
     /// <summary>The ruin (index) the unit (id) is searching, or -1.</summary>
     public int Searching(int id)
@@ -98,12 +161,24 @@ public sealed class RuinSystem
     public int Progress(int player, int ruin) =>
         ruin >= 0 && ruin < _ruins.Count && player >= 0 && player <= Simulation.WildPlayer ? _ruins[ruin].Work[player] : 0;
 
-    /// <summary>The ruin whose walls stand round column (x, z) (within a block of them), or null.</summary>
+    /// <summary>The ruin on the surface whose walls stand round column (x, z) (within a block of them), or null.</summary>
     public AncientRuin? At(int x, int z)
     {
         int r = RegionGenerator.RuinHalf + 1;
-        foreach (var ruin in _ruins)
+        foreach (var ruin in _sites)
             if (Math.Abs(x - ruin.X) <= r && Math.Abs(z - ruin.Z) <= r) return ruin;
+        return null;
+    }
+
+    /// <summary>
+    /// The ruin or vault whose walls stand round block (x, y, z): within a block of them across, and from its floor to
+    /// <paramref name="above"/> levels over it. Null if none.
+    /// </summary>
+    public AncientRuin? At(int x, int y, int z, int above = 5)
+    {
+        int r = RegionGenerator.RuinHalf + 1;
+        foreach (var ruin in _ruins)
+            if (Math.Abs(x - ruin.X) <= r && Math.Abs(z - ruin.Z) <= r && y >= ruin.Y && y <= ruin.Y + above) return ruin;
         return null;
     }
 
@@ -115,6 +190,7 @@ public sealed class RuinSystem
         foreach (var r in _ruins)
         {
             Mix(r.X); Mix(r.Y); Mix(r.Z); Mix(r.Find?.Index ?? -1); Mix(r.SearchedBy); Mix(r.SearchedAt); Mix(r.Finder);
+            if (r.Deep) { Mix(r.Guards); Mix(r.KnownBy); }
             foreach (int w in r.Work) Mix(w);
         }
         Mix(_searchers.Count);
@@ -136,8 +212,10 @@ public sealed class RuinSystem
     public void Place()
     {
         _ruins.Clear();
+        _sites.Clear();
+        _vaults.Clear();
         _searchers.Clear();
-        var finds = new List<RuinFindDef>(_sim.Content.RuinFinds);
+        var finds = _sim.Content.RuinFinds.Where(f => !f.Deep).ToList();
         var rng = new DeterministicRandom(_sim.Map.Seed ^ 0x5E7A1C0FFEEUL);
         for (int k = finds.Count - 1; k > 0; k--)
         {
@@ -152,6 +230,107 @@ public sealed class RuinSystem
             _ruins.Add(new AncientRuin { Index = n, X = x, Y = y, Z = z, Find = find });
             n++;
         }
+        _sites.AddRange(_ruins);
+
+        // The vaults: the finds kept for them, shuffled on a stream of their own (the ruins' are dealt as they always were),
+        // each once while they last, then round again.
+        var deep = _sim.Content.RuinFinds.Where(f => f.Deep).ToList();
+        var vrng = new DeterministicRandom(_sim.Map.Seed ^ 0x7A017EDBEEFUL);
+        for (int k = deep.Count - 1; k > 0; k--)
+        {
+            int j = vrng.Range(0, k + 1);
+            (deep[k], deep[j]) = (deep[j], deep[k]);
+        }
+        int v = 0;
+        foreach (var (x, y, z) in _sim.Map.Vaults)
+        {
+            var vault = new AncientRuin { Index = n++, X = x, Y = y, Z = z, Find = deep.Count > 0 ? deep[v % deep.Count] : null, Deep = true };
+            _ruins.Add(vault);
+            _vaults.Add(vault);
+            v++;
+        }
+    }
+
+    /// <summary>
+    /// Match setup, once the lairs are placed: a lair of the first of <see cref="Content.ContentDb.VaultGuards"/> in each
+    /// vault, its den in the middle of the floor and its pack round it (the vaults' guardians come last of every lair, so
+    /// the rest are where they were without them). None if the data has no guardian.
+    /// </summary>
+    public void PlaceGuards()
+    {
+        if (_sim.Content.VaultGuards.Count == 0) return;
+        foreach (var vault in _vaults) vault.Guards = Dormant;
+    }
+
+    /// <summary>
+    /// <see cref="AncientRuin.Guards"/> of a vault whose guardians have not woken yet: they step out of the walls (their lair
+    /// is placed) the first time a player's unit underground comes within <see cref="FindReach"/> of the vault (see
+    /// <see cref="LookForVaults"/>). Until then nothing of theirs is in the match, so a match nobody delves in plays as it
+    /// would with no vaults at all, and they cost nothing to step.
+    /// </summary>
+    public const int Dormant = -1;
+
+    /// <summary>A vault's dormant guardians wake: their lair is placed at the vault (none if there is no room).</summary>
+    public void Wake(AncientRuin vault)
+    {
+        if (vault.Guards != Dormant) return;
+        vault.Guards = _sim.Monsters.Place(_sim.Content.VaultGuards[0], vault.X, vault.Z, near: vault.Y + 1) is { } lair ? lair.Id : 0;
+    }
+
+    /// <summary>
+    /// Every <see cref="FindEvery"/> ticks: a player's unit underground (natural ground over its head, see
+    /// <see cref="VisionSystem.Covered"/>) within <see cref="FindReach"/> columns and <see cref="FindHeight"/> levels of a
+    /// vault its player does not know of finds it (in vault order, then unit order).
+    /// </summary>
+    private void LookForVaults()
+    {
+        if (_vaults.Count == 0 || _sim.Tick % FindEvery != 0) return;
+        var u = U;
+        foreach (var vault in _vaults)
+        {
+            int all = (1 << Simulation.WildPlayer) - 1;
+            if ((vault.KnownBy & all) == all && vault.Guards != Dormant) continue;
+            for (int i = 0; i < u.Count; i++)
+            {
+                int p = u.Owner[i];
+                if (p < 0 || p >= Simulation.WildPlayer || u.Hp[i] <= 0 || u.Town[i] != 0) continue;
+                if ((vault.KnownBy & (1 << p)) != 0 && vault.Guards != Dormant) continue;
+                if (Math.Abs(u.Y[i] - (vault.Y + 1)) > FindHeight) continue;
+                int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+                if (Math.Abs(x - vault.X) > FindReach || Math.Abs(z - vault.Z) > FindReach) continue;
+                if (!VisionSystem.Covered(_sim.World, x, u.Y[i], z)) continue;
+                Wake(vault);
+                Learn(p, vault, told: false);
+            }
+        }
+    }
+
+    /// <summary>The player is told where the vault lies (a story mission's vault stage, see <see cref="CampaignSystem"/>).</summary>
+    internal void Reveal(int player, AncientRuin vault) => Learn(player, vault, told: true);
+
+    /// <summary>The player learns where the vault lies (once).</summary>
+    private void Learn(int player, AncientRuin vault, bool told)
+    {
+        if ((vault.KnownBy & (1 << player)) != 0) return;
+        vault.KnownBy |= 1 << player;
+        _sim.Events.VaultFound(player, vault, told);
+    }
+
+    /// <summary>
+    /// The writing in a searched ruin on the surface tells its finder of the nearest vault they do not know of yet (ties to
+    /// the earlier vault).
+    /// </summary>
+    private void TellOfVault(int player, AncientRuin ruin)
+    {
+        AncientRuin? best = null;
+        long bestD = long.MaxValue;
+        foreach (var vault in _vaults)
+        {
+            if (Knows(player, vault) || vault.Searched) continue;
+            long d = (long)(vault.X - ruin.X) * (vault.X - ruin.X) + (long)(vault.Z - ruin.Z) * (vault.Z - ruin.Z);
+            if (d < bestD) (bestD, best) = (d, vault);
+        }
+        if (best != null) Learn(player, best, told: true);
     }
 
     // --- Searching ---------------------------------------------------------------------------------
@@ -170,7 +349,7 @@ public sealed class RuinSystem
     /// <summary>True if the player can send any of these units (indexes) to search the ruin (index) now.</summary>
     public bool CanUse(int player, int ruin, IEnumerable<int> units)
     {
-        if (ruin < 0 || ruin >= _ruins.Count || _ruins[ruin].Searched) return false;
+        if (ruin < 0 || ruin >= _ruins.Count || _ruins[ruin].Searched || !Knows(player, _ruins[ruin]) || Guarded(_ruins[ruin])) return false;
         foreach (int i in units)
             if (i >= 0 && i < U.Count && U.Owner[i] == player && CanSearch(i)) return true;
         return false;
@@ -181,6 +360,7 @@ public sealed class RuinSystem
     {
         if (c.Ruin < 0 || c.Ruin >= _ruins.Count || _ruins[c.Ruin].Searched) return;
         var ruin = _ruins[c.Ruin];
+        if (!Knows(c.PlayerId, ruin) || Guarded(ruin)) return; // a vault nobody told them of, or its guardians still about
         var u = U;
         foreach (int i in _sim.OwnedUnits(c))
         {
@@ -244,6 +424,7 @@ public sealed class RuinSystem
     /// </summary>
     public void Step()
     {
+        LookForVaults();
         if (_searchers.Count == 0) return;
         var u = U;
         Span<int> hands = stackalloc int[Simulation.WildPlayer + 1];
@@ -265,7 +446,7 @@ public sealed class RuinSystem
                     _searchers.RemoveAt(k--);
                     continue;
                 }
-                if (walking || hands[s.Player] >= MaxHands) continue;
+                if (walking || hands[s.Player] >= MaxHands || Guarded(ruin)) continue;
                 hands[s.Player]++;
                 if (++ruin.Work[s.Player] >= SearchTicks && first < 0) first = k;
             }
@@ -284,18 +465,14 @@ public sealed class RuinSystem
         ruin.Finder = s.Id;
         _searchers.RemoveAll(o => o.Ruin == ruin.Index);
         _sim.Economy.Discover(p, Rts.Sim.Content.Discovery.Ruin);
+        if (!ruin.Deep) TellOfVault(p, ruin);
+        else ruin.KnownBy |= 1 << p;
         if (ruin.Find is not { } find) return;
         if (find.Goods.Length > 0 && _sim.Economy.NearestStorage(p, ruin.X, ruin.Z) is { } store)
             foreach (var g in find.Goods) store.Stock[(int)g.Good] += g.Amount;
         if (find.Relic is { } relic)
         {
-            var def = _sim.Content.Units[u.Def[i]];
-            if (u.Relic[i] == 0 && def.Damage > 0 && def.Role != UnitRole.Worker)
-            {
-                u.Relic[i] = (short)(relic.Index + 1);
-                u.Hp[i] = Math.Min(_sim.MaxHpOf(i), u.Hp[i] + relic.Hp);
-            }
-            else _sim.Items.Drop(relic, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), p);
+            if (!_sim.GiveRelic(i, relic)) _sim.Items.Drop(relic, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), p);
         }
         _sim.Events.RuinSearched(p, ruin, s.Id);
     }

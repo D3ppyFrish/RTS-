@@ -61,6 +61,22 @@ public enum UnitStance : byte
     Retreat,
 }
 
+/// <summary>
+/// How boldly a hero fights on its own (see "Hero tactics" in docs/rules.md, <c>HeroSystem.Tactics.cs</c>): which enemy
+/// heroes and bosses it takes on and how hurt it lets itself get before it pulls out. Steady is the default.
+/// </summary>
+public enum HeroBoldness : byte
+{
+    /// <summary>Takes on a hero or boss it is a match for; pulls out at a third of its hit points.</summary>
+    Steady = 0,
+    /// <summary>Takes on only one it clearly beats; pulls out at half its hit points.</summary>
+    Cautious,
+    /// <summary>Takes on one it might beat; fights on to a fifth of its hit points.</summary>
+    Bold,
+    /// <summary>No hero tactics: it fights as any soldier does.</summary>
+    Off,
+}
+
 /// <summary>Work a unit is doing, on top of its movement (see <see cref="Economy.EconomySystem"/>).</summary>
 public enum UnitJob : byte
 {
@@ -397,6 +413,26 @@ public sealed class UnitStore
     /// </summary>
     public int[] Valor = Array.Empty<int>();
 
+    /// <summary>A hero's renown: what it has earned toward its hero levels since it became a hero (see <see cref="HeroSystem"/>).</summary>
+    public int[] Renown = Array.Empty<int>();
+
+    /// <summary>How boldly a hero fights on its own (see <c>HeroSystem.Tactics.cs</c>): Steady unless its player said otherwise.</summary>
+    public HeroBoldness[] Boldness = Array.Empty<HeroBoldness>();
+    /// <summary>
+    /// A hero that pulled out of a fight to heal: where it goes back to once it is fit, packed as x * 65536 + z + 1, or 0
+    /// (see <c>HeroSystem.Tactics.cs</c>).
+    /// </summary>
+    public int[] Rejoin = Array.Empty<int>();
+
+    /// <summary>
+    /// The skills a hero has learned, one to a hero level from level 2: the skill's index in
+    /// <see cref="Content.ContentDb.HeroSkills"/> plus 1, <see cref="HeroSystem.SlotBits"/> bits a level, 0 for none yet.
+    /// </summary>
+    public int[] Learned = Array.Empty<int>();
+
+    /// <summary>The tick a hero's second wind can come again (see <see cref="HeroSystem"/>).</summary>
+    public long[] WindReady = Array.Empty<long>();
+
     // Monsters (see MonsterSystem).
     /// <summary>
     /// A wild monster a taming faction beat: it is its new owner's, but lies low (no orders, no fighting)
@@ -405,6 +441,14 @@ public sealed class UnitStore
     public bool[] Subdued = Array.Empty<bool>();
     /// <summary>The relic the unit bears (its index in <see cref="Content.ContentDb.Relics"/> plus one), or 0 for none.</summary>
     public short[] Relic = Array.Empty<short>();
+    /// <summary>A hero's second and third relics, as <see cref="Relic"/> (see <see cref="Simulation.RelicSlotsOf"/>); 0 for none.</summary>
+    public short[] Relic2 = Array.Empty<short>(), Relic3 = Array.Empty<short>();
+    /// <summary>True if unit i bears any relic.</summary>
+    public bool BearsAnyRelic(int i) => Relic[i] != 0 || Relic2[i] != 0 || Relic3[i] != 0;
+    /// <summary>The ticks a relic's power can come again: a quake, a ward, a war horn (see <see cref="CombatSystem"/>'s Relics part).</summary>
+    public long[] QuakeReady = Array.Empty<long>(), WardReady = Array.Empty<long>(), HornReady = Array.Empty<long>();
+    /// <summary>Ticks left of the charge a war horn relic's bearer is sounding (0 if none).</summary>
+    public int[] HornLeft = Array.Empty<int>();
     /// <summary>
     /// The boat the unit rides in (its id, see <see cref="BoatSystem"/>), or 0 on foot. A unit aboard goes where the boat
     /// goes and takes no orders until it is put ashore.
@@ -418,6 +462,13 @@ public sealed class UnitStore
     /// nobody does), take no orders, need no housing and eat nothing.
     /// </summary>
     public int[] Town = Array.Empty<int>();
+
+    /// <summary>
+    /// The mercenary company the unit serves (see <see cref="MercenarySystem"/>): its index plus one while it fights for
+    /// its employer, minus that while it is leaving (walking home, taking no orders), 0 for any other unit. A company's
+    /// soldiers need no housing.
+    /// </summary>
+    public int[] Company = Array.Empty<int>();
 
     /// <summary>
     /// How hurt each part of each unit is: the hit points lost there and not yet mended, at most 255, at
@@ -448,6 +499,17 @@ public sealed class UnitStore
     /// look (<see cref="CombatSystem.StepBurst"/>), and the ticks its blows still deal more since it came up.
     /// </summary>
     public bool[] Burrowed = Array.Empty<bool>();
+    /// <summary>
+    /// True while a burrowing monster tunnels under the ground (see <c>MonsterSystem.Burrows.cs</c>): it is off the land,
+    /// moved by the monsters and not by walking, nobody can strike it or be struck by it, and only the churned earth
+    /// over it shows where it is.
+    /// </summary>
+    public bool[] Delving = Array.Empty<bool>();
+    /// <summary>
+    /// For a skinchanger in disguise (see <c>MonsterSystem.Skinchangers.cs</c>): the player whose worker it looks like,
+    /// plus one; 0 for a unit in its own shape. Nobody picks a unit in disguise to fight on their own, and it fights nobody.
+    /// </summary>
+    public byte[] Guise = Array.Empty<byte>();
     public int[] BurstLeft = Array.Empty<int>();
     /// <summary>
     /// The players who bear the unit a grudge, a bit (1 &lt;&lt; player) each (the Dwarves' Book of Grudges, see
@@ -578,6 +640,8 @@ public sealed class UnitStore
     /// <summary>Ticks left of the stagger a blow put the unit in (the Dwarves' Staggering blows), and ticks until it can be
     /// staggered again; 0 for none (see <c>CombatSystem.Stagger.cs</c>).</summary>
     public int[] Staggered = Array.Empty<int>(), StaggerFree = Array.Empty<int>();
+    /// <summary>Ticks left frozen fast in the ice (see CombatSystem.Elements.cs): it neither walks nor strikes; 0 when not.</summary>
+    public int[] Frozen = Array.Empty<int>();
     /// <summary>Ticks left of the unit's thirst for vengeance after one of its kin fell near it (the Dwarves' Avenge the
     /// fallen), and how many percent harder it strikes meanwhile; 0 for none (see <c>CombatSystem.Vengeance.cs</c>).</summary>
     public int[] Avenging = Array.Empty<int>(), AvengeMore = Array.Empty<int>();
@@ -635,6 +699,11 @@ public sealed class UnitStore
     /// and healing back to full, then ticks left soft after it, slower and with no armour. Both 0: not molting.
     /// </summary>
     public int[] Molting = Array.Empty<int>(), Soft = Array.Empty<int>();
+    /// <summary>
+    /// A flyer (see <see cref="UnitDef.Flight"/>, <c>UnitMovement.Flight.cs</c>): ticks left that it stays down after a
+    /// blow before it climbs again; 0 when it is not held low.
+    /// </summary>
+    public int[] Low = Array.Empty<int>();
 
     public int Wound(int i, BodyPart part) => Wounds[i * Body.Parts + (int)part];
     public bool IsBleeding(int i, BodyPart part) => (Bleeding[i] & (1 << (int)part)) != 0;
@@ -704,15 +773,24 @@ public sealed class UnitStore
         Priorities[i] = 0;
         Xp[i] = 0;
         Valor[i] = 0;
+        Renown[i] = Learned[i] = 0;
+        Boldness[i] = HeroBoldness.Steady;
+        Rejoin[i] = 0;
+        WindReady[i] = 0;
         Subdued[i] = false;
-        Relic[i] = 0;
+        Relic[i] = Relic2[i] = Relic3[i] = 0;
+        QuakeReady[i] = WardReady[i] = HornReady[i] = 0;
+        HornLeft[i] = 0;
         Aboard[i] = 0;
         Town[i] = 0;
+        Company[i] = 0;
         Array.Clear(Wounds, i * Body.Parts, Body.Parts);
         Array.Clear(ExtraArmour, i * Body.Parts, Body.Parts);
         StopBleeding(i);
         Cutter[i] = 0;
         Burrowed[i] = false;
+        Delving[i] = false;
+        Guise[i] = 0;
         BurstLeft[i] = 0;
         Grudged[i] = 0;
         ShieldWall[i] = false;
@@ -732,10 +810,11 @@ public sealed class UnitStore
         SmokeWait[i] = CaltropWait[i] = StepWait[i] = SabotageWait[i] = CutWait[i] = 0;
         Illusion[i] = GlamourWait[i] = DarkWait[i] = CurseWait[i] = SleepWait[i] = Asleep[i] = WardWait[i] = CaveWait[i] = Called[i] = 0;
         Marching[i] = Winded[i] = MarchWait[i] = 0;
-        Penned[i] = PenFor[i] = RunStage[i] = RunDef[i] = Tired[i] = Webbed[i] = WebPace[i] = Hobbled[i] = HobblePace[i] = Bewitched[i] = BewitchCut[i] = Corroded[i] = CorrodeMore[i] = Staggered[i] = StaggerFree[i] = Avenging[i] = AvengeMore[i] = Lusting[i] = LustPace[i] = Entangled[i] = EntangleFree[i] = Glowing[i] = Dashing[i] = TailWait[i] = Poisoned[i] = PoisonRate[i] = NumbPace[i] = SpitWait[i] = 0;
+        Penned[i] = PenFor[i] = RunStage[i] = RunDef[i] = Tired[i] = Webbed[i] = WebPace[i] = Hobbled[i] = HobblePace[i] = Bewitched[i] = BewitchCut[i] = Corroded[i] = CorrodeMore[i] = Staggered[i] = StaggerFree[i] = Frozen[i] = Avenging[i] = AvengeMore[i] = Lusting[i] = LustPace[i] = Entangled[i] = EntangleFree[i] = Glowing[i] = Dashing[i] = TailWait[i] = Poisoned[i] = PoisonRate[i] = NumbPace[i] = SpitWait[i] = 0;
         Plagued[i] = PlagueFree[i] = 0;
         GlowBy[i] = 0;
         Molting[i] = Soft[i] = 0;
+        Low[i] = 0;
         RunAX[i] = RunAZ[i] = RunBX[i] = RunBZ[i] = RunLeft[i] = Fix64.Zero;
         SlideX[i] = SlideZ[i] = Fix64.Zero;
         LookX[i] = LookZ[i] = 0;
@@ -829,20 +908,25 @@ public sealed class UnitStore
             Mix(Cooldown[i]); Mix(Morale[i]); Mix(Rout[i]); Mix(ChaseRetry[i]); Mix(CombatWait[i]); Mix(HitBy[i]); Mix(BreachFor[i]);
             Mix(LosBlocked[i] ? 1 : 0); Mix((int)Stance[i]); Mix(LastFight[i]); Mix(Mending[i].Raw); Mix(PatchingUp[i] ? 1 : 0);
             Mix(Auto[i] ? 1 : 0); Mix(Held[i] ? 1 : 0); Mix(AutoCast[i] ? 1 : 0); Mix((long)Priorities[i]);
-            Mix(Xp[i]); Mix(Valor[i]); Mix(Subdued[i] ? 1 : 0); Mix(Town[i]); Mix(Relic[i]); Mix(Aboard[i]);
+            Mix(Xp[i]); Mix(Valor[i]); Mix(Renown[i]); Mix(Learned[i]); Mix(WindReady[i]); Mix(Subdued[i] ? 1 : 0); Mix(Town[i]); Mix(Company[i]); Mix(Relic[i]); Mix(Aboard[i]);
+            if (Boldness[i] != HeroBoldness.Steady || Rejoin[i] != 0) { Mix((int)Boldness[i] + 77); Mix(Rejoin[i]); }
+            if (Relic2[i] != 0 || Relic3[i] != 0 || HornLeft[i] != 0) { Mix(Relic2[i]); Mix(Relic3[i]); Mix(HornLeft[i]); }
+            if (QuakeReady[i] != 0 || WardReady[i] != 0 || HornReady[i] != 0) { Mix(QuakeReady[i]); Mix(WardReady[i]); Mix(HornReady[i]); }
             for (int p = 0; p < Body.Parts; p++)
                 Mix(Wounds[i * Body.Parts + p] | ExtraArmour[i * Body.Parts + p] << 8 | BleedLeft[i * Body.Parts + p] << 16);
             Mix(Bleeding[i]); Mix(Grievous[i]); Mix(Cutter[i]);
-            Mix(Burrowed[i] ? 1 : 0); Mix(BurstLeft[i]); Mix(Grudged[i]);
+            Mix(Burrowed[i] ? 1 : 0); Mix(Delving[i] ? 1 : 0); Mix(BurstLeft[i]);
+            if (Guise[i] != 0) Mix(Guise[i] + 1000); Mix(Grudged[i]);
             Mix(ShieldWall[i] ? 1 : 0); Mix(WallX[i].Raw); Mix(WallZ[i].Raw); Mix(RootX[i].Raw); Mix(RootZ[i].Raw); Mix(Stunned[i]); Mix(Kite[i]);
             Mix(GoreX[i].Raw); Mix(GoreZ[i].Raw); Mix(GoreRun[i].Raw); Mix(GoreStill[i]); Mix(BraceX[i].Raw); Mix(BraceZ[i].Raw); Mix(Braced[i]);
             Mix(DrumLeft[i]); Mix(DrumWait[i]); Mix(ChargeMark[i]); Mix(ChargeLeft[i]); Mix(ChargeBlow[i]);
             Mix(SmokeWait[i]); Mix(CaltropWait[i]); Mix(StepWait[i]); Mix(SabotageWait[i]); Mix(CutWait[i]);
             Mix(Illusion[i]); Mix(GlamourWait[i]); Mix(DarkWait[i]); Mix(CurseWait[i]); Mix(SleepWait[i]); Mix(Asleep[i]); Mix(WardWait[i]); Mix(CaveWait[i]); Mix(Called[i]);
             Mix(Marching[i]); Mix(Winded[i]); Mix(MarchWait[i]);
-            Mix(Penned[i]); Mix(PenFor[i]); Mix(RunStage[i]); Mix(RunDef[i]); Mix(Tired[i]); Mix(Webbed[i]); Mix(WebPace[i]); Mix(Hobbled[i]); Mix(HobblePace[i]); Mix(Bewitched[i]); Mix(BewitchCut[i]); Mix(Corroded[i]); Mix(CorrodeMore[i]); Mix(Staggered[i]); Mix(StaggerFree[i]); Mix(Avenging[i]); Mix(AvengeMore[i]); Mix(Lusting[i]); Mix(LustPace[i]); Mix(Entangled[i]); Mix(EntangleFree[i]); Mix(Glowing[i]); Mix(GlowBy[i]); Mix(Dashing[i]); Mix(TailWait[i]); Mix(Poisoned[i]); Mix(PoisonRate[i]); Mix(NumbPace[i]); Mix(SpitWait[i]);
+            Mix(Penned[i]); Mix(PenFor[i]); Mix(RunStage[i]); Mix(RunDef[i]); Mix(Tired[i]); Mix(Webbed[i]); Mix(WebPace[i]); Mix(Hobbled[i]); Mix(HobblePace[i]); Mix(Bewitched[i]); Mix(BewitchCut[i]); Mix(Corroded[i]); Mix(CorrodeMore[i]); Mix(Staggered[i]); Mix(StaggerFree[i]); Mix(Frozen[i]); Mix(Avenging[i]); Mix(AvengeMore[i]); Mix(Lusting[i]); Mix(LustPace[i]); Mix(Entangled[i]); Mix(EntangleFree[i]); Mix(Glowing[i]); Mix(GlowBy[i]); Mix(Dashing[i]); Mix(TailWait[i]); Mix(Poisoned[i]); Mix(PoisonRate[i]); Mix(NumbPace[i]); Mix(SpitWait[i]);
             Mix(Plagued[i]); Mix(PlagueFree[i]);
             Mix(Molting[i]); Mix(Soft[i]);
+            Mix(Low[i]);
             Mix(RunAX[i].Raw); Mix(RunAZ[i].Raw); Mix(RunBX[i].Raw); Mix(RunBZ[i].Raw); Mix(RunLeft[i].Raw);
         }
         return h;
@@ -870,11 +954,13 @@ public sealed class UnitStore
         ChaseRetry[to] = ChaseRetry[from]; CombatWait[to] = CombatWait[from]; HitBy[to] = HitBy[from]; BreachFor[to] = BreachFor[from];
         LosBlocked[to] = LosBlocked[from]; Stance[to] = Stance[from]; LastFight[to] = LastFight[from]; Mending[to] = Mending[from]; PatchingUp[to] = PatchingUp[from];
         Auto[to] = Auto[from]; Held[to] = Held[from]; AutoCast[to] = AutoCast[from]; Priorities[to] = Priorities[from];
-        Xp[to] = Xp[from]; Valor[to] = Valor[from]; Subdued[to] = Subdued[from]; Town[to] = Town[from]; Relic[to] = Relic[from]; Aboard[to] = Aboard[from];
+        Xp[to] = Xp[from]; Valor[to] = Valor[from]; Renown[to] = Renown[from]; Boldness[to] = Boldness[from]; Rejoin[to] = Rejoin[from]; Learned[to] = Learned[from]; WindReady[to] = WindReady[from]; Subdued[to] = Subdued[from]; Town[to] = Town[from]; Company[to] = Company[from]; Relic[to] = Relic[from]; Aboard[to] = Aboard[from];
+        Relic2[to] = Relic2[from]; Relic3[to] = Relic3[from]; HornLeft[to] = HornLeft[from];
+        QuakeReady[to] = QuakeReady[from]; WardReady[to] = WardReady[from]; HornReady[to] = HornReady[from];
         Array.Copy(Wounds, from * Body.Parts, Wounds, to * Body.Parts, Body.Parts);
         Array.Copy(ExtraArmour, from * Body.Parts, ExtraArmour, to * Body.Parts, Body.Parts);
         Bleeding[to] = Bleeding[from]; Grievous[to] = Grievous[from]; Cutter[to] = Cutter[from];
-        Burrowed[to] = Burrowed[from]; BurstLeft[to] = BurstLeft[from]; Grudged[to] = Grudged[from];
+        Burrowed[to] = Burrowed[from]; Delving[to] = Delving[from]; Guise[to] = Guise[from]; BurstLeft[to] = BurstLeft[from]; Grudged[to] = Grudged[from];
         ShieldWall[to] = ShieldWall[from]; WallX[to] = WallX[from]; WallZ[to] = WallZ[from]; RootX[to] = RootX[from]; RootZ[to] = RootZ[from]; Stunned[to] = Stunned[from]; Kite[to] = Kite[from];
         GoreX[to] = GoreX[from]; GoreZ[to] = GoreZ[from]; GoreRun[to] = GoreRun[from]; GoreStill[to] = GoreStill[from]; BraceX[to] = BraceX[from]; BraceZ[to] = BraceZ[from]; Braced[to] = Braced[from];
         DrumLeft[to] = DrumLeft[from]; DrumWait[to] = DrumWait[from];
@@ -882,9 +968,10 @@ public sealed class UnitStore
         Illusion[to] = Illusion[from]; GlamourWait[to] = GlamourWait[from]; DarkWait[to] = DarkWait[from]; CurseWait[to] = CurseWait[from]; SleepWait[to] = SleepWait[from]; Asleep[to] = Asleep[from]; WardWait[to] = WardWait[from]; CaveWait[to] = CaveWait[from]; Called[to] = Called[from];
         Marching[to] = Marching[from]; Winded[to] = Winded[from]; MarchWait[to] = MarchWait[from];
         ChargeMark[to] = ChargeMark[from]; ChargeLeft[to] = ChargeLeft[from]; ChargeBlow[to] = ChargeBlow[from];
-        Penned[to] = Penned[from]; PenFor[to] = PenFor[from]; RunStage[to] = RunStage[from]; RunDef[to] = RunDef[from]; Tired[to] = Tired[from]; Webbed[to] = Webbed[from]; WebPace[to] = WebPace[from]; Hobbled[to] = Hobbled[from]; HobblePace[to] = HobblePace[from]; Bewitched[to] = Bewitched[from]; BewitchCut[to] = BewitchCut[from]; Corroded[to] = Corroded[from]; CorrodeMore[to] = CorrodeMore[from]; Staggered[to] = Staggered[from]; StaggerFree[to] = StaggerFree[from]; Avenging[to] = Avenging[from]; AvengeMore[to] = AvengeMore[from]; Lusting[to] = Lusting[from]; LustPace[to] = LustPace[from]; Entangled[to] = Entangled[from]; EntangleFree[to] = EntangleFree[from]; Glowing[to] = Glowing[from]; GlowBy[to] = GlowBy[from]; Dashing[to] = Dashing[from]; TailWait[to] = TailWait[from]; Poisoned[to] = Poisoned[from]; PoisonRate[to] = PoisonRate[from]; NumbPace[to] = NumbPace[from]; SpitWait[to] = SpitWait[from];
+        Penned[to] = Penned[from]; PenFor[to] = PenFor[from]; RunStage[to] = RunStage[from]; RunDef[to] = RunDef[from]; Tired[to] = Tired[from]; Webbed[to] = Webbed[from]; WebPace[to] = WebPace[from]; Hobbled[to] = Hobbled[from]; HobblePace[to] = HobblePace[from]; Bewitched[to] = Bewitched[from]; BewitchCut[to] = BewitchCut[from]; Corroded[to] = Corroded[from]; CorrodeMore[to] = CorrodeMore[from]; Staggered[to] = Staggered[from]; StaggerFree[to] = StaggerFree[from]; Frozen[to] = Frozen[from]; Avenging[to] = Avenging[from]; AvengeMore[to] = AvengeMore[from]; Lusting[to] = Lusting[from]; LustPace[to] = LustPace[from]; Entangled[to] = Entangled[from]; EntangleFree[to] = EntangleFree[from]; Glowing[to] = Glowing[from]; GlowBy[to] = GlowBy[from]; Dashing[to] = Dashing[from]; TailWait[to] = TailWait[from]; Poisoned[to] = Poisoned[from]; PoisonRate[to] = PoisonRate[from]; NumbPace[to] = NumbPace[from]; SpitWait[to] = SpitWait[from];
         Plagued[to] = Plagued[from]; PlagueFree[to] = PlagueFree[from];
         Molting[to] = Molting[from]; Soft[to] = Soft[from];
+        Low[to] = Low[from];
         RunAX[to] = RunAX[from]; RunAZ[to] = RunAZ[from]; RunBX[to] = RunBX[from]; RunBZ[to] = RunBZ[from]; RunLeft[to] = RunLeft[from];
         Array.Copy(BleedLeft, from * Body.Parts, BleedLeft, to * Body.Parts, Body.Parts);
     }
@@ -912,16 +999,18 @@ public sealed class UnitStore
         Array.Resize(ref Cooldown, capacity); Array.Resize(ref Morale, capacity); Array.Resize(ref Rout, capacity);
         Array.Resize(ref ChaseRetry, capacity); Array.Resize(ref CombatWait, capacity); Array.Resize(ref HitBy, capacity);
         Array.Resize(ref BreachFor, capacity);
-        Array.Resize(ref LosBlocked, capacity); Array.Resize(ref PatchingUp, capacity); Array.Resize(ref Stance, capacity);
+        Array.Resize(ref LosBlocked, capacity); Array.Resize(ref PatchingUp, capacity); Array.Resize(ref Stance, capacity); Array.Resize(ref Boldness, capacity); Array.Resize(ref Rejoin, capacity);
         Array.Resize(ref LastFight, capacity); Array.Resize(ref Mending, capacity);
         Array.Resize(ref Auto, capacity); Array.Resize(ref Held, capacity); Array.Resize(ref AutoCast, capacity); Array.Resize(ref Priorities, capacity);
-        Array.Resize(ref Xp, capacity); Array.Resize(ref Valor, capacity); Array.Resize(ref Subdued, capacity); Array.Resize(ref Town, capacity);
-        Array.Resize(ref Relic, capacity);
+        Array.Resize(ref Xp, capacity); Array.Resize(ref Valor, capacity);
+        Array.Resize(ref Renown, capacity); Array.Resize(ref Learned, capacity); Array.Resize(ref WindReady, capacity); Array.Resize(ref Subdued, capacity); Array.Resize(ref Town, capacity); Array.Resize(ref Company, capacity);
+        Array.Resize(ref Relic, capacity); Array.Resize(ref Relic2, capacity); Array.Resize(ref Relic3, capacity);
+        Array.Resize(ref QuakeReady, capacity); Array.Resize(ref WardReady, capacity); Array.Resize(ref HornReady, capacity); Array.Resize(ref HornLeft, capacity);
         Array.Resize(ref Aboard, capacity);
         Array.Resize(ref Wounds, capacity * Body.Parts); Array.Resize(ref ExtraArmour, capacity * Body.Parts);
         Array.Resize(ref Bleeding, capacity); Array.Resize(ref BleedLeft, capacity * Body.Parts);
         Array.Resize(ref Cutter, capacity); Array.Resize(ref Grievous, capacity);
-        Array.Resize(ref Burrowed, capacity); Array.Resize(ref BurstLeft, capacity); Array.Resize(ref Grudged, capacity);
+        Array.Resize(ref Burrowed, capacity); Array.Resize(ref Delving, capacity); Array.Resize(ref Guise, capacity); Array.Resize(ref BurstLeft, capacity); Array.Resize(ref Grudged, capacity);
         Array.Resize(ref ShieldWall, capacity); Array.Resize(ref WallX, capacity); Array.Resize(ref WallZ, capacity); Array.Resize(ref RootX, capacity); Array.Resize(ref RootZ, capacity);
         Array.Resize(ref Stunned, capacity);
         Array.Resize(ref Kite, capacity);
@@ -932,9 +1021,10 @@ public sealed class UnitStore
         Array.Resize(ref Marching, capacity); Array.Resize(ref Winded, capacity); Array.Resize(ref MarchWait, capacity);
         Array.Resize(ref ChargeMark, capacity); Array.Resize(ref ChargeLeft, capacity); Array.Resize(ref ChargeBlow, capacity);
         Array.Resize(ref Penned, capacity); Array.Resize(ref PenFor, capacity); Array.Resize(ref RunStage, capacity);
-        Array.Resize(ref RunDef, capacity); Array.Resize(ref Tired, capacity); Array.Resize(ref Webbed, capacity); Array.Resize(ref WebPace, capacity); Array.Resize(ref Hobbled, capacity); Array.Resize(ref HobblePace, capacity); Array.Resize(ref Bewitched, capacity); Array.Resize(ref BewitchCut, capacity); Array.Resize(ref Corroded, capacity); Array.Resize(ref CorrodeMore, capacity); Array.Resize(ref Staggered, capacity); Array.Resize(ref StaggerFree, capacity); Array.Resize(ref Avenging, capacity); Array.Resize(ref AvengeMore, capacity); Array.Resize(ref Lusting, capacity); Array.Resize(ref LustPace, capacity); Array.Resize(ref Entangled, capacity); Array.Resize(ref EntangleFree, capacity); Array.Resize(ref Glowing, capacity); Array.Resize(ref GlowBy, capacity); Array.Resize(ref Dashing, capacity); Array.Resize(ref TailWait, capacity); Array.Resize(ref Poisoned, capacity); Array.Resize(ref PoisonRate, capacity); Array.Resize(ref NumbPace, capacity); Array.Resize(ref SpitWait, capacity);
+        Array.Resize(ref RunDef, capacity); Array.Resize(ref Tired, capacity); Array.Resize(ref Webbed, capacity); Array.Resize(ref WebPace, capacity); Array.Resize(ref Hobbled, capacity); Array.Resize(ref HobblePace, capacity); Array.Resize(ref Bewitched, capacity); Array.Resize(ref BewitchCut, capacity); Array.Resize(ref Corroded, capacity); Array.Resize(ref CorrodeMore, capacity); Array.Resize(ref Staggered, capacity); Array.Resize(ref StaggerFree, capacity); Array.Resize(ref Frozen, capacity); Array.Resize(ref Avenging, capacity); Array.Resize(ref AvengeMore, capacity); Array.Resize(ref Lusting, capacity); Array.Resize(ref LustPace, capacity); Array.Resize(ref Entangled, capacity); Array.Resize(ref EntangleFree, capacity); Array.Resize(ref Glowing, capacity); Array.Resize(ref GlowBy, capacity); Array.Resize(ref Dashing, capacity); Array.Resize(ref TailWait, capacity); Array.Resize(ref Poisoned, capacity); Array.Resize(ref PoisonRate, capacity); Array.Resize(ref NumbPace, capacity); Array.Resize(ref SpitWait, capacity);
         Array.Resize(ref Plagued, capacity); Array.Resize(ref PlagueFree, capacity);
         Array.Resize(ref Molting, capacity); Array.Resize(ref Soft, capacity);
+        Array.Resize(ref Low, capacity);
         Array.Resize(ref RunAX, capacity); Array.Resize(ref RunAZ, capacity); Array.Resize(ref RunBX, capacity);
         Array.Resize(ref RunBZ, capacity); Array.Resize(ref RunLeft, capacity);
     }

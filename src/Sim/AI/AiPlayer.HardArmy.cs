@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Rts.Sim.Content;
 using Rts.Sim.Economy;
 using Rts.Sim.Units;
 
@@ -145,9 +146,12 @@ public sealed partial class AiPlayer
 
     private void HardArmy(Simulation sim, Building hall, Action<Command> issue)
     {
+        long clock = Clock();
         Look(sim);
+        Lap("army: look", ref clock); // within "army" (AiPlayer.Timings.cs)
         Tame(sim, issue);
         Pens(sim, hall, issue);
+        LeaveArmies(sim, issue); // soldiers of a joint attack that is over (AiPlayer.Joint.cs)
 
         var u = sim.Units;
         var (hx, hz) = Middle(hall);
@@ -159,15 +163,20 @@ public sealed partial class AiPlayer
         home.Remove(_denRunner); // on its way to a den (AiPlayer.Dens.cs)
         home.Remove(_itemRunner); // on its way to a dropped item (AiPlayer.Items.cs)
         home.Remove(_bandRunner); // on its way to a lost band (AiPlayer.Bands.cs)
+        QueenGrove(sim, hall, home, issue); // the Elves' queen growing the woods back by the town (AiPlayer.Wildwood.cs)
         var engines = HoldEngines(sim, home); // not sent on parties: they wait for a wave
         TotemStep(sim, home, issue);
         home.RemoveAll(_totemParty.Contains);
         Hire(sim, issue);
+        Companies(sim, hall, issue); // mercenary companies (AiPlayer.Companies.cs)
         Mend(sim, hall, issue);
         RuinStep(sim, hall, home, HomeGuardPercent(sim), issue);
         ScoutStep(sim, hall, home, issue);
         Explore(sim, hall, home, issue);
+        DragonStep(sim, hall, home, issue); // a dragon over the town (AiPlayer.Dragon.cs)
         HuntStep(sim, hall, home, HomeGuardPercent(sim), issue);
+        DelveStep(sim, hall, home, HomeGuardPercent(sim), issue);
+        EventStep(sim, hall, home, HomeGuardPercent(sim), issue); // world events (AiPlayer.WorldEvents.cs)
         DenStep(sim, hall, home, issue);
         ItemStep(sim, hall, home, issue);
         BandStep(sim, hall, home, issue);
@@ -176,14 +185,18 @@ public sealed partial class AiPlayer
         SiteStep(sim, hall, home, HomeGuardPercent(sim), issue);
         HallGuardStep(sim, hall, home, HomeGuardPercent(sim), issue); // the guard at its own great work's hall (AiPlayer.Ascend.cs)
         GreatWorkStep(sim, hall, home, HomeGuardPercent(sim), issue);
+        LayAmbush(sim, hall, home, issue); // a party lying in wait on the way rivals come (AiPlayer.Ambush.cs)
         home.AddRange(engines);
         Fleet(sim, hall, home, issue);
         ForayStep(sim, hall, home, issue); // a foray party out at a weakly guarded building (AiPlayer.Forays.cs)
 
         // Defence: enemies it sees by any of its buildings are met by everyone at home, and by the wave too
         // when those at home are not enough.
+        bool defending = false;
         if (Threat(sim, out int tx, out int tz, out long threat))
         {
+            defending = true;
+            if (threat > 0) Say(sim, LeaderMoment.Defend, issue);
             if (Doing != "defend" && threat > 0) Note(sim, $"defends its town against soldiers worth {threat / 1000}k at {tx},{tz} with {home.Count} at home worth {PowerOf(sim, home) / 1000}k");
             Doing = "defend";
             if (threat > 0) _alarm = sim.Tick;
@@ -197,14 +210,23 @@ public sealed partial class AiPlayer
                 _joining.Clear();
                 EndWave();
             }
+            // A joint attack still near home comes back for the same (AiPlayer.Joint.cs).
+            RecallJoint(sim, hall, threat * 100 > PowerOf(sim, home) * RecallPercent || ByHall(sim, tx, tz), issue);
             // Archers on its wall near the enemies stay up there and shoot; the rest go to meet them.
             var afoot = home.FindAll(id => !(u.IndexOf(id) is >= 0 and var p && Posted(sim, p)
                 && Dist2(u.X[p].FloorToInt(), u.Z[p].FloorToInt(), tx, tz) <= (long)KeepPostHold * KeepPostHold));
             Defend(sim, hall, afoot, tx, tz, threat, issue);
             Micro(sim, home, issue);
-            if (_wave.Count == 0) return;
+            if (_wave.Count == 0 && !JointOut) return;
         }
         else _defendPoint = null;
+
+        if (JointOut)
+        {
+            // The armies of a joint attack fight on their own; those at home follow it only while there is no fight at home (AiPlayer.Joint.cs).
+            JointStep(sim, hall, defending ? new List<int>() : home, issue);
+            return;
+        }
 
         if (_wave.Count > 0)
         {
@@ -215,6 +237,7 @@ public sealed partial class AiPlayer
                 if (_wave.Count == 0)
                 {
                     Note(sim, "its wave is beaten: the last of it are dead or gone home hurt");
+                    Say(sim, LeaderMoment.Beaten, issue);
                     (_beaten, _beatenAt) = (_waveWorth, sim.Tick);
                     EndWave();
                     return;
@@ -222,6 +245,7 @@ public sealed partial class AiPlayer
                 if (_wave.Count * 100 < _waveSize * RetreatPercent)
                 {
                     Note(sim, $"its wave is beaten: the {_wave.Count} left of {_waveSize} come home");
+                    Say(sim, LeaderMoment.Beaten, issue);
                     (_beaten, _beatenAt) = (_waveWorth, sim.Tick);
                     FallBack(sim, hall, issue);
                     return;
@@ -235,7 +259,7 @@ public sealed partial class AiPlayer
                 }
                 Micro(sim, _wave, issue);
                 Reinforce(sim, home, issue);
-                if (IceCross(sim, issue) || Ferry(sim, issue) || ShadowStepWave(sim, issue) || Marching(sim) || Seeking(sim, hall, issue)) return;
+                if (IceCross(sim, issue) || Ferry(sim, issue) || ShadowStepWave(sim, issue) || Marching(sim, issue) || Seeking(sim, hall, issue)) return;
             }
             else Doing = "lair";
             StepWave(sim, hall, issue);
@@ -256,7 +280,9 @@ public sealed partial class AiPlayer
         var target = enemyHall ?? KnownBuilding(hx, hz);
         var goal = target is { } t ? (t.AX, t.AZ) : SearchGoal(sim, hx, hz, hx, hz);
         _wantLook = false;
-        if (goal is var (ex, ez) && ready >= HardWave)
+        // A schemer's opening: their army seen away from the town it would hit (AiPlayer.Leader.cs).
+        bool opening = target is { } ot && Opening(sim, ot.X, ot.Z, ot.Owner);
+        if (goal is var (ex, ez) && ready >= LeastHardWave)
         {
             home.Sort((a, b) =>
             {
@@ -268,7 +294,8 @@ public sealed partial class AiPlayer
             });
             var wave = home.GetRange(0, ready);
             long mine = PowerOf(sim, wave), seen = EnemyPower(-1), theirs = Reckon(sim);
-            if (mine * 100 >= theirs * HardEdgePercent && !MudHolds(sim, mine, theirs))
+            bool tired = OutOfPatience(sim, opening, mine * 100 >= theirs * HardEdgePercent); // a schemer done waiting
+            if (mine * 100 >= theirs * EdgePercent(opening, tired) && !MudHolds(sim, mine, theirs) && !MoonHolds(sim, mine, theirs))
             {
                 // A look at their town first, unless it has just had one: a scout that has got to where their
                 // soldiers gather, or been chased off on the way, has seen more of them than one that has only
@@ -281,7 +308,9 @@ public sealed partial class AiPlayer
                 {
                     Note(sim, $"sends a wave of {wave.Count} (worth {mine / 1000}k; it has seen {seen / 1000}k of theirs and reckons with {theirs / 1000}k)"
                         + (target is { } tt ? $" at their {tt.Kind} at {tt.X},{tt.Z}" : " to where it guesses their town is"));
-                    Launch(sim, wave, (ex, ez), target?.Id ?? 0, issue);
+                    // A big wave on a town it can walk to is split into a joint attack (AiPlayer.Joint.cs).
+                    if (!LaunchJoint(sim, wave, target?.Id ?? 0, issue)) Launch(sim, wave, (ex, ez), target?.Id ?? 0, issue);
+                    WaveSent();
                     _waveWorth = mine;
                     return;
                 }

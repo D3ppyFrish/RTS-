@@ -39,6 +39,11 @@ public enum ArmyGoal : byte
     /// site in reach is held. Only does anything while dominion is played.
     /// </summary>
     TakeSites,
+    /// <summary>
+    /// Set an ambush: hide in cover near a spot (the trap) where the enemy will come by, holding fire, and strike together
+    /// once they are well inside it (see <c>ArmySystem.Ambush.cs</c>).
+    /// </summary>
+    Ambush,
 }
 
 /// <summary>The battle calls a player still gives an army that fights on its own (see <see cref="ArmySystem"/>).</summary>
@@ -112,6 +117,14 @@ public sealed class Army
     /// </summary>
     public bool Keep { get; internal set; }
     internal readonly List<ArmyKind> Kinds = new();
+    /// <summary>
+    /// Trains counters (see <c>ArmySystem.Counter.cs</c>, <see cref="ArmyCounterCommand"/>): its losses are trained again as
+    /// the kind that best beats the enemies its player has seen, rather than in kind. Off unless the player turns it on.
+    /// </summary>
+    public bool Counters { get; internal set; }
+    /// <summary>The kind (unit definition index) it last trained as a counter, or -1; and the enemy role it was against.</summary>
+    public int CounterDef { get; internal set; } = -1;
+    public UnitRole CounterFoe { get; internal set; }
 
     /// <summary>
     /// What a kept army is kept at: how many soldiers of each kind (unit definition index), in ascending order of kind.
@@ -164,6 +177,21 @@ public sealed class Army
     public SiegeStep Step { get; internal set; }
     /// <summary>The wall section or gate it is breaking through (building id), or 0.</summary>
     public int Breach { get; internal set; }
+    /// <summary>
+    /// Adapts how it fights to the enemy in front of it (see <c>ArmySystem.Tactics.cs</c>): spreads out against area attacks,
+    /// braces for a charge, hunts casters and engines with its riders, rushes archers, keeps its archers away from slow foes
+    /// and gangs up on a great foe. On unless the player turns it off (<see cref="ArmyTacticsCommand"/>).
+    /// </summary>
+    public bool Adapts { get; internal set; } = true;
+    /// <summary>The tactics it fights with now, as of its last look at the enemy.</summary>
+    public ArmyTactic Tactics { get; internal set; }
+    /// <summary>The great foe it is ganging up on (unit id), or 0.</summary>
+    public int BigFoe { get; internal set; }
+    /// <summary>Where the riders it braces against stand (column X, Z), as of its last look.</summary>
+    public int BraceX { get; internal set; }
+    public int BraceZ { get; internal set; }
+    /// <summary>It locked the shields of soldiers that can for this brace: they come down when the charge is over.</summary>
+    internal bool WallsUp;
     /// <summary>Its siege tower rolling up to the wall (unit id), or 0.</summary>
     public int Tower { get; internal set; }
     /// <summary>The foot of the ladder its sappers raise (column X, Z), or -1.</summary>
@@ -178,6 +206,80 @@ public sealed class Army
     internal long WalledTick = -1;
     internal int WalledTarget, WalledVersion;
     internal bool WalledResult;
+
+    /// <summary>
+    /// The way it plans round known dangers (see <c>ArmySystem.Route.cs</c>): where the plan goes (column X, Z), the waypoint
+    /// it marches to first (-1 with none), and the dangers (their middles) it has gone round on the way.
+    /// </summary>
+    internal bool RouteSet;
+    internal int RouteX, RouteZ;
+    public int ViaX { get; internal set; } = -1;
+    public int ViaZ { get; internal set; } = -1;
+    internal readonly List<(int X, int Z)> Skirted = new();
+    /// <summary>The nearest it has got to its waypoint (squared columns), and when it last got nearer (tick).</summary>
+    internal long ViaBest, ViaTick;
+    /// <summary>How many dangers its player knew of when its route was last planned (ArmySystem.Route.cs).</summary>
+    internal int PerilsKnown;
+    /// <summary>Where it is closing ranks against wild beasts on the march, and until when (tick; 0 when it is not): ArmySystem.Route.cs.</summary>
+    internal int BesetX, BesetZ;
+    internal long BesetUntil, BesetSince = -(1L << 40);
+    /// <summary>True while it is closing ranks against wild beasts on the march (ArmySystem.Route.cs).</summary>
+    public bool ClosingRanks => BesetUntil > 0;
+
+    /// <summary>Under the player's general (see <c>ArmySystem.General.cs</c>): the general gives it its goals until the player gives it one.</summary>
+    public bool UnderGeneral { get; internal set; }
+    /// <summary>What the general has it doing now, and at what (a town hall or a building, by id, or 0).</summary>
+    public GeneralTask Task { get; internal set; }
+    public int TaskTarget { get; internal set; }
+
+    /// <summary>The host it fights as one with (see <c>ArmySystem.Joint.cs</c>, <see cref="ArmyHost.Id"/>), or 0.</summary>
+    public int Host { get; internal set; }
+    /// <summary>Where it stands with its host's joint attack, or with helping an ally.</summary>
+    public JointStep Joint { get; internal set; }
+    /// <summary>Its side of the town its host attacks together (column X, Z), where it waits for the others.</summary>
+    public int SideX { get; internal set; }
+    public int SideZ { get; internal set; }
+    /// <summary>The army of its host it is marching to help (army id), or 0.</summary>
+    public int HelpFor { get; internal set; }
+
+    /// <summary>
+    /// The army's battle plan (see <c>ArmySystem.Plans.cs</c>): which ready-made plan its rules are, Custom for rules the player
+    /// put together or changed, or None for no plan (it reads the battle and adapts on its own).
+    /// </summary>
+    public BattlePlan Plan { get; internal set; }
+    internal readonly List<BattleRule> Rules = new();
+    /// <summary>The rules of its battle plan, in the order it looks at them; empty with no plan.</summary>
+    public IReadOnlyList<BattleRule> PlanRules => Rules;
+    /// <summary>The rule of its plan it acts on now (index into <see cref="PlanRules"/>), or -1.</summary>
+    public int Acting { get; internal set; } = -1;
+    /// <summary>Where the enemy round it stood at its plan's last look (column X, Z): what a hold or a chase faces.</summary>
+    internal int FaceX, FaceZ;
+
+    /// <summary>Where it stands with its ambush (<see cref="ArmyGoal.Ambush"/>, see <c>ArmySystem.Ambush.cs</c>).</summary>
+    public AmbushStep Ambush { get; internal set; }
+    /// <summary>The middle of the cover it lies in by its trap (column X, Z).</summary>
+    public int HideX { get; internal set; }
+    public int HideZ { get; internal set; }
+    /// <summary>The covered columns its soldiers lie on (x | z &lt;&lt; 16), nearest the middle first.</summary>
+    internal readonly List<int> Hides = new();
+    /// <summary>Its soldiers (ids, sorted) lying in wait, holding their fire, and those of them hidden in cover, as of its last look.</summary>
+    internal readonly List<int> Lying = new(), Hidden = new();
+    /// <summary>How many of its soldiers are hidden in cover now.</summary>
+    public int HiddenCount => Ambush == AmbushStep.Waiting ? Hidden.Count : 0;
+
+    /// <summary>How many hiding places in cover it found round its spot (0: none, it waits in the open).</summary>
+    public int CoverCount => Hides.Count;
+    /// <summary>When its ambush last changed step (or, sprung, when it last had an enemy round the trap); its hit points at its last look lying in wait.</summary>
+    internal long AmbushTick;
+    internal int AmbushHp;
+    /// <summary>The enemy unit (id) that last found its ambush, or 0.</summary>
+    public int Spotter { get; internal set; }
+    /// <summary>How many enemies in the trap it is letting pass, too strong for it, or 0.</summary>
+    public int LetPass { get; internal set; }
+    /// <summary>How many times it has sprung its ambush, with the surprise, and slipped away found.</summary>
+    public int Springs { get; internal set; }
+    public int Surprises { get; internal set; }
+    public int Slips { get; internal set; }
 
     internal readonly List<ArmyMember> Roll = new();
 
@@ -350,14 +452,23 @@ public sealed partial class ArmySystem
         if (a == null || a.Owner != c.PlayerId || !Enum.IsDefined(c.Goal)) return;
         if (c.Goal != ArmyGoal.None && !OnMap(c.X1, c.Z1)) return;
         if (c.Goal == ArmyGoal.GuardRoad && (!OnMap(c.X2, c.Z2) || c.X1 == c.X2 && c.Z1 == c.Z2)) return;
-        a.Goal = c.Goal;
-        (a.X, a.Z) = (c.X1, c.Z1);
-        (a.X2, a.Z2) = c.Goal == ArmyGoal.GuardRoad ? (c.X2, c.Z2) : (0, 0);
+        TakeCharge(a); // the player's order wins over the general's (ArmySystem.General.cs)
+        SetGoal(a, c.Goal, c.X1, c.Z1, c.X2, c.Z2);
+        ShareGoal(a); // an attack on a town goes to the whole host (ArmySystem.Joint.cs)
+    }
+
+    private void SetGoal(Army a, ArmyGoal goal, int x1, int z1, int x2, int z2)
+    {
+        a.Goal = goal;
+        (a.X, a.Z) = (x1, z1);
+        (a.X2, a.Z2) = goal == ArmyGoal.GuardRoad ? (x2, z2) : (0, 0);
         a.Target = 0;
         a.Committed = false;
+        if (a.Joint != JointStep.Helping) a.Joint = JointStep.None;
         EndSiege(a);
-        (a.StandX, a.StandZ) = Holds(c.Goal) ? GoodGround(a.X, a.Z) : (a.X, a.Z);
+        (a.StandX, a.StandZ) = Holds(goal) ? GoodGround(a.X, a.Z) : (a.X, a.Z);
         Resume(a);
+        SetAmbush(a); // an ambush picks its cover (ArmySystem.Ambush.cs)
     }
 
     internal void Apply(ArmySetupCommand c)
@@ -376,6 +487,7 @@ public sealed partial class ArmySystem
         Prune(a);
         var fit = Fit(a);
         if (fit.Count == 0) return;
+        if (c.Call != ArmyCall.Abilities) TakeCharge(a); // a charge or a retreat is the player's say over where it goes
         switch (c.Call)
         {
             case ArmyCall.Charge:
@@ -423,12 +535,15 @@ public sealed partial class ArmySystem
     private void Resume(Army a)
     {
         a.State = ArmyState.Advancing;
+        a.Acting = -1;
         a.RegroupUntil = 0;
         a.Fresh = true;
         a.Peak = Strength(a).Full;
         a.Rally = RallyKind.None;
         a.Threat = 0;
         a.StockOurs = a.StockTheirs = a.StockTick = 0;
+        a.RouteSet = false; // planned again from where it stands (ArmySystem.Route.cs)
+        (a.ViaX, a.ViaZ) = (-1, -1);
     }
 
     private void Leave(Army a, int id)
@@ -442,7 +557,13 @@ public sealed partial class ArmySystem
     /// <summary>Once a second for each army (spread over the ticks): its soldiers get the orders their goal needs.</summary>
     public void Step()
     {
+        // A general looks at the war even with no armies left, so that it says so (ArmySystem.General.cs).
+        StepGenerals();
+        StepLessons(); // what each side learns from its battles (ArmySystem.Lessons.cs)
         if (_armies.Count == 0) return;
+        StepHosts(); // joint attacks and help between armies (ArmySystem.Joint.cs)
+        StepSightings(); // enemies seen, for armies training counters (ArmySystem.Counter.cs)
+        ForgetFelt(); // dangers felt on the march long enough ago (ArmySystem.Route.cs)
         long tick = _sim.Tick;
         for (int k = 0; k < _armies.Count; k++)
         {
@@ -453,6 +574,9 @@ public sealed partial class ArmySystem
             if (a.Keep) Refill(a); // issue #444
         }
         _armies.RemoveAll(Disbanded);
+        CountLying(); // armies lying in wait (ArmySystem.Ambush.cs)
+        foreach (var h in _hosts) h.Ids.RemoveAll(id => Get(id) == null);
+        _hosts.RemoveAll(h => h.Ids.Count < 2 && Dissolve(h));
     }
 
     /// <summary>Drops soldiers that died or changed hands.</summary>
@@ -487,8 +611,11 @@ public sealed partial class ArmySystem
                 m.Healing = m.Field = true;
                 m.InBody = false;
             }
-            else if (_sim.Combat.Hurt(i) && Home(a.Owner, u.X[i].FloorToInt(), u.Z[i].FloorToInt()) != null)
+            else if (_sim.Combat.Hurt(i) && Home(a.Owner, u.X[i].FloorToInt(), u.Z[i].FloorToInt()) != null
+                     && !(a.State == ArmyState.Advancing && _sim.Monsters.InFrontier(u.X[i].FloorToInt(), u.Z[i].FloorToInt())))
             {
+                // Out in a vast map's frontier it stays with the army rather than walk home alone through the wilds
+                // (MonsterSystem.Frontier.cs), where those sent home were pulled down on the way.
                 m.Healing = true;
                 m.InBody = false;
                 healing.Add(i);
@@ -503,6 +630,7 @@ public sealed partial class ArmySystem
         Stances(a, fit);
 
         var (full, now) = Strength(a);
+        if (a.State != ArmyState.Advancing) EndTactics(a); // tactics are for going about its goal (ArmySystem.Tactics.cs)
         if (a.State == ArmyState.Advancing)
         {
             a.Peak = Math.Max(a.Peak, full);
@@ -513,8 +641,13 @@ public sealed partial class ArmySystem
                 GoHome(a, fit);
                 return;
             }
-            // Reading the battle: outmatched or losing where it stands, it falls back to regroup (ArmySystem.Sense.cs).
-            if (ReadBattle(a, fit)) return;
+            // Lying in wait, or on its way into cover, it keeps hidden rather than read the battle (ArmySystem.Ambush.cs).
+            if (a.Goal == ArmyGoal.Ambush && a.Ambush != AmbushStep.Sprung && StepAmbush(a, fit)) return;
+            // A battle plan's rules (ArmySystem.Plans.cs) take over reading the battle: outmatched or losing where it
+            // stands, it falls back to regroup only when a rule says so (ArmySystem.Sense.cs).
+            if (a.Rules.Count > 0 ? FollowPlan(a, fit) : ReadBattle(a, fit)) return;
+            // Wild beasts falling on it on the march: it closes ranks against them (ArmySystem.Route.cs).
+            if (Beset(a, fit)) return;
         }
         else if (a.State == ArmyState.FallingBack && a.RegroupUntil > 0)
         {
@@ -538,6 +671,9 @@ public sealed partial class ArmySystem
                 return;
             }
         }
+
+        // Adapting to the enemy in front of it (ArmySystem.Tactics.cs): bracing, it holds where it stands.
+        bool braced = Adapt(a, fit);
 
         if (a.Goal == ArmyGoal.DefendTowns)
         {
@@ -584,12 +720,19 @@ public sealed partial class ArmySystem
         foreach (int i in fit)
         {
             if (u.Id[i] == a.Tower && a.Tower != 0) continue; // a siege tower at the wall stays there (ArmySystem.Siege.cs)
+            if (_taken.Contains(u.Id[i])) continue; // given its orders by a tactic (ArmySystem.Tactics.cs)
             if (a.InBody(u.Id[i])) { if (fresh || Idle(i)) body.Add(i); }
             else if (fresh || Idle(i) || Far(u.DestX[i], u.DestZ[i], a.PosX, a.PosZ, GatherRadius / 2)) join.Add(i);
         }
         if (join.Count > 0) Issue(new AttackMoveCommand(a.Owner, Ids(join), a.PosX, a.PosZ));
         // The siege plan looks every second, busy soldiers or not (ArmySystem.Siege.cs).
-        if (body.Count > 0 || a.Goal == ArmyGoal.AttackTown && a.Siege) Pursue(a, body);
+        if (braced) return;
+        // The rule of its plan it acts on may hold it where it is, or send it after the enemy that runs (ArmySystem.Plans.cs).
+        if (ActingRule(a) is { Do: BattleDo.Chase }) Chase(a, body);
+        if (PlanHolds(a)) return;
+        // Helping an ally that is losing, or gathering on its side for a joint attack (ArmySystem.Joint.cs).
+        if (GoHelp(a, body) || Gather(a, body)) return;
+        if (body.Count > 0 || a.Goal == ArmyGoal.AttackTown && a.Siege || a.Goal == ArmyGoal.Ambush) Pursue(a, body);
     }
 
     /// <summary>The army's soldiers (indexes) that are not off healing.</summary>
@@ -684,6 +827,13 @@ public sealed partial class ArmySystem
             case ArmyGoal.AttackTown:
             {
                 var target = PickTarget(a);
+                if (target == null && !_sim.Vision.Sees(a.Owner, a.X, a.Z))
+                {
+                    // A town it has not seen yet (or not since it was last there): on to it, to find what to attack. (Turning
+                    // to hold the place at once left a general's attack on an unscouted town standing idle by it.)
+                    March(a, body, a.X, a.Z, a.X + a.X - a.PosX, a.Z + a.Z - a.PosZ);
+                    break;
+                }
                 if (target == null)
                 {
                     // Nothing of the enemy's left there: the army holds the place it took.
@@ -813,6 +963,9 @@ public sealed partial class ArmySystem
                 if (back.Count > 0) March(a, back, a.StandX, a.StandZ, a.StandX + a.StandX - a.PosX, a.StandZ + a.StandZ - a.PosZ);
                 break;
             }
+            case ArmyGoal.Ambush:
+                PursueAmbush(a, body); // sprung: it fights round the trap (ArmySystem.Ambush.cs)
+                break;
             case ArmyGoal.RaidCaravans:
             {
                 var go = new List<int>();
@@ -832,10 +985,19 @@ public sealed partial class ArmySystem
     /// Sends the soldiers to column (x, z) fighting what they meet on the way: in formation, a line across the way
     /// there facing (fx, fz), if the army marches in one and there are two or more of them; else each on its own.
     /// </summary>
-    private void March(Army a, List<int> ids, int x, int z, int fx, int fz)
+    private void March(Army a, List<int> ids, int x, int z, int fx, int fz, bool? spread = null)
     {
         x = Math.Clamp(x, 0, _sim.World.SizeX - 1);
         z = Math.Clamp(z, 0, _sim.World.SizeZ - 1);
+        // Far off, round the dangers it knows of on the way (ArmySystem.Route.cs): to the waypoint first, facing on.
+        if (Far(a.PosX, a.PosZ, x, z, RouteMin) && Route(a, x, z) is var (rx, rz) && (rx != x || rz != z))
+            (x, z, fx, fz) = (rx, rz, x, z);
+        // Facing area attacks, it marches spread out (ArmySystem.Tactics.cs).
+        if ((spread ?? (a.Tactics & ArmyTactic.Spread) != 0) && ids.Count >= 2)
+        {
+            MarchSpread(a, ids, x, z, fx, fz);
+            return;
+        }
         if (!a.Formation || ids.Count < 2)
         {
             Issue(new AttackMoveCommand(a.Owner, Ids(ids), x, z));
@@ -998,7 +1160,8 @@ public sealed partial class ArmySystem
     /// or, for a nest whose totem stands, the totem to knock down instead (the pack comes at the army anyway, and a nest
     /// hatches again until its totem is down); null if every lair in reach is clear.
     /// A lair is in reach while its den is within <see cref="HuntReach"/> columns of the army's post, and not down in a
-    /// cavern or the deep caves (<see cref="LairDef.Cavern"/>); it is still to clear while it is not cleared and some of its
+    /// cavern or the deep caves (<see cref="LairDef.Cavern"/>), bar the guardians of a sealed vault the player knows of (see
+    /// <see cref="World.RuinSystem.Knows"/>); it is still to clear while it is not cleared and some of its
     /// pack is left (not beaten), or its totem stands; and the player knows of it while they have seen its den or see
     /// one of its pack now. The army keeps to the lair it is clearing until it is clear, even out of reach; otherwise it
     /// takes the lair whose den is nearest its main body (ties to the lower id). The beast is the one of the pack the
@@ -1015,7 +1178,10 @@ public sealed partial class ArmySystem
         {
             bool kept = lair.Id == a.Target;
             if (!kept && Far(lair.X, lair.Z, a.X, a.Z, HuntReach)) continue;
-            if (lair.Monster.Lair is not { Cavern: CavernSpot.None }) continue; // down in a cavern or the deep caves
+            if (lair.Monster.Lair is not { Cavern: CavernSpot.None } def) continue; // down in a cavern or the deep caves
+            // A vault's guardians: only those of a vault the player knows of, which is as good as seeing the den.
+            bool vault = def.Vault;
+            if (vault && !(_sim.Ruins.VaultGuardedBy(lair.Id) is { } v && _sim.Ruins.Knows(a.Owner, v))) continue;
             var standing = _sim.Monsters.TotemOf(lair);
             bool left = false, seen = false;
             int near = -1;
@@ -1033,12 +1199,41 @@ public sealed partial class ArmySystem
                 nearD = d;
             }
             if (!(left && !lair.Cleared) && standing == null) continue;
-            if (!kept && !seen && _sim.Vision.At(a.Owner, lair.X, lair.Z) == Sight.Unseen) continue;
+            if (!kept && !seen && !vault && _sim.Vision.At(a.Owner, lair.X, lair.Z) == Sight.Unseen) continue;
+            if (!kept && def.Rampage != null && lair.Monster.Dragon != null && !CanBringDown(a, lair)) continue; // knows when not to try
             long ld = kept ? -1 : Dist2(lair.X, lair.Z, a.PosX, a.PosZ);
             if (best != null && (ld > bestD || ld == bestD && lair.Id > best.Id)) continue;
             (best, bestD, beast, totem) = standing != null ? (lair, ld, -1, standing) : (lair, ld, near, null);
         }
         return best == null ? null : (best, beast, totem);
+    }
+
+    /// <summary>The fewest ranged soldiers and engines an army clearing the lairs takes on a dragon with.</summary>
+    public const int DragonShooters = 16;
+
+    /// <summary>
+    /// True if the army could bring a dragon down and kill it: at least <see cref="DragonShooters"/> of its soldiers not off
+    /// healing shoot (ranged soldiers and siege engines), and their hit points together times their damage a second
+    /// together is more than the dragon's weight (see <see cref="Power"/>). Up in the air only shots reach it, so an army of blades alone leaves it be however big it is.
+    /// </summary>
+    public bool CanBringDown(Army a, Lair lair)
+    {
+        var u = U;
+        int shooters = 0;
+        long hp = 0, dps = 0, theirs = 0;
+        foreach (var m in a.Roll)
+        {
+            if (m.Healing || u.IndexOf(m.Id) is not (var i and >= 0)) continue;
+            var def = _sim.Content.Units[u.Def[i]];
+            if (!def.IsRanged && def.Role != UnitRole.Siege) continue;
+            shooters++;
+            hp += u.Hp[i];
+            dps += (long)def.Damage * Simulation.TicksPerSecond / System.Math.Max(1, def.AttackTicks);
+        }
+        foreach (int id in lair.Pack)
+            if (u.IndexOf(id) is var j and >= 0) theirs += Power(j);
+        // Many shooting at once: their hit points together times their damage a second together (a crowd outlasts it).
+        return shooters >= DragonShooters && hp * dps > theirs;
     }
 
     /// <summary>The ancient site the army taking the sites goes after at this step (set by <see cref="StepArmy"/>).</summary>
@@ -1056,7 +1251,7 @@ public sealed partial class ArmySystem
         if (!_sim.Sites.Active) return null;
         AncientRuin? best = null;
         long bestD = long.MaxValue;
-        foreach (var site in _sim.Ruins.Ruins)
+        foreach (var site in _sim.Ruins.Sites)
         {
             if (site.Holder == a.Owner) continue;
             bool kept = site.Index + 1 == a.Target;
@@ -1179,6 +1374,8 @@ public sealed partial class ArmySystem
         void Mix(long v) { h = (h ^ (ulong)v) * 0x100000001B3UL; }
         Mix(_nextId);
         Mix(_armies.Count);
+        foreach (var (p, l) in _lessons) // what the sides have learned (ArmySystem.Lessons.cs)
+            foreach (var t in l.Traps) { Mix(p); Mix(t.Rival); Mix(t.X); Mix(t.Z); Mix(t.Times); Mix(t.Last); }
         foreach (var a in _armies)
         {
             Mix(a.Id); Mix(a.Owner); Mix((int)a.Goal); Mix(a.X); Mix(a.Z); Mix(a.X2); Mix(a.Z2); Mix(a.StandX); Mix(a.StandZ);
@@ -1187,12 +1384,24 @@ public sealed partial class ArmySystem
             Mix(a.ReadsBattle ? 1 : 0); Mix(a.RallyX); Mix(a.RallyZ); Mix((int)a.Rally); Mix(a.Threat); Mix(a.FledX); Mix(a.FledZ);
             Mix(a.StockOurs); Mix(a.StockTheirs); Mix(a.StockTick);
             Mix(a.Siege ? 1 : 0); Mix((int)a.Step); Mix(a.Breach); Mix(a.Tower); Mix(a.LadderX); Mix(a.LadderZ); Mix(a.LadderAt); Mix(a.LaddersRaised); Mix(a.PourUntil);
+            Mix(a.Adapts ? 1 : 0); Mix((int)a.Tactics); Mix(a.BigFoe); Mix(a.BraceX); Mix(a.BraceZ); Mix(a.WallsUp ? 1 : 0);
+            Mix(a.Host); Mix((int)a.Joint); Mix(a.SideX); Mix(a.SideZ); Mix(a.HelpFor);
+            Mix((int)a.Plan); Mix(a.Acting); Mix(a.FaceX); Mix(a.FaceZ); Mix(a.Rules.Count);
+            foreach (var r in a.Rules) Mix((int)r.When << 8 | (int)r.Do);
             Mix(a.Roll.Count);
             foreach (var m in a.Roll) Mix(m.Id << 3 | (m.InBody ? 1 : 0) | (m.Healing ? 2 : 0) | (m.Field ? 4 : 0));
-            Mix(a.Keep ? 1 : 0);
+            Mix((int)a.Ambush); Mix(a.HideX); Mix(a.HideZ); Mix(a.AmbushTick); Mix(a.AmbushHp); Mix(a.Spotter); Mix(a.LetPass);
+            Mix(a.Springs); Mix(a.Surprises); Mix(a.Slips); Mix(a.Hides.Count); Mix(a.Lying.Count); Mix(a.Hidden.Count);
+            foreach (int c in a.Hides) Mix(c);
+            foreach (int id in a.Hidden) Mix(id);
+            Mix(a.Keep ? 1 : 0); Mix(a.Counters ? 1 : 0); Mix(a.CounterDef); Mix((int)a.CounterFoe);
             Mix(a.Kinds.Count);
             foreach (var k in a.Kinds) Mix((long)k.Def << 32 | (uint)k.Count);
         }
+        MixHosts(Mix);
+        MixSightings(Mix);
+        MixGenerals(Mix);
+        MixRoutes(Mix);
         return h;
     }
 }

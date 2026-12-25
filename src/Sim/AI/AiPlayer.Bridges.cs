@@ -31,16 +31,25 @@ public sealed partial class AiPlayer
     /// <summary>No bridge before it has this many workers.</summary>
     public const int BridgeFromWorkers = 8;
 
-    /// <summary>Ticks between its looks for a bridge (30 seconds), and after a look that found none worth laying (2 minutes).</summary>
+    /// <summary>
+    /// Ticks between its looks for a bridge (30 seconds), and after a look that found none worth laying (2 minutes, twice
+    /// that after two such looks in a row and four times after three or more, while the town hall it makes for stays the
+    /// same): a look walks most of the map, a stutter of up to a tenth of a second on a big map.
+    /// </summary>
     public const int BridgeLookTicks = 30 * Tps, BridgeIdleTicks = 120 * Tps;
 
     private long _bridgeLook;
+    private int _bridgeIdle; // looks in a row that found no bridge worth laying for the way to _bridgeGoal
+    private (int X, int Z) _bridgeGoal = (-1, -1);
     private (int AX, int AZ, int BX, int BZ)? _bridge;
-    private int[]? _bridgeFromHall, _bridgeFromGoal;
+    private readonly StepMap _bridgeFromHall = new(), _bridgeFromGoal = new(), _bridgeLand = new();
     private readonly List<BridgeSpan> _bridgeSpans = new();
 
     /// <summary>The ends of the bridge it laid (or is laying) for the way to the enemy, if any.</summary>
     public (int AX, int AZ, int BX, int BZ)? BridgeEnds => _bridge;
+
+    /// <summary>The tick of its next look for a bridge.</summary>
+    public long NextBridgeLook => _bridgeLook;
 
     /// <summary>Bridges it has laid out.</summary>
     public int BridgesLaid { get; private set; }
@@ -76,11 +85,14 @@ public sealed partial class AiPlayer
         var (hx, hz) = Middle(hall);
         var goal = EnemyHall(sim, hx, hz) is { } eh ? (eh.AX, eh.AZ) : SearchGoal(sim, hx, hz, hx, hz);
         if (goal is not var (gx, gz)) return;
+        if (_bridgeGoal != (gx, gz)) (_bridgeGoal, _bridgeIdle) = ((gx, gz), 0);
         if (PlanBridgeCrossing(sim, hall, gx, gz) is not var (ax, az, bx, bz, decks))
         {
-            _bridgeLook = sim.Tick + BridgeIdleTicks;
+            _bridgeLook = sim.Tick + ((long)BridgeIdleTicks << Math.Min(_bridgeIdle, 2));
+            _bridgeIdle++;
             return;
         }
+        _bridgeIdle = 0;
 
         // Planks: a sawmill first, then the planks for every deck column.
         bool sawmill = false;
@@ -175,19 +187,18 @@ public sealed partial class AiPlayer
         }
         if (ends.Count == 0) return null;
 
-        _bridgeFromHall = Steps(sim, new List<int> { start }, _bridgeFromHall);
-        _bridgeFromGoal = Steps(sim, ends, _bridgeFromGoal);
-        var fromHall = _bridgeFromHall;
-        var fromGoal = _bridgeFromGoal;
-        int land = int.MaxValue;
-        foreach (int n in ends)
-            if (fromHall[n] >= 0) land = Math.Min(land, fromHall[n]);
+        // From the town hall, only as far as it looks for a near bank (and on to the goal, for the way by land).
+        var fromHall = Steps(sim, new List<int> { start }, _bridgeFromHall, BridgeSearch, near: _nearBanks);
+        int land = LandSteps(sim, start, ends, gx, gz, _bridgeLand);
 
         // Shortest whole way first; between ways as short, the straightest.
         int best = land == int.MaxValue ? int.MaxValue : land - BridgeSaves;
+        // From the goal, only as far as a way over a bridge could still beat the way by land.
+        var fromGoal = Steps(sim, ends, _bridgeFromGoal, best,
+            around: (g.ColumnX(start), g.ColumnZ(start), BridgeSearch + EconomySystem.MaxBridge + 1));
         long bestStraight = long.MaxValue;
         (int, int, int, int, int)? plan = null;
-        for (int a = 0; a < fromHall.Length; a++)
+        foreach (int a in _nearBanks)
         {
             int da = fromHall[a];
             if (da < 0 || da > BridgeSearch || da > best) continue;

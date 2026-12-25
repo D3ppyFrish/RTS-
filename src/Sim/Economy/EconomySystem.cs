@@ -83,6 +83,11 @@ public sealed class PlayerEconomy
     public ulong DefaultPriorities { get; internal set; } = Automation.WorkPriorities.Standard;
     /// <summary>Its destroyed buildings are put back (see <see cref="RebuildCommand"/>).</summary>
     public bool Rebuild { get; internal set; }
+    /// <summary>
+    /// Goods its automation keeps in reserve, by <see cref="Good"/> (see <see cref="ReserveCommand"/>): governors, rebuild
+    /// orders, the houses and farms of all-automatic workers and automatic caravans never spend below them.
+    /// </summary>
+    public int[] Reserve { get; } = new int[Goods.Count];
     /// <summary>Its automatic workers run from danger and keep out of it (see <see cref="TakeCoverCommand"/>); on from the start.</summary>
     public bool TakeCover { get; internal set; } = true;
     /// <summary>
@@ -110,6 +115,8 @@ public sealed class PlayerEconomy
     /// through shrines and spells.
     /// </summary>
     public int Mana { get; set; } = EconomySystem.StartingMana;
+    /// <summary>Souls gathered since the match began (from the dying and from town halls; see EconomySystem.Souls.cs), spent or not.</summary>
+    public long SoulsGathered { get; internal set; }
     /// <summary>
     /// Clan honour (Clan Kage's; see <see cref="Content.FactionDef.Honour"/>), earned by contracts carried out, lost by
     /// dishonourable defeats and spent on what costs honour (see <see cref="EconomySystem.Honour"/>). Not a good: nobody
@@ -212,6 +219,12 @@ public sealed class PlayerEconomy
     internal TechEffect? GiantSlayer;
     /// <summary>The player's Fairy tithe (<see cref="TechEffectType.Tithe"/>): mana for each enemy their units kill, 0 if none.</summary>
     internal int TitheMana;
+    /// <summary>The player's The reaping (<see cref="TechEffectType.Reaping"/>): percent further their harvest of souls reaches.</summary>
+    internal int ReapPercent;
+    /// <summary>The player's Soul-mending (<see cref="TechEffectType.SoulMending"/>), or null.</summary>
+    internal TechEffect? SoulMending;
+    /// <summary>The player's Rise again (<see cref="TechEffectType.RiseAgain"/>), or null.</summary>
+    internal TechEffect? RiseAgain;
     /// <summary>The player's Tunnel fighters (<see cref="TechEffectType.TunnelFight"/>): percent more their units' hits deal from underground, 0 if none.</summary>
     internal int TunnelFightPercent;
     /// <summary>The player's Deep-hewn stone (<see cref="TechEffectType.HewnStone"/>): percent less every hit on their buildings deals, 0 if none.</summary>
@@ -415,7 +428,7 @@ public sealed partial class EconomySystem
     {
         int n = 0;
         for (int i = 0; i < U.Count; i++)
-            if (U.Owner[i] == player && U.Town[i] == 0 && U.Illusion[i] == 0) n++;
+            if (U.Owner[i] == player && U.Town[i] == 0 && U.Company[i] == 0 && U.Illusion[i] == 0) n++;
         return n;
     }
 
@@ -437,6 +450,29 @@ public sealed partial class EconomySystem
 
     /// <summary>True if the player has rebuild orders on (see <see cref="RebuildCommand"/>).</summary>
     public bool Rebuilds(int player) => player >= 0 && player < _players.Count && _players[player].Rebuild;
+
+    /// <summary>How much of the good the player's automation keeps in reserve (see <see cref="ReserveCommand"/>).</summary>
+    public int Reserve(int player, Good good) => player >= 0 && player < _players.Count ? _players[player].Reserve[(int)good] : 0;
+
+    /// <summary>
+    /// True if the player can pay the cost and keep what their automation holds in reserve (see <see cref="ReserveCommand"/>):
+    /// what automation spends on its own (governors, rebuild orders, automatic houses and farms) goes through this.
+    /// </summary>
+    public bool CanAffordKeeping(int player, GoodAmount[] cost)
+    {
+        if (cost.Length == 0) return true;
+        var stock = Stockpile(player);
+        foreach (var c in cost)
+            if (stock[(int)c.Good] < c.Amount + Reserve(player, c.Good)) return false;
+        return true;
+    }
+
+    /// <summary>Sets the amount of a good the player's automation keeps in reserve, clamped to 0 to <see cref="ReserveCommand.Most"/>.</summary>
+    internal void Apply(ReserveCommand c)
+    {
+        if (!HasPlayer(c.PlayerId) || !Enum.IsDefined(c.Good)) return;
+        Player(c.PlayerId).Reserve[(int)c.Good] = Math.Clamp(c.Amount, 0, ReserveCommand.Most);
+    }
 
     /// <summary>
     /// The player's workers with nothing to do, by id: standing with no order and no job (automatic ones too,
@@ -527,6 +563,7 @@ public sealed partial class EconomySystem
             Mix(p.Faction.Index);
             Mix(p.AutoWorkers ? 1 : 0);
             Mix(p.Rebuild ? 1 : 0);
+            foreach (int r in p.Reserve) Mix(r);
             Mix(p.TakeCover ? 1 : 0);
             Mix(p.AutoCast ? 1 : 0);
             Mix((long)p.DefaultPriorities);
@@ -614,9 +651,11 @@ public sealed partial class EconomySystem
         StepSaboteurWaits();
         StepCutWaits();
         StepHonour();
+        StepSouls();
         StepLenses();
         StepDeepFinds();
         SettlePrices();
+        StepSpecialities(); // what each town has grown good at (EconomySystem.Specialities.cs)
         if (_sim.Tick % Tps == 0) SampleFood();
     }
 
@@ -629,7 +668,7 @@ public sealed partial class EconomySystem
         if (_population.Length < players) _population = new int[players];
         Array.Clear(_population);
         for (int i = 0; i < U.Count; i++)
-            if (U.Town[i] == 0 && U.Illusion[i] == 0) _population[U.Owner[i]]++; // a city-state's own and illusions take no housing
+            if (U.Town[i] == 0 && U.Company[i] == 0 && U.Illusion[i] == 0) _population[U.Owner[i]]++; // a city-state's own, mercenary companies and illusions take no housing
     }
 
     /// <summary>Once a second: what each player gathered in food since the same second a minute ago.</summary>
@@ -656,6 +695,9 @@ public sealed partial class EconomySystem
     /// <paramref name="level"/> (0 or more) the ground is the standing level nearest it in each column rather than the
     /// top of the ground, for ground under other ground (a great work in the deep caves).
     /// </summary>
+    // The buildings near a footprint CanPlace looks at, reused (the rules run on one thread).
+    private readonly List<Building> _placeNear = new();
+
     public PlaceResult CanPlace(int player, BuildingDef def, int x, int z, out int baseY, bool checkPlayer = true, Building? ignore = null,
         int level = -1)
     {
@@ -668,7 +710,8 @@ public sealed partial class EconomySystem
         int x1 = x + def.SizeX - 1, z1 = z + def.SizeZ - 1;
         if (x < 1 || z < 1 || x1 > w.SizeX - 2 || z1 > w.SizeZ - 2) return PlaceResult.OutOfBounds;
         List<Building>? taken = null;
-        foreach (var b in Buildings.All)
+        // Only the buildings near it can be in the way (a gap of a column at most): asked of the store's cells, not all.
+        foreach (var b in Buildings.Near(x - 1, z - 1, x1 + 1, z1 + 1, _placeNear))
         {
             if (b == ignore) continue;
             // Walls, gates and towers join up with each other; everything else keeps a gap of a column (from the
@@ -1027,13 +1070,13 @@ public sealed partial class EconomySystem
     /// </summary>
     private int Steps(Building b)
     {
-        long t = _sim.Tick, s = b.Def.Speed;
+        long t = _sim.Tick, s = (long)b.Def.Speed * (100 + b.TownBonus) / 100; // a town's speciality (EconomySystem.Specialities.cs)
         return (int)((t + 1) * s / 100 - t * s / 100);
     }
 
     private void StepSmelter(Building b)
     {
-        if (b.SmeltTicks > 0 && (b.SmeltTicks = Math.Max(0, b.SmeltTicks - Steps(b))) == 0) b.Stock[(int)Good.Iron]++;
+        if (b.SmeltTicks > 0 && (b.SmeltTicks = Math.Max(0, b.SmeltTicks - Worked(b))) == 0) b.Stock[(int)Good.Iron]++;
         if (b.SmeltTicks == 0 && b.Stock[(int)Good.IronOre] >= OrePerIngot && b.Stock[(int)Good.Coal] >= CoalPerIngot)
         {
             b.Stock[(int)Good.IronOre] -= OrePerIngot;
@@ -1050,7 +1093,7 @@ public sealed partial class EconomySystem
     /// </summary>
     private void StepWorkshop(Building b)
     {
-        if (b.SmeltTicks > 0 && (b.SmeltTicks = Math.Max(0, b.SmeltTicks - Steps(b))) == 0) b.Stock[(int)b.Def.Makes]++;
+        if (b.SmeltTicks > 0 && (b.SmeltTicks = Math.Max(0, b.SmeltTicks - Worked(b))) == 0) b.Stock[(int)b.Def.Makes]++;
         if (b.SmeltTicks == 0 && b.Stock[(int)b.Def.Takes] > 0)
         {
             b.Stock[(int)b.Def.Takes]--;
@@ -1065,7 +1108,7 @@ public sealed partial class EconomySystem
     /// </summary>
     private void StepShrine(Building b)
     {
-        if (b.SmeltTicks > 0 && (b.SmeltTicks = Math.Max(0, b.SmeltTicks - Steps(b))) == 0)
+        if (b.SmeltTicks > 0 && (b.SmeltTicks = Math.Max(0, b.SmeltTicks - Worked(b))) == 0)
         {
             var p = Player(b.Owner);
             p.Mana += b.Def.Mana;
@@ -1082,7 +1125,11 @@ public sealed partial class EconomySystem
     public bool HasMana(int player, int mana) => player >= 0 && Player(player).Mana >= mana;
 
     /// <summary>Takes <paramref name="mana"/> mana from the player (they must have it).</summary>
-    internal void SpendMana(int player, int mana) => Player(player).Mana -= mana;
+    internal void SpendMana(int player, int mana)
+    {
+        Player(player).Mana -= mana;
+        _sim.Powers.ManaSpent(player, mana); // the Fey's Midsummer Dream charges on mana (PowerSystem.cs)
+    }
 
     /// <summary>
     /// Trains the first unit in the queue while the owner has room; it steps out at the door. A unit that
@@ -1096,7 +1143,7 @@ public sealed partial class EconomySystem
         var def = _sim.Content.Units[b.Queue[0]];
         int batch = BatchOf(owner, def);
         if (_population[owner] + batch > Housing(owner)) return;
-        if (b.TrainTicks < def.TrainTicks) b.TrainTicks = Math.Min(b.TrainTicks + Steps(b), def.TrainTicks);
+        if (b.TrainTicks < def.TrainTicks) b.TrainTicks = Math.Min(b.TrainTicks + Worked(b), def.TrainTicks);
         if (b.TrainTicks < def.TrainTicks) return;
         int x, z, y;
         if (def.IsBoat ? !_sim.Boats.Launch(b, def, out x, out z, out y) : !AccessSpot(b, out x, out z, out y)) return;
@@ -1127,6 +1174,7 @@ public sealed partial class EconomySystem
             else if (def.IsFisher && FishesFrom(b, def)) StartFishing(U.IndexOf(id), b); // out fishing at once
             _population[owner]++;
             _sim.Events.UnitTrained(owner, id, def.Index, ux, uy, uz);
+            _sim.Powers.Trained(owner, def); // faction powers' charge (PowerSystem.cs)
         }
         b.Queue.RemoveAt(0);
         b.TrainTicks = 0;
@@ -1248,6 +1296,9 @@ public sealed partial class EconomySystem
     /// Takes up to <paramref name="amount"/> of a good from the player's finished storage buildings: nearest
     /// to <paramref name="near"/> first, or in building order. Returns the amount taken.
     /// </summary>
+    /// <summary>Takes the goods from the player's storage, the storage nearest (x, z) first; how much it took.</summary>
+    internal int TakeNear(int player, Good good, int amount, int x, int z) => Take(player, good, amount, (x, z));
+
     private int Take(int player, Good good, int amount, (int X, int Z)? near)
     {
         var stores = new List<Building>();

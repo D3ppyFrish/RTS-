@@ -87,6 +87,11 @@ public partial class UnitIcons : Node3D
             ".....XX.....", "....X..X....", ".....XX.....", "..XXXXXXXX..", ".....XX.....", ".....XX.....",
             ".....XX.....", "X....XX....X", "XX...XX...XX", ".XX..XX..XX.", "..XXXXXXXX..", "....XXXX....",
         },
+        new[] // flyer: a pair of spread wings
+        {
+            "............", "............", "XX........XX", "XXX......XXX", ".XXXX..XXXX.", "..XXXXXXXX..",
+            "...XXXXXX...", "....XXXX....", ".....XX.....", "............", "............", "............",
+        },
     };
 
     private const string ShaderCode = @"

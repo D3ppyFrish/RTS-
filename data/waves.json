@@ -1,0 +1,49 @@
+// The waves of Survival (a match setting: hold your town against the horde; see World/SurvivalSystem.cs and
+// "Survival" in docs/rules.md). The waves come in this order, one after another, and a match of Survival goes on until
+// the town falls. After the last wave the waves marked "repeat" come round again, in order, each round twice as many
+// of every kind as the round before (at most 60 of a kind).
+//   name: what the player is told of it ("Wolves out of the woods")
+//   units: the wild monsters in it and how many of each, in the order written (any monster in units.json)
+//   boss: a boss wave (optional, false if not given): told apart in the warning, a longer quiet after it and more score
+//   reward: goods put in the town hall once the wave is beaten (optional)
+// Wave 1 comes 3 minutes in; each is told 40 seconds before it comes, with where from. A wave is beaten when the last of
+// it is killed or beaten; then there are 75 quiet seconds (2 minutes after a boss) before the next is told. A wave not
+// beaten in 4 minutes does not hold the next one back. All numbers are first guesses for playtesting.
+[
+  { "id": "wolves", "name": "Wolves out of the woods", "units": { "wolf": 5 },
+    "reward": { "food": 60, "wood": 60 } },
+  { "id": "boars_and_wolves", "name": "A hungry pack and a herd of boar", "units": { "wolf": 4, "boar": 3 },
+    "reward": { "food": 80, "wood": 60 } },
+  { "id": "gnolls", "name": "Gnoll raiders", "units": { "gnoll": 5, "wolf": 3 },
+    "reward": { "wood": 80, "stone": 60 } },
+  { "id": "bandits", "name": "Bandits on the road", "units": { "bandit": 6, "gnoll": 2 },
+    "reward": { "food": 80, "gold": 30 } },
+  { "id": "wyrm", "name": "A cave wyrm breaks out of the deep", "units": { "cave_wyrm": 1, "cave_crawler": 6 }, "boss": true,
+    "reward": { "stone": 200, "iron": 60, "gold": 40 } },
+  { "id": "crawlers", "name": "Crawlers and spiders from under the hills", "units": { "cave_crawler": 8, "giant_spider": 4 },
+    "reward": { "food": 100, "iron": 40 } },
+  { "id": "harpies", "name": "Harpies down from the crags", "units": { "harpy": 6, "giant_hornet": 6 },
+    "reward": { "food": 100, "gold": 40 } },
+  { "id": "dead", "name": "The dead walk", "units": { "risen_dead": 10, "barrow_wight": 3 },
+    "reward": { "food": 100, "stone": 80 } },
+  { "id": "pirates", "name": "Pirates come ashore", "units": { "pirate": 7, "bandit": 4 },
+    "reward": { "wood": 120, "gold": 50 } },
+  { "id": "marauders", "name": "A warband without its warlord", "units": { "marauder": 5, "marauder_shield": 3, "marauder_pike": 3, "marauder_bow": 3 },
+    "reward": { "wood": 120, "iron": 60, "gold": 40 } },
+  { "id": "stalkers", "name": "Shade stalkers and werewolves", "units": { "shade_stalker": 6, "werewolf": 3 },
+    "reward": { "food": 120, "crystal": 20 } },
+  { "id": "giant", "name": "A stone giant comes down from the hills", "units": { "stone_giant": 1, "gnoll": 4, "bog_horror": 3 }, "boss": true,
+    "reward": { "stone": 250, "iron": 100, "gold": 60 } },
+  { "id": "blight", "name": "Blighted beasts", "units": { "blight_hound": 8, "blight_brute": 2 }, "repeat": true,
+    "reward": { "food": 150, "crystal": 30 } },
+  { "id": "warband", "name": "A warband of raiders", "units": { "gnoll": 6, "bandit": 6, "pirate": 4 }, "repeat": true,
+    "reward": { "wood": 150, "gold": 60 } },
+  { "id": "night_things", "name": "Things of the night", "units": { "werewolf": 4, "shade_stalker": 5, "barrow_wight": 4 }, "repeat": true,
+    "reward": { "food": 150, "iron": 60 } },
+  { "id": "swarm", "name": "The swarm", "units": { "giant_hornet": 10, "giant_spider": 6, "cave_crawler": 8 }, "repeat": true,
+    "reward": { "food": 150, "wood": 100 } },
+  { "id": "blight_horrors", "name": "The blight horror and its hounds", "units": { "blight_horror": 1, "blight_hound": 6 }, "repeat": true,
+    "reward": { "food": 150, "crystal": 40 } },
+  { "id": "hydra", "name": "The hydra rises from the swamp", "units": { "hydra": 1, "blight_brute": 2, "bog_horror": 4 }, "boss": true, "repeat": true,
+    "reward": { "stone": 300, "iron": 150, "gold": 100 } }
+]

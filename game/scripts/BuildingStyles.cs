@@ -63,7 +63,8 @@ public static class BuildingStyles
     public static bool On = true;
 
     /// <summary>A building as the meshers see it: its footprint, base, wall height and look.</summary>
-    public readonly record struct Entry(int X, int Y, int Z, int W, int D, int H, BlockType Roof, BuildingStyle Style)
+    /// <param name="Modelled">Drawn as its sculpted model (see <see cref="BuildingModels"/>): its blocks are left out.</param>
+    public readonly record struct Entry(int X, int Y, int Z, int W, int D, int H, BlockType Roof, BuildingStyle Style, bool Modelled = false)
     {
         /// <summary>Whether a gable roof's ridge runs along x: along the longer side, or as the style says on a square one.</summary>
         public bool AlongX => W != D ? W > D : Style.GableAlongX;
@@ -78,6 +79,13 @@ public static class BuildingStyles
     private static readonly Dictionary<int, Entry> _byId = new();
 
     private static long Column(int x, int z) => ((long)x << 32) | (uint)z;
+
+    /// <summary>
+    /// Whether the block at (x, y, z) belongs to a building drawn as its model (see <see cref="BuildingModels"/>),
+    /// so it is left out of the chunk.
+    /// </summary>
+    public static bool Modelled(int x, int y, int z) =>
+        At(x, z, out var e) && e.Modelled && y >= e.Y && y <= e.Y + e.H + Math.Max(e.W, e.D) + 1;
 
     /// <summary>The building over column (x, z), if any (only ones with a look of their own).</summary>
     public static bool At(int x, int z, out Entry e)
@@ -143,6 +151,7 @@ public static class BuildingStyles
                 key = key * 31 + b.X * 7919 + b.Z * 104729 + b.Y;
                 key = key * 31 + b.Def.Id.GetHashCode();
                 key = key * 31 + (int)b.Look;
+                key = key * 31 + (BuildingModels.Shows(sim, b) ? 1 : 0);
             }
         }
         if (key == _key) return;
@@ -152,12 +161,13 @@ public static class BuildingStyles
         var gables = new HashSet<long>();
         foreach (var b in sim.Buildings.All)
         {
-            if (b.Look != BuildingLook.Standard) continue;
+            bool modelled = BuildingModels.Shows(sim, b);
+            if (b.Look != BuildingLook.Standard && !modelled) continue;
             var style = Of(b.Def.Id);
-            if (style == BuildingStyle.Plain) continue;
-            var e = new Entry(b.X, b.Y, b.Z, b.Def.SizeX, b.Def.SizeZ, b.Def.WallHeight, b.Def.Roof, style);
+            if (style == BuildingStyle.Plain && !modelled) continue;
+            var e = new Entry(b.X, b.Y, b.Z, b.Def.SizeX, b.Def.SizeZ, b.Def.WallHeight, b.Def.Roof, style, modelled);
             now[b.Id] = e;
-            if (style.Gable) Chunks(e, (cx, cy, cz) => gables.Add(ChunkKey(cx, cy, cz)));
+            if (style.Gable && !modelled) Chunks(e, (cx, cy, cz) => gables.Add(ChunkKey(cx, cy, cz)));
             for (int z = b.Z; z < b.Z + e.D; z++)
             for (int x = b.X; x < b.X + e.W; x++)
                 columns[Column(x, z)] = e;

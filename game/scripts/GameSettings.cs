@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Godot;
 
@@ -10,6 +11,16 @@ public enum ShadowQuality
     Off,
     Low,
     High,
+}
+
+/// <summary>
+/// How lived-in towns look (see <see cref="TownLife"/>): no townsfolk, goods or animals, a few of them, or all (the default).
+/// </summary>
+public enum TownLifeLevel
+{
+    Off,
+    Low,
+    Full,
 }
 
 /// <summary>
@@ -51,12 +62,55 @@ public static class GameSettings
     public static int RenderScale { get; private set; } = 100;
     public static ShadowQuality Shadows { get; private set; } = ShadowQuality.High;
     public static LightingQuality Lighting { get; private set; } = LightingQuality.High;
+    /// <summary>Townsfolk, animals and goods piles in towns (the look only, see <see cref="TownLife"/>).</summary>
+    public static TownLifeLevel TownLife { get; private set; } = TownLifeLevel.Full;
     /// <summary>How fast the keys and the screen edge pan the camera, in percent of the usual speed.</summary>
     public static int PanSpeed { get; private set; } = 100;
     /// <summary>How fast Q, E, R, F and the middle mouse turn the camera, in percent of the usual speed.</summary>
     public static int RotateSpeed { get; private set; } = 100;
     /// <summary>Move the camera when the mouse touches the edge of the window.</summary>
     public static bool EdgeScroll { get; private set; } = true;
+    /// <summary>An alert after each battle that opens its report (see <see cref="BattleReportPanel"/>); the reports are kept either way.</summary>
+    public static bool BattleAlerts { get; private set; } = true;
+
+    /// <summary>
+    /// First-time hints (see <see cref="HintPopup"/>): a short note the first time a system becomes useful. Off in
+    /// scripted and screenshot runs unless forced (<c>--hints</c>), so their pictures stay the same.
+    /// </summary>
+    public static bool Hints { get; private set; } = true;
+    private static bool _hintsForced;
+    private static readonly SortedSet<string> SeenHints = new(StringComparer.Ordinal);
+
+    /// <summary>Whether the hint was shown before (now or in a run before): it never comes back.</summary>
+    public static bool HintSeen(string id) => SeenHints.Contains(id);
+    /// <summary>The hints seen so far, for scripted checks.</summary>
+    public static int HintsSeen => SeenHints.Count;
+
+    /// <summary>Marks a hint seen and keeps that.</summary>
+    public static void SeeHint(string id)
+    {
+        if (SeenHints.Add(id)) Save();
+    }
+
+    /// <summary>Hints on or off (the Options panel, or a hint's own Turn off).</summary>
+    public static void SetHints(bool on) { Hints = on; Done(); }
+
+    /// <summary>Every hint shown again from the start, as for a new player.</summary>
+    public static void ResetHints()
+    {
+        SeenHints.Clear();
+        Hints = true;
+        Done();
+    }
+
+    /// <summary>Hints on for this run whatever is saved (<c>--hints</c>), for their own screenshots; none counted seen.</summary>
+    public static void ForceHints()
+    {
+        _hintsForced = true;
+        Hints = true;
+        SeenHints.Clear();
+        Changed?.Invoke();
+    }
 
     /// <summary>Whether the saved options are used and changes saved (false for scripted and screenshot runs).</summary>
     public static bool UseSaved { get; private set; } = true;
@@ -74,7 +128,11 @@ public static class GameSettings
         if (_loaded) return;
         _loaded = true;
         UseSaved = useSaved;
-        if (!useSaved) return;
+        if (!useSaved)
+        {
+            Hints = false;
+            return;
+        }
         Lighting = SuitedLighting();
         var cfg = new ConfigFile();
         if (cfg.Load(File) == Error.Ok)
@@ -89,9 +147,14 @@ public static class GameSettings
                 Lighting = (LightingQuality)Math.Clamp((int)cfg.GetValue("graphics", "lighting", (int)Lighting), 0, 3);
                 LightingChosen = true;
             }
+            TownLife = (TownLifeLevel)Math.Clamp((int)cfg.GetValue("graphics", "town_life", (int)TownLife), 0, 2);
             PanSpeed = Math.Clamp((int)cfg.GetValue("camera", "pan_speed", PanSpeed), 25, 300);
             RotateSpeed = Math.Clamp((int)cfg.GetValue("camera", "rotate_speed", RotateSpeed), 25, 300);
             EdgeScroll = (bool)cfg.GetValue("camera", "edge_scroll", EdgeScroll);
+            BattleAlerts = (bool)cfg.GetValue("alerts", "battle_reports", BattleAlerts);
+            Hints = (bool)cfg.GetValue("hints", "on", Hints);
+            foreach (var id in ((string)cfg.GetValue("hints", "seen", "")).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                SeenHints.Add(id);
         }
         ApplyWindow();
     }
@@ -102,9 +165,13 @@ public static class GameSettings
     public static void SetRenderScale(int percent) { RenderScale = Nearest(RenderScales, percent); Done(window: true); }
     public static void SetShadows(ShadowQuality q) { Shadows = q; Done(); }
     public static void SetLighting(LightingQuality q) { Lighting = q; LightingChosen = true; _lightingForced = false; Done(); }
+    public static void SetTownLife(TownLifeLevel level) { TownLife = level; Done(); }
+    /// <summary>The town life for this run whatever is saved (<c>--town-life=off|low|full</c>), for screenshots and timing.</summary>
+    public static void ForceTownLife(TownLifeLevel level) { TownLife = level; Changed?.Invoke(); }
     public static void SetPanSpeed(int percent) { PanSpeed = Math.Clamp(percent, 25, 300); Done(); }
     public static void SetRotateSpeed(int percent) { RotateSpeed = Math.Clamp(percent, 25, 300); Done(); }
     public static void SetEdgeScroll(bool on) { EdgeScroll = on; Done(); }
+    public static void SetBattleAlerts(bool on) { BattleAlerts = on; Done(); }
 
     /// <summary>The lighting for this run whatever is saved (<c>--lighting=low|medium|high|ultra</c>), for screenshots.</summary>
     public static void ForceLighting(LightingQuality q)
@@ -149,8 +216,11 @@ public static class GameSettings
         Shadows = ShadowQuality.High;
         Lighting = UseSaved ? SuitedLighting() : LightingQuality.High;
         LightingChosen = false;
+        TownLife = TownLifeLevel.Full;
         PanSpeed = RotateSpeed = 100;
         EdgeScroll = true;
+        BattleAlerts = true;
+        Hints = UseSaved || _hintsForced;
         Done(window: true);
     }
 
@@ -180,9 +250,13 @@ public static class GameSettings
         cfg.SetValue("graphics", "render_scale", RenderScale);
         cfg.SetValue("graphics", "shadows", (int)Shadows);
         if (LightingChosen && !_lightingForced) cfg.SetValue("graphics", "lighting", (int)Lighting);
+        cfg.SetValue("graphics", "town_life", (int)TownLife);
         cfg.SetValue("camera", "pan_speed", PanSpeed);
         cfg.SetValue("camera", "rotate_speed", RotateSpeed);
         cfg.SetValue("camera", "edge_scroll", EdgeScroll);
+        cfg.SetValue("alerts", "battle_reports", BattleAlerts);
+        cfg.SetValue("hints", "on", Hints);
+        cfg.SetValue("hints", "seen", string.Join(",", SeenHints));
         cfg.Save(File);
     }
 
@@ -215,6 +289,6 @@ public static class GameSettings
     /// <summary>The options, for scripted checks.</summary>
     public static string Describe() => string.Create(CultureInfo.InvariantCulture,
         $"fullscreen={(Fullscreen ? 1 : 0)} vsync={(VSync ? 1 : 0)} max_fps={MaxFps} render_scale={RenderScale} " +
-        $"shadows={Shadows.ToString().ToLowerInvariant()} lighting={Lighting.ToString().ToLowerInvariant()} pan_speed={PanSpeed} rotate_speed={RotateSpeed} edge_scroll={(EdgeScroll ? 1 : 0)} " +
-        $"volume={Sound.SoundSettings.Volume}");
+        $"shadows={Shadows.ToString().ToLowerInvariant()} lighting={Lighting.ToString().ToLowerInvariant()} town_life={TownLife.ToString().ToLowerInvariant()} pan_speed={PanSpeed} rotate_speed={RotateSpeed} edge_scroll={(EdgeScroll ? 1 : 0)} hints={(Hints ? 1 : 0)} hints_seen={SeenHints.Count} ") +
+        Sound.SoundSettings.Describe();
 }

@@ -304,20 +304,23 @@ public sealed class FireSystem
     /// <summary>The fire at (x, y, z) reaches out to the tree around it.</summary>
     private void Spread(int x, int y, int z, int by, int share, ulong seed)
     {
+        if (_burning.Count >= MaxBurning) return; // as many fires as there may be: nothing more catches (see Ignite)
         var w = _sim.World;
+        bool onTrunk = BlockInfo.IsTrunk(w.Get(x, y, z));
         for (int dy = -1; dy <= 2; dy++)
         for (int dz = -2; dz <= 2; dz++)
         for (int dx = -2; dx <= 2; dx++)
         {
             if (dx == 0 && dy == 0 && dz == 0) continue;
+            bool far = Math.Abs(dx) == 2 || Math.Abs(dz) == 2;
+            if (far && dy > 1) continue; // leaps only to leaves at most a block up: no need to look
             int nx = x + dx, ny = y + dy, nz = z + dz;
             if (!w.InBounds(nx, ny, nz)) continue;
             var b = w.Get(nx, ny, nz);
             if (!CanBurn(b)) continue;
-            bool far = Math.Abs(dx) == 2 || Math.Abs(dz) == 2;
-            if (far && (!BlockInfo.IsLeaves(b) || dy > 1)) continue;
+            if (far && !BlockInfo.IsLeaves(b)) continue;
             int chance = far ? LeapCatch : BlockInfo.IsLeaves(b) ? LeafCatch
-                : dx == 0 && dz == 0 && BlockInfo.IsTrunk(w.Get(x, y, z)) ? AlongTrunk : TrunkCatch;
+                : dx == 0 && dz == 0 && onTrunk ? AlongTrunk : TrunkCatch;
             if (dy > 0) chance = Math.Min(90, chance * 2);
             chance = chance * share / 100;
             long nk = Harvest.Key(w, nx, ny, nz);

@@ -26,14 +26,40 @@ public sealed partial class AiPlayer
         _raiders.Clear();
         foreach (var lair in sim.Monsters.Lairs)
         {
-            if (lair.RaidPlayer != Player || lair.Raiders.Count == 0) continue;
-            _raiders.AddRange(lair.Raiders);
+            // A necromancer's dead marching on it count as raiders too, and his lair is hunted first (MonsterSystem.Necromancers.cs).
+            bool marching = lair.MarchPlayer == Player && lair.Marching.Count > 0;
+            // A warlord out hunting it, and his warband, count as raiders too, and his camp is hunted first (MonsterSystem.Warlord.cs).
+            bool hunted = lair.Monster.Lair?.Warlord != null && !lair.Cleared && lair.Rival == Player && lair.Warlord != WarlordState.Mustering;
+            if ((lair.RaidPlayer != Player || lair.Raiders.Count == 0) && !marching && !hunted) continue;
+            if (hunted)
+            {
+                _raiders.AddRange(lair.Pack);
+                _raiders.AddRange(lair.Band);
+            }
+            else if (lair.Monster.Lair?.Guise != null)
+            {
+                // A skinchanger in disguise looks like one of its own workers: only one unmasked is a raider to it.
+                int had = _raiders.Count;
+                foreach (int id in lair.Raiders)
+                    if (sim.Units.IndexOf(id) is var at && at >= 0 && sim.Units.Guise[at] == 0) _raiders.Add(id);
+                if (_raiders.Count == had) continue; // none unmasked: it knows of no raid
+            }
+            else _raiders.AddRange(marching ? lair.Marching : lair.Raiders);
+            // A camp that raids from under the ground (the rockmaws, MonsterSystem.Burrows.cs): the storage it comes for
+            // wants a listening post by it, to drive the burrowers up before they burst (AiPlayer.Listening.cs).
+            if (lair.Monster.Lair?.Burrow != null && lair.RaidPlayer == Player && lair.RaidTarget != 0
+                && sim.Buildings.Get(lair.RaidTarget) is { } raided && raided.Owner == Player)
+                _burrowedAt = raided.Id;
             if (!_raidedBy.Contains(lair.Id))
             {
                 _raidedBy.Add(lair.Id);
                 Note(sim, $"is raided by the {lair.Monster.Name} camp at {lair.X},{lair.Z}");
             }
         }
+        // In Survival every wave of the wild is out to raze its town (World/SurvivalSystem.cs): its monsters are raiders too,
+        // met by the defence like any other (they come from no lair to hunt).
+        if (sim.Survival == Player)
+            foreach (var wave in sim.Waves.Out) _raiders.AddRange(wave.Monsters);
         if (_raiders.Count > 1) _raiders.Sort();
     }
 

@@ -76,6 +76,9 @@ public partial class PlayerControl : Node
 {
     /// <summary>The player you play (0 unless the game was started with --player).</summary>
     public static int LocalPlayer { get; internal set; }
+
+    /// <summary>The action camera Shift+C turns on and off (set by Main).</summary>
+    public ActionCamera? ActionCam { get; set; }
     /// <summary>
     /// Whether the terrain tool (T: dig any block, place stone) can be used. It is a sandbox tool for trying
     /// things out, so matches started from the start screen go without it.
@@ -84,7 +87,7 @@ public partial class PlayerControl : Node
     private const float DragThreshold = 6f;
     private const ulong DoubleTapMs = 350;
 
-    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, ArmyGoal, PatrolArea, Test }
+    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, ArmyGoal, PatrolArea, FleetGoal, Power, Test }
 
     /// <summary>Building hotkeys, in the order the HUD lists them; Key.None for a building placed from its button only.</summary>
     public static readonly (Key Key, string Building)[] BuildKeys =
@@ -301,6 +304,10 @@ public partial class PlayerControl : Node
                             ArmyGoalAt(mb.Position);
                             GetViewport().SetInputAsHandled();
                             return;
+                        case ToolMode.FleetGoal:
+                            FleetGoalAt(mb.Position);
+                            GetViewport().SetInputAsHandled();
+                            return;
                         case ToolMode.Wall or ToolMode.Bridge or ToolMode.Ramp or ToolMode.Ladder or ToolMode.Dam or ToolMode.EarthWall or ToolMode.IceBridge or ToolMode.Chasm or ToolMode.GrowForest or ToolMode.Flood or ToolMode.Fell or ToolMode.Prospect or ToolMode.Kindle or ToolMode.Stampede:
                             WallStart(mb.Position);
                             return;
@@ -314,6 +321,10 @@ public partial class PlayerControl : Node
                             return;
                         case ToolMode.Darkness:
                             DarkAt(mb.Position);
+                            GetViewport().SetInputAsHandled();
+                            return;
+                        case ToolMode.Power:
+                            PowerAt(mb.Position);
                             GetViewport().SetInputAsHandled();
                             return;
                         case ToolMode.Slumber:
@@ -436,6 +447,12 @@ public partial class PlayerControl : Node
             else RecallGroup(g);
             return;
         }
+        if (code == Key.C && key.ShiftPressed && !key.CtrlPressed)
+        {
+            ActionCam?.Toggle(); // Shift+C, before C places a farm
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (code == Key.N && key.ShiftPressed && !key.CtrlPressed)
         {
             ToggleCaveIn(); // Shift+N, before N places a town hall
@@ -457,6 +474,8 @@ public partial class PlayerControl : Node
         }
         switch (key.Keycode)
         {
+            case Key.A when key.CtrlPressed && key.ShiftPressed: TogglePowerAuto(); break;
+            case Key.A when key.CtrlPressed: TogglePower(); break;
             case Key.L when key.ShiftPressed: ToggleGrowForest(); break;
             case Key.L when key.CtrlPressed: WeaveGlamour(); break;
             case Key.L: StartRoad(); break;
@@ -527,6 +546,7 @@ public partial class PlayerControl : Node
             case Key.Pagedown: _slice.Lower(SliceStartLevel()); break;
             case Key.Pageup: _slice.Raise(); break;
             case Key.Home: _slice.Off(); break;
+            case Key.End: SliceToSelection(); break;
             case Key.T when TerrainTool:
                 SetTool(Tool == ToolMode.Terrain ? ToolMode.Select : ToolMode.Terrain);
                 break;
@@ -560,6 +580,52 @@ public partial class PlayerControl : Node
     }
 
     /// <summary>Where the slice starts when first lowered: just above head height at the camera focus.</summary>
+    /// <summary>
+    /// The height slice cut just over the heads of your selected units (the highest of those underground, else of them
+    /// all), so a band down in a tunnel or the deep caves is seen and ordered there as on the land: one key in place of
+    /// many. With nothing of yours selected, the cut is just over the cave under the camera, if there is one. Pressed
+    /// again with the cut already there, it turns the slice off.
+    /// </summary>
+    public void SliceToSelection()
+    {
+        int level = SelectionCutLevel();
+        if (level < 0 || _slice.Level == level) _slice.Off();
+        else _slice.Set(level);
+        Changed?.Invoke();
+    }
+
+    /// <summary>The cut <see cref="SliceToSelection"/> makes, or -1 if there is nothing under the land to show.</summary>
+    public int SelectionCutLevel()
+    {
+        var u = _sim.Units;
+        int under = -1, any = -1;
+        foreach (int id in OwnSelected())
+        {
+            int i = u.IndexOf(id);
+            if (i < 0) continue;
+            int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+            any = Math.Max(any, u.Y[i]);
+            if (VisionSystem.Covered(_sim.World, x, u.Y[i], z)) under = Math.Max(under, u.Y[i]);
+        }
+        int feet = under >= 0 ? under : any;
+        if (feet < 0)
+        {
+            // Nothing selected: the highest open floor under the roof of the column the camera looks at.
+            var focus = _rig.Position / ChunkMesher.BlockSize;
+            int x = Math.Clamp(Mathf.FloorToInt(focus.X), 0, _sim.World.SizeX - 1);
+            int z = Math.Clamp(Mathf.FloorToInt(focus.Z), 0, _sim.World.SizeZ - 1);
+            int ground = Walk.GroundLevel(_sim.World, x, z);
+            for (int y = ground - 3; y > 1; y--)
+                if (_sim.World.Get(x, y, z) == BlockType.Air && BlockInfo.CanStandOn(_sim.World.Get(x, y - 1, z)) && _sim.World.Get(x, y + 1, z) == BlockType.Air)
+                {
+                    feet = y;
+                    break;
+                }
+            if (feet < 0) return -1;
+        }
+        return feet + Walk.Clearance + 1;
+    }
+
     private int SliceStartLevel()
     {
         var focus = _rig.Position / ChunkMesher.BlockSize;
@@ -851,7 +917,7 @@ public partial class PlayerControl : Node
                 if (own.Count == 0) return;
             }
         }
-        if (RuinUnder(screen) is { } ruin)
+        if (RuinUnder(screen) is { } ruin && !_sim.Ruins.Guarded(ruin)) // a guarded vault: a plain order, at its guardians
         {
             // An old ruin nobody has searched yet: the selected units walk in and search it.
             var u = _sim.Units;
@@ -863,6 +929,14 @@ public partial class PlayerControl : Node
                 own.RemoveAll(searching.Contains);
                 if (own.Count == 0) return;
             }
+        }
+        if (CompanyUnder(screen) is { } company && _sim.Mercs.CanHire(LocalPlayer, company))
+        {
+            // A mercenary company's camp: hire it (it stands up and comes to defend your towns).
+            _sim.Schedule(_sim.Tick, new HireCompanyCommand(LocalPlayer, company.Index));
+            _rings.ShowMarker(new Vector3(company.X + 0.5f, company.Y, company.Z + 0.5f) * bs, SelectionRenderer.Work);
+            Changed?.Invoke();
+            return;
         }
         if (BandUnder(screen) is { } band)
         {
@@ -1272,9 +1346,11 @@ public partial class PlayerControl : Node
     /// <summary>The old ruin under the cursor (its walls, floor or the stone fallen in it), if you have seen it and nobody has searched it yet.</summary>
     public AncientRuin? RuinUnder(Vector2 screen)
     {
-        if (!VoxelRay.FromScreen(_rig.Camera, screen, World, HiddenFrom, out var hit, out _) || !Fog.HasSeen(hit.X, hit.Z)) return null;
-        var ruin = _sim.Ruins.At(hit.X, hit.Z);
-        return ruin is { Searched: false } && hit.Y >= ruin.Y && hit.Y <= ruin.Y + 5 ? ruin : null;
+        if (!VoxelRay.FromScreen(_rig.Camera, screen, World, HiddenFrom, out var hit, out _)) return null;
+        var ruin = _sim.Ruins.At(hit.X, hit.Y, hit.Z);
+        if (ruin is not { Searched: false }) return null;
+        // A vault in the deep caves once you know of it (it is found from underground, not seen from above).
+        return (ruin.Deep ? _sim.Ruins.Knows(LocalPlayer, ruin) : Fog.HasSeen(hit.X, hit.Z)) ? ruin : null;
     }
 
     /// <summary>The camp of a lost band still waiting under the cursor (its fire or the ground round it), if you have seen it.</summary>
@@ -1391,7 +1467,7 @@ public partial class PlayerControl : Node
         if (tool != ToolMode.Dig) _digDragging = false;
         if (tool != ToolMode.Zone) _zoneDragging = false;
         if (tool != ToolMode.PatrolArea) _areaDragging = false;
-        if (tool != ToolMode.ArmyGoal) _roadEnd = null;
+        if (tool != ToolMode.ArmyGoal) { _roadEnd = null; GeneralTool = false; }
         Ghost = default;
         _roadPreview.Clear();
         _digPreview.Clear();
@@ -1648,6 +1724,28 @@ public partial class PlayerControl : Node
     /// The selected storage building of yours keeps the next amount of a good (by <see cref="SupplySteps"/>,
     /// back to none after the last), or the one before with <paramref name="back"/>.
     /// </summary>
+    /// <summary>The amounts the Keep in reserve buttons step through (see <see cref="ReserveCommand"/>).</summary>
+    public static readonly int[] ReserveSteps = { 0, 50, 100, 200, 500 };
+
+    /// <summary>Steps the good your automation keeps in reserve up (or, with <paramref name="back"/>, down), wrapping round.</summary>
+    public void CycleReserve(Good good, bool back = false)
+    {
+        int now = _sim.Economy.Reserve(LocalPlayer, good), n = ReserveSteps.Length;
+        int next = back ? ReserveSteps[n - 1] : ReserveSteps[0];
+        if (back)
+        {
+            for (int k = n - 1; k >= 0; k--)
+                if (ReserveSteps[k] < now) { next = ReserveSteps[k]; break; }
+        }
+        else
+        {
+            foreach (int step in ReserveSteps)
+                if (step > now) { next = step; break; }
+        }
+        _sim.Schedule(_sim.Tick, new ReserveCommand(LocalPlayer, good, next));
+        Changed?.Invoke();
+    }
+
     public void CycleSupply(Good good, bool back = false)
     {
         var b = _sim.Buildings.Get(SelectedBuilding);
@@ -1678,6 +1776,16 @@ public partial class PlayerControl : Node
         if (b == null || b.Owner != LocalPlayer || b.Def.Market == null || !b.Active) return;
         int lots = Input.IsKeyPressed(Key.Shift) ? 5 : 1;
         _sim.Schedule(_sim.Tick, new ExchangeCommand(LocalPlayer, b.Id, good, buy, lots));
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Trades a lot of an offer at the travelling fair (see <see cref="FairTradeCommand"/>), with Shift held five.
+    /// </summary>
+    public void FairTrade(int offer)
+    {
+        int lots = Input.IsKeyPressed(Key.Shift) ? 5 : 1;
+        _sim.Schedule(_sim.Tick, new FairTradeCommand(LocalPlayer, offer, lots));
         Changed?.Invoke();
     }
 
@@ -2163,6 +2271,44 @@ public partial class PlayerControl : Node
         SetTool(ToolMode.Select);
     }
 
+    /// <summary>Whether your faction's power can be called down on the ground under the mouse now, and if not why; null with no ground under it.</summary>
+    public PowerResult? PowerHere()
+    {
+        if (!GroundUnder(_mousePos, out int x, out _, out int z)) return null;
+        return _sim.Powers.CanCall(LocalPlayer, x, z);
+    }
+
+    /// <summary>The ground column under the mouse, if any (for the power's ring under the cursor).</summary>
+    public bool MouseGround(out int x, out int y, out int z) => GroundUnder(_mousePos, out x, out y, out z);
+
+    /// <summary>The faction power button and key (Ctrl+A): once it is charged, click where it comes down.</summary>
+    public void TogglePower()
+    {
+        if (Tool == ToolMode.Power) SetTool(ToolMode.Select);
+        else if (_sim.Powers.CanCall(LocalPlayer) == PowerResult.Ok) SetTool(ToolMode.Power);
+    }
+
+    /// <summary>Auto-cast for your faction's power (Ctrl+Shift+A): called down by itself on the biggest fight once charged.</summary>
+    public void TogglePowerAuto()
+    {
+        _sim.Schedule(_sim.Tick, new PowerAutoCommand(LocalPlayer, !_sim.Powers.Auto(LocalPlayer)));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Your power comes down on the ground under the mouse; then the tool is put away. A spot you do not see keeps it out.</summary>
+    private void PowerAt(Vector2 screen)
+    {
+        if (_sim.Powers.CanCall(LocalPlayer) != PowerResult.Ok)
+        {
+            SetTool(ToolMode.Select);
+            return;
+        }
+        if (!GroundUnder(screen, out int x, out _, out int z) || _sim.Powers.CanCall(LocalPlayer, x, z) != PowerResult.Ok) return;
+        _sim.Schedule(_sim.Tick, new PowerCommand(LocalPlayer, x, z));
+        Changed?.Invoke();
+        SetTool(ToolMode.Select);
+    }
+
     /// <summary>The selected enchanters of yours that can cast an enchanted sleep (see <see cref="Rts.Sim.Content.TechEffectType.Slumber"/>), ready or not.</summary>
     public List<int> OwnSleepers()
     {
@@ -2219,6 +2365,17 @@ public partial class PlayerControl : Node
     private string HydraState() =>
         _sim.Monsters.Lairs.LastOrDefault(l => l.Monster.Lair!.Rampage != null && !l.Cleared) is { } l ? l.Rampage.ToString().ToLowerInvariant() : "none";
 
+    // The newest dragon still alive: its lair, the dragon and what it is doing (asleep on its hoard, awake at home,
+    // marching, ravaging, returning, resting; grounded while brought down); none without one.
+    private (Rts.Sim.Units.Lair Lair, int Unit)? Dragon() =>
+        _sim.Monsters.Lairs.LastOrDefault(l => l.Monster.Dragon != null && !l.Cleared) is { } l && l.Pack.Count > 0
+            && _sim.Units.IndexOf(l.Pack[0]) is int i and >= 0 ? (l, i) : null;
+
+    private string DragonState() => Dragon() is not { } d ? "none"
+        : _sim.Combat.Grounded(d.Unit) ? "grounded"
+        : d.Lair.Sleeping ? "asleep"
+        : d.Lair.Rampage.ToString().ToLowerInvariant();
+
     // What the newest pirate cove still raiding is doing: docked, boarding, hunting, landing, ashore or returning; none without one.
     private string PirateState() =>
         _sim.Monsters.Coves.LastOrDefault(c => !c.Done) is { } c ? c.State.ToString().ToLowerInvariant() : "none";
@@ -2234,6 +2391,15 @@ public partial class PlayerControl : Node
             if (_sim.Monsters.WalkingDead(i)) n++;
         return n;
     }
+
+    // The necromancers' lairs not yet cleared (MonsterSystem.Necromancers.cs).
+    private IEnumerable<Rts.Sim.Units.Lair> Necromancers() => _sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Necro != null && !l.Cleared);
+
+    // The bandit hideouts not yet cleared (MonsterSystem.Bandits.cs).
+    /// <summary>The units alive that fly (the harpies), by index.</summary>
+    private IEnumerable<int> Flyers() => Enumerable.Range(0, _sim.Units.Count).Where(i => _sim.Content.Units[_sim.Units.Def[i]].Flies);
+
+    private IEnumerable<Rts.Sim.Units.Lair> Hideouts() => _sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Waylay != null && !l.Cleared);
 
     /// <summary>Monsters of the lairs that hunt by night (the werewolves) going after someone now.</summary>
     private int NightHunters()
@@ -2713,6 +2879,60 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    // ---- Hero skills ----
+
+    /// <summary>The highest hero level among your heroes (for print), 0 with none.</summary>
+    private int OwnHeroLevel()
+    {
+        int best = 0;
+        for (int i = 0; i < _sim.Units.Count; i++)
+            if (_sim.Units.Owner[i] == LocalPlayer) best = Math.Max(best, _sim.Heroes.Level(i));
+        return best;
+    }
+
+    /// <summary>How many of your heroes wait on a skill pick (for print).</summary>
+    private int OwnHeroPick()
+    {
+        int n = 0;
+        for (int i = 0; i < _sim.Units.Count; i++)
+            if (_sim.Units.Owner[i] == LocalPlayer && _sim.Heroes.PickLevel(i) > 0) n++;
+        return n;
+    }
+
+    /// <summary>Your hero (a unit id) learns the skill it is offered now (see HeroSystem).</summary>
+    public void LearnSkill(int hero, string skill)
+    {
+        _sim.Schedule(_sim.Tick, new LearnSkillCommand(LocalPlayer, hero, skill));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Turns the game's picking of your heroes' skills on or off.</summary>
+    public void ToggleAutoSkills()
+    {
+        _sim.Schedule(_sim.Tick, new AutoSkillsCommand(LocalPlayer, !_sim.Heroes.Auto(LocalPlayer)));
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The selected heroes of yours fight the next boldness on from the first one's: Steady, Bold, Cautious, Off, then
+    /// Steady again (see "Hero tactics" in docs/rules.md).
+    /// </summary>
+    public void CycleHeroBoldness()
+    {
+        var u = _sim.Units;
+        var heroes = Selected.Select(u.IndexOf).Where(i => i >= 0 && u.Owner[i] == LocalPlayer && _sim.Heroes.IsHero(i)).ToList();
+        if (heroes.Count == 0) return;
+        var next = u.Boldness[heroes[0]] switch
+        {
+            HeroBoldness.Steady => HeroBoldness.Bold,
+            HeroBoldness.Bold => HeroBoldness.Cautious,
+            HeroBoldness.Cautious => HeroBoldness.Off,
+            _ => HeroBoldness.Steady,
+        };
+        _sim.Schedule(_sim.Tick, new HeroBoldnessCommand(LocalPlayer, heroes.Select(i => u.Id[i]).ToArray(), next));
+        Changed?.Invoke();
+    }
+
     // ---- Taming ----
 
     /// <summary>The selected units of yours that are beaten monsters waiting for your choice, in selection order.</summary>
@@ -2771,11 +2991,12 @@ public partial class PlayerControl : Node
         long bestD = long.MaxValue;
         foreach (var ruin in _sim.Ruins.Ruins)
         {
-            if (ruin.Searched || !Fog.HasSeen(ruin.X, ruin.Z)) continue;
+            if (ruin.Searched || (ruin.Deep ? !_sim.Ruins.Knows(LocalPlayer, ruin) : !Fog.HasSeen(ruin.X, ruin.Z))) continue;
             foreach (int id in own)
             {
                 int i = u.IndexOf(id);
                 if (!_sim.Ruins.CanSearch(i)) continue;
+                if (ruin.Deep && Math.Abs(u.Y[i] - ruin.Y) > RuinSystem.FindHeight * 2) continue; // not from the land over it
                 long dx = u.X[i].FloorToInt() - ruin.X, dz = u.Z[i].FloorToInt() - ruin.Z;
                 if (Math.Abs(dx) > RuinOfferRange || Math.Abs(dz) > RuinOfferRange || dx * dx + dz * dz >= bestD) continue;
                 best = ruin;
@@ -2823,6 +3044,55 @@ public partial class PlayerControl : Node
         return best;
     }
 
+    /// <summary>
+    /// The mercenary company the Hire button is about (see <see cref="MercenarySystem"/>): one of yours that a selected unit
+    /// serves in (to pay it on), or else the camp you have seen nearest your selected units within
+    /// <see cref="RuinOfferRange"/> columns of one of them, or null.
+    /// </summary>
+    /// <summary>How near a camp (in columns) a selected unit brings up the Hire button: close, so an army marching by keeps its own panel.</summary>
+    public const int CompanyOfferRange = 10;
+
+    public MercCompany? NearCompany()
+    {
+        var own = OwnSelected();
+        if (own.Count == 0 || _sim.Mercs.Companies.Count == 0) return null;
+        var u = _sim.Units;
+        foreach (int id in own)
+            if (_sim.Mercs.Of(u.IndexOf(id)) is { State: Rts.Sim.Units.CompanyState.Hired } co && co.Holder == LocalPlayer) return co;
+        MercCompany? best = null;
+        long bestD = long.MaxValue;
+        foreach (var co in _sim.Mercs.Companies)
+        {
+            if (!Fog.HasSeen(co.X, co.Z)) continue;
+            foreach (int id in own)
+            {
+                int i = u.IndexOf(id);
+                if (i < 0) continue;
+                long dx = u.X[i].FloorToInt() - co.X, dz = u.Z[i].FloorToInt() - co.Z;
+                if (Math.Abs(dx) > CompanyOfferRange || Math.Abs(dz) > CompanyOfferRange || dx * dx + dz * dz >= bestD) continue;
+                best = co;
+                bestD = dx * dx + dz * dz;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Hires (or pays on) the company the Hire button is about (see <see cref="NearCompany"/>).</summary>
+    public void HireCompany()
+    {
+        if (NearCompany() is not { } co || !_sim.Mercs.CanHire(LocalPlayer, co)) return;
+        _sim.Schedule(_sim.Tick, new HireCompanyCommand(LocalPlayer, co.Index));
+        Changed?.Invoke();
+    }
+
+    /// <summary>The camp of a mercenary company under the cursor (its fire or the ground round it), if you have seen it.</summary>
+    public MercCompany? CompanyUnder(Vector2 screen)
+    {
+        if (_sim.Mercs.Companies.Count == 0 || !VoxelRay.FromScreen(_rig.Camera, screen, World, HiddenFrom, out var hit, out _) || !Fog.HasSeen(hit.X, hit.Z)) return null;
+        var co = _sim.Mercs.At(hit.X, hit.Z);
+        return co != null && hit.Y >= co.Y - 3 && hit.Y <= co.Y + 3 ? co : null;
+    }
+
     /// <summary>Your selected units talk round the lost band near them (see <see cref="NearBand"/>).</summary>
     public void WelcomeBand()
     {
@@ -2832,6 +3102,52 @@ public partial class PlayerControl : Node
         if (talking.Count == 0) return;
         _sim.Schedule(_sim.Tick, new WelcomeBandCommand(LocalPlayer, talking.ToArray(), band.Index));
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The open quest you have not taken whose giver you have seen nearest your selected units, with one of them that can
+    /// hear it out within <see cref="RuinOfferRange"/> columns, or null (see <see cref="QuestSystem"/>).
+    /// </summary>
+    public Quest? NearQuest()
+    {
+        var own = OwnSelected();
+        if (own.Count == 0 || _sim.Quests.Quests.Count == 0) return null;
+        var u = _sim.Units;
+        Quest? best = null;
+        long bestD = long.MaxValue;
+        foreach (var q in _sim.Quests.Quests)
+        {
+            if (!q.Open || q.Has(LocalPlayer) || !Fog.HasSeen(q.X, q.Z)) continue;
+            foreach (int id in own)
+            {
+                int i = u.IndexOf(id);
+                if (!_sim.Bands.CanTalk(i)) continue;
+                long dx = u.X[i].FloorToInt() - q.X, dz = u.Z[i].FloorToInt() - q.Z;
+                if (Math.Abs(dx) > RuinOfferRange || Math.Abs(dz) > RuinOfferRange || dx * dx + dz * dz >= bestD) continue;
+                best = q;
+                bestD = dx * dx + dz * dz;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>The selected units walk to the nearest giver (see <see cref="NearQuest"/>) and hear the quest out.</summary>
+    public void HearQuest()
+    {
+        if (NearQuest() is not { } q) return;
+        var u = _sim.Units;
+        var going = OwnSelected().FindAll(id => _sim.Bands.CanTalk(u.IndexOf(id)));
+        if (going.Count == 0) return;
+        _sim.Schedule(_sim.Tick, new MoveCommand(LocalPlayer, going.ToArray(), q.X + 1, q.Z, q.Y));
+        _rings.ShowMarker(new Vector3(q.X + 0.5f, q.Y, q.Z + 0.5f) * ChunkMesher.BlockSize, SelectionRenderer.Work);
+        Changed?.Invoke();
+    }
+
+    /// <summary>The camera looks at the quest's goal as you know it (see <see cref="QuestSystem.Goal"/>).</summary>
+    public void FocusQuest(Quest q)
+    {
+        var (x, y, z) = _sim.Quests.Goal(q, LocalPlayer);
+        FocusAt(x, y, z);
     }
 
     /// <summary>The selected unit of yours that bears the Dusk Staff, or 0.</summary>
@@ -3114,6 +3430,28 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>The armies the selected soldiers of yours are in, in ascending id order.</summary>
+    public List<Army> SelectedArmies()
+    {
+        var list = new List<Army>();
+        foreach (int id in OwnServing())
+            if (_sim.Armies.Of(id) is { } a && !list.Contains(a)) list.Add(a);
+        list.Sort((p, q) => p.Id.CompareTo(q.Id));
+        return list;
+    }
+
+    /// <summary>
+    /// Join forces (see <see cref="ArmyHostCommand"/>): the armies of the selected soldiers, two or more, fight as one; one
+    /// army selected leaves its host and fights alone.
+    /// </summary>
+    public void JoinForces()
+    {
+        var armies = SelectedArmies();
+        if (armies.Count == 0) return;
+        _sim.Schedule(_sim.Tick, new ArmyHostCommand(LocalPlayer, armies.Select(a => a.Id).ToArray()));
+        Changed?.Invoke();
+    }
+
     /// <summary>The selected soldiers leave their armies.</summary>
     public void LeaveArmy()
     {
@@ -3143,6 +3481,7 @@ public partial class PlayerControl : Node
     {
         var army = SelectedArmy();
         if (army == null) return;
+        GeneralTool = false;
         if (goal == ArmyGoal.None)
         {
             _sim.Schedule(_sim.Tick, new ArmyGoalCommand(LocalPlayer, army.Id, ArmyGoal.None, 0, 0));
@@ -3164,9 +3503,19 @@ public partial class PlayerControl : Node
     private void ArmyGoalAt(Vector2 screen)
     {
         var army = SelectedArmy();
-        if (army == null) { SetTool(ToolMode.Select); return; }
+        if (army == null && !GeneralTool) { SetTool(ToolMode.Select); return; }
         if (!GroundUnder(screen, out int x, out int y, out int z)) return;
         var spot = new Vector3(x + 0.5f, y, z + 0.5f) * ChunkMesher.BlockSize;
+        if (GeneralTool)
+        {
+            // The general's town to take (ArmySystem.General.cs).
+            _sim.Schedule(_sim.Tick, new GeneralCommand(LocalPlayer, WarStrategy.TakeTown, x, z));
+            _rings.ShowMarker(spot, SelectionRenderer.Other);
+            GeneralTool = false;
+            SetTool(ToolMode.Select);
+            return;
+        }
+        if (army == null) return;
         if (GoalTool == ArmyGoal.GuardRoad && _roadEnd == null)
         {
             _roadEnd = (x, z);
@@ -3181,6 +3530,38 @@ public partial class PlayerControl : Node
             : new ArmyGoalCommand(LocalPlayer, army.Id, GoalTool, x, z));
         _rings.ShowMarker(spot, GoalTool == ArmyGoal.AttackTown ? SelectionRenderer.Other : SelectionRenderer.Own);
         SetTool(ToolMode.Select);
+    }
+
+    /// <summary>The army goal tool is picking the general's town to take, not a goal (see <see cref="SetStrategy"/>).</summary>
+    public bool GeneralTool { get; private set; }
+
+    /// <summary>The selected army goes under the general, or (under it already) comes out (see <see cref="ArmyGeneralCommand"/>).</summary>
+    public void ToggleUnderGeneral()
+    {
+        var army = SelectedArmy();
+        if (army == null) return;
+        _sim.Schedule(_sim.Tick, new ArmyGeneralCommand(LocalPlayer, new[] { army.Id }, !army.UnderGeneral));
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The general's strategy (see <see cref="GeneralCommand"/>): defending or wearing them down at once; taking a town
+    /// starts (or stops) the tool that clicks the town; None dismisses the general.
+    /// </summary>
+    public void SetStrategy(WarStrategy strategy)
+    {
+        if (strategy == WarStrategy.TakeTown)
+        {
+            if (Tool == ToolMode.ArmyGoal && GeneralTool) { GeneralTool = false; SetTool(ToolMode.Select); return; }
+            GeneralTool = true;
+            _roadEnd = null;
+            if (Tool != ToolMode.ArmyGoal) SetTool(ToolMode.ArmyGoal);
+            else Changed?.Invoke();
+            return;
+        }
+        if (Tool == ToolMode.ArmyGoal && GeneralTool) { GeneralTool = false; SetTool(ToolMode.Select); }
+        _sim.Schedule(_sim.Tick, new GeneralCommand(LocalPlayer, strategy));
+        Changed?.Invoke();
     }
 
     /// <summary>Sets the selected army's fighting setup (see <see cref="ArmySetupCommand"/>).</summary>
@@ -3229,12 +3610,100 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Turns training counters on or off for the selected army (see <see cref="ArmyCounterCommand"/>): on, it is kept up to
+    /// strength and its losses are trained again as the kind that beats the enemies you have seen.
+    /// </summary>
+    public void SetArmyCounters(bool on)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmyCounterCommand(LocalPlayer, a.Id, on));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Turns adapting to the enemy on or off for the selected army (see <see cref="ArmyTacticsCommand"/>).</summary>
+    public void SetArmyTactics(bool on)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmyTacticsCommand(LocalPlayer, a.Id, on));
+        Changed?.Invoke();
+    }
+
     /// <summary>Turns reading the battle on or off for the selected army (see <see cref="ArmySenseCommand"/>).</summary>
     public void SetArmySense(bool on)
     {
         if (SelectedArmy() is not { } a) return;
         _sim.Schedule(_sim.Tick, new ArmySenseCommand(LocalPlayer, a.Id, on));
         Changed?.Invoke();
+    }
+
+    /// <summary>Gives the selected army a ready-made battle plan, or none (see <see cref="ArmyPlanCommand"/>).</summary>
+    public void SetArmyPlan(BattlePlan plan)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmyPlanCommand(LocalPlayer, a.Id, plan, Array.Empty<BattleRule>()));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Gives the selected army its plan with rules changed by hand: a plan of the player's own.</summary>
+    private void SetArmyRules(Army a, List<BattleRule> rules)
+    {
+        // A plan emptied by hand is no plan.
+        _sim.Schedule(_sim.Tick, new ArmyPlanCommand(LocalPlayer, a.Id, rules.Count == 0 ? BattlePlan.None : BattlePlan.Custom, rules.ToArray()));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Steps one part of a rule of the selected army's plan to the next choice (or the one before, <paramref name="by"/> -1).</summary>
+    public void StepArmyRule(int k, bool when, int by)
+    {
+        if (SelectedArmy() is not { } a || k < 0 || k >= a.PlanRules.Count) return;
+        var rules = a.PlanRules.ToList();
+        var r = rules[k];
+        static T Next<T>(T v, int by) where T : struct, Enum
+        {
+            var all = Enum.GetValues<T>();
+            int i = Array.IndexOf(all, v);
+            return all[((i + by) % all.Length + all.Length) % all.Length];
+        }
+        rules[k] = when ? r with { When = Next(r.When, by) } : r with { Do = Next(r.Do, by) };
+        SetArmyRules(a, rules);
+    }
+
+    /// <summary>Moves a rule of the selected army's plan one up, so it is looked at sooner.</summary>
+    public void MoveArmyRule(int k)
+    {
+        if (SelectedArmy() is not { } a || k <= 0 || k >= a.PlanRules.Count) return;
+        var rules = a.PlanRules.ToList();
+        (rules[k - 1], rules[k]) = (rules[k], rules[k - 1]);
+        SetArmyRules(a, rules);
+    }
+
+    /// <summary>Takes a rule out of the selected army's plan.</summary>
+    public void DropArmyRule(int k)
+    {
+        if (SelectedArmy() is not { } a || k < 0 || k >= a.PlanRules.Count) return;
+        var rules = a.PlanRules.ToList();
+        rules.RemoveAt(k);
+        SetArmyRules(a, rules);
+    }
+
+    /// <summary>Adds a rule at the bottom of the selected army's plan: one it does not have yet, if there is one.</summary>
+    public void AddArmyRule()
+    {
+        if (SelectedArmy() is not { } a || a.PlanRules.Count >= ArmySystem.MaxRules) return;
+        var rules = a.PlanRules.ToList();
+        var when = Enum.GetValues<BattleWhen>().FirstOrDefault(w => rules.All(r => r.When != w));
+        rules.Add(new BattleRule(when, when switch
+        {
+            BattleWhen.Outnumbered or BattleWhen.Losing or BattleWhen.Hurt => BattleDo.Regroup,
+            BattleWhen.RidersCharge => BattleDo.SpearWall,
+            BattleWhen.ArchersShoot => BattleDo.Rush,
+            BattleWhen.AreaAttack => BattleDo.Spread,
+            BattleWhen.GreatFoe => BattleDo.Abilities,
+            BattleWhen.EnemyBreaks => BattleDo.Chase,
+            _ => BattleDo.Charge,
+        }));
+        SetArmyRules(a, rules);
     }
 
     /// <summary>A battle call to the selected army (see <see cref="ArmyCallCommand"/>).</summary>
@@ -4294,6 +4763,54 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>The fleet goal the fleet goal tool gives (Blockade, Raid or Support).</summary>
+    public SeaDuty FleetTool { get; private set; } = SeaDuty.Blockade;
+
+    private List<int> SelectedWarshipIds()
+    {
+        var u = _sim.Units;
+        return OwnSelected().FindAll(id => u.IndexOf(id) is int i and >= 0 && BoatSystem.Warship(_sim.Content.Units[u.Def[i]]));
+    }
+
+    /// <summary>A fleet goal button: picks the goal and starts (or stops) the tool that clicks its spot or army.</summary>
+    public void ToggleFleetGoal(SeaDuty duty)
+    {
+        if (SelectedWarshipIds().Count == 0) return;
+        if (Tool == ToolMode.FleetGoal && FleetTool == duty) { SetTool(ToolMode.Select); return; }
+        FleetTool = duty;
+        if (Tool != ToolMode.FleetGoal) SetTool(ToolMode.FleetGoal);
+        else Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// A click with the fleet goal tool: the selected warships blockade or raid the spot clicked, or support the army of
+    /// yours nearest it (within 16 columns); then the tool is put away.
+    /// </summary>
+    private void FleetGoalAt(Vector2 screen)
+    {
+        var ships = SelectedWarshipIds();
+        if (ships.Count == 0) { SetTool(ToolMode.Select); return; }
+        if (!GroundUnder(screen, out int x, out int y, out int z)) return;
+        var spot = new Vector3(x + 0.5f, y, z + 0.5f) * ChunkMesher.BlockSize;
+        if (FleetTool == SeaDuty.Support)
+        {
+            Army? best = null;
+            long bestD = 16 * 16;
+            foreach (var a in _sim.Armies.All)
+            {
+                if (a.Owner != LocalPlayer || a.Count == 0) continue;
+                long d = (long)(a.PosX - x) * (a.PosX - x) + (long)(a.PosZ - z) * (a.PosZ - z);
+                if (d > bestD) continue;
+                (best, bestD) = (a, d);
+            }
+            if (best == null) return;
+            _sim.Schedule(_sim.Tick, new SeaWatchCommand(LocalPlayer, ships.ToArray(), SeaDuty.Support, Unit: best.Id));
+        }
+        else _sim.Schedule(_sim.Tick, new SeaWatchCommand(LocalPlayer, ships.ToArray(), FleetTool, x, z));
+        _rings.ShowMarker(spot, FleetTool == SeaDuty.Raid ? SelectionRenderer.Other : SelectionRenderer.Own);
+        SetTool(ToolMode.Select);
+    }
+
     /// <summary>Your selected ships that carry units (not fishing boats), how many units are aboard them and how many seats they have in all.</summary>
     public (int Ships, int Aboard, int Seats) SelectedShips()
     {
@@ -4495,7 +5012,7 @@ public partial class PlayerControl : Node
             if (unitDef.IsForm) evolved++;
             if (unitDef.Hero) heroes++;
             if (unitDef.FromDen) denForms++;
-            if (u.Relic[i] != 0) relics++;
+            if (_sim.BearsRelic(i)) relics++;
         }
         var autoForms = new List<string>();
         foreach (var def in _sim.Content.Units)
@@ -4592,7 +5109,7 @@ public partial class PlayerControl : Node
                $"supply={(supply.Count > 0 ? string.Join(',', supply) : "none")} on_supply={onSupply} carts={carts} carts_on_supply={cartsOnSupply} cart_load={cartLoad} " +
                $"ponies={ponies} ponies_bringing={poniesBringing} pony_load={ponyLoad} due={due} " +
                $"food={stock[(int)Good.Food]} food_rate={_sim.Economy.FoodPerMinute(LocalPlayer)} wood={stock[(int)Good.Wood]} stone={stock[(int)Good.Stone]} iron={stock[(int)Good.Iron]} " +
-               $"{EncyclopediaPanel.Describe()} techtree={(TechTreeOpen ? 1 : 0)} picked_tech={PickedTech?.Id ?? "none"} priorities_menu={(PrioritiesOpen ? 1 : 0)} empire={(EmpireOpen ? 1 : 0)} town_sites={(ShowsTownSites ? TownSitesNow().Count : 0)} town_site_goods={(ShowsTownSites && TownSitesNow().Count > 0 ? string.Join(',', TownSitesNow()[0].Goods.Select(TownSites.Name)) : "none")} towns={_sim.Automation.Towns(LocalPlayer).Count} town_roads={TownRoads()} town_foci={string.Join(',', _sim.Automation.Towns(LocalPlayer).Select(t => t.Focus.ToString().ToLowerInvariant()))} " +
+               $"{EncyclopediaPanel.Describe()} techtree={(TechTreeOpen ? 1 : 0)} picked_tech={PickedTech?.Id ?? "none"} priorities_menu={(PrioritiesOpen ? 1 : 0)} empire={(EmpireOpen ? 1 : 0)} town_sites={(ShowsTownSites ? TownSitesNow().Count : 0)} town_site_goods={(ShowsTownSites && TownSitesNow().Count > 0 ? string.Join(',', TownSitesNow()[0].Goods.Select(TownSites.Name)) : "none")} towns={_sim.Automation.Towns(LocalPlayer).Count} town_roads={TownRoads()} town_foci={string.Join(',', _sim.Automation.Towns(LocalPlayer).Select(t => t.Focus.ToString().ToLowerInvariant()))} speciality_banners={SpecialityRenderer.Shown} town_speciality={(_sim.Economy.TownHall(LocalPlayer) is Rts.Sim.Economy.Building sh ? $"{sh.Speciality.ToString().ToLowerInvariant()}:{sh.SpecialityRank}" : "none")} " +
                $"default_priorities={WorkPriorities.ToLog(_sim.Automation.DefaultPriorities(LocalPlayer))} " +
                $"priorities={(first >= 0 && _sim.Content.Units[u.Def[first]].Role == UnitRole.Worker ? WorkPriorities.ToLog(u.Priorities[first]) : "none")} " +
                $"research={_sim.Economy.Researching(LocalPlayer)?.Id ?? "none"} techs={techs} research_queue={(_sim.Economy.ResearchQueue(LocalPlayer).Count > 0 ? string.Join(',', _sim.Economy.ResearchQueue(LocalPlayer).Select(t => t.Id)) : "none")} " +
@@ -4603,8 +5120,17 @@ public partial class PlayerControl : Node
                $"casters={OwnCasters().Count} caster_ready={(ReadyCaster() != 0 ? 1 : 0)} casting={OwnCasting()} earth_walls={OwnEarthWalls()} earth_blocks={OwnEarthBlocks()} " +
                $"ice_casters={OwnCasters(Spell.IceBridge).Count} ice_bridges={OwnIce(out int iceBlocks, out int cracking)} ice_blocks={iceBlocks} ice_cracking={cracking} " +
                $"chasm_casters={OwnCasters(Spell.Chasm).Count} chasms={OwnChasms(out int chasmOpen)} chasm_open={chasmOpen} in_chasm={InChasm()} " +
-               $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} hobbles={_sim.Combat.Hobbles} bewitchings={_sim.Combat.Bewitchings} gores={_sim.Combat.Gores} bloodlusts={_sim.Combat.Bloodlusts} rooted={OwnRooted()} trees_fallen={_sim.Combat.TreesFallen} returned_to_wood={_sim.Combat.ReturnedToWood} starlit_shots={_sim.Combat.StarlitShots} giant_slayer_hits={_sim.Combat.GiantSlayerHits} roofs_brought={_sim.Combat.RoofsBrought} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} marchers={OwnMarchers().Count} marching={OwnUnits(i => _sim.Units.Marching[i] > 0)} winded={OwnUnits(i => _sim.Units.Winded[i] > 0)} forced_marches={_sim.Combat.ForcedMarches} caltrops={_sim.Combat.Caltrops.Count} caltrops_scattered={_sim.Combat.CaltropsScattered} caltrop_cuts={_sim.Combat.CaltropCuts} plague_struck={_sim.Combat.PlagueStruck} plague_caught={_sim.Combat.PlagueCaught} plague_sick={SickUnits()} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} palls={_sim.Combat.Palls.Count} palls_cast={_sim.Combat.PallsCast} dark_casters={OwnDarkeners().Count} blinded={Blinded()} runes={_sim.Combat.Runes.Count} runes_carved={_sim.Combat.RunesCarved} ward_smiths={OwnWarders().Count} auto_casters={OwnAutoCasters().Count} auto_cast_on={OwnUnits(i => _sim.Units.AutoCast[i])} auto_casts={_sim.Automation.AutoCasts} warded={WardedUnits()} warded_blows={_sim.Combat.WardedBlows} frenzied={FrenziedUnits()} frenzied_blows={_sim.Combat.FrenziedBlows} raging={RagingUnits()} raging_blows={_sim.Combat.RagingBlows} veterans={OwnUnits(i => _sim.Combat.RankOf(i) > 0)} champions={OwnUnits(i => _sim.Combat.RankOf(i) == CombatSystem.MaxRank)} promotions={_sim.Combat.Promotions} run_down_hits={_sim.Combat.RunDownHits} hide_hits={_sim.Combat.HideHits} hide_turned={_sim.Combat.HideTurned} torpid={OwnUnits(i => _sim.Combat.TorporOf(i) > 0)} torpor_hits={_sim.Combat.TorporHits} torpor_turned={_sim.Combat.TorporTurned} gnawed_hits={_sim.Combat.GnawedHits} gnawed_more={_sim.Combat.GnawedMore} trophies={_sim.Combat.TrophiesTaken} feasts={_sim.Combat.Feasts} tithes={_sim.Combat.TithesTaken} tithe_mana={_sim.Combat.TitheMana} feast_healed={_sim.Combat.FeastHealed} plundered={_sim.Combat.Plundered} plunder_goods={_sim.Combat.PlunderGoods} larder_eaten={_sim.Combat.LarderEaten} larder_food={_sim.Combat.LarderFood} bequests={_sim.Evolution.Bequests} bequeathed_xp={_sim.Evolution.BequeathedXp} glory_kills={_sim.Evolution.GloryKills} glory_xp={_sim.Evolution.GloryXp} teeming_hatched={_sim.Economy.TeemingHatched} acid_bursts={_sim.Combat.AcidBursts} acid_blood_splashes={_sim.Combat.AcidBloodSplashes} terror_bursts={_sim.Combat.TerrorBursts} terrified={_sim.Combat.Terrified} rollers={RollingUnits()} trailing={TrailingUnits()} trails_laid={_sim.Combat.TrailsLaid} striding={StridingUnits()} night_running={OwnUnits(i => _sim.Units.Order[i] != UnitOrder.Idle && _sim.Combat.NightRunning(i))} licking={OwnUnits(i => _sim.Combat.LickingWounds(i))} wounds_licked={_sim.Combat.WoundsLicked} striking_alone={OwnUnits(i => _sim.Combat.StrikingAlone(i))} lone_blows={_sim.Combat.LoneBlows} shadow_dances={_sim.Combat.ShadowDances} watching={OwnUnits(i => _sim.Combat.Watching(i))} combined_arms={OwnUnits(i => _sim.Combat.InCombinedArms(i))} combined_blows={_sim.Combat.CombinedBlows} in_horde={OwnUnits(i => _sim.Combat.InHorde(i))} horde_blows={_sim.Combat.HordeBlows} avenging={OwnUnits(i => _sim.Combat.VengeanceOf(i) > 0)} avengings={_sim.Combat.Avengings} vengeful_blows={_sim.Combat.VengefulBlows} ring_dancing={Enumerable.Range(0, _sim.Units.Count).Count(_sim.Combat.Dancing)} death_rolls={_sim.Combat.DeathRolls} scented={ScentedUnits()} scentings={_sim.Combat.Scentings} corroded={CorrodedUnits()} corrosions={_sim.Combat.Corrosions} staggered={StaggeredUnits()} staggers={_sim.Combat.Staggers} braced={OwnUnits(i => _sim.Combat.IsBraced(i))} braced_shots={_sim.Combat.BracedShots} far_shots={_sim.Combat.FarShots} barked={OwnUnits(i => _sim.Combat.Barked(i))} bark_hits={_sim.Combat.BarkHits} bark_turned={_sim.Combat.BarkTurned} heartwood={OwnUnits(i => _sim.Combat.InHeartwood(i))} heartwood_healed={_sim.Combat.HeartwoodHealed} at_hearth={OwnUnits(i => _sim.Combat.AtHearth(i))} hearth_hits={_sim.Combat.HearthHits} hearth_turned={_sim.Combat.HearthTurned} mischiefs={_sim.Combat.Mischiefs} quarry_blows={_sim.Combat.QuarryBlows} wisp_shots={_sim.Combat.WispShots} tunnel_fighters={OwnUnits(i => _sim.Combat.TunnelFightOf(i) > 0)} tunnel_hits={_sim.Combat.TunnelHits} stone_hits={_sim.Combat.StoneHits} stone_turned={_sim.Combat.StoneTurned} sun_warmed={OwnUnits(i => _sim.Combat.SunWarmed(i))} sun_warmed_blows={_sim.Combat.SunWarmedBlows} low_in_water={OwnUnits(i => _sim.Combat.LowInWater(i))} low_water_hits={_sim.Combat.LowWaterHits} low_water_turned={_sim.Combat.LowWaterTurned} swimming={OwnUnits(i => _sim.Units.Order[i] != UnitOrder.Idle && _sim.Combat.Swimming(i))} entangled={EntangledUnits()} entanglements={_sim.Combat.Entanglements} glowing={GlowingUnits()} faerie_fires={_sim.Combat.FaerieFires} numbings={_sim.Combat.Numbings} numbed={NumbedUnits()} tails_shed={_sim.Combat.TailsShed} dashing={OwnUnits(i => _sim.Units.Dashing[i] > 0)} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} fairy_paths={_sim.Combat.PathsTaken} units_pathed={_sim.Combat.UnitsPathed} pathfarers={OwnPathfarers().Count} " +
-               $"sleep_casters={OwnSleepers().Count} sleeps={_sim.Combat.SleepsCast} slept={_sim.Combat.Slept} woken={_sim.Combat.Woken} asleep={Sleeping()} dens_asleep={_sim.Monsters.Lairs.Count(l => l.Sleeping)} night_hunters={NightHunters()} barrows={Barrows().Count()} barrows_asleep={Barrows().Count(l => l.Sleeping)} walking_dead={WalkingDead()} barrow_walks={Barrows().Sum(l => l.Walks)} rite={Barrows().Select(l => l.Rite / Simulation.TicksPerSecond).DefaultIfEmpty(0).Max()} consecrated={_sim.Monsters.Lairs.Count(l => l.Consecrated)} hydra_state={HydraState()} hydra_rampages={_sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Rampage != null).Sum(l => l.Rampages)} " +
+               $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} mired={OwnUnits(i => _sim.Combat.MireOf(i) > 0)} greening={OwnUnits(i => _sim.Combat.Greening(i))} trees_greened={_sim.Combat.TreesGreened} hobbles={_sim.Combat.Hobbles} bewitchings={_sim.Combat.Bewitchings} gores={_sim.Combat.Gores} bloodlusts={_sim.Combat.Bloodlusts} rooted={OwnRooted()} trees_fallen={_sim.Combat.TreesFallen} returned_to_wood={_sim.Combat.ReturnedToWood} starlit_shots={_sim.Combat.StarlitShots} giant_slayer_hits={_sim.Combat.GiantSlayerHits} roofs_brought={_sim.Combat.RoofsBrought} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} marchers={OwnMarchers().Count} marching={OwnUnits(i => _sim.Units.Marching[i] > 0)} winded={OwnUnits(i => _sim.Units.Winded[i] > 0)} forced_marches={_sim.Combat.ForcedMarches} caltrops={_sim.Combat.Caltrops.Count} caltrops_scattered={_sim.Combat.CaltropsScattered} caltrop_cuts={_sim.Combat.CaltropCuts} plague_struck={_sim.Combat.PlagueStruck} plague_caught={_sim.Combat.PlagueCaught} plague_sick={SickUnits()} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} palls={_sim.Combat.Palls.Count} palls_cast={_sim.Combat.PallsCast} dark_casters={OwnDarkeners().Count} blinded={Blinded()} runes={_sim.Combat.Runes.Count} runes_carved={_sim.Combat.RunesCarved} ward_smiths={OwnWarders().Count} auto_casters={OwnAutoCasters().Count} auto_cast_on={OwnUnits(i => _sim.Units.AutoCast[i])} auto_casts={_sim.Automation.AutoCasts} warded={WardedUnits()} warded_blows={_sim.Combat.WardedBlows} frenzied={FrenziedUnits()} frenzied_blows={_sim.Combat.FrenziedBlows} raging={RagingUnits()} raging_blows={_sim.Combat.RagingBlows} veterans={OwnUnits(i => _sim.Combat.RankOf(i) > 0)} champions={OwnUnits(i => _sim.Combat.RankOf(i) == CombatSystem.MaxRank)} promotions={_sim.Combat.Promotions} hero_level={OwnHeroLevel()} hero_pick={OwnHeroPick()} skills_learned={_sim.Heroes.SkillsLearned} auto_skills={(_sim.Heroes.Auto(LocalPlayer) ? 1 : 0)} hero_strikes={_sim.Combat.HeroStrikes} finishing_blows={_sim.Combat.FinishingBlows} hero_relics={OwnUnits(i => _sim.Content.Units[_sim.Units.Def[i]].Hero && _sim.BearsRelic(i))} quakes={_sim.Combat.QuakesShaken} wards_turned={_sim.Combat.WardsTurned} relic_thorns={_sim.Combat.RelicThorns} horns_sounded={_sim.Combat.HornsSounded} relic_veiled={OwnUnits(i => _sim.Combat.RelicVeiled(i))} run_down_hits={_sim.Combat.RunDownHits} hide_hits={_sim.Combat.HideHits} hide_turned={_sim.Combat.HideTurned} torpid={OwnUnits(i => _sim.Combat.TorporOf(i) > 0)} torpor_hits={_sim.Combat.TorporHits} torpor_turned={_sim.Combat.TorporTurned} gnawed_hits={_sim.Combat.GnawedHits} gnawed_more={_sim.Combat.GnawedMore} trophies={_sim.Combat.TrophiesTaken} feasts={_sim.Combat.Feasts} tithes={_sim.Combat.TithesTaken} tithe_mana={_sim.Combat.TitheMana} feast_healed={_sim.Combat.FeastHealed} plundered={_sim.Combat.Plundered} plunder_goods={_sim.Combat.PlunderGoods} larder_eaten={_sim.Combat.LarderEaten} larder_food={_sim.Combat.LarderFood} bequests={_sim.Evolution.Bequests} bequeathed_xp={_sim.Evolution.BequeathedXp} glory_kills={_sim.Evolution.GloryKills} glory_xp={_sim.Evolution.GloryXp} teeming_hatched={_sim.Economy.TeemingHatched} acid_bursts={_sim.Combat.AcidBursts} acid_blood_splashes={_sim.Combat.AcidBloodSplashes} terror_bursts={_sim.Combat.TerrorBursts} terrified={_sim.Combat.Terrified} rollers={RollingUnits()} trailing={TrailingUnits()} trails_laid={_sim.Combat.TrailsLaid} striding={StridingUnits()} night_running={OwnUnits(i => _sim.Units.Order[i] != UnitOrder.Idle && _sim.Combat.NightRunning(i))} licking={OwnUnits(i => _sim.Combat.LickingWounds(i))} wounds_licked={_sim.Combat.WoundsLicked} striking_alone={OwnUnits(i => _sim.Combat.StrikingAlone(i))} lone_blows={_sim.Combat.LoneBlows} shadow_dances={_sim.Combat.ShadowDances} watching={OwnUnits(i => _sim.Combat.Watching(i))} combined_arms={OwnUnits(i => _sim.Combat.InCombinedArms(i))} combined_blows={_sim.Combat.CombinedBlows} in_horde={OwnUnits(i => _sim.Combat.InHorde(i))} horde_blows={_sim.Combat.HordeBlows} avenging={OwnUnits(i => _sim.Combat.VengeanceOf(i) > 0)} avengings={_sim.Combat.Avengings} vengeful_blows={_sim.Combat.VengefulBlows} ring_dancing={Enumerable.Range(0, _sim.Units.Count).Count(_sim.Combat.Dancing)} death_rolls={_sim.Combat.DeathRolls} scented={ScentedUnits()} scentings={_sim.Combat.Scentings} corroded={CorrodedUnits()} corrosions={_sim.Combat.Corrosions} staggered={StaggeredUnits()} staggers={_sim.Combat.Staggers} conducted={_sim.Combat.Conducted} frozen_fast={_sim.Combat.FrozenFast} frozen_now={Enumerable.Range(0, _sim.Units.Count).Count(_sim.Combat.IsFrozen)} shattered={_sim.Combat.Shattered} melted={_sim.Combat.Melted} braced={OwnUnits(i => _sim.Combat.IsBraced(i))} braced_shots={_sim.Combat.BracedShots} far_shots={_sim.Combat.FarShots} barked={OwnUnits(i => _sim.Combat.Barked(i))} bark_hits={_sim.Combat.BarkHits} bark_turned={_sim.Combat.BarkTurned} heartwood={OwnUnits(i => _sim.Combat.InHeartwood(i))} heartwood_healed={_sim.Combat.HeartwoodHealed} at_hearth={OwnUnits(i => _sim.Combat.AtHearth(i))} hearth_hits={_sim.Combat.HearthHits} hearth_turned={_sim.Combat.HearthTurned} mischiefs={_sim.Combat.Mischiefs} quarry_blows={_sim.Combat.QuarryBlows} wisp_shots={_sim.Combat.WispShots} tunnel_fighters={OwnUnits(i => _sim.Combat.TunnelFightOf(i) > 0)} tunnel_hits={_sim.Combat.TunnelHits} stone_hits={_sim.Combat.StoneHits} stone_turned={_sim.Combat.StoneTurned} sun_warmed={OwnUnits(i => _sim.Combat.SunWarmed(i))} sun_warmed_blows={_sim.Combat.SunWarmedBlows} low_in_water={OwnUnits(i => _sim.Combat.LowInWater(i))} low_water_hits={_sim.Combat.LowWaterHits} low_water_turned={_sim.Combat.LowWaterTurned} swimming={OwnUnits(i => _sim.Units.Order[i] != UnitOrder.Idle && _sim.Combat.Swimming(i))} entangled={EntangledUnits()} entanglements={_sim.Combat.Entanglements} glowing={GlowingUnits()} faerie_fires={_sim.Combat.FaerieFires} numbings={_sim.Combat.Numbings} numbed={NumbedUnits()} tails_shed={_sim.Combat.TailsShed} dashing={OwnUnits(i => _sim.Units.Dashing[i] > 0)} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} fairy_paths={_sim.Combat.PathsTaken} units_pathed={_sim.Combat.UnitsPathed} pathfarers={OwnPathfarers().Count} " +
+               $"power_charge={_sim.Powers.Charge(LocalPlayer)} power_ready={(_sim.Powers.CanCall(LocalPlayer) == PowerResult.Ok ? 1 : 0)} power_auto={(_sim.Powers.Auto(LocalPlayer) ? 1 : 0)} power_calls={_sim.Powers.Calls.Count} powers_called={_sim.Powers.Called} power_landings={_sim.Powers.Landings} power_struck={_sim.Powers.Struck} power_aided={_sim.Powers.Aided} power_made={_sim.Powers.Made} power_tool={(Tool == ToolMode.Power ? 1 : 0)} " +
+               $"sleep_casters={OwnSleepers().Count} sleeps={_sim.Combat.SleepsCast} slept={_sim.Combat.Slept} woken={_sim.Combat.Woken} asleep={Sleeping()} dens_asleep={_sim.Monsters.Lairs.Count(l => l.Sleeping && l.Monster.Dragon == null)} night_hunters={NightHunters()} barrows={Barrows().Count()} barrows_asleep={Barrows().Count(l => l.Sleeping)} walking_dead={WalkingDead()} barrow_walks={Barrows().Sum(l => l.Walks)} rite={Barrows().Select(l => l.Rite / Simulation.TicksPerSecond).DefaultIfEmpty(0).Max()} consecrated={_sim.Monsters.Lairs.Count(l => l.Consecrated)} hydra_state={HydraState()} hydra_rampages={_sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Rampage != null).Sum(l => l.Rampages)} " +
+               $"dragon_state={DragonState()} dragon_flying={(Dragon() is { } dr && _sim.Combat.Aloft(dr.Unit) ? 1 : 0)} dragon_grounding={(Dragon() is { } dg ? _sim.Combat.GroundingPercent(dg.Unit) : 0)} dragon_groundings={_sim.Combat.Groundings} dragon_burned={_sim.Combat.BuildingsBurned} dragon_scorched={_sim.Monsters.DragonScorched} dragon_stolen={_sim.Monsters.DragonGoldStolen} " +
+               $"necromancers={Necromancers().Count()} necro_state={Necromancers().Select(l => l.Necro.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} raisings={_sim.Monsters.Lairs.Sum(l => l.Raisings)} necro_raised={_sim.Monsters.Lairs.Sum(l => l.Raised)} risen={_sim.Monsters.Lairs.Sum(l => l.Risen.Count)} risen_marching={_sim.Monsters.Lairs.Sum(l => l.Marching.Count)} necros_slain={_sim.Monsters.Lairs.Count(l => l.Monster.Lair!.Necro != null && l.Cleared)} " +
+               $"boss_windups={_sim.Combat.Windups.Count} boss_moves={_sim.Combat.BossMoves} boss_landed={(_sim.Combat.Landings.Count > 0 ? _sim.Tick - _sim.Combat.Landings[^1].Tick : -1)} boss_hits={_sim.Combat.BossMoveHits} dodges={_sim.Combat.Dodges} boss_interrupts={_sim.Combat.BossInterrupts} boss_finishers={_sim.Combat.BossFinishers} " +
+               $"warlords={_sim.Monsters.Warlords.Count(l => !l.Cleared)} warlord_state={_sim.Monsters.Warlords.Select(l => l.Warlord.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} warlord_escapes={_sim.Monsters.Warlords.Sum(l => l.Escapes)} warband={_sim.Monsters.Warlords.Sum(l => l.Band.Count)} warlord_prepared={_sim.Monsters.Warlords.Select(l => l.Prepared.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} warlord_rival={_sim.Monsters.Warlords.Select(l => l.Rival).LastOrDefault(-1)} warlord_taunts={_sim.Events.All.Count(e => e.Kind == GameEventKind.WarlordTaunt)} " +
+               $"hideouts={Hideouts().Count()} bandit_state={Hideouts().Select(l => l.Waylay.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} ambushes={Hideouts().Sum(l => l.Ambushes)} bandits_robbed={Hideouts().Sum(l => l.Robbed)} lying_in_wait={Enumerable.Range(0, _sim.Units.Count).Count(_sim.Monsters.LyingInWait)} " +
+               $"hollows={_sim.Monsters.Lairs.Count(l => l.Monster.Lair!.Guise != null && !l.Cleared)} impostors={_sim.Monsters.Impostors.Count(m => m.State != GuiseState.Unmasked)} in_disguise={Enumerable.Range(0, _sim.Units.Count).Count(i => _sim.Units.Guise[i] != 0)} unmasked={_sim.Monsters.Unmaskings} skin_mischiefs={_sim.Monsters.Mischiefs} impostor_state={_sim.Monsters.Impostors.Select(m => m.State.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} " +
+               $"burrows={_sim.Monsters.Lairs.Count(l => l.Monster.Lair!.Burrow != null && !l.Cleared)} burrowers_under={_sim.Monsters.Delves.Count(d => d.Under)} digging_in={_sim.Monsters.Delves.Count(d => !d.Under)} churn={_sim.Monsters.Churn.Count} bursts={_sim.Monsters.Bursts} driven_up={_sim.Monsters.DrivenUp} rumbles={_sim.Events.All.Count(e => e.Kind == GameEventKind.Rumbling)} burrow_loads={_sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Burrow != null).Sum(l => l.Loads.Count)} " +
+               $"flyers={Flyers().Count()} flying={Flyers().Count(_sim.Combat.Aloft)} player_flyers={Flyers().Count(i => _sim.Units.Owner[i] < Simulation.WildPlayer)} player_flying={Flyers().Count(i => _sim.Units.Owner[i] < Simulation.WildPlayer && _sim.Combat.Aloft(i))} snatched={_sim.Monsters.Lairs.Sum(l => l.Snatched)} flyer_loads={_sim.Monsters.Lairs.Where(l => l.Monster.Flies).Sum(l => l.Loads.Count)} flyers_raiding={_sim.Monsters.Lairs.Where(l => l.Monster.Flies).Sum(l => l.Raiders.Count)} " +
                $"coves={_sim.Monsters.Coves.Count} cove_state={PirateState()} cove_raids={_sim.Monsters.Coves.Sum(c => c.Raids)} " +
                $"cursers={OwnCursers().Count} curses={_sim.Combat.CursesCast} cursed={_sim.Buildings.All.Count(b => b.Cursed > 0)} " +
                $"saboteurs={OwnSaboteurs().Count} sabotaging={Jobs(UnitJob.Sabotage)} sabotages={_sim.Economy.Sabotages} goods_spoiled={_sim.Economy.GoodsSpoiled} stalled={_sim.Buildings.All.Count(b => _sim.Economy.Stalled(b))} " +
@@ -4629,9 +5155,10 @@ public partial class PlayerControl : Node
                $"auto={auto} auto_all={(_sim.Economy.AutoWorkers(LocalPlayer) ? 1 : 0)} repeat={(sel?.Repeat == true ? 1 : 0)} stance={stance} shield_wall={walled} " +
                $"rebuild={(_sim.Economy.Rebuilds(LocalPlayer) ? 1 : 0)} ruins={OwnRuins()} " +
                $"take_cover={(_sim.Automation.TakesCover(LocalPlayer) ? 1 : 0)} covering={OwnCovering()} " +
+               $"governor_task={(sel != null && _sim.Automation.Report(sel.Id) is { } gr ? gr.Task.ToString().ToLowerInvariant() : "none")} reserve_wood={_sim.Economy.Reserve(LocalPlayer, Good.Wood)} " +
                $"governor={(sel?.Governor ?? GovernorFocus.None).ToString().ToLowerInvariant()} governor_mode={(sel?.GovernorMode ?? GovernorMode.Off).ToString().ToLowerInvariant()} " +
                $"zones={_sim.Economy.Zones.Count(zn => zn.Owner == LocalPlayer)} zone_kinds={ZoneKinds()} paint_zone={PaintZone.ToString().ToLowerInvariant()} zone_preview={_zonePreview.Count} in_zones={InZones(out int outside)} outside_zones={outside} town_guard={(sel != null ? _sim.Combat.TownGuardCount(sel) : 0)} town_defence={(sel == null ? "none" : sel.TownDefenceOff ? "off" : "on")} town_alarm={(sel != null && sel.AlarmUntil > _sim.Tick ? 1 : 0)} " +
-               $"dressed={BuildingDressing.Count} dressing_tris={BuildingDressing.Triangles} scaffolds={BuildingDressing.Scaffolds} " +
+               $"dressed={BuildingDressing.Count} dressing_tris={BuildingDressing.Triangles} scaffolds={BuildingDressing.Scaffolds} modelled={BuildingDressing.Modelled} " +
                $"houses={OwnKind(BuildingKind.House)} quarries={OwnKind(BuildingKind.Quarry)} " +
                $"quarrying={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Quarry)} " +
                $"fishing={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Quarry && _sim.Buildings.Get(u.JobTarget[i])?.Def.Shore == true)} " +
@@ -4640,23 +5167,40 @@ public partial class PlayerControl : Node
                $"baskets={_sim.Buildings.All.Where(b => b.Owner == LocalPlayer).Sum(b => EconomySystem.Baskets(b))} " +
                $"ruin_near={NearRuin()?.Index ?? -1} ruin_searching={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Ruins.Searching(u.Id[i]) >= 0)} " +
                $"ruins_found={_sim.Ruins.Ruins.Count(r => r.SearchedBy == LocalPlayer)} " +
+               $"vaults={_sim.Ruins.Vaults.Count} vaults_known={_sim.Ruins.Vaults.Count(v => _sim.Ruins.Knows(LocalPlayer, v))} " +
+               $"vaults_guarded={_sim.Ruins.Vaults.Count(_sim.Ruins.Guarded)} vaults_searched={_sim.Ruins.Vaults.Count(v => v.SearchedBy == LocalPlayer)} " +
+               $"vault_near={(NearRuin() is { Deep: true } nv ? nv.Index : -1)} slice_to={SelectionCutLevel()} " +
                $"bands={_sim.Bands.Bands.Count} band_near={NearBand()?.Index ?? -1} band_talking={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Bands.Talking(u.Id[i]) >= 0)} " +
                $"bands_joined={_sim.Bands.Bands.Count(b => b.JoinedBy == LocalPlayer)} " +
+               $"companies={_sim.Mercs.Companies.Count} company_near={NearCompany()?.Index ?? -1} " +
+               $"companies_hired={_sim.Mercs.Companies.Count(c => c.State == CompanyState.Hired && c.Holder == LocalPlayer)} " +
+               $"company_soldiers={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Company[i] > 0)} " +
+               $"company_at={string.Join(";", _sim.Mercs.Companies.Select(c => $"{c.Def.Id}@{c.X},{c.Z}"))} " +
+               $"company_state={string.Join(";", _sim.Mercs.Companies.Select(c => c.State))} " +
+               $"quests={_sim.Quests.Quests.Count} quest_near={NearQuest()?.Index ?? -1} quests_taken={_sim.Quests.Quests.Count(q => q.Has(LocalPlayer))} " +
+               $"quests_done={_sim.Quests.Quests.Count(q => q.DoneBy == LocalPlayer)} " +
                $"sites_active={(_sim.Sites.Active ? 1 : 0)} sites_held={_sim.Sites.Held(LocalPlayer)} sites_leader={_sim.Sites.Leader} " +
                $"great_works={_sim.Ascendancy.Works.Count} great_work_left={(_sim.Ascendancy.Leading is { } gw ? _sim.Ascendancy.TicksLeft(gw) : -1)} " +
                $"great_work_owner={_sim.Ascendancy.Leading?.Owner ?? -1} by_ascendancy={(_sim.Match.ByAscendancy ? 1 : 0)} " +
                $"herds={_sim.Monsters.Herds.Count(h => !h.Cleared)} deer={_sim.Monsters.Herds.Sum(h => h.Pack.Count)} hunted={_sim.Economy.GameHunted} " +
-               $"wilds={(_sim.Map.HasWilds ? 1 : 0)} stalker_dens={_sim.Monsters.Lairs.Count(l => l.Monster.Id == "shade_stalker" && !l.Cleared)} " +
-               $"stalkers={_sim.Monsters.Lairs.Where(l => l.Monster.Id == "shade_stalker").Sum(l => l.Pack.Count)} " +
+               $"wilds={(_sim.Map.HasWilds ? 1 : 0)} stalker_dens={_sim.Monsters.Lairs.Count(l => l.Monster.Id == "shade_stalker" && !l.Cleared && !_sim.Quests.IsGuardDen(l))} " +
+               $"stalkers={_sim.Monsters.Lairs.Where(l => l.Monster.Id == "shade_stalker" && !_sim.Quests.IsGuardDen(l)).Sum(l => l.Pack.Count)} " +
                $"dark_stage={_sim.DarkPower.Stage} dark_radius={_sim.DarkPower.Radius} dark_next={_sim.DarkPower.TicksToNextStage} " +
                $"broods={_sim.DarkPower.Broods.Count} brood_beasts={_sim.DarkPower.Broods.Sum(b => b.Beasts.Count)} " +
                $"omens={_sim.Omens.Past.Count} omen_next={_sim.Omens.NextAt - _sim.Tick} stars_landed={_sim.Omens.Past.Count(o => o.Landed)} " +
+               $"world_events={_sim.Happenings.Past.Count} world_event={_sim.Happenings.Current?.Def.Id ?? "none"} event_on={(_sim.Happenings.Current?.On == true ? 1 : 0)} " +
+               $"event_left={_sim.Happenings.Current?.Left ?? 0} event_landed={_sim.Happenings.Past.Count(e => e.Landed)} at_fair={(_sim.Happenings.AtFair(LocalPlayer) ? 1 : 0)} fair_check={_sim.Happenings.CheckFair(LocalPlayer, 0)} " +
+               $"fair_traded={(_sim.Happenings.Past.Count > 0 ? _sim.Happenings.Past[^1].Traded[LocalPlayer] : 0)} " +
                $"eclipsed={(_sim.Conditions.Eclipsed ? 1 : 0)} omen_crystal={OmenCrystal()} " +
+               $"survival={_sim.Survival} waves_came={_sim.Waves.Came} waves_beaten={_sim.Waves.Beaten} wave_warned={(_sim.Waves.Warned ? 1 : 0)} " +
+               $"wave_from={_sim.Waves.NextBearing} waves_out={_sim.Waves.Out.Count} wave_monsters={_sim.Waves.MonstersOut} wave_score={_sim.Waves.Score} " +
+               $"boons_offered={_sim.Waves.Offer.Count} boons_held={_sim.Waves.Held.Count} next_twists={(_sim.Waves.Warned ? _sim.Waves.TwistsOf(_sim.Waves.Came + 1).Count : 0)} wave_bursts={_sim.Waves.Burst} " +
+               $"match_over={(_sim.Match.Over ? 1 : 0)} " +
                $"landfall={(_sim.Landfall ? 1 : 0)} camp_work={_sim.Landings.Camp(LocalPlayer)?.Work ?? -1} landing={_sim.Landings.PartyLeft} " +
                $"aboard={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Aboard[i] != 0)} " +
                $"hall_up={(_sim.Economy.TownHall(LocalPlayer) != null ? 1 : 0)} " +
                $"sites_left={_sim.Sites.TicksLeft} sites_claim={_sim.Ruins.Ruins.Max(r => (int?)r.Claim) ?? 0} " +
-               $"ore={stock[(int)Good.IronOre]} coal={stock[(int)Good.Coal]} crystal={stock[(int)Good.Crystal]} gold={stock[(int)Good.Gold]} mining_gold={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Gather && u.JobBlock[i] == BlockType.GoldOre)} mana={_sim.Economy.Player(LocalPlayer).Mana} " +
+               $"ore={stock[(int)Good.IronOre]} coal={stock[(int)Good.Coal]} crystal={stock[(int)Good.Crystal]} gold={stock[(int)Good.Gold]} mining_gold={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Gather && u.JobBlock[i] == BlockType.GoldOre)} mana={_sim.Economy.Player(LocalPlayer).Mana} souls_reaped={_sim.Economy.SoulsReaped} soul_mended={_sim.Combat.SoulMended} risen_again={_sim.Combat.RisenAgain} " +
                $"planks={stock[(int)Good.Planks]} sawmills={OwnWorkshops(Good.Planks)} sawyers={WorkshopWorkers(Good.Planks)} " +
                $"cut_stone={stock[(int)Good.CutStone]} herbs={stock[(int)Good.Herbs]} picking_herbs={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Gather && u.JobBlock[i] == BlockType.Herb)} herbal_heals={(_sim.Combat.HealsWithHerbs(LocalPlayer) ? 1 : 0)} mason_yards={OwnWorkshops(Good.CutStone)} masons={WorkshopWorkers(Good.CutStone)} " +
                $"shrines={OwnKind(BuildingKind.Shrine)} keepers={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Haul && _sim.Buildings.Get(u.JobTarget[i])?.Def.Kind == BuildingKind.Shrine)} " +
@@ -4668,6 +5212,8 @@ public partial class PlayerControl : Node
                $"siege_workshops={_sim.Buildings.All.Count(b => b.Owner == LocalPlayer && b.Active && b.Def.Id == "siege_workshop")} " +
                $"ships={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Content.Units[u.Def[i]].IsBoat)} " +
                $"sea_watch={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Boats.DutyOf(i) != SeaDuty.None)} " +
+               $"sea_blockade={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Boats.DutyOf(i) == SeaDuty.Blockade)} " +
+               $"sea_raid={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Boats.DutyOf(i) == SeaDuty.Raid)} " +
                $"aboard={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Aboard[i] != 0)} " +
                $"grappling={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Grapple)} " +
                $"grappled={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Boats.GrappledTo(i) >= 0)} " +
@@ -4680,6 +5226,10 @@ public partial class PlayerControl : Node
                $"unit={(first >= 0 ? _sim.Content.Units[u.Def[first]].Id : "none")} xp={(first >= 0 ? u.Xp[first] : 0)} " +
                $"can_evolve={canEvolve} evolved={evolved} heroes={heroes} auto_evolve={(autoForms.Count > 0 ? string.Join(',', autoForms) : "none")} " +
                $"beaten={beaten} monsters={monsters} riders={riders} wild={wild} lairs={lairs} " +
+               $"wild_feuding={Enumerable.Range(0, u.Count).Count(i => _sim.Monsters.IsWild(i) && u.Target[i] != 0 && _sim.Monsters.Feuds(i, u.IndexOf(u.Target[i])))} " +
+               $"wild_kills={_sim.Monsters.Lairs.Sum(l => l.Kills)} dens_taken={_sim.Monsters.Lairs.Count(l => l.TakenBy != 0)} " +
+               $"riled_packs={_sim.Monsters.Lairs.Count(l => !l.Cleared && _sim.Monsters.Riled(l))} " +
+               $"lair_kinds={string.Join(',', _sim.Monsters.Lairs.Where(l => !l.Cleared).GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}"))} " +
                $"den_usable={(UsableDen() != null ? 1 : 0)} dens_used={densUsed} den_buildings={lodges} den_forms={denForms} relics={relics} dropped_items={_sim.Items.Items.Count} item0_at={(_sim.Items.Items.Count > 0 ? $"{_sim.Items.Items[0].X},{_sim.Items.Items[0].Y},{_sim.Items.Items[0].Z}" : "none")} " +
                $"city={(_sim.Cities.Get(SelectedCity)?.Def.Id ?? "none")} holder={town?.Holder ?? -1} " +
                $"totem_owner={(town != null ? _sim.Cities.Totem(town)?.Owner ?? -1 : -1)} guards={town?.Guards.Count() ?? 0} " +
@@ -4920,10 +5470,21 @@ public partial class PlayerControl : Node
         return $"armies={_sim.Armies.All.Count(x => x.Owner == LocalPlayer)} army_id={a?.Id ?? 0} army_size={a?.Count ?? 0} " +
                $"army_body={(a != null ? a.Members.Count(a.InBody) : 0)} army_goal={(a != null ? Lower(a.Goal) : "none")} " +
                $"army_state={(a != null ? Lower(a.State) : "none")} army_formation={(a?.Formation == true ? 1 : 0)} army_siege={(a?.Siege == true ? 1 : 0)} army_siege_step={(a != null ? Lower(a.Step) : "none")} " +
+               $"army_counters={(a?.Counters == true ? 1 : 0)} army_counter={(a != null && _sim.Armies.CounterPlan(a).Unit is { } cu ? cu.Id : "none")} " +
+               $"army_adapts={(a?.Adapts == true ? 1 : 0)} army_tactics={(a is { Tactics: not ArmyTactic.None } ? Lower(a.Tactics).Replace(", ", "+") : "none")} " +
                $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} army_kept={(a is { Keep: true } ? a.KeptAt : 0)} " +
                $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +
                $"army_join={ArmyToJoin()?.Id ?? 0} goal_tool={Lower(GoalTool)} road_end={(_roadEnd != null ? 1 : 0)} " +
-               $"rally_army={sel?.RallyArmy ?? 0}";
+               $"rally_army={sel?.RallyArmy ?? 0} hosts={_sim.Armies.Hosts.Count(h => h.Owner == LocalPlayer)} army_host={a?.Host ?? 0} " +
+               $"general={Lower(_sim.Armies.GeneralOf(LocalPlayer)?.Strategy ?? WarStrategy.None)} general_note={Lower(_sim.Armies.GeneralOf(LocalPlayer)?.Note ?? GeneralNote.None)} " +
+               $"under_general={_sim.Armies.Commanded(LocalPlayer).Count} army_under_general={(a?.UnderGeneral == true ? 1 : 0)} army_task={Lower(a?.Task ?? GeneralTask.None)} general_tries={_sim.Armies.GeneralOf(LocalPlayer)?.Tries ?? 0} " +
+               $"army_joint={(a != null ? Lower(a.Joint) : "none")} armies_selected={SelectedArmies().Count} " +
+               $"army_plan={(a != null ? Lower(a.Plan) : "none")} army_rules={a?.PlanRules.Count ?? 0} " +
+               $"army_rule_list={(a is { PlanRules.Count: > 0 } ? string.Join("+", a.PlanRules.Select(r => $"{Lower(r.When)}:{Lower(r.Do)}")) : "none")} " +
+               $"army_acting={(a != null && ArmySystem.ActingRule(a) is { } ar ? $"{Lower(ar.When)}:{Lower(ar.Do)}" : "none")} " +
+               $"army_ambush={(a != null ? Lower(a.Ambush) : "none")} army_hidden={a?.HiddenCount ?? 0} army_springs={a?.Springs ?? 0} " +
+               $"army_surprises={a?.Surprises ?? 0} army_slips={a?.Slips ?? 0} army_hide_at={(a is { Ambush: not AmbushStep.None } ? $"{a.HideX},{a.HideZ}" : "none")} " +
+               $"ambush_blows={_sim.Combat.AmbushBlows}";
     }
 
     /// <summary>The kinds of your painted zones, for the UI print: "farms,homes", or "none".</summary>

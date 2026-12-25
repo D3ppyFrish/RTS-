@@ -44,6 +44,8 @@ public sealed class Simulation
     public OrderQueueSystem Queues { get; }
     /// <summary>Experience and evolution into new forms (the Settlers').</summary>
     public EvolutionSystem Evolution { get; }
+    /// <summary>Hero levels and skills (see <see cref="HeroSystem"/>).</summary>
+    public HeroSystem Heroes { get; }
     /// <summary>Wild monsters and their lairs, and taming them (the Orcs').</summary>
     public MonsterSystem Monsters { get; }
     /// <summary>The map's dusk tree, its warden, healing it or hacking it down, and the Dusk Staff.</summary>
@@ -52,6 +54,10 @@ public sealed class Simulation
     public RuinSystem Ruins { get; }
     /// <summary>The lost bands camped out in the wild, waiting for a town to take them in (see <see cref="BandSystem"/>).</summary>
     public BandSystem Bands { get; }
+    /// <summary>The mercenary companies camped out in the wild, for hire (see <see cref="MercenarySystem"/>).</summary>
+    public MercenarySystem Mercs { get; }
+    /// <summary>The quests given by people met out in the wild (see <see cref="QuestSystem"/>).</summary>
+    public QuestSystem Quests { get; }
     /// <summary>Dominion: holding most of the ancient sites (the ruins) to win, with <see cref="Dominion"/> on.</summary>
     public DominionSystem Sites { get; }
     /// <summary>Ascendancy: a faction's great work in the deep caves, standing long enough, wins.</summary>
@@ -60,14 +66,24 @@ public sealed class Simulation
     public AwakeningSystem DarkPower { get; }
     /// <summary>The omens of the waking through the middle of the match, with <see cref="Awakening"/> on (see <see cref="OmenSystem"/>).</summary>
     public OmenSystem Omens { get; }
+    /// <summary>World events: a great starfall, a migration, a blood moon, a travelling fair, with <see cref="WorldEvents"/> on (see <see cref="WorldEventSystem"/>).</summary>
+    public WorldEventSystem Happenings { get; }
     /// <summary>Relics and the Dusk Staff lying where their bearers fell, until a unit picks them up.</summary>
     public DroppedItemSystem Items { get; }
     /// <summary>Terrain magic: earth walls (see <see cref="SpellSystem"/>).</summary>
     public SpellSystem Spells { get; }
+    /// <summary>Faction powers: charged, called down, warned of, landing (see <see cref="PowerSystem"/>).</summary>
+    public PowerSystem Powers { get; }
     /// <summary>Boats: sailing on water, units boarding them and being put ashore (see <see cref="BoatSystem"/>).</summary>
     public BoatSystem Boats { get; }
     /// <summary>The Landfall start: ships bringing the starting units ashore, and each side's camp, with <see cref="Landfall"/> on.</summary>
     public LandfallSystem Landings { get; }
+    /// <summary>Survival: the waves of the wild sent at the player holding out, with <see cref="Survival"/> set.</summary>
+    public SurvivalSystem Waves { get; }
+    /// <summary>Story missions: the stages, forces and story of the mission played, with <see cref="Mission"/> set.</summary>
+    public CampaignSystem Campaign { get; }
+    /// <summary>A conquest battle: the honour guard and boons given at the start, with <see cref="ConquestBattle"/> set.</summary>
+    public ConquestSystem Conquest { get; }
     /// <summary>City-states' towns: their totems and holders, guards, tribute, caravan trade and mercenaries.</summary>
     public CityStateSystem Cities { get; }
     /// <summary>Short truces between rival players: offers, peace, warnings before it ends.</summary>
@@ -93,8 +109,12 @@ public sealed class Simulation
     public Sandbox.SandboxSystem Sandbox { get; }
     /// <summary>What players should hear about: attacks, buildings finished, research, training, town halls lost.</summary>
     public EventLog Events { get; }
+    /// <summary>Who leads each player, and what their leaders say (see <see cref="LeaderSystem"/>).</summary>
+    public LeaderSystem Leaders { get; }
     /// <summary>Match statistics: samples of each player's state through the match (read-only; see <see cref="MatchStats"/>).</summary>
     public MatchStats Stats { get; }
+    /// <summary>Battle reports: what each battle came to for each player in it (read-only; see <see cref="BattleReports"/>).</summary>
+    public BattleReports Battles { get; }
 
     private readonly SortedDictionary<long, List<Command>> _scheduled = new();
     private readonly UnitMovement _movement;
@@ -109,6 +129,9 @@ public sealed class Simulation
     private bool _dominion;
     private bool _awakening;
     private bool _landfall;
+    private bool _worldEvents;
+    private int _survival = -1;
+    private MissionDef? _mission;
     private readonly List<FactionDef?> _factions = new();
 
     /// <summary>
@@ -125,6 +148,7 @@ public sealed class Simulation
         Map = map;
         Seed = map.Seed;
         World = map.World;
+        World.CountByColumn(); // for wide searches (automatic workers looking for something to gather)
         Content = content ?? ContentDb.Default;
         Walkable = new WalkGraph(World);
         Paths = new PathService(Walkable);
@@ -132,19 +156,27 @@ public sealed class Simulation
         Economy = new EconomySystem(this);
         Combat = new CombatSystem(this);
         Evolution = new EvolutionSystem(this);
+        Heroes = new HeroSystem(this);
         Monsters = new MonsterSystem(this);
         DuskTree = new DuskTreeSystem(this);
         Ruins = new RuinSystem(this);
         Ruins.Place();
         Bands = new BandSystem(this);
+        Mercs = new MercenarySystem(this);
+        Quests = new QuestSystem(this);
         Sites = new DominionSystem(this);
         Ascendancy = new AscendancySystem(this);
         DarkPower = new AwakeningSystem(this);
         Omens = new OmenSystem(this);
+        Happenings = new WorldEventSystem(this);
         Items = new DroppedItemSystem(this);
         Spells = new SpellSystem(this);
+        Powers = new PowerSystem(this);
         Boats = new BoatSystem(this);
         Landings = new LandfallSystem(this);
+        Waves = new SurvivalSystem(this);
+        Campaign = new CampaignSystem(this);
+        Conquest = new ConquestSystem(this);
         Cities = new CityStateSystem(this);
         Match = new MatchSystem(this);
         Truces = new TruceSystem(this);
@@ -159,7 +191,9 @@ public sealed class Simulation
         Fire = new FireSystem(this);
         Lightning = new LightningSystem(this);
         Events = new EventLog(this);
+        Leaders = new LeaderSystem(this);
         Stats = new MatchStats(this);
+        Battles = new BattleReports(this);
         Conditions = new Conditions(this);
         Sandbox = new Sandbox.SandboxSystem(this);
         _movement = new UnitMovement(this);
@@ -238,6 +272,87 @@ public sealed class Simulation
             _awakening = value;
         }
     }
+
+    /// <summary>
+    /// World events (see <see cref="WorldEventSystem"/>): rare happenings announced ahead that change what every side
+    /// wants for a while (a great starfall, a migration, a blood moon, a travelling fair). Off unless set, before the first
+    /// tick; they never come in Survival or a story mission.
+    /// </summary>
+    public bool WorldEvents
+    {
+        get => _worldEvents;
+        set
+        {
+            if (value != _worldEvents && Tick != 0) throw new InvalidOperationException("World events are set before the first tick");
+            _worldEvents = value;
+        }
+    }
+
+    /// <summary>
+    /// Survival (see <see cref="SurvivalSystem"/>): the player who holds out alone against growing waves of the wild, or
+    /// -1 (the usual match). Set before the match is set up (the first tick); with it set, only that player's start gets a
+    /// town hall and units, and the match ends when they have no town hall left.
+    /// </summary>
+    public int Survival
+    {
+        get => _survival;
+        set
+        {
+            if (value < -1 || value >= WildPlayer) throw new ArgumentOutOfRangeException(nameof(value), "Survival is a player or -1");
+            if (value != _survival && Tick != 0) throw new InvalidOperationException("Survival is set before the first tick");
+            _survival = value;
+        }
+    }
+
+    /// <summary>
+    /// The story mission played (see <see cref="CampaignSystem"/>), or null (the usual match). Set before the match is set
+    /// up (the first tick): it sets the factions (the mission's for <see cref="CampaignSystem.Player"/>, its rival's for the
+    /// other start) and its fog of war, day and night, Landfall and Awakening; a mission without a rival sets up only the
+    /// player's start.
+    /// </summary>
+    public MissionDef? Mission
+    {
+        get => _mission;
+        set
+        {
+            if (value != _mission && Tick != 0) throw new InvalidOperationException("The mission is set before the first tick");
+            if (value != null && (value.Index < 0 || value.Index >= Content.Missions.Count || Content.Missions[value.Index] != value))
+                throw new ArgumentException($"{value.Id} is not a mission of this game's data", nameof(value));
+            _mission = value;
+            if (value == null) return;
+            if (_survival >= 0) throw new InvalidOperationException("A story mission is not played in Survival");
+            SetFaction(CampaignSystem.Player, value.Faction);
+            if (value.Rival != null) SetFaction(1 - CampaignSystem.Player, value.Rival);
+            Fog = value.Fog;
+            DayNight = value.DayNight;
+            Landfall = value.Landfall;
+            Awakening = value.Awakening;
+        }
+    }
+
+    /// <summary>
+    /// The conquest battle played (see <see cref="ConquestSystem"/>, <see cref="ConquestRun"/>), or null (the usual match).
+    /// Set before the first tick, with <see cref="ConquestSystem.Player"/> playing the conquest's faction; the rest of the
+    /// match (rivals, fog, night, the Awakening, world events, the ancient sites) is set up as the region says by whoever
+    /// starts the match. Not in Survival or a story mission.
+    /// </summary>
+    public ConquestBattle? ConquestBattle
+    {
+        get => Conquest.Battle;
+        set
+        {
+            if (value != Conquest.Battle && Tick != 0) throw new InvalidOperationException("The conquest battle is set before the first tick");
+            if (value != null && (_survival >= 0 || _mission != null)) throw new InvalidOperationException("A conquest battle is not played in Survival or a story mission");
+            Conquest.Battle = value;
+        }
+    }
+
+    /// <summary>
+    /// True if player p's start is set up at match start: every player's, with <see cref="Survival"/> only the survivor's,
+    /// and in a story mission the player's and its rival's.
+    /// </summary>
+    internal bool Plays(int p) =>
+        _mission != null ? p == CampaignSystem.Player || _mission.Rival != null && p == 1 - CampaignSystem.Player : _survival < 0 || p == _survival;
 
     /// <summary>
     /// The Landfall start (see <see cref="LandfallSystem"/>, issue #392): every side but the natives comes ashore from ships
@@ -329,6 +444,7 @@ public sealed class Simulation
         var ids = new List<int>();
         foreach (var start in Map.Starts)
         {
+            if (!Plays(start.Player)) continue;
             var defs = FactionOf(start.Player).StartUnits;
             if (Landings.Lands(start.Player))
             {
@@ -370,6 +486,7 @@ public sealed class Simulation
         var hall = Content.Building("town_hall");
         foreach (var start in Map.Starts)
         {
+            if (!Plays(start.Player)) continue;
             if (Landings.Lands(start.Player))
             {
                 // Landfall: the town hall is a free site, the camp, that holds the starting goods until it is finished.
@@ -419,7 +536,7 @@ public sealed class Simulation
     /// with a lair of its monster nearby (see <see cref="CityStateSystem.PlaceAll"/>). Call after spawning the
     /// lairs. When the lairs were spawned, the lairs spread across the map follow, away from the towns (see
     /// <see cref="MonsterSystem.PlaceWild"/>), then those in the cavern (<see cref="MonsterSystem.PlaceCavern"/>), and last the
-    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>), the roaming bosses, the pirate coves (<see cref="MonsterSystem.PlaceCoves"/>) and the barrows (<see cref="MonsterSystem.PlaceBarrows"/>).
+    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>), the roaming bosses, the pirate coves (<see cref="MonsterSystem.PlaceCoves"/>) the barrows (<see cref="MonsterSystem.PlaceBarrows"/>) the bandit hideouts (<see cref="MonsterSystem.PlaceHideouts"/>) the necromancers (<see cref="MonsterSystem.PlaceNecromancers"/>) and the warlords (<see cref="MonsterSystem.PlaceWarlords"/>); after the quests, the burrowers (<see cref="MonsterSystem.PlaceBurrowers"/>), then the vaults' guardians (<see cref="World.RuinSystem.PlaceGuards"/>), the skinchangers and last the dragons (<see cref="MonsterSystem.PlaceDragons"/>).
     /// </summary>
     public List<CityState> SpawnCities()
     {
@@ -434,6 +551,16 @@ public sealed class Simulation
             Monsters.PlaceRoamers();
             Monsters.PlaceCoves();
             Monsters.PlaceBarrows();
+            Monsters.PlaceHideouts();
+            Monsters.PlaceNecromancers();
+            if (Survival < 0) Monsters.PlaceWarlords(); // Survival's waves are the hunters there
+            Quests.Place(); // so everything else is where it would be without quests
+            Monsters.PlaceBurrowers(); // the rockmaws' pits leave the rest where it was before them
+            Ruins.PlaceGuards(); // the vaults' guardians after even those, so every other lair is where it was
+            Monsters.PlaceSkinchangers(); // the skinchangers' hollows, only marked until they come
+            Monsters.PlaceFrontier(); // on a map bigger than the default: motherlodes and elder lairs
+            Monsters.PlaceDragons(); // last of all: the dragon's lair, so every other lair is where it was before it
+            Mercs.Place(); // the mercenary companies' camps after everything, so nothing else moves
         }
         return towns;
     }
@@ -477,11 +604,18 @@ public sealed class Simulation
     public Action<Command>? Outbox { get; set; }
 
     /// <summary>
+    /// Told of every command given through <see cref="Schedule"/>, before it is queued or sent; for the game to notice
+    /// an order (the action camera hands the camera back). It must not change the game.
+    /// </summary>
+    public event Action<Command>? Scheduled;
+
+    /// <summary>
     /// Queue a command to run at the start of a future tick; in a networked match it goes out through
     /// <see cref="Outbox"/> instead, and the tick is the session's to choose.
     /// </summary>
     public void Schedule(long tick, Command command)
     {
+        Scheduled?.Invoke(command);
         if (Outbox is { } outbox)
         {
             outbox(command);
@@ -520,6 +654,9 @@ public sealed class Simulation
     public void Step()
     {
         Units.SavePrevious();
+        // Claims asked for between ticks (a computer player looking for work) are built afresh in the tick, so the
+        // tick goes the same whether or not anyone asked before it: a replay asks nothing.
+        Economy.ForgetClaims();
         if (_scheduled.Remove(Tick, out var commands))
             foreach (var c in commands)
             {
@@ -548,15 +685,22 @@ public sealed class Simulation
         Lap(7);
         DarkPower.Step();
         Omens.Step();
+        Happenings.Step();
+        Waves.Step();
+        Campaign.Step();
+        Conquest.Step();
         Lap(8);
         Boats.Step();
         Landings.Step();
+        Powers.Step(); // faction powers landing, their made going back (PowerSystem.cs)
         Lap(9);
         Combat.Step();
         Lap(10);
         Blood.Step();
         Lap(11);
         Evolution.Step();
+        Heroes.Step();
+        Combat.StepHeroTactics(); // heroes pulling out of a fight and going back (CombatSystem.HeroTactics.cs)
         Lap(12);
         Monsters.Step();
         Lap(13);
@@ -564,6 +708,8 @@ public sealed class Simulation
         Lap(14);
         Ruins.Step();
         Bands.Step();
+        Mercs.Step();
+        Quests.Step();
         Lap(15);
         Items.Step();
         Lap(16);
@@ -585,6 +731,7 @@ public sealed class Simulation
         Lap(24);
         Events.Step();
         Stats.Step(); // reads only (issue #388)
+        Battles.Step(); // reads only (BattleReports.cs)
         Lap(25);
         Tick++;
         if (_recording != null) _recording.Ticks = Tick;
@@ -607,12 +754,20 @@ public sealed class Simulation
         ^ (Lightning.Struck > 0 ? Lightning.ComputeHash() * 0x8EBC6AF09C88C6E3UL : 0)
         ^ Blood.ComputeHash() * 0x9E6C63D0676A9A99UL ^ DuskTree.ComputeHash() * 0x3C6EF372FE94F82BUL
         ^ Ruins.ComputeHash() * 0xC6BC279692B5C323UL
+        ^ (Heroes.Active ? Heroes.ComputeHash() * 0x2545F4914F6CDD1DUL : 0)
         ^ (Bands.Bands.Count > 0 ? Bands.ComputeHash() * 0xD6E8FEB86659FD93UL : 0)
+        ^ (Mercs.Companies.Count > 0 ? Mercs.ComputeHash() * 0x9FB21C651E98DF25UL : 0)
+        ^ (Quests.Quests.Count > 0 ? Quests.ComputeHash() * 0x2545F4914F6CDD1DUL : 0)
         ^ (_dominion ? 0x2B992DDFA23249D6UL ^ Sites.ComputeHash() * 0x9E3779B185EBCA87UL : 0)
         ^ Ascendancy.ComputeHash() * 0xF1357AEA2E62A9C5UL
+        ^ (Powers.Called > 0 || Powers.Charging ? Powers.ComputeHash() * 0x7A3F0E1D5C9B2867UL : 0)
         ^ (_awakening ? 0x3F84D5B5B5470917UL ^ DarkPower.ComputeHash() * 0x9E3779B97F4A7C55UL : 0)
         ^ (_awakening || Omens.Past.Count > 0 ? Omens.ComputeHash() * 0x5DEECE66DUL : 0)
+        ^ (_survival >= 0 ? 0x510E527FADE682D1UL ^ (ulong)_survival * 0x9B05688C2B3E6C1FUL ^ Waves.ComputeHash() * 0x1F83D9ABFB41BD6BUL : 0)
+        ^ (_mission != null ? 0x3C6EF372FE94F82AUL ^ Campaign.ComputeHash() * 0xA54FF53A5F1D36F1UL : 0)
+        ^ (Conquest.Battle != null ? 0x1F83D9ABFB41BD6BUL ^ Conquest.ComputeHash() * 0x5BE0CD19137E2179UL : 0)
         ^ (_landfall ? 0x6A09E667F3BCC909UL ^ Landings.ComputeHash() * 0xBB67AE8584CAA73BUL : 0)
+        ^ (_worldEvents || Happenings.Past.Count > 0 ? 0x3E7E4751D0A1B2C5UL ^ Happenings.ComputeHash() * 0x9E3779B97F4A7C51UL : 0)
         ^ (Armies.All.Count > 0 ? Armies.ComputeHash() * 0x9E3779B97F4A7C13UL : 0)
         ^ (Queues.Count > 0 ? Queues.ComputeHash() * 0xA24BAED4963EE407UL : 0)
         ^ (Boats.Watching > 0 || Boats.PullBacks > 0 ? Boats.ComputeHash() * 0x9FB21C651E98DF27UL : 0)
@@ -627,23 +782,26 @@ public sealed class Simulation
         // A new order clears the queued ones, unless it is the next of them being started (issue #378).
         if (command is UnitsCommand queued && !_startingQueued) Queues.Note(queued);
         // Any other order stops units working on the dusk tree.
-        if (command is UnitsCommand released and not (DuskTreeCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
+        if (command is UnitsCommand released and not (DuskTreeCommand or BloomCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             DuskTree.Release(this, released);
-        if (command is UnitsCommand left and not (SearchRuinCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
+        if (command is UnitsCommand left and not (SearchRuinCommand or BloomCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Ruins.Release(left);
-        if (command is UnitsCommand talked and not (WelcomeBandCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
+        if (command is UnitsCommand talked and not (WelcomeBandCommand or BloomCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Bands.Release(talked);
-        if (command is UnitsCommand stopped and not (EarthWallCommand or IceBridgeCommand or ChasmCommand or GrowForestCommand or FloodCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
+        if (command is UnitsCommand stopped and not (EarthWallCommand or IceBridgeCommand or ChasmCommand or GrowForestCommand or FloodCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Spells.Release(stopped);
         // An order to go somewhere or fight lowers a shield wall first (see CombatSystem.ShieldWall.cs).
-        if (command is UnitsCommand lowered and not (ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or StanceCommand or AutomateCommand or AutoCastCommand or PriorityCommand or StopCommand or EvolveCommand))
+        if (command is UnitsCommand lowered and not (ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or StanceCommand or HeroBoldnessCommand or AutomateCommand or AutoCastCommand or PriorityCommand or StopCommand or EvolveCommand))
             Combat.LowerWalls(lowered);
         // Any other order to go somewhere calls off a beast's way into a pen (see CombatSystem.Stampede.cs).
-        if (command is UnitsCommand unpenned and not (PenCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
+        if (command is UnitsCommand unpenned and not (PenCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Combat.CallOffPen(unpenned);
         // Any other order to a warship ends its sea watch (Units/BoatSystem.Watch.cs).
-        if (command is UnitsCommand watched and not (SeaWatchCommand or StanceCommand or AutomateCommand or AutoCastCommand or PriorityCommand or QueueOrderCommand))
+        if (command is UnitsCommand watched and not (SeaWatchCommand or StanceCommand or HeroBoldnessCommand or AutomateCommand or AutoCastCommand or PriorityCommand or QueueOrderCommand))
             Boats.CallOffWatch(watched);
+        // Any other order to a hero that pulled out of a fight calls off its going back (Units/HeroSystem.Tactics.cs).
+        if (command is UnitsCommand rejoined and not (HeroBoldnessCommand or StanceCommand or AutomateCommand or AutoCastCommand or PriorityCommand or QueueOrderCommand))
+            Combat.CallOffRejoin(rejoined);
         switch (command)
         {
             case DigCommand d when BlockInfo.IsDiggable(World.Get(d.X, d.Y, d.Z)):
@@ -672,6 +830,14 @@ public sealed class Simulation
             case ArmyStrengthCommand ak: Armies.Apply(ak); break;
             case ArmySenseCommand ase: Armies.Apply(ase); break;
             case ArmySiegeCommand asg: Armies.Apply(asg); break;
+            case ArmyTacticsCommand atc: Armies.Apply(atc); break;
+            case ArmyCounterCommand acc: Armies.Apply(acc); break;
+            case ArmyHostCommand ah: Armies.Apply(ah); break;
+            case GeneralCommand gc: Armies.Apply(gc); break;
+            case ArmyGeneralCommand agc: Armies.Apply(agc); break;
+            case ArmyPlanCommand apl: Armies.Apply(apl); break;
+            case LeaderCommand ld: Leaders.Apply(ld); break;
+            case LeaderSaysCommand ls: Leaders.Apply(ls); break;
             case ArmyCommand am: Armies.Apply(am); break;
             case ArmyGoalCommand ag: Armies.Apply(ag); break;
             case ArmySetupCommand asu: Armies.Apply(asu); break;
@@ -720,6 +886,7 @@ public sealed class Simulation
             case RepeatCommand r: Economy.Apply(r); break;
             case SupplyCommand sp: Economy.Apply(sp); break;
             case ExchangeCommand ex: Economy.Apply(ex); break;
+            case FairTradeCommand ft: Happenings.Apply(ft); break;
             case MarketOrderCommand mo: Economy.Apply(mo); break;
             case StanceCommand st: Combat.Apply(st); break;
             case ShieldWallCommand sw: Combat.Apply(sw); break;
@@ -740,6 +907,8 @@ public sealed class Simulation
             case PenCommand pn: ApplyPen(pn); break;
             case StampedeCommand sd: Combat.Apply(sd); break;
             case GazeCommand gz: Economy.Apply(gz); break;
+            case PowerCommand pw: Powers.Apply(pw); break;
+            case PowerAutoCommand pa: Powers.Apply(pa); break;
             case UnpenCommand up: Combat.Apply(up); break;
             case FellCommand fl: Economy.Apply(fl); break;
             case KindleCommand kc: Economy.Apply(kc); break;
@@ -752,6 +921,7 @@ public sealed class Simulation
             case AutoCastCommand ac: Automation.Apply(ac); break;
             case AutoCastAllCommand ac: Automation.Apply(ac); break;
             case RebuildCommand rb: Automation.Apply(rb); break;
+            case ReserveCommand rs: Economy.Apply(rs); break;
             case TakeCoverCommand tc: Automation.Apply(tc); break;
             case GovernCommand gv: Automation.Apply(gv); break;
             case TownDefenceCommand td: Automation.Apply(td); break;
@@ -760,12 +930,16 @@ public sealed class Simulation
             case DefaultPriorityCommand dp: Automation.Apply(dp); break;
             case EvolveCommand e: Evolution.Apply(e); break;
             case AutoEvolveCommand e: Evolution.Apply(e); break;
+            case LearnSkillCommand l: Heroes.Apply(l); break;
+            case AutoSkillsCommand a: Heroes.Apply(a); break;
+            case HeroBoldnessCommand hb: Combat.Apply(hb); break;
             case TameCommand t: Monsters.Apply(t); break;
             case DenCommand d: Monsters.Apply(d); break;
             case DuskTreeCommand dt: DuskTree.Apply(dt); break;
             case BloomCommand bl: DuskTree.Apply(bl); break;
             case SearchRuinCommand sr: Ruins.Apply(sr); break;
             case WelcomeBandCommand wb: Bands.Apply(wb); break;
+            case HireCompanyCommand hc: Mercs.Apply(hc); break;
             case EarthWallCommand ew: Spells.Apply(ew); break;
             case IceBridgeCommand ib: Spells.Apply(ib); break;
             case ChasmCommand ch: Spells.Apply(ch); break;
@@ -774,6 +948,7 @@ public sealed class Simulation
             case TradeCommand t: Economy.Apply(t); break;
             case HireCommand h: Cities.Apply(h); break;
             case SurrenderCommand s: Match.Apply(s); break;
+            case PickBoonCommand pb: Waves.Apply(pb); break;
             case TruceCommand tr: Truces.Apply(tr); break;
             case EndTruceCommand et: Truces.Apply(et); break;
             case TradeDealCommand td: Deals.Apply(td); break;
@@ -815,7 +990,7 @@ public sealed class Simulation
             Boats.Sail(i, x, z);
             return;
         }
-        var field = Paths.Request(x, z, y, Units.Owner[i]);
+        var field = Paths.Request(x, z, y, UnitMovement.GateSide(Units, i)); // one in disguise goes by the gates of the side it poses as
         Units.Order[i] = UnitOrder.Move;
         Units.OrderX[i] = x;
         Units.OrderZ[i] = z;
@@ -1034,10 +1209,111 @@ public sealed class Simulation
     /// <summary>Unit i's most hit points: its type's for its owner, and the Dusk Staff's and its relic's if it bears them.</summary>
     public int MaxHpOf(int i) =>
         Economy.MaxHp(Units.Owner[i], Content.Units[Units.Def[i]]) + (DuskTree.HasStaff(i) ? DuskTreeSystem.StaffHp : 0)
-        + (RelicOf(i)?.Hp ?? 0);
+        + RelicHp(i);
 
-    /// <summary>The relic unit i bears (a lair's prize, see <see cref="MonsterSystem"/>), or null.</summary>
-    public Content.RelicDef? RelicOf(int i) => Units.Relic[i] > 0 ? Content.Relics[Units.Relic[i] - 1] : null;
+    /// <summary>The first relic unit i bears (a lair's prize, see <see cref="MonsterSystem"/>), or null. A hero may bear more: see <see cref="RelicsOf"/>.</summary>
+    public Content.RelicDef? RelicOf(int i) => RelicIn(i, 0);
+
+    /// <summary>Relics a hero can bear at once; any other unit bears one.</summary>
+    public const int HeroRelicSlots = 3;
+
+    /// <summary>How many relics unit i can bear: <see cref="HeroRelicSlots"/> for a hero, else 1.</summary>
+    public int RelicSlotsOf(int i) => Content.Units[Units.Def[i]].Hero ? HeroRelicSlots : 1;
+
+    private short[] RelicSlot(int slot) => slot switch { 0 => Units.Relic, 1 => Units.Relic2, _ => Units.Relic3 };
+
+    /// <summary>The relic in unit i's slot (0 to <see cref="HeroRelicSlots"/> - 1), or null.</summary>
+    public Content.RelicDef? RelicIn(int i, int slot)
+    {
+        int r = RelicSlot(slot)[i];
+        return r > 0 ? Content.Relics[r - 1] : null;
+    }
+
+    /// <summary>The relics unit i bears, first slot first.</summary>
+    public List<Content.RelicDef> RelicsOf(int i)
+    {
+        var list = new List<Content.RelicDef>(1);
+        for (int s = 0; s < HeroRelicSlots; s++)
+            if (RelicIn(i, s) is { } r) list.Add(r);
+        return list;
+    }
+
+    /// <summary>True if unit i bears any relic.</summary>
+    public bool BearsRelic(int i) => Units.Relic[i] != 0 || Units.Relic2[i] != 0 || Units.Relic3[i] != 0;
+
+    /// <summary>True if unit i bears this relic.</summary>
+    public bool Bears(int i, Content.RelicDef relic)
+    {
+        short r = (short)(relic.Index + 1);
+        return Units.Relic[i] == r || Units.Relic2[i] == r || Units.Relic3[i] == r;
+    }
+
+    /// <summary>
+    /// True if unit i can take up the relic now, as far as what it is goes: a fighting unit (it does damage, and is no
+    /// worker) with a slot free, and a hero for a hero relic. Where it stands, and whether it is beaten, is for the caller.
+    /// </summary>
+    public bool CanBear(int i, Content.RelicDef relic)
+    {
+        var def = Content.Units[Units.Def[i]];
+        if (def.Damage <= 0 || def.Role == UnitRole.Worker || (relic.Hero && !def.Hero) || Bears(i, relic)) return false;
+        int slots = RelicSlotsOf(i);
+        for (int s = 0; s < slots; s++)
+            if (RelicSlot(s)[i] == 0) return true;
+        return false;
+    }
+
+    /// <summary>Unit i takes up the relic into its first free slot (if <see cref="CanBear"/>) and gets its hit points at once. True if it did.</summary>
+    public bool GiveRelic(int i, Content.RelicDef relic)
+    {
+        if (!CanBear(i, relic)) return false;
+        for (int s = 0; s < HeroRelicSlots; s++)
+        {
+            var slot = RelicSlot(s);
+            if (slot[i] != 0) continue;
+            slot[i] = (short)(relic.Index + 1);
+            break;
+        }
+        Units.Hp[i] = Math.Min(MaxHpOf(i), Units.Hp[i] + relic.Hp);
+        return true;
+    }
+
+    /// <summary>Unit i lets go of every relic it bears (they are dropped or gone; the caller says which).</summary>
+    internal void ClearRelics(int i) => Units.Relic[i] = Units.Relic2[i] = Units.Relic3[i] = 0;
+
+    private int RelicSum(int i, Func<Content.RelicDef, int> of)
+    {
+        int sum = 0;
+        if (Units.Relic[i] > 0) sum += of(Content.Relics[Units.Relic[i] - 1]);
+        if (Units.Relic2[i] > 0) sum += of(Content.Relics[Units.Relic2[i] - 1]);
+        if (Units.Relic3[i] > 0) sum += of(Content.Relics[Units.Relic3[i] - 1]);
+        return sum;
+    }
+
+    /// <summary>Hit points the relics unit i bears add to its most.</summary>
+    public int RelicHp(int i) => RelicSum(i, r => r.Hp);
+    /// <summary>Damage the relics unit i bears add to each of its hits.</summary>
+    public int RelicDamage(int i) => RelicSum(i, r => r.Damage);
+    /// <summary>Armour the relics unit i bears add on every part.</summary>
+    public int RelicArmour(int i) => RelicSum(i, r => r.Armour);
+    /// <summary>Morale each of unit i's blows takes for the relics it bears.</summary>
+    public int RelicFear(int i) => RelicSum(i, r => r.Fear);
+
+    /// <summary>The web the relics unit i bears put on its blows (the first that has one), or null.</summary>
+    public Units.WebDef? RelicWeb(int i)
+    {
+        for (int s = 0; s < HeroRelicSlots; s++)
+            if (RelicIn(i, s)?.Web is { } web) return web;
+        return null;
+    }
+
+    /// <summary>The power of this kind among the relics unit i bears (the first slot's if two had one), or null.</summary>
+    public Content.RelicPowerDef? RelicPower(int i, Content.RelicPowerKind kind)
+    {
+        if (!BearsRelic(i)) return null;
+        for (int s = 0; s < HeroRelicSlots; s++)
+            if (RelicIn(i, s)?.Power is { } p && p.Kind == kind) return p;
+        return null;
+    }
 
     internal List<int> OwnedUnits(UnitsCommand c)
     {
@@ -1046,7 +1322,7 @@ public sealed class Simulation
         foreach (int id in c.Units)
         {
             int i = Units.IndexOf(id);
-            if (i >= 0 && Units.Owner[i] == c.PlayerId && Units.Rout[i] == 0 && !Units.Subdued[i] && Units.Town[i] == 0 && Units.Aboard[i] == 0
+            if (i >= 0 && Units.Owner[i] == c.PlayerId && Units.Rout[i] == 0 && !Units.Subdued[i] && Units.Town[i] == 0 && Units.Company[i] >= 0 && Units.Aboard[i] == 0
                 && Units.Penned[i] == 0 && Units.RunStage[i] == 0 && seen.Add(id)) result.Add(i);
         }
         return result;

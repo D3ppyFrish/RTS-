@@ -1,0 +1,62 @@
+// Quests given by people met out in the wild (see World/QuestSystem.cs). A usual match puts some givers out on the
+// open country, each with one of these quests (shuffled by the map's seed; a quest whose goal cannot be found on the
+// map gives way to the next). A player's unit that stands by a giver a few seconds hears the quest out and takes it;
+// any number of players can hold the same quest, and the first to finish it gets the reward, once a match.
+//   kind: what it asks:
+//     lair: clear the nearest lair to the giver of one of the "beasts" (within 200 columns)
+//     caravan: a caravan's wagon is stranded out in the wild with a pack of "guards" round it; drive them off and
+//       reach the wagon
+//     relic: the "relic" (only quests use it) lies out in the wild with a pack of "guards" round it; take it up and
+//       bring its bearer back to the giver (the bearer keeps it)
+//   name: the quest's title; giver: who gives it; who: what they are
+//   story: what the giver tells on giving it ({way} is the way to the goal, as "north-east"); thanks: what they say once it is done
+//   goods: the reward, put into the player's storage nearest the giver
+//   joins, count: a unit (as the player's own faction's) and how many of it join the player by the giver
+// All numbers are first guesses for playtesting.
+[
+  { "id": "howling_hollow", "kind": "lair", "name": "The Howling Hollow", "giver": "Old Maren", "who": "a shepherd",
+    "beasts": [ "wolf", "werewolf", "shade_stalker" ],
+    "story": "\"Every night they come down from their den to the {way} and take another of my flock. Drive them out, and the wool money is yours.\"",
+    "thanks": "\"Quiet nights at last. Here is the wool money, and an old woman's thanks.\"",
+    "goods": { "food": 100, "gold": 20 } },
+  { "id": "goring_wood", "kind": "lair", "name": "The Goring Wood", "giver": "Brother Tam", "who": "a woodsman",
+    "beasts": [ "boar", "giant_hornet", "giant_spider", "werewolf" ],
+    "story": "\"Something has made the wood to the {way} its own. Two of my brothers went in for timber and came out on a door. Clear it, and we will cut for you.\"",
+    "thanks": "\"The axes ring again. My brothers will work your timber, if you will have them.\"",
+    "goods": { "wood": 150 }, "joins": "worker", "count": 2 },
+  { "id": "giants_toll", "kind": "lair", "name": "The Giant's Toll", "giver": "Hild", "who": "a drover",
+    "beasts": [ "stone_giant" ],
+    "story": "\"A giant sits in the pass to the {way} and crushes every cart that tries it. Nobody has come through with ore in a year. Bring it down and the first loads are yours.\"",
+    "thanks": "\"The pass is open! The first loads are yours, as I swore.\"",
+    "goods": { "iron": 60, "gold": 40 } },
+  { "id": "drowned_lights", "kind": "lair", "name": "The Drowned Lights", "giver": "Widow Ashby", "who": "a reed-cutter",
+    "beasts": [ "bog_horror", "hydra", "necromancer", "giant_crab" ],
+    "story": "\"There are lights out on the water to the {way}, and the men who follow them do not come back. My husband was one. End it.\"",
+    "thanks": "\"The water is dark again, as it should be. He kept these crystals from the bog. Take them.\"",
+    "goods": { "crystal": 20, "food": 60 } },
+  { "id": "robbers_road", "kind": "lair", "name": "The Robbers' Road", "giver": "Garrow", "who": "a toll-keeper",
+    "beasts": [ "bandit", "gnoll", "pirate" ],
+    "story": "\"Raiders out of the camp to the {way} have robbed my road bare. No toll, no trade, no bread. Burn them out and my two lads will march with you.\"",
+    "thanks": "\"The road is ours again. Take my lads, they have been itching for a fight, and the toll box with them.\"",
+    "goods": { "gold": 30 }, "joins": "spearman", "count": 2 },
+  { "id": "lost_caravan", "kind": "caravan", "name": "The Lost Caravan", "giver": "Ysolde", "who": "a merchant's daughter",
+    "guards": "wolf",
+    "story": "\"My father's wagons went out along the old road to the {way} and never came back. Wolves, the drovers say. Find them, and what they carried is yours.\"",
+    "thanks": "\"You found them! The drovers will work for you, and the wagons' load is yours, as I promised.\"",
+    "goods": { "food": 80, "wood": 80, "stone": 60, "iron": 30 }, "joins": "worker", "count": 2 },
+  { "id": "salt_wagon", "kind": "caravan", "name": "The Salt Wagon", "giver": "Pell", "who": "a salt-trader",
+    "guards": "boar",
+    "story": "\"My salt wagon broke an axle in the wild to the {way}, and the boars came for the oxen. Get my driver home and I will pay in good coin.\"",
+    "thanks": "\"Old Wim, alive! Here, coin and salt pork, and Wim says he is done driving: he will work for you.\"",
+    "goods": { "gold": 25, "food": 60 }, "joins": "worker", "count": 1 },
+  { "id": "wardens_horn", "kind": "relic", "name": "The Warden's Horn", "giver": "Edric", "who": "the last warden",
+    "guards": "werewolf", "relic": "wardens_horn",
+    "story": "\"When the wardens fell, our horn went with the last of them, out to the {way}. Something guards it now. Bring it to me, so I may hear it once more, and it is yours to carry.\"",
+    "thanks": "\"That sound. I had forgotten it. Carry it well; take what the wardens left with me too.\"",
+    "goods": { "gold": 30, "crystal": 10 } },
+  { "id": "pilgrims_sunwheel", "kind": "relic", "name": "The Pilgrim's Sunwheel", "giver": "Sister Odile", "who": "a pilgrim",
+    "guards": "shade_stalker", "relic": "sunwheel",
+    "story": "\"I dropped the sunwheel running from the shadows out to the {way}. They are still there, I can feel them. Bring it back to me and it will keep its bearer, as it kept me.\"",
+    "thanks": "\"Still warm. Wear it; my road is nearly done. Take my alms for your people too.\"",
+    "goods": { "food": 80, "gold": 20 } }
+]

@@ -75,6 +75,9 @@ public sealed class CombatRules
     /// <summary>How far and how hard the Settlers' forced march pushes units (see <see cref="MarchRules"/>).</summary>
     public MarchRules March { get; internal set; } = new();
 
+    /// <summary>How defenders on the walls pour boiling oil (see <see cref="OilRules"/>).</summary>
+    public OilRules Oil { get; internal set; } = new();
+
     /// <summary>How Clan Kage's caltrops cut and hobble (see <see cref="CaltropRules"/>).</summary>
     public CaltropRules Caltrops { get; internal set; } = new();
 
@@ -188,6 +191,34 @@ public sealed class MarchRules
     public int Blow { get; internal set; } = 75;
     /// <summary>Ticks a unit waits, from the start of its march, before it can be pushed on the next.</summary>
     public int WaitTicks { get; internal set; } = 90 * Simulation.TicksPerSecond;
+}
+
+/// <summary>
+/// Boiling oil (every faction, no tech): a unit on its side's wall, gate or tower tips a pot of it onto the enemy at the
+/// foot of the wall (see <c>Units/CombatSystem.Oil.cs</c>).
+/// </summary>
+public sealed class OilRules
+{
+    /// <summary>Columns from the pourer's column the patch's middle may be.</summary>
+    public int Reach { get; internal set; } = 2;
+    /// <summary>Columns round its middle the patch covers (a square).</summary>
+    public int Radius { get; internal set; } = 1;
+    /// <summary>The least crowd worth a pot: a unit counts 1, one raising a ladder 2, a machine 3.</summary>
+    public int Least { get; internal set; } = 2;
+    /// <summary>Wood each pot costs, from the pourer's side's storage.</summary>
+    public int Wood { get; internal set; } = 4;
+    /// <summary>Ticks the pot tips before the oil lands.</summary>
+    public int WindupTicks { get; internal set; } = Simulation.TicksPerSecond;
+    /// <summary>Hit points everyone hostile in the patch loses as the oil lands (no armour stops it).</summary>
+    public int Scald { get; internal set; } = 18;
+    /// <summary>Hit points a second anyone hostile standing in the burning oil loses.</summary>
+    public int Burn { get; internal set; } = 7;
+    /// <summary>Ticks the oil burns.</summary>
+    public int Ticks { get; internal set; } = 6 * Simulation.TicksPerSecond;
+    /// <summary>Percent of the scald and the burn a machine takes.</summary>
+    public int Machines { get; internal set; } = 300;
+    /// <summary>Ticks a pourer waits, from its pour, before the next.</summary>
+    public int WaitTicks { get; internal set; } = 20 * Simulation.TicksPerSecond;
 }
 
 /// <summary>

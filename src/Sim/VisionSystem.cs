@@ -64,6 +64,10 @@ public sealed partial class VisionSystem
     private readonly Stretches?[] _gridMarks = new Stretches?[Simulation.WildPlayer];
     private readonly Stretches?[] _heardMarks = new Stretches?[Simulation.WildPlayer];
     private readonly Stretches?[] _closeMarks = new Stretches?[Simulation.WildPlayer];
+    // Per player, 1 for each column within ArmySystem.KeenSpot of one of their units with keen eyes, while any army lies
+    // in wait: where they spot soldiers lying in cover (Units/ArmySystem.Ambush.cs).
+    private readonly byte[]?[] _keen = new byte[]?[Simulation.WildPlayer];
+    private readonly Stretches?[] _keenMarks = new Stretches?[Simulation.WildPlayer];
     // Per player, the war drummers (unit ids) they hear drumming at the last look (see Units.DrumDef.Heard); null until any.
     private readonly List<int>?[] _drums = new List<int>?[Simulation.WildPlayer];
     // Per unit slot, 1 if the unit was underground at the last look (only players' units, not wild monsters).
@@ -107,8 +111,15 @@ public sealed partial class VisionSystem
         if (Units.CombatSystem.Bears(u, player, i)) return true; // a grudge is never forgotten (the Dwarves' Book of Grudges)
         if (_sim.Combat.Scents(player, i)) return true; // blood in the water (the Reptilians' Blood in the water)
         int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+        // A monster tunnelling under the ground shows by the earth it churns up over itself, where that is in sight; it
+        // is heard as any digger is, and felt by the town it is coming for once the ground rumbles (Units/MonsterSystem.Burrows.cs).
+        if (u.Delving[i]) return Sees(player, x, z) || Hears(player, x, z) || _sim.Monsters.Felt(player, i);
         if (Underground(i)) return Hears(player, x, z);
-        if (_sim.Monsters.Submerged(i) || _sim.Combat.Lurking(i)) return Close(player, x, z); // a Reptilian lying in the water too
+        // A soldier of an army lying in cover: seen from close by, or by keen eyes that see that far (Units/ArmySystem.Ambush.cs).
+        if (_sim.Armies.Hidden(i)) return Close(player, x, z) || KeenlySees(player, x, z) && Sees(player, x, z);
+        // Under a hero relic's veil (Units/CombatSystem.Relics.cs): as an army lying in wait is.
+        if (_sim.Combat.RelicVeiled(i)) return Close(player, x, z) || KeenlySees(player, x, z) && Sees(player, x, z);
+        if (_sim.Monsters.Hidden(i) || _sim.Combat.Lurking(i)) return Close(player, x, z); // a Reptilian lying in the water too
         return Sees(player, x, z);
     }
 
@@ -136,6 +147,17 @@ public sealed partial class VisionSystem
         if (!_sim.Fog) return true;
         if ((uint)x >= (uint)_sizeX || (uint)z >= (uint)_sizeZ || (uint)player >= (uint)_close.Length) return false;
         return _close[player] is { } g && g[x + z * _sizeX] != 0;
+    }
+
+    /// <summary>
+    /// True if column (x, z) is within <see cref="Units.ArmySystem.KeenSpot"/> columns of one of the player's units with keen
+    /// eyes (<see cref="Units.ArmySystem.Keen"/>) at the last look while an army lay in wait.
+    /// </summary>
+    public bool KeenlySees(int player, int x, int z)
+    {
+        if (!_sim.Fog) return true;
+        if ((uint)x >= (uint)_sizeX || (uint)z >= (uint)_sizeZ || (uint)player >= (uint)_keen.Length) return false;
+        return _keen[player] is { } g && g[x + z * _sizeX] != 0;
     }
 
     /// <summary>
@@ -186,6 +208,7 @@ public sealed partial class VisionSystem
             if (_grids[p] is { } g) _gridMarks[p]!.Fade(g);
             if (_heard[p] is { } h) _heardMarks[p]!.Clear(h);
             if (_close[p] is { } k) _closeMarks[p]!.Clear(k);
+            if (_keen[p] is { } kn) _keenMarks[p]!.Clear(kn);
         }
 
         _sim.Economy.Screens(_screens);
@@ -195,6 +218,7 @@ public sealed partial class VisionSystem
         var c = _sim.Conditions;
         var world = _sim.World;
         bool lights = c.Lights.Any;
+        bool ambushes = _sim.Armies.AnyLying;
         if (_under.Length < u.Count) _under = new byte[Math.Max(u.Count, 2 * _under.Length)];
         for (int i = 0; i < u.Count; i++)
         {
@@ -228,6 +252,8 @@ public sealed partial class VisionSystem
             int hear = Math.Max(HearClose, def.Hearing);
             Hear(p, x, z, x, z, under ? Math.Max((s * s).FloorToInt(), hear * hear) : hear * hear);
             if (!under) Fill(_close[p] ??= new byte[_sizeX * _sizeZ], _closeMarks[p] ??= new Stretches(_sizeX, _sizeZ), x, z, x, z, SpotSubmerged * SpotSubmerged);
+            if (ambushes && !under && Units.ArmySystem.Keen(def))
+                Fill(_keen[p] ??= new byte[_sizeX * _sizeZ], _keenMarks[p] ??= new Stretches(_sizeX, _sizeZ), x, z, x, z, Units.ArmySystem.KeenSpot * Units.ArmySystem.KeenSpot);
             int lit = lights ? c.SightPercent(x, z, true) : dark;
             if (lit > dark && !blind)
             {

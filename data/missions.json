@@ -1,0 +1,459 @@
+// The campaigns: story missions played in order from the start screen's Campaign button (see "Story missions" in
+// docs/rules.md, World/CampaignSystem.cs). Each mission names its "campaign"; a campaign's missions are played in the
+// order written, winning one opening the next, and its first says what it is about ("campaignStory"). Each mission says who the player plays (always
+// player 0, the west start) and against whom ("rival": a computer player at the east start, or none: the east start
+// stays empty), how the match is set up (fog, dayNight, landfall, awakening), the units and goods given beside the
+// player's start on top of the usual, the hero the story follows ("hero", one of the units given; "keepHero": the
+// mission is lost if they fall), and its stages in order. A stage's "goal" is one of:
+//   build         have "count" finished "building"s
+//   army          have "count" soldiers alive (every fighting unit)
+//   defeat        kill or beat every monster of the stage's "forces", once they have all come
+//   reach         bring the hero within "radius" columns of the stage's place: "bearing" (north, north-east, ...) and
+//                 "distance" columns from the start, or "bearing": "home" for the start itself
+//   hold          hold out "seconds" seconds
+//   raze_camp     knock down the map's warlord's war camp
+//   slay_warlord  kill the warlord himself
+//   conquer       win the match against the rival (or by a great work standing long enough)
+//   souls         gather "count" souls during the stage (the Gravebound: from the dying and their town halls)
+//   relic         the hero bears "relic"; "bearing" and "distance" (optional) say where its keeper is, for forces
+//                 coming from there and "along" the way
+//   vault         open the sealed vault in the deep caves nearest the start, made known as the stage starts
+//   cities        hold "count" city-states' towns at once
+// an "army" stage may name a "unit": only that unit counts ("count" liches). Also
+// with "text" (the objective as the player reads it), "lines" (the story told as it starts: "by" who, "{warlord}"
+// for the warlord chief and "{rival}" for the rival's leader; a line with "at" is said that many seconds into the
+// stage, with an alert), "limit" (seconds it may take, or the mission is lost),
+// "reward" (goods put in the town hall when it is done) and "forces": wild monsters sent at the player, each coming
+// "delay" seconds after the stage starts from a "bearing" "distance" columns out, or lying in wait "along" percent of
+// the way to the stage's place until the hero comes within "trigger" columns; each makes for the town ("target":
+// "hall") or for the hero ("hero"), and may have "lines" said as it comes. "warband" (optional) gives the map's warlord that many of his warband at his camp
+// from the start, beyond his usual few. "techs" (optional) are known from the start, with every tech they need first;
+// "event" ({ "id", "at" }) announces a world event (data/events.json) "at" seconds in. Every mission is lost when the
+// player's last town hall falls.
+[
+  {
+    "id": "ashes_on_the_shore",
+    "name": "Ashes on the Shore",
+    "campaign": "The Ashmane War",
+    "campaignStory": "Queen Ysolde's settlers come to the wild coast, and Korrak Ashmane means to drive them back into the sea.",
+    "description": "Queen Ysolde's three ships make landfall on the wild coast. Build a camp, raise a barracks, and hold it when the coast's bandits come to see what the sea has brought them.",
+    "faction": "settlers",
+    "fog": true, "dayNight": true, "landfall": true,
+    "units": { "marshal": 1 },
+    "hero": "marshal", "heroName": "Marshal Corwin Hale",
+    "stages": [
+      {
+        "goal": "build", "building": "town_hall", "count": 1,
+        "text": "Build your camp on the shore",
+        "lines": [
+          { "by": "Ysolde Brightspear", "text": "There it is, Marshal: the wild coast. No king, no road, no wall. Get our people ashore and a roof over the stores before the weather turns." },
+          { "by": "Marshal Corwin Hale", "text": "Workers to the camp as they land. Soldiers, eyes on the tree line. Nobody wanders off." }
+        ]
+      },
+      {
+        "goal": "build", "building": "barracks", "count": 1,
+        "text": "Raise a barracks",
+        "reward": { "wood": 100, "food": 100 },
+        "lines": [
+          { "by": "Ysolde Brightspear", "text": "A camp is a start. A camp that can arm itself is a town. Raise a barracks." }
+        ]
+      },
+      {
+        "goal": "defeat",
+        "text": "Drive off the bandits raiding the camp",
+        "reward": { "gold": 100, "iron": 50 },
+        "lines": [
+          { "by": "Marshal Corwin Hale", "text": "Smoke on the eastern ridge. Someone has been watching us land, and now they come to take what we brought." },
+          { "by": "Ysolde Brightspear", "text": "Then show them what else we brought, Marshal." }
+        ],
+        "forces": [
+          { "units": { "bandit": 7 }, "bearing": "east", "distance": 64, "delay": 20, "target": "hall", "text": "Bandits come out of the east for your camp" }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Marshal Corwin Hale", "text": "One of them carried a token: an ash-grey mane on red. Orc work. Someone sent them." },
+      { "by": "Ysolde Brightspear", "text": "Korrak Ashmane. So the Firstblood knows we have come. Good: let him worry." }
+    ]
+  },
+  {
+    "id": "the_long_road", "campaign": "The Ashmane War",
+    "name": "The Long Road",
+    "description": "The old waystone on the north-east road marks the way inland. Marshal Hale rides out to see it with a small guard, and the road is not as empty as it looks. Bring him there and home alive.",
+    "faction": "settlers",
+    "fog": true, "dayNight": true,
+    "units": { "marshal": 1, "knight": 4, "longbowman": 4 },
+    "hero": "marshal", "heroName": "Marshal Corwin Hale", "keepHero": true,
+    "stages": [
+      {
+        "goal": "reach", "bearing": "north-east", "distance": 110, "radius": 7, "place": "the old waystone",
+        "text": "Bring Marshal Hale to the old waystone",
+        "lines": [
+          { "by": "Ysolde Brightspear", "text": "The waystone is older than any kingdom on this coast. Whoever holds it holds the road inland. Go and see it, Marshal, and come back to tell me what you saw." },
+          { "by": "Marshal Corwin Hale", "text": "Four knights and four bows. Enough to look, not enough to start a war. Keep close." }
+        ],
+        "forces": [
+          { "units": { "bandit": 8 }, "along": 55, "trigger": 14, "target": "hero", "text": "Ambush! Bandits burst from cover beside the road" }
+        ]
+      },
+      {
+        "goal": "reach", "bearing": "home", "radius": 9,
+        "text": "Bring Marshal Hale home",
+        "reward": { "gold": 150 },
+        "lines": [
+          { "by": "Marshal Corwin Hale", "text": "Fresh claw marks on the stone, and the Ashmane's sign cut over the old runes. He means to claim the whole road." },
+          { "by": "Marshal Corwin Hale", "text": "Something is howling behind us. Back to the town, quickly." }
+        ],
+        "forces": [
+          { "units": { "wolf": 7 }, "bearing": "north-east", "distance": 120, "delay": 8, "target": "hero", "text": "Wolves are on the Marshal's trail" }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Ysolde Brightspear", "text": "The Ashmane's sign on the waystone. He has been here longer than we thought. We will need a stronger foothold than one town on the shore." }
+    ]
+  },
+  {
+    "id": "the_greywater_ford", "campaign": "The Ashmane War",
+    "name": "The Greywater Ford",
+    "description": "The town at the ford is all that stands between the coast and the hills. Hold it with Archmage Ilse Varn while the wild comes at it in waves, and when the ground starts to shake, be ready for what wades across.",
+    "faction": "settlers",
+    "fog": true,
+    "units": { "archmage": 1, "knight": 6, "longbowman": 6, "battle_mage": 4, "healer": 2 },
+    "hero": "archmage", "heroName": "Archmage Ilse Varn",
+    "goods": { "wood": 300, "stone": 300, "food": 200 },
+    "stages": [
+      {
+        "goal": "hold", "seconds": 330,
+        "text": "Hold the ford",
+        "lines": [
+          { "by": "Archmage Ilse Varn", "text": "The scouts say the beasts of the hills are on the move, driven down toward the ford by something bigger. Build what walls you can. They come soon." },
+          { "by": "Marshal Corwin Hale", "text": "Archers behind the spears, mages behind the archers. Let nothing reach the hall." }
+        ],
+        "forces": [
+          { "units": { "wolf": 6, "gnoll": 2 }, "bearing": "east", "distance": 70, "delay": 50, "target": "hall", "text": "Wolves and gnolls come down from the east" },
+          { "units": { "bandit": 6, "gnoll": 3 }, "bearing": "north-east", "distance": 70, "delay": 150, "target": "hall", "text": "Raiders follow the beasts in from the north-east" },
+          { "units": { "boar": 6, "giant_spider": 4 }, "bearing": "south-east", "distance": 70, "delay": 240, "target": "hall", "text": "Boar and spiders flee the hills toward the ford, straight through your town" }
+        ]
+      },
+      {
+        "goal": "defeat",
+        "text": "Bring down the stone giant",
+        "reward": { "gold": 200, "iron": 100 },
+        "lines": [
+          { "by": "Archmage Ilse Varn", "text": "There. That is what drove them: a stone giant, wading the ford. Watch the ground under it. When the red ring shows, get out of it; when it stands spent after a blow, strike." }
+        ],
+        "forces": [
+          { "units": { "stone_giant": 1, "cave_crawler": 6 }, "bearing": "east", "distance": 60, "delay": 15, "target": "hall", "text": "The ground shakes: a stone giant wades across the ford" }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Archmage Ilse Varn", "text": "Its hide was scored with the same grey mane. Something put that giant on the road to us." },
+      { "by": "Ysolde Brightspear", "text": "Korrak again. He will not face us himself, so he sends the wild. Then we cut off the hands he fights with." }
+    ]
+  },
+  {
+    "id": "the_warlords_due", "campaign": "The Ashmane War",
+    "name": "The Warlord's Due",
+    "description": "A raider chief sworn to Korrak Ashmane musters a warband at his war camp in the grassland. Beaten, he runs home and comes back ready for you. Knock his camp down first, so he has nowhere to run, then finish him.",
+    "faction": "settlers",
+    "fog": true, "dayNight": true,
+    "units": { "horselord": 1, "lancer": 6, "knight": 6, "longbowman": 6, "healer": 2 },
+    "hero": "horselord", "heroName": "Horselord Aedan Rook", "warband": 15,
+    "goods": { "food": 300, "iron": 100 },
+    "stages": [
+      {
+        "goal": "raze_camp",
+        "text": "Knock down the warlord's war camp",
+        "lines": [
+          { "by": "Horselord Aedan Rook", "text": "His camp is out in the grassland, and every recruit he gathers there is another blade at our gates. Burn it, and he has no home to run to." },
+          { "by": "{warlord}", "text": "Settlers on my grass. Korrak promised me your hall, little queen. I will come and collect it." }
+        ]
+      },
+      {
+        "goal": "slay_warlord",
+        "text": "Corner the warlord and kill him",
+        "reward": { "gold": 300 },
+        "lines": [
+          { "by": "Horselord Aedan Rook", "text": "The camp is ash. Now he fights to the death. Ring him in, riders, and do not let him walk away." }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Horselord Aedan Rook", "text": "The warlord is dead, and his crown with him. Korrak has run out of others to send." },
+      { "by": "Ysolde Brightspear", "text": "Then he must come himself. Make ready, all of you: we march on the Ashmane." }
+    ]
+  },
+  {
+    "id": "firstblood", "campaign": "The Ashmane War",
+    "name": "Firstblood",
+    "description": "Korrak Ashmane, Firstblood, leads the Orcs of the east himself: a raider who strikes early and often. Weather his hired marauders, then march on his town and bring his hall down.",
+    "faction": "settlers",
+    "rival": "orcs", "rivalLevel": "normal", "rivalLeader": "korrak",
+    "fog": true, "dayNight": true,
+    "units": { "marshal": 1 },
+    "hero": "marshal", "heroName": "Marshal Corwin Hale",
+    "stages": [
+      {
+        "goal": "defeat",
+        "text": "Beat back Korrak's hired marauders",
+        "reward": { "gold": 150, "iron": 100 },
+        "lines": [
+          { "by": "Ysolde Brightspear", "text": "No more beasts and hirelings in his place. This is the Ashmane himself, in his own town on the far side of the land." },
+          { "by": "{rival}", "text": "The sea spat you up and I will throw you back into it. My marauders are already on the road." }
+        ],
+        "forces": [
+          { "units": { "marauder": 6, "marauder_bow": 4 }, "bearing": "east", "distance": 80, "delay": 240, "target": "hall", "text": "Korrak's hired marauders come out of the east" }
+        ]
+      },
+      {
+        "goal": "conquer",
+        "text": "Bring down Korrak Ashmane's town",
+        "lines": [
+          { "by": "Marshal Corwin Hale", "text": "That was his gift. Now we return it. Every soldier we have, Your Majesty, and his hall comes down." }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Marshal Corwin Hale", "text": "The Ashmane's banner is down. The road inland is ours, from the shore to the waystone and beyond." },
+      { "by": "Ysolde Brightspear", "text": "We came with three ships and nothing else. Look at it now. Rest tonight. Tomorrow we build." }
+    ]
+  },
+  {
+    "id": "the_bell_beneath",
+    "name": "The Bell Beneath",
+    "campaign": "The Hollow Crown",
+    "campaignStory": "Under the barrows of the old kings the bell tolls again. The Gravebound wake, and the Hollow King wants his crown back.",
+    "description": "The chapel bell rings under the barrow and the dead get up to answer it. Gather the souls of those who come to rob the graves, raise an ossuary, and call the Hollow King back out of the dark.",
+    "faction": "gravebound",
+    "fog": true, "dayNight": true,
+    "units": { "gravecaller": 1, "skeleton": 4 },
+    "hero": "gravecaller", "heroName": "Morvaine the Unburied",
+    "goods": { "wood": 200, "stone": 150, "iron": 40 },
+    "stages": [
+      {
+        "goal": "souls", "count": 40,
+        "text": "Gather 40 souls",
+        "reward": { "stone": 100, "iron": 40 },
+        "lines": [
+          { "by": "Morvaine the Unburied", "text": "Three hundred years I have kept this bell, and three hundred years it has hung silent. Tonight it rang by itself. Up, all of you. The King is stirring." },
+          { "by": "Sexton Pell", "text": "Begging your pardon, Mistress, but the King'll want feeding, and we've nothing in the larder but cobwebs. I'm the only one here with a pulse, and I'd like to keep it." },
+          { "by": "Morvaine the Unburied", "text": "Then we wait for the living to come to us, Pell. They always come to a barrow with a light in it. Every one that dies near our bones is a soul in the pool.", "at": 8 }
+        ],
+        "forces": [
+          { "units": { "bandit": 5 }, "bearing": "east", "distance": 60, "delay": 30, "target": "hall", "text": "Grave-robbers come over the hill with spades and lanterns",
+            "lines": [ { "by": "Sexton Pell", "text": "Lanterns on the hill! Diggers, after the grave-gold. Nobody tell them the gold is the one thing we haven't got." } ] },
+          { "units": { "wolf": 4 }, "bearing": "north-east", "distance": 60, "delay": 100, "target": "hall", "text": "Wolves come sniffing at the open graves",
+            "lines": [ { "by": "Morvaine the Unburied", "text": "Wolves. Hungry ones, smelling the turned earth. Their souls are small, but they spend the same." } ] }
+        ]
+      },
+      {
+        "goal": "army", "unit": "lich", "count": 1,
+        "text": "Raise the Hollow King (a lich, at the ossuary)",
+        "reward": { "wood": 150, "stone": 100 },
+        "lines": [
+          { "by": "Morvaine the Unburied", "text": "Enough souls to begin. Build an ossuary, Pell, and stack the bones high. Then learn the old magic, and the binding of bone to bone, and we call him up." },
+          { "by": "Sexton Pell", "text": "An ossuary, Basic magic, Soul-mending, then a hundred and twenty souls. And a crypt with room for him, if the King's to sleep anywhere. Right. I'll put it on the list under 'stay alive'." },
+          { "by": "Morvaine the Unburied", "text": "Every soldier we raise costs souls, and so does the King. Fight near the bones, Pell: two rivals killing each other next to a skeleton feed us both ways.", "at": 150 }
+        ],
+        "forces": [
+          { "units": { "marauder": 5, "marauder_bow": 2 }, "bearing": "east", "distance": 70, "delay": 90, "target": "hall", "text": "Bounty-men out of the east, paid to burn the barrow",
+            "lines": [ { "by": "Sexton Pell", "text": "Those are no grave-robbers. Settler coin, Mistress: someone over the hills has heard the bell and wants it quiet." } ] },
+          { "units": { "bandit": 6 }, "bearing": "south-east", "distance": 70, "delay": 240, "target": "hall", "text": "More robbers come up from the south-east" }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Aurek, the Hollow King", "text": "I remember a crown, and a hall full of voices, and a queen of the living who took both. Morvaine. How long?" },
+      { "by": "Morvaine the Unburied", "text": "Three hundred years, Majesty. The world forgot you. Let us remind it." }
+    ]
+  },
+  {
+    "id": "the_grave_shroud",
+    "name": "The Grave-shroud",
+    "campaign": "The Hollow Crown",
+    "description": "Hask Greyhand, a necromancer who raises the dead for no king, stole the Grave-shroud from the Hollow King's tomb. Take the King and a small warband out into the swamp, kill the thief, take back the shroud and bring it home. The dead do not mend in the field: keep your gravecallers close.",
+    "faction": "gravebound",
+    "fog": true, "dayNight": true,
+    "units": { "lich": 1, "skeleton": 6, "bone_archer": 4, "gravecaller": 2 },
+    "hero": "lich", "heroName": "Aurek, the Hollow King", "keepHero": true,
+    "techs": [ "grave_soul_mending" ],
+    "stages": [
+      {
+        "goal": "reach", "bearing": "south-west", "distance": 120, "radius": 8, "place": "the drowned chapel",
+        "text": "Bring the Hollow King to the drowned chapel",
+        "lines": [
+          { "by": "Morvaine the Unburied", "text": "My shroud, Majesty, the one we laid you in, is gone from the tomb. Hask Greyhand took it. He hides in the drowned chapel in the fen and raises the dead for nobody but himself." },
+          { "by": "Aurek, the Hollow King", "text": "A thief who wears my grave-clothes. Bones, with me. Archers behind, and keep the gravecallers where they can reach you." },
+          { "by": "Morvaine the Unburied", "text": "Remember: out here nothing mends your bones but the gravecallers, and they spend a soul for each mending. Bring them home whole.", "at": 45 }
+        ],
+        "forces": [
+          { "units": { "risen_dead": 6 }, "along": 55, "trigger": 14, "target": "hero", "text": "Hask's dead stagger up out of the reeds",
+            "lines": [ { "by": "Hask Greyhand", "text": "Ohh, a king! A real crowned skull, walking my fen. You'll make a lovely lamp-post when I'm done with you." } ] }
+        ]
+      },
+      {
+        "goal": "relic", "relic": "grave_shroud", "bearing": "south-west", "distance": 128,
+        "text": "Kill Hask Greyhand and take back the Grave-shroud",
+        "reward": { "stone": 80 },
+        "lines": [
+          { "by": "Hask Greyhand", "text": "You want the shroud? Come and peel it off me, your majesty. My dead have nothing better to do tonight." },
+          { "by": "Aurek, the Hollow King", "text": "Kill him. Then I take the shroud myself: no common bone may wear a king's grave-clothes.", "at": 6 }
+        ],
+        "forces": [
+          { "units": { "necromancer": 1, "risen_dead": 6, "barrow_wight": 2 }, "bearing": "south-west", "distance": 128, "delay": 3, "target": "hero", "text": "Hask Greyhand comes out of the chapel with his dead" }
+        ]
+      },
+      {
+        "goal": "reach", "bearing": "home", "radius": 9,
+        "text": "Bring the Hollow King home in his shroud",
+        "reward": { "iron": 60, "gold": 60 },
+        "lines": [
+          { "by": "Morvaine the Unburied", "text": "The shroud is yours again, Majesty. Stand still and it hides you and those beside you, until you strike. Come home." },
+          { "by": "Sexton Pell", "text": "Mistress! Riders on the north road with torches and the queen's colours. They're hunting for whatever rang that bell.", "at": 20 }
+        ],
+        "forces": [
+          { "units": { "bandit": 8 }, "bearing": "north", "distance": 60, "delay": 25, "target": "hero", "text": "Bounty-riders hunt the Hollow King on the road home" }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Aurek, the Hollow King", "text": "The riders wore a spear on blue. Brightspear. The queen who took my hall had that sign on her shield, three hundred years gone." },
+      { "by": "Morvaine the Unburied", "text": "Not the same queen, Majesty. Her heir, Ysolde, new come over the sea. But the same blood, and the same banner." }
+    ]
+  },
+  {
+    "id": "the_sealed_deep",
+    "name": "The Sealed Deep",
+    "campaign": "The Hollow Crown",
+    "description": "The Hollow King's crown was walled up in a vault far under the land, behind sentinels of bronze and stone. Lead his host down into the deep caves to open it, while whatever lives down there comes up at the barrow you left behind.",
+    "faction": "gravebound",
+    "fog": true,
+    "units": { "lich": 1, "skeleton": 8, "bone_archer": 5, "gravecaller": 2 },
+    "hero": "lich", "heroName": "Aurek, the Hollow King", "keepHero": true,
+    "techs": [ "grave_soul_mending" ],
+    "goods": { "stone": 100, "wood": 150 },
+    "stages": [
+      {
+        "goal": "vault",
+        "text": "Open the sealed vault in the deep caves",
+        "reward": { "stone": 150, "iron": 80 },
+        "lines": [
+          { "by": "Morvaine the Unburied", "text": "When the living took your hall, Majesty, the last of your keepers carried the crown down into the deep and sealed it in. The writing in the barrow shows the way. Press End to see the caves under the land." },
+          { "by": "Aurek, the Hollow King", "text": "Then we go down. Sentinels of stone do not frighten the dead: they have only ever guarded the living's gold." },
+          { "by": "Sexton Pell", "text": "And I stay up here with the cobwebs and four skeletons. Wonderful. Do shout if you find any food down there.", "at": 30 }
+        ],
+        "forces": [
+          { "units": { "cave_crawler": 6 }, "bearing": "south", "distance": 50, "delay": 150, "target": "hall", "text": "Cave crawlers boil up out of an old mine south of the barrow",
+            "lines": [ { "by": "Sexton Pell", "text": "Something's come up out of the old mine, all legs and teeth! Majesty, Mistress, anybody?" } ] },
+          { "units": { "cave_crawler": 5, "giant_spider": 3 }, "bearing": "north", "distance": 50, "delay": 330, "target": "hall", "text": "More crawlers and spiders come up from the north",
+            "lines": [ { "by": "Morvaine the Unburied", "text": "The deep knows we are walking in it, and it is knocking at our door. Keep a few bones at home, Majesty." } ] }
+        ]
+      },
+      {
+        "goal": "hold", "seconds": 210,
+        "text": "Hold the barrow against what follows you up from the deep",
+        "reward": { "gold": 100, "crystal": 40 },
+        "lines": [
+          { "by": "Aurek, the Hollow King", "text": "The crown. Cold, and lighter than I remember. Something in the deep heard the seal break. Home, all of you, quickly." },
+          { "by": "Morvaine the Unburied", "text": "Hold the barrow until the deep tires of us. The town hall must not fall.", "at": 5 }
+        ],
+        "forces": [
+          { "units": { "cave_crawler": 8 }, "bearing": "east", "distance": 60, "delay": 80, "target": "hall", "text": "Crawlers pour up after you from the east" },
+          { "units": { "cave_wyrm": 1, "cave_crawler": 4 }, "bearing": "south-east", "distance": 60, "delay": 150, "target": "hall", "text": "A cave wyrm comes up out of the deep for the barrow",
+            "lines": [ { "by": "Aurek, the Hollow King", "text": "A wyrm. Bring it down near the bones, and its great soul is ours. Its scales would turn a blade, if a king wore them." } ] }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Morvaine the Unburied", "text": "The crown is home, but it is hollow, Majesty, as you are. It needs a throne to sit on: the Necropolis, raised in the deep where the crown slept." },
+      { "by": "Aurek, the Hollow King", "text": "Then we need stone, and souls, and the living's towns to give us both." }
+    ]
+  },
+  {
+    "id": "red_moon_over_the_free_towns",
+    "name": "Red Moon over the Free Towns",
+    "campaign": "The Hollow Crown",
+    "description": "The free towns of the goblins, ogres and their like trade with the living and pay them tribute. Under a blood moon, when the wild runs mad, take two of them for the Hollow King and hold them both, while the queen's hired swords come to take them back.",
+    "faction": "gravebound",
+    "fog": true, "dayNight": true,
+    "units": { "lich": 1, "skeleton": 10, "bone_archer": 6, "grave_rider": 4, "gravecaller": 2 },
+    "hero": "lich", "heroName": "Aurek, the Hollow King",
+    "techs": [ "grave_reaping", "grave_soul_mending" ],
+    "event": { "id": "blood_moon", "at": 45 },
+    "stages": [
+      {
+        "goal": "cities", "count": 1,
+        "text": "Take a city-state's town (break its totem)",
+        "reward": { "stone": 100, "wood": 100 },
+        "lines": [
+          { "by": "Aurek, the Hollow King", "text": "The free towns sell the queen their iron and their swords. From tonight they sell them to me. Break their totems and their guards will serve the crown." },
+          { "by": "Morvaine the Unburied", "text": "The moon will rise red soon, Majesty. The beasts run mad under it and strike harder, but their lairs give up twice the spoils, and every death feeds the pool.", "at": 10 },
+          { "by": "Sexton Pell", "text": "A red moon. Lovely. I'll bolt the crypt door and pretend I'm one of you.", "at": 50 }
+        ],
+        "forces": [
+          { "units": { "werewolf": 2, "wolf": 6 }, "bearing": "east", "distance": 70, "delay": 80, "target": "hall", "text": "Werewolves run mad under the blood moon, straight for the barrow",
+            "lines": [ { "by": "Sexton Pell", "text": "Wolves! Big ones, standing up like men! Somebody tell me those are on our side." } ] }
+        ]
+      },
+      {
+        "goal": "cities", "count": 2,
+        "text": "Hold two city-states' towns at once",
+        "reward": { "gold": 150, "iron": 100 },
+        "lines": [
+          { "by": "Aurek, the Hollow King", "text": "One town kneels. One is a beginning. Take another, and hold them both: let the queen see her market close." },
+          { "by": "{warlord}", "text": "The queen pays me to keep the roads open, bone-king. I hear your towns are paying the wrong master.", "at": 40 }
+        ],
+        "forces": [
+          { "units": { "marauder": 6, "marauder_shield": 3, "marauder_bow": 4 }, "bearing": "north-east", "distance": 80, "delay": 60, "target": "hall", "text": "The queen's hired marauders march on the barrow",
+            "lines": [ { "by": "Morvaine the Unburied", "text": "Sell-swords with Brightspear coin in their purses. Meet them near our bones, Majesty: their souls spend as well as anyone's." } ] }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Sexton Pell", "text": "Two towns, and their goblins are bowing to a skeleton in a crown. I've stopped asking questions, Mistress. It's better for my heart." },
+      { "by": "Aurek, the Hollow King", "text": "Ysolde has heard. Good. Let her come to the barrow and see what she buried." }
+    ]
+  },
+  {
+    "id": "the_hollow_crown",
+    "name": "The Hollow Crown",
+    "campaign": "The Hollow Crown",
+    "description": "Ysolde Brightspear leads the Settlers herself, the heir of the queen who buried the Hollow King. Raise the Necropolis in the deep caves and keep it standing for five minutes while she throws everything at it, or bring her town down. A Hard computer rival.",
+    "faction": "gravebound",
+    "rival": "settlers", "rivalLevel": "hard", "rivalLeader": "ysolde",
+    "fog": true, "dayNight": true,
+    "units": { "lich": 1, "skeleton": 8, "bone_archer": 6, "gravecaller": 3, "worker": 4 },
+    "hero": "lich", "heroName": "Aurek, the Hollow King",
+    "techs": [ "grave_black_crown", "grave_soul_mending" ],
+    "goods": { "stone": 200, "cut_stone": 150, "wood": 200, "iron": 60, "crystal": 40, "gold": 40 },
+    "event": { "id": "great_starfall", "at": 420 },
+    "stages": [
+      {
+        "goal": "build", "building": "necropolis", "count": 1,
+        "text": "Raise the Necropolis in the deep caves",
+        "lines": [
+          { "by": "Morvaine the Unburied", "text": "The Black Crown is known to us, Majesty, and the stone is cut. Dig out a hall in the deep caves and raise the Necropolis there: a throne for a hollow crown." },
+          { "by": "{rival}", "text": "My ancestor buried you once, old king. I came across the sea with three ships and built a kingdom. I can dig one more grave." },
+          { "by": "Sexton Pell", "text": "Diggers to the deep, then. I'll bring a lantern and a very long rope.", "at": 20 },
+          { "by": "Aurek, the Hollow King", "text": "Her soldiers die like anyone's. Fight them near our bones and every one of them pays for a skeleton.", "at": 240 }
+        ]
+      },
+      {
+        "goal": "conquer",
+        "text": "Keep the Necropolis standing for five minutes, or bring Ysolde's town down",
+        "lines": [
+          { "by": "Aurek, the Hollow King", "text": "The throne stands. Five minutes, and the dead are crowned over all this land. Every bone to the Necropolis!" },
+          { "by": "{rival}", "text": "To the deep, all of you! Bring that tomb down on his skull, whatever it costs." },
+          { "by": "Morvaine the Unburied", "text": "They come, Majesty, with every soldier the queen has. Hold the halls of the deep and the crown is yours forever.", "at": 120 }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Aurek, the Hollow King", "text": "Three hundred years in the dark, and now the crown sits on a throne the living cannot reach. Let them build their towns. In the end, every one of them comes to me." },
+      { "by": "Morvaine the Unburied", "text": "Ring the bell, Pell. Ring it so the whole land hears." },
+      { "by": "Sexton Pell", "text": "Ringing it, Mistress. And then, if nobody minds, I'd like a very long sleep. The ordinary kind." }
+    ]
+  }
+]

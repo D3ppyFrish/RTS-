@@ -129,9 +129,10 @@ LEG_L, LEG_R, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6
 # neck, nod, headw: a head carried low and forward of the shoulders (a gnoll's) has no level neck to find. neck is how
 # high the cut is at the body's middle (a share of the height), nod how much lower it gets for each step forward (and
 # higher for each step back, so the hump of the back stays with the body), headw half the head's width where it is wider
-# than the shoulders (a ruff, ears).
-HINTS = {'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
-         'gnoll': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}}
+# than the shoulders (a ruff, ears). wings: sheets behind the arms are wings the arms carry (the glider's canvas, the
+# skyreaver's hide), not a cloak of the back's, however far behind the back they reach.
+HINTS = {'glider': {'wings': True, 'thick': 0.03}, 'dragon': {'wings': True, 'thick': 0.02}, 'skyreaver': {'wings': True, 'thick': 0.035}, 'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
+         'gnoll': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}, 'werewolf': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}}
 
 def unlimbed():
     """The models the game draws in one piece (Unlimbed in Sculpted.Limbs.cs): --all leaves them alone."""
@@ -536,7 +537,10 @@ def rig(name, hints=None, debug=False):
             topring = ring.copy(); topring[:, :max(0, cut), :] = False
             top = np.bincount(lb[topring], minlength=7).astype(float); top[0] = 0
             ybot = bx[1].start + ys_[0]
-            if isback[i] and vol[i] >= big: k = TORSO; why = 'behind'
+            arm_wing = hints.get('wings') and cnt[ARM_L] + cnt[ARM_R] > 0
+            # a wing's piece behind the back waits a round for the piece in front of it to be the arm's
+            if hints.get('wings') and isback[i] and not arm_wing and rnd == 0: left.append(i); continue
+            if isback[i] and vol[i] >= big and not arm_wing: k = TORSO; why = 'behind'
             else:
                 w = cnt.copy(); w[ARM_L] *= 2; w[ARM_R] *= 2
                 if top.sum() >= 3:
@@ -553,10 +557,12 @@ def rig(name, hints=None, debug=False):
                         # most of a thing of the head's is by the head: a wing that brushes it is the back's
                         q = np.stack(np.nonzero(me), 1) + np.array([s_.start for s_ in bx])
                         if np.mean(np.linalg.norm(q - headc, axis=1) <= 1.5 * headr) < 0.5: k = TORSO; why += '+farhead'
-                if k in (ARM_L, ARM_R) and isback[i]:
+                if arm_wing:
+                    k = ARM_L if cnt[ARM_L] >= cnt[ARM_R] else ARM_R; why = 'wing'
+                elif k in (ARM_L, ARM_R) and isback[i]:
                     w2 = cnt.copy(); w2[ARM_L] = w2[ARM_R] = 0
                     k = int(w2.argmax()) if w2.sum() > 0 else TORSO; why += '+behind'
-                if k in (ARM_L, ARM_R):
+                if k in (ARM_L, ARM_R) and not arm_wing:
                     other = ARM_R if k == ARM_L else ARM_L
                     if cnt[other] >= 0.2 * cnt[k] and cnt[TORSO] + cnt[HEAD] > 0: k = TORSO; why += '+botharms'
                     elif cnt[TORSO] >= (3.0 if why == 'hangs' else 1.5) * cnt[k]: k = TORSO; why += '+torso'

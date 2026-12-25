@@ -5,6 +5,8 @@
 //   lore: the words found with it, the story of who built the ruins
 //   goods: put into the finder's storage nearest the ruin
 //   relic: from relics.json, taken up by the searcher if it can bear one, otherwise left lying where it stood
+//   deep: true for a find kept for the sealed vaults in the deep caves (never in a ruin on the surface; the vaults
+//     hold only these, each once while they last)
 // A find needs goods, a relic or both. All numbers are first guesses for playtesting.
 [
   { "id": "mason_store", "name": "a mason's store",
@@ -21,5 +23,19 @@
     "goods": { "wood": 100, "stone": 60, "iron": 40 } },
   { "id": "warden_tomb", "name": "a warden's tomb",
     "lore": "On the bier: \"The last of the wardens. She looked into the heart of the land and came back. Her circlet is for whoever comes after.\"",
-    "relic": "sunstone_circlet" }
+    "relic": "sunstone_circlet" },
+
+  // The sealed vaults in the deep caves: richer than any ruin above, and guarded.
+  { "id": "deepking_hoard", "name": "the Deepking's hoard", "deep": true,
+    "lore": "Carved over the door: \"Here the Deepking laid his gold, below the reach of the sun and the ones who walk in it.\"",
+    "goods": { "gold": 300, "crystal": 60, "iron": 60 } },
+  { "id": "crystal_cache", "name": "a crystal cutter's cache", "deep": true,
+    "lore": "Rows of cut stones, each in its niche, and a cutter's mark: \"The deeper the vein, the brighter it sings.\"",
+    "goods": { "crystal": 200, "gold": 80 } },
+  { "id": "sealed_forge", "name": "a sealed forge", "deep": true,
+    "lore": "The anvil is cold but the bellows still breathe. Scratched beside it: \"We forged the sentinels here. May they stand when we cannot.\"",
+    "goods": { "iron": 200, "coal": 150, "stone": 100 } },
+  { "id": "deepking_tomb", "name": "the Deepking's tomb", "deep": true,
+    "lore": "On the lid: \"He went down to meet what was waking, with his hammer and no one else. It sleeps still. So does he.\"",
+    "goods": { "gold": 120 }, "relic": "deepking_hammer" }
 ]

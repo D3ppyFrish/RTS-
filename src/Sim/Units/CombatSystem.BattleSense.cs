@@ -26,6 +26,12 @@ public sealed partial class CombatSystem
     /// <summary>Weight of an enemy that has broken and runs: let it go and fight those still fighting.</summary>
     public const int RoutingWeight = 400;
 
+    /// <summary>
+    /// Weight of an enemy flyer up in the air, for a unit that shoots: only shots reach it there, so archers and towers
+    /// turn on flyers first and leave the enemy on foot to their own melee (see "Flyers" under Combat in docs/rules.md).
+    /// </summary>
+    public const int SkyWeight = 25;
+
     /// <summary>True if unit i weighs its targets (a player's unit), false if it takes the nearest (wild monsters).</summary>
     private bool Sensible(int i) => U.Owner[i] < Simulation.WildPlayer && U.Town[i] == 0;
 
@@ -46,9 +52,19 @@ public sealed partial class CombatSystem
         // Fighting as a group (CombatSystem.Tactics.cs): archers shoot what their side already shoots, riders go for the back line.
         if (Focuses(def) && Focused(i, j)) w = w * FocusWeight / 100;
         if (Flanks(def) && InBackLine(j)) w = w * FlankWeight / 100;
+        // An enemy to set off an elemental combo on: lightning into the water, a heavy blow on the frozen, fire on the ice (CombatSystem.Elements.cs).
+        if (Combo(i, def, j)) w = w * ComboWeight / 100;
+        // An enemy that has left itself open or stands alone (CombatSystem.Openings.cs).
+        w = w * OpeningPercent(j) / 100;
+        // A hero sizes up enemy heroes and bosses, finishes the wounded and guards its side's other heroes (CombatSystem.HeroTactics.cs).
+        if (def.Hero && Tactical(i)) w = w * HeroWeight(i, j, target) / 100;
+        // Everyone covers their heroes: an enemy fighting one counts as nearer.
+        if (u.Target[j] != 0 && GuardsHero(i, j)) w = w * GuardWeight / 100;
         if (u.Rout[j] > 0) w = w * RoutingWeight / 100;
         else if (u.Hp[j] * 3 <= _sim.MaxHpOf(j)) w = w * WoundedWeight / 100;
-        if (!target.CanAttack || target.Role is UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler) w = w * HarmlessWeight / 100;
+        if (def.IsRanged && target.Flies && Aloft(j)) w = w * SkyWeight / 100;
+        // A flyer is a raider: it goes over the line for the workers, carts and caravans as readily as for soldiers.
+        if (def.Role != UnitRole.Flyer && (!target.CanAttack || target.Role is UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler)) w = w * HarmlessWeight / 100;
         return w == 100 ? d : d * w / 100;
     }
 

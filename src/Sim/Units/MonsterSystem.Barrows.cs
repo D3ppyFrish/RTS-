@@ -60,6 +60,7 @@ public sealed partial class MonsterSystem
             {
                 int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
                 if (_sim.Map.BiomeAt(x, z) != def.Biome || !WildSiteFits(x, z) || NearHerd(x, z)) continue;
+                if (!FrontierOnly(n, def.Count, x, z)) continue; // past the default map's count, only out in the frontier
                 if (Place(monster, x, z, pack: false) is { } lair)
                 {
                     lair.Unrisen = true;
@@ -86,6 +87,10 @@ public sealed partial class MonsterSystem
             int id = _sim.SpawnUnit(Simulation.WildPlayer, lair.Monster.Id, px, pz, py);
             if (id > 0) lair.PackIds.Add(id);
         }
+        // A necromancer placed with the map rises with his guard of the dead (see MonsterSystem.Necromancers.cs).
+        if (def.Necro is { } necro) RaiseGuards(lair, necro);
+        // A warlord placed with the map rises with his first recruits (see MonsterSystem.Warlord.cs).
+        if (def.Warlord is { } warlord) StartWarlord(lair, warlord);
     }
 
     /// <summary>Once a second for a barrow not yet laid to rest: the rite said at it, and the sun on its dead.</summary>

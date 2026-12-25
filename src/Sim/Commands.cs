@@ -445,6 +445,17 @@ public sealed record ExchangeCommand(int PlayerId, int Building, Economy.Good Go
 }
 
 /// <summary>
+/// The player trades <paramref name="Lots"/> lots (1 to <see cref="MaxLots"/>) of offer <paramref name="Offer"/> at the
+/// travelling fair open now (see <see cref="World.WorldEventSystem"/>), with a unit of theirs there, a lot at a time while
+/// they can pay and the fair has any left; goods come from and go into their storage nearest the fair.
+/// </summary>
+public sealed record FairTradeCommand(int PlayerId, int Offer, int Lots = 1) : Command(PlayerId)
+{
+    /// <summary>The most lots one command trades.</summary>
+    public const int MaxLots = 5;
+}
+
+/// <summary>
 /// Standing market orders (issue #433): the player's market keeps their stock of a good between two levels on its own.
 /// Below <paramref name="BuyBelow"/> it buys lots, above <paramref name="SellAbove"/> it sells them (0 turns either off;
 /// each is 0 to <see cref="Most"/>; a sell level under the buy level is raised to it). For <see cref="Economy.Good.Gold"/>,
@@ -469,6 +480,17 @@ public sealed record SupplyCommand(int PlayerId, int Building, Economy.Good Good
 /// destroyed is put back where it stood, once it is safe and they can pay (see <see cref="Automation.AutomationSystem"/>).
 /// </summary>
 public sealed record RebuildCommand(int PlayerId, bool On) : Command(PlayerId);
+
+/// <summary>
+/// Keeps <paramref name="Amount"/> of a good in reserve for the player (0 to <see cref="Most"/>; 0 keeps none): their
+/// governors, rebuild orders, the houses and farms of all-automatic workers and automatic caravans spend none of it,
+/// and wait instead. The player's own orders still may.
+/// </summary>
+public sealed record ReserveCommand(int PlayerId, Economy.Good Good, int Amount) : Command(PlayerId)
+{
+    /// <summary>The most a reserve may be.</summary>
+    public const int Most = 5000;
+}
 
 /// <summary>
 /// Turns take cover on or off for the player (issue #439): with it on, their automatic workers run from enemies near
@@ -561,6 +583,58 @@ public sealed record ArmySenseCommand(int PlayerId, int Army, bool On) : Command
 /// army attacking a walled town picks a breach and sets its engines, ladders and soldiers to it; off, it attacks as before.
 /// </summary>
 public sealed record ArmySiegeCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
+/// <summary>
+/// Turns adapting to the enemy on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Tactics.cs): on,
+/// it reads the enemy in front of it and changes how it fights to suit; off, it fights the same way whatever it faces.
+/// </summary>
+public sealed record ArmyTacticsCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
+/// <summary>
+/// Gives the player's army a battle plan (see <see cref="Units.ArmySystem"/>, ArmySystem.Plans.cs): its rules, "when this
+/// happens, do that", looked at in order once a second; with no rules, the rules of the ready-made <paramref name="Plan"/>,
+/// or with <see cref="Units.BattlePlan.None"/> no plan at all. A plan named with rules marks which ready-made plan they are.
+/// </summary>
+public sealed record ArmyPlanCommand(int PlayerId, int Army, Units.BattlePlan Plan, Units.BattleRule[] Rules) : Command(PlayerId)
+{
+    public bool Equals(ArmyPlanCommand? other) => other is not null && PlayerId == other.PlayerId && Army == other.Army && Plan == other.Plan
+                                                 && Rules.AsSpan().SequenceEqual(other.Rules);
+    public override int GetHashCode() => HashCode.Combine(PlayerId, Army, Plan, Rules.Length);
+}
+
+/// <summary>
+/// Turns training counters on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Counter.cs): on,
+/// it is kept up to strength and its losses are trained again as the kind that best beats the enemies the player has seen.
+/// </summary>
+public sealed record ArmyCounterCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
+/// <summary>
+/// Joins the player's armies into one host that fights as one (see <see cref="Units.ArmySystem"/>, ArmySystem.Joint.cs): with
+/// two or more, they agree on a target, wait on their sides and strike together, and send help to one of them that is losing.
+/// With one army, it leaves its host and fights alone.
+/// </summary>
+public sealed record ArmyHostCommand(int PlayerId, int[] Armies) : Command(PlayerId)
+{
+    public bool Equals(ArmyHostCommand? other) => other is not null && PlayerId == other.PlayerId && Armies.AsSpan().SequenceEqual(other.Armies);
+    public override int GetHashCode() => HashCode.Combine(PlayerId, Armies.Length);
+}
+
+/// <summary>
+/// Picks the war the player's general runs (see <see cref="Units.ArmySystem"/>, ArmySystem.General.cs): defend our lands,
+/// wear them down, or take the town at column (<paramref name="X"/>, <paramref name="Z"/>); <see cref="Units.WarStrategy.None"/>
+/// dismisses the general, its armies keeping the goals they have.
+/// </summary>
+public sealed record GeneralCommand(int PlayerId, Units.WarStrategy Strategy, int X = 0, int Z = 0) : Command(PlayerId);
+
+/// <summary>
+/// Puts the player's armies under their general (<paramref name="On"/>), who then gives them their goals, or takes them out
+/// from under it. A general who has none yet is appointed to defend the player's lands.
+/// </summary>
+public sealed record ArmyGeneralCommand(int PlayerId, int[] Armies, bool On) : Command(PlayerId)
+{
+    public bool Equals(ArmyGeneralCommand? other) => other is not null && PlayerId == other.PlayerId && On == other.On && Armies.AsSpan().SequenceEqual(other.Armies);
+    public override int GetHashCode() => HashCode.Combine(PlayerId, On, Armies.Length);
+}
 
 /// <summary>Sets the units' stance (see <see cref="Units.UnitStance"/>). Workers, who fight only when ordered to, keep theirs.</summary>
 public sealed record StanceCommand(int PlayerId, int[] Units, Units.UnitStance Stance) : UnitsCommand(PlayerId, Units)
@@ -786,6 +860,12 @@ public sealed record StampedeCommand(int PlayerId, int Building, int X1, int Z1,
 /// </summary>
 public sealed record GazeCommand(int PlayerId, int Building, int X, int Z) : Command(PlayerId);
 
+/// <summary>Call the player's faction power down on column (X, Z), once it is charged (see <see cref="Units.PowerSystem"/>).</summary>
+public sealed record PowerCommand(int PlayerId, int X, int Z) : Command(PlayerId);
+
+/// <summary>Turn auto-cast of the player's faction power on or off: called down by itself the moment it is charged (see <see cref="Units.PowerSystem"/>).</summary>
+public sealed record PowerAutoCommand(int PlayerId, bool On) : Command(PlayerId);
+
 /// <summary>The beasts kept in the player's beast pen <paramref name="Building"/> are let out, free to take orders again.</summary>
 public sealed record UnpenCommand(int PlayerId, int Building) : Command(PlayerId);
 
@@ -805,10 +885,26 @@ public sealed record EvolveCommand(int PlayerId, int[] Units, string Form) : Uni
 /// </summary>
 public sealed record AutoEvolveCommand(int PlayerId, string Unit, string? Form) : Command(PlayerId);
 
+/// <summary>The player's hero (a unit id) learns the skill (an id in heroskills.json) it is offered now. See <see cref="Units.HeroSystem"/>.</summary>
+public sealed record LearnSkillCommand(int PlayerId, int Unit, string Skill) : Command(PlayerId);
+
+/// <summary>From now on the game picks the player's heroes' skills for them (or, off, the player picks each). See <see cref="Units.HeroSystem"/>.</summary>
+public sealed record AutoSkillsCommand(int PlayerId, bool On) : Command(PlayerId);
+
+/// <summary>
+/// Sets how boldly the player's heroes among the units fight on their own (see <see cref="Units.HeroBoldness"/> and
+/// "Hero tactics" in docs/rules.md); units that are not heroes keep it for when they become one.
+/// </summary>
+public sealed record HeroBoldnessCommand(int PlayerId, int[] Units, Units.HeroBoldness Boldness) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(HeroBoldnessCommand? other) => base.Equals(other) && Boldness == other!.Boldness;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Boldness);
+}
+
 /// <summary>What a player whose faction tames monsters does with a monster their units beat (see <see cref="Units.MonsterSystem"/>).</summary>
 public enum TameChoice : byte
 {
-    /// <summary>It joins the player's army as it is, back at full health.</summary>
+    /// <summary>It joins the player's army as it is, at half its hit points (see <see cref="Units.MonsterSystem.RecruitHpPercent"/>).</summary>
     Recruit,
     /// <summary>The nearest of the player's units that can ride it climbs on and becomes its rider; the monster is gone.</summary>
     Ride,
@@ -846,6 +942,13 @@ public sealed record SearchRuinCommand(int PlayerId, int[] Units, int Ruin) : Un
     public bool Equals(SearchRuinCommand? other) => base.Equals(other) && Ruin == other!.Ruin;
     public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Ruin);
 }
+
+/// <summary>
+/// The player hires one of the mercenary companies camped out in the wild (by its index in
+/// <see cref="Units.MercenarySystem.Companies"/>), paying its price in gold (see <see cref="Units.MercenarySystem.PriceFor"/>):
+/// from its camp, away from a rival who hired it, or for another contract if it is theirs already.
+/// </summary>
+public sealed record HireCompanyCommand(int PlayerId, int Company) : Command(PlayerId);
 
 /// <summary>
 /// The units go to one of the lost bands camped out in the wild (by its index in <see cref="World.BandSystem.Bands"/>)
@@ -972,6 +1075,12 @@ public sealed record MarketCommand(int PlayerId, int[] Units, int Hall) : UnitsC
 /// </summary>
 public sealed record SurrenderCommand(int PlayerId) : Command(PlayerId);
 
+/// <summary>
+/// Survival: the player holding out takes <paramref name="Boon"/> (its index in <see cref="Content.ContentDb.SurvivalBoons"/>)
+/// of the boons they were dealt (see <see cref="World.SurvivalSystem.Offer"/>). Nothing happens if it is not one of them.
+/// </summary>
+public sealed record PickBoonCommand(int PlayerId, int Boon) : Command(PlayerId);
+
 // ---- Test mode (see Sandbox.SandboxSystem): carried out only in a match started in test mode ----
 
 /// <summary>Test mode: <paramref name="Count"/> units of type <paramref name="Unit"/> for <paramref name="Owner"/> (a player, or <see cref="Simulation.WildPlayer"/>) on the ground around column (X, Z).</summary>
@@ -1016,6 +1125,9 @@ public sealed record SandboxDamageCommand(int PlayerId, int X, int Z, int Damage
 /// (see <see cref="World.LightningSystem"/>): on the tallest thing near, or a lightning rod that reaches it.
 /// </summary>
 public sealed record SandboxLightningCommand(int PlayerId, int X, int Z) : Command(PlayerId);
+
+/// <summary>Test mode: the world event (its index in the data) is announced now (see <see cref="World.WorldEventSystem.Announce"/>).</summary>
+public sealed record SandboxWorldEventCommand(int PlayerId, int Event) : Command(PlayerId);
 
 /// <summary>Test mode: the omen of the waking (its index in the data) comes now (see <see cref="World.OmenSystem.Call"/>).</summary>
 public sealed record SandboxOmenCommand(int PlayerId, int Omen) : Command(PlayerId);
@@ -1135,3 +1247,15 @@ public sealed record ShipGoodsCommand(int PlayerId, int[] Units, int Dock) : Uni
     public bool Equals(ShipGoodsCommand? other) => base.Equals(other) && Dock == other!.Dock;
     public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Dock);
 }
+
+/// <summary>
+/// Names the player's leader (see <see cref="LeaderSystem"/>): an index into <see cref="Content.ContentDb.Leaders"/>, or -1 for
+/// none. A computer player gives it once, as it starts.
+/// </summary>
+public sealed record LeaderCommand(int PlayerId, int Leader) : Command(PlayerId);
+
+/// <summary>
+/// The player's leader says one of its lines (an index into <see cref="Content.LeaderDef.Lines"/>) to every other player in the
+/// match, as an alert (see <see cref="LeaderSystem"/>).
+/// </summary>
+public sealed record LeaderSaysCommand(int PlayerId, int Line) : Command(PlayerId);

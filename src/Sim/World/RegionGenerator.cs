@@ -64,11 +64,17 @@ public static partial class RegionGenerator
     public const int DefaultSize = 768, DefaultHeight = SurfaceLayers + 64;
 
     /// <summary>
-    /// The large map's width and depth in blocks, the start screen's other map size: the most the flow fields
-    /// reach (<see cref="Rts.Sim.Units.PathService"/>), 1.8 times the default map's land. The land beyond the default map's
+    /// The large map's width and depth in blocks, one of the start screen's other map sizes (the flow fields of
+    /// <see cref="Rts.Sim.Units.PathService"/> reach maps up to 2048 across), 1.8 times the default map's land. The land beyond the default map's
     /// area is wilder (see <see cref="Rts.Sim.Units.MonsterSystem.WildCount"/>).
     /// </summary>
     public const int LargeSize = 1024;
+
+    /// <summary>
+    /// The vast map's width and depth in blocks, the start screen's biggest: four times the default map's land, most of it
+    /// the frontier far from every start, with its elder lairs and motherlodes (see MonsterSystem.Frontier.cs).
+    /// </summary>
+    public const int VastSize = 1536;
 
     /// <summary>
     /// How many times bigger than the first trees a generated map's trees grow (see
@@ -349,6 +355,7 @@ public static partial class RegionGenerator
             PlaceWilds();
             CarveHillCaves();
             PlaceHerbs();
+            PlaceVaults(); // last of all: the rest of the map is as it was before the vaults
             return _map;
         }
 

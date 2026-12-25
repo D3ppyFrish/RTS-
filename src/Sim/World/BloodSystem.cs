@@ -55,13 +55,20 @@ public sealed class BloodSystem
     private int _count;
     // The tick blood last fell (a stain was made fresh), so a look for a trail with none fresh on the map stops at once.
     private long _newest = long.MinValue;
-    // Lookup only, never walked: the order of the list above is what counts.
-    private readonly Dictionary<int, int> _slotOf = new();
+    // Lookup only, never walked: the order of the list above is what counts. One entry a column (a plain
+    // array, not a dictionary: a blood-tracking monster looks up every column in its sight each tick).
+    private readonly ColumnSlots _slotOf;
+    // The slots of the fresh stains with a unit's blood (see FreshTrail), as of the oldest fresh tick and Version.
+    private int[] _trail = Array.Empty<int>();
+    private int _trailCount;
+    private long _trailTick = long.MinValue;
+    private int _trailVersion = -1;
 
     public BloodSystem(Simulation sim)
     {
         _sim = sim;
         _sizeZ = sim.World.SizeZ;
+        _slotOf = new ColumnSlots(sim.World.SizeX * sim.World.SizeZ);
         sim.World.BlockChanged += OnBlockChanged;
     }
 
@@ -190,11 +197,26 @@ public sealed class BloodSystem
         int r2 = radius * radius;
         // The best stain passing follow is the same whichever order the stains are looked at (the freshest, then the
         // nearest, then the lowest column), so look at whichever is fewer: the stains, or the columns round (x, z).
-        if (_count < (2 * radius + 1) * (2 * radius + 1))
+        // Most stains are old: the fresh ones with a unit's blood are listed once a tick (and again when a stain
+        // changes), and a tracker looks through that list when it is shorter than its sight's columns.
+        if (_trailTick != since || _trailVersion != Version)
         {
+            _trailCount = 0;
             for (int s = 0; s < _count; s++)
             {
                 if (_fresh[s] < since || _source[s] == 0) continue;
+                if (_trail.Length == _trailCount) Array.Resize(ref _trail, Math.Max(64, _trailCount * 2));
+                _trail[_trailCount++] = s;
+            }
+            _trailTick = since;
+            _trailVersion = Version;
+        }
+        if (_trailCount == 0) return 0;
+        if (_trailCount < (2 * radius + 1) * (2 * radius + 1))
+        {
+            for (int k = 0; k < _trailCount; k++)
+            {
+                int s = _trail[k];
                 int column = _column[s], cx = column / _sizeZ, cz = column % _sizeZ;
                 int dx = cx - x, dz = cz - z, d = dx * dx + dz * dz;
                 if (d > r2) continue;
@@ -312,6 +334,24 @@ public sealed class BloodSystem
         Array.Resize(ref _column, capacity); Array.Resize(ref _y, capacity); Array.Resize(ref _amount, capacity);
         Array.Resize(ref _age, capacity); Array.Resize(ref _source, capacity); Array.Resize(ref _fresh, capacity);
         Array.Resize(ref _fx, capacity); Array.Resize(ref _fz, capacity);
+    }
+
+    /// <summary>The stain slot of each column, or none: a column to slot map kept as an array.</summary>
+    private sealed class ColumnSlots
+    {
+        private readonly int[] _slot; // slot + 1, or 0 for none
+
+        public ColumnSlots(int columns) => _slot = new int[columns];
+
+        public bool TryGetValue(int column, out int slot)
+        {
+            slot = (uint)column < (uint)_slot.Length ? _slot[column] - 1 : -1;
+            return slot >= 0;
+        }
+
+        public int this[int column] { set => _slot[column] = value + 1; }
+
+        public void Remove(int column) => _slot[column] = 0;
     }
 }
 

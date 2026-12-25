@@ -56,7 +56,8 @@ for id in first_victory hard_victory swift_victory win_settlers; do
 done
 [[ "$EARNED" != *win_orcs* && "$EARNED" != *dominion* && "$EARNED" != *last_standing* ]] || fail "earned one it should not have: $EARNED"
 COUNT="$(echo "$EARNED" | sed 's/^Achievements earned: //' | tr ',' '\n' | grep -c .)"
-[ "$(field "${UI[1]}" screen)" = start ] && [ "$(field "${UI[1]}" achievements)" = "$COUNT/20" ] \
+TOTAL="$(grep -c '"id":' data/achievements.json)" # every achievement in the data, one id to an entry
+[ "$(field "${UI[1]}" screen)" = start ] && [ "$(field "${UI[1]}" achievements)" = "$COUNT/$TOTAL" ] \
   && [ "$(field "${UI[1]}" achievements_open)" -eq 0 ] || fail "the start screen does not count the $COUNT earned: ${UI[1]}"
 [ "$(field "${UI[2]}" achievements_open)" -eq 1 ] || fail "the Achievements button did not open the list: ${UI[2]}"
 [ "$(field "${UI[3]}" achievements_open)" -eq 0 ] || fail "Close did not shut the list: ${UI[3]}"

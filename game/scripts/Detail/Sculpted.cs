@@ -110,6 +110,9 @@ public static partial class Sculpted
         ["glade_warden"] = Low("glade_warden"),
         ["elf_archer"] = Low("elf_archer"),
         ["druid"] = Low("druid"),
+        // The wildwood queen (scripts/restyle/wildwood_queen.py, no Meshy model): the elf archer an eighth bigger, repainted
+        // emerald and gold, crowned with antlers.
+        ["wildwood_queen"] = Low("wildwood_queen"),
         ["treant"] = Low("treant", stride: 1.6f, bob: 1.5f),
         // The Reptilians: crocodile-snouted lizardfolk with long tails, in bone, reed and turtle shell; a raptor rider.
         ["reptilians/worker"] = Low("reptilians_worker"),
@@ -118,6 +121,9 @@ public static partial class Sculpted
         ["blowpiper"] = Low("blowpiper"),
         ["marsh_shaman"] = Low("marsh_shaman"),
         ["raptor_rider"] = Low("raptor_rider", stride: 1.6f, bob: 1.2f),
+        // The swamp king (scripts/restyle/swamp_king.py, no Meshy model): the scale guard a quarter bigger, repainted old
+        // and mossy, crowned in bone.
+        ["swamp_king"] = Low("swamp_king", stride: 1.4f, bob: 1.1f),
         // Clan Kage: ratfolk ninja, big round ears and long pink tails, in dark wrappings with the clan's sash.
         ["kage/worker"] = Low("kage_worker"),
         ["kage/sapper"] = Low("kage_sapper"),
@@ -135,25 +141,34 @@ public static partial class Sculpted
         ["wisp"] = Low("wisp"),
         ["enchanter"] = Low("enchanter"),
         ["wild_huntsman"] = Low("wild_huntsman", stride: 1.8f, bob: 1.2f),
+        // The Gravebound (scripts/restyle/gravebound.py, no Meshy model): sculpted by hand in voxels as bare bone, the skeleton
+        // with a rusted spear and a round shield of its owner's colour, the bone archer hooded and with a quiver, the grave
+        // rider a skeleton knight on a dead horse with its ribs bare, the gravecaller robed with a lantern of grave-light,
+        // the lich crowned in a high-collared mantle; soul-fire eyes lit violet.
+        ["skeleton"] = Low("skeleton"),
+        ["bone_archer"] = Low("bone_archer"),
+        ["grave_rider"] = Low("grave_rider", stride: 5f, bob: 1.5f),
+        ["gravecaller"] = Low("gravecaller"),
+        ["lich"] = Low("lich"),
         // The city-states' troops (issue #303, scripts/restyle/citystates.py): Sawyer's Settlers made goblins (small,
         // yellow-green, long-eared), ogres (half again as tall, twice as broad, sallow and pot-bellied), a troll (grey-green,
         // long-nosed, a mossy stone back), kobolds (small rust-scaled lizards with bone horns) and merfolk (a scaled fish
         // tail coiled under them, fins for ears); the centaurs Sawyer's horse rider grown into one beast. The goblins' and
         // kobolds' yellow eyes, the troll's pale ones, the keg's fuse, the digger's candle and crystal lit.
-        ["goblin_cutthroat"] = LitImportedRig("res://models/goblin_cutthroat.vox.gz", GoblinEye),
-        ["goblin_slinger"] = LitImportedRig("res://models/goblin_slinger.vox.gz", GoblinEye),
-        ["goblin_bomber"] = LitImportedRig("res://models/goblin_bomber.vox.gz", GoblinEye,
+        ["goblin_cutthroat"] = LowLit("goblin_cutthroat", GoblinEye),
+        ["goblin_slinger"] = LowLit("goblin_slinger", GoblinEye),
+        ["goblin_bomber"] = LowLit("goblin_bomber", GoblinEye,
             Color.Color8(255, 130, 30), Color.Color8(255, 220, 90)),
-        ["ogre_brute"] = ImportedRig("res://models/ogre_brute.vox.gz", 1.6f, 1.5f),
-        ["ogre_hurler"] = ImportedRig("res://models/ogre_hurler.vox.gz", 1.6f, 1.5f),
-        ["troll"] = LitImportedRig("res://models/troll.vox.gz", 1.6f, 1.5f, Color.Color8(255, 236, 150)),
-        ["kobold_digger"] = LitImportedRig("res://models/kobold_digger.vox.gz", GoblinEye,
+        ["ogre_brute"] = LowLit("ogre_brute", 1.6f, 1.5f),
+        ["ogre_hurler"] = LowLit("ogre_hurler", 1.6f, 1.5f),
+        ["troll"] = LowLit("troll", 1.6f, 1.5f, Color.Color8(255, 236, 150)),
+        ["kobold_digger"] = LowLit("kobold_digger", GoblinEye,
             Color.Color8(255, 236, 150), Color.Color8(150, 110, 255)),
-        ["kobold_spear"] = LitImportedRig("res://models/kobold_spear.vox.gz", GoblinEye),
-        ["merfolk_trident"] = ImportedRig("res://models/merfolk_trident.vox.gz"),
-        ["merfolk_harpooner"] = ImportedRig("res://models/merfolk_harpooner.vox.gz"),
-        ["centaur_archer"] = ImportedRig("res://models/centaur_archer.vox.gz", 1.8f, 1.2f),
-        ["centaur_lancer"] = ImportedRig("res://models/centaur_lancer.vox.gz", 1.8f, 1.2f),
+        ["kobold_spear"] = LowLit("kobold_spear", GoblinEye),
+        ["merfolk_trident"] = LowLit("merfolk_trident"),
+        ["merfolk_harpooner"] = LowLit("merfolk_harpooner"),
+        ["centaur_archer"] = LowLit("centaur_archer", 1.8f, 1.2f),
+        ["centaur_lancer"] = LowLit("centaur_lancer", 1.8f, 1.2f),
         // The wild monsters most often met, low-poly as the factions are (designed with Meshy AI, scripts/meshy-lowpoly.py
         // with NOTEAM=1: a wild beast has no owner's colour to wear): a grey wolf and a tusked boar, a red deer stag, a
         // black and orange spider, a yellow-jacket hornet, an orange crab, a slate cave crawler, a mud and root bog horror,
@@ -175,36 +190,71 @@ public static partial class Sculpted
         // The barrow wight (scripts/restyle/wight.py, no Meshy model): the knight's low-poly model and rig repainted as a
         // dead knight in rusted mail and grave cloth, its eyes lit a cold blue (cut into limbs as a person is).
         ["barrow_wight"] = Low("barrow_wight"),
+        // The werewolf (scripts/restyle/werewolf.py, no Meshy model): the low-poly gnoll a third as tall again, its flail
+        // gone, repainted grey with a dark mane and silver eyes lit; rigged as the gnoll is.
+        ["werewolf"] = Low("werewolf", 1.6f, 1.5f),
+        // The hydra (scripts/restyle/boxmodels.py): its box model in UnitModels.cs made four times finer and smoothed into
+        // low-poly by scripts/voxel-lowpoly.py, its yellow eyes lit; on four legs, it moves in one piece.
+        ["hydra"] = LowLit("hydra", 3f, 1.5f, Color.Color8(255, 219, 51)),
+        // The bandit (scripts/restyle/bandit.py, no Meshy model): the pathfinder's low-poly model and rig repainted as a
+        // hooded outlaw in a patched green cloak, a dark scarf over the face (cut into limbs as a person is).
+        ["bandit"] = Low("bandit"),
+        // The mercenary companies (scripts/restyle/companies.py): the Settlers repainted in each company's colours.
+        ["raven_captain"] = Low("raven_captain"),
+        ["raven_shield"] = Low("raven_shield"),
+        ["raven_crossbow"] = Low("raven_crossbow"),
+        ["sash_captain"] = Low("sash_captain"),
+        ["sash_blade"] = Low("sash_blade"),
+        ["sash_archer"] = Low("sash_archer"),
+        ["dune_captain"] = Low("dune_captain", stride: 5f, bob: 1.5f),
+        ["dune_lancer"] = Low("dune_lancer", stride: 5f, bob: 1.5f),
+        ["dune_outrider"] = Low("dune_outrider", stride: 5f, bob: 1.5f),
+        ["cowl_captain"] = Low("cowl_captain"),
+        ["cowl_longbow"] = Low("cowl_longbow"),
+        ["cowl_spear"] = Low("cowl_spear"),
+        ["oath_captain"] = Low("oath_captain"),
+        ["oath_knight"] = Low("oath_knight"),
+        ["oath_sister"] = Low("oath_sister"),
+        // The harpy (scripts/restyle/harpy.py, no Meshy model): a lean bird-woman sculpted at the Meshy scale, her arms her
+        // wings (grey feathers hanging behind each arm), rigged as a person is so the wings beat as the arms spread (Flap).
+        ["harpy"] = Low("harpy"),
+        // The dragon, a wyvern sculpted in scripts/restyle/dragon.py: amber eyes and the fire in its throat lit; long, slow strides.
+        ["dragon"] = LowLit("dragon", 2.6f, 1.6f, Color.Color8(255, 196, 54), Color.Color8(255, 112, 28)),
+        // The players' flyers (scripts/restyle/flyers.py, no Meshy model): the glider, a scout on canvas wings, and the Orcs'
+        // skyreaver on wings of hide, both sculpted at the Meshy scale with the wings behind their arms, rigged so the wings
+        // beat as the arms spread (Flap), as the harpy's do.
+        ["glider"] = Low("glider"),
+        ["skyreaver"] = LowLit("skyreaver", Color.Color8(255, 60, 30)),
         // The pirates (scripts/restyle/pirates.py, no Meshy model): Sawyer's militia in a red headscarf, an eyepatch and a
         // striped shirt, a cutlass in the fist (cut into limbs as a person is).
-        ["pirate"] = ImportedRig("res://models/pirate.vox.gz"),
+        ["pirate"] = LowLit("pirate"),
         // The rarer ones still sculpted (issue #303, scripts/restyle/monsters.py) at the Meshy models' scale in their noisy,
         // hand-painted way: the cave wyrm, the blight horror and the dusk tree's warden; the wyrm's crystals and the
         // warden's veins and specks lit.
-        ["cave_wyrm"] = LitImportedRig("res://models/cave_wyrm.vox.gz", 3f, 1.5f, Color.Color8(180, 120, 255), Color.Color8(226, 196, 255)),
-        ["blight_horror"] = LitImportedRig("res://models/blight_horror.vox.gz", 3.2f, 2.6f, BlightEye, BlightVein, BlightVeinLight),
-        ["dusk_warden"] = LitImportedRig("res://models/dusk_warden.vox.gz", 3.2f, 2.6f, Color.Color8(77, 230, 242), Color.Color8(214, 150, 240)),
+        ["cave_wyrm"] = LowLit("cave_wyrm", 3f, 1.5f, Color.Color8(180, 120, 255), Color.Color8(226, 196, 255)),
+        ["blight_horror"] = LowLit("blight_horror", 3.2f, 2.6f, BlightEye, BlightVein, BlightVeinLight),
+        ["dusk_warden"] = LowLit("dusk_warden", 3.2f, 2.6f, Color.Color8(77, 230, 242), Color.Color8(214, 150, 240)),
         // The siege engines (issue #303, scripts/restyle/siege.py): sculpted at the Meshy models' scale in their
         // hand-painted way, every faction's; they roll without bobbing and keep their owner's colour.
-        ["catapult"] = TeamImportedRig("res://models/catapult.vox.gz", 1.6f),
-        ["battering_ram"] = TeamImportedRig("res://models/battering_ram.vox.gz", 1.6f),
+        ["catapult"] = LowLit("catapult", 1.6f, 0f),
+        ["battering_ram"] = LowLit("battering_ram", 1.6f, 0f),
         // The ships (scripts/restyle/ships.py): sculpted a sixteenth of a block to the voxel in the same hand-painted
         // way, planked hulls with a wale, sails and pennants in their owner's colour and their lanterns lit; each hull's
         // keel sits its sink below the water line and its deck at UnitModels.DeckHeight, where those aboard stand.
-        ["ship"] = ShipImportedRig("res://models/ship.vox.gz", 12, 2, ShipLamp),
-        ["fishing_boat"] = ShipImportedRig("res://models/fishing_boat.vox.gz", 7, 2, ShipLamp),
-        ["schooner"] = ShipImportedRig("res://models/schooner.vox.gz", 10, 2, ShipLamp),
-        ["bombard_ship"] = ShipImportedRig("res://models/bombard_ship.vox.gz", 14, 2, ShipLamp),
+        ["ship"] = ShipImportedRig("ship", "res://models/ship.vox.gz", 12, 2, ShipLamp),
+        ["fishing_boat"] = ShipImportedRig("fishing_boat", "res://models/fishing_boat.vox.gz", 7, 2, ShipLamp),
+        ["schooner"] = ShipImportedRig("schooner", "res://models/schooner.vox.gz", 10, 2, ShipLamp),
+        ["bombard_ship"] = ShipImportedRig("bombard_ship", "res://models/bombard_ship.vox.gz", 14, 2, ShipLamp),
         // The pirates' sloop (scripts/restyle/ships.py): tarred black, a black sail with a bone-white skull.
-        ["pirate_sloop"] = ShipImportedRig("res://models/pirate_sloop.vox.gz", 9, 2, ShipLamp),
+        ["pirate_sloop"] = ShipImportedRig("pirate_sloop", "res://models/pirate_sloop.vox.gz", 9, 2, ShipLamp),
         // The last units in the old block look (scripts/restyle/haulers.py): the delver is Sawyer's pathfinder dressed
         // for the deep caves, its brow lamp and crystal staff lit; the caravan's mule, the pack pony and the ox cart
         // are sculpted in the same hand-painted way and keep their owner's colour on bags, cloth and cover.
-        ["delver"] = LitImportedRig("res://models/delver.vox.gz",
+        ["delver"] = LowLit("delver",
             Color.Color8(255, 236, 150), Color.Color8(176, 120, 255), Color.Color8(222, 196, 255)),
-        ["caravan"] = TeamImportedRig("res://models/caravan.vox.gz", 1.3f, 1f),
-        ["pack_pony"] = TeamImportedRig("res://models/pack_pony.vox.gz", 1.2f, 1f),
-        ["cart"] = TeamImportedRig("res://models/cart.vox.gz", 1.6f, 0.4f),
+        ["caravan"] = LowLit("caravan", 1.3f, 1f),
+        ["pack_pony"] = LowLit("pack_pony", 1.2f, 1f),
+        ["cart"] = LowLit("cart", 1.6f, 0.4f),
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },
@@ -213,8 +263,9 @@ public static partial class Sculpted
             Scenery = true,
         },
         // The hills' stone giants (issue #45): Sawyer's own model, made with Meshy AI, its eyes set glowing.
-        ["stone_giant"] = ImportedRig("res://models/stone_giant.vox.gz", stride: 4f, bob: 3f,
-            (79, 182, 47, 82, 186, 50, GolemEye), (86, 182, 47, 89, 186, 50, GolemEye)),
+        ["stone_giant"] = MeshRig("res://models/lowpoly/stone_giant.vox.gz", "res://models/lowpoly/stone_giant.msh.gz",
+            "res://models/lowpoly/stone_giant_lite.msh.gz", stride: 4f, bob: 3f,
+            glows: new[] { (79, 182, 47, 82, 186, 50, GolemEye), (86, 182, 47, 89, 186, 50, GolemEye) }),
     };
 
     private static readonly Color GoblinEye = Color.Color8(255, 220, 40);

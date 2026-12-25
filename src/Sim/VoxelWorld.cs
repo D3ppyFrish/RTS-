@@ -71,8 +71,15 @@ public sealed class VoxelWorld
             chunk = _chunks[ci] = new BlockType[ChunkSize * ChunkSize * ChunkSize];
         }
         int li = LocalIndex(x % ChunkSize, y % ChunkSize, z % ChunkSize);
-        if (chunk[li] == type) return;
+        var old = chunk[li];
+        if (old == type) return;
         chunk[li] = type;
+        if (_columnCounts is { } counts)
+        {
+            int at = (cz * ChunksX + cx) << 8;
+            if (old != BlockType.Air) counts[at + (byte)old]--;
+            if (type != BlockType.Air) counts[at + (byte)type]++;
+        }
         ChunkChanged?.Invoke(cx, cy, cz);
         BlockChanged?.Invoke(x, y, z);
     }
@@ -83,8 +90,40 @@ public sealed class VoxelWorld
         var copy = new VoxelWorld(SizeX, SizeY, SizeZ);
         for (int i = 0; i < _chunks.Length; i++)
             if (_chunks[i] is { } chunk) copy._chunks[i] = (BlockType[])chunk.Clone();
+        if (_columnCounts != null) copy._columnCounts = (int[])_columnCounts.Clone();
         return copy;
     }
+
+    // Blocks of each type (but air) in each column of chunks, (cz * ChunksX + cx) * 256 + type, once counted.
+    private int[]? _columnCounts;
+
+    /// <summary>
+    /// Counts the blocks of each type in every column of chunks (16 by 16 block columns, top to bottom), and keeps
+    /// the count as blocks change from now on, for <see cref="CountInColumn"/>. Done once; a search over a wide area
+    /// for some kinds of block can then pass over the columns of chunks that have none.
+    /// </summary>
+    public void CountByColumn()
+    {
+        if (_columnCounts != null) return;
+        var counts = new int[ChunksX * ChunksZ << 8];
+        for (int cy = 0; cy < ChunksY; cy++)
+        for (int cz = 0; cz < ChunksZ; cz++)
+        for (int cx = 0; cx < ChunksX; cx++)
+        {
+            if (_chunks[ChunkIndex(cx, cy, cz)] is not { } chunk) continue;
+            int at = (cz * ChunksX + cx) << 8;
+            foreach (var b in chunk)
+                if (b != BlockType.Air) counts[at + (byte)b]++;
+        }
+        _columnCounts = counts;
+    }
+
+    /// <summary>
+    /// Blocks of <paramref name="type"/> (not air) in the column of chunks (cx, cz), chunk coordinates. Needs
+    /// <see cref="CountByColumn"/> first.
+    /// </summary>
+    public int CountInColumn(int cx, int cz, BlockType type) =>
+        (_columnCounts ?? throw new InvalidOperationException("Call CountByColumn first"))[((cz * ChunksX + cx) << 8) + (byte)type];
 
     /// <summary>True if the chunk has storage. Unallocated chunks are all air.</summary>
     public bool IsChunkAllocated(int cx, int cy, int cz) =>
@@ -212,10 +251,23 @@ public sealed class VoxelWorld
         }
     }
 
+    /// <summary>
+    /// A level at or above the highest block in column (x, z) that is not air: the top of the highest chunk there
+    /// that holds anything (-1 if none does). Every block above it is air, so a scan down a column can start there.
+    /// </summary>
+    public int TopBound(int x, int z)
+    {
+        if ((uint)x >= (uint)SizeX || (uint)z >= (uint)SizeZ) return -1;
+        int cx = x >> ChunkShift, cz = z >> ChunkShift;
+        for (int cy = ChunksY - 1; cy >= 0; cy--)
+            if (_chunks[ChunkIndex(cx, cy, cz)] is not null) return Math.Min(SizeY - 1, (cy + 1) * ChunkSize - 1);
+        return -1;
+    }
+
     /// <summary>Highest solid block in a column, or -1 if the column is empty.</summary>
     public int SurfaceHeight(int x, int z)
     {
-        for (int y = SizeY - 1; y >= 0; y--)
+        for (int y = TopBound(x, z); y >= 0; y--)
             if (BlockInfo.IsSolid(Get(x, y, z))) return y;
         return -1;
     }
@@ -227,8 +279,13 @@ public sealed class VoxelWorld
         for (int i = 0; i < _chunks.Length; i++)
         {
             var chunk = _chunks[i];
-            if (chunk is null) { h = (h ^ 0xFF) * 1099511628211UL; continue; }
-            foreach (var b in chunk) h = (h ^ (byte)b) * 1099511628211UL;
+            // A chunk whose blocks have all been cleared (a glade cut, say) hashes as one never filled, as it is
+            // after the map is saved and loaded again.
+            ulong c = h;
+            bool any = false;
+            if (chunk is not null)
+                foreach (var b in chunk) { c = (c ^ (byte)b) * 1099511628211UL; any |= b != BlockType.Air; }
+            h = any ? c : (h ^ 0xFF) * 1099511628211UL;
         }
         return h;
     }

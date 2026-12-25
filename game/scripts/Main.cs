@@ -40,6 +40,8 @@ namespace Rts.Game;
 ///   --debug-draw=MODE    draw one of the renderer's own debug views instead of the picture (Viewport.DebugDrawEnum:
 ///                        Sdfgi, SdfgiProbes, Ssao, Ssil, DirectionalShadowAtlas, ...), to see what the lighting is doing
 ///   --benchmark[=SECONDS] dig 100 blocks per second while slowly orbiting, log frame times and quit
+///   --benchmark-digs=off  no digging in the benchmark (with --scenario, a big battle from the match runner's
+///                         --battle --record, say: the scenario then plays on from where it was saved, not paused)
 ///   --benchmark-out=PATH  file the benchmark result line is appended to (default user://benchmark.txt)
 ///   --world=NxHxN         world size in blocks (default 768x128x768; the start screen picks 768 or 1024 across)
 ///   --terrain=LOOK        how the ground and water are drawn: lowpoly (the default; smoothed, flat-shaded land
@@ -55,6 +57,8 @@ namespace Rts.Game;
 ///                         flags and scaffolding on sites (see BuildingDressing)
 ///   --styles=off          every low-poly building in plain boards under a hipped roof: no gable roofs, half-
 ///                         timbering, log walls or roof colours of each kind's own (see BuildingStyles)
+///   --models=off          every building in low-poly blocks, none drawn as its sculpted model (see BuildingModels)
+///   --model-lod=off       every building model drawn as made however far away (see BuildingModels.LevelFrom)
 ///   --lod=off             draw every chunk as finely as the nearest (see ChunkRenderer): otherwise far trees
 ///                         and buildings are drawn in bigger voxels, and the horizon in plain blocks
 ///   --lod-reach=A,B,C     how far from the camera (metres) half-size ground, full detail and bigger voxels
@@ -106,11 +110,18 @@ namespace Rts.Game;
 ///                         and sending broods of corrupted beasts at everyone (see Rts.Sim.World.AwakeningSystem). A
 ///                         match started from the command line has it only with --awakening; on the start screen it
 ///                         is ticked unless --awakening=off
+///   --survival[=off]      Survival: you alone hold your town against growing waves of the wild until it falls (see
+///                         Rts.Sim.World.SurvivalSystem). Off unless given, on the start screen too
 ///   --landfall[=off]      the Landfall start: every side but the natives comes ashore by ship and builds its first
 ///                         town hall (see Rts.Sim.World.LandfallSystem). Off unless given, on the start screen too
 ///   --awaken=N            with the Awakening on, the dark power is at stage N (1 to 3) from the first tick
 ///   --omen=ID             the omen of the waking with that id in data/omens.json (falling_star, beasts_flee,
 ///                         folk_flee, eclipse) comes 5 seconds into the match (see Rts.Sim.World.OmenSystem)
+///   --events[=off]        world events: a great starfall, a migration, a blood moon or a travelling fair now and
+///                         then, each announced ahead (see Rts.Sim.World.WorldEventSystem). On the start screen it
+///                         is ticked unless --events=off; a match from the command line has them only with --events
+///   --event=ID            the world event with that id in data/events.json (great_starfall, great_migration,
+///                         blood_moon, travelling_fair) is announced 5 seconds into the match
 ///   --great-work          your faction's great work stands finished in the deep caves' chamber nearest your
 ///                         start, in a hall dug out for it, its clock running (see Rts.Sim.World.AscendancySystem)
 ///   --lights=N            N torches around your town hall and a campfire south of it, all finished
@@ -118,6 +129,8 @@ namespace Rts.Game;
 ///                         with day and night on
 ///   --weather=W           the weather is W (clear, cloudy, rain, storm or fog) for the first day of the match,
 ///                         or, with day and night off, the sky only looks it
+///   --mission=ID          play the story mission with that id (data/missions.json, see Rts.Sim.World.CampaignSystem) at
+///                         once, as its Play button on the start screen's Campaign list does
 ///   --tutorial            the tutorial's steps panel (issue #402; the start screen's Tutorial button also sets up
 ///                         its match: one easy computer rival and fog of war)
 ///   --test-mode           test mode (see TestPanel): the test panel, cheats and saving scenarios; also a
@@ -130,6 +143,7 @@ namespace Rts.Game;
 ///   --autosave=off        no autosave every five minutes of a match
 ///   --sound=on|quiet|off  the volume for this run, not saved (F12 and the Sound button step it in a match; see Sound/Sounds;
 ///                        the Options panel, F11, has a volume slider and the graphics and camera options: GameSettings)
+///   --hints              first-time hints in a scripted run too (they are off there), none counted seen
 ///   --edge-scroll        edge scrolling in a scripted run too (it is off there, so the mouse can't scroll the view)
 ///   --detail[=off]        detailed, animated units near the camera (on unless =off; F7 toggles it in a match;
 ///                         see Detail/DetailedUnits)
@@ -174,7 +188,7 @@ public partial class Main : Node3D
     private const int MaxTicksPerFrame = 8;
 
     /// <summary>Options that set a match up other than the usual start, so that its log would not replay it.</summary>
-    private static readonly string[] TestSetups = { "map", "units", "battle", "duels", "lineup", "goods", "houses", "raid", "xp", "weather", "lights", "blood", "dusk-party", "great-work", "awaken", "omen" };
+    private static readonly string[] TestSetups = { "map", "units", "battle", "duels", "lineup", "goods", "houses", "raid", "xp", "weather", "lights", "blood", "dusk-party", "great-work", "awaken", "omen", "event" };
 
     private Dictionary<string, string> _args = new();
     private ContentDb _content = null!;
@@ -201,6 +215,8 @@ public partial class Main : Node3D
     private TestPanel? _testPanel;
     /// <summary>The tutorial's steps panel, in a match from the start screen's Tutorial button (issue #402).</summary>
     private TutorialPanel? _tutorial;
+    /// <summary>The story mission's panel, in a mission's match (see Rts.Sim.World.CampaignSystem).</summary>
+    private MissionPanel? _mission;
     private const string ScenarioFolder = "user://scenarios";
     // A saved game being played back to where it was saved (issue #379), a few ticks a frame, and the screen saying so.
     private MatchResume? _resume;
@@ -226,6 +242,7 @@ public partial class Main : Node3D
 
     private Simulation _sim = null!;
     private CameraRig _rig = null!;
+    private ActionCamera _actionCam = null!;
     private ChunkRenderer _chunks = null!;
     private TerrainMaterials _terrain = null!;
     private FogOfWar _fog = null!;
@@ -239,16 +256,23 @@ public partial class Main : Node3D
     private GhostRenderer _ghostRenderer = null!;
     private CombatRenderer _combatRenderer = null!;
     private BloodRenderer _bloodRenderer = null!;
+    private BurrowRenderer _burrowRenderer = null!;
+    private WaveBlastRenderer _waveBlastRenderer = null!;
     private WakeRenderer _wakeRenderer = null!;
     private GrappleRenderer _grappleRenderer = null!;
     private CorruptionRenderer _corruptionRenderer = null!;
     private IceRenderer _iceRenderer = null!;
     private SmokeRenderer _smokeRenderer = null!;
+    private SiegeRenderer _siegeRenderer = null!;
     private ItemRenderer _itemRenderer = null!;
     private PenRenderer _penRenderer = null!;
     private BuildingDressing _dressing = null!;
+    private TownLife _townLife = null!;
+    private bool _lifeCheck;
+    private int _lifeFrame, _lifeChecks, _lifeChanged;
     private OreRenderer _oreRenderer = null!;
     private TownSiteRenderer _townSiteRenderer = null!;
+    private SpecialityRenderer _specialityRenderer = null!;
     private UnitIcons _unitIcons = null!;
     private FallingRenderer _fallingRenderer = null!;
     private Sound.Sounds _sounds = null!;
@@ -309,6 +333,7 @@ public partial class Main : Node3D
         // and save nothing, so what they show doesn't depend on what a player picked.
         GameSettings.Init(useSaved: _script == null && _screenshotPath == null && !_args.ContainsKey("benchmark"));
         GameSettings.EdgeScrollTest = _args.ContainsKey("edge-scroll");
+        if (_args.ContainsKey("hints")) GameSettings.ForceHints();
         if (_args.TryGetValue("lighting", out var lightingArg) && Enum.TryParse<LightingQuality>(lightingArg, ignoreCase: true, out var lightingQuality))
             GameSettings.ForceLighting(lightingQuality);
         if (_args.TryGetValue("debug-draw", out var debugDraw) && Enum.TryParse<Viewport.DebugDrawEnum>(debugDraw, ignoreCase: true, out var debugMode))
@@ -324,6 +349,10 @@ public partial class Main : Node3D
         bool? dayNight = _args.TryGetValue("daynight", out var ds) ? ds is not ("off" or "0" or "false")
             : _args.ContainsKey("time-of-day") ? true : null;
         bool test = _args.ContainsKey("test-mode");
+        // --ai-leader=vessa,bram: each player's leader if a computer plays it, in player order (an id, random or none).
+        string?[]? leaders = _args.TryGetValue("ai-leader", out var lds)
+            ? Array.ConvertAll(lds.Split(','), x => x.Trim() == "none" ? "" : x.Trim() == "random" || _content.Leader(x.Trim()) != null ? x.Trim() : null)
+            : null;
         // --factions=orcs,orcs: each player's faction, in player order (as the match runner takes it).
         string?[]? factions = _args.TryGetValue("factions", out var fcs)
             ? Array.ConvertAll(fcs.Split(','), f => _content.TryGetFaction(f.Trim(), out _) ? f.Trim() : null)
@@ -331,6 +360,11 @@ public partial class Main : Node3D
         bool? dominion = _args.TryGetValue("dominion", out var dms) ? dms is not ("off" or "0" or "false") : null;
         bool? awakening = _args.TryGetValue("awakening", out var aws) ? aws is not ("off" or "0" or "false") : _args.ContainsKey("awaken") ? true : null;
         bool landfall = _args.TryGetValue("landfall", out var lfs) && lfs is not ("off" or "0" or "false");
+        bool survival = _args.TryGetValue("survival", out var svs) && svs is not ("off" or "0" or "false");
+        // --events[=off]: world events (great starfall, migration, blood moon, travelling fair; see
+        // Rts.Sim.World.WorldEventSystem). On by default on the start screen, off for a match from the command line
+        // unless given; --event=ID brings it on too.
+        bool? worldEvents = _args.TryGetValue("events", out var evs) ? evs is not ("off" or "0" or "false") : _args.ContainsKey("event") ? true : null;
         // --automation=off|on: start with your workers automatic and a Growth governor in your town hall (issue
         // #325). On by default from the start screen; off by default for a match started from the command line.
         bool? automation = _args.TryGetValue("automation", out var aus) ? aus is not ("off" or "0" or "false") : null;
@@ -386,17 +420,20 @@ public partial class Main : Node3D
                 }
             }
             var hosted = new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, false,
-                dominion ?? true, awakening ?? true, factions, WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, netMap, Landfall: landfall);
+                dominion ?? true, awakening ?? true, factions, WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, netMap, Landfall: landfall, WorldEvents: worldEvents ?? true);
             int peers = _args.TryGetValue("net-peers", out var nps) && int.TryParse(nps, out var np) ? np : 2;
             ShowLobby(hosted, _args.TryGetValue("net-join", out var address) ? address : null, autoStart: peers - 1,
                 watch: _args.ContainsKey("net-watch"));
         }
         else if (_args.Count == 0 || _args.ContainsKey("menu"))
             ShowStartScreen(new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, test, dominion ?? true, awakening ?? true, factions,
-                WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall));
+                WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall, Survival: survival, Leaders: leaders, WorldEvents: worldEvents ?? true));
+        else if (_args.TryGetValue("mission", out var missionId) && _content.Mission(missionId) is { } missionDef)
+            StartMatch(MatchSetup.ForMission(missionDef, seed ?? 1234UL), fromMenu: false);
         else
             StartMatch(new MatchSetup(seed ?? 1234UL, player, _args.ContainsKey("ai"), Fog: fog ?? false, level, DayNight: dayNight ?? false, test, dominion ?? false, awakening ?? false, factions,
-                Automation: automation ?? false, Players: players, Levels: levels, Tutorial: _args.ContainsKey("tutorial"), Landfall: landfall), fromMenu: false);
+                Automation: automation ?? false, Players: players, Levels: levels, Tutorial: _args.ContainsKey("tutorial"), Landfall: landfall, Survival: survival,
+                Leaders: leaders, WorldEvents: worldEvents ?? false), fromMenu: false);
     }
 
     public override void _Process(double delta)
@@ -630,6 +667,13 @@ public partial class Main : Node3D
             _sim.Dominion = setup.Dominion;
             _sim.Awakening = setup.Awakening;
             _sim.Landfall = setup.Landfall;
+            _sim.WorldEvents = setup.WorldEvents;
+            _sim.Survival = setup.Survival ? setup.Player : -1;
+            // A story mission sets its own factions and rules (see Rts.Sim.Simulation.Mission).
+            if (setup.Mission != null && resumed == null && scenario == null && _content.Mission(setup.Mission) is { } mission) _sim.Mission = mission;
+            // A conquest battle: the honour guard and boons given at the start (see Rts.Sim.World.ConquestSystem).
+            if (setup.Conquest != null && resumed == null && scenario == null && Rts.Sim.World.ConquestBattle.Parse(_content, setup.Conquest) is { } battle)
+                _sim.ConquestBattle = battle;
         }
         // Each player's faction, from the start screen or --factions (a scenario's come from its header).
         if (scenario == null && resumed == null && watching == null && _netStart == null && setup.Factions != null)
@@ -678,6 +722,8 @@ public partial class Main : Node3D
         LowPolyBuildings.On = ChunkRenderer.LowPoly && !(_args.TryGetValue("buildings", out var buildingsArg) && buildingsArg == "voxel");
         BuildingDressing.On = !(_args.TryGetValue("dressing", out var dressingArg) && dressingArg == "off");
         BuildingStyles.On = !(_args.TryGetValue("styles", out var stylesArg) && stylesArg == "off");
+        BuildingModels.On = !(_args.TryGetValue("models", out var modelsArg) && modelsArg == "off");
+        BuildingModels.Lod = !(_args.TryGetValue("model-lod", out var modelLod) && modelLod == "off");
         ChunkRenderer.Lod = !(_args.TryGetValue("lod", out var lodArg) && lodArg == "off");
         if (_args.TryGetValue("lod-reach", out var reachArg))
         {
@@ -699,7 +745,7 @@ public partial class Main : Node3D
             foreach (int p in _sim.Match.Players)
                 if (p != PlayerControl.LocalPlayer && PlaysHere(p))
                 {
-                    _computer.Add(new AiPlayer(p, setup.Seed, setup.LevelOf(p)));
+                    _computer.Add(new AiPlayer(p, setup.Seed, setup.LevelOf(p), setup.LeaderOf(p) is { Length: > 0 } leader ? leader : null));
                     GD.Print($"Player {p} ({_sim.Economy.Player(p).Faction.Name}) is a computer player ({setup.LevelOf(p)})");
                 }
         var cycle = new DayCycle(_sim);
@@ -753,6 +799,13 @@ public partial class Main : Node3D
             GD.Print($"Keeps: {spots.Count} placed, first at {(spots.Count > 0 ? spots[0].ToString() : "-")}, " +
                      $"{Detail.DetailedKeep.Voxels} voxels and {Detail.DetailedKeep.Triangles} triangles each ({Detail.DetailedKeep.FarTriangles} far out), built in {Detail.DetailedKeep.BuildMs:F0} ms");
         }
+        // Townsfolk, their animals and goods piles (the look only): --town-life=off|low|full for this run.
+        if (_args.TryGetValue("town-life", out var lifeArg) && Enum.TryParse<TownLifeLevel>(lifeArg, ignoreCase: true, out var life))
+            GameSettings.ForceTownLife(life);
+        _lifeCheck = _args.ContainsKey("town-life-check");
+        _townLife = new TownLife();
+        _match.AddChild(_townLife);
+        _townLife.Init(_sim, _fog, _unitRenderer);
         _selectionRenderer = new SelectionRenderer();
         _match.AddChild(_selectionRenderer);
         _selectionRenderer.Init(_sim);
@@ -766,6 +819,12 @@ public partial class Main : Node3D
         _bloodRenderer = new BloodRenderer();
         _match.AddChild(_bloodRenderer);
         _bloodRenderer.Init(_sim, _fog);
+        _burrowRenderer = new BurrowRenderer();
+        _match.AddChild(_burrowRenderer);
+        _burrowRenderer.Init(_sim, _fog);
+        _waveBlastRenderer = new WaveBlastRenderer();
+        _match.AddChild(_waveBlastRenderer);
+        _waveBlastRenderer.Init(_sim, _fog);
         _wakeRenderer = new WakeRenderer();
         _match.AddChild(_wakeRenderer);
         _wakeRenderer.Init(_sim, _fog);
@@ -781,6 +840,9 @@ public partial class Main : Node3D
         _smokeRenderer = new SmokeRenderer();
         _match.AddChild(_smokeRenderer);
         _smokeRenderer.Init(_sim, _fog);
+        _siegeRenderer = new SiegeRenderer();
+        _match.AddChild(_siegeRenderer);
+        _siegeRenderer.Init(_sim, _fog, _rig);
         _itemRenderer = new ItemRenderer();
         _match.AddChild(_itemRenderer);
         _itemRenderer.Init(_sim, _fog);
@@ -796,6 +858,9 @@ public partial class Main : Node3D
         _townSiteRenderer = new TownSiteRenderer();
         _match.AddChild(_townSiteRenderer);
         _townSiteRenderer.Init(_sim);
+        _specialityRenderer = new SpecialityRenderer();
+        _match.AddChild(_specialityRenderer);
+        _specialityRenderer.Init(_sim, _fog);
         _unitIcons = new UnitIcons();
         _match.AddChild(_unitIcons);
         _unitIcons.Init(_sim, _rig, _fog);
@@ -808,6 +873,7 @@ public partial class Main : Node3D
         if (!(_args.TryGetValue("canopy", out var canopyArg) && canopyArg == "off"))
             _canopy = new CanopyMask(_sim, _fog, _slice);
         _control = new PlayerControl();
+        _combatRenderer.Control = _control; // the power's ring under the mouse (CombatRenderer.Powers.cs)
         _match.AddChild(_control);
         _control.Init(_sim, _rig, _clock, _slice, _selectionRenderer, _fog);
         UiStyle.UseFor(_sim.Economy.Faction(PlayerControl.LocalPlayer));
@@ -820,6 +886,12 @@ public partial class Main : Node3D
         ShowNetStatus();
         _hud.CannotSave = _session != null ? "a networked match cannot be saved yet" : _sim.Recording != null ? null : _noReplay.Length > 0 ? _noReplay : "it is not recorded";
         _hud.SaveRequested += () => SaveGame(autosave: false);
+        // The action camera (Shift+C, the Action cam button): the game takes the camera to the action until you take it back.
+        _actionCam = new ActionCamera { Name = "ActionCamera" };
+        _match.AddChild(_actionCam);
+        _actionCam.Init(_sim, _rig, _fog, () => _hud.Watching);
+        _hud.ActionCam = _actionCam;
+        _control.ActionCam = _actionCam;
         if (Spectating)
         {
             // A spectator (issue #409): nobody to surrender or save for; the players pause and set the pace.
@@ -844,6 +916,27 @@ public partial class Main : Node3D
             _match.AddChild(_tutorial);
             _tutorial.Init(_sim, PlayerControl.LocalPlayer, _rig, _control);
         }
+        // First-time hints (see HintPopup): for whoever plays, not for a replay or a spectator.
+        if (watching == null && !Spectating)
+        {
+            var hints = new HintPopup { Name = "Hints" };
+            _match.AddChild(hints);
+            hints.Init(_sim, PlayerControl.LocalPlayer, _hud);
+        }
+        // Survival: the boons dealt to take one from, those held and the next wave's twists.
+        if (_sim.Survival >= 0 && watching == null && !Spectating)
+        {
+            var survival = new SurvivalPanel { Name = "Survival" };
+            _match.AddChild(survival);
+            survival.Init(_sim, PlayerControl.LocalPlayer);
+        }
+        // A story mission: its objectives and story (a saved mission carries on with them too).
+        if (_sim.Mission != null && watching == null)
+        {
+            _mission = new MissionPanel { Name = "Mission" };
+            _match.AddChild(_mission);
+            _mission.Init(_sim, _control);
+        }
         _nextAutosave = (_sim.Tick / AutosaveTicks + 1) * AutosaveTicks;
         if (resumed != null)
         {
@@ -858,7 +951,7 @@ public partial class Main : Node3D
             _testPanel.Init(_sim, _control, _clock, setup.Fog, ScenarioDir);
             _testPanel.SaveRequested += SaveScenario;
             _testPanel.LoadRequested += LoadScenario;
-            if (scenario != null)
+            if (scenario != null && !_args.ContainsKey("benchmark"))
             {
                 _clock.Pause();
                 _testPanel.Say($"Loaded the scenario at {Clock(_sim.Tick)} (tick {_sim.Tick}), paused.");
@@ -882,7 +975,8 @@ public partial class Main : Node3D
             _benchmark.Extra = () => $"{_chunks.Describe()} detail={(Detail.DetailedUnits.Enabled ? "on" : "off")} detailed_units={_unitRenderer.DetailedCount} unit_draw_ms={_unitRenderer.AverageUpdateMs:F2} detail_place_upload_ms={_unitRenderer.DetailSplit} " +
                 $"keeps={_args.GetValueOrDefault("keeps", "0")} keep_tris={Detail.DetailedKeep.Triangles}/{Detail.DetailedKeep.FarTriangles} keep_lod={(Detail.DetailedKeep.Lod ? "on" : "off")} " +
                 $"unit_build_ms={Detail.DetailedUnits.BuildMs:F0} unit_tris={string.Join(",", Detail.DetailedUnits.Triangles.Select(t => $"{t.Key}:{t.Value}"))} " +
-                $"detail_fine={(Detail.DetailedUnits.Fine ? "on" : "off")} fine_units={_unitRenderer.FineCount} golems={_unitRenderer.Showpieces.Count}";
+                $"detail_fine={(Detail.DetailedUnits.Fine ? "on" : "off")} fine_units={_unitRenderer.FineCount} golems={_unitRenderer.Showpieces.Count} " +
+                $"dressed={BuildingDressing.Count} modelled={BuildingDressing.Modelled} dressing_tris={BuildingDressing.Triangles} model_meshes={BuildingModels.SharedMeshes} model_lod={(BuildingModels.Lod ? "on" : "off")} units_alive={_sim.Units.Count} {_townLife.Describe()} town_folk={_townLife.FolkOut}";
         }
     }
 
@@ -921,13 +1015,18 @@ public partial class Main : Node3D
         else if (_session != null) RunNetTicks(step);
         else while (_accumulator >= step && ticks < MaxTicksPerFrame)
         {
-            _benchmark?.ScheduleDigs(_sim, _rig.Position / ChunkMesher.BlockSize);
+            if (_args.GetValueOrDefault("benchmark-digs", "on") != "off") _benchmark?.ScheduleDigs(_sim, _rig.Position / ChunkMesher.BlockSize);
             _benchmark?.ScheduleMoves(_sim, _spawned, _rig.Position / ChunkMesher.BlockSize);
             foreach (var ai in _computer) ai.Think(_sim, _issue);
             if (_pendingOmen != null && _sim.Tick >= OmenAtTick)
             {
                 if (_sim.Omens.Call(_pendingOmen) == null) GD.PrintErr($"The omen {_pendingOmen.Id} cannot come now");
                 _pendingOmen = null;
+            }
+            if (_pendingEvent != null && _sim.Tick >= OmenAtTick)
+            {
+                if (_sim.Happenings.Announce(_pendingEvent) == null) GD.PrintErr($"The world event {_pendingEvent.Id} cannot come now");
+                _pendingEvent = null;
             }
             _sim.Step();
             _fallingRenderer.AfterTick();
@@ -962,7 +1061,17 @@ public partial class Main : Node3D
         _lighting.UpdateFrame(alpha);
         _ambience.UpdateFrame((float)delta);
         _atmosphere.UpdateFrame((float)delta);
+        _actionCam.UpdateFrame((float)delta);
         _sounds.UpdateFrame((float)delta, _clock.Paused || _ended);
+        if (_lifeCheck && ++_lifeFrame % 20 == 0)
+        {
+            // --town-life-check: the match's checksum before and after town life's frame, to show it changes nothing.
+            ulong before = _sim.StateHash();
+            _townLife.UpdateFrame((float)_clock.Scale(delta), (float)delta);
+            _lifeChecks++;
+            if (_sim.StateHash() != before) _lifeChanged++;
+        }
+        else _townLife.UpdateFrame((float)_clock.Scale(delta), (float)delta);
         _unitRenderer.UpdateInstances(alpha, (float)delta);
         if (_canopy != null)
         {
@@ -975,17 +1084,21 @@ public partial class Main : Node3D
         _ghostRenderer.UpdateGhosts(_control);
         _combatRenderer.UpdateFrame(alpha, _control.Selected);
         _bloodRenderer.UpdateFrame(alpha);
+        _burrowRenderer.UpdateFrame((float)delta, alpha);
+        _waveBlastRenderer.UpdateFrame(alpha);
         _wakeRenderer.UpdateFrame(alpha, (float)delta);
         _grappleRenderer.UpdateFrame(alpha);
         _corruptionRenderer.UpdateFrame();
         _iceRenderer.UpdateFrame();
         _smokeRenderer.UpdateFrame();
+        _siegeRenderer.UpdateFrame((float)delta);
         _itemRenderer.UpdateFrame((float)delta);
         _penRenderer.UpdateFrame();
         _dressing.UpdateFrame();
         BuildingStyles.Update(_sim, _chunks.MarkDirty);
         _oreRenderer.UpdateFrame((float)delta);
         _townSiteRenderer.UpdateFrame(_control, (float)delta);
+        _specialityRenderer.UpdateFrame((float)delta);
         _unitIcons.UpdateFrame(alpha);
         _fallingRenderer.UpdateFrame(alpha, (float)delta, (float)_clock.Scale(1.0));
         _hud.Refresh(delta);
@@ -1038,7 +1151,73 @@ public partial class Main : Node3D
 
         string title, summary;
         Color color;
-        if (!playing)
+        if (_sim.Mission is { } mission && playing)
+        {
+            // A story mission (see Rts.Sim.World.CampaignSystem): won, it opens the next one in the campaign.
+            var story = _sim.Campaign;
+            if (story.Won)
+            {
+                bool first = !_hud.Watching && CampaignBook.Record(mission);
+                (title, color) = ("Mission won", MatchEndPanel.VictoryColor);
+                summary = $"{mission.Name}: every objective done." + (mission.Victory.Count > 0 ? $" {story.Speaker(mission.Victory[^1])}: “{mission.Victory[^1].Text}”" : "") +
+                          (mission.Next is { } next ? $"{(first ? " The next mission is open" : " Next")}: {next.Name}, in the Campaign list." : $" {(mission.Campaign.Length > 0 ? mission.Campaign : "The campaign")} is won.");
+            }
+            else
+            {
+                (title, color) = ("Mission failed", MatchEndPanel.DefeatColor);
+                summary = $"{mission.Name}: {MissionPanel.LossText(story.Loss, mission)} Try it again from the Campaign list.";
+            }
+        }
+        else if (_sim.ConquestBattle is { } battle && playing)
+        {
+            // A conquest battle (see Rts.Sim.World.ConquestRun): taken, it offers a reward on the conquest map; lost, a banner.
+            bool won = match.Over && match.Winner == me;
+            var survivors = won ? Rts.Sim.World.ConquestSystem.Survivors(_sim, me) : Array.Empty<Rts.Sim.World.CarriedUnit>();
+            bool counted = !_hud.Watching && ConquestBook.Record(_content, battle, _sim.FactionOf(me), won, survivors);
+            var run = ConquestBook.Run(_content);
+            if (counted) ConquestPanel.ReopenOnMenu = true;
+            string guard = survivors.Count == 0 ? "" : $" {survivors.Count} of your heroes and veterans march on with you.";
+            if (won && run?.State == Rts.Sim.World.ConquestState.Won)
+            {
+                (title, color) = ("The realm is yours", MatchEndPanel.VictoryColor);
+                summary = $"{battle.Region.Name} has fallen, and with it the last of the Sundered Realm. The conquest is won in {run.Fought} battles, and written in the chronicle.";
+            }
+            else if (won)
+            {
+                (title, color) = ("Region taken", MatchEndPanel.VictoryColor);
+                string cry = battle.Twist is { Banners: > 0 } ? " The folk rally to you: a banner comes back." : "";
+                string more = battle.Twist is { MoreOffered: > 0 } t ? $" Its champion beaten, you choose from {Rts.Sim.World.ConquestRun.Offered + t.MoreOffered} rewards." : "";
+                summary = $"{battle.Region.Name} is yours.{guard}{cry}{more} Choose your reward on the conquest map.";
+            }
+            else if (run?.State == Rts.Sim.World.ConquestState.Lost && counted)
+            {
+                (title, color) = ("The conquest is over", MatchEndPanel.DefeatColor);
+                summary = $"Driven back from {battle.Region.Name}, and that was the last banner. The conquest is written in the chronicle.";
+            }
+            else
+            {
+                (title, color) = ("Battle lost", MatchEndPanel.DefeatColor);
+                summary = $"Driven back from {battle.Region.Name}. A banner is lost" + (run != null && counted ? $": {run.Banners} left." : ".") + " Your honour guard falls back alive.";
+            }
+        }
+        else if (_sim.Survival >= 0)
+        {
+            // Survival (see Rts.Sim.World.SurvivalSystem): nobody wins; how long the town held is the result.
+            var waves = _sim.Waves;
+            bool gaveUp = _sim.Economy.TownHall(_sim.Survival) != null;
+            string who = _sim.Survival == me ? (gaveUp ? "You gave up" : "The horde took your town") : (gaveUp ? $"The {Name(_sim.Survival)} gave up" : $"The horde took the {Name(_sim.Survival)}' town");
+            string when = waves.Came == 0 ? " before the first wave came" : $" in wave {waves.Came}";
+            (title, color) = ("Overrun", MatchEndPanel.DefeatColor);
+            summary = $"{who}{when}. {waves.Beaten} wave{(waves.Beaten == 1 ? "" : "s")} beaten, {waves.Slain} monster{(waves.Slain == 1 ? "" : "s")} slain: score {waves.Score:N0}.";
+            if (waves.Held.Count > 0) summary += $" Boons: {string.Join(", ", System.Linq.Enumerable.Select(waves.Held, b => b.Name))}.";
+            // The best runs kept on this PC (not for a replay or a spectator).
+            if (_sim.Survival == me && !_hud.Watching)
+            {
+                int place = SurvivalBook.Record(Rts.Sim.World.SurvivalRecord.Of(_sim));
+                summary += place == 1 ? " Your best run yet!" : place > 1 ? $" Your best runs: number {place}." : $" Your best: score {SurvivalBook.Best[0].Score:N0}.";
+            }
+        }
+        else if (!playing)
         {
             (title, color) = ("Match over", MatchEndPanel.DrawColor);
             summary = match.Winner >= 0 ? $"The {Name(match.Winner)} (player {match.Winner}) won{(match.ByDominion ? " by holding the ancient sites" : match.ByAscendancy ? " by their great work" : "")}."
@@ -1065,7 +1244,10 @@ public partial class Main : Node3D
                 : match.ByAscendancy && match.OutAt(me) == match.EndTick && match.Winner >= 0
                 ? $"The {Name(match.Winner)}' {Work(match.Winner)} stood in the deep caves for {AscendancyMinutes} minutes." : Fall(me);
         }
-        string outcome = !match.Over ? $"player {me} is out" : match.Winner >= 0 ? $"player {match.Winner} won{(match.ByDominion ? " by dominion" : match.ByAscendancy ? " by ascendancy" : "")}" : "a draw";
+        string outcome = _sim.Mission != null ? $"mission {_sim.Mission.Id} {(_sim.Campaign.Won ? "won" : $"lost ({_sim.Campaign.Loss})")}"
+            : _sim.ConquestBattle is { } fought && playing ? $"conquest {fought.Region.Id} {(match.Over && match.Winner == me ? "won" : "lost")}"
+            : _sim.Survival >= 0 ? $"survival, {_sim.Waves.Beaten} waves beaten, score {_sim.Waves.Score}"
+            : !match.Over ? $"player {me} is out" : match.Winner >= 0 ? $"player {match.Winner} won{(match.ByDominion ? " by dominion" : match.ByAscendancy ? " by ascendancy" : "")}" : "a draw";
 
         if (_sim.Recording is { } log)
         {
@@ -1081,6 +1263,8 @@ public partial class Main : Node3D
         _endPanel = new MatchEndPanel { Name = "MatchEnd" };
         _match!.AddChild(_endPanel);
         _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay, _sim, me, achievements);
+        // Back from a conquest battle to its map, not a new match.
+        if (ConquestPanel.ReopenOnMenu && _endPanel.FindChild("end_new", true, false) is Button toMap) toMap.Text = "To the conquest map";
         _endPanel.NewMatchPressed += NewMatch;
         _endPanel.WatchPressed += () =>
         {
@@ -1103,7 +1287,7 @@ public partial class Main : Node3D
     private List<(Rts.Sim.Content.AchievementDef, string)> EarnAchievements(int me)
     {
         var shown = new List<(Rts.Sim.Content.AchievementDef, string)>();
-        if (_hud.Watching || _tutorial != null) return shown; // a replay, a spectator (issue #409) or the tutorial
+        if (_hud.Watching || _tutorial != null || _sim.Mission != null) return shown; // a replay, a spectator (issue #409) or the tutorial
         foreach (int p in _sim.Match.Players)
             if (p != me && _session == null && _computer.Find(ai => ai.Player == p) == null) return shown;
         var earned = Achievements.Earned(_sim, me, p => _computer.Find(ai => ai.Player == p)?.Level);
@@ -1144,6 +1328,7 @@ public partial class Main : Node3D
         _endPanel = null;
         _testPanel = null;
         _tutorial = null;
+        _mission = null;
         _ended = false;
         _replayPath = null;
         _noReplay = "";
@@ -1296,10 +1481,11 @@ public partial class Main : Node3D
         GD.Print($"Saved game played back to tick {resume.Sim.Tick}, state hash {resume.Sim.StateHash():X16} ({(resume.Matches ? "as saved" : "NOT as saved: the game changed since")})");
         var levels = new AiLevel[Math.Max(log.Players, Rts.Sim.Simulation.WildPlayer)];
         Array.Fill(levels, AiLevel.Normal);
-        foreach (var (player, level) in log.Computers) levels[player] = level;
+        foreach (var (player, level, _) in log.Computers) levels[player] = level;
         var setup = new MatchSetup(log.Seed, log.You ?? 0, Computer: log.Computers.Count > 0, log.Fog,
             log.Computers.Count > 0 ? log.Computers[0].Level : AiLevel.Normal, log.DayNight, log.TestMode, log.Dominion, log.Awakening,
-            log.Factions, log.SizeX == log.SizeZ ? log.SizeX : 0, Automation: false, log.Players, levels, Landfall: log.Landfall);
+            log.Factions, log.SizeX == log.SizeZ ? log.SizeX : 0, Automation: false, log.Players, levels, Landfall: log.Landfall, Survival: log.Survival >= 0, Mission: log.Mission,
+            WorldEvents: log.WorldEvents, Conquest: log.Conquest);
         _resume = null;
         _resumeScreen?.QueueFree();
         _resumeScreen = null;
@@ -1356,6 +1542,8 @@ public partial class Main : Node3D
         if (_args.ContainsKey("great-work")) GiveGreatWork();
         if (_args.TryGetValue("awaken", out var aw) && int.TryParse(aw, out var stage) && stage > 0) _sim.DarkPower.WakeTo(stage);
         _pendingOmen = _args.TryGetValue("omen", out var om) ? _sim.Omens.Find(om) : null;
+        _pendingEvent = _args.TryGetValue("event", out var we) ? _content.WorldEvents.FirstOrDefault(d => d.Id == we) : null;
+        if (_args.ContainsKey("event") && _pendingEvent == null) GD.PrintErr($"No world event {we}");
         if (_args.TryGetValue("blood", out var bls) && int.TryParse(bls, out var stains) && stains > 0) SpillBlood(stains, fx, fz);
         // A match from the usual start is recorded as it is played, to be saved as a replay at its end.
         var odd = new List<string>();
@@ -1365,7 +1553,8 @@ public partial class Main : Node3D
         bool handmade = setup.Map != null && _mapHash != 0;
         if (odd.Count == 0) _sim.Recording = CommandLog.UsualStart(setup.Seed, WorldX, WorldY, WorldZ, _content, setup.Fog,
             setup.DayNight, _sim.DayStart, setup.TestMode, _sim.World.TreeScale, setup.Dominion, setup.Awakening, ChosenFactions(),
-            handmade ? _sim.Map.Starts.Count : setup.Players, handmade ? setup.Map : null, handmade ? _mapHash : 0, setup.Landfall);
+            handmade ? _sim.Map.Starts.Count : setup.Players, handmade ? setup.Map : null, handmade ? _mapHash : 0, setup.Landfall, setup.Survival ? setup.Player : -1, _sim.Mission?.Id,
+            setup.WorldEvents, _sim.ConquestBattle?.Encode());
     }
 
     /// <summary>Each player's faction as set for the match, for its replay (null when every player has the one in data order).</summary>
@@ -1461,6 +1650,8 @@ public partial class Main : Node3D
     /// <summary>Moves the camera focus to block column (x, z), optionally with a new view.</summary>
     // --omen=ID: the omen to call once the match has run OmenAtTick ticks (so its alert and its look show).
     private Rts.Sim.Content.OmenDef? _pendingOmen;
+    // --event=ID: the world event to announce once the match has run OmenAtTick ticks.
+    private Rts.Sim.Content.WorldEventDef? _pendingEvent;
     private const int OmenAtTick = 5 * Simulation.TicksPerSecond;
 
     public void FocusCamera(int x, int z, float? yaw, float pitch, float distance)
@@ -1484,7 +1675,7 @@ public partial class Main : Node3D
 
     /// <summary>The Options panel and what it has set (issue #398), for scripted tests.</summary>
     private static string DescribeOptions() =>
-        $"options={(OptionsPanel.IsOpen ? 1 : 0)} hotkeys_page={(OptionsPanel.HotkeysShown ? 1 : 0)} {GameSettings.Describe()} {KeyBindings.Describe()}";
+        $"options={(OptionsPanel.IsOpen ? 1 : 0)} hotkeys_page={(OptionsPanel.HotkeysShown ? 1 : 0)} {GameSettings.Describe()} {KeyBindings.Describe()} {HintPopup.Describe()}";
 
     /// <summary>UI state for scripted tests.</summary>
     public string DescribeUi()
@@ -1494,11 +1685,11 @@ public partial class Main : Node3D
         string screen = _endPanel is { Visible: true } ? "end" : _playback != null ? "replay" : "match";
         var lairs = _sim.Monsters.Lairs.GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}");
         return $"tick={_sim.Tick} hash={_sim.StateHash():X16} computers={_computer.Count} paused={(_clock.Paused ? 1 : 0)} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +
-               $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
-               $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
+               $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
+               $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} " +
                $"truce={TruceState()} deal={DealState()} " +
-               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_lighting.Describe()} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
-               (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + " " + DescribeOptions() + DescribeNet();
+               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_lighting.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 
     /// <summary>
@@ -1545,6 +1736,7 @@ public partial class Main : Node3D
     {
         var cut = _slice.CutHeight;
         _terrain.SetSlice(cut);
+        _chunks.SetSliced(cut != null);
         _lighting.LandChanged();
         float y = cut ?? 100000f;
         _unitRenderer.Material.SetShaderParameter("slice_y", y);
@@ -1557,6 +1749,7 @@ public partial class Main : Node3D
         _corruptionRenderer.Material.SetShaderParameter("slice_y", y);
         _iceRenderer.Material.SetShaderParameter("slice_y", y);
         _smokeRenderer.Material.SetShaderParameter("slice_y", y);
+        _siegeRenderer.SetSlice(y);
         _itemRenderer.SetSlice(y);
         _penRenderer.SetSlice(y);
         _oreRenderer.SetSlice(y);
@@ -2199,6 +2392,8 @@ public partial class Main : Node3D
         if (focus.StartsWith("start") && int.TryParse(focus[5..], out var p) && p >= 0 && p < map.Starts.Count)
             return (map.Starts[p].X, map.Starts[p].Z);
         if (focus == "cavern" && map.Cavern is { } c) return (c.X, c.Z);
+        if (focus.StartsWith("vault") && int.TryParse(focus[5..], out var v) && v >= 0 && v < map.Vaults.Count)
+            return (map.Vaults[v].X, map.Vaults[v].Z);
         if (focus == "dusk" && _sim.DuskTree.Exists) return (_sim.DuskTree.X, _sim.DuskTree.Z);
         if (focus is "swamp" or "lava")
         {

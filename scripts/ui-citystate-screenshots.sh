@@ -10,7 +10,8 @@
 # crystal plain and five kobold guards round it, and last the troll bridge: neutral, its standing stone plain, four
 # troll guards and the stone bridge it built over the river, and last the centaur camp: neutral, its horse-tail
 # standard plain and five centaur guards round it, and last the merfolk cove on the sea shore: neutral, its conch
-# plain and five merfolk guards round it. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
+# plain and five merfolk guards round it. Before each town is picked the mouse moves off the row of town buttons,
+# so the last one's tooltip does not cover the next (they wrap onto two rows beside the alerts). Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-citystate-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/ui}")"
@@ -92,6 +93,8 @@ print
 camera 393,300 20 50 30
 wait 5
 shot $OUT/ui-caravan-trade.png
+mouse 800,700
+wait 2
 clickui city_ogres
 wait 5
 print
@@ -101,6 +104,8 @@ shot $OUT/ui-ogres.png
 camera 394,633 -30 40 11
 wait 5
 shot $OUT/ui-ogres-close.png
+mouse 800,700
+wait 2
 clickui city_kobolds
 wait 5
 key home
@@ -115,6 +120,8 @@ camera 419,440 -30 55 14
 wait 10
 shot $OUT/ui-kobolds-close.png
 key home
+mouse 800,700
+wait 2
 clickui city_trolls
 wait 5
 print
@@ -124,6 +131,8 @@ shot $OUT/ui-trolls.png
 camera 393,76 -120 35 14
 wait 5
 shot $OUT/ui-trolls-close.png
+mouse 800,700
+wait 2
 clickui city_centaurs
 wait 5
 print
@@ -133,6 +142,8 @@ shot $OUT/ui-centaurs.png
 camera 329,476 210 30 14
 wait 5
 shot $OUT/ui-centaurs-close.png
+mouse 800,700
+wait 2
 clickui city_merfolk
 wait 5
 print

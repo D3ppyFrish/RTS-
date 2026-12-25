@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "achievements.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "companies.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json", "boons.json", "twists.json", "conquest.json", "survivalboons.json", "wavetwists.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -165,14 +165,28 @@ public static class ContentLoader
                 ReadFile("relics.json", "relic", ReadRelic);
                 ReadFile("ruins.json", "find", ReadRuinFind);
                 ReadFile("bands.json", "band", ReadBand);
+                ReadFile("companies.json", "company", ReadCompany);
                 ReadFile("omens.json", "omen", ReadOmen);
+                ReadFile("events.json", "world event", ReadWorldEvent);
+                ReadFile("waves.json", "wave", ReadWave);
+                ReadFile("quests.json", "quest", ReadQuest);
                 ReadFile("achievements.json", "achievement", ReadAchievement);
+                ReadFile("heroskills.json", "hero skill", ReadHeroSkill);
+                ReadFile("leaders.json", "leader", ReadLeader);
+                ReadFile("missions.json", "mission", ReadMission);
+                ReadFile("boons.json", "boon", ReadBoon);
+                ReadFile("twists.json", "twist", ReadTwist);
+                ReadFile("conquest.json", "region", ReadRegion);
+                ReadFile("survivalboons.json", "survival boon", ReadSurvivalBoon);
+                ReadFile("wavetwists.json", "wave twist", ReadWaveTwist);
                 foreach (var resolve in _resolve) resolve();
                 CheckTree();
                 CheckFactions();
                 CheckForms();
                 CheckUpgrades();
                 CheckRequired();
+                CheckHeroSkills();
+                CheckConquest();
                 if (_errors.Count > 0) throw new ContentException(_errors);
                 Finish();
                 return _db;
@@ -230,7 +244,7 @@ public static class ContentLoader
         private void ReadFaction(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour");
+            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "tameMost", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour", "power", "souls", "preview");
             if (id == null) return;
             if (_db.TryGetFaction(id, out _) || id == _db.Wild.Id)
             {
@@ -245,12 +259,16 @@ public static class ContentLoader
                 UiLook = o.Str("uiLook", false) ?? "",
                 Experience = Experience(o),
                 TamesMonsters = o.Bool("tamesMonsters"),
+                TameMost = o.Int("tameMost", 0, 1000, 0),
                 DuskTree = o.Enum("duskTree", DuskTreeUse.None, required: false),
                 AiStyle = o.Enum("aiStyle", AiStyle.Waves, required: false),
                 Look = o.Enum("look", BuildingLook.Standard, required: false),
                 HiddenVillage = o.Int("hiddenVillage", 0, 40, 0),
                 Native = o.Bool("native"),
                 Honour = Honour(o),
+                Souls = Souls(o),
+                Preview = o.Bool("preview"),
+                Power = Power(o),
             };
             _db.Add(faction);
             Replacements(o, faction);
@@ -428,6 +446,87 @@ public static class ContentLoader
             };
         }
 
+        /// <summary>
+        /// A faction's harvest of souls, <c>"souls": { "reach": 10, "perDeath": 3, "hero": 15, "hall": 1, "hallSeconds": 5 }</c>,
+        /// or null if it harvests none.
+        /// </summary>
+        private SoulRules? Souls(Obj faction)
+        {
+            if (!faction.E.TryGetProperty("souls", out var e)) return null;
+            var o = new Obj(_errors, faction.File, "souls", $"{faction.Where}, souls", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"reach\": 10, \"perDeath\": 3, ... }");
+                return null;
+            }
+            o.Keys("reach", "perDeath", "hero", "hall", "hallSeconds");
+            return new SoulRules
+            {
+                Reach = o.Int("reach", 1, 64, 10),
+                PerDeath = o.Int("perDeath", 0, 1000, 3),
+                Hero = o.Int("hero", 0, 10000, 15),
+                Hall = o.Int("hall", 0, 1000, 1),
+                HallTicks = o.Int("hallSeconds", 1, 600, 5) * Simulation.TicksPerSecond,
+            };
+        }
+
+        /// <summary>
+        /// A faction's power, <c>"power": { "kind": "quake", "name": "Crack the earth", "radius": 8, "warn": 5, "seconds": 2,
+        /// "amount": 15, "charge": { "taken": 60, "loss": 20 } }</c>, or null if it has none (see <see cref="PowerDef"/>).
+        /// </summary>
+        private PowerDef? Power(Obj faction)
+        {
+            if (!faction.E.TryGetProperty("power", out var e)) return null;
+            var o = new Obj(_errors, faction.File, "power", $"{faction.Where}, power", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"kind\": \"quake\", \"name\": \"...\", ... }");
+                return null;
+            }
+            o.Keys("kind", "name", "description", "radius", "warn", "seconds", "amount", "most", "unit", "charge");
+            int damage = 0, ranged = 0, water = 0, taken = 0, kill = 0, loss = 0, tame = 0, trained = 0, mana = 0, honour = 0;
+            if (e.TryGetProperty("charge", out var ce))
+            {
+                var c = new Obj(_errors, faction.File, "charge", $"{faction.Where}, power, charge", ce);
+                if (ce.ValueKind != JsonValueKind.Object) c.Error("should be an object: { \"damage\": 40, \"kill\": 10 }");
+                else
+                {
+                    c.Keys("damage", "ranged", "water", "taken", "kill", "loss", "tame", "trained", "mana", "honour");
+                    damage = c.Int("damage", 0, 10000, 0);
+                    ranged = c.Int("ranged", 0, 10000, 0);
+                    water = c.Int("water", 0, 10000, 0);
+                    taken = c.Int("taken", 0, 10000, 0);
+                    kill = c.Int("kill", 0, 10000, 0);
+                    loss = c.Int("loss", 0, 10000, 0);
+                    tame = c.Int("tame", 0, 10000, 0);
+                    trained = c.Int("trained", 0, 10000, 0);
+                    mana = c.Int("mana", 0, 10000, 0);
+                    honour = c.Int("honour", 0, 10000, 0);
+                }
+            }
+            var unit = o.Str("unit", false);
+            var def = new PowerDef
+            {
+                Kind = o.Enum("kind", PowerKind.Legends, required: true),
+                Name = o.Str("name", true) ?? "",
+                Description = o.Str("description", false) ?? "",
+                Radius = o.Int("radius", 1, 40, 12),
+                WarnTicks = o.Int("warn", 0, 60, 5) * Simulation.TicksPerSecond,
+                Ticks = o.Int("seconds", 0, 600, 20) * Simulation.TicksPerSecond,
+                Amount = o.Int("amount", 0, 10000, 0),
+                Most = o.Int("most", 0, 100, 0),
+                Unit = unit,
+                PerDamage = damage, PerRanged = ranged, PerWater = water, PerTaken = taken, PerKill = kill, PerLoss = loss,
+                PerTame = tame, PerTrained = trained, PerMana = mana, PerHonour = honour,
+            };
+            if (unit != null)
+                _resolve.Add(() =>
+                {
+                    if (!_db.TryGetUnit(unit, out _)) o.Error($"\"unit\" is \"{unit}\", which is no unit");
+                });
+            return def;
+        }
+
         /// <summary>A monster's lairs, or null if it keeps none.</summary>
         /// <summary>
         /// A unit's armour on each part, from <c>"armor": { "head": 2, "torso": 4, "arms": 1, "legs": 1 }</c>
@@ -472,6 +571,24 @@ public static class ContentLoader
         /// A webbing blow, from <c>"web": { "pace": 40, "time": 3 }</c> on a unit or a relic; or, with
         /// <paramref name="key"/> <c>"hobble"</c>, a hobbling bite of the same shape (no range).
         /// </summary>
+        private GreeningDef? Greening(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("greening", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "greening", $"{owner.Where}, greening", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"every\": 4, \"radius\": 8, \"most\": 8 }");
+                return null;
+            }
+            o.Keys("every", "radius", "most");
+            return new GreeningDef
+            {
+                EveryTicks = o.Int("every", 1, 120, 4) * Tps,
+                Radius = o.Int("radius", 2, 16, 8),
+                Most = o.Int("most", 1, 40, 8),
+            };
+        }
+
         private WebDef? Web(Obj owner, bool spits, string key = "web")
         {
             if (!owner.E.TryGetProperty(key, out var e)) return null;
@@ -532,6 +649,162 @@ public static class ContentLoader
             };
         }
 
+        /// <summary>
+        /// A boss's fight, from <c>"boss": { "moves": [ { "id": "slam", "name": "Ground slam", "at": "foe", "range": 3,
+        /// "radius": 4, "windup": 20, "damage": 70, "every": 9, "exposed": 30 } ], "open": 50, "wounded": { "at": 50,
+        /// "armour": 2, "faster": 25, "summon": { "unit": "cave_crawler", "count": 4 }, "say": "..." } }</c> on a monster.
+        /// </summary>
+        private BossDef? Boss(Obj owner, AttackKind attack)
+        {
+            if (!owner.E.TryGetProperty("boss", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "boss", $"{owner.Where}, boss", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"moves\": [ ... ], \"open\": 50, \"wounded\": { ... } }");
+                return null;
+            }
+            o.Keys("moves", "open", "wounded");
+            var moves = new List<BossMoveDef>();
+            if (!e.TryGetProperty("moves", out var me) || me.ValueKind != JsonValueKind.Array || me.GetArrayLength() == 0)
+                o.Error("needs \"moves\": a list of at least one move");
+            else
+                foreach (var m in me.EnumerateArray())
+                {
+                    var mo = new Obj(_errors, owner.File, "move", $"{owner.Where}, boss, move {moves.Count + 1}", m);
+                    if (m.ValueKind != JsonValueKind.Object)
+                    {
+                        mo.Error("should be an object: { \"id\": \"slam\", \"name\": \"Ground slam\", ... }");
+                        continue;
+                    }
+                    mo.Keys("id", "name", "at", "range", "radius", "windup", "damage", "attack", "every", "first", "exposed", "wounded", "down", "burns");
+                    var at = mo.Str("at", false) switch
+                    {
+                        null or "foe" => BossAim.Foe,
+                        "self" => BossAim.Self,
+                        "far" => BossAim.Far,
+                        var other => Bad(mo, other),
+                    };
+                    var move = new BossMoveDef
+                    {
+                        Id = mo.Str("id", true) ?? "move",
+                        Name = mo.Str("name", true) ?? "",
+                        At = at,
+                        Range = mo.Decimal("range", Fix64.Zero, Fix64.FromInt(24), Fix64.Zero, required: false),
+                        Radius = mo.Decimal("radius", Fix64.One, Fix64.FromInt(8), Fix64.FromInt(3), required: false),
+                        WindupTicks = mo.Int("windup", 5, 60, 20) * Tps / 10,
+                        Damage = mo.Int("damage", 1, 500, 0, required: true),
+                        Attack = mo.Enum("attack", attack, required: false),
+                        EveryTicks = mo.Int("every", 2, 120, 10) * Tps,
+                        FirstTicks = mo.Int("first", 0, 120, 4) * Tps,
+                        ExposedTicks = mo.Int("exposed", 0, 100, 0) * Tps / 10,
+                        Wounded = mo.Bool("wounded"),
+                        DownTicks = mo.Int("down", 0, 50, 0) * Tps / 10,
+                        Burns = mo.Int("burns", 0, 1000, 0),
+                    };
+                    if (at != BossAim.Self && move.Range <= Fix64.Zero) mo.Error("a move that lands on a foe (\"foe\" or \"far\") needs a \"range\"");
+                    moves.Add(move);
+                }
+            var def = new BossDef
+            {
+                Moves = moves.ToArray(),
+                OpenPercent = o.Int("open", 0, 300, 50),
+                WoundedAt = 0,
+            };
+            if (e.TryGetProperty("wounded", out var we))
+            {
+                var w = new Obj(_errors, owner.File, "wounded", $"{owner.Where}, boss, wounded", we);
+                if (we.ValueKind != JsonValueKind.Object)
+                {
+                    w.Error("should be an object: { \"at\": 50, \"armour\": 2, \"faster\": 25, \"say\": \"...\" }");
+                    return def;
+                }
+                w.Keys("at", "armour", "faster", "summon", "say");
+                string? summon = null;
+                int count = 0;
+                if (we.TryGetProperty("summon", out var se))
+                {
+                    var so = new Obj(_errors, owner.File, "summon", $"{owner.Where}, boss, wounded, summon", se);
+                    so.Keys("unit", "count");
+                    summon = so.Str("unit", true);
+                    count = so.Int("count", 1, 20, 4);
+                }
+                def = new BossDef
+                {
+                    Moves = def.Moves,
+                    OpenPercent = def.OpenPercent,
+                    WoundedAt = w.Int("at", 5, 95, 50),
+                    WoundedArmour = w.Int("armour", 0, 10, 0),
+                    WoundedFaster = w.Int("faster", 0, 200, 0),
+                    SummonCount = summon != null ? count : 0,
+                    Say = w.Str("say", false) ?? "",
+                };
+                if (summon != null)
+                {
+                    var made = def;
+                    _resolve.Add(() =>
+                    {
+                        if (!_db.TryGetUnit(summon, out var su) || su.Role != UnitRole.Monster) w.Error($"\"summon\" is \"{summon}\", which is not a monster in units.json");
+                        else made.Summon = su;
+                    });
+                }
+            }
+            return def;
+
+            static BossAim Bad(Obj mo, string other)
+            {
+                mo.Error($"\"at\" is \"{other}\"; it should be \"foe\", \"self\" or \"far\"");
+                return BossAim.Foe;
+            }
+        }
+
+        /// <summary>Flight, from <c>"flies": { "height": 6, "low": 15, "snatch": true }</c> on a unit.</summary>
+        private FlightDef? Flight(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("flies", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "flies", $"{owner.Where}, flies", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"height\": 6, \"low\": 15, \"snatch\": true }");
+                return null;
+            }
+            o.Keys("height", "low", "snatch", "ground", "grounded");
+            int ground = o.Int("ground", 0, 200, 0);
+            var flight = new FlightDef
+            {
+                Height = o.Int("height", 3, 16, 6),
+                LowTicks = o.Int("low", 0, 100, 15) * Tps / 10,
+                Snatch = o.Bool("snatch"),
+                Ground = ground,
+                GroundedTicks = o.Int("grounded", 1, 60, 8) * Tps,
+            };
+            return flight;
+        }
+
+        /// <summary>A dragon's ways, from <c>"dragon": { "hoard": 1500, "steal": 25, "reach": 7, "wake": 8, "warn": 60, "scorch": 30 }</c>.</summary>
+        private DragonDef? Dragon(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("dragon", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "dragon", $"{owner.Where}, dragon", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"hoard\": 1500, \"steal\": 25, \"reach\": 7, \"wake\": 8, \"warn\": 60, \"scorch\": 30 }");
+                return null;
+            }
+            o.Keys("hoard", "steal", "reach", "wake", "warn", "scorch");
+            if (!owner.E.TryGetProperty("flies", out _) || !owner.E.TryGetProperty("lair", out var le) || le.ValueKind != JsonValueKind.Object
+                || !le.TryGetProperty("rampage", out _))
+                o.Error("a dragon \"flies\" and keeps a \"lair\" that \"rampage\"s: it sleeps on its hoard between rampages");
+            return new DragonDef
+            {
+                Hoard = o.Int("hoard", 0, 100000, 1500),
+                Steal = o.Int("steal", 0, 1000, 25),
+                Reach = o.Int("reach", 2, 32, 7),
+                WakeTicks = o.Int("wake", 1, 600, 8) * Tps,
+                WarnTicks = o.Int("warn", 0, 600, 60) * Tps,
+                Scorch = o.Int("scorch", 0, 100, 30),
+            };
+        }
+
         /// <summary>A powder keg, from <c>"keg": { "damage": 120, "radius": 3, "crater": 2 }</c> on a unit.</summary>
         private KegDef? Keg(Obj owner)
         {
@@ -578,7 +851,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow", "vault", "guise", "rivals");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -610,7 +883,10 @@ public static class ContentLoader
             if (grow > 0 && (refills ? growTo < pack : growTo <= pack))
                 o.Error($"\"growTo\" is {growTo}, but the pack starts {pack} strong, so it should be {(refills ? "at least that" : "more")}");
             if (grow > 0 && dusk) o.Error("the dusk tree's warden does not \"grow\"");
-            bool atStarts = !dusk && (e.TryGetProperty("atStarts", out _) ? o.Bool("atStarts") : biome == null && cavern == CavernSpot.None);
+            bool vault = o.Bool("vault");
+            if (vault && (dusk || biome != null || cavern != CavernSpot.None || o.Bool("atStarts")))
+                o.Error("a lair with \"vault\" guards the sealed vaults in the deep caves only: no \"duskTree\", \"biome\", \"cavern\" or \"atStarts\"");
+            bool atStarts = !dusk && !vault && (e.TryGetProperty("atStarts", out _) ? o.Bool("atStarts") : biome == null && cavern == CavernSpot.None);
             if (dusk && (biome != null || cavern != CavernSpot.None || o.Bool("atStarts") || e.TryGetProperty("prizes", out _)))
                 o.Error("a lair with \"duskTree\" guards the dusk tree only: no \"biome\", \"cavern\", \"atStarts\" or \"prizes\"");
             bool lurk = o.Bool("lurk");
@@ -622,6 +898,8 @@ public static class ContentLoader
             if (inPass && biome == null) o.Error("a lair in the mountain passes (\"pass\") needs a \"biome\" to spread over on a map with none");
             if (inPass && (roam > 0 || lurk)) o.Error("a lair in a mountain pass (\"pass\") guards it: it does not \"roam\" or \"lurk\"");
             bool cave = o.Bool("cave");
+            bool perch = o.Bool("perch");
+            if (perch && (biome == null || inPass || cave)) o.Error("a lair on high ground (\"perch\") needs a \"biome\" and no \"pass\" or \"cave\"");
             if (cave && biome == null) o.Error("a lair in the hill caves (\"cave\") needs a \"biome\" to spread over on a map with none");
             if (cave && (roam > 0 || lurk || inPass)) o.Error("a lair in a hill cave (\"cave\") nests in it: it does not \"roam\", \"lurk\" or keep a \"pass\"");
             var totemId = o.Str("totem", false);
@@ -654,6 +932,53 @@ public static class ContentLoader
                     if (biome == null) o.Error("a lair that \"raid\"s needs a \"biome\": only the lairs spread across the map raid");
                     if (party >= Math.Max(pack, grow > 0 ? growTo : pack))
                         o.Error($"a raid's \"party\" is {party}, but the lair is at most {Math.Max(pack, growTo)} strong: it keeps one at home, so it should be less");
+                }
+            }
+            BurrowDef? burrow = null;
+            if (e.TryGetProperty("burrow", out var bue))
+            {
+                var r = new Obj(_errors, unit.File, "burrow", $"{unit.Where}, lair, burrow", bue);
+                if (bue.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"speed\": 3, \"dig\": 4, \"burst\": 30, \"radius\": 3, \"army\": 4, \"warn\": 40 }");
+                else
+                {
+                    r.Keys("speed", "dig", "burst", "radius", "army", "warn", "knock", "daze");
+                    burrow = new BurrowDef
+                    {
+                        Speed = r.Decimal("speed", Fix64.FromRaw(1), Fix64.FromInt(20), Fix64.FromInt(3), required: false),
+                        DigTicks = r.Int("dig", 1, 60, 4) * Simulation.TicksPerSecond,
+                        Burst = r.Int("burst", 0, 1000, 30),
+                        Radius = r.Int("radius", 1, 8, 3),
+                        Army = r.Int("army", 1, 50, 4),
+                        Warn = r.Int("warn", 4, 256, 40),
+                        KnockTicks = r.Int("knock", 0, 100, 20) * Simulation.TicksPerSecond / 10,
+                        DazeTicks = r.Int("daze", 0, 60, 5) * Simulation.TicksPerSecond,
+                    };
+                    if (raid == null) o.Error("a lair that \"burrow\"s needs a \"raid\": its raiders are the ones that go under the ground");
+                }
+            }
+            GuiseDef? guise = null;
+            if (e.TryGetProperty("guise", out var gue))
+            {
+                var r = new Obj(_errors, unit.File, "guise", $"{unit.Where}, lair, guise", gue);
+                if (gue.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"spot\": 4, \"watch\": 5, \"acts\": 2, \"work\": 6, \"stall\": 60, \"spoil\": 25 }");
+                else
+                {
+                    r.Keys("spot", "watch", "acts", "work", "stall", "spoil", "caught", "town");
+                    guise = new GuiseDef
+                    {
+                        Spot = r.Int("spot", 1, 16, 4),
+                        WatchTicks = r.Int("watch", 1, 120, 5) * Simulation.TicksPerSecond,
+                        Acts = r.Int("acts", 1, 8, 2),
+                        WorkTicks = r.Int("work", 1, 120, 6) * Simulation.TicksPerSecond,
+                        StallTicks = r.Int("stall", 1, 1800, 60) * Simulation.TicksPerSecond,
+                        Spoil = r.Int("spoil", 0, 100, 25),
+                        CaughtTicks = r.Int("caught", 0, 600, 20) * Simulation.TicksPerSecond,
+                        Town = r.Int("town", 8, 256, 30),
+                    };
+                    if (raid == null) o.Error("a lair that goes in \"guise\" needs a \"raid\": its raiders are the ones that go disguised");
+                    if (burrow != null) o.Error("a lair's raiders either \"burrow\" or go in \"guise\", not both");
                 }
             }
             int hunt = o.Int("hunt", 0, 256, 0);
@@ -745,6 +1070,151 @@ public static class ContentLoader
                         o.Error("a \"barrow\" keeps its own hours and is laid to rest by a rite: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\" or keep a \"totem\", \"pass\" or \"cave\"");
                 }
             }
+            WaylayDef? waylay = null;
+            if (e.TryGetProperty("waylay", out var we))
+            {
+                var r = new Obj(_errors, unit.File, "waylay", $"{unit.Where}, lair, waylay", we);
+                if (we.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"first\": 600, \"every\": 180, \"party\": 4, \"range\": 160, \"wait\": 150, \"spring\": 10, \"escort\": 8, \"carry\": 40, \"strike\": 50 }");
+                else
+                {
+                    r.Keys("first", "every", "party", "range", "wait", "spring", "escort", "carry", "strike");
+                    int party = r.Int("party", 1, 50, 4);
+                    waylay = new WaylayDef
+                    {
+                        FirstTicks = r.Int("first", 0, 7200, 600) * Simulation.TicksPerSecond,
+                        EveryTicks = r.Int("every", 10, 3600, 180) * Simulation.TicksPerSecond,
+                        Party = party,
+                        Range = r.Int("range", 8, 1024, 160),
+                        WaitTicks = r.Int("wait", 10, 3600, 150) * Simulation.TicksPerSecond,
+                        Spring = r.Int("spring", 1, 64, 10),
+                        Escort = r.Int("escort", 1, 64, 8),
+                        Carry = r.Int("carry", 1, 1000, 40),
+                        Strike = r.Int("strike", 0, 1000, 50),
+                    };
+                    if (biome == null) o.Error("a lair that \"waylay\"s needs a \"biome\": only the lairs spread across the map waylay the roads");
+                    if (party >= Math.Max(pack, grow > 0 ? growTo : pack))
+                        o.Error($"a waylaying \"party\" is {party}, but the lair is at most {Math.Max(pack, growTo)} strong: it keeps one at home, so it should be less");
+                    if (raid != null || rampage != null || sea != null || barrow != null || roam > 0 || lurk || hunt > 0 || inPass || cave || spread > 0)
+                        o.Error("a bandit hideout (\"waylay\") lies hidden and waylays the roads: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\" or keep a \"barrow\", \"pass\" or \"cave\"");
+                }
+            }
+            NecroDef? necro = null;
+            string? risenId = null;
+            if (e.TryGetProperty("necro", out var ne))
+            {
+                var r = new Obj(_errors, unit.File, "necro", $"{unit.Where}, lair, necro", ne);
+                if (ne.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"first\": 480, \"every\": 120, \"range\": 160, \"blood\": 480, \"field\": 8, \"cast\": 6, \"party\": 6, \"most\": 12, \"guards\": 2, \"march\": 160, \"risen\": \"risen_dead\" }");
+                else
+                {
+                    r.Keys("first", "every", "range", "blood", "field", "cast", "party", "most", "guards", "march", "risen");
+                    int most = r.Int("most", 1, 100, 12);
+                    int guards = r.Int("guards", 0, 50, 2);
+                    necro = new NecroDef
+                    {
+                        FirstTicks = r.Int("first", 0, 7200, 480) * Simulation.TicksPerSecond,
+                        EveryTicks = r.Int("every", 10, 3600, 120) * Simulation.TicksPerSecond,
+                        Range = r.Int("range", 8, 1024, 160),
+                        Blood = r.Int("blood", 1, 100000, 480),
+                        Field = r.Int("field", 1, 32, 8),
+                        CastTicks = r.Int("cast", 1, 600, 6) * Simulation.TicksPerSecond,
+                        Party = r.Int("party", 1, 50, 6),
+                        Most = most,
+                        Guards = guards,
+                        March = r.Int("march", 8, 1024, 160),
+                    };
+                    risenId = r.Str("risen", true);
+                    if (guards > most) r.Error($"\"guards\" is {guards}, but at most {most} of the dead stand at once (\"most\")");
+                    if (biome == null) o.Error("a necromancer's lair (\"necro\") needs a \"biome\": only the lairs spread across the map are necromancers'");
+                    if (pack != 1 || grow > 0) o.Error("a necromancer's lair (\"necro\") is the necromancer alone: its \"pack\" is 1 and it does not \"grow\", so killing him ends it");
+                    if (raid != null || rampage != null || sea != null || barrow != null || waylay != null || roam > 0 || lurk || hunt > 0 || totemId != null || inPass || cave || spread > 0)
+                        o.Error("a necromancer's lair (\"necro\") raises the dead: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\", \"waylay\" or keep a \"barrow\", \"totem\", \"pass\" or \"cave\"");
+                }
+            }
+            WarlordDef? warlord = null;
+            (string Axe, string Shield, string Pike, string Bow)? bandIds = null;
+            string? warRelic = null;
+            if (e.TryGetProperty("warlord", out var wle))
+            {
+                var r = new Obj(_errors, unit.File, "warlord", $"{unit.Where}, lair, warlord", wle);
+                if (wle.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"first\": 600, \"band\": 6, \"recruits\": { \"axe\": \"marauder\", ... }, \"chiefs\": [ ... ] }");
+                else
+                {
+                    r.Keys("first", "rest", "muster", "band", "grow", "most", "flee", "escapes", "give", "prepared", "hardened", "bounty", "recruits", "relic", "chiefs");
+                    int band = r.Int("band", 0, 50, 6);
+                    int most = r.Int("most", 1, 60, 15);
+                    if (band > most) r.Error($"\"band\" is {band}, but the warband is at most {most} strong (\"most\")");
+                    var chiefs = new List<WarlordChief>();
+                    if (!wle.TryGetProperty("chiefs", out var ce) || ce.ValueKind != JsonValueKind.Array || ce.GetArrayLength() == 0)
+                        r.Error("needs \"chiefs\": a list of the warlords a map can have, each { \"name\", \"title\", \"prey\", \"taunts\" }");
+                    else
+                        foreach (var c in ce.EnumerateArray())
+                        {
+                            var co = new Obj(_errors, unit.File, "chief", $"{unit.Where}, lair, warlord, chiefs", c);
+                            if (c.ValueKind != JsonValueKind.Object)
+                            {
+                                co.Error("should be an object: { \"name\": \"...\", \"title\": \"...\", \"prey\": \"army\", \"taunts\": { ... } }");
+                                continue;
+                            }
+                            co.Keys("name", "title", "temper", "prey", "taunts");
+                            var taunts = new IReadOnlyList<string>[Enum.GetValues<WarlordMoment>().Length];
+                            for (int m = 0; m < taunts.Length; m++) taunts[m] = Array.Empty<string>();
+                            if (!c.TryGetProperty("taunts", out var te) || te.ValueKind != JsonValueKind.Object)
+                                co.Error("needs \"taunts\": { \"hunt\": [ ... ], \"flee\": [ ... ], \"escaped\", \"return\", \"cornered\", \"fallen\" }");
+                            else
+                                foreach (var moment in Enum.GetValues<WarlordMoment>())
+                                {
+                                    string key = moment.ToString().ToLowerInvariant();
+                                    var lines = new List<string>();
+                                    if (te.TryGetProperty(key, out var le) && le.ValueKind == JsonValueKind.Array)
+                                        foreach (var line in le.EnumerateArray())
+                                            if (line.ValueKind == JsonValueKind.String && line.GetString() is { Length: > 0 } text) lines.Add(text);
+                                    if (lines.Count == 0) co.Error($"\"taunts\" needs \"{key}\": a list of one or more lines he says");
+                                    taunts[(int)moment] = lines;
+                                }
+                            chiefs.Add(new WarlordChief
+                            {
+                                Name = co.Str("name", true) ?? "Warlord",
+                                Title = co.Str("title", false) ?? "",
+                                Temper = co.Str("temper", false) ?? "",
+                                Prey = co.Enum("prey", WarlordPrey.Army, true),
+                                Taunts = taunts,
+                            });
+                        }
+                    warlord = new WarlordDef
+                    {
+                        FirstTicks = r.Int("first", 0, 7200, 600) * Simulation.TicksPerSecond,
+                        RestTicks = r.Int("rest", 5, 3600, 180) * Simulation.TicksPerSecond,
+                        MusterTicks = r.Int("muster", 1, 3600, 30) * Simulation.TicksPerSecond,
+                        Band = band,
+                        Grow = r.Int("grow", 0, 50, 3),
+                        Most = most,
+                        Flee = r.Int("flee", 1, 99, 30),
+                        Escapes = r.Int("escapes", 0, 20, 3),
+                        GiveUpTicks = r.Int("give", 10, 3600, 300) * Simulation.TicksPerSecond,
+                        Prepared = r.Int("prepared", 0, 90, 35),
+                        Hardened = r.Int("hardened", 0, 30, 10),
+                        Bounty = r.Int("bounty", 0, 1000, 50),
+                        Chiefs = chiefs,
+                    };
+                    warRelic = r.Str("relic", false);
+                    if (!wle.TryGetProperty("recruits", out var rce) || rce.ValueKind != JsonValueKind.Object)
+                        r.Error("needs \"recruits\": { \"axe\": unit, \"shield\": unit, \"pike\": unit, \"bow\": unit }");
+                    else
+                    {
+                        var ro = new Obj(_errors, unit.File, "recruits", $"{unit.Where}, lair, warlord, recruits", rce);
+                        ro.Keys("axe", "shield", "pike", "bow");
+                        if (ro.Str("axe", true) is { } ax && ro.Str("shield", true) is { } sh && ro.Str("pike", true) is { } pk && ro.Str("bow", true) is { } bw)
+                            bandIds = (ax, sh, pk, bw);
+                    }
+                    if (biome == null) o.Error("a warlord's camp (\"warlord\") needs a \"biome\": only the lairs spread across the map are warlords'");
+                    if (pack != 1 || grow > 0) o.Error("a warlord's camp (\"warlord\") is the warlord alone: its \"pack\" is 1 and it does not \"grow\" (his warband musters instead), so killing him ends it");
+                    if (raid != null || rampage != null || sea != null || barrow != null || waylay != null || necro != null || roam > 0 || lurk || hunt > 0 || inPass || cave || spread > 0)
+                        o.Error("a warlord's camp (\"warlord\") hunts its rival: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\", \"waylay\", raise the dead (\"necro\") or keep a \"barrow\", \"pass\" or \"cave\"");
+                }
+            }
             var def = new LairDef
             {
                 Pack = pack,
@@ -753,6 +1223,7 @@ public static class ContentLoader
                 Reward = o.Cost("reward"),
                 Lore = o.Str("lore", false) ?? "",
                 DuskTree = dusk,
+                Vault = vault && !dusk && biome == null && cavern == CavernSpot.None,
                 Biome = biome,
                 Count = biome != null || cavern != CavernSpot.None ? count : 0,
                 AtStarts = atStarts,
@@ -764,20 +1235,70 @@ public static class ContentLoader
                 Ambush = lurk ? ambush : 0,
                 Pass = inPass && biome != null,
                 Cave = cave && biome != null,
+                Perch = perch && biome != null,
                 SpreadTicks = biome != null && !lurk && !inPass ? spread * Simulation.TicksPerSecond : 0,
                 SpreadTo = spreadTo,
                 Raid = biome != null ? raid : null,
+                Burrow = biome != null && raid != null ? burrow : null,
+                Guise = biome != null && raid != null && burrow == null ? guise : null,
                 Hunt = biome != null ? hunt : 0,
                 Rampage = biome != null ? rampage : null,
                 Sea = biome != null ? sea : null,
                 Barrow = biome != null ? barrow : null,
+                Waylay = biome != null ? waylay : null,
+                Necro = biome != null ? necro : null,
+                Warlord = biome != null ? warlord : null,
             };
+            if (def.Warlord is { } warDef)
+                _resolve.Add(() =>
+                {
+                    if (bandIds is { } ids)
+                    {
+                        UnitDef? Recruit(string id)
+                        {
+                            if (!_db.TryGetUnit(id, out var ru)) o.Error($"a warlord's recruit is \"{id}\", which is not a unit");
+                            else if (ru.Role != UnitRole.Monster || ru.Lair != null) o.Error($"a warlord's recruit is \"{id}\": his warband are monsters with no \"lair\"");
+                            else return ru;
+                            return null;
+                        }
+                        warDef.Axe = Recruit(ids.Axe)!;
+                        warDef.Shield = Recruit(ids.Shield)!;
+                        warDef.Pike = Recruit(ids.Pike)!;
+                        warDef.Bow = Recruit(ids.Bow)!;
+                    }
+                    if (warRelic != null)
+                    {
+                        if (!_db.TryGetRelic(warRelic, out var rr)) o.Error($"a warlord's \"relic\" is \"{warRelic}\", which is not in relics.json");
+                        else warDef.Relic = rr;
+                    }
+                });
+            if (def.Necro is { } necroDef && risenId != null)
+                _resolve.Add(() =>
+                {
+                    if (!_db.TryGetUnit(risenId, out var risen)) o.Error($"a necromancer's \"risen\" is \"{risenId}\", which is not a unit");
+                    else if (risen.Role != UnitRole.Monster || risen.Lair != null || risen.Bleeds)
+                        o.Error($"a necromancer's \"risen\" is \"{risenId}\": the dead he raises are monsters with no \"lair\" that do not bleed");
+                    else necroDef.Risen = risen;
+                });
             if (totemId != null && biome != null)
                 _resolve.Add(() =>
                 {
                     if (!_db.TryGetBuilding(totemId, out var t)) o.Error($"\"totem\" is \"{totemId}\", which is not a building");
                     else if (t.Kind != BuildingKind.Totem) o.Error($"\"totem\" is \"{totemId}\", which is not of kind totem");
                     else def.Totem = t;
+                });
+            if (o.Ids("rivals") is { Count: > 0 } rivalIds)
+                _resolve.Add(() =>
+                {
+                    var rivals = new List<UnitDef>();
+                    foreach (var rid in rivalIds)
+                    {
+                        if (!_db.TryGetUnit(rid, out var ru)) o.Error($"\"rivals\" names \"{rid}\", which is not a unit");
+                        else if (ru.Lair == null || ru.Role != UnitRole.Monster) o.Error($"\"rivals\" names \"{rid}\", which is not a monster with a \"lair\"");
+                        else if (ru.Lair == def) o.Error("\"rivals\" names the monster itself");
+                        else if (!rivals.Contains(ru)) rivals.Add(ru);
+                    }
+                    def.Rivals = rivals;
                 });
             if (!dusk) Prizes(o, def);
             return def;
@@ -1093,7 +1614,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies", "boss", "dragon");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -1131,6 +1652,7 @@ public static class ContentLoader
                 Cover = o.Int("cover", 0, 100, 0),
                 Crater = o.Int("crater", 0, 4, 0),
                 Ignites = o.Bool("ignites"),
+                Lightning = o.Bool("lightning"),
                 Carry = o.Int("carry", 1, 100, 0),
                 Seats = o.Int("seats", 1, 50, 0),
                 Sails = o.Bool("sails"),
@@ -1177,6 +1699,8 @@ public static class ContentLoader
                 Undermine = o.Int("undermine", 0, 400, 0),
                 Quicken = o.Int("quicken", 0, 400, 0),
                 Hasten = o.Int("hasten", 0, 400, 0),
+                Mire = o.Int("mire", 0, 400, 0),
+                Greening = Greening(o),
                 WorkPercent = o.Int("work", 10, 1000, 100),
                 Lair = Lair(o),
                 Awakening = o.Int("awakening", 1, Rts.Sim.World.AwakeningSystem.Stages, 0),
@@ -1192,6 +1716,9 @@ public static class ContentLoader
                 Hobble = Web(o, spits: false, key: "hobble"),
                 Bewitch = Bewitch(o),
                 Gore = Gore(o),
+                Flight = Flight(o),
+                Dragon = Dragon(o),
+                Boss = Boss(o, o.Enum("attack", AttackKind.Slash, required: false)),
                 Keg = Keg(o),
                 Poison = Poison(o),
                 Fear = o.Int("fear", 0, 100, 0),
@@ -1206,6 +1733,12 @@ public static class ContentLoader
                 o.Error("only a unit that fights hand to hand can hobble (\"hobble\")");
             if (def.Bewitch != null && (!def.CanAttack || def.IsRanged))
                 o.Error("only a unit that fights hand to hand can bewitch (\"bewitch\")");
+            if (def.Boss != null && (def.Role != UnitRole.Monster || !def.CanAttack))
+                o.Error("only a monster that fights is a boss (\"boss\")");
+            if (def.Flight != null && (def.IsBoat || def.Machine || def.Hero))
+                o.Error("a ship, machine or hero does not fly (\"flies\")");
+            if (def.Flight is { Snatch: true } && def.Role != UnitRole.Monster)
+                o.Error("only a monster snatches (\"snatch\" in \"flies\"): it takes what it carries home to its lair");
             if (def.Gore != null && (!def.CanAttack || def.IsRanged))
                 o.Error("only a unit that fights hand to hand can gore (\"gore\")");
             if (def.Pennable && def.Role != UnitRole.Monster)
@@ -1307,15 +1840,27 @@ public static class ContentLoader
         private void ReadRelic(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "name", "description", "icon", "hp", "damage", "armor", "web", "fear");
+            o.Keys("id", "name", "description", "icon", "hp", "damage", "armor", "web", "fear", "hero", "power", "drops");
             if (id == null) return;
             if (_db.TryGetRelic(id, out _))
             {
                 o.Error("another relic already has this id");
                 return;
             }
+            bool hero = o.Bool("hero");
+            var power = RelicPower(o);
+            if (power != null && !hero) o.Error("a \"power\" is only for a hero relic (\"hero\": true)");
+            UnitDef? drops = null;
+            if (o.Str("drops", false) is { } dropsId)
+            {
+                if (!_db.TryGetUnit(dropsId, out var monster)) o.Error($"\"drops\" is \"{dropsId}\", which is not in units.json");
+                else drops = monster;
+            }
             _db.Add(new RelicDef
             {
+                Hero = hero,
+                Power = power,
+                DropsFrom = drops,
                 Id = id,
                 Name = o.Str("name", true) ?? id,
                 Description = o.Str("description", false) ?? "",
@@ -1328,10 +1873,40 @@ public static class ContentLoader
             });
         }
 
+        /// <summary>
+        /// A hero relic's power, from <c>"power": { "kind": "quake", "radius": 3, "percent": 50, "time": 1, "every": 8 }</c>:
+        /// radius and percent (quake), every (ward), radius (veil), percent (thorns), radius, percent, speed, time and every
+        /// (horn). Null if not given.
+        /// </summary>
+        private RelicPowerDef? RelicPower(Obj owner)
+        {
+            if (Part(owner, "power", "{ \"kind\": \"quake\", \"radius\": 3, \"percent\": 50 }") is not { } o) return null;
+            var kind = o.Enum("kind", RelicPowerKind.Quake, true);
+            switch (kind)
+            {
+                case RelicPowerKind.Quake: o.Keys("kind", "radius", "percent", "time", "every"); break;
+                case RelicPowerKind.Ward: o.Keys("kind", "every"); break;
+                case RelicPowerKind.Veil: o.Keys("kind", "radius"); break;
+                case RelicPowerKind.Thorns: o.Keys("kind", "percent"); break;
+                case RelicPowerKind.Horn: o.Keys("kind", "radius", "percent", "speed", "time", "every"); break;
+            }
+            return new RelicPowerDef
+            {
+                Kind = kind,
+                Radius = o.Int("radius", 1, 20, 4),
+                Percent = o.Int("percent", 1, 500, 50),
+                Speed = o.Int("speed", 0, 200, 30),
+                Ticks = Fix64ToTicks(o.Decimal("time", Fix64.FromRatio(1, 10), Fix64.FromInt(60), Fix64.FromInt(kind == RelicPowerKind.Horn ? 5 : 1), required: false)),
+                EveryTicks = Fix64ToTicks(o.Decimal("every", Fix64.FromInt(1), Fix64.FromInt(600), Fix64.FromInt(kind == RelicPowerKind.Ward ? 6 : 12), required: false)),
+            };
+        }
+
+        private static int Fix64ToTicks(Fix64 seconds) => Math.Max(1, (seconds * Fix64.FromInt(Tps)).RoundToInt());
+
         private void ReadRuinFind(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "name", "lore", "goods", "relic");
+            o.Keys("id", "name", "lore", "goods", "relic", "deep");
             if (id == null) return;
             foreach (var f in _db.RuinFinds)
                 if (f.Id == id)
@@ -1351,6 +1926,7 @@ public static class ContentLoader
                 Lore = o.Str("lore", false) ?? "",
                 Goods = goods,
                 Relic = relic,
+                Deep = o.Bool("deep"),
             });
         }
 
@@ -1373,6 +1949,133 @@ public static class ContentLoader
                 Workers = o.Int("workers", 1, 20, 1, required: true),
                 Goods = o.Cost("goods"),
                 Omen = o.Bool("omen"),
+            });
+        }
+
+        private void ReadCompany(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "captain", "leader", "troops", "fee", "contract", "plan", "stance", "formation", "fallBack", "temper", "colour", "style", "lore", "motto");
+            if (id == null) return;
+            foreach (var c in _db.Companies)
+                if (c.Id == id)
+                {
+                    o.Error("another company already has this id");
+                    return;
+                }
+            UnitDef? Fighter(string unitId, string key)
+            {
+                if (!_db.TryGetUnit(unitId, out var u)) { o.Error($"\"{key}\" names \"{unitId}\", which is not a unit"); return null; }
+                // Checked once every unit's building, form and city-state is known.
+                _resolve.Add(() =>
+                {
+                    if (u.TrainedAt != null || u.Lair != null || u.HiredFrom != null || u.EvolvesFrom != null || !u.CanAttack || u.IsBoat || u.Role == UnitRole.Worker)
+                        o.Error($"\"{key}\" names \"{unitId}\": a company's soldier is a fighting unit that is not trained, evolved into, hired at a city-state or kept in a lair");
+                });
+                return u;
+            }
+            var leaderId = o.Str("leader", true);
+            var leader = leaderId == null ? null : Fighter(leaderId, "leader");
+            var troops = new List<CompanyTroop>();
+            if (!o.E.TryGetProperty("troops", out var te) || te.ValueKind != JsonValueKind.Object)
+                o.Error("\"troops\" should be units and how many, such as { \"raven_shield\": 4 }");
+            else
+                foreach (var p in te.EnumerateObject())
+                {
+                    if (!p.Value.TryGetInt32Safe(out int n) || n < 1 || n > 20) { o.Error($"\"troops\": \"{p.Name}\" should be a count from 1 to 20"); continue; }
+                    if (Fighter(p.Name, "troops") is { } u) troops.Add(new CompanyTroop(u, n));
+                }
+            if (troops.Count == 0) o.Error("a company needs \"troops\"");
+            var colour = o.Str("colour", false) ?? "#888888";
+            if (colour.Length != 7 || colour[0] != '#' || !int.TryParse(colour.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out _))
+                o.Error("\"colour\" should be \"#rrggbb\"");
+            if (leader == null) return;
+            _db.Add(new CompanyDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Captain = o.Str("captain", true) ?? id,
+                Leader = leader,
+                Troops = troops.ToArray(),
+                Fee = o.Int("fee", 1, 10000, 100, required: true),
+                ContractTicks = o.Int("contract", 10, MaxSeconds, 240, required: true) * Tps,
+                Plan = o.Enum("plan", BattlePlan.None, required: false),
+                Stance = o.Enum("stance", UnitStance.Aggressive, required: false),
+                Formation = !o.Has("formation") || o.Bool("formation"),
+                FallBack = o.Int("fallBack", 0, ArmySystem.MaxFallBack, 0),
+                Temper = o.Enum("temper", CompanyTemper.Leave, required: false),
+                Colour = colour,
+                Style = o.Str("style", false) ?? "",
+                Lore = o.Str("lore", false) ?? "",
+                Motto = o.Str("motto", false) ?? "",
+            });
+        }
+
+        private void ReadQuest(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "kind", "name", "giver", "who", "story", "thanks", "beasts", "guards", "relic", "goods", "joins", "count");
+            if (id == null) return;
+            foreach (var q in _db.Quests)
+                if (q.Id == id)
+                {
+                    o.Error("another quest already has this id");
+                    return;
+                }
+            var kind = o.Enum("kind", QuestKind.Lair, required: true);
+            if (kind != QuestKind.Lair && o.Has("beasts")) o.Error("\"beasts\" is only for a lair quest (the guards are \"guards\")");
+            if (kind == QuestKind.Lair && o.Has("guards")) o.Error("\"guards\" is not for a lair quest: it names the lairs it may ask for in \"beasts\"");
+            if (kind != QuestKind.Relic && o.Has("relic")) o.Error("\"relic\" is only for a relic quest");
+            var joins = o.Str("joins", false);
+            if (joins == null && o.Has("count")) o.Error("\"count\" needs \"joins\": the unit that joins");
+            var goods = o.Cost("goods");
+            var def = new QuestDef
+            {
+                Id = id,
+                Kind = kind,
+                Name = o.Str("name", true) ?? id,
+                Giver = o.Str("giver", true) ?? id,
+                Who = o.Str("who", false) ?? "",
+                Story = o.Str("story", false) ?? "",
+                Thanks = o.Str("thanks", false) ?? "",
+                Goods = goods,
+                Count = joins != null ? o.Int("count", 1, 10, 1) : 0,
+            };
+            if (goods.Length == 0 && joins == null && kind != QuestKind.Relic) o.Error("needs a reward: \"goods\", \"joins\" or both");
+            _db.Add(def);
+            var beasts = kind == QuestKind.Lair ? o.Ids("beasts") : new List<string>();
+            if (kind == QuestKind.Lair && beasts.Count == 0) o.Error("needs \"beasts\": the monsters whose lairs it may ask to clear, [ \"wolf\", ... ]");
+            var guards = kind != QuestKind.Lair ? o.Str("guards", true) : null;
+            var relic = kind == QuestKind.Relic ? o.Str("relic", true) : null;
+            if (relic != null)
+            {
+                if (!_db.TryGetRelic(relic, out var r)) o.Error($"\"relic\" is \"{relic}\", which is not in relics.json");
+                else def.Relic = r;
+            }
+            _resolve.Add(() =>
+            {
+                var list = new List<UnitDef>();
+                foreach (var b in beasts)
+                {
+                    if (!_db.TryGetUnit(b, out var u)) o.Error($"\"beasts\" names \"{b}\", which is not a unit");
+                    else if (u.Lair == null || u.IsGame) o.Error($"\"beasts\" names \"{b}\", which keeps no lair to clear");
+                    else list.Add(u);
+                }
+                def.Beasts = list.ToArray();
+                if (guards != null)
+                {
+                    if (!_db.TryGetUnit(guards, out var g)) o.Error($"\"guards\" is \"{guards}\", which is not a unit");
+                    else if (g.Lair == null || g.IsGame || g.Lair.Totem != null || g.Lair.Raid != null || g.Lair.Lurk || g.Lair.Necro != null
+                        || g.Lair.Barrow != null || g.Lair.Waylay != null || g.Lair.Rampage != null || g.Lair.Pass)
+                        o.Error($"\"guards\" is \"{guards}\", which cannot make a den of its own there (a monster with a \"lair\", no \"totem\", \"raid\" or \"lurk\")");
+                    else def.Guards = g;
+                }
+                if (joins != null)
+                {
+                    if (!_db.TryGetUnit(joins, out var j)) o.Error($"\"joins\" is \"{joins}\", which is not a unit");
+                    else if (j.Role == UnitRole.Monster) o.Error($"\"joins\" is \"{joins}\", a monster: it should be a unit a player trains");
+                    else def.Joins = j;
+                }
             });
         }
 
@@ -1415,6 +2118,589 @@ public static class ContentLoader
                 MaxLost = o.Int("maxLost", 0, 100000, -1),
             };
             _db.Add(def);
+        }
+
+        /// <summary>The most a leader says: lines are short, and a few for each moment are plenty.</summary>
+        private const int MostLines = 40;
+
+        private void ReadLeader(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "title", "temperament", "description", "lines");
+            if (id == null) return;
+            if (_db.Leader(id) != null)
+            {
+                o.Error("another leader already has this id");
+                return;
+            }
+            var lines = new List<LeaderLine>();
+            if (!o.E.TryGetProperty("lines", out var map) || map.ValueKind != JsonValueKind.Object)
+                o.Error("needs \"lines\": { \"greeting\": [ \"...\" ], \"attack\": [ ... ], ... }");
+            else
+                foreach (var p in map.EnumerateObject())
+                {
+                    if (!TryEnum<LeaderMoment>(p.Name, out var when))
+                    {
+                        o.Error($"\"lines\": \"{p.Name}\" is not a moment (greeting, attack, raid, beaten, defend, triumph, losing)");
+                        continue;
+                    }
+                    if (p.Value.ValueKind != JsonValueKind.Array)
+                    {
+                        o.Error($"\"lines\": \"{p.Name}\" should list lines in quotes");
+                        continue;
+                    }
+                    foreach (var item in p.Value.EnumerateArray())
+                        if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 and <= 120 } text) lines.Add(new LeaderLine(when, text));
+                        else o.Error($"\"lines\": \"{p.Name}\" should list lines in quotes, each at most 120 characters");
+                }
+            if (lines.Count > MostLines) o.Error($"a leader says at most {MostLines} lines");
+            foreach (var when in Enum.GetValues<LeaderMoment>())
+                if (!lines.Exists(l => l.When == when)) o.Error($"\"lines\" needs at least one line for \"{SnakeName(when)}\"");
+            _db.Add(new LeaderDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Title = o.Str("title", false) ?? "",
+                Temperament = o.Enum("temperament", Temperament.Steady, required: true),
+                Description = o.Str("description", false) ?? "",
+                Lines = lines,
+            });
+        }
+
+        // --- The conquest (data/boons.json, data/conquest.json, see Conquest.ConquestRun) ---------
+
+        private void ReadBoon(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "text", "icon", "goods", "units", "valor", "banners", "once");
+            if (id == null) return;
+            if (_db.Boon(id) != null)
+            {
+                o.Error("another boon already has this id");
+                return;
+            }
+            var def = new BoonDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Text = o.Str("text", true) ?? "",
+                Icon = o.Str("icon", false) ?? "",
+                Goods = o.Cost("goods"),
+                Valor = o.Int("valor", 0, CombatSystem.MaxValor, 0),
+                Banners = o.Int("banners", 0, 5, 0),
+                Once = o.Bool("once"),
+            };
+            var given = UnitCounts(o, "units", 12);
+            if (def.Goods.Length == 0 && given.Count == 0 && def.Banners == 0) o.Error("gives nothing: it needs \"goods\", \"units\" or \"banners\"");
+            if (def.Valor > 0 && given.Count == 0) o.Error("\"valor\" is for the \"units\" it gives");
+            _db.Add(def);
+            _resolve.Add(() =>
+            {
+                var list = new List<(UnitDef, int)>();
+                foreach (var (unit, n) in given)
+                {
+                    if (!_db.TryGetUnit(unit, out var u)) o.Error($"\"units\" names \"{unit}\", which is not a unit");
+                    else if (u.Role is UnitRole.Monster or UnitRole.Boat) o.Error($"\"units\" names \"{unit}\", which is not a unit of the player's");
+                    else list.Add((u, n));
+                }
+                def.Units = list.ToArray();
+            });
+        }
+
+        private void ReadTwist(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "text", "icon", "fog", "dayNight", "awakening", "worldEvents", "rivalGoods", "rivalValor", "rivalUnits",
+                "levelUp", "goods", "moreOffered", "banners");
+            if (id == null) return;
+            if (_db.Twist(id) != null)
+            {
+                o.Error("another twist already has this id");
+                return;
+            }
+            var def = new ConquestTwistDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Text = o.Str("text", true) ?? "",
+                Icon = o.Str("icon", false) ?? "",
+                Fog = o.Bool("fog"),
+                DayNight = o.Bool("dayNight"),
+                Awakening = o.Bool("awakening"),
+                WorldEvents = o.Bool("worldEvents"),
+                RivalGoods = o.Cost("rivalGoods"),
+                RivalValor = o.Int("rivalValor", 0, CombatSystem.MaxValor, 0),
+                LevelUp = o.Int("levelUp", 0, 2, 0),
+                Goods = o.Cost("goods"),
+                MoreOffered = o.Int("moreOffered", 0, 2, 0),
+                Banners = o.Int("banners", 0, 2, 0),
+            };
+            var given = UnitCounts(o, "rivalUnits", 20);
+            _db.Add(def);
+            _resolve.Add(() =>
+            {
+                var list = new List<(UnitDef, int)>();
+                foreach (var (unit, n) in given)
+                {
+                    if (!_db.TryGetUnit(unit, out var u)) o.Error($"\"rivalUnits\" names \"{unit}\", which is not a unit");
+                    else if (u.Role is UnitRole.Monster or UnitRole.Boat) o.Error($"\"rivalUnits\" names \"{unit}\", which is not a unit of a player's");
+                    else list.Add((u, n));
+                }
+                def.RivalUnits = list.ToArray();
+            });
+        }
+
+        private void ReadRegion(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "description", "twist", "x", "y", "links", "start", "final", "rivals", "fog", "dayNight", "awakening", "worldEvents", "dominion", "rivalGoods");
+            if (id == null) return;
+            if (_db.Region(id) != null)
+            {
+                o.Error("another region already has this id");
+                return;
+            }
+            var def = new ConquestRegionDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Description = o.Str("description", false) ?? "",
+                Twist = o.Str("twist", false) ?? "",
+                X = o.Int("x", 0, 100, 50, required: true),
+                Y = o.Int("y", 0, 100, 50, required: true),
+                Start = o.Bool("start"),
+                Final = o.Bool("final"),
+                Fog = o.Bool("fog"),
+                DayNight = o.Bool("dayNight"),
+                Awakening = o.Bool("awakening"),
+                WorldEvents = o.Bool("worldEvents"),
+                Dominion = o.Bool("dominion"),
+                RivalGoods = o.Cost("rivalGoods"),
+            };
+            if (def.Start && def.Final) o.Error("is both \"start\" and \"final\": the last region is fought for after others");
+            var rivals = new List<ConquestRivalDef>();
+            if (!o.E.TryGetProperty("rivals", out var rv) || rv.ValueKind != JsonValueKind.Array || rv.GetArrayLength() == 0)
+                o.Error("needs \"rivals\": [ { \"faction\": ..., \"level\": ... }, ... ]");
+            else if (rv.GetArrayLength() > RegionGenerator.MaxStarts - 1)
+                o.Error($"has {rv.GetArrayLength()} rivals; a map has starts for at most {RegionGenerator.MaxStarts - 1} besides the player's");
+            else
+            {
+                int n = 0;
+                foreach (var e in rv.EnumerateArray())
+                {
+                    n++;
+                    if (e.ValueKind != JsonValueKind.Object)
+                    {
+                        o.Error($"rival {n} should be an object");
+                        continue;
+                    }
+                    var r = new Obj(_errors, o.File, "rival", $"{o.Where} rival {n}", e);
+                    r.Keys("faction", "level", "leader");
+                    var rival = new ConquestRivalDef { Level = r.Enum("level", AI.AiLevel.Normal, required: false) };
+                    var faction = r.Str("faction", true);
+                    if (faction != null)
+                    {
+                        if (_db.TryGetFaction(faction, out var f)) rival.Faction = f;
+                        else r.Error($"\"faction\" is \"{faction}\", which is not in factions.json");
+                    }
+                    var leader = r.Str("leader", false);
+                    if (leader != null)
+                    {
+                        if (_db.Leader(leader) is { } l) rival.Leader = l;
+                        else r.Error($"\"leader\" is \"{leader}\", which is not in leaders.json");
+                    }
+                    if (rival.Faction != null) rivals.Add(rival);
+                }
+            }
+            def.Rivals = rivals;
+            var links = o.Ids("links");
+            _db.Add(def);
+            _resolve.Add(() =>
+            {
+                var list = new List<ConquestRegionDef>();
+                foreach (var l in links)
+                {
+                    if (_db.Region(l) is not { } r) o.Error($"\"links\" names \"{l}\", which is not a region");
+                    else if (r == def) o.Error("\"links\" names the region itself");
+                    else if (!list.Contains(r)) list.Add(r);
+                }
+                def.Links = list;
+            });
+        }
+
+        private void CheckConquest()
+        {
+            var regions = _db.Regions;
+            if (regions.Count == 0) return;
+            int starts = 0, finals = 0;
+            foreach (var r in regions)
+            {
+                if (r.Start) starts++;
+                if (r.Final) finals++;
+            }
+            if (starts == 0) _errors.Add("conquest.json: no region is a \"start\": nothing could be attacked first");
+            if (finals != 1) _errors.Add($"conquest.json: {finals} regions are \"final\"; the conquest needs one, the last to take");
+            // Every region reached from the starts by its borders.
+            var reached = new bool[regions.Count];
+            var queue = new Queue<ConquestRegionDef>();
+            foreach (var r in regions)
+                if (r.Start) { reached[r.Index] = true; queue.Enqueue(r); }
+            while (queue.Count > 0)
+            {
+                var r = queue.Dequeue();
+                foreach (var other in regions)
+                    if (!reached[other.Index] && r.Borders(other)) { reached[other.Index] = true; queue.Enqueue(other); }
+            }
+            foreach (var r in regions)
+                if (!reached[r.Index]) _errors.Add($"conquest.json: region '{r.Id}' cannot be reached from a start region by its links");
+            if (_db.Boons.Count < ConquestRun.Offered) _errors.Add($"boons.json: the conquest offers {ConquestRun.Offered} boons at a time and there are {_db.Boons.Count}");
+        }
+
+        // --- Story missions (data/missions.json, see World.CampaignSystem) ------------------------
+
+        private void ReadMission(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "description", "faction", "rival", "rivalLevel", "rivalLeader", "fog", "dayNight", "landfall", "awakening",
+                "units", "hero", "heroName", "keepHero", "warband", "goods", "stages", "victory", "campaign", "campaignStory", "techs", "event");
+            if (id == null) return;
+            if (_db.Mission(id) != null)
+            {
+                o.Error("another mission already has this id");
+                return;
+            }
+            var stages = new List<MissionStageDef>();
+            var stageUnits = new List<(MissionForceDef Force, List<(string Unit, int Count)> Units, Obj Where)>();
+            if (!o.E.TryGetProperty("stages", out var sv) || sv.ValueKind != JsonValueKind.Array || sv.GetArrayLength() == 0)
+                o.Error("needs \"stages\": [ { \"goal\": ..., \"text\": ... }, ... ]");
+            else
+            {
+                int n = 0;
+                foreach (var e in sv.EnumerateArray())
+                {
+                    n++;
+                    if (e.ValueKind != JsonValueKind.Object)
+                    {
+                        o.Error($"stage {n} should be an object: {{ ... }}");
+                        continue;
+                    }
+                    if (ReadStage(new Obj(_errors, o.File, "stage", $"{o.Where} stage {n}", e), stageUnits) is { } stage) stages.Add(stage);
+                }
+            }
+            var heroId = o.Str("hero", false);
+            bool keep = o.Bool("keepHero");
+            if (keep && heroId == null) o.Error("\"keepHero\" needs a \"hero\"");
+            var def = new MissionDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Description = o.Str("description", false) ?? "",
+                RivalLevel = o.Enum("rivalLevel", AI.AiLevel.Normal, required: false),
+                Fog = o.Bool("fog"),
+                DayNight = o.Bool("dayNight"),
+                Landfall = o.Bool("landfall"),
+                Awakening = o.Bool("awakening"),
+                HeroName = o.Str("heroName", false) ?? "",
+                KeepHero = keep,
+                Warband = o.Int("warband", 0, 30, 0),
+                Goods = o.Cost("goods"),
+                Stages = stages,
+                Victory = Lines(o, "victory"),
+                Campaign = o.Str("campaign", false) ?? "",
+                CampaignStory = o.Str("campaignStory", false) ?? "",
+                EventAt = EventAt(o),
+            };
+            // The mission before it in its campaign (missions of one campaign are played in the order written).
+            for (int k = _db.Missions.Count - 1; k >= 0; k--)
+                if (_db.Missions[k].Campaign == def.Campaign)
+                {
+                    def.Previous = _db.Missions[k];
+                    def.Part = def.Previous.Part + 1;
+                    def.Previous.Next = def;
+                    break;
+                }
+            if (o.E.TryGetProperty("event", out var ev) && ev.ValueKind == JsonValueKind.Object && ev.TryGetProperty("id", out var eid) && eid.ValueKind == JsonValueKind.String)
+            {
+                string evId = eid.GetString()!;
+                def.Event = System.Linq.Enumerable.FirstOrDefault(_db.WorldEvents, w => w.Id == evId);
+                if (def.Event == null) o.Error($"\"event\" is \"{evId}\", which is not in events.json");
+            }
+            else if (o.Has("event")) o.Error("\"event\" should be { \"id\": a world event, \"at\": seconds in }");
+            if (o.E.TryGetProperty("techs", out var tv))
+            {
+                var techs = new List<TechDef>();
+                if (tv.ValueKind != JsonValueKind.Array) o.Error("\"techs\" should list tech ids: [ \"smelting\", ... ]");
+                else
+                    foreach (var t in tv.EnumerateArray())
+                    {
+                        if (t.ValueKind == JsonValueKind.String && System.Linq.Enumerable.FirstOrDefault(_db.Techs, x => x.Id == t.GetString()) is { } td) techs.Add(td);
+                        else o.Error($"\"techs\" names {t}, which is not in techs.json");
+                    }
+                def.Techs = techs;
+            }
+            var faction = o.Str("faction", true);
+            if (faction != null)
+            {
+                if (_db.TryGetFaction(faction, out var f)) def.Faction = f;
+                else o.Error($"\"faction\" is \"{faction}\", which is not in factions.json");
+            }
+            var rival = o.Str("rival", false);
+            if (rival != null)
+            {
+                if (_db.TryGetFaction(rival, out var f)) def.Rival = f;
+                else o.Error($"\"rival\" is \"{rival}\", which is not in factions.json");
+            }
+            var leader = o.Str("rivalLeader", false);
+            if (leader != null && rival == null) o.Error("\"rivalLeader\" needs a \"rival\"");
+            if (leader != null)
+            {
+                if (_db.Leader(leader) is { } l) def.RivalLeader = l;
+                else o.Error($"\"rivalLeader\" is \"{leader}\", which is not in leaders.json");
+            }
+            foreach (var stage in stages)
+                if (stage.Goal == MissionGoal.Conquer && def.Rival == null) o.Error("a \"conquer\" stage needs a \"rival\" to conquer");
+            if (keep || stages.Exists(s => s.Goal == MissionGoal.Reach))
+                if (heroId == null) o.Error("a \"reach\" stage needs a \"hero\" to bring there");
+            if (stages.Exists(s => s.Goal == MissionGoal.Relic) && heroId == null) o.Error("a \"relic\" stage needs a \"hero\" to bear it");
+            _db.Add(def);
+            var given = UnitCounts(o, "units", 50);
+            _resolve.Add(() =>
+            {
+                var list = new List<(UnitDef, int)>();
+                foreach (var (unit, n) in given)
+                {
+                    if (!_db.TryGetUnit(unit, out var u)) o.Error($"\"units\" names \"{unit}\", which is not a unit");
+                    else if (u.Role is UnitRole.Monster or UnitRole.Boat) o.Error($"\"units\" names \"{unit}\", which is not a unit of the player's");
+                    else list.Add((u, n));
+                }
+                def.Units = list.ToArray();
+                if (heroId != null)
+                {
+                    if (!_db.TryGetUnit(heroId, out var h)) o.Error($"\"hero\" is \"{heroId}\", which is not a unit");
+                    else if (!given.Exists(g => g.Unit == heroId)) o.Error($"\"hero\" is \"{heroId}\", which is not one of the \"units\" given");
+                    else def.Hero = h;
+                }
+                foreach (var (force, units, where) in stageUnits)
+                {
+                    var fl = new List<(UnitDef, int)>();
+                    foreach (var (unit, n) in units)
+                    {
+                        if (!_db.TryGetUnit(unit, out var u)) where.Error($"\"units\" names \"{unit}\", which is not a unit");
+                        else if (u.Role != UnitRole.Monster) where.Error($"\"units\" names \"{unit}\", which is not a wild monster (role \"monster\")");
+                        else fl.Add((u, n));
+                    }
+                    force.Units = fl.ToArray();
+                }
+            });
+        }
+
+        private static int EventAt(Obj o)
+        {
+            if (!o.E.TryGetProperty("event", out var ev) || ev.ValueKind != JsonValueKind.Object) return 0;
+            return ev.TryGetProperty("at", out var at) && at.TryGetInt32Safe(out int n) && n >= 0 && n <= MaxSeconds ? n : 0;
+        }
+
+        private static int Bearing(Obj o, string key, bool home)
+        {
+            var text = o.Str(key, false);
+            if (text == null) return -1;
+            if (home && text == "home") return -1;
+            int b = Array.IndexOf(World.SurvivalSystem.BearingNames, text);
+            if (b < 0) o.Error($"\"{key}\" is \"{text}\", which is not a bearing ({string.Join(", ", World.SurvivalSystem.BearingNames)}{(home ? ", home" : "")})");
+            return b;
+        }
+
+        private MissionStageDef? ReadStage(Obj o, List<(MissionForceDef, List<(string, int)>, Obj)> units)
+        {
+            o.Keys("goal", "text", "building", "unit", "relic", "count", "seconds", "bearing", "distance", "radius", "place", "limit", "reward", "lines", "forces");
+            var goal = o.Enum("goal", MissionGoal.Build, required: true);
+            var text = o.Str("text", true);
+            if (text == null) return null;
+            var forces = new List<MissionForceDef>();
+            if (o.E.TryGetProperty("forces", out var fv))
+            {
+                if (fv.ValueKind != JsonValueKind.Array) o.Error("\"forces\" should be a list: [ { \"units\": ... }, ... ]");
+                else
+                {
+                    int n = 0;
+                    foreach (var e in fv.EnumerateArray())
+                    {
+                        n++;
+                        if (e.ValueKind != JsonValueKind.Object)
+                        {
+                            o.Error($"force {n} should be an object");
+                            continue;
+                        }
+                        var f = new Obj(_errors, o.File, "force", $"{o.Where} force {n}", e);
+                        f.Keys("units", "bearing", "distance", "along", "delay", "trigger", "target", "text", "lines");
+                        int bearing = Bearing(f, "bearing", false);
+                        if (bearing < 0 && !f.Has("along")) f.Error("needs a \"bearing\" to come from, or \"along\": how far along the way to the stage's place it waits");
+                        if (bearing >= 0 && f.Has("along")) f.Error("has both \"bearing\" and \"along\": it comes from one place");
+                        if (f.Has("along") && goal is not (MissionGoal.Reach or MissionGoal.Relic or MissionGoal.Vault))
+                            f.Error("\"along\" is for a stage with a place (\"reach\", \"relic\" or \"vault\"), on the way to it");
+                        var force = new MissionForceDef
+                        {
+                            Bearing = bearing,
+                            Distance = bearing >= 0 ? f.Int("distance", 10, 400, 60, required: true) : 0,
+                            Along = bearing < 0 ? f.Int("along", 5, 95, 50) : 0,
+                            Delay = f.Int("delay", 0, MaxSeconds, 0),
+                            Trigger = f.Int("trigger", 0, 64, 0),
+                            Target = f.Enum("target", MissionTarget.Hall, required: false),
+                            Text = f.Str("text", false) ?? "",
+                            Lines = Lines(f, "lines"),
+                        };
+                        var list = UnitCounts(f, "units", 60);
+                        if (list.Count == 0) f.Error("needs \"units\": the monsters in it and how many of each, such as { \"bandit\": 6 }");
+                        units.Add((force, list, f));
+                        forces.Add(force);
+                    }
+                }
+            }
+            if (goal == MissionGoal.Defeat && forces.Count == 0) o.Error("a \"defeat\" stage needs \"forces\" to defeat");
+            bool placed = goal == MissionGoal.Reach || goal == MissionGoal.Relic && o.Has("bearing");
+            int bearingAt = placed ? Bearing(o, "bearing", true) : -1;
+            var stage = new MissionStageDef
+            {
+                Goal = goal,
+                Text = text,
+                Count = goal is MissionGoal.Build or MissionGoal.Army or MissionGoal.Cities ? o.Int("count", 1, 200, 1)
+                    : goal == MissionGoal.Souls ? o.Int("count", 1, 5000, 50, required: true) : 0,
+                Seconds = goal == MissionGoal.Hold ? o.Int("seconds", 10, MaxSeconds, 60, required: true) : 0,
+                Bearing = bearingAt,
+                Distance = placed && bearingAt >= 0 ? o.Int("distance", 10, 400, 60, required: true) : 0,
+                Radius = o.Int("radius", 2, 20, 6),
+                Place = o.Str("place", false) ?? "",
+                Limit = o.Int("limit", 0, MaxSeconds, 0),
+                Reward = o.Cost("reward"),
+                Lines = Lines(o, "lines"),
+                Forces = forces,
+            };
+            if (goal == MissionGoal.Build)
+            {
+                var b = o.Str("building", true);
+                if (b != null)
+                {
+                    if (_db.TryGetBuilding(b, out var bd)) stage.Building = bd;
+                    else o.Error($"\"building\" is \"{b}\", which is not in buildings.json");
+                }
+            }
+            else if (o.Has("building")) o.Error("\"building\" is only for a \"build\" stage");
+            if (o.Str("unit", false) is { } unitId)
+            {
+                if (goal != MissionGoal.Army) o.Error("\"unit\" is only for an \"army\" stage");
+                else _resolve.Add(() =>
+                {
+                    if (_db.TryGetUnit(unitId, out var u) && u.Role is not (UnitRole.Monster or UnitRole.Boat)) stage.Unit = u;
+                    else o.Error($"\"unit\" is \"{unitId}\", which is not a unit of the player's");
+                });
+            }
+            if (goal == MissionGoal.Relic)
+            {
+                var r = o.Str("relic", true);
+                if (r != null)
+                {
+                    if (_db.TryGetRelic(r, out var rd)) stage.Relic = rd;
+                    else o.Error($"\"relic\" is \"{r}\", which is not in relics.json");
+                }
+            }
+            else if (o.Has("relic")) o.Error("\"relic\" is only for a \"relic\" stage");
+            return stage;
+        }
+
+        private static List<(string Unit, int Count)> UnitCounts(Obj o, string key, int most)
+        {
+            var counts = new List<(string, int)>();
+            if (!o.E.TryGetProperty(key, out var v)) return counts;
+            if (v.ValueKind != JsonValueKind.Object)
+            {
+                o.Error($"\"{key}\" should be units and how many of each, such as {{ \"spearman\": 4 }}");
+                return counts;
+            }
+            foreach (var p in v.EnumerateObject())
+            {
+                if (!p.Value.TryGetInt32Safe(out int n) || n < 1 || n > most) o.Error($"\"{key}\": {p.Name} should be a whole number from 1 to {most}");
+                else if (counts.Exists(c => c.Item1 == p.Name)) o.Error($"\"{key}\" has {p.Name} twice");
+                else counts.Add((p.Name, n));
+            }
+            return counts;
+        }
+
+        private static List<MissionLine> Lines(Obj o, string key)
+        {
+            var lines = new List<MissionLine>();
+            if (!o.E.TryGetProperty(key, out var v)) return lines;
+            if (v.ValueKind != JsonValueKind.Array)
+            {
+                o.Error($"\"{key}\" should list lines: [ {{ \"by\": \"...\", \"text\": \"...\" }}, ... ]");
+                return lines;
+            }
+            foreach (var e in v.EnumerateArray())
+            {
+                if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty("by", out var by) && by.ValueKind == JsonValueKind.String
+                    && e.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String && t.GetString() is { Length: > 0 and <= 300 } text
+                    && by.GetString() is { Length: > 0 and <= 60 } who)
+                {
+                    int at = 0;
+                    if (e.TryGetProperty("at", out var av) && (!av.TryGetInt32Safe(out at) || at < 0 || at > MaxSeconds))
+                    {
+                        o.Error($"\"{key}\": a line's \"at\" is the seconds into the stage it is said, from 0 to {MaxSeconds}");
+                        at = 0;
+                    }
+                    lines.Add(new MissionLine(who, text, at));
+                }
+                else o.Error($"\"{key}\": each line is {{ \"by\": \"who says it\", \"text\": \"what they say, at most 300 characters\" (, \"at\": seconds in) }}");
+            }
+            return lines;
+        }
+
+        private void ReadHeroSkill(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "hero", "level", "kind", "name", "description", "count", "radius", "percent", "below", "seconds", "amount");
+            if (id == null) return;
+            if (_db.HeroSkill(id) != null)
+            {
+                o.Error("another hero skill already has this id");
+                return;
+            }
+            var heroId = o.Str("hero", true);
+            if (heroId == null) return;
+            if (!_db.TryGetUnit(heroId, out var hero) || !hero.Hero)
+            {
+                o.Error($"\"hero\" is \"{heroId}\", which is not a hero in units.json");
+                return;
+            }
+            var kind = o.Enum("kind", HeroSkillKind.Strikes, required: true);
+            // Each kind takes its own numbers.
+            string[] own = kind switch
+            {
+                HeroSkillKind.Strikes => new[] { "count", "radius", "percent" },
+                HeroSkillKind.Finisher or HeroSkillKind.Lifesteal => new[] { "percent" },
+                HeroSkillKind.SecondWind => new[] { "below", "percent", "seconds" },
+                HeroSkillKind.Warcry => new[] { "radius", "amount" },
+                HeroSkillKind.Dread => new[] { "amount" },
+                _ => new[] { "radius", "percent" },
+            };
+            foreach (var key in new[] { "count", "radius", "percent", "below", "seconds", "amount" })
+            {
+                if (o.Has(key) && System.Array.IndexOf(own, key) < 0) o.Error($"\"{key}\" is not for a {SnakeName(kind)} skill");
+                if (!o.Has(key) && System.Array.IndexOf(own, key) >= 0 && !(kind == HeroSkillKind.Aura)) o.Error($"a {SnakeName(kind)} skill needs \"{key}\"");
+            }
+            _db.Add(new HeroSkillDef
+            {
+                Id = id,
+                Hero = hero,
+                Level = o.Int("level", 2, HeroSystem.MaxLevel, 2, required: true),
+                Kind = kind,
+                Name = o.Str("name", true) ?? id,
+                Description = o.Str("description", false) ?? "",
+                Count = o.Int("count", 0, 8, 0),
+                Radius = o.Int("radius", 0, 12, 0),
+                Percent = o.Int("percent", 0, 200, 0),
+                Below = o.Int("below", 0, 90, 0),
+                Ticks = o.Int("seconds", 0, MaxSeconds, 0) * Tps,
+                Amount = o.Int("amount", 0, 100, 0),
+            });
         }
 
         private void ReadOmen(Obj o)
@@ -1474,6 +2760,210 @@ public static class ContentLoader
                         return;
                     }
                 o.Error($"\"band\" names \"{band}\", which is not in bands.json");
+            });
+        }
+
+        private void ReadWorldEvent(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "kind", "name", "hint", "lore", "warn", "seconds", "radius", "damage", "lode", "beast", "count", "percent", "guard", "reward", "offers");
+            if (id == null) return;
+            foreach (var other in _db.WorldEvents)
+                if (other.Id == id)
+                {
+                    o.Error("another world event already has this id");
+                    return;
+                }
+            var kind = o.Enum("kind", WorldEventKind.Starfall, required: true);
+            string[] own = kind switch
+            {
+                WorldEventKind.Starfall => new[] { "radius", "damage", "lode" },
+                WorldEventKind.Migration => new[] { "beast", "count" },
+                WorldEventKind.BloodMoon => new[] { "percent", "guard", "reward" },
+                WorldEventKind.Wreck => new[] { "radius", "lode", "count" },
+                _ => new[] { "radius", "offers" },
+            };
+            foreach (var key in new[] { "radius", "damage", "lode", "beast", "count", "percent", "guard", "reward", "offers" })
+                if (o.Has(key) && System.Array.IndexOf(own, key) < 0) o.Error($"\"{key}\" is not for a {kind.ToString().ToLowerInvariant()} event");
+            var lode = kind is WorldEventKind.Starfall or WorldEventKind.Wreck ? o.Cost("lode") : System.Array.Empty<GoodAmount>();
+            if (kind == WorldEventKind.Wreck && lode.Length == 0) o.Error("needs a \"lode\": the hoard in the wreck's hold, { \"gold\": 300 }");
+            if (kind == WorldEventKind.Starfall)
+            foreach (var g in lode)
+                if (g.Good is not (Good.Gold or Good.Crystal or Good.IronOre)) o.Error($"\"lode\" has \"{g.Good}\": a star leaves only gold, crystal and iron_ore");
+            if (kind == WorldEventKind.Starfall && lode.Length == 0) o.Error("needs a \"lode\": the ore left in the crater, { \"gold\": 40 }");
+            var offers = new List<FairOffer>();
+            if (kind == WorldEventKind.Fair)
+            {
+                if (!o.E.TryGetProperty("offers", out var oe) || oe.ValueKind != JsonValueKind.Array || oe.GetArrayLength() == 0)
+                    o.Error("needs \"offers\": [ { \"give\": { \"food\": 100 }, \"get\": { \"iron\": 30 }, \"lots\": 3 } ]");
+                else
+                {
+                    int n = 0;
+                    foreach (var e in oe.EnumerateArray())
+                    {
+                        n++;
+                        var f = new Obj(_errors, o.File, "offer", $"{o.Where}, offer {n}", e);
+                        f.Keys("give", "get", "lots");
+                        var give = f.Cost("give");
+                        var get = f.Cost("get");
+                        if (give.Length != 1 || get.Length != 1) { f.Error("\"give\" and \"get\" are one good each"); continue; }
+                        offers.Add(new FairOffer { Give = give[0], Get = get[0], Lots = f.Int("lots", 1, 100, 3) });
+                    }
+                }
+            }
+            var def = new WorldEventDef
+            {
+                Id = id,
+                Kind = kind,
+                Name = o.Str("name", true) ?? id,
+                Hint = o.Str("hint", false) ?? "",
+                Lore = o.Str("lore", false) ?? "",
+                WarnTicks = o.Int("warn", 10, 600, 60) * Tps,
+                Ticks = o.Int("seconds", 10, 1800, 180, required: true) * Tps,
+                Radius = kind == WorldEventKind.Starfall ? o.Int("radius", 2, 8, 5) : kind == WorldEventKind.Fair ? o.Int("radius", 4, 32, 10)
+                    : kind == WorldEventKind.Wreck ? o.Int("radius", 2, 12, 4) : 0,
+                Damage = kind == WorldEventKind.Starfall ? o.Int("damage", 0, 1000, 60) : 0,
+                Lode = lode,
+                Count = kind == WorldEventKind.Migration ? o.Int("count", 1, 60, 12) : kind == WorldEventKind.Wreck ? o.Int("count", 1, 200, 10) : 0,
+                Percent = kind == WorldEventKind.BloodMoon ? o.Int("percent", 0, 300, 50) : 0,
+                Guard = kind == WorldEventKind.BloodMoon ? o.Int("guard", 0, 300, 100) : 0,
+                Reward = kind == WorldEventKind.BloodMoon ? o.Int("reward", 0, 500, 100) : 0,
+                Offers = offers.ToArray(),
+            };
+            _db.Add(def);
+            var beast = kind == WorldEventKind.Migration ? o.Str("beast", true) : null;
+            if (beast == null) return;
+            _resolve.Add(() =>
+            {
+                if (!_db.TryGetUnit(beast, out var u)) o.Error($"\"beast\" names \"{beast}\", which is not a unit");
+                else if (u.Role != UnitRole.Monster || u.Lair != null || u.Awakening > 0) o.Error($"\"beast\" names \"{beast}\", which should be a monster with no \"lair\" or \"awakening\"");
+                else def.Beast = u;
+            });
+        }
+
+        private void ReadWave(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "units", "boss", "repeat", "reward");
+            if (id == null) return;
+            foreach (var other in _db.Waves)
+                if (other.Id == id)
+                {
+                    o.Error("another wave already has this id");
+                    return;
+                }
+            var def = new WaveDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Boss = o.Bool("boss"),
+                Repeat = o.Bool("repeat"),
+                Reward = o.Cost("reward"),
+            };
+            _db.Add(def);
+            var counts = new List<(string Unit, int Count)>();
+            if (!o.E.TryGetProperty("units", out var v) || v.ValueKind != JsonValueKind.Object)
+                o.Error("needs \"units\": the monsters in it and how many of each, such as { \"wolf\": 4 }");
+            else
+                foreach (var p in v.EnumerateObject())
+                {
+                    if (!p.Value.TryGetInt32Safe(out int n) || n < 1 || n > 100)
+                        o.Error($"\"units\": {p.Name} should be a whole number from 1 to 100");
+                    else if (counts.Exists(c => c.Unit == p.Name)) o.Error($"\"units\" has {p.Name} twice");
+                    else counts.Add((p.Name, n));
+                }
+            if (counts.Count == 0) return;
+            _resolve.Add(() =>
+            {
+                var list = new List<(UnitDef, int)>();
+                foreach (var (unit, n) in counts)
+                {
+                    if (!_db.TryGetUnit(unit, out var u)) o.Error($"\"units\" names \"{unit}\", which is not a unit");
+                    else if (u.Role != UnitRole.Monster) o.Error($"\"units\" names \"{unit}\", which is not a wild monster (role \"monster\")");
+                    else list.Add((u, n));
+                }
+                def.Units = list.ToArray();
+            });
+        }
+
+        private void ReadSurvivalBoon(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "text", "icon", "kind", "rare", "once", "percent", "reward", "damage", "radius", "every", "count", "unit");
+            if (id == null) return;
+            if (_db.SurvivalBoon(id) != null)
+            {
+                o.Error("another survival boon already has this id");
+                return;
+            }
+            var kind = o.Enum("kind", SurvivalBoonKind.Bounty, required: true);
+            bool pct = kind is SurvivalBoonKind.Bounty or SurvivalBoonKind.Bulwark or SurvivalBoonKind.BloodOath or SurvivalBoonKind.Headsman
+                or SurvivalBoonKind.Greed or SurvivalBoonKind.Respite;
+            bool blast = kind is SurvivalBoonKind.Burst or SurvivalBoonKind.Storm;
+            bool count = kind is SurvivalBoonKind.Grave or SurvivalBoonKind.Turncoat or SurvivalBoonKind.Muster;
+            var def = new SurvivalBoonDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Text = o.Str("text", true) ?? "",
+                Icon = o.Str("icon", false) ?? "",
+                Kind = kind,
+                Rare = o.Bool("rare"),
+                Once = o.Bool("once"),
+                Percent = pct ? o.Int("percent", 1, 500, 0, required: true) : 0,
+                Reward = kind == SurvivalBoonKind.Greed ? o.Int("reward", 0, 1000, 0, required: true) : 0,
+                Damage = blast ? o.Int("damage", 1, 2000, 0, required: true) : 0,
+                Radius = blast ? o.Int("radius", 0, 12, 0, required: true) : 0,
+                Every = kind is SurvivalBoonKind.Storm or SurvivalBoonKind.Grave ? o.Int("every", 1, 600, 0, required: true) : 0,
+                Count = count ? o.Int("count", 1, 60, 0, required: true) : 0,
+            };
+            if (!pct && o.E.TryGetProperty("percent", out _)) o.Error($"\"percent\" is not for a {o.Str("kind", false)} boon");
+            _db.Add(def);
+            var unit = kind is SurvivalBoonKind.Grave or SurvivalBoonKind.Muster ? o.Str("unit", true) : null;
+            if (unit == null) return;
+            _resolve.Add(() =>
+            {
+                if (!_db.TryGetUnit(unit, out var u)) o.Error($"\"unit\" names \"{unit}\", which is not a unit");
+                else if (u.Role is UnitRole.Boat or UnitRole.Worker) o.Error($"\"unit\" names \"{unit}\", which is not a fighting unit");
+                else def.Unit = u;
+            });
+        }
+
+        private void ReadWaveTwist(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "text", "kind", "from", "percent", "units");
+            if (id == null) return;
+            foreach (var other in _db.WaveTwists)
+                if (other.Id == id)
+                {
+                    o.Error("another wave twist already has this id");
+                    return;
+                }
+            var kind = o.Enum("kind", WaveTwistKind.Pincer, required: true);
+            var def = new WaveTwistDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Text = o.Str("text", true) ?? "",
+                Kind = kind,
+                From = o.Int("from", 1, 100, 3),
+                Percent = kind is WaveTwistKind.Ironhide or WaveTwistKind.Frenzied or WaveTwistKind.Laden ? o.Int("percent", 1, 300, 0, required: true) : 0,
+            };
+            _db.Add(def);
+            if (kind != WaveTwistKind.Join) return;
+            var given = UnitCounts(o, "units", 20);
+            if (given.Count == 0) o.Error("a \"join\" twist needs \"units\": the monsters that come with the wave");
+            _resolve.Add(() =>
+            {
+                var list = new List<(UnitDef, int)>();
+                foreach (var (unit, n) in given)
+                {
+                    if (!_db.TryGetUnit(unit, out var u)) o.Error($"\"units\" names \"{unit}\", which is not a unit");
+                    else if (u.Role != UnitRole.Monster) o.Error($"\"units\" names \"{unit}\", which is not a wild monster (role \"monster\")");
+                    else list.Add((u, n));
+                }
+                def.Units = list.ToArray();
             });
         }
 
@@ -1633,7 +3123,7 @@ public static class ContentLoader
                 return;
             }
             var table = new Obj(_errors, file, "table", "the table", doc.RootElement);
-            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "cutRoads", "plague", "darkness", "curse", "slumber", "ward", "caveIn", "march", "roles");
+            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "boilingOil", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "cutRoads", "plague", "darkness", "curse", "slumber", "ward", "caveIn", "march", "roles");
             var combat = _db.Combat;
             combat.Strong = table.Decimal("strong", Fix64.One, Fix64.FromInt(10), Fix64.FromInt(2));
             combat.Structures = table.Decimal("structures", Fix64.Zero, Fix64.One, Fix64.FromRatio(1, 4));
@@ -1704,6 +3194,23 @@ public static class ContentLoader
                 };
                 if (combat.March.WaitTicks < combat.March.Ticks + combat.March.WindedTicks)
                     march.Error("\"wait\" should be at least \"time\" and \"winded\" together: a unit cannot march again before it has its breath back");
+            }
+            if (Part(table, "boilingOil", "{ \"reach\": 2, \"radius\": 1, \"least\": 2, \"wood\": 4, \"windup\": 1, \"scald\": 18, \"burn\": 7, \"time\": 6, \"machines\": 300, \"wait\": 20 }") is { } oil)
+            {
+                oil.Keys("reach", "radius", "least", "wood", "windup", "scald", "burn", "time", "machines", "wait");
+                combat.Oil = new OilRules
+                {
+                    Reach = oil.Int("reach", 0, 6, 2),
+                    Radius = oil.Int("radius", 0, 4, 1),
+                    Least = oil.Int("least", 1, 50, 2),
+                    Wood = oil.Int("wood", 0, 100, 4),
+                    WindupTicks = Math.Max(1, (oil.Decimal("windup", Fix64.Zero, Fix64.FromInt(10), Fix64.One, required: false) * Tps).RoundToInt()),
+                    Scald = oil.Int("scald", 0, 500, 18),
+                    Burn = oil.Int("burn", 0, 200, 7),
+                    Ticks = (oil.Decimal("time", Fix64.Zero, Fix64.FromInt(60), Fix64.FromInt(6), required: false) * Tps).RoundToInt(),
+                    Machines = oil.Int("machines", 0, 1000, 300),
+                    WaitTicks = (oil.Decimal("wait", Fix64.One, Fix64.FromInt(600), Fix64.FromInt(20), required: false) * Tps).RoundToInt(),
+                };
             }
             if (Part(table, "caltrops", "{ \"radius\": 2, \"height\": 1, \"time\": 60, \"damage\": 3, \"pace\": 50, \"hobble\": 4, \"wait\": 40 }") is { } caltrops)
             {
@@ -2363,6 +3870,37 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
                         break;
+                    case TechEffectType.Reaping:
+                        // { "type": "reaping", "percent": 50 }: the harvest of souls reaches "percent" further.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
+                        break;
+                    case TechEffectType.SoulMending:
+                    {
+                        // { "type": "soul_mending", "unit": "gravecaller", "hp": 8, "range": 5, "seconds": 3, "souls": 1 }:
+                        // each "unit" mends the most hurt of its side's dead in "range" by "hp" every "seconds", for "souls".
+                        o.Keys("type", "unit", "hp", "range", "seconds", "souls");
+                        var mender = o.Str("unit", true);
+                        UnitDef? unit = null;
+                        if (mender != null && !_db.TryGetUnit(mender, out unit)) o.Error($"\"unit\" is \"{mender}\", which is not a unit");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Unit = unit, Amount = o.Int("hp", 1, 1000, 0, required: true), Radius = o.Int("range", 1, 20, 5),
+                            Ticks = o.Int("seconds", 1, 60, 3) * Tps, Most = o.Int("souls", 0, 100, 1),
+                        });
+                        break;
+                    }
+                    case TechEffectType.RiseAgain:
+                    {
+                        // { "type": "rise_again", "unit": "skeleton", "radius": 6 }: an enemy soldier the player's units kill
+                        // within "radius" of one of their dead casters rises as a "unit" of theirs.
+                        o.Keys("type", "unit", "radius");
+                        var risen = o.Str("unit", true);
+                        UnitDef? unit = null;
+                        if (risen != null && !_db.TryGetUnit(risen, out unit)) o.Error($"\"unit\" is \"{risen}\", which is not a unit");
+                        effects.Add(new TechEffect { Type = type, Unit = unit, Radius = o.Int("radius", 1, 30, 6) });
+                        break;
+                    }
                     case TechEffectType.Tithe:
                         // { "type": "tithe", "mana": 5 }: an enemy unit killed by a unit of the player's gives them "mana".
                         o.Keys("type", "mana");
@@ -2804,9 +4342,27 @@ public static class ContentLoader
         }
 
         /// <summary>The content the game itself relies on.</summary>
+        /// <summary>A hero level that offers skills offers a choice: two or three of them.</summary>
+        private void CheckHeroSkills()
+        {
+            foreach (var u in _db.Units)
+            {
+                if (!u.Hero) continue;
+                for (int level = 2; level <= HeroSystem.MaxLevel; level++)
+                {
+                    int n = _db.SkillsAt(u, level).Count;
+                    if (n == 1) _errors.Add($"heroskills.json: the {u.Id} has one skill at level {level}; a level offers two or three, a choice");
+                    if (n > 3) _errors.Add($"heroskills.json: the {u.Id} has {n} skills at level {level}; a level offers two or three");
+                }
+            }
+        }
+
         private void CheckRequired()
         {
             if (_db.Factions.Count == 0) _errors.Add("factions.json: there must be at least one faction");
+            for (int f = 1; f < _db.Factions.Count; f++)
+                if (_db.Factions[f - 1].Preview && !_db.Factions[f].Preview)
+                    _errors.Add($"factions.json: {_db.Factions[f].Id} comes after {_db.Factions[f - 1].Id}, still being made (\"preview\"): those come last");
             if (!_db.TryGetBuilding("town_hall", out var hall) || hall.Kind != BuildingKind.TownHall)
                 _errors.Add("buildings.json: there must be a building \"town_hall\" of kind town_hall (every player starts with one)");
             else if (hall.Requires.Count > 0 || hall.Faction != null)
@@ -2833,6 +4389,7 @@ public static class ContentLoader
             var wild = new List<UnitDef>();
             var cavern = new List<UnitDef>();
             var game = new List<UnitDef>();
+            var vaultGuards = new List<UnitDef>();
             foreach (var u in _db.Units)
             {
                 var forms = new List<UnitDef>();
@@ -2845,6 +4402,7 @@ public static class ContentLoader
                 if (u.IsGame && u.Lair is { Count: > 0 }) game.Add(u);
                 if (u.Lair is { DuskTree: false, Count: > 0, Cavern: not CavernSpot.None }) cavern.Add(u);
                 if (u.Lair is { DuskTree: true }) _db.DuskWarden = u;
+                if (u.Lair is { Vault: true }) vaultGuards.Add(u);
             }
             _db.BaseUnits = bases.ToArray();
             _db.StartUnits = bases.FindAll(u => u.InStart && u.Faction == null).ToArray();
@@ -2859,6 +4417,7 @@ public static class ContentLoader
             _db.WildMonsters = wild.ToArray();
             _db.CavernMonsters = cavern.ToArray();
             _db.GameAnimals = game.ToArray();
+            _db.VaultGuards = vaultGuards.ToArray();
             foreach (var c in _db.CityStates)
             {
                 var hired = new List<UnitDef>();
@@ -2880,10 +4439,17 @@ public static class ContentLoader
             {
                 h.Add(f.Id);
                 h.Add(f.TamesMonsters ? 1 : 0);
+                h.Add(f.TameMost);
                 h.Add((int)f.DuskTree);
                 h.Add((int)f.AiStyle);
                 h.Add((int)f.Look);
                 if (f.Native) h.Add(3300);
+                if (f.Preview) h.Add(3301);
+                if (f.Souls is { } souls)
+                {
+                    h.Add(3302);
+                    h.Add(souls.Reach); h.Add(souls.PerDeath); h.Add(souls.Hero); h.Add(souls.Hall); h.Add(souls.HallTicks);
+                }
                 foreach (var (from, to) in f.UnitReplacements) { h.Add(from.Id); h.Add(to.Id); }
                 foreach (var (from, to) in f.BuildingReplacements) { h.Add(from.Id); h.Add(to.Id); }
                 if (f.Honour is { } hon)
@@ -3027,6 +4593,14 @@ public static class ContentLoader
                 h.Add(u.Undermine);
                 h.Add(u.Quicken);
                 h.Add(u.Hasten);
+                h.Add(u.Mire);
+                if (u.Greening is { } greening)
+                {
+                    h.Add(498);
+                    h.Add(greening.EveryTicks);
+                    h.Add(greening.Radius);
+                    h.Add(greening.Most);
+                }
                 h.Add(u.WorkPercent);
                 h.Add(u.EvolvesFrom?.Index ?? -1);
                 h.Add(u.FromDen ? 1 : 0);
@@ -3080,6 +4654,13 @@ public static class ContentLoader
                     h.Add(gore.Blow);
                     h.Add(gore.DownTicks);
                 }
+                if (u.Flight is { } flight)
+                {
+                    h.Add(197);
+                    h.Add(flight.Height);
+                    h.Add(flight.LowTicks);
+                    h.Add(flight.Snatch ? 1 : 0);
+                }
                 if (u.Rooted > 0 || u.FallsAsTree)
                 {
                     h.Add(86);
@@ -3115,6 +4696,7 @@ public static class ContentLoader
                     h.Add(lair.Leash);
                     h.Add(lair.Reward);
                     h.Add(lair.DuskTree ? 1 : 0);
+                    h.Add(lair.Vault ? 1 : 0);
                     h.Add(lair.Biome is { } b ? (int)b : -1);
                     h.Add(lair.Count);
                     h.Add(lair.AtStarts ? 1 : 0);
@@ -3124,8 +4706,23 @@ public static class ContentLoader
                     h.Add(lair.Ambush);
                     h.Add(lair.Pass ? 1 : 0);
                     h.Add(lair.Cave ? 1 : 0);
+                    h.Add(lair.Perch ? 1 : 0);
                     h.Add(lair.Totem?.Index ?? -1);
                     h.Add(lair.Hunt);
+                    h.Add(lair.Rivals.Count);
+                    foreach (var r in lair.Rivals) h.Add(r.Index);
+                    if (lair.Burrow is { } burrowDef)
+                    {
+                        h.Add(211);
+                        h.Add(burrowDef.Speed.Raw); h.Add(burrowDef.DigTicks); h.Add(burrowDef.Burst); h.Add(burrowDef.Radius);
+                        h.Add(burrowDef.Army); h.Add(burrowDef.Warn); h.Add(burrowDef.KnockTicks); h.Add(burrowDef.DazeTicks);
+                    }
+                    if (lair.Guise is { } guiseDef)
+                    {
+                        h.Add(212);
+                        h.Add(guiseDef.Spot); h.Add(guiseDef.WatchTicks); h.Add(guiseDef.Acts); h.Add(guiseDef.WorkTicks);
+                        h.Add(guiseDef.StallTicks); h.Add(guiseDef.Spoil); h.Add(guiseDef.CaughtTicks); h.Add(guiseDef.Town);
+                    }
                     if (lair.Rampage is { } rampage)
                     {
                         h.Add(rampage.FirstTicks);
@@ -3140,6 +4737,41 @@ public static class ContentLoader
                         h.Add(barrowDef.FirstTicks);
                         h.Add(barrowDef.Range);
                         h.Add(barrowDef.RiteTicks);
+                    }
+                    if (lair.Waylay is { } waylayDef)
+                    {
+                        h.Add(waylayDef.FirstTicks);
+                        h.Add(waylayDef.EveryTicks);
+                        h.Add(waylayDef.Party);
+                        h.Add(waylayDef.Range);
+                        h.Add(waylayDef.WaitTicks);
+                        h.Add(waylayDef.Spring);
+                        h.Add(waylayDef.Escort);
+                        h.Add(waylayDef.Carry);
+                        h.Add(waylayDef.Strike);
+                    }
+                    if (lair.Necro is { } necroHash)
+                    {
+                        h.Add(necroHash.FirstTicks);
+                        h.Add(necroHash.EveryTicks);
+                        h.Add(necroHash.Range);
+                        h.Add(necroHash.Blood);
+                        h.Add(necroHash.Field);
+                        h.Add(necroHash.CastTicks);
+                        h.Add(necroHash.Party);
+                        h.Add(necroHash.Most);
+                        h.Add(necroHash.Guards);
+                        h.Add(necroHash.March);
+                        h.Add(necroHash.Risen?.Index ?? -1);
+                    }
+                    if (lair.Warlord is { } war)
+                    {
+                        h.Add(war.FirstTicks); h.Add(war.RestTicks); h.Add(war.MusterTicks); h.Add(war.Band); h.Add(war.Grow);
+                        h.Add(war.Most); h.Add(war.Flee); h.Add(war.Escapes); h.Add(war.GiveUpTicks); h.Add(war.Prepared);
+                        h.Add(war.Hardened); h.Add(war.Bounty); h.Add(war.Chiefs.Count);
+                        foreach (var c in war.Chiefs) h.Add((int)c.Prey);
+                        h.Add(war.Axe?.Index ?? -1); h.Add(war.Shield?.Index ?? -1); h.Add(war.Pike?.Index ?? -1); h.Add(war.Bow?.Index ?? -1);
+                        h.Add(war.Relic?.Index ?? -1);
                     }
                     h.Add(lair.Prizes.Count);
                     foreach (var p in lair.Prizes)
@@ -3217,6 +4849,12 @@ public static class ContentLoader
                 h.Add(r.Hp);
                 h.Add(r.Damage);
                 h.Add(r.Armour);
+                h.Add(r.Hero ? 1 : 0);
+                h.Add(r.DropsFrom?.Id ?? "");
+                if (r.Power is { } pw)
+                {
+                    h.Add((int)pw.Kind); h.Add(pw.Radius); h.Add(pw.Percent); h.Add(pw.Speed); h.Add(pw.Ticks); h.Add(pw.EveryTicks);
+                }
                 if (r.Web is { } web)
                 {
                     h.Add(web.Pace);
@@ -3229,6 +4867,7 @@ public static class ContentLoader
                 h.Add(f.Id);
                 h.Add(f.Relic?.Index ?? -1);
                 h.Add(f.Goods);
+                h.Add(f.Deep ? 1 : 0);
             }
             h.Add(db.Bands.Count);
             foreach (var b in db.Bands)
@@ -3237,6 +4876,114 @@ public static class ContentLoader
                 h.Add(b.Workers);
                 h.Add(b.Goods);
                 h.Add(b.Omen ? 1 : 0);
+            }
+            h.Add(db.Companies.Count);
+            foreach (var c in db.Companies)
+            {
+                h.Add(c.Id);
+                h.Add(c.Leader.Index);
+                h.Add(c.Troops.Length);
+                foreach (var t in c.Troops) { h.Add(t.Unit.Index); h.Add(t.Count); }
+                h.Add(c.Fee);
+                h.Add(c.ContractTicks);
+                h.Add((int)c.Plan);
+                h.Add((int)c.Stance);
+                h.Add(c.Formation ? 1 : 0);
+                h.Add(c.FallBack);
+                h.Add((int)c.Temper);
+            }
+            h.Add(db.Waves.Count);
+            foreach (var w in db.Waves)
+            {
+                h.Add(w.Id);
+                h.Add(w.Boss ? 1 : 0);
+                h.Add(w.Repeat ? 1 : 0);
+                h.Add(w.Reward);
+                h.Add(w.Units.Length);
+                foreach (var (u, n) in w.Units) { h.Add(u.Index); h.Add(n); }
+            }
+            h.Add(db.Quests.Count);
+            foreach (var q in db.Quests)
+            {
+                h.Add(q.Id);
+                h.Add((int)q.Kind);
+                h.Add(q.Goods);
+                h.Add(q.Beasts.Length);
+                foreach (var u in q.Beasts) h.Add(u.Index);
+                h.Add(q.Guards?.Index ?? -1);
+                h.Add(q.Relic?.Index ?? -1);
+                h.Add(q.Joins?.Index ?? -1);
+                h.Add(q.Count);
+            }
+            h.Add(db.Leaders.Count);
+            foreach (var l in db.Leaders)
+            {
+                h.Add(l.Id);
+                h.Add((int)l.Temperament);
+                h.Add(l.Lines.Count);
+                foreach (var line in l.Lines) h.Add((int)line.When);
+            }
+            h.Add(db.Missions.Count);
+            foreach (var m in db.Missions)
+            {
+                h.Add(m.Id);
+                h.Add(m.Faction?.Index ?? -1); h.Add(m.Rival?.Index ?? -1);
+                h.Add(m.Hero?.Index ?? -1); h.Add(m.KeepHero ? 1 : 0); h.Add(m.Warband); h.Add(m.Goods);
+                foreach (var (u, n) in m.Units) { h.Add(u.Index); h.Add(n); }
+                h.Add(m.Stages.Count);
+                foreach (var st in m.Stages)
+                {
+                    h.Add((int)st.Goal); h.Add(st.Building?.Index ?? -1); h.Add(st.Count); h.Add(st.Seconds); h.Add(st.Bearing);
+                    h.Add(st.Distance); h.Add(st.Radius); h.Add(st.Limit); h.Add(st.Reward); h.Add(st.Forces.Count);
+                    foreach (var f in st.Forces)
+                    {
+                        h.Add(f.Bearing); h.Add(f.Distance); h.Add(f.Along); h.Add(f.Delay); h.Add(f.Trigger); h.Add((int)f.Target);
+                        foreach (var (u, n) in f.Units) { h.Add(u.Index); h.Add(n); }
+                    }
+                }
+            }
+            h.Add(db.Boons.Count);
+            foreach (var b in db.Boons)
+            {
+                h.Add(b.Id); h.Add(b.Goods); h.Add(b.Valor); h.Add(b.Banners); h.Add(b.Once ? 1 : 0);
+                foreach (var (u, n) in b.Units) { h.Add(u.Index); h.Add(n); }
+            }
+            h.Add(db.Twists.Count);
+            foreach (var t in db.Twists)
+            {
+                h.Add(t.Id);
+                h.Add(t.Fog ? 1 : 0); h.Add(t.DayNight ? 1 : 0); h.Add(t.Awakening ? 1 : 0); h.Add(t.WorldEvents ? 1 : 0);
+                h.Add(t.RivalGoods); h.Add(t.RivalValor); h.Add(t.LevelUp); h.Add(t.Goods); h.Add(t.MoreOffered); h.Add(t.Banners);
+                foreach (var (u, n) in t.RivalUnits) { h.Add(u.Index); h.Add(n); }
+            }
+            h.Add(db.SurvivalBoons.Count);
+            foreach (var b in db.SurvivalBoons)
+            {
+                h.Add(b.Id); h.Add((int)b.Kind); h.Add(b.Rare ? 1 : 0); h.Add(b.Once ? 1 : 0); h.Add(b.Percent); h.Add(b.Reward);
+                h.Add(b.Damage); h.Add(b.Radius); h.Add(b.Every); h.Add(b.Count); h.Add(b.Unit?.Index ?? -1);
+            }
+            h.Add(db.WaveTwists.Count);
+            foreach (var t in db.WaveTwists)
+            {
+                h.Add(t.Id); h.Add((int)t.Kind); h.Add(t.From); h.Add(t.Percent);
+                foreach (var (u, n) in t.Units) { h.Add(u.Index); h.Add(n); }
+            }
+            h.Add(db.Regions.Count);
+            foreach (var r in db.Regions)
+            {
+                h.Add(r.Id);
+                h.Add(r.Start ? 1 : 0); h.Add(r.Final ? 1 : 0);
+                h.Add(r.Fog ? 1 : 0); h.Add(r.DayNight ? 1 : 0); h.Add(r.Awakening ? 1 : 0); h.Add(r.WorldEvents ? 1 : 0); h.Add(r.Dominion ? 1 : 0);
+                h.Add(r.RivalGoods);
+                foreach (var l in r.Links) h.Add(l.Index);
+                foreach (var v in r.Rivals) { h.Add(v.Faction.Index); h.Add((int)v.Level); h.Add(v.Leader?.Index ?? -1); }
+            }
+            h.Add(db.HeroSkills.Count);
+            foreach (var k in db.HeroSkills)
+            {
+                h.Add(k.Id);
+                h.Add(k.Hero.Index); h.Add(k.Level); h.Add((int)k.Kind);
+                h.Add(k.Count); h.Add(k.Radius); h.Add(k.Percent); h.Add(k.Below); h.Add(k.Ticks); h.Add(k.Amount);
             }
             h.Add(db.Omens.Count);
             foreach (var m in db.Omens)
@@ -3247,6 +4994,16 @@ public static class ContentLoader
                 h.Add(m.Band?.Index ?? -1);
                 h.Add(m.Beasts.Length);
                 foreach (var u in m.Beasts) h.Add(u.Index);
+            }
+            h.Add(db.WorldEvents.Count);
+            foreach (var w in db.WorldEvents)
+            {
+                h.Add(w.Id);
+                h.Add((int)w.Kind);
+                h.Add(w.WarnTicks); h.Add(w.Ticks); h.Add(w.Radius); h.Add(w.Damage); h.Add(w.Count); h.Add(w.Percent); h.Add(w.Guard); h.Add(w.Reward);
+                h.Add(w.Beast?.Index ?? -1);
+                foreach (var g in w.Lode) { h.Add((int)g.Good); h.Add(g.Amount); }
+                foreach (var f in w.Offers) { h.Add((int)f.Give.Good); h.Add(f.Give.Amount); h.Add((int)f.Get.Good); h.Add(f.Get.Amount); h.Add(f.Lots); }
             }
             return h.Value;
         }

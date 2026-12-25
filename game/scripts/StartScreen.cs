@@ -22,10 +22,52 @@ namespace Rts.Game;
 /// </summary>
 public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog, AiLevel Level = AiLevel.Normal, bool DayNight = false,
     bool TestMode = false, bool Dominion = false, bool Awakening = false, IReadOnlyList<string?>? Factions = null, int Size = 0,
-    bool Automation = false, int Players = 2, IReadOnlyList<AiLevel>? Levels = null, string? Map = null, bool Tutorial = false, bool Landfall = false)
+    bool Automation = false, int Players = 2, IReadOnlyList<AiLevel>? Levels = null, string? Map = null, bool Tutorial = false, bool Landfall = false,
+    bool Survival = false, IReadOnlyList<string?>? Leaders = null, string? Mission = null, bool WorldEvents = false,
+    string? Conquest = null)
 {
+    /// <summary>
+    /// The match for a conquest battle (see <see cref="Rts.Sim.World.ConquestRun"/>, <see cref="ConquestPanel"/>): you are
+    /// player 0, the west, playing the conquest's faction against the rivals the run dealt the region at their levels with
+    /// their leaders, on the region's own land (<see cref="Rts.Sim.World.ConquestRun.BattleSeed"/>) with its own twist
+    /// and the one the run dealt it; <see cref="Conquest"/> is the battle written as one word (<see cref="Rts.Sim.World.ConquestBattle.Encode"/>).
+    /// </summary>
+    public static MatchSetup ForConquest(Rts.Sim.World.ConquestRun run, Rts.Sim.Content.ConquestRegionDef r)
+    {
+        var factions = new List<string?> { run.Faction.Id };
+        var levels = new List<AiLevel> { AiLevel.Normal };
+        var leaders = new List<string?> { "" };
+        var battle = run.Battle(r);
+        var rivals = run.RivalsOf(r);
+        foreach (var rival in rivals)
+        {
+            factions.Add(rival.Faction.Id);
+            levels.Add(rival.Level);
+            leaders.Add(rival.Leader?.Id);
+        }
+        return new MatchSetup(run.BattleSeed(r), 0, Computer: true, battle.Fog, rivals[0].Level, battle.DayNight, Dominion: battle.Dominion,
+            Awakening: battle.Awakening, Factions: factions, Players: 1 + rivals.Count, Levels: levels, Leaders: leaders,
+            WorldEvents: battle.WorldEvents, Conquest: battle.Encode());
+    }
+
+    /// <summary>
+    /// The match for a story mission (see <see cref="Rts.Sim.World.CampaignSystem"/>): you are player 0, the west, playing the
+    /// mission's faction, its computer rival (if any) in the east at its level with its leader, and its own fog of war, day and
+    /// night, Landfall and Awakening.
+    /// </summary>
+    public static MatchSetup ForMission(Rts.Sim.Content.MissionDef m, ulong seed) =>
+        new(seed, 0, Computer: m.Rival != null, m.Fog, m.RivalLevel, m.DayNight, Awakening: m.Awakening,
+            Factions: new string?[] { m.Faction.Id, m.Rival?.Id }, Landfall: m.Landfall,
+            Leaders: new string?[] { "", m.RivalLeader?.Id ?? "" }, Mission: m.Id);
+
     /// <summary>The level player <paramref name="p"/> plays at, if a computer plays it.</summary>
     public AiLevel LevelOf(int p) => Levels is { } levels && p >= 0 && p < levels.Count ? levels[p] : Level;
+
+    /// <summary>
+    /// The leader of player <paramref name="p"/> if a computer plays it (see <see cref="AiPlayer.Leader"/>): a leader's id, ""
+    /// for none, or <see cref="AiPlayer.AnyLeader"/> for one by chance (also when <see cref="Leaders"/> gives nothing).
+    /// </summary>
+    public string? LeaderOf(int p) => Leaders is { } leaders && p >= 0 && p < leaders.Count && leaders[p] is { } id ? id : AiPlayer.AnyLeader;
 }
 
 /// <summary>
@@ -99,7 +141,7 @@ public partial class StartScreen : CanvasLayer
     /// <summary>Your faction, as picked.</summary>
     private FactionDef _mine = null!;
     /// <summary>Each rival's faction and computer level, as picked, in the order they take the starts that are not yours.</summary>
-    private readonly List<(FactionDef Faction, AiLevel Level)> _rivals = new();
+    private readonly List<(FactionDef Faction, AiLevel Level, string Leader)> _rivals = new();
     /// <summary>The rows of rivals (one per rival), and the Add rival button under them.</summary>
     private GridContainer _rivalRows = null!;
     private Button _addRival = null!;
@@ -113,6 +155,8 @@ public partial class StartScreen : CanvasLayer
     private CheckButton _dominion = null!;
     private CheckButton _awakening = null!;
     private CheckButton _landfall = null!;
+    private CheckButton _worldEvents = null!;
+    private CheckButton _survival = null!;
     private CheckButton _automation = null!;
     private OptionButton _size = null!;
 
@@ -121,7 +165,10 @@ public partial class StartScreen : CanvasLayer
     {
         (Rts.Sim.World.RegionGenerator.DefaultSize, "Standard", "768 by 768 blocks: the usual map."),
         (Rts.Sim.World.RegionGenerator.LargeSize, "Large", "1024 by 1024 blocks: nearly twice the land, farther apart, and the land beyond the usual map's " +
-            "is twice as thick with monster lairs. Takes longer to make and to cross."),
+            "is twice as thick with monster lairs, its far reaches a frontier of elder lairs and guarded gold. Takes longer to make and to cross."),
+        (Rts.Sim.World.RegionGenerator.VastSize, "Vast (needs more memory)", "Needs more memory than the large map: about 4 GB at its peak. 1536 by 1536 blocks: four times the usual land, most of it a perilous frontier far from every town, " +
+            "where elder lairs keep bigger packs and pay double, and motherlodes of gold and crystal lie under their keepers' eyes. " +
+            "Takes much longer to make and to cross; best for 4 or more sides."),
     };
 
     /// <summary>The computer player's levels on the start screen, in the order shown.</summary>
@@ -169,7 +216,7 @@ public partial class StartScreen : CanvasLayer
             setup.Factions is { } chosen && p < chosen.Count && chosen[p] is { } id && content.TryGetFaction(id, out var f) ? f : UsualFaction(p);
         _mine = Picked(_player);
         for (int p = 0; p < players; p++)
-            if (p != _player) _rivals.Add((Picked(p), setup.LevelOf(p)));
+            if (p != _player) _rivals.Add((Picked(p), setup.LevelOf(p), setup.LeaderOf(p) is { Length: > 0 } id ? id : AiPlayer.AnyLeader));
         UiStyle.UseFor(_mine);
 
         var look = UiStyle.Current;
@@ -238,6 +285,7 @@ public partial class StartScreen : CanvasLayer
         column.AddChild(_factionGrid);
         foreach (var faction in content.Factions)
         {
+            if (faction.Preview) continue; // still being made (the Gravebound): offered once it is (see FactionDef.Preview)
             var card = FactionCard(faction, out var b);
             _factionGrid.AddChild(card);
             _factionCards.Add(card);
@@ -420,6 +468,38 @@ public partial class StartScreen : CanvasLayer
         _landfall.AddThemeFontSizeOverride("font_size", 16);
         rules.AddChild(_landfall);
 
+        _worldEvents = new CheckButton
+        {
+            Name = "start_world_events",
+            Text = "World events",
+            ButtonPressed = setup.WorldEvents,
+            FocusMode = Control.FocusModeEnum.None,
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin,
+            TooltipText = "Now and then something happens to the whole land, announced ahead so every side can get ready: a great " +
+                          "star falls with gold and crystal in its crater, a herd of elk crosses the map, a blood moon rouses the " +
+                          "monsters (and doubles the spoils of their lairs), or a travelling fair sets up between the towns. " +
+                          "Off: none of them come.",
+        };
+        _worldEvents.AddThemeFontSizeOverride("font_size", 16);
+        rules.AddChild(_worldEvents);
+
+        _survival = new CheckButton
+        {
+            Name = "start_survival",
+            Text = "Survival: hold out against the horde",
+            ButtonPressed = setup.Survival,
+            FocusMode = Control.FocusModeEnum.None,
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin,
+            TooltipText = "You alone, with no rivals: waves of the wild's monsters and raiders come for your town hall, bigger each " +
+                          "time, with a boss every fifth wave. You are told of each wave 40 seconds before it comes and where from, " +
+                          "and each one beaten leaves goods and a quiet spell to rebuild. It goes on until your town falls; your score " +
+                          "is the waves beaten and the monsters killed. Every run is its own: each wave beaten deals you three boons to " +
+                          "take one from (rare ones after a boss), and from the third wave each wave comes with a twist. " +
+                          "Off: the usual match against your rivals.\n\nYour best runs:\n" + SurvivalBook.Describe(),
+        };
+        _survival.AddThemeFontSizeOverride("font_size", 16);
+        rules.AddChild(_survival);
+
         _automation = new CheckButton
         {
             Name = "start_automation",
@@ -470,6 +550,29 @@ public partial class StartScreen : CanvasLayer
         Hud.Frame(tutorial, Hud.PlainColour);
         tutorial.Pressed += () => StartPressed?.Invoke(TutorialSetup());
         startRow.AddChild(tutorial);
+        // The campaign: story missions played in order, each won opening the next.
+        var campaign = Hud.MakeButton("Campaign");
+        campaign.Name = "start_campaign";
+        campaign.ToggleMode = false;
+        campaign.AddThemeFontSizeOverride("font_size", 18);
+        campaign.CustomMinimumSize = new Vector2(150, 52);
+        campaign.TooltipText = "Two campaigns of story missions played in order, each with its own objectives and a twist: The Ashmane War, " +
+                               "the settlers' landfall on the wild coast and their war with Korrak Ashmane; and The Hollow Crown, the Gravebound " +
+                               "rising from the barrows to crown a dead king. Each mission won opens the next.";
+        Hud.Frame(campaign, Hud.PlainColour);
+        campaign.Pressed += () => CampaignPanel.Toggle(this, _content.Missions, m => StartPressed?.Invoke(MatchSetup.ForMission(m, CurrentSetup().Seed)));
+        startRow.AddChild(campaign);
+        // The conquest: a map of regions taken one battle at a time, rewards and veterans carried from one to the next.
+        var conquest = Hud.MakeButton("Conquest");
+        conquest.Name = "start_conquest";
+        conquest.ToggleMode = false;
+        conquest.AddThemeFontSizeOverride("font_size", 18);
+        conquest.CustomMinimumSize = new Vector2(150, 52);
+        conquest.TooltipText = "Conquer the Sundered Realm one region at a time: every region its own land, rival and twist. " +
+                               "Each region taken gives a lasting reward of your choice, and your heroes and best veterans march on to the next battle.";
+        Hud.Frame(conquest, Hud.PlainColour);
+        conquest.Pressed += () => ConquestPanel.Toggle(this, _content, chosen => StartPressed?.Invoke(chosen));
+        startRow.AddChild(conquest);
 
         // Multiplayer (issue #382): host these choices for others to join, or join someone else's match.
         var net = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -534,6 +637,12 @@ public partial class StartScreen : CanvasLayer
         ShowRivals();
         Relayout();
         GetViewport().SizeChanged += Relayout;
+        // Back from a conquest battle: straight to the conquest map.
+        if (ConquestPanel.ReopenOnMenu)
+        {
+            ConquestPanel.ReopenOnMenu = false;
+            Callable.From(() => ConquestPanel.Toggle(this, _content, chosen => StartPressed?.Invoke(chosen))).CallDeferred();
+        }
     }
 
     public override void _ExitTree()
@@ -553,7 +662,7 @@ public partial class StartScreen : CanvasLayer
     /// </summary>
     private void Relayout()
     {
-        int count = Math.Max(1, _content.Factions.Count);
+        int count = Math.Max(1, _factionCards.Count);
         int columns = count <= 4 ? count : (count + 1) / 2;
         // The panel's own margins (28 a side) and a little room round it.
         int window = (int)GetViewport().GetVisibleRect().Size.X - 2 * 28 - 2 * 16;
@@ -670,9 +779,9 @@ public partial class StartScreen : CanvasLayer
     /// <summary>The choices as they stand, for scripted tests.</summary>
     public string Describe() =>
         $"player={_player} faction={_mine.Id} rival={_rivals[0].Faction.Id} rivals={_rivals.Count} sides={Sides()} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
-        $"level={_rivals[0].Level.ToString().ToLowerInvariant()} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} landfall={(_landfall.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
+        $"level={_rivals[0].Level.ToString().ToLowerInvariant()} leader={_rivals[0].Leader} leaders={_content.Leaders.Count} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} landfall={(_landfall.ButtonPressed ? 1 : 0)} events={(_worldEvents.ButtonPressed ? 1 : 0)} survival={(_survival.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
         $"cards_fit={(CardsFit() ? 1 : 0)} map={SelectedMap?.Name ?? "generated"} achievements={AchievementBook.Count(_content.Achievements)}/{_content.Achievements.Count} " +
-        $"achievements_open={(AchievementsPanel.IsOpen ? 1 : 0)} {EncyclopediaPanel.Describe()}";
+        $"achievements_open={(AchievementsPanel.IsOpen ? 1 : 0)} {CampaignPanel.Describe(_content.Missions)} {ConquestPanel.Describe(_content)} {EncyclopediaPanel.Describe()}";
 
     /// <summary>Whether every faction card is inside the window's width and every description inside its card.</summary>
     private bool CardsFit()
@@ -739,7 +848,7 @@ public partial class StartScreen : CanvasLayer
         {
             _player = Math.Min(_player, map.Starts - 1);
             while (_rivals.Count > map.Starts - 1) _rivals.RemoveAt(_rivals.Count - 1);
-            while (_rivals.Count < map.Starts - 1) _rivals.Add((UsualFaction(RivalPlayer(_rivals.Count)), _rivals[0].Level));
+            while (_rivals.Count < map.Starts - 1) _rivals.Add((UsualFaction(RivalPlayer(_rivals.Count)), _rivals[0].Level, AiPlayer.AnyLeader));
         }
         ShowRivals();
     }
@@ -749,9 +858,12 @@ public partial class StartScreen : CanvasLayer
     {
         ulong seed = ulong.TryParse(_seed.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var s) ? s : RandomSeed();
         var levels = new AiLevel[Players];
+        var leaders = new string?[Players];
         for (int p = 0; p < Players; p++) levels[p] = p == _player ? _rivals[0].Level : _rivals[p < _player ? p : p - 1].Level;
+        for (int p = 0; p < Players; p++) leaders[p] = p == _player ? null : _rivals[p < _player ? p : p - 1].Leader;
         return new MatchSetup(seed, _player, _computer.ButtonPressed, _fog.ButtonPressed, _rivals[0].Level, _dayNight.ButtonPressed, _test.ButtonPressed,
-            _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize, _automation.ButtonPressed, Players, levels, SelectedMap?.Name, Landfall: _landfall.ButtonPressed);
+            _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize, _automation.ButtonPressed, Players, levels, SelectedMap?.Name, Landfall: _landfall.ButtonPressed,
+            Survival: _survival.ButtonPressed, Leaders: leaders, WorldEvents: _worldEvents.ButtonPressed);
     }
 
     /// <summary>
@@ -803,7 +915,7 @@ public partial class StartScreen : CanvasLayer
             // The first rival keeps its faction, unless it is the one you take: then it takes yours (pick it again
             // under Against for a mirror match). The rivals keep their order, taking the starts that are not yours.
             var first = _rivals[0];
-            if (first.Faction == faction && _mine != faction) _rivals[0] = (_mine, first.Level);
+            if (first.Faction == faction && _mine != faction) _rivals[0] = (_mine, first.Level, first.Leader);
             if (faction.Index < Starts) _player = faction.Index;
             _mine = faction;
             ShowRivals();
@@ -836,7 +948,7 @@ public partial class StartScreen : CanvasLayer
     {
         if (_rivals.Count >= MaxRivals) return;
         int p = RivalPlayer(_rivals.Count);
-        _rivals.Add((UsualFaction(p), _rivals[0].Level));
+        _rivals.Add((UsualFaction(p), _rivals[0].Level, AiPlayer.AnyLeader));
         ShowRivals();
     }
 
@@ -907,6 +1019,8 @@ public partial class StartScreen : CanvasLayer
         faction.AddThemeFontSizeOverride("font_size", 16);
         for (int f = 0; f < _content.Factions.Count; f++)
         {
+            // A faction still being made is not offered. Those come last in the data, so each item's index stays its faction's.
+            if (_content.Factions[f].Preview) continue;
             faction.AddItem(_content.Factions[f].Name, f);
             faction.SetItemTooltip(f, $"Rival {k + 1} plays the {_content.Factions[f].Name}" + (_content.Factions[f] == _mine ? ", as you do" : ""));
         }
@@ -914,7 +1028,7 @@ public partial class StartScreen : CanvasLayer
         faction.TooltipText = "This rival's faction: the same as yours makes a mirror match";
         faction.ItemSelected += f =>
         {
-            _rivals[k] = (_content.Factions[(int)f], _rivals[k].Level);
+            _rivals[k] = (_content.Factions[(int)f], _rivals[k].Level, _rivals[k].Leader);
             ShowWhere();
         };
         row.AddChild(faction);
@@ -929,11 +1043,33 @@ public partial class StartScreen : CanvasLayer
         }
         level.TooltipText = "How well the computer plays this rival";
         level.Disabled = !_computer.ButtonPressed;
+        // Its leader (data/leaders.json): by chance, or one picked; how it plays is in the tooltip.
+        var leader = new OptionButton { Name = $"start_rival{k + 1}_leader", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(160, 0) };
+        leader.AddThemeFontSizeOverride("font_size", 16);
+        leader.AddItem("Any leader", 0);
+        leader.SetItemTooltip(0, "A leader picked by chance as the match starts");
+        for (int l = 0; l < _content.Leaders.Count; l++)
+        {
+            var def = _content.Leaders[l];
+            leader.AddItem($"{def.Name} ({def.Temperament.ToString().ToLowerInvariant()})", l + 1);
+            leader.SetItemTooltip(l + 1, $"{def.FullName}: {def.Description}");
+            if (def.Id == _rivals[k].Leader) leader.Select(l + 1);
+        }
+        if (_rivals[k].Leader == AiPlayer.AnyLeader) leader.Select(0);
+        leader.TooltipText = "Who leads this rival, and so how it plays: a raider harasses early, a builder walls in and holds its ground, " +
+            "a schemer strikes where your army is not, a steady leader plays a straight game. Its leader also speaks to you through your alerts.";
+        leader.Disabled = !_computer.ButtonPressed || _rivals[k].Level == AiLevel.Classic;
+        leader.ItemSelected += l =>
+        {
+            _rivals[k] = (_rivals[k].Faction, _rivals[k].Level, l == 0 ? AiPlayer.AnyLeader : _content.Leaders[(int)l - 1].Id);
+        };
         level.ItemSelected += l =>
         {
-            _rivals[k] = (_rivals[k].Faction, Levels[(int)l].Level);
+            _rivals[k] = (_rivals[k].Faction, Levels[(int)l].Level, _rivals[k].Leader);
+            leader.Disabled = !_computer.ButtonPressed || Levels[(int)l].Level == AiLevel.Classic;
         };
         row.AddChild(level);
+        row.AddChild(leader);
 
         var where = Hud.MakeLabel(Where(p), 14);
         where.ThemeTypeVariation = UiStyle.Dim;

@@ -26,7 +26,7 @@ namespace Rts.Game;
 /// Its controls are named for scripted input: test_tab_place, test_cat_unit (and _building, _tree, _block,
 /// _lair, _blood, _erase), test_item, test_owner, test_size, test_height, test_place, test_heal, test_kill,
 /// test_remove, test_bleed, test_veteran, test_wound, test_switch, test_weather_storm (and the others), test_time_6 (and
-/// 12, 20, 0), test_goods_P, test_techs_P, test_cheat_NAME_P (instantbuild, instanttrain, instantresearch,
+/// 12, 20, 0), test_goods_P, test_techs_P, test_speciality_KIND (forge, farm, trade, war, magic), test_power_P, test_cheat_NAME_P (instantbuild, instanttrain, instantresearch,
 /// invulnerable), test_step, test_save, test_scenarios, test_load.
 /// </summary>
 public partial class TestPanel : CanvasLayer
@@ -427,6 +427,25 @@ public partial class TestPanel : CanvasLayer
             b.TooltipText = omen.Name + (omen.Kind == Rts.Sim.Content.OmenKind.Eclipse ? " (by day, with day and night on)" : "");
             omens.AddChild(b);
         }
+        // World events (WorldEventSystem): announce one now, its warning and all, in place of any on.
+        page.AddChild(Hud.MakeLabel("World events", 13));
+        var events = Grid(2);
+        page.AddChild(events);
+        foreach (var ev in _sim.Content.WorldEvents)
+        {
+            int index = ev.Index;
+            string label = ev.Kind switch
+            {
+                Rts.Sim.Content.WorldEventKind.Starfall => "Great starfall",
+                Rts.Sim.Content.WorldEventKind.Migration => "Migration",
+                Rts.Sim.Content.WorldEventKind.BloodMoon => "Blood moon",
+                Rts.Sim.Content.WorldEventKind.Fair => "Travelling fair",
+                _ => "Treasure wreck", // (it read "Travelling fair" twice)
+            };
+            var b = Small(label, "test_event_" + ev.Id, () => Issue(new SandboxWorldEventCommand(PlayerControl.LocalPlayer, index)));
+            b.TooltipText = $"{ev.Name}, announced now: it comes in {ev.WarnTicks / Simulation.TicksPerSecond} seconds.";
+            events.AddChild(b);
+        }
         page.AddChild(Hud.MakeLabel("Goods and techs", 13));
         var give = Grid(2);
         page.AddChild(give);
@@ -437,6 +456,17 @@ public partial class TestPanel : CanvasLayer
             string who = _sim.Economy.Player(p).Faction.Name;
             give.AddChild(Small($"+1000 goods: {who}", $"test_goods_{p}", () => Issue(new SandboxGoodsCommand(PlayerControl.LocalPlayer, pp, 1000))));
             give.AddChild(Small($"All techs: {who}", $"test_techs_{p}", () => Issue(new SandboxTechCommand(PlayerControl.LocalPlayer, pp, "all"))));
+        }
+        // Town specialities (EconomySystem.Specialities.cs): your towns renowned for one at once.
+        page.AddChild(Hud.MakeLabel("Your towns renowned for", 13));
+        var special = Grid(3);
+        page.AddChild(special);
+        foreach (var kind in new[] { Rts.Sim.Economy.Speciality.Forge, Rts.Sim.Economy.Speciality.Farm, Rts.Sim.Economy.Speciality.Trade,
+                     Rts.Sim.Economy.Speciality.War, Rts.Sim.Economy.Speciality.Magic })
+        {
+            string id = kind.ToString().ToLowerInvariant();
+            special.AddChild(Small(SpecialityLook.Name(kind), $"test_speciality_{id}",
+                () => Issue(new SandboxTechCommand(PlayerControl.LocalPlayer, PlayerControl.LocalPlayer, "speciality-" + id))));
         }
         return page;
     }
@@ -462,6 +492,15 @@ public partial class TestPanel : CanvasLayer
                 g.AddChild(b);
                 _cheats.Add((b, p, cheat));
             }
+        }
+        // Faction powers charged at once (and awake from the first minute), on this short page so the panel grows no taller.
+        var charge = Grid(2);
+        page.AddChild(charge);
+        foreach (int p in Owners)
+        {
+            if (p == Simulation.WildPlayer) continue;
+            int pp = p;
+            charge.AddChild(Small($"Charge power: {_sim.Economy.Player(p).Faction.Name}", $"test_power_{p}", () => Issue(new SandboxTechCommand(PlayerControl.LocalPlayer, pp, "power"))));
         }
         return page;
     }

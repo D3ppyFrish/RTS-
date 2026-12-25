@@ -31,7 +31,8 @@ public partial class BuildingDressing : Node3D
     private sealed class Dressed
     {
         public long Key;
-        public MeshInstance3D? Mesh;
+        /// <summary>The dressing's mesh, or for a building drawn as its model one mesh for each level of detail under it.</summary>
+        public Node3D? Mesh;
         public int Triangles;
     }
 
@@ -42,6 +43,8 @@ public partial class BuildingDressing : Node3D
     public static int Count { get; private set; }
     public static int Triangles { get; private set; }
     public static int Scaffolds { get; private set; }
+    /// <summary>Buildings drawn as their sculpted model (see <see cref="BuildingModels"/>), for <c>print</c>.</summary>
+    public static int Modelled { get; private set; }
 
     public void Init(Simulation sim, FogOfWar fog, Material material)
     {
@@ -54,26 +57,28 @@ public partial class BuildingDressing : Node3D
     {
         if (!On || !LowPolyBuildings.On || !ChunkRenderer.LowPoly) return;
         _seen.Clear();
-        int count = 0, tris = 0, scaffolds = 0;
+        int count = 0, tris = 0, scaffolds = 0, modelledCount = 0;
         foreach (var b in _sim.Buildings.All)
         {
             bool site = b.State == BuildingState.Site && b.Placed > 0;
             if (!b.Active && !site) continue;
-            if (b.Look != BuildingLook.Standard) continue;
+            if (b.Look != BuildingLook.Standard && !ReferenceEquals(b.Shape, b.Def)) continue; // a hive mound's look, but for a mound already
             if (!_fog.HasSeen(b.X + b.Def.SizeX / 2, b.Z + b.Def.SizeZ / 2) || _fog.Hidden(b)) continue;
             _seen.Add(b.Id);
-            long key = KeyOf(b, site);
+            bool modelled = !site && BuildingModels.Shows(_sim, b);
+            long key = KeyOf(b, site) * 3 + (modelled ? 1 : 0);
             if (!_dressed.TryGetValue(b.Id, out var d)) _dressed[b.Id] = d = new Dressed { Key = key - 1 };
             if (d.Key != key)
             {
                 d.Key = key;
-                Rebuild(b, site, d);
+                Rebuild(b, site, modelled, d);
             }
             if (d.Mesh != null)
             {
                 count++;
                 tris += d.Triangles;
                 if (site) scaffolds++;
+                if (modelled) modelledCount++;
             }
         }
         // Buildings gone, hidden or no longer seen.
@@ -86,7 +91,7 @@ public partial class BuildingDressing : Node3D
                 _dressed[id].Mesh?.QueueFree();
                 _dressed.Remove(id);
             }
-        (Count, Triangles, Scaffolds) = (count, tris, scaffolds);
+        (Count, Triangles, Scaffolds, Modelled) = (count, tris, scaffolds, modelledCount);
     }
 
     /// <summary>What a building's dressing depends on: when it changes, the dressing is made again.</summary>
@@ -103,12 +108,36 @@ public partial class BuildingDressing : Node3D
         }
     }
 
-    private void Rebuild(Building b, bool site, Dressed d)
+    private void Rebuild(Building b, bool site, bool modelled, Dressed d)
     {
         d.Mesh?.QueueFree();
         d.Mesh = null;
         var kit = new DressingKit();
         var at = new Place(_fog.World, b, kit);
+        if (modelled)
+        {
+            // The model's meshes, one for each level of detail, shown by distance; made once for every building of the
+            // kind and colour (see BuildingModels.MeshOf).
+            var holder = new Node3D { Position = new Vector3(b.X, b.Y, b.Z) * ChunkMesher.BlockSize };
+            int levels = BuildingModels.Levels;
+            for (int level = 0; level < levels; level++)
+            {
+                var (levelMesh, tris) = BuildingModels.MeshOf(_sim, b, at.Team, level, _material);
+                if (levelMesh == null) continue;
+                if (level == 0) d.Triangles = tris;
+                holder.AddChild(new MeshInstance3D
+                {
+                    Mesh = levelMesh,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+                    VisibilityRangeBegin = level == 0 ? 0f : BuildingModels.LevelFrom[level],
+                    VisibilityRangeEnd = level + 1 < levels ? BuildingModels.LevelFrom[level + 1] : 0f,
+                });
+            }
+            if (holder.GetChildCount() == 0) { holder.Free(); return; }
+            d.Mesh = holder;
+            AddChild(holder);
+            return;
+        }
         if (site) Scaffold(at, b);
         else Dress(at, b.Def.Id);
         if (kit.Out.Count == 0) return;

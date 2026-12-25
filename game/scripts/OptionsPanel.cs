@@ -15,10 +15,13 @@ public partial class OptionsPanel : CanvasLayer
 {
     private static OptionsPanel? _open;
 
-    private CheckButton _fullscreen = null!, _vsync = null!, _edge = null!;
-    private OptionButton _fps = null!, _scale = null!, _shadows = null!, _lighting = null!;
+    private CheckButton _fullscreen = null!, _vsync = null!, _edge = null!, _battleAlerts = null!, _hints = null!;
+    private OptionButton _fps = null!, _scale = null!, _shadows = null!, _lighting = null!, _townLife = null!;
     private HSlider _volume = null!, _pan = null!, _rotate = null!;
     private Label _volumeText = null!, _panText = null!, _rotateText = null!;
+    /// <summary>The effects, ambience and music sliders and their values, by <see cref="Sound.SoundGroup"/>.</summary>
+    private readonly HSlider[] _groups = new HSlider[3];
+    private readonly Label[] _groupTexts = new Label[3];
     private bool _filling;
     private VBoxContainer _main = null!, _keys = null!;
     private Label _keysNote = null!;
@@ -78,6 +81,9 @@ public partial class OptionsPanel : CanvasLayer
         Heading(column, "Sound");
         _volume = Slider("options_volume", 0, 100, 5, v => Sound.SoundSettings.SetVolume(v));
         _volumeText = Row(column, "Volume", _volume, "How loud the game is. F12 still steps it on, quiet and off.");
+        GroupRow(column, Sound.SoundGroup.Effects, "Effects", "Blows, shots, spells, work and alerts.");
+        GroupRow(column, Sound.SoundGroup.Ambience, "Ambience", "Wind, birds, crickets, rain, fire and the bustle of your towns.");
+        GroupRow(column, Sound.SoundGroup.Music, "Music", "The music: quiet while you build, rising as a battle builds near the camera.");
 
         Heading(column, "Graphics");
         _fullscreen = Check("options_fullscreen", "Full screen", "Fill the whole screen, or play in a window.", GameSettings.SetFullscreen);
@@ -93,6 +99,9 @@ public partial class OptionsPanel : CanvasLayer
         _lighting = Choice("options_lighting", new[] { 0, 1, 2, 3 }, q => ((LightingQuality)q).ToString(), i => GameSettings.SetLighting((LightingQuality)i));
         Row(column, "Lighting", _lighting, "High: traced light that bounces off the land and buildings, shade under trees and roofs, and shadows from the 8 nearest torches, fires and spells. Ultra: more rays, finer and steadier, 12 lamps casting shadows. Medium: the sun's shafts and the glow of lanterns in the haze, 4 lamps casting shadows, the land mirrored in the water, no bounced light. Low: the sun's light and shadows only, fastest. Until you pick one, it is turned down by itself if the game runs slowly.", withValue: false);
 
+        _townLife = Choice("options_town_life", new[] { 0, 1, 2 }, q => ((TownLifeLevel)q).ToString(), i => GameSettings.SetTownLife((TownLifeLevel)i));
+        Row(column, "Town life", _townLife, "Full: townsfolk stroll between homes, market and well, animals wander, and goods pile up outside busy workshops; folk run indoors in a raid, cheer after it and go home at night. Low: fewer of them. Off: empty streets, a little faster. The look only: the game plays the same.", withValue: false);
+
         Heading(column, "Camera");
         _pan = Slider("options_pan", 25, 300, 25, GameSettings.SetPanSpeed);
         _panText = Row(column, "Pan speed", _pan, "How fast the arrow keys, WASD and the screen edge move the camera.");
@@ -100,6 +109,26 @@ public partial class OptionsPanel : CanvasLayer
         _rotateText = Row(column, "Turn speed", _rotate, "How fast Q, E, R, F and the middle mouse button turn and tilt the camera.");
         _edge = Check("options_edge", "Edge scrolling", "Move the camera when the mouse touches the edge of the window.", GameSettings.SetEdgeScroll);
         column.AddChild(_edge);
+
+        Heading(column, "Alerts");
+        _battleAlerts = Check("options_battle_alerts", "Battle reports", "After each battle, an alert that opens its report: who won, the losses, who stood out, what your armies decided and what to try next. Past reports stay under Battles in the alerts column either way.", GameSettings.SetBattleAlerts);
+        column.AddChild(_battleAlerts);
+        _hints = Check("options_hints", "First-time hints", "A short note the first time a system becomes useful (battle plans, ambushes, spell combos, boss wind-ups, governors...), pointing at its button. Each shows once. The same notes are in the Encyclopedia's Guide tab.", GameSettings.SetHints);
+        var hintRow = new HBoxContainer();
+        hintRow.AddThemeConstantOverride("separation", 12);
+        hintRow.AddChild(_hints);
+        var again = Hud.MakeButton("Show them again");
+        again.Name = "options_hints_reset";
+        again.ToggleMode = false;
+        again.TooltipText = "Turn hints on and show every one again, as for a new player";
+        Hud.Frame(again, Hud.PlainColour);
+        again.Pressed += () =>
+        {
+            GameSettings.ResetHints();
+            Fill();
+        };
+        hintRow.AddChild(again);
+        column.AddChild(hintRow);
 
         Heading(column, "Keys");
         var hotkeys = Hud.MakeButton("Hotkeys...");
@@ -125,7 +154,7 @@ public partial class OptionsPanel : CanvasLayer
         reset.Pressed += () =>
         {
             GameSettings.ResetDefaults();
-            Sound.SoundSettings.SetVolume(100);
+            Sound.SoundSettings.ResetDefaults();
             Fill();
         };
         buttons.AddChild(reset);
@@ -308,15 +337,19 @@ public partial class OptionsPanel : CanvasLayer
         _filling = true;
         Sound.SoundSettings.Load();
         _volume.Value = Sound.SoundSettings.Volume;
+        for (int g = 0; g < _groups.Length; g++) _groups[g].Value = Sound.SoundSettings.GroupVolume((Sound.SoundGroup)g);
         _fullscreen.ButtonPressed = GameSettings.Fullscreen;
         _vsync.ButtonPressed = GameSettings.VSync;
         _fps.Select(Array.IndexOf(GameSettings.FpsCaps, GameSettings.MaxFps));
         _scale.Select(Array.IndexOf(GameSettings.RenderScales, GameSettings.RenderScale));
         _shadows.Select((int)GameSettings.Shadows);
         _lighting.Select((int)GameSettings.Lighting);
+        _townLife.Select((int)GameSettings.TownLife);
         _pan.Value = GameSettings.PanSpeed;
         _rotate.Value = GameSettings.RotateSpeed;
         _edge.ButtonPressed = GameSettings.EdgeScroll;
+        _battleAlerts.ButtonPressed = GameSettings.BattleAlerts;
+        _hints.ButtonPressed = GameSettings.Hints;
         _filling = false;
         Values();
     }
@@ -324,6 +357,7 @@ public partial class OptionsPanel : CanvasLayer
     private void Values()
     {
         _volumeText.Text = Percent(_volume.Value);
+        for (int g = 0; g < _groups.Length; g++) _groupTexts[g].Text = Percent(_groups[g].Value);
         _panText.Text = Percent(_pan.Value);
         _rotateText.Text = Percent(_rotate.Value);
     }
@@ -358,6 +392,12 @@ public partial class OptionsPanel : CanvasLayer
         row.AddChild(value);
         column.AddChild(row);
         return value;
+    }
+
+    private void GroupRow(Control column, Sound.SoundGroup g, string name, string tip)
+    {
+        var s = _groups[(int)g] = Slider("options_" + g.ToString().ToLowerInvariant(), 0, 100, 5, v => Sound.SoundSettings.SetGroup(g, v));
+        _groupTexts[(int)g] = Row(column, name, s, tip);
     }
 
     private HSlider Slider(string name, int min, int max, int step, Action<int> set)

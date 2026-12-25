@@ -28,8 +28,20 @@ public sealed class ContentDb
     private readonly Dictionary<string, RelicDef> _relicsById = new(StringComparer.Ordinal);
     private readonly List<RuinFindDef> _ruinFinds = new();
     private readonly List<BandDef> _bands = new();
+    private readonly List<CompanyDef> _companies = new();
     private readonly List<OmenDef> _omens = new();
+    private readonly List<WorldEventDef> _worldEvents = new();
+    private readonly List<WaveDef> _waves = new();
+    private readonly List<QuestDef> _quests = new();
     private readonly List<AchievementDef> _achievements = new();
+    private readonly List<HeroSkillDef> _heroSkills = new();
+    private readonly List<LeaderDef> _leaders = new();
+    private readonly List<MissionDef> _missions = new();
+    private readonly List<ConquestRegionDef> _regions = new();
+    private readonly List<BoonDef> _boons = new();
+    private readonly List<ConquestTwistDef> _twists = new();
+    private readonly List<SurvivalBoonDef> _survivalBoons = new();
+    private readonly List<WaveTwistDef> _waveTwists = new();
 
     internal ContentDb() { }
 
@@ -58,6 +70,8 @@ public sealed class ContentDb
     public IReadOnlyList<UnitDef> GameAnimals { get; internal set; } = Array.Empty<UnitDef>();
     /// <summary>The monster that guards the map's dusk tree (a lair with <c>duskTree</c>), or null if none does.</summary>
     public UnitDef? DuskWarden { get; internal set; }
+    /// <summary>The monsters that guard the sealed vaults in the deep caves (a lair with <c>vault</c>), in data order (see <see cref="World.RuinSystem"/>).</summary>
+    public IReadOnlyList<UnitDef> VaultGuards { get; internal set; } = Array.Empty<UnitDef>();
     public IReadOnlyList<BuildingDef> Buildings => _buildings;
     public IReadOnlyList<TechDef> Techs => _techs;
     public IReadOnlyList<FactionDef> Factions => _factions;
@@ -69,10 +83,105 @@ public sealed class ContentDb
     public IReadOnlyList<RuinFindDef> RuinFinds => _ruinFinds;
     /// <summary>The lost bands camped out in the wild, one to a camp (see <see cref="BandDef"/>, <see cref="World.BandSystem"/>).</summary>
     public IReadOnlyList<BandDef> Bands => _bands;
+    /// <summary>The mercenary companies camped out in the wild, for hire (see <see cref="CompanyDef"/>, <see cref="Units.MercenarySystem"/>).</summary>
+    public IReadOnlyList<CompanyDef> Companies => _companies;
     /// <summary>The omens of the waking, in the data's order (see <see cref="OmenDef"/>, <see cref="World.OmenSystem"/>).</summary>
     public IReadOnlyList<OmenDef> Omens => _omens;
+    /// <summary>The world events, in the data's order (see <see cref="WorldEventDef"/>, <see cref="World.WorldEventSystem"/>).</summary>
+    public IReadOnlyList<WorldEventDef> WorldEvents => _worldEvents;
+    /// <summary>The waves of Survival, in the data's order (see <see cref="WaveDef"/>, <see cref="World.SurvivalSystem"/>).</summary>
+    public IReadOnlyList<WaveDef> Waves => _waves;
+    /// <summary>The quests given by people out in the wild (see <see cref="QuestDef"/>, <see cref="World.QuestSystem"/>).</summary>
+    public IReadOnlyList<QuestDef> Quests => _quests;
     /// <summary>The achievements, in the data's order (see <see cref="AchievementDef"/>, <see cref="Achievements"/>).</summary>
     public IReadOnlyList<AchievementDef> Achievements => _achievements;
+    /// <summary>The skills heroes learn as they level, in the data's order (see <see cref="HeroSkillDef"/>, <see cref="Units.HeroSystem"/>).</summary>
+    public IReadOnlyList<HeroSkillDef> HeroSkills => _heroSkills;
+    /// <summary>The computer players' leaders, in the data's order (see <see cref="LeaderDef"/>, <see cref="LeaderSystem"/>).</summary>
+    public IReadOnlyList<LeaderDef> Leaders => _leaders;
+
+    /// <summary>The story missions of the campaign, in its order (see <see cref="MissionDef"/>, <see cref="World.CampaignSystem"/>).</summary>
+    public IReadOnlyList<MissionDef> Missions => _missions;
+
+    /// <summary>The regions of the conquest map, in the data's order (see <see cref="ConquestRegionDef"/>, <see cref="World.ConquestRun"/>).</summary>
+    public IReadOnlyList<ConquestRegionDef> Regions => _regions;
+
+    /// <summary>The conquest's lasting rewards, in the data's order (see <see cref="BoonDef"/>).</summary>
+    public IReadOnlyList<BoonDef> Boons => _boons;
+
+    /// <summary>The conquest's twists, dealt to the regions of a run, in the data's order (see <see cref="ConquestTwistDef"/>).</summary>
+    public IReadOnlyList<ConquestTwistDef> Twists => _twists;
+
+    /// <summary>The boons of Survival, in the data's order (see <see cref="SurvivalBoonDef"/>).</summary>
+    public IReadOnlyList<SurvivalBoonDef> SurvivalBoons => _survivalBoons;
+
+    /// <summary>The twists on the waves of Survival, in the data's order (see <see cref="WaveTwistDef"/>).</summary>
+    public IReadOnlyList<WaveTwistDef> WaveTwists => _waveTwists;
+
+    /// <summary>The Survival boon with this id, or null.</summary>
+    public SurvivalBoonDef? SurvivalBoon(string id)
+    {
+        foreach (var b in _survivalBoons)
+            if (b.Id == id) return b;
+        return null;
+    }
+
+    /// <summary>The conquest twist with this id, or null.</summary>
+    public ConquestTwistDef? Twist(string id)
+    {
+        foreach (var t in _twists)
+            if (t.Id == id) return t;
+        return null;
+    }
+
+    /// <summary>The conquest region with this id, or null.</summary>
+    public ConquestRegionDef? Region(string id)
+    {
+        foreach (var r in _regions)
+            if (r.Id == id) return r;
+        return null;
+    }
+
+    /// <summary>The conquest boon with this id, or null.</summary>
+    public BoonDef? Boon(string id)
+    {
+        foreach (var b in _boons)
+            if (b.Id == id) return b;
+        return null;
+    }
+
+    /// <summary>The story mission with this id, or null.</summary>
+    public MissionDef? Mission(string id)
+    {
+        foreach (var m in _missions)
+            if (m.Id == id) return m;
+        return null;
+    }
+
+    /// <summary>The leader with this id, or null.</summary>
+    public LeaderDef? Leader(string id)
+    {
+        foreach (var l in _leaders)
+            if (l.Id == id) return l;
+        return null;
+    }
+
+    /// <summary>The skills a hero of this type is offered at this hero level, in the data's order (none for most).</summary>
+    public List<HeroSkillDef> SkillsAt(UnitDef hero, int level)
+    {
+        var list = new List<HeroSkillDef>();
+        foreach (var s in _heroSkills)
+            if (s.Hero == hero && s.Level == level) list.Add(s);
+        return list;
+    }
+
+    /// <summary>The hero skill with this id, or null.</summary>
+    public HeroSkillDef? HeroSkill(string id)
+    {
+        foreach (var s in _heroSkills)
+            if (s.Id == id) return s;
+        return null;
+    }
 
     /// <summary>
     /// The side of the wild monsters (<see cref="Simulation.WildPlayer"/>): not a playable faction and not in
@@ -198,10 +307,82 @@ public sealed class ContentDb
         _bands.Add(def);
     }
 
+    internal void Add(CompanyDef def)
+    {
+        def.Index = _companies.Count;
+        _companies.Add(def);
+    }
+
+    internal void Add(LeaderDef def)
+    {
+        def.Index = _leaders.Count;
+        _leaders.Add(def);
+    }
+
+    internal void Add(HeroSkillDef def)
+    {
+        def.Index = _heroSkills.Count;
+        _heroSkills.Add(def);
+    }
+
     internal void Add(OmenDef def)
     {
         def.Index = _omens.Count;
         _omens.Add(def);
+    }
+
+    internal void Add(WorldEventDef def)
+    {
+        def.Index = _worldEvents.Count;
+        _worldEvents.Add(def);
+    }
+
+    internal void Add(ConquestRegionDef def)
+    {
+        def.Index = _regions.Count;
+        _regions.Add(def);
+    }
+
+    internal void Add(ConquestTwistDef def)
+    {
+        def.Index = _twists.Count;
+        _twists.Add(def);
+    }
+
+    internal void Add(BoonDef def)
+    {
+        def.Index = _boons.Count;
+        _boons.Add(def);
+    }
+
+    internal void Add(MissionDef def)
+    {
+        def.Index = _missions.Count;
+        _missions.Add(def);
+    }
+
+    internal void Add(SurvivalBoonDef def)
+    {
+        def.Index = _survivalBoons.Count;
+        _survivalBoons.Add(def);
+    }
+
+    internal void Add(WaveTwistDef def)
+    {
+        def.Index = _waveTwists.Count;
+        _waveTwists.Add(def);
+    }
+
+    internal void Add(WaveDef def)
+    {
+        def.Index = _waves.Count;
+        _waves.Add(def);
+    }
+
+    internal void Add(QuestDef def)
+    {
+        def.Index = _quests.Count;
+        _quests.Add(def);
     }
 
     internal void Add(AchievementDef def)

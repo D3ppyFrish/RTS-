@@ -224,8 +224,8 @@ public sealed class PathService
     // Larger than the most a queue key can grow in one step: the dearest step (a diagonal onto a hazard)
     // plus a diagonal's worth for moving away from the units. A power of two.
     private const int BucketCount = 256;
-    // Bucket entries pack a node's column and slot: x | z << 10 | slot << 20.
-    private const int CoordBits = 10;
+    // Bucket entries pack a node's column and slot: x | z << 11 | slot << 22, so a map can be up to 2048 across.
+    private const int CoordBits = 11;
     private const int CoordMask = (1 << CoordBits) - 1;
 
     private readonly WalkGraph _g;
@@ -265,17 +265,21 @@ public sealed class PathService
     public PathService(WalkGraph graph)
     {
         if (graph.SizeX > CoordMask + 1 || graph.SizeZ > CoordMask + 1)
-            throw new ArgumentException("Flow fields support worlds up to 1024 blocks across", nameof(graph));
+            throw new ArgumentException("Flow fields support worlds up to 2048 blocks across", nameof(graph));
         _g = graph;
         for (int i = 0; i < BucketCount; i++) _buckets[i] = new int[64];
         _wantStamp = new int[graph.NodeCount];
         _wantRegion = new int[graph.RegionsX * graph.RegionsZ];
         _pocketStamp = new int[graph.NodeCount];
         _rStamp = new int[graph.SizeX * graph.SizeZ];
+        _rIndex = new int[graph.NodeCount];
         _roadDist = new ushort[graph.SizeX * graph.SizeZ];
     }
 
     public int FieldCount => _byId.Count;
+
+    /// <summary>How far (tenths of a block, octile) column (x, z) is from the nearest road as the searches know it, for tests.</summary>
+    public int RoadDistance(int x, int z) => _roadDist[z * _g.SizeX + x];
 
     /// <summary>Total nodes settled since the start, for profiling.</summary>
     public long Expansions { get; private set; }
@@ -503,14 +507,24 @@ public sealed class PathService
     private void UpdateRoads()
     {
         if (_g.RoadVersion == _roadVersion) return;
+        int since = _roadVersion;
         _roadVersion = _g.RoadVersion;
         int sx = _g.SizeX, sz = _g.SizeZ;
         var d = _roadDist;
         if (_g.RoadNodes == 0)
         {
             Array.Fill(d, NoRoad);
+            _roadsKnown = false;
+            _g.DropRoadChanges(_roadVersion);
             return;
         }
+        // Only roads laid since the last time: the distances can only shrink, and only round the new roads, so they
+        // are spread out from those alone (the same distances the whole transform gives: a column nearer a new road
+        // than any old one is reached through columns that are too). Roads taken up: see SpreadNewRoads.
+        bool known = _roadsKnown && _g.RoadChangesSince(since, _roadChanged);
+        _g.DropRoadChanges(_roadVersion);
+        _roadsKnown = true;
+        if (known && SpreadNewRoads(d, sx, sz)) return;
         const int Far = NoRoad - 100;
         for (int c = 0; c < d.Length; c++) d[c] = _g.RoadColumn(c) ? (ushort)0 : (ushort)Far;
         for (int z = 0; z < sz; z++)
@@ -541,6 +555,117 @@ public sealed class PathService
                 }
                 d[c] = (ushort)Math.Min(v, Far);
             }
+    }
+
+    // True while _roadDist holds the distances for _roadVersion's roads (false while there are none: then it is all NoRoad).
+    private bool _roadsKnown;
+    private readonly List<int> _roadChanged = new();
+    private int[][] _roadBuckets = Array.Empty<int[]>();
+    private readonly int[] _roadCount = new int[16];
+
+    // The distances in d brought up to date for the roads laid and taken up in _roadChanged (see UpdateRoads), or
+    // false, with d part done, where that would reach over a quarter of the map.
+    // Taken up first: every column whose distance may have come by way of a road taken up (its distance is a step
+    // more than such a column's beside it) is cleared, and worked out again from the columns round it that are left;
+    // those keep a distance they still have by way of the roads left. Then the roads laid are spread out from.
+    private bool SpreadNewRoads(ushort[] d, int sx, int sz)
+    {
+        const int Far = NoRoad - 100;
+        if (_roadBuckets.Length == 0)
+        {
+            _roadBuckets = new int[16][];
+            for (int i = 0; i < 16; i++) _roadBuckets[i] = new int[64];
+        }
+        if (_roadMark.Length != d.Length) _roadMark = new bool[d.Length];
+        _marked.Clear();
+        foreach (int c in _roadChanged)
+            if (d[c] == 0 && !_g.RoadColumn(c) && !_roadMark[c])
+            {
+                _roadMark[c] = true;
+                _marked.Add(c);
+            }
+        // The columns that may lean on a road taken up, by the distances as they were.
+        for (int head = 0; head < _marked.Count; head++)
+        {
+            int p = _marked[head], pz = p / sx, px = p - pz * sx, vp = d[p];
+            for (int k = 0; k < WalkGraph.Dirs.Length; k++)
+            {
+                var (dx, dz) = WalkGraph.Dirs[k];
+                int nx = px + dx, nz = pz + dz;
+                if ((uint)nx >= (uint)sx || (uint)nz >= (uint)sz) continue;
+                int nc = nz * sx + nx;
+                if (_roadMark[nc] || d[nc] == 0 || d[nc] != vp + WalkGraph.DirCost[k]) continue;
+                _roadMark[nc] = true;
+                _marked.Add(nc);
+            }
+        }
+        _seeds.Clear();
+        foreach (int c in _marked) d[c] = Far;
+        foreach (int c in _marked)
+        {
+            int z = c / sx, x = c - z * sx, best = Far;
+            for (int k = 0; k < WalkGraph.Dirs.Length; k++)
+            {
+                var (dx, dz) = WalkGraph.Dirs[k];
+                int nx = x + dx, nz = z + dz;
+                if ((uint)nx >= (uint)sx || (uint)nz >= (uint)sz) continue;
+                int nc = nz * sx + nx;
+                if (!_roadMark[nc]) best = Math.Min(best, d[nc] + WalkGraph.DirCost[k]);
+            }
+            if (best < Far) _seeds.Add(((long)best << 32) | (uint)c);
+        }
+        foreach (int c in _marked) _roadMark[c] = false;
+        foreach (int c in _roadChanged)
+            if (_g.RoadColumn(c) && d[c] != 0) _seeds.Add(c); // a road laid: distance 0
+        _seeds.Sort();
+        Array.Clear(_roadCount);
+        int pending = 0, next = 0, settled = _marked.Count;
+        if (settled > d.Length / 4) return false;
+        for (int dist = _seeds.Count > 0 ? (int)(_seeds[0] >> 32) : 0; pending > 0 || next < _seeds.Count; dist++)
+        {
+            if (pending == 0 && (int)(_seeds[next] >> 32) > dist) dist = (int)(_seeds[next] >> 32);
+            for (; next < _seeds.Count && (int)(_seeds[next] >> 32) == dist; next++)
+            {
+                int c = (int)(uint)_seeds[next];
+                if (d[c] <= dist) continue;
+                d[c] = (ushort)dist;
+                PushRoad(dist & 15, c);
+                pending++;
+            }
+            int b = dist & 15;
+            while (_roadCount[b] > 0)
+            {
+                int c = _roadBuckets[b][--_roadCount[b]];
+                pending--;
+                if (d[c] != dist) continue;
+                // Most of the map nearer the new roads than any old one (the first roads in a land with few): the
+                // whole transform is quicker, and starts from the roads alone.
+                if (++settled > d.Length / 4) return false;
+                int z = c / sx, x = c - z * sx;
+                for (int k = 0; k < WalkGraph.Dirs.Length; k++)
+                {
+                    var (dx, dz) = WalkGraph.Dirs[k];
+                    int nx = x + dx, nz = z + dz;
+                    if ((uint)nx >= (uint)sx || (uint)nz >= (uint)sz) continue;
+                    int nc = nz * sx + nx, nd = dist + WalkGraph.DirCost[k];
+                    if (d[nc] <= nd) continue;
+                    d[nc] = (ushort)nd;
+                    PushRoad(nd & 15, nc);
+                    pending++;
+                }
+            }
+        }
+        return true;
+    }
+
+    private bool[] _roadMark = Array.Empty<bool>();
+    private readonly List<int> _marked = new();
+    private readonly List<long> _seeds = new();
+
+    private void PushRoad(int b, int c)
+    {
+        if (_roadCount[b] == _roadBuckets[b].Length) Array.Resize(ref _roadBuckets[b], _roadBuckets[b].Length * 2);
+        _roadBuckets[b][_roadCount[b]++] = c;
     }
 
     /// <summary>Runs the current computation for up to <paramref name="budget"/> settled nodes; returns the work done.</summary>
@@ -701,8 +826,13 @@ public sealed class PathService
     private readonly List<int> _rOld = new();
     private readonly List<int> _rNew = new();
     private readonly List<bool> _rMoved = new();
-    private readonly Dictionary<int, int> _rIndex = new(); // node -> index above (looked up, never iterated)
+    // Node -> index above, or -1: good only for nodes of columns whose _rStamp is this repair's id.
+    private readonly int[] _rIndex;
     private readonly int[] _rStamp;
+    // The steps onto nodes of the patch from each node of it (see Repair): node k's are _rAdjStart[k] up to _rAdjStart[k + 1].
+    private readonly List<int> _rAdjStart = new();
+    private readonly List<int> _rAdjNode = new();
+    private readonly List<int> _rAdjCost = new();
     private int _rId;
 
     /// <summary>
@@ -731,7 +861,6 @@ public sealed class PathService
         _rOld.Clear();
         _rNew.Clear();
         _rMoved.Clear();
-        _rIndex.Clear();
         _rId++;
         int goalColumn = f.GoalZ * sizeX + f.GoalX;
         foreach (int c in _g.ChangedColumns)
@@ -745,6 +874,7 @@ public sealed class PathService
                 int nc = nz * sizeX + nx;
                 if (_rStamp[nc] == _rId) continue;
                 _rStamp[nc] = _rId;
+                for (int s = 0; s < WalkGraph.MaxLevels; s++) _rIndex[(nc << WalkGraph.LevelBits) | s] = -1;
                 bool moved = _g.MovedColumns.BinarySearch(nc) >= 0;
                 if (moved && nc == goalColumn) return false; // the goal itself moved
                 for (int s = 0; s < WalkGraph.MaxLevels; s++)
@@ -768,28 +898,62 @@ public sealed class PathService
         }
 
         var gated = _g._gated;
-        bool settled = false;
-        for (int pass = 0; pass < RepairPasses && !settled; pass++)
+        // The first pass looks at every step onto each node's neighbours. What it finds outside the patch (the
+        // field's own distances, gates and step costs) stays the same from pass to pass, so it keeps only the
+        // steps onto nodes in the patch, with their costs, for the passes after it: the same sums, in the same
+        // order, as looking again.
+        _rAdjStart.Clear();
+        _rAdjNode.Clear();
+        _rAdjCost.Clear();
+        bool settled = true;
+        for (int k = 0; k < _rNode.Count; k++)
+        {
+            _rAdjStart.Add(_rAdjNode.Count);
+            int n = _rNode[k];
+            int col = n >> WalkGraph.LevelBits, x = col % sizeX, z = col / sizeX;
+            // The same steps the search allows (see Continue): none out of another player's gate, and no
+            // corner cut past one.
+            if (gated[col] && !GateLets(f, x, z)) continue;
+            int best = _rNew[k];
+            for (int d = 0; d < 8; d++)
+            {
+                int m = _g.Step(n, d);
+                if (m < 0) continue;
+                int mx = x + DirX[d], mz = z + DirZ[d];
+                if (d >= 4 && ((gated[z * sizeX + mx] && !GateLets(f, mx, z)) || (gated[mz * sizeX + x] && !GateLets(f, x, mz))))
+                    continue;
+                int cost = StepCostOnto(m)[d];
+                int mi = _rStamp[m >> WalkGraph.LevelBits] == _rId ? _rIndex[m] : -1;
+                int dm;
+                if (mi >= 0)
+                {
+                    _rAdjNode.Add(mi);
+                    _rAdjCost.Add(cost);
+                    dm = _rNew[mi];
+                }
+                else dm = f.Get(table, mx, mz, m & (WalkGraph.MaxLevels - 1));
+                if (dm >= FlowField.Unreachable) continue;
+                int nd = dm + cost;
+                if (nd < best) best = nd;
+            }
+            if (best < _rNew[k])
+            {
+                _rNew[k] = best;
+                settled = false;
+            }
+        }
+        _rAdjStart.Add(_rAdjNode.Count);
+        for (int pass = 1; pass < RepairPasses && !settled; pass++)
         {
             settled = true;
             for (int k = 0; k < _rNode.Count; k++)
             {
-                int n = _rNode[k];
-                int col = n >> WalkGraph.LevelBits, x = col % sizeX, z = col / sizeX;
-                // The same steps the search allows (see Continue): none out of another player's gate, and no
-                // corner cut past one.
-                if (gated[col] && !GateLets(f, x, z)) continue;
                 int best = _rNew[k];
-                for (int d = 0; d < 8; d++)
+                for (int e = _rAdjStart[k], end = _rAdjStart[k + 1]; e < end; e++)
                 {
-                    int m = _g.Step(n, d);
-                    if (m < 0) continue;
-                    int mx = x + DirX[d], mz = z + DirZ[d];
-                    if (d >= 4 && ((gated[z * sizeX + mx] && !GateLets(f, mx, z)) || (gated[mz * sizeX + x] && !GateLets(f, x, mz))))
-                        continue;
-                    int dm = _rIndex.TryGetValue(m, out int mi) ? _rNew[mi] : f.Get(table, mx, mz, m & (WalkGraph.MaxLevels - 1));
+                    int dm = _rNew[_rAdjNode[e]];
                     if (dm >= FlowField.Unreachable) continue;
-                    int nd = dm + StepCostOnto(m)[d];
+                    int nd = dm + _rAdjCost[e];
                     if (nd < best) best = nd;
                 }
                 if (best < _rNew[k])

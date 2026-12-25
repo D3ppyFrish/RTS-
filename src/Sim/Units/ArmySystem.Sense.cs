@@ -100,12 +100,15 @@ public sealed partial class ArmySystem
     /// The weight of the enemy soldiers the player sees within <see cref="SizeUpRadius"/> of column (x, z) that are still
     /// fighting, and their middle (x, z itself with none).
     /// </summary>
-    private long Enemy(int player, int x, int z, out int cx, out int cz)
+    private long Enemy(int player, int x, int z, out int cx, out int cz) => Enemy(player, x, z, SizeUpRadius, out cx, out cz);
+
+    /// <summary>The same as <see cref="Enemy(int, int, int, out int, out int)"/>, within <paramref name="radius"/> columns.</summary>
+    private long Enemy(int player, int x, int z, int radius, out int cx, out int cz)
     {
         var u = U;
         long theirs = 0, sx = 0, sz = 0;
         int n = 0;
-        long r2 = (long)SizeUpRadius * SizeUpRadius;
+        long r2 = (long)radius * radius;
         for (int t = 0; t < u.Count; t++)
         {
             if (u.Hp[t] <= 0 || u.Subdued[t] || u.Rout[t] > 0 || u.Aboard[t] != 0) continue;
@@ -166,6 +169,7 @@ public sealed partial class ArmySystem
     {
         if (!Reads(a)) return false;
         var (ours, theirs) = Odds(a);
+        ours += Allies(a, a.PosX, a.PosZ); // the armies of its host standing by it fight with it (ArmySystem.Joint.cs)
         if (Outmatched(ours, theirs) || Losing(a, ours, theirs))
         {
             Regroup(a, fit, theirs);
@@ -179,7 +183,7 @@ public sealed partial class ArmySystem
     /// The army falls back to regroup at a rally point (see <see cref="PickRally"/>), remembering the enemy weight it fled
     /// from, until <see cref="Army.RegroupUntil"/> and better odds.
     /// </summary>
-    private void Regroup(Army a, List<int> fit, long theirs)
+    private void Regroup(Army a, List<int> fit, long theirs, RallyKind only = RallyKind.None)
     {
         a.State = ArmyState.FallingBack;
         a.RegroupUntil = _sim.Tick + RegroupSeconds * Simulation.TicksPerSecond;
@@ -187,7 +191,7 @@ public sealed partial class ArmySystem
         a.Threat = theirs;
         (a.FledX, a.FledZ) = (a.PosX, a.PosZ);
         Enemy(a.Owner, a.PosX, a.PosZ, out int ex, out int ez);
-        (a.Rally, a.RallyX, a.RallyZ) = PickRally(a, ex, ez);
+        (a.Rally, a.RallyX, a.RallyZ) = PickRally(a, ex, ez, only);
         // Cover the withdrawal: caltrops behind, smoke over the line (only those that have them ready).
         var ids = Ids(fit);
         Issue(new CaltropsCommand(a.Owner, ids));
@@ -204,6 +208,8 @@ public sealed partial class ArmySystem
         if (_sim.Vision.Sees(a.Owner, a.FledX, a.FledZ)) a.Threat = Enemy(a.Owner, a.FledX, a.FledZ, out _, out _);
         if (_sim.Tick < a.RegroupUntil) return false;
         var (ours, threat) = RegroupOdds(a);
+        // The armies of its host fighting where it fled, or standing by it, go back in with it (ArmySystem.Joint.cs).
+        ours += System.Math.Max(Allies(a, a.FledX, a.FledZ), Allies(a, a.PosX, a.PosZ));
         return ours > 0 && ours * 100 >= threat * ReengagePercent;
     }
 
@@ -233,7 +239,18 @@ public sealed partial class ArmySystem
     /// <see cref="SizeUpRadius"/>) or that lies past the enemy (its middle within half that of the way there). With none,
     /// the nearest town hall even so; with no town hall either, <see cref="BackOff"/> columns straight away from the enemy.
     /// </summary>
-    private (RallyKind Kind, int X, int Z) PickRally(Army a, int ex, int ez)
+    /// <remarks>
+    /// With <paramref name="only"/> (a battle plan's rule, see <c>ArmySystem.Plans.cs</c>) it looks first at rally points of
+    /// that kind alone, and at every kind only with none safe.
+    /// </remarks>
+    private (RallyKind Kind, int X, int Z) PickRally(Army a, int ex, int ez, RallyKind only = RallyKind.None)
+    {
+        if (only != RallyKind.None && PickRallyOf(a, ex, ez, only) is { } of) return of;
+        return PickRallyOf(a, ex, ez, RallyKind.None) ?? Away(a, ex, ez);
+    }
+
+    /// <summary>The nearest safe rally point (of kind <paramref name="only"/>, or any with None), or the nearest town hall with any; null with none.</summary>
+    private (RallyKind Kind, int X, int Z)? PickRallyOf(Army a, int ex, int ez, RallyKind only)
     {
         var (ours, _) = Odds(a);
         RallyKind best = RallyKind.None;
@@ -255,11 +272,11 @@ public sealed partial class ArmySystem
                 BuildingKind.Tower => RallyKind.Tower,
                 _ => RallyKind.None,
             };
-            if (kind == RallyKind.None || !_sim.Economy.AccessSpot(b, out int x, out int z, out _)) continue;
+            if (kind == RallyKind.None || only != RallyKind.None && kind != only || !_sim.Economy.AccessSpot(b, out int x, out int z, out _)) continue;
             Consider(kind, x, z);
         }
         var u = U;
-        for (int i = 0; i < u.Count; i++)
+        for (int i = 0; i < u.Count && only is RallyKind.None or RallyKind.Healer; i++)
         {
             if (u.Owner[i] != a.Owner || u.Hp[i] <= 0 || u.Aboard[i] != 0 || u.Subdued[i]) continue;
             var def = _sim.Content.Units[u.Def[i]];
@@ -267,8 +284,15 @@ public sealed partial class ArmySystem
             Consider(RallyKind.Healer, u.X[i].FloorToInt(), u.Z[i].FloorToInt());
         }
         if (best != RallyKind.None) return (best, bx, bz);
+        if (only != RallyKind.None) return null;
         if (Home(a.Owner, a.PosX, a.PosZ) is { } hall && _sim.Economy.AccessSpot(hall, out int hx, out int hz, out _))
             return (RallyKind.Town, hx, hz);
+        return null;
+    }
+
+    /// <summary>Nowhere to go: <see cref="BackOff"/> columns straight away from the enemy's middle (ex, ez).</summary>
+    private (RallyKind Kind, int X, int Z) Away(Army a, int ex, int ez)
+    {
         // Nowhere to go: straight away from the enemy.
         long dx = a.PosX - ex, dz = a.PosZ - ez;
         long len = IntMath.ISqrt(dx * dx + dz * dz);

@@ -198,6 +198,230 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> its new rank.
     /// </summary>
     UnitPromoted,
+    /// <summary>
+    /// Bandits lying in wait fell on the player's caravan or cart (see <see cref="Units.MonsterSystem"/>, bandits). (x, y, z)
+    /// is where it was, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the bandits' unit type and
+    /// <see cref="GameEvent.Detail"/> the caravan's or cart's unit type.
+    /// </summary>
+    Ambushed,
+    /// <summary>
+    /// The player's units spotted a party of bandits lying in wait by a road. (x, y, z) is where it lies,
+    /// <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the bandits' unit type and
+    /// <see cref="GameEvent.Detail"/> how many lie there.
+    /// </summary>
+    AmbushSpotted,
+    /// <summary>
+    /// A necromancer is raising the dead of a battlefield, and they will march on the player's town, or are setting out
+    /// for it (see <see cref="Units.MonsterSystem"/>, necromancers). (x, y, z) is the battlefield, <see cref="GameEvent.Subject"/>
+    /// the lair's id, <see cref="GameEvent.Def"/> the risen's unit type and <see cref="GameEvent.Detail"/> how many march
+    /// (0 while they are still being raised).
+    /// </summary>
+    DeadRaised,
+    /// <summary>
+    /// Survival: wave <see cref="GameEvent.Def"/> is coming in <see cref="GameEvent.Detail"/> ticks from bearing
+    /// <see cref="GameEvent.Subject"/> (see <see cref="World.SurvivalSystem.BearingNames"/>; -1 if it has nowhere to come
+    /// from), out of the wild at (x, y, z).
+    /// </summary>
+    WaveComing,
+    /// <summary>Survival: wave <see cref="GameEvent.Def"/> came out of the wild at (x, y, z) from bearing <see cref="GameEvent.Subject"/>, <see cref="GameEvent.Detail"/> monsters strong.</summary>
+    WaveCame,
+    /// <summary>Survival: wave <see cref="GameEvent.Def"/> (its wave in the data <see cref="GameEvent.Subject"/>) is beaten; the next comes in <see cref="GameEvent.Detail"/> ticks.</summary>
+    WaveBeaten,
+    /// <summary>Survival: after wave <see cref="GameEvent.Def"/> the player is dealt <see cref="GameEvent.Detail"/> boons to pick one from (see <see cref="World.SurvivalSystem.Offer"/>); <see cref="GameEvent.Subject"/> is 1 for rare ones.</summary>
+    BoonOffered,
+    /// <summary>Survival: the player took boon <see cref="GameEvent.Def"/> (its index in <see cref="Content.ContentDb.SurvivalBoons"/>), their <see cref="GameEvent.Detail"/>th.</summary>
+    BoonTaken,
+    /// <summary>
+    /// The player's army training counters (see ArmySystem.Counter.cs) starts training a new kind to beat the enemy seen.
+    /// (x, z) is where the army stands, <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> the unit
+    /// type it trains and <see cref="GameEvent.Detail"/> the enemy role it beats (<see cref="Units.UnitRole"/>) times 1000
+    /// plus how many of that role were seen.
+    /// </summary>
+    ArmyCounters,
+    /// <summary>
+    /// The player took a quest from its giver out in the wild (see <see cref="World.QuestSystem"/>). (x, y, z) is the
+    /// giver, <see cref="GameEvent.Def"/> the quest's index.
+    /// </summary>
+    QuestTaken,
+    /// <summary>
+    /// The player finished a quest and has its reward. (x, y, z) is the giver, <see cref="GameEvent.Subject"/> the unit
+    /// that brought a relic back (0 for none), <see cref="GameEvent.Def"/> the quest's index.
+    /// </summary>
+    QuestDone,
+    /// <summary>
+    /// A quest the player took is gone: another finished it, or it can no longer be done. (x, y, z) is the goal,
+    /// <see cref="GameEvent.Subject"/> the player who ended it (-1 for nobody), <see cref="GameEvent.Def"/> the quest's index.
+    /// </summary>
+    QuestLost,
+    /// <summary>
+    /// The player's hero reached a new hero level (see <see cref="Units.HeroSystem"/>). (x, y, z) is where it stands,
+    /// <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> its type and <see cref="GameEvent.Detail"/> the level.
+    /// </summary>
+    HeroLevelled,
+    /// <summary>
+    /// A warlord says his piece to the player (see MonsterSystem.Warlord.cs): he sets out to hunt them, runs, got away,
+    /// comes back ready for their troops, is cornered, or falls. (x, y, z) is where he is, <see cref="GameEvent.Subject"/>
+    /// the camp's id, <see cref="GameEvent.Def"/> the warlord's unit type and <see cref="GameEvent.Detail"/> the moment
+    /// (<see cref="Units.WarlordMoment"/>) times 100 plus the line; <see cref="Units.MonsterSystem.TauntText"/> words it.
+    /// </summary>
+    WarlordTaunt,
+    /// <summary>
+    /// A battle the player fought in is over and they have its report (see <see cref="BattleReports"/>). (x, y, z) is the
+    /// middle of its ground, <see cref="GameEvent.Subject"/> the report's number, <see cref="GameEvent.Def"/> how it went
+    /// (<see cref="BattleOutcome"/>) and <see cref="GameEvent.Detail"/> the player's own units lost.
+    /// </summary>
+    BattleReported,
+    /// <summary>
+    /// A boss near the player's units was wounded and changed how it fights (see <c>CombatSystem.Bosses.cs</c>). (x, y, z)
+    /// is where it stands, <see cref="GameEvent.Subject"/> its unit id, <see cref="GameEvent.Def"/> its unit type.
+    /// </summary>
+    BossWounded,
+    /// <summary>
+    /// A rival's leader (see <see cref="LeaderSystem"/>) says something to the player: <see cref="GameEvent.Subject"/> is the
+    /// rival, <see cref="GameEvent.Def"/> the leader's index and <see cref="GameEvent.Detail"/> the line's (see
+    /// <see cref="Content.LeaderDef.Lines"/>); (x, y, z) is the rival's town hall, or 0s with none.
+    /// </summary>
+    LeaderSays,
+    /// <summary>
+    /// The ground rumbles under the player's town: burrowing raiders (see <see cref="Units.MonsterSystem"/>, burrowers) are
+    /// tunnelling close under it. (x, y, z) is the storage they are coming for, <see cref="GameEvent.Subject"/> the lair's
+    /// id, <see cref="GameEvent.Def"/> the monster's unit type and <see cref="GameEvent.Detail"/> how many come.
+    /// </summary>
+    Rumbling,
+    /// <summary>
+    /// A burrowing monster burst up out of the ground among the player's units or buildings. (x, y, z) is where,
+    /// <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the monster's unit type and
+    /// <see cref="GameEvent.Detail"/> how many of the player's units it threw down.
+    /// </summary>
+    BurstUp,
+    /// <summary>
+    /// One of the player's listening posts heard a burrowing monster and drove it up out of the ground, dazed. (x, y, z) is
+    /// where it came up, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the monster's unit type.
+    /// </summary>
+    DrivenUp,
+    /// <summary>
+    /// News of the player's army setting an ambush (see Units/ArmySystem.Ambush.cs). (x, z) is its trap,
+    /// <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> what happened (<see cref="Units.ArmyAmbushNews"/>)
+    /// and <see cref="GameEvent.Detail"/> how many enemies were in the trap.
+    /// </summary>
+    ArmyAmbush,
+    /// <summary>
+    /// The player's units found an enemy army lying in wait in cover. (x, y, z) is the unit that found it,
+    /// <see cref="GameEvent.Subject"/> the army's owner, <see cref="GameEvent.Detail"/> how many lay there.
+    /// </summary>
+    ArmyAmbushFound,
+    /// <summary>Story missions: stage <see cref="GameEvent.Def"/> of the mission starts, its place (a reach stage's) at (x, y, z) or -1.</summary>
+    MissionStage,
+    /// <summary>Story missions: stage <see cref="GameEvent.Def"/> is done.</summary>
+    MissionStageDone,
+    /// <summary>Story missions: line <see cref="GameEvent.Detail"/> of stage <see cref="GameEvent.Def"/>'s story (-1: of the mission's victory) is told.</summary>
+    MissionLine,
+    /// <summary>Story missions: force <see cref="GameEvent.Subject"/> of stage <see cref="GameEvent.Def"/> came out at (x, y, z), <see cref="GameEvent.Detail"/> monsters strong.</summary>
+    MissionForce,
+    /// <summary>Story missions: the mission is lost (<see cref="GameEvent.Def"/> is the <see cref="World.MissionLoss"/>).</summary>
+    MissionLost,
+    /// <summary>
+    /// The player's general (see Units/ArmySystem.General.cs) says what it is doing now: an attack, a pull back, a change of
+    /// approach, help sent home, a town taken, an army the player took over. (x, z) is the place it is about,
+    /// <see cref="GameEvent.Subject"/> the army it names (or 0), <see cref="GameEvent.Def"/> the news
+    /// (<see cref="Units.GeneralNote"/>); <see cref="Units.ArmySystem.NewsText"/> words it.
+    /// </summary>
+    GeneralNews,
+    /// <summary>
+    /// World events (see <see cref="World.WorldEventSystem"/>): event <see cref="GameEvent.Subject"/> (its index in
+    /// <see cref="World.WorldEventSystem.Past"/>), of <see cref="GameEvent.Def"/> in the data, comes in
+    /// <see cref="GameEvent.Detail"/> seconds, at (x, y, z) or -1 for one that is everywhere.
+    /// </summary>
+    WorldEventComing,
+    /// <summary>World events: event <see cref="GameEvent.Subject"/> of <see cref="GameEvent.Def"/> has come, at (x, y, z) or -1.</summary>
+    WorldEventBegan,
+    /// <summary>World events: event <see cref="GameEvent.Subject"/> of <see cref="GameEvent.Def"/> is over.</summary>
+    WorldEventEnded,
+    /// <summary>
+    /// A faction's power is coming down at (x, y, z) (<see cref="Units.PowerSystem"/>): <see cref="GameEvent.Subject"/> is the
+    /// player who called it (the player told may be that one), <see cref="GameEvent.Def"/> its <see cref="Content.PowerKind"/>,
+    /// <see cref="GameEvent.Detail"/> the ticks before it lands.
+    /// </summary>
+    PowerComing,
+    /// <summary>
+    /// The player's power landed at (x, y, z): <see cref="GameEvent.Def"/> its kind, <see cref="GameEvent.Detail"/> what it
+    /// did (see <see cref="Units.PowerSystem.Call.Count"/>), or -1 if it found nothing to work on and its charge came back.
+    /// </summary>
+    PowerLanded,
+    /// <summary>The player's Hour of Legends banner at (x, y, z) was torn down by the enemy.</summary>
+    PowerEnded,
+    /// <summary>
+    /// The player learned where a sealed vault lies in the deep caves (see <see cref="World.RuinSystem.Vaults"/>): one of
+    /// their units underground came near it, or (<see cref="GameEvent.Detail"/> 1) the writing in an old ruin they searched
+    /// told of it. (x, y, z) is the vault's floor, <see cref="GameEvent.Def"/> its index in <see cref="World.RuinSystem.Ruins"/>.
+    /// </summary>
+    VaultFound,
+    /// <summary>
+    /// The player saw one of their workers walking in from the wilds that they never trained: a skinchanger in disguise
+    /// (see <c>Units/MonsterSystem.Skinchangers.cs</c>). (x, y, z) is where it was seen, <see cref="GameEvent.Subject"/> the
+    /// lair's id, <see cref="GameEvent.Def"/> the monster's unit type.
+    /// </summary>
+    StrangerSeen,
+    /// <summary>
+    /// Mischief in the player's town by someone who looked like one of their workers (a skinchanger in disguise). (x, y, z)
+    /// is the building, <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> the monster's unit type and
+    /// <see cref="GameEvent.Detail"/> what was done (<see cref="Units.MischiefKind"/>).
+    /// </summary>
+    Mischief,
+    /// <summary>
+    /// A skinchanger posing as one of the player's workers was unmasked. (x, y, z) is where, <see cref="GameEvent.Subject"/>
+    /// the lair's id, <see cref="GameEvent.Def"/> the monster's unit type and <see cref="GameEvent.Detail"/> how: 0 watched
+    /// too long by a soldier, 1 caught in the act, 2 struck.
+    /// </summary>
+    Unmasked,
+    /// <summary>
+    /// A town of the player's earned, grew or lost its speciality (see EconomySystem.Specialities.cs). (x, y, z) is its
+    /// hall, <see cref="GameEvent.Subject"/> the hall's id, <see cref="GameEvent.Def"/> the speciality
+    /// (<see cref="Economy.Speciality"/>) and <see cref="GameEvent.Detail"/> its rank now (0: lost).
+    /// </summary>
+    TownSpeciality,
+    /// <summary>
+    /// A dragon is about to wake and set out (see MonsterSystem.Dragon.cs): every player with a storage is told.
+    /// (x, y, z) is its den, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the monster's unit
+    /// type and <see cref="GameEvent.Detail"/> the seconds until it sets out.
+    /// </summary>
+    DragonStirs,
+    /// <summary>
+    /// A player's worker stole from a sleeping dragon's hoard and woke it. As <see cref="DragonStirs"/>, with
+    /// <see cref="GameEvent.Detail"/> the thief (a player), who is the one it comes for.
+    /// </summary>
+    DragonRobbed,
+    /// <summary>
+    /// A dragon was brought down out of the air near the player's units (see CombatSystem.Dragon.cs): (x, y, z) is where,
+    /// <see cref="GameEvent.Subject"/> its unit id, <see cref="GameEvent.Def"/> its unit type and
+    /// <see cref="GameEvent.Detail"/> the seconds it is held down.
+    /// </summary>
+    DragonGrounded,
+    /// <summary>
+    /// The player's side learned something from its battles (see Units/ArmySystem.Lessons.cs). (x, y, z) is where,
+    /// <see cref="GameEvent.Subject"/> the rival it is about, <see cref="GameEvent.Def"/> what (<see cref="Units.ArmyLesson"/>)
+    /// and <see cref="GameEvent.Detail"/> for a trap the times met there, for a way in the side (<see cref="Units.ArmySystem.Approach"/>),
+    /// for a bane the role (<see cref="Units.UnitRole"/>).
+    /// </summary>
+    ArmyLearned,
+    /// <summary>
+    /// The player hired a mercenary company (see <see cref="Units.MercenarySystem"/>). (x, y, z) is its camp,
+    /// <see cref="GameEvent.Def"/> its index, <see cref="GameEvent.Detail"/> 1 for a contract run on, 0 for a new one.
+    /// </summary>
+    CompanyHired,
+    /// <summary>A rival bought the player's mercenary company away. <see cref="GameEvent.Subject"/> is the rival.</summary>
+    CompanyLost,
+    /// <summary>The player's mercenary company's contract runs out soon (<see cref="Units.MercenarySystem.WarnTicks"/>).</summary>
+    ContractEnding,
+    /// <summary>The player's mercenary company left, its contract run out.</summary>
+    CompanyLeft,
+    /// <summary>
+    /// The player's mercenary company, unpaid, turned on them and raids their town. (x, y, z) is the building it goes for,
+    /// <see cref="GameEvent.Subject"/> its id.
+    /// </summary>
+    CompanyRaids,
+    /// <summary>The captain of the player's mercenary company fell: it broke and goes home.</summary>
+    CompanyBroken,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -280,7 +504,30 @@ public sealed partial class EventLog
         if (_events.Count > Capacity) _events.RemoveRange(0, _events.Count - Capacity);
     }
 
+    /// <summary>Boss i (an index) was wounded near the player's units.</summary>
+    internal void BossWounded(int player, int i)
+    {
+        var u = _sim.Units;
+        Add(player, GameEventKind.BossWounded, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), u.Id[i], u.Def[i]);
+    }
+
+    /// <summary>Player <paramref name="speaker"/>'s leader says line <paramref name="line"/> to <paramref name="player"/>.</summary>
+    internal void LeaderSays(int player, int speaker, int leader, int line)
+    {
+        var hall = _sim.Economy.TownHall(speaker);
+        Add(player, GameEventKind.LeaderSays, hall != null ? hall.X : 0, hall != null ? hall.Y : 0, hall != null ? hall.Z : 0, speaker, leader, line);
+    }
+
     /// <summary>Unit i (an index) of the player's rose to <paramref name="rank"/>.</summary>
+    internal void HeroLevelled(int i, int level)
+    {
+        var u = _sim.Units;
+        Add(u.Owner[i], GameEventKind.HeroLevelled, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), u.Id[i], u.Def[i], level);
+    }
+
+    internal void BattleReported(BattleReport r) =>
+        Add(r.Player, GameEventKind.BattleReported, r.X, r.Y, r.Z, r.Number, (int)r.Outcome, r.LostCount);
+
     internal void UnitPromoted(int i, int rank)
     {
         var u = _sim.Units;
@@ -362,6 +609,15 @@ public sealed partial class EventLog
     /// <summary>The building type a <see cref="GameEventKind.ResearchRecommended"/> event's tech leads to, or -1.</summary>
     public static int AdviceBuilding(GameEvent e) => e.Detail <= -2 ? -2 - e.Detail : -1;
 
+    internal void PowerComing(int player, int caller, int x, int y, int z, Content.PowerKind kind, int ticks) =>
+        Add(player, GameEventKind.PowerComing, x, y, z, caller, (int)kind, ticks);
+
+    internal void PowerLanded(int player, int x, int y, int z, Content.PowerKind kind, int count, bool did) =>
+        Add(player, GameEventKind.PowerLanded, x, y, z, player, (int)kind, did ? count : -1);
+
+    internal void PowerEnded(int player, int x, int y, int z, Content.PowerKind kind) =>
+        Add(player, GameEventKind.PowerEnded, x, y, z, player, (int)kind);
+
     internal void TechDiscovered(int player, int tech) =>
         Add(player, GameEventKind.TechDiscovered, -1, -1, -1, 0, tech);
 
@@ -383,6 +639,34 @@ public sealed partial class EventLog
     internal void RuinSearched(int player, World.AncientRuin ruin, int unitId) =>
         Add(player, GameEventKind.RuinSearched, ruin.X, ruin.Y + 1, ruin.Z, unitId, ruin.Index);
 
+    /// <summary>The player learned where the vault lies, from the writing in a ruin (<paramref name="told"/>) or by coming near it.</summary>
+    internal void VaultFound(int player, World.AncientRuin vault, bool told) =>
+        Add(player, GameEventKind.VaultFound, vault.X, vault.Y + 1, vault.Z, 0, vault.Index, told ? 1 : 0);
+
+    /// <summary>The player hired the mercenary company (or ran its contract on).</summary>
+    internal void CompanyHired(int player, Units.MercCompany c, bool renewed) =>
+        Add(player, GameEventKind.CompanyHired, c.X, c.Y, c.Z, 0, c.Index, renewed ? 1 : 0);
+
+    /// <summary>A rival bought the player's mercenary company away.</summary>
+    internal void CompanyLost(int player, Units.MercCompany c, int rival) =>
+        Add(player, GameEventKind.CompanyLost, c.X, c.Y, c.Z, rival, c.Index);
+
+    /// <summary>The player's mercenary company's contract runs out soon.</summary>
+    internal void ContractEnding(int player, Units.MercCompany c) =>
+        Add(player, GameEventKind.ContractEnding, c.X, c.Y, c.Z, 0, c.Index);
+
+    /// <summary>The player's mercenary company left them.</summary>
+    internal void CompanyLeft(int player, Units.MercCompany c) =>
+        Add(player, GameEventKind.CompanyLeft, c.X, c.Y, c.Z, 0, c.Index);
+
+    /// <summary>The player's unpaid mercenary company raids their building.</summary>
+    internal void CompanyRaids(int player, Units.MercCompany c, Economy.Building target) =>
+        Add(player, GameEventKind.CompanyRaids, target.X, target.Y, target.Z, target.Id, c.Index);
+
+    /// <summary>The captain of the player's mercenary company fell.</summary>
+    internal void CompanyBroken(int player, Units.MercCompany c) =>
+        Add(player, GameEventKind.CompanyBroken, c.X, c.Y, c.Z, 0, c.Index);
+
     /// <summary>The lost band joined the player; the unit (id) talked it round.</summary>
     internal void BandJoined(int player, World.LostBand band, int unitId) =>
         Add(player, GameEventKind.BandJoined, band.X, band.Y, band.Z, unitId, band.Index);
@@ -390,6 +674,18 @@ public sealed partial class EventLog
     /// <summary>The lost band waits for the player to have room for it.</summary>
     internal void BandNeedsRoom(int player, World.LostBand band) =>
         Add(player, GameEventKind.BandNeedsRoom, band.X, band.Y, band.Z, 0, band.Index);
+
+    /// <summary>The player took the quest.</summary>
+    internal void QuestTaken(int player, World.Quest q) =>
+        Add(player, GameEventKind.QuestTaken, q.X, q.Y, q.Z, 0, q.Index);
+
+    /// <summary>The player finished the quest (the unit, an id or 0, brought its relic back).</summary>
+    internal void QuestDone(int player, World.Quest q, int unitId) =>
+        Add(player, GameEventKind.QuestDone, q.X, q.Y, q.Z, unitId, q.Index);
+
+    /// <summary>The quest the player took is gone; <paramref name="by"/> ended it (-1 for nobody).</summary>
+    internal void QuestLost(int player, World.Quest q, int by) =>
+        Add(player, GameEventKind.QuestLost, q.GoalX, q.GoalY, q.GoalZ, by, q.Index);
 
     /// <summary>The player cleared the lair.</summary>
     internal void LairCleared(int player, Units.Lair lair) =>
@@ -414,6 +710,10 @@ public sealed partial class EventLog
     internal void Awakening(int player, GameEventKind kind, int x, int y, int z, int stage) =>
         Add(player, kind, x, y, z, 0, stage);
 
+    /// <summary>Tells the player of a world event: announced, come, or over.</summary>
+    internal void WorldEvent(int player, GameEventKind kind, World.WorldEvent e, int detail = -1) =>
+        Add(player, kind, e.X, e.Y, e.Z, e.Index, e.Def.Index, detail);
+
     /// <summary>Tells the player an omen came.</summary>
     internal void OmenCame(int player, World.Omen omen) =>
         Add(player, GameEventKind.OmenCame, omen.X, omen.Y, omen.Z, omen.Index, omen.Def.Index, omen.Strength);
@@ -422,9 +722,80 @@ public sealed partial class EventLog
     internal void LairRaid(int player, Economy.Building b, Units.Lair lair, int count) =>
         Add(player, GameEventKind.LairRaid, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, lair.Id, lair.Monster.Index, count);
 
+    /// <summary>Tells the player the ground rumbles: <paramref name="count"/> of the lair's burrowers are close under their storage b.</summary>
+    internal void Rumbling(int player, Economy.Building b, Units.Lair lair, int count) =>
+        Add(player, GameEventKind.Rumbling, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, lair.Id, lair.Monster.Index, count);
+
+    /// <summary>Tells the player one of the lair's burrowers burst up at (x, y, z), throwing down <paramref name="thrown"/> of theirs.</summary>
+    internal void BurstUp(int player, int x, int y, int z, Units.Lair lair, int thrown) =>
+        Add(player, GameEventKind.BurstUp, x, y, z, lair.Id, lair.Monster.Index, thrown);
+
+    /// <summary>Tells the player their listening post drove one of the lair's burrowers up at (x, y, z).</summary>
+    internal void DrivenUp(int player, int x, int y, int z, Units.Lair lair) =>
+        Add(player, GameEventKind.DrivenUp, x, y, z, lair.Id, lair.Monster.Index);
+
+    /// <summary>Tells the player they saw a worker they never trained walking in from the wilds at (x, y, z).</summary>
+    internal void StrangerSeen(int player, int x, int y, int z, Units.Lair lair) =>
+        Add(player, GameEventKind.StrangerSeen, x, y, z, lair.Id, lair.Monster.Index);
+
+    /// <summary>Tells the player of mischief done to their building b by one of the lair's skinchangers in disguise.</summary>
+    internal void Mischief(Economy.Building b, Units.Lair lair, Units.MischiefKind kind) =>
+        Add(b.Owner, GameEventKind.Mischief, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, b.Id, lair.Monster.Index, (int)kind);
+
+    /// <summary>Tells the player a skinchanger of the lair's posing as one of their workers was unmasked at (x, y, z).</summary>
+    internal void Unmasked(int player, int x, int y, int z, Units.Lair lair, int how) =>
+        Add(player, GameEventKind.Unmasked, x, y, z, lair.Id, lair.Monster.Index, how);
+
+    /// <summary>The lair's bandits fell on the player's caravan or cart, unit c.</summary>
+    internal void Ambushed(int player, int c, Units.Lair lair, int count)
+    {
+        var u = _sim.Units;
+        Add(player, GameEventKind.Ambushed, u.X[c].FloorToInt(), u.Y[c], u.Z[c].FloorToInt(), lair.Id, lair.Monster.Index, u.Def[c]);
+    }
+
+    /// <summary>The player's units spotted <paramref name="count"/> of the lair's bandits lying in wait.</summary>
+    internal void AmbushSpotted(int player, Units.Lair lair, int count) =>
+        Add(player, GameEventKind.AmbushSpotted, lair.WaylayX, lair.WaylayY, lair.WaylayZ, lair.Id, lair.Monster.Index, count);
+
+    /// <summary>The lair's necromancer raises the dead of his battlefield against the player's town: <paramref name="count"/> march (0: rising now).</summary>
+    internal void WarlordTaunt(int player, Units.Lair lair, int x, int y, int z, int detail) =>
+        Add(player, GameEventKind.WarlordTaunt, x, y, z, lair.Id, lair.Monster.Index, detail);
+
+    internal void DeadRaised(int player, Units.Lair lair, Units.NecroDef necro, int count) =>
+        Add(player, GameEventKind.DeadRaised, lair.FieldX, lair.FieldY, lair.FieldZ, lair.Id, necro.Risen.Index, count);
+
+    /// <summary>The player's army <paramref name="army"/> trains <paramref name="def"/> against the <paramref name="foes"/> enemies of role <paramref name="foe"/> seen.</summary>
+    internal void ArmyAmbush(int player, int army, int x, int z, int foes, Units.ArmyAmbushNews news) =>
+        Add(player, GameEventKind.ArmyAmbush, x, _sim.World.SurfaceHeight(x, z), z, army, (int)news, foes);
+
+    internal void AmbushFound(int player, int owner, int army, int x, int z, int count) =>
+        Add(player, GameEventKind.ArmyAmbushFound, x, _sim.World.SurfaceHeight(x, z), z, owner, army, count);
+
+    internal void ArmyLearned(int player, int rival, Units.ArmyLesson lesson, int x, int z, int detail) =>
+        Add(player, GameEventKind.ArmyLearned, x, _sim.World.SurfaceHeight(x, z), z, rival, (int)lesson, detail);
+
+    internal void ArmyCounters(int player, int army, int x, int z, int def, Units.UnitRole foe, int foes) =>
+        Add(player, GameEventKind.ArmyCounters, x, _sim.World.SurfaceHeight(x, z), z, army, def, (int)foe * 1000 + Math.Min(foes, 999));
+
     /// <summary>The governor of town hall <paramref name="hall"/> calls for help against enemies at (x, z) (see <see cref="GameEventKind.TownNeedsHelp"/>).</summary>
+    /// <summary>The player's general has news (see <see cref="GameEventKind.GeneralNews"/>).</summary>
+    internal void GeneralNews(int player, int x, int y, int z, Units.GeneralNote note, int army, int detail) =>
+        Add(player, GameEventKind.GeneralNews, x, y, z, army, (int)note, detail);
+
+    internal void TownSpeciality(Economy.Building hall, Economy.Speciality speciality, int rank) =>
+        Add(hall.Owner, GameEventKind.TownSpeciality, hall.X + hall.Def.SizeX / 2, hall.Y, hall.Z + hall.Def.SizeZ / 2, hall.Id, (int)speciality, rank);
+
     internal void TownNeedsHelp(Economy.Building hall, int x, int z, int sent, int percent) =>
         Add(hall.Owner, GameEventKind.TownNeedsHelp, x, hall.Y, z, hall.Id, sent, percent);
+
+    internal void DragonStirs(int player, Units.Lair lair, int seconds) =>
+        Add(player, GameEventKind.DragonStirs, lair.X, lair.Y, lair.Z, lair.Id, lair.Monster.Index, seconds);
+
+    internal void DragonRobbed(int player, Units.Lair lair, int thief) =>
+        Add(player, GameEventKind.DragonRobbed, lair.X, lair.Y, lair.Z, lair.Id, lair.Monster.Index, thief);
+
+    internal void DragonGrounded(int player, int x, int y, int z, int id, int def, int seconds) =>
+        Add(player, GameEventKind.DragonGrounded, x, y, z, id, def, seconds);
 
     /// <summary>The lair's roaming boss is coming for the player's storage b.</summary>
     internal void BossRampage(int player, Economy.Building b, Units.Lair lair) =>
@@ -433,6 +804,28 @@ public sealed partial class EventLog
     /// <summary>A brood of <paramref name="count"/> corrupted beasts rose at (x, y, z) and is coming for the player.</summary>
     internal void BroodRising(int player, int x, int y, int z, int count) =>
         Add(player, GameEventKind.BroodRising, x, y, z, 0, count);
+
+    internal void WaveComing(int player, int x, int y, int z, int number, int bearing, int ticks) =>
+        Add(player, GameEventKind.WaveComing, x, y, z, bearing, number, ticks);
+
+    internal void WaveCame(int player, int x, int y, int z, int number, int bearing, int count) =>
+        Add(player, GameEventKind.WaveCame, x, y, z, bearing, number, count);
+
+    internal void MissionStage(int player, int stage, int x, int y, int z) => Add(player, GameEventKind.MissionStage, x, y, z, -1, stage);
+    internal void MissionStageDone(int player, int stage) => Add(player, GameEventKind.MissionStageDone, -1, -1, -1, -1, stage);
+    internal void MissionLine(int player, int stage, int line) => Add(player, GameEventKind.MissionLine, -1, -1, -1, -1, stage, line);
+    internal void MissionForce(int player, int stage, int force, int x, int y, int z, int count) =>
+        Add(player, GameEventKind.MissionForce, x, y, z, force, stage, count);
+    internal void MissionLost(int player, int loss) => Add(player, GameEventKind.MissionLost, -1, -1, -1, -1, loss);
+
+    internal void WaveBeaten(int player, int number, int wave, int ticks) =>
+        Add(player, GameEventKind.WaveBeaten, -1, -1, -1, wave, number, ticks);
+
+    internal void BoonOffered(int player, int number, int count, bool rare) =>
+        Add(player, GameEventKind.BoonOffered, -1, -1, -1, rare ? 1 : 0, number, count);
+
+    internal void BoonTaken(int player, int boon, int held) =>
+        Add(player, GameEventKind.BoonTaken, -1, -1, -1, 0, boon, held);
 
     /// <summary>The player's prospector sounded the ground at (x, y, z) and found <paramref name="found"/> new blocks of ore.</summary>
     internal void Prospected(int player, int x, int y, int z, int found) =>

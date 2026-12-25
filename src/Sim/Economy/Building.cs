@@ -66,7 +66,8 @@ public sealed class Building
     public int Id { get; }
     public int Owner { get; internal set; }
     /// <summary>What it is. Changes only when an upgrade is finished (see <see cref="Upgrade"/>).</summary>
-    public BuildingDef Def { get; internal set; }
+    public BuildingDef Def { get => _def; internal set { _def = value; Store?.Reindex(this); } }
+    private BuildingDef _def = null!;
     /// <summary>
     /// The shape it was put up in: its owner's faction's (see <see cref="Content.FactionDef.Look"/>) when it was placed.
     /// It keeps it when it is captured, and grows in it when it is upgraded.
@@ -78,9 +79,13 @@ public sealed class Building
     /// </summary>
     public BuildingDef Shape => Def.Shaped(Look);
     /// <summary>The footprint's corner. Moves only when an upgrade that grows it is finished (see <see cref="CornerOf"/>).</summary>
-    public int X { get; internal set; }
+    public int X { get => _x; internal set { _x = value; Store?.Reindex(this); } }
     public int Y { get; internal set; }
-    public int Z { get; internal set; }
+    public int Z { get => _z; internal set { _z = value; Store?.Reindex(this); } }
+    private int _x, _z;
+    // The store it is in, which files it by where it stands (see BuildingStore.AtColumn), and the cells it is filed in.
+    internal BuildingStore? Store;
+    internal (int X0, int Z0, int X1, int Z1) Filed;
     public BuildingState State { get; internal set; }
     /// <summary>Worker-ticks of building work done (a site is finished at <see cref="BuildingDef.BuildTicks"/>).</summary>
     public int Work { get; internal set; }
@@ -186,8 +191,30 @@ public sealed class Building
     public int AlarmX { get; internal set; }
     public int AlarmZ { get; internal set; }
     public long AlarmUntil { get; internal set; }
+    /// <summary>
+    /// The hue and cry (see <c>MonsterSystem.Skinchangers.cs</c>): mischief was done in a governed town at column (X, Z),
+    /// and until the tick <see cref="SearchUntil"/> (0 for none) its town guard searches round there for whoever did it.
+    /// </summary>
+    public int SearchX { get; internal set; }
+    public int SearchZ { get; internal set; }
+    public long SearchUntil { get; internal set; }
     /// <summary>The tick the governor last called for help (AutomationSystem.TownDefence.cs), or 0.</summary>
     public long HelpCalled { get; internal set; }
+
+    /// <summary>
+    /// A town hall's speciality (EconomySystem.Specialities.cs): what its town has grown good at, and how far (rank 1 or
+    /// 2); <see cref="Economy.Speciality.None"/> and 0 until it has earned one.
+    /// </summary>
+    public Speciality Speciality { get; internal set; }
+    public int SpecialityRank { get; internal set; }
+    /// <summary>A town hall's ticks of work counted toward each speciality (by <see cref="Economy.Speciality"/>), or null while none.</summary>
+    internal int[]? SpecialityTicks;
+    /// <summary>Percent faster it works for its town's speciality (0 for none; a market's sales bring that much more gold).</summary>
+    public int TownBonus { get; internal set; }
+    /// <summary>The town hall (id) whose town it was in at the last look (EconomySystem.Specialities.cs), or 0.</summary>
+    public int TownHall { get; internal set; }
+    /// <summary>Ticks of work done at it since the last look, toward its town's speciality.</summary>
+    internal int TownWork;
 
     /// <summary>
     /// The toughness of its placed blocks that are gone: knocked out, dug away or fallen. It collapses once
@@ -221,7 +248,8 @@ public sealed class Building
     /// What it is being turned into, paid for and waiting for its builders, or null (see <see cref="UpgradeCommand"/>).
     /// Until the work is done it stands as it is.
     /// </summary>
-    public BuildingDef? Upgrade { get; internal set; }
+    public BuildingDef? Upgrade { get => _upgrade; internal set { _upgrade = value; Store?.Reindex(this); } }
+    private BuildingDef? _upgrade;
     /// <summary>Worker-ticks of work done on its upgrade (finished at the upgrade's <see cref="BuildingDef.BuildTicks"/>).</summary>
     public int UpgradeWork { get; internal set; }
     /// <summary>
@@ -315,6 +343,8 @@ public sealed class BuildingStore
         var b = new Building(_nextId++, owner, def, x, y, z, look);
         _list.Add(b);
         _byId.Add(b.Id, b);
+        b.Store = this;
+        File(b);
         return b;
     }
 
@@ -322,13 +352,82 @@ public sealed class BuildingStore
     {
         _list.Remove(b);
         _byId.Remove(b.Id);
+        Unfile(b);
+        b.Store = null;
+    }
+
+    // Buildings filed by the cells of 8 by 8 columns their claims (footprint, and the ground an upgrade grows onto)
+    // touch, each cell's in ascending id order (the order of All), so that a question about a few columns asks only the
+    // buildings near them and gets the answer a walk through All would. Late on there are thousands of buildings
+    // (every piece of wall is one), and a computer player asked about thousands of columns a turn.
+    private const int CellShift = 3;
+    private readonly Dictionary<long, List<Building>> _cells = new();
+
+    private static long CellKey(int cx, int cz) => ((long)cz << 32) | (uint)cx;
+
+    private List<Building>? CellAt(int x, int z) => _cells.TryGetValue(CellKey(x >> CellShift, z >> CellShift), out var c) ? c : null;
+
+    private void File(Building b)
+    {
+        var (x0, z0, x1, z1) = b.Claim;
+        var f = (x0 >> CellShift, z0 >> CellShift, x1 >> CellShift, z1 >> CellShift);
+        b.Filed = f;
+        for (int cz = f.Item2; cz <= f.Item4; cz++)
+        for (int cx = f.Item1; cx <= f.Item3; cx++)
+        {
+            long k = CellKey(cx, cz);
+            if (!_cells.TryGetValue(k, out var cell)) _cells[k] = cell = new List<Building>();
+            // Mostly the newest building, at the end; a building moved by an upgrade goes back in its place by id.
+            int at = cell.Count;
+            while (at > 0 && cell[at - 1].Id > b.Id) at--;
+            cell.Insert(at, b);
+        }
+    }
+
+    private void Unfile(Building b)
+    {
+        var f = b.Filed;
+        for (int cz = f.Z0; cz <= f.Z1; cz++)
+        for (int cx = f.X0; cx <= f.X1; cx++)
+            if (_cells.TryGetValue(CellKey(cx, cz), out var cell)) cell.Remove(b);
+    }
+
+    /// <summary>Files the building again where it stands now: its corner or its size changed (an upgrade).</summary>
+    internal void Reindex(Building b)
+    {
+        Unfile(b);
+        File(b);
+    }
+
+    /// <summary>
+    /// The buildings whose claims (see <see cref="Building.Claim"/>) may touch the columns x0..x1 by z0..z1, in ascending
+    /// id order, into <paramref name="into"/> (cleared first): every one that does, and perhaps a few near them.
+    /// </summary>
+    public List<Building> Near(int x0, int z0, int x1, int z1, List<Building> into)
+    {
+        into.Clear();
+        int cx0 = x0 >> CellShift, cz0 = z0 >> CellShift, cx1 = x1 >> CellShift, cz1 = z1 >> CellShift;
+        for (int cz = cz0; cz <= cz1; cz++)
+        for (int cx = cx0; cx <= cx1; cx++)
+            if (_cells.TryGetValue(CellKey(cx, cz), out var cell)) into.AddRange(cell);
+        if (cx0 != cx1 || cz0 != cz1)
+        {
+            // From more than one cell: put in id order, each once.
+            into.Sort((a, b) => a.Id.CompareTo(b.Id));
+            int n = 0;
+            for (int i = 0; i < into.Count; i++)
+                if (n == 0 || into[n - 1] != into[i]) into[n++] = into[i];
+            into.RemoveRange(n, into.Count - n);
+        }
+        return into;
     }
 
     /// <summary>The building whose box contains block (x, y, z), or null.</summary>
     public Building? At(int x, int y, int z)
     {
-        foreach (var b in _list)
-            if (b.Contains(x, y, z)) return b;
+        if (CellAt(x, z) is { } cell)
+            foreach (var b in cell)
+                if (b.Contains(x, y, z)) return b;
         return null;
     }
 
@@ -338,16 +437,18 @@ public sealed class BuildingStore
     /// </summary>
     public int GateOwner(int x, int z)
     {
-        foreach (var b in _list)
-            if (b.Def.Kind == BuildingKind.Gate && b.Covers(x, z)) return b.Owner;
+        if (CellAt(x, z) is { } cell)
+            foreach (var b in cell)
+                if (b.Def.Kind == BuildingKind.Gate && b.Covers(x, z)) return b.Owner;
         return -1;
     }
 
     /// <summary>The building whose footprint covers column (x, z), or null.</summary>
     public Building? AtColumn(int x, int z)
     {
-        foreach (var b in _list)
-            if (b.Covers(x, z)) return b;
+        if (CellAt(x, z) is { } cell)
+            foreach (var b in cell)
+                if (b.Covers(x, z)) return b;
         return null;
     }
 
@@ -377,9 +478,12 @@ public sealed class BuildingStore
             Mix(b.Upgrade?.Index ?? -1); Mix(b.UpgradeWork); Mix(b.UpgradeWait);
             Mix(b.RallyX); Mix(b.RallyZ); Mix(b.RallyY); Mix(b.RallyArmy);
             Mix((int)b.Governor); Mix((int)b.GovernorMode); Mix(b.TownDefenceOff ? 1 : 0); Mix(b.AlarmX); Mix(b.AlarmZ); Mix(b.AlarmUntil); Mix(b.HelpCalled);
+            if (b.SearchUntil != 0) { Mix(b.SearchX); Mix(b.SearchZ); Mix(b.SearchUntil); }
             Mix(b.Planted); Mix(b.Grown ? 1 : 0);
             Mix(b.Mended); Mix(b.LastHit); Mix(b.LastHitBy);
             Mix(b.Salvaging ? 1 : 0); Mix(b.Salvaged);
+            Mix((int)b.Speciality); Mix(b.SpecialityRank); Mix(b.TownBonus); Mix(b.TownHall); Mix(b.TownWork);
+            if (b.SpecialityTicks != null) foreach (int w in b.SpecialityTicks) Mix(w);
         }
         return h;
     }

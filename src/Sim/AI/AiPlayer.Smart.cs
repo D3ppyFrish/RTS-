@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Rts.Sim.Content;
 using Rts.Sim.Economy;
 using Rts.Sim.Units;
 
@@ -126,6 +127,8 @@ public sealed partial class AiPlayer
     // The wave's staging point while it marches there, and since when.
     private (int X, int Z)? _stage;
     private long _marchStart;
+    // The waypoint round a lair, camp or enemy town it knows of that the wave marches to first, or null (ArmySystem.Route.cs).
+    private (int X, int Z)? _via;
     // Sappers to send at a building (see StepWave).
     private List<int>? _sappers;
     // Normal: the wall round the town hall has been laid out.
@@ -250,6 +253,12 @@ public sealed partial class AiPlayer
         for (int i = 0; i < u.Count; i++)
         {
             int owner = u.Owner[i];
+            // A wild burrower tunnelling at it is heard as a digger is (MonsterSystem.Burrows.cs): it wants listening posts.
+            if (owner == Simulation.WildPlayer && u.Delving[i])
+            {
+                if (vision.SeesUnit(Player, i)) Listen(sim, i, sim.Content.Units[u.Def[i]]);
+                continue;
+            }
             if (!Rival(owner) || u.Subdued[i]) continue;
             var def = sim.Content.Units[u.Def[i]];
             if (!vision.SeesUnit(Player, i)) continue;
@@ -266,7 +275,7 @@ public sealed partial class AiPlayer
         foreach (int id in _forget) _spotted.Remove(id);
     }
 
-    /// <summary>The nearest enemy town hall it knows of (finished when it last saw it), or null.</summary>
+    /// <summary>The nearest enemy town hall it knows of (finished when it last saw it), a town with a speciality counting as nearer; or null.</summary>
     private Foe? KnownHall(int x, int z)
     {
         Foe? best = null;
@@ -274,7 +283,7 @@ public sealed partial class AiPlayer
         foreach (var k in _known.Values)
         {
             if (k.Kind != BuildingKind.TownHall || !k.Active || !Rival(k.Owner)) continue;
-            long d = Dist2(k.X, k.Z, x, z);
+            long d = ValuedDist2(Dist2(k.X, k.Z, x, z), k.Rank); // a rival's valuable town first (EconomySystem.Specialities.cs)
             if (d < bestD) (bestD, best) = (d, k);
         }
         return best;
@@ -295,7 +304,9 @@ public sealed partial class AiPlayer
     }
 
     /// <summary>True if it has seen the lair's den (the column it is on).</summary>
-    private bool LairKnown(Simulation sim, Lair lair) => sim.Vision.At(Player, lair.X, lair.Z) != Sight.Unseen;
+    private bool LairKnown(Simulation sim, Lair lair) =>
+        lair.Monster.Lair is { Vault: true } ? sim.Ruins.VaultGuardedBy(lair.Id) is { } v && sim.Ruins.Knows(Player, v) // seen from underground only
+            : sim.Vision.At(Player, lair.X, lair.Z) != Sight.Unseen;
 
     /// <summary>The wave is the starting soldiers, out looking for a lair they have not seen yet (see <see cref="FindLair"/>).</summary>
     private const int LairSearch = -1;
@@ -622,9 +633,12 @@ public sealed partial class AiPlayer
 
     private void SmartArmy(Simulation sim, Building hall, Action<Command> issue)
     {
+        long clock = Clock();
         Look(sim);
+        Lap("army: look", ref clock); // within "army" (AiPlayer.Timings.cs)
         SmartTrain(sim, issue);
         Tame(sim, issue);
+        LeaveArmies(sim, issue); // soldiers of a joint attack that is over (AiPlayer.Joint.cs)
 
         var u = sim.Units;
         var (hx, hz) = Middle(hall);
@@ -634,15 +648,20 @@ public sealed partial class AiPlayer
         home.Remove(_denRunner); // on its way to a den (AiPlayer.Dens.cs)
         home.Remove(_itemRunner); // on its way to a dropped item (AiPlayer.Items.cs)
         home.Remove(_bandRunner); // on its way to a lost band (AiPlayer.Bands.cs)
+        QueenGrove(sim, hall, home, issue); // the Elves' queen growing the woods back by the town (AiPlayer.Wildwood.cs)
         var engines = HoldEngines(sim, home); // not sent on parties: they wait for a wave
         TotemStep(sim, home, issue);
         home.RemoveAll(_totemParty.Contains);
         Hire(sim, issue);
+        Companies(sim, hall, issue); // mercenary companies (AiPlayer.Companies.cs)
         Mend(sim, hall, issue);
         RuinStep(sim, hall, home, GuardPercent, issue);
         if (_waveLair == 0) ScoutStep(sim, hall, home, issue);
         else home.Remove(_scout);
+        DragonStep(sim, hall, home, issue); // a dragon over the town (AiPlayer.Dragon.cs)
         HuntStep(sim, hall, home, GuardPercent, issue);
+        DelveStep(sim, hall, home, GuardPercent, issue);
+        EventStep(sim, hall, home, GuardPercent, issue); // world events (AiPlayer.WorldEvents.cs)
         DenStep(sim, hall, home, issue);
         ItemStep(sim, hall, home, issue);
         BandStep(sim, hall, home, issue);
@@ -651,6 +670,7 @@ public sealed partial class AiPlayer
         SiteStep(sim, hall, home, GuardPercent, issue);
         HallGuardStep(sim, hall, home, GuardPercent, issue); // the guard at its own great work's hall (AiPlayer.Ascend.cs)
         GreatWorkStep(sim, hall, home, GuardPercent, issue);
+        LayAmbush(sim, hall, home, issue); // a party lying in wait on the way rivals come (AiPlayer.Ambush.cs)
         home.AddRange(engines);
         Fleet(sim, hall, home, issue);
 
@@ -664,9 +684,17 @@ public sealed partial class AiPlayer
                 home.AddRange(_wave);
                 EndWave();
             }
+            RecallJoint(sim, hall, true, issue); // a joint attack still near home comes back too (AiPlayer.Joint.cs)
+            if (u.Owner[threat] < Simulation.WildPlayer) Say(sim, LeaderMoment.Defend, issue);
             var free = Unordered(sim, home, tx, tz);
             if (free.Count > 0) issue(new AttackMoveCommand(Player, free.ToArray(), tx, tz));
             if (Skilled) Micro(sim, home, issue);
+            return;
+        }
+
+        if (JointOut)
+        {
+            JointStep(sim, hall, home, issue); // the armies of a joint attack fight on their own (AiPlayer.Joint.cs)
             return;
         }
 
@@ -691,7 +719,7 @@ public sealed partial class AiPlayer
                 }
                 if (Skilled) Micro(sim, _wave, issue);
                 MarchToStage(sim, issue); // the Settlers' forced march on the long road to the staging point (AiPlayer.March.cs)
-                if (IceCross(sim, issue) || Ferry(sim, issue) || ShadowStepWave(sim, issue) || Marching(sim) || Seeking(sim, hall, issue)) return;
+                if (IceCross(sim, issue) || Ferry(sim, issue) || ShadowStepWave(sim, issue) || Marching(sim, issue) || Seeking(sim, hall, issue)) return;
             }
             StepWave(sim, hall, issue);
             return;
@@ -700,12 +728,16 @@ public sealed partial class AiPlayer
         // A wave sets out when it is big enough, or clearly stronger than the enemy army it knows of.
         home.RemoveAll(_mending.Contains);
         var enemyHall = EnemyHall(sim, hx, hz);
+        // A schemer's opening: their army seen away from the town it would hit (AiPlayer.Leader.cs).
+        bool opening = enemyHall is { } oh && Opening(sim, oh.X, oh.Z, oh.Owner);
         int size = Math.Min(BiggestWave, FirstWave + WaveGrowth * _waves);
         if (sim.Tick >= LateTicks) size = Math.Max(FirstWave / 2, size / 2);
-        int guard = Math.Max(LeastGuard, home.Count * GuardPercent / 100);
+        int baseSize = Math.Max(LeastWave, size);
+        size = Math.Max(LeastWave, size + WaveShift(opening)); // its leader's temperament
+        int guard = Math.Max(LeastGuard, home.Count * Math.Max(0, GuardPercent + GuardShift) / 100);
         int ready = home.Count - guard;
         var goal = enemyHall is { } eh ? (eh.AX, eh.AZ) : SearchGoal(sim, hx, hz, hx, hz);
-        if (goal is var (ex, ez) && sim.Tick >= SmartFirstWaveTicks && ready > 0)
+        if (goal is var (ex, ez) && sim.Tick >= FirstWaveAt && ready > 0)
         {
             home.Sort((a, b) =>
             {
@@ -718,10 +750,14 @@ public sealed partial class AiPlayer
             var wave = home.GetRange(0, ready);
             long mine = PowerOf(sim, wave), theirs = EnemyPower(enemyHall?.Owner ?? -1);
             bool fresh = enemyHall != null && sim.Tick - _hallSeen <= SpotMemoryTicks;
-            if (((ready >= size && mine * 4 >= theirs * 3) || (ready >= LeastWave && fresh && mine > 2 * theirs))
-                && !(Skilled && MudHolds(sim, mine, theirs)))
+            // A schemer done waiting for an opening goes at the size its level asks (AiPlayer.Leader.cs).
+            if (OutOfPatience(sim, opening, ready >= baseSize && mine * 4 >= theirs * 3)) size = baseSize;
+            if (((ready >= size && (mine * 4 >= theirs * 3 || opening && mine * 2 >= theirs)) || (ready >= LeastWave && fresh && mine > 2 * theirs))
+                && !(Skilled && MudHolds(sim, mine, theirs)) && !MoonHolds(sim, mine, theirs))
             {
-                Launch(sim, wave, (ex, ez), enemyHall?.Id ?? 0, issue);
+                // Normal splits a big wave into a joint attack (AiPlayer.Joint.cs); otherwise it goes as one.
+                if (!LaunchJoint(sim, wave, enemyHall?.Id ?? 0, issue)) Launch(sim, wave, (ex, ez), enemyHall?.Id ?? 0, issue);
+                WaveSent();
                 return;
             }
         }
@@ -833,6 +869,7 @@ public sealed partial class AiPlayer
         _waveBest = int.MaxValue;
         _waves++;
         var (ex, ez) = goal;
+        Say(sim, LeaderMoment.Attack, issue);
         GazeAt(sim, ex, ez, issue); // the crystal lens shows where it is going
         var (cx, cz) = Centroid(sim, _wave);
         var w = sim.World;
@@ -845,11 +882,27 @@ public sealed partial class AiPlayer
             return;
         }
         var (sx, sz) = Toward(ex, ez, cx, cz, StageDistance, w);
+        _stage = (sx, sz);
+        _marchStart = sim.Tick;
+        // From Normal up, round the lairs, camps and enemy towns it knows of on the way rather than through them.
+        _via = Level >= AiLevel.Normal ? sim.Armies.Detour(sim.Armies.Perils(Player), cx, cz, sx, sz, out _) : null;
+        if (_via is var (vx, vz))
+        {
+            Note(sim, $"marches round a danger on the way, by {vx},{vz}");
+            MarchLine(sim, vx, vz, cx, cz, issue);
+        }
+        else MarchLine(sim, sx, sz, cx, cz, issue);
+    }
+
+    /// <summary>The wave in formation to a line across the way from (cx, cz) at (sx, sz).</summary>
+    private void MarchLine(Simulation sim, int sx, int sz, int cx, int cz, Action<Command> issue)
+    {
+        var w = sim.World;
+        long dx = cx - sx, dz = cz - sz;
+        long len = Math.Max(1, IntMath.ISqrt(dx * dx + dz * dz));
         long half = Math.Max(3, _wave.Count / 4);
         int x1 = Math.Clamp(sx - (int)(dz * half / len), 1, w.SizeX - 2), z1 = Math.Clamp(sz + (int)(dx * half / len), 1, w.SizeZ - 2);
         int x2 = Math.Clamp(sx + (int)(dz * half / len), 1, w.SizeX - 2), z2 = Math.Clamp(sz - (int)(dx * half / len), 1, w.SizeZ - 2);
-        _stage = (sx, sz);
-        _marchStart = sim.Tick;
         if (x1 == x2 && z1 == z2) issue(new AttackMoveCommand(Player, _wave.ToArray(), sx, sz));
         else issue(new FormationMoveCommand(Player, _wave.ToArray(), x1, z1, x2, z2, Attack: true));
     }
@@ -858,10 +911,18 @@ public sealed partial class AiPlayer
     /// True while the wave marches to its staging point: until its middle gets there, it meets enemy
     /// soldiers, or <see cref="MarchTicks"/> pass. Then the classic wave takes over and attacks.
     /// </summary>
-    private bool Marching(Simulation sim)
+    private bool Marching(Simulation sim, Action<Command> issue)
     {
         if (_stage is not var (sx, sz)) return false;
         var (cx, cz) = Centroid(sim, _wave);
+        if (_via is var (vx, vz) && Dist2(cx, cz, vx, vz) <= 12 * 12)
+        {
+            // Round the danger: on to the staging point, with the time to march there afresh.
+            _via = null;
+            _marchStart = sim.Tick;
+            MarchLine(sim, sx, sz, cx, cz, issue);
+            return true;
+        }
         if (Dist2(cx, cz, sx, sz) <= 64 || sim.Tick - _marchStart > MarchTicks
             || NearestEnemy(sim, cx, cz, 12, soldiersOnly: true) >= 0)
         {
@@ -1065,6 +1126,7 @@ public sealed partial class AiPlayer
         ShieldWalls(sim, ids, enemies, walled, issue);
         if (enemies.Count == 0) return;
         int before = walled.Count;
+        IceTraps(sim, ids, enemies, walled, issue); // mages freeze the rival soldiers wading the river (AiPlayer.IceTraps.cs)
         Chasms(sim, ids, enemies, walled, issue); // mages that open a chasm are left to it, like a shield wall
         if (walled.Count == before) EarthWalls(sim, ids, enemies, walled, issue); // or raise a wall before a charge
         Floods(sim, ids, enemies, walled, issue); // shamans flood the ground under them
@@ -1085,7 +1147,8 @@ public sealed partial class AiPlayer
                 long d = Dist2(ux, uz, u.X[e].FloorToInt(), u.Z[e].FloorToInt());
                 if (d > reach * reach) continue;
                 var role = sim.Content.Units[u.Def[e]].Role;
-                bool strong = combat.StrongAgainst(def.Role, role);
+                // An elemental combo counts as a counter: lightning into the water, a heavy blow on the frozen, fire on the ice.
+                bool strong = combat.StrongAgainst(def.Role, role) || sim.Combat.Combo(i, def, e);
                 long hp = u.Hp[e];
                 if (best >= 0 && (strong != bestStrong ? !strong : hp != bestHp ? hp > bestHp : d >= bestD)) continue;
                 (best, bestStrong, bestHp, bestD) = (e, strong, hp, d);
@@ -1123,7 +1186,7 @@ public sealed partial class AiPlayer
         foreach (var b in sim.Buildings.All)
         {
             if (b.Owner != Player || !b.Active || b.Def.Kind != BuildingKind.Barracks || b.Queue.Count >= 2 || Docks(sim, b.Def)) continue;
-            // A hero paid for in clan honour first, once it has the honour (see AiPlayer.Honour.cs).
+            // A hero first, once it can have one (see AiPlayer.Honour.cs).
             if (!hero && TrainHonourHero(sim, b, issue))
             {
                 hero = trained = true;
@@ -1195,7 +1258,7 @@ public sealed partial class AiPlayer
         // Rams only against walls and gates (they go at nothing else), and catapults counted without them.
         if (def.Ram) return KnowsWalls(sim) && Rams(sim) < RamsWanted ? 3 : 0;
         if (def.Drums != null) return Drummers(sim) < DrummersWanted ? 3 : 0; // one goes with each wave
-        if (def.Honour > 0) return 0; // trained for honour on its own (see TrainHonourHero)
+        if (TrainedAlone(def)) return 0; // heroes and what costs honour are trained on their own (see TrainHonourHero)
         if (def.Mana > sim.Economy.Player(Player).Mana) return 0; // the Fey's wisps and enchanters: once it has the mana
         if (def.SiegeTower) return KnowsWalls(sim) && SiegeTowers(sim) < SiegeTowersWanted ? 3 : 0;
         if (def.Role == UnitRole.Siege) return mine[(int)UnitRole.Siege] - Rams(sim) - SiegeTowers(sim) < 2 ? 2 : 0;
@@ -1249,7 +1312,7 @@ public sealed partial class AiPlayer
         if (!Skilled) return;
         long tick = sim.Tick;
         if (tick >= ExpandTicks) Expand(sim, hall, issue);
-        if (!_walled && tick >= WallTicks && Style(sim) == Content.AiStyle.Balanced) Wall(sim, hall, issue);
+        if (!_walled && tick >= WallTicks && WallsTown(sim)) Wall(sim, hall, issue);
         else if (_walled && tick >= _wallUpgradeAt)
         {
             _wallUpgradeAt = tick + WallUpgradeTicks;
@@ -1334,8 +1397,10 @@ public sealed partial class AiPlayer
                 && sim.Economy.CanUpgrade(b) == PlaceResult.Ok) first = b;
         if (first == null) return;
         var total = new int[Goods.Count];
+        // A wall or gate of the same tier can have no upgrade (a faction's gate that is already its best), so it costs nothing.
         foreach (var b in sim.Economy.Stretch(first))
-            foreach (var g in b.Def.Upgrade!.Cost) total[(int)g.Good] += g.Amount;
+            if (b.Def.Upgrade != null)
+                foreach (var g in b.Def.Upgrade.Cost) total[(int)g.Good] += g.Amount;
         var stock = sim.Economy.Stockpile(Player);
         foreach (var good in Goods.All)
             if (total[(int)good] > 0 && stock[(int)good] < total[(int)good] + _keep[(int)good] + WallUpgradeSpare) return;

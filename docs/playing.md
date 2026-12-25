@@ -11,30 +11,34 @@ Every pull request and every push to `develop` produces a Windows build. Open th
 It opens on the start screen: pick your faction, the Settlers (who start in the west), the Orcs (in the
 east) or the Deepfolk (an insect hive that hatches swarms in batches at brood chambers and burrows under walls;
 see [The Deepfolk](rules.md#the-deepfolk)) or the Elves (forest guardians with long-range archers, healing druids and
-living walls that grow back; see [The Elves](rules.md#the-elves)) or the Dwarves (sturdy, iron-clad soldiers who see in
+living walls that grow back, led by a hero, the wildwood queen, round whom the trees spring up while she stands; see [The Elves](rules.md#the-elves)) or the Dwarves (sturdy, iron-clad soldiers who see in
 the dark, stone walls from the first day, and the Book of Grudges; see [The Dwarves](rules.md#the-dwarves)) or the Reptilians
 (a swamp brood that regenerates, wades and hides in the water and floods the ground, but is sluggish at night and in the
-hills; see [The Reptilians](rules.md#the-reptilians)) or Clan Kage (ratfolk ninja whose shinobi and kunoichi hide while
+hills, led by a hero, the swamp king, whose brood heal near him as if in the water; see
+[The Reptilians](rules.md#the-reptilians)) or Clan Kage (ratfolk ninja whose shinobi and kunoichi hide while
 they stand still and whose kunoichi cut down workers, casters and heroes, weaker in bright daylight and stronger in the
 shadowed wilds, and whose town, but its walls and towers, is hidden under fog of war until you come within 5 columns
 of it, and who earn clan honour by assassinations, sabotage and scouting to train their master ninja; see
 [Clan Kage](rules.md#clan-kage)) or the Fey (tricksters of old magic: cheap, frail sprites, wisps and enchanters, the last two
 paid in mana too, and fairy rings that channel mana from the trees round them instead of shrines and crystal; see
-[The Fey](rules.md#the-fey)), and under Against your rivals: one to start with, and **Add rival** for up to six, a
+[The Fey](rules.md#the-fey)) or the Gravebound (an undead host paid in souls, gathered from every death near them, that
+never breaks and is not healed away from home; their gravecallers raise the enemy's fallen as skeletons; see
+[The Gravebound](rules.md#the-gravebound)), and under Against your rivals: one to start with, and **Add rival** for up to six, a
 free-for-all where every side fights every other (**Remove** takes one out again). Each rival has its own faction (the
 same as yours makes a mirror match) and its own computer level; with two sides you start in the west or east, and with
 more the sides take turns along the west and east coasts. Then the
 world seed, the map size (Standard, 768 by 768 blocks, or Large, 1024 by 1024: nearly twice the land, the towns
 about 700 blocks apart instead of 520, and the land beyond the standard map's twice as thick with monster lairs; see
-[Monsters and taming](rules.md#monsters-and-taming)), whether the computer plays your rivals and how well (each rival's level: Easy, Normal, which
-is the default, Hard, or Classic, the first computer player; hover a level to read how it plays. No level
+[Monsters and taming](rules.md#monsters-and-taming); or Vast, 1536 by 1536: four times the land, most of it a frontier
+of elder lairs and guarded motherlodes of gold, see [The frontier](rules.md#the-frontier-of-the-large-and-vast-maps)), whether the computer plays your rivals and how well (each rival's level: Easy, Normal, which
+is the default, Hard, or Classic, the first computer player; hover a level to read how it plays; beside it, from Easy up, the rival's leader, Any leader by chance or one of eight by name and temperament: a raider who comes early and often, a builder who walls up and goes for a great work, a schemer who strikes when your army is away, or a steady one; they talk to you through the alerts, and hovering their truce button reminds you who leads them, see [Winning and computer players](rules.md#winning-and-computer-players). No level
 is given anything you are not, and only Classic sees through the fog of war), and whether there is fog of
 war, then Start match. The computer plays the two factions differently: the Orcs mass their soldiers and
 come in big waves from an open town; the Settlers (at Normal and Hard) wall their town and make the wall
 stronger as the match goes on, and at Hard post their archers on it and keep a quarter of their soldiers
 at home behind it when the rest attack.
 Each faction has its own look for the menus, panels and buttons: castle stone for the Settlers, rough
-timber for the Orcs and the Elves, dark slate for the Deepfolk, castle stone for the Dwarves too, timber for the Reptilians, dark slate for Clan Kage and the Fey. The start screen changes to the look of the faction you pick. Destroy the other side's
+timber for the Orcs and the Elves, dark slate for the Deepfolk, castle stone for the Dwarves too, timber for the Reptilians, dark slate for Clan Kage and the Fey, violet-trimmed crystal slate for the Gravebound. The start screen changes to the look of the faction you pick. Destroy the other side's
 town hall to win, or (unless switched off on the start screen) hold more than half of the old ruins, the
 ancient sites, for 3 minutes: soldiers standing alone in one for 15 seconds take it, and the sites button in the
 top bar says how many you hold and counts down when someone holds most (see
@@ -47,7 +51,7 @@ town hall every few minutes. The dark power button in the top bar counts down to
 to look at the Heartscar (see [The dark power](rules.md#the-dark-power-the-awakening)). Before it wakes, omens of its
 waking come every 7 minutes or so from 12 minutes in, as violet alerts: a star falling with crystal in its crater,
 beasts and folk fleeing the heart, the sun going dark at noon. Click one to look there and hover it for its story (see
-[Omens of the waking](rules.md#omens-of-the-waking)). The Surrender button under the right end of the top bar gives up, and Save beside it (F10) saves the match to carry on with later. When the match is
+[Omens of the waking](rules.md#omens-of-the-waking)). With **World events** ticked on the start screen (the default), something happens to the whole land every 10 minutes or so from 15 minutes in, announced ahead as an amber alert and on the world event button in the top bar: a great star falling with gold and crystal in its crater, a great herd of elk crossing the map, a blood moon rousing the wild's beasts (and doubling what their lairs pay), or a travelling fair whose offers you trade from the top bar while a unit of yours stands by it (see [World events](rules.md#world-events)). The Surrender button under the right end of the top bar gives up, and Save beside it (F10) saves the match to carry on with later. When the match is
 over for you, the clock stops, a panel says Victory or Defeat and how, with each side's statistics and a graph of the
 match (army, workers, goods gathered or kills, picked by the buttons over it), and the match is saved as a
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
@@ -58,10 +62,50 @@ easy computer rival: a panel on the right shows one step at a time, from moving 
 building, training, researching, finding your rival and winning, with the keys for each, and ticks each off as you
 do it. Skip step passes over one, Hide folds the panel. See [Tutorial](rules.md#tutorial).
 
+**First-time hints** (`game/scripts/HintPopup.cs`, the hints and when each is due in `src/Sim/Tutorial/Hints.cs`).
+In any match, the first time one of the game's systems becomes useful, a small card says what it does and how to use
+it, with a gold line and ring pointing at its button: automation after the first minute and a half, Form an army once
+you select five or more soldiers with no army, battle plans, ambushes, counters and adapting tactics on the army
+panel, Host once you have two armies, battle reports after your first fight, spell combos when you select a caster,
+boss wind-ups when one is in sight, governors once you have a second town hall, hero skills when a hero waits on a
+pick, flyers once you can train one, flying raiders and the warlord when you first see them, quests once you take
+one, world events when one is announced, the treasure wreck when one sinks and you have a dock, a sealed vault once your
+units find one, and the action camera after your second battle. Automation's hint is skipped when your workers are
+already automatic (the start screen's default). A card sits beside its button, never over it, and a hint about the world sits under the top bar; only its
+buttons take the mouse, so clicks and drags on the rest of it go through to the world. Got it (or x) dismisses it,
+Guide opens its page in the Encyclopedia, Turn off hints stops them all. It goes by itself after 25 seconds, one shows
+at a time at least 12 seconds apart, and each shows once ever (kept in `settings.cfg`). Options has First-time hints to
+turn them on or off and Show them again to start over. Scripted and screenshot runs have them off unless `--hints`.
+
+The **Campaign** button, beside Tutorial, opens the story campaigns, a tab each: *The Ashmane War* (the Settlers) and
+*The Hollow Crown* (the Gravebound), five story missions each played in order, each opening once the one before it is
+won (kept on this computer). A mission sets up its own match, and a panel on the right
+gives the objective, how far along it is (a count or a clock), the objectives done and what the story's people say;
+its Look button takes the camera to where the objective is, Hide folds it. Alerts tell you each new objective, each
+enemy force as it comes and what the story's people say as it goes. Lose your town, or the hero a mission says must live, and the mission is failed; the end
+panel offers it again. See [Story missions](rules.md#story-missions).
+
+The **Conquest** button, beside Campaign, opens the map of *the Sundered Realm*. Pick how hard (Squire: 5 banners and
+easier rivals; Captain: 3 banners; Warlord: 2 banners and harder rivals) and a faction to march with; the chronicle of
+your past conquests is listed underneath. Every conquest deals the realm afresh: which peoples hold each region, and a
+twist waiting in each one between the first and the last (a veteran garrison, a second warband, a champion who pays a
+fourth reward, rich land, a rallying cry that gives a banner back...), shown as a badge on the map. Pick a region you
+can reach (pulsing gold) and Attack: each region is a battle on its own land against its holders. Win and the region is
+yours: pick one of the lasting rewards (goods, extra troops, a banner back), and your heroes, with their relics, and up
+to six of your best veterans march on into the next battle with their ranks. Lose and a banner falls; lose them all and
+the conquest is over. Take the Ashen Throne to win. The conquest is kept on this computer between sessions. See
+[Conquest](rules.md#conquest).
+
 Tick **Landfall: arrive by ship** on the start screen and the match opens at sea: your first people sail in on
 ships off your coast and come ashore, the workers build your town hall where your town starts (it holds your
 starting goods until it is up), and the soldiers walk up to it. Clan Kage, natives of this land, start with
 their town hall up. See [Landfall](rules.md#landfall).
+
+Tick **Survival: hold out against the horde** for a match on your own with no rivals: waves of monsters and raiders
+come for your town hall, bigger each time, with a boss every fifth wave. The button under the top bar counts down to
+the next wave and, once you are told 40 seconds before, says where it comes from (click it to look there); during a
+wave it shows how many are left. Each wave beaten leaves goods in your town hall and a quiet spell to rebuild. It goes
+on until your town falls, and the end panel gives your score. See [Survival](rules.md#survival).
 
 Unless you untick **Automatic workers and governor** on the start screen, your workers start automatic (and so
 does every worker you train) and your town hall starts with a governor on Growth, so the town grows while you
@@ -88,8 +132,9 @@ Controls:
 | WASD / arrows, Q/E, R/F | pan, rotate, tilt the camera |
 | Mouse at the window's edge | pans the camera that way (edge scrolling; turn it off in Options) |
 | Middle mouse drag (Shift to pan), wheel | orbit, zoom |
+| Shift+C, or the Action cam button beside Encyclopedia | the action camera on or off: the game takes the camera to the action (see below) |
 | Left click, left drag | select a unit or building, box-select your units (Shift adds, double-click picks that type on screen) |
-| Right click | depends on what is under the cursor: units attack an enemy unit or building (an enemy storehouse they capture instead, or attack if any of its owner's units are within 8 blocks); workers gather a tree (or a felled tree's rubble), berry bush, herb plant (pale green clumps in the swamps), stone or ore, build a site or start a plan, repair a damaged building, wall, gate or tower of yours (every faction, no tech needed; they go on along a wall; the building's panel says it is damaged or being repaired), take down a building of yours marked to take down (Craft guilds, Settlers only: the **Take down** button on its panel marks it), mend a damaged catapult or battering ram of yours where it stands (Craft guilds, Settlers only), or work a farm, smelter, quarry or mine, go on supply duty at a storehouse or town hall of yours that has supply rules (carts too, and they do nothing else), or clean up blood on the ground (the stains within 8 columns, nearest first); caravans trade with a city-state's town; on an old ruin nobody has searched yet, the selected units walk in and search it (see [Old ruins](rules.md#old-ruins-and-what-they-hold)); on a lost band's camp (two tents by a fire), they walk to the fire and talk the band round to join you (see [Lost bands](rules.md#lost-bands)); otherwise move there |
+| Right click | depends on what is under the cursor: units attack an enemy unit or building (an enemy storehouse they capture instead, or attack if any of its owner's units are within 8 blocks); workers gather a tree (or a felled tree's rubble), berry bush, herb plant (pale green clumps in the swamps), stone or ore, build a site or start a plan, repair a damaged building, wall, gate or tower of yours (every faction, no tech needed; they go on along a wall; the building's panel says it is damaged or being repaired), take down a building of yours marked to take down (Craft guilds, Settlers only: the **Take down** button on its panel marks it), mend a damaged catapult or battering ram of yours where it stands (Craft guilds, Settlers only), or work a farm, smelter, quarry or mine, go on supply duty at a storehouse or town hall of yours that has supply rules (carts too, and they do nothing else), or clean up blood on the ground (the stains within 8 columns, nearest first); caravans trade with a city-state's town; on an old ruin nobody has searched yet, the selected units walk in and search it (see [Old ruins](rules.md#old-ruins-and-what-they-hold)); on a lost band's camp (two tents by a fire), they walk to the fire and talk the band round to join you (see [Lost bands](rules.md#lost-bands)); on a mercenary company's camp (three tents in its colours by a fire, its price over it), you hire the company for its fee in gold, or pay it on or buy it away (see [Mercenary companies](rules.md#mercenary-companies)); by a quest giver (a hooded figure by a lantern, a scroll over them), they walk over and hear the quest out (see [Quests](rules.md#quests-out-in-the-wild)); otherwise move there |
 | Ctrl+right click | attack-move: walk there and fight whatever is met on the way; on an enemy storehouse, burn it |
 | Shift+right click | queue the order: it goes to the end of what the selected units are doing instead of replacing it, so they walk a route or carry out attacks one after another; on the ground a move (Ctrl+Shift: an attack-move), on an enemy unit or building an attack (those that cannot fight walk to the unit). The selected units' waypoints show as rings joined by dots (green a move, red an attack), and the selection panel counts the units with orders queued. Any plain order clears the queue (see [Combat](rules.md#combat)) |
 | Alt+right click | patrol: the selected soldiers walk there and back again and again, fighting whatever they meet, until given another order (units that cannot fight just walk there); the selection panel says "patrolling" |
@@ -122,13 +167,14 @@ Controls:
 | Right click an enemy boat | with your ships or schooners selected: they close on it, throw grapples and hold it fast, and their melee soldiers cross over, fight its crew on its deck and take it; a boat with no deck (fishing boat, bombard ship) gives up as soon as the grapples hold (see [Ships and docks](rules.md#ships-and-docks)) |
 | Put ashore button | with ships of yours selected (it shows how many are aboard): they sail to the nearest land and put everyone aboard ashore |
 | Sea watch button | with warships of yours selected (schooners, bombard ships, a taken pirate sloop): turns sea watch on (they keep station where they are and fight enemy boats on their own, pulling back to a dock when badly hurt) or off. Alt+right-click water with them selected to patrol there and back, or one of your boats to escort it (see [Ships and docks](rules.md#ships-and-docks)) |
+| Blockade, Raid, Support army buttons | with warships of yours selected: click a harbour to blockade it, the enemy shore to raid it, or one of your armies to support it from the water; the warships go on sea watch with that goal (see [Ships and docks](rules.md#ships-and-docks)) |
 | Go fishing button | with fishing boats of yours selected (it shows how many are fishing): they sail out to open water, fish and bring the catch home to their nearest dock, again and again (see [Ships and docks](rules.md#ships-and-docks)). Right-click one of your docks with them selected to fish from that one |
 | Right click your dock | with schooners of yours selected: they ship goods between their nearest dock and that one, back and forth, filling the Keep stocked rules of the storage by each dock from the storage by the other (see [Ships and docks](rules.md#ships-and-docks)) |
 | L | lay a road: click where it starts, then where it ends (Shift carries on from there) |
 | U | train at the selected building: a worker at a town hall, a spearman at a barracks (its panel has a button for each unit it trains) |
 | P | repeat at the selected building: each unit it finishes is queued again once there are goods for it and a minute's food to spare |
 | Shift+P | rebuild orders on or off (also the top bar's Rebuild button): your destroyed buildings are cleared and put back where they stood by your automatic workers, once no enemy is near and you can pay; a pale ghost marks each one waiting (see [Automation](rules.md#automation)) |
-| Shift+U | with your town hall selected: its governor's mode steps off, zones, on (also the Off, Zones and On buttons in its panel); Ctrl+Shift+U steps its focus growth, army, defence (also the Growth, Army and Defence buttons; picking one with the governor off turns it on). The governor runs the town for you: idle workers there go automatic, houses, farms and the buildings of its focus go up and, with goods to spare, are upgraded one at a time, once you have Roads its storehouses, work sites and your other towns are joined to the hall by road out of spare stone, workers and soldiers are trained, and the techs its focus needs are recommended to you in an alert. In Zones mode it builds only inside the zones you paint: the hall's Paint zones buttons (Homes, Farms, Industry, Military, Wall, Keep clear, Rub out) start a tool that drags out a zone of that kind on the ground, up to 64 columns a side, and stays on for the next (right click or Esc to stop). Your zones show on the ground, in their kind's colour, while a town hall of yours is selected or the tool is on (see [Automation](rules.md#automation)) |
+| Shift+U | with your town hall selected: its governor's mode steps off, zones, on (also the Off, Zones and On buttons in its panel); Ctrl+Shift+U steps its focus growth, army, defence (also the Growth, Army and Defence buttons; picking one with the governor off turns it on). The hall's panel says in a line what the governor is doing and why ("Saving for a house: housing is nearly full: 8 more wood (you keep it in reserve)"), and its Keep in reserve buttons (food, wood, stone, iron ore, gold: click for more, 0, 50, 100, 200, 500; right click for less) set the goods your governors never spend. The governor runs the town for you: idle workers there go automatic, houses, farms and the buildings of its focus go up and, with goods to spare, are upgraded one at a time, once you have Roads its storehouses, work sites and your other towns are joined to the hall by road out of spare stone, workers and soldiers are trained, and the techs its focus needs are recommended to you in an alert. In Zones mode it builds only inside the zones you paint: the hall's Paint zones buttons (Homes, Farms, Industry, Military, Wall, Keep clear, Rub out) start a tool that drags out a zone of that kind on the ground, up to 64 columns a side, and stays on for the next (right click or Esc to stop). Your zones show on the ground, in their kind's colour, while a town hall of yours is selected or the tool is on (see [Automation](rules.md#automation)) |
 | J, Shift+J | make the selected workers or caravans automatic, or stop (an automatic caravan picks its own trade route); Shift+J does it for all your workers and caravans, and those trained later (see [Automation](rules.md#automation)). With casters selected and no workers, J switches their **auto-cast** (also the Auto-cast button among their spell buttons; on from the start): they cast chasms, earth walls, floods, sleeps, darkness and runes of warding on their own at good moments (see [Auto-cast](rules.md#automation)) |
 | Ctrl+J | work priorities menu (also the top bar's Priorities button, and Work priorities in a worker's panel): on the left pick the default list, the selected workers or any one worker; on the right move each kind of work up or down, take it off, or add one back. The default list is for new workers and every worker without a list of its own; "Use the default list" drops a worker's own list, "Put every worker on it" does that for all of them (see [Work priorities](rules.md#automation)). Its **Take cover** button (on from the start) has your automatic workers run from enemies to a safe town hall or storehouse and go back once it is safe; the unit panel says "taking cover at the ..." (see [Take cover](rules.md#automation)) |
 | V | stance of the selected soldiers, in turn: aggressive, hold their ground, retreat when hurt |
@@ -157,7 +203,10 @@ Controls:
 | Ctrl+I | set fire tool (also the Set fire button): with workers or soldiers selected, click a tree. One walks to it and after 3 seconds it catches; in dry weather the fire spreads through the trees round it with big flames and smoke. The trunk of the tree under the cursor is marked (red in the rain, when nothing catches). Burnt trees leave black charred stumps that workers dig for charcoal (coal); see [Forest fires](rules.md#forest-fires) |
 | Shift+V | hand the selected soldiers to the governor of your nearest governed town hall (also the Defend the town button): they become its town guard and defend the whole town, chasing raiders you can see within 24 columns of the hall; while the town is quiet their archers man the town's towers and the rest walk rounds of the town (see [Automation](rules.md#automation)) |
 | Evolve buttons | in the selection panel, for your units with the experience (they have a gold ring under them): a button per form evolves the selected units of that type into it, and Auto picks the form that type takes on its own (see [Evolution](rules.md#evolution)) |
-| Beaten, Ride, Recruit | Orcs only: the top bar's Beaten button selects your next beaten monster (it has a gold ring under it); in its panel, Ride has the nearest spearman climb on and become a wolf rider, and Recruit makes it one of your units (see [Monsters and taming](rules.md#monsters-and-taming)). With units selected near a cleared den, the Orcs' panel has a button to make the den a wolf lodge, and the Settlers' a button to make the selected spearman nearest it a Wolfheart (see [Cleared dens](rules.md#cleared-dens)) |
+| Hero skills | in the selection panel, for a hero of yours: its hero level; when it reaches a level (a ring under it, an alert), a button per skill offered learns that one for good, and Auto skills lets the game pick for all your heroes by the fight each is in (see [Hero levels and skills](rules.md#hero-levels-and-skills)) |
+| Hero tactics | the hero row's last button sets how boldly the selected heroes fight on their own: Steady (the default), Bold, Cautious or Tactics: off. A hero with tactics goes for enemy heroes and bosses it is a match for and leaves the rest to your army, finishes off the wounded, helps your other heroes, and pulls out to heal before it falls, coming back once fit. Any order you give it comes first (see [Hero tactics](rules.md#hero-tactics)) |
+| Hero relics | a hero bears up to three relics: walk it over one lying on the ground to take it up. Their icons turn over its head and the selection panel's hero line lists them, with what each hero relic's power does and when it is ready. With Auto skills on, your idle heroes go for relics lying near them on their own (see [Hero relics](rules.md#hero-relics)) |
+| Beaten, Ride, Recruit | Orcs only: the top bar's Beaten button selects your next beaten monster (it has a gold ring under it); in its panel, Ride has the nearest spearman climb on and become a wolf rider, and Recruit makes it one of your units at half its hit points; you keep at most 6 tamed beasts, and any more you beat are killed (see [Monsters and taming](rules.md#monsters-and-taming)). With units selected near a cleared den, the Orcs' panel has a button to make the den a wolf lodge, and the Settlers' a button to make the selected spearman nearest it a Wolfheart (see [Cleared dens](rules.md#cleared-dens)) |
 | Town buttons, Hire | the top bar has a button per city-state's town saying who holds it; it (or clicking the town) selects the town, whose panel shows its totem and guards and, for its holder, has a Hire button per mercenary. Right-click the totem with soldiers to break it and take the town; the troll bridge's panel shows its toll, what it took for you and any feud with you, the centaur camp's how far its scouts show its holder the land, and the merfolk cove's how much more its holder's fishing huts catch (see [City-states](rules.md#city-states)) |
 | Right-click the dusk tree, `,` | once its warden is gone: battle priests heal the tree and one gets the Dusk Staff (a bearer that dies drops it, or its relic, where it fell: walk a unit over it to pick it up); Orc fighters hack it down instead. With the staff's bearer selected, the Dusk Bloom button or `,` heals every ally near it (see [The dusk tree](rules.md#the-dusk-tree)) |
 | Shift+Y | with a mage selected (also the Earth Wall button in the selection panel): drag a line of up to 8 columns and let go, and a ready mage raises a wall of earth along it, walking into range first. Every spell costs mana (its button says how much, and is greyed out while you have too little). Green squares are where earth rises; red ones have a unit, a building or water on them (see [Terrain magic](rules.md#terrain-magic)) |
@@ -176,7 +225,8 @@ Controls:
 | Ctrl+F2 | select your scouts, the units exploring or patrolling an area (as the Scouts button under the Army button does; it shows once you have any) |
 | F9 | the selected soldiers explore on their own (also the Explore button in the selection panel): they walk to ground you have never seen, keep away from enemies and lairs you know of, run from whatever chases them and never stop to fight, and report each enemy town, lair and city-state they find (a gold "Scouts found ..." alert). Press again with them all exploring to stop them; they join the army again (see [Combat](rules.md#combat)) |
 | Shift+F9 | patrol an area (also the Patrol an area button in the selection panel): with soldiers selected, drag out an area on the ground and let go (Shift keeps the tool for another). They walk rounds of its corners and the middles of its sides, fighting what they meet; its edge shows on the ground in light blue while they are selected. Press again with them all patrolling an area to stop them |
-| F8 | the selected soldiers form an army (also the Form an army button in the Army rows of the selection panel); with some of them in an army already and the rest in none, the rest join it. With one army selected, its rows give it a goal, each clicked on the map (Attack a town, Hold a place, Guard a road with a click on each end, Raid caravans, Defend the towns, Guard caravans, Clear the lairs or, in a match won by holding the sites, Take the sites with a click where it waits, or Stand down; beside Attack a town, Siege plan: attacking a walled town it picks a breach and sets its rams, catapults, ladders and siege towers to it, archers covering, and pours through once it opens; off, each soldier finds its own way in), how it fights (Formation, Stance, Fall back at 25, 50 or 75% of its strength, Keep strength: the buildings rallied to it train its losses again, Read the battle: it falls back to regroup at a safe town hall, tower or healer when outmatched or losing and goes back in when the odds are better; off, it fights on) and the battle calls (Charge!, Retreat, Abilities); Select all of it selects its stragglers and healing too, and Leave it takes the selected soldiers out. A red flag marks its goal. A building of yours that trains has a Reinforce button that steps through your armies: what it trains joins that army and walks out to it (see [Armies](rules.md#armies)) |
+| Ctrl+A | your faction's power (also the power button on the top bar, which shows its charge once it starts filling): once it is charged and the match is 8 minutes old, click a spot you see and it comes down there after a warning ring every player sees. Ctrl+Shift+A, or Auto beside the button, calls it by itself on the biggest fight once charged (see [Faction powers](rules.md#faction-powers)) |
+| F8 | the selected soldiers form an army (also the Form an army button in the Army rows of the selection panel); with some of them in an army already and the rest in none, the rest join it. With one army selected, its rows give it a goal, each clicked on the map (Attack a town, Hold a place, Guard a road with a click on each end, Raid caravans, Defend the towns, Guard caravans, Clear the lairs or, in a match won by holding the sites, Take the sites with a click where it waits, Set an ambush with a click on the trap: it hides in cover nearby, holding its fire, and strikes together once the enemy is well inside, the panel saying how many lie hidden, or Stand down; the goals wrap onto as many rows as the panel needs, and after them Siege plan: attacking a walled town it picks a breach and sets its rams, catapults, ladders and siege towers to it, archers covering, and pours through once it opens; off, each soldier finds its own way in; Adapts: it reads the enemy in front of it and fights to suit, spreading out against area attacks, bracing for a charge of riders, sending its riders after casters and engines, rushing archers, keeping its archers away from slow foes and ganging up on a great monster, the panel naming the tactics it fights with; off, Fixed tactics), how it fights (Formation, Stance, Fall back at 25, 50 or 75% of its strength, Keep strength: the buildings rallied to it train its losses again, Counter: kept up to strength, its losses trained again as the kind that beats the enemies you have seen (spearmen against riders, riders against archers), the panel and an alert saying what and why, Read the battle: it falls back to regroup at a safe town hall, tower or healer when outmatched or losing and goes back in when the odds are better; off, it fights on) the battle calls (Charge!, Retreat, Abilities) and its battle plan (No plan, Cautious, Aggressive, Hold the line, and Edit rules, which opens the plan's "when this happens, do that" rules in a panel of their own beside the selection panel, each part a click to step through, Up, X and Add a rule; the army panel says which rule it acts on); Select all of it selects its stragglers and healing too, and Leave it takes the selected soldiers out. With soldiers of two or more armies selected, Join forces makes their armies fight as one: an attack on a town given to one of them goes to all, each takes a side of its own, they wait for each other and strike together, and one losing a fight is sent help; Fight alone, with one army selected, takes it out again. The General row puts the selected army Under the general (again to take it out) and picks the general's strategy for all the armies under it: Defend our lands, Wear them down, or Take a town with a click on the town; Dismiss stands the general down. The General line under the army says what the general is doing and why, and its news comes as alerts. An order you give one of its armies yourself takes that army out of its command. A red flag marks its goal. A building of yours that trains has a Reinforce button that steps through your armies: what it trains joins that army and walks out to it (see [Armies](rules.md#armies)) |
 | F6 | the empire panel (also the Empire button): every town hall of yours with its governor's focus and mode, people, housing, food and what it is building and training; change a town's focus or go to it, and look at the best sites for a new town, which are marked on the map while it is open or the build tool places a town hall (see [Automation](rules.md#automation)) |
 | Ctrl+1..9, 1..9 | assign a control group, recall it (press twice to centre the camera on it) |
 | Space, - and + | pause (orders still work), slower and faster: 0.5x, 1x, 2x, 4x. In a networked match Space calls one of your 3 pauses for everyone or ends anyone's pause, and the speed is fixed (see [Multiplayer](rules.md#multiplayer)) |
@@ -186,12 +236,13 @@ Controls:
 | F11 | Options (also the Options button beside Sound): volume, graphics, camera and hotkeys; Esc or F11 shuts it |
 | F7 | detailed units on or off: near the camera, Settlers workers, spearmen and archers are drawn finer and swing their arms and legs as they walk and fight (a prototype; see the README) |
 | PgDn, PgUp, Home | height slice: hide every layer above a cut to see tunnels and caves; Home turns it off |
+| End | height slice cut just over your selected units underground (with none selected, over the cave under the camera), also the Below button in the height slice panel; again turns it off (see [Sealed vaults in the deep caves](rules.md#sealed-vaults-in-the-deep-caves)) |
 | T | terrain tool, for trying things out (not in matches from the start screen): left click digs a block, right click places stone (T or Esc to leave) |
 | X | tunnel tool: the selected sappers dig to the block clicked, a level up or down each column; click a building to dig just under it so that part of it falls in (Shift+click digs another; right click or Esc stops) |
 | Z | dig tool (also the Dig an area button): drag out an area for the selected workers and sappers to dig out, [ and ] for how many levels deep (below the ground where the drag starts); started on a cave's floor with the height slice on, it digs a room out of the cave from that level down, leaving the rock over it; Shift keeps the tool for another area; right click or Esc stops |
 
-The HUD shows the goods in your storage (crystal, gold, planks, cut stone and herbs among them; while you hold herbs your healers heal twice as much, see [Combat](rules.md#combat)), your mana (the violet drop: what spells cost, channelled from crystal at a shrine, see [Economy](rules.md#economy)) and your population over housing (each beside its picture; hover for its name), food a minute beside the food (the food gathered in the last minute; units eat nothing once trained), the game clock, the tech
-being researched, the tech tree, automatic workers and speed buttons, the Idle workers and Army buttons (and the Idle buildings, Town guard and Scouts buttons once you have any) and alerts under the top bar on the left, just right of the build menu while it is open so they never cover it (click an alert to look there, or a research recommendation to open the tech tree on that tech; right-click it to dismiss it), a button per city-state town under its middle (who holds it; click to look at it), a truce button per rival beside them (offer a truce, accept theirs, take an offer back or break a truce off; see [Truces](rules.md#truces)) and a trade button per rival (offer a trade deal, accept theirs, take an offer back or end the deal; with a deal on, right-click their town hall with caravans selected to trade there; see [Trade deals](rules.md#trade-deals)) (see [Alerts and idle workers](rules.md#alerts-and-idle-workers)), build buttons on the left (a building you lack the
+The HUD shows the goods in your storage (food, wood and stone from the start; every other good, such as iron, crystal, gold, planks and cut stone, from the first time you have any; herbs while you hold some; while you hold herbs your healers heal twice as much, see [Combat](rules.md#combat)), your mana (the violet drop: what spells cost, channelled from crystal at a shrine, see [Economy](rules.md#economy)) and your population over housing (each beside its picture; hover for its name), food a minute beside the food (the food gathered in the last minute; units eat nothing once trained), the game clock, the tech
+being researched, the tech tree, automatic workers and speed buttons, the Idle workers and Army buttons (and the Idle buildings, Town guard and Scouts buttons once you have any, and the Battles button once you have fought a battle: just after one it says how it went, in green, red or gold, and opens its report, with the losses, who stood out, what your armies decided and a suggestion or two each with a button that does it; otherwise it opens Past battles, the match's reports to read again; Battle reports in the Options panel or the switch on the report turns the after-battle alert off, see [Battle reports](rules.md#battle-reports)) and alerts under the top bar on the left, just right of the build menu while it is open so they never cover it (click an alert to look there, or a research recommendation to open the tech tree on that tech; right-click it to dismiss it), a button per city-state town under its middle once you have found the town or someone holds it (who holds it; click to look at it; with many towns and rivals, or a narrow window, these buttons wrap onto more rows between the panels on the left and the corner buttons on the right, and the top bar's buttons onto a second line, rather than running off the screen), a truce button per rival beside them (offer a truce, accept theirs, take an offer back or break a truce off; see [Truces](rules.md#truces)) and a trade button per rival just after its truce button (offer a trade deal, accept theirs, take an offer back or end the deal; with a deal on, right-click their town hall with caravans selected to trade there; see [Trade deals](rules.md#trade-deals)) (see [Alerts and idle workers](rules.md#alerts-and-idle-workers)), build buttons on the left (a building you lack the
 tech for says which tech it needs; the Build tab or F5 closes them), the height slice slider, the minimap in the bottom right corner (below) with
 the Controls and Build tabs under it (Controls, or F4, shows the list of keys along the bottom; it starts closed, and a tool's own hint shows either way) and what is selected: a unit's hit points,
 what it is doing, its load and morale, its level and experience and what its type is about, or a
@@ -199,6 +250,23 @@ building's health, progress, goods, workers and training queue (with train butto
 button); a storehouse or town hall of yours has a Keep stocked button per good for its supply rules (click
 for more, right click for less; see [Supply rules](rules.md#automation)). Units that can evolve get a row of evolve buttons per type (hover one for what the form gains
 and gives up). Workers carrying goods have a load on their back in the goods' colour.
+
+**The action camera** (`src/Sim/ActionDirector.cs` picks, `game/scripts/ActionCamera.cs` films; Shift+C or the
+**Action cam** button beside Encyclopedia) hands the camera to the game, for watching fights that run themselves or a
+replay. Twice a second it looks over the match for the best moment to watch: the biggest fight going on (units of two
+hostile sides trading blows, weighed by how many are fighting, the heroes and bosses among them and the dead of the
+last few seconds), a siege (walls, gates, towers or a town hall being hit), heroes of two sides fighting in the same
+place (a hero duel), a boss winding up a move, or a faction power coming down. It glides there and frames the moment,
+low and close on a boss or a duel, higher over a power's ring, and slowly circles it, following the fight as it moves.
+It holds a shot at least 5 seconds; a fight half again as big cuts in after that, and after 22 seconds anything half as
+good does, for a change of scene; a boss's wind-up or a power coming down cuts in at once. A fight that has gone quiet
+is watched 3.5 seconds more, then it moves on, or circles where it is until something starts. Cuts to somewhere far
+swoop up over the land and down again, each from a new side. A caption at the foot of the screen says what it watches
+("Battle: 14 fighting", "Boss: Stone giant winds up", "Faction power: Crack the Earth", "Hero duel: Marshal"). The
+camera is yours again the instant you move it (a camera key, the window's edge, the middle mouse button, the wheel,
+the minimap, an alert, a control group pressed twice) or give an order; it never turns on by itself. With fog of war it
+shows only what you can see; in a replay or as a spectator it sees everything. It only watches: a match plays exactly
+the same with it on or off.
 
 **The minimap** (`game/scripts/Minimap.cs`, F3 hides and shows it) is the whole map from above, as you know it: the
 land in the colour of its top block (grass, sand, water, woods, stone, roads and roofs), lighter where it is high and
@@ -244,7 +312,7 @@ look with its pack around it, so you can tell from afar what lives there: the wo
 muddy wallow under a lean-to of roots, the stone giant's ring of standing stones, the bog horrors' reedy
 hummock with its green lantern, the giant crabs' sandbank of molted shells, the cave crawlers' egg sacs, the
 cave wyrm's crystal mound, the shade stalkers' glowing blighted spires, and round the spiders' and hornets'
-totems, silk-wrapped prey or dead stumps and chewed paper, and round the gnolls' war totem of hides and a hyena's skull, lean-tos, a bone-strewn fire pit and heaps of stolen sacks and timber. When a gnoll camp sends a raid at your town, an alert says how many are coming. Pirate coves on the coast are a driftwood lookout under a black flag, with a beached rowboat, a driftwood fire and their pickings round it, and their black-sailed sloop at its mooring; when the sloop makes for your shore, an alert says how many pirates are aboard. A city-state's town is four stone huts around a market, whose banner takes its ally's
+totems, silk-wrapped prey or dead stumps and chewed paper, and round the gnolls' war totem of hides and a hyena's skull, lean-tos, a bone-strewn fire pit and heaps of stolen sacks and timber. When a gnoll camp sends a raid at your town, an alert says how many are coming. Pirate coves on the coast are a driftwood lookout under a black flag, with a beached rowboat, a driftwood fire and their pickings round it, and their black-sailed sloop at its mooring; when the sloop makes for your shore, an alert says how many pirates are aboard. Bandit hideouts are a lookout platform of poles and green cloaks hidden under the forest's trees; their bandits crouch by the roads your caravans and carts use, unseen until you are close. Alerts say when your scouts spot them lying in wait and when they ambush a caravan; send four soldiers with a caravan and they let it pass, and the unit panel says what a bandit is doing (lying in wait, robbing a caravan, running for the hideout with stolen goods). A necromancer's lair is a ring of leaning grave-stones round a black altar with green candles, out in the swamp; he walks out to where your battles left blood on the ground, and alerts say when he is raising the dead there and when they march on your town. The unit panel says what he is doing (walking to an old battlefield, raising the dead with how far along, going home, how many of the dead are at his call) and whether one of the dead guards him or marches on a town. A city-state's town is four stone huts around a market, whose banner takes its ally's
 colour (pale while it has none).
 
 Day, night and weather (on unless switched off on the start screen; see
@@ -285,13 +353,27 @@ right with the camera and fade the further off they are and the higher you zoom 
 stab, clubs thud, shields knock, bows twang and arrows land, blasts boom, the fallen groan and drop, and stones
 fall from murder holes, and a heal lands with a soft chime. Axes knock in wood, picks ring on stone and ore, spades crunch in earth, and builders
 hammer. Trees crash down, falling ground rumbles and splashes, and lightning thunders. Many blows at once are
-thinned to the nearest few, and the rest of a big fight comes through as the din of battle swelling and dying away.
+thinned to the ones that matter most (the nearest, those on screen, and the big moments before the small), and the
+rest of a big fight comes through as the din of battle swelling and dying away. A blow on a unit sounds by its
+weapon and by the armour where it lands: steel rings on plate, chinks on mail and leather and thuds into flesh and
+hide, and the heavier a blow (the more of its target's life it takes) the lower and louder it lands, with a deep
+thump under the heaviest. Lightning mages' blasts crack, a hero's finishing blow lands with a rush and a crushing,
+ringing impact, a boss gathering itself growls and swells until its move lands in a ground-shaking slam, lightning
+crackles through water, ice creaks as it freezes, bursts when shattered and hisses as it melts, earth walls and
+chasms grind, floods surge, sleep spells shimmer down, palls of darkness breathe over, smoke pots burst and ward
+runes chime.
 Under it all the wind blows (stronger high up and in a storm), birds sing by day, crickets chirp at night,
-rain hisses, and fire crackles near the camera. Your alerts sound wherever the camera is: a war horn when your
+rain hisses, fire crackles near the camera, and round your own town folk talk in the street, a smith hammers and
+a cart rolls by (by day, hushed in a fight). **Music** plays under it all, made by the game like the rest: one
+piece in three layers that stay in step, calm strings and a lute while nothing threatens, a pulsing bass and drum
+coming in when enemy fighters show up near the camera, and war drums, brass and driving strings swelling over it
+as blows land and a boss winds up, settling slowly back once the fighting is over. Your alerts sound wherever the camera is: a war horn when your
 units or buildings are attacked (at most every 20 seconds), a bell when a building is finished, a rising chime
 when research is done or a discovery made, a pluck when a unit is trained, a low falling horn when a town hall,
-a town or a site is lost, and a rising horn when you take or bring down one of the enemy's. F12, or the Sound
-button at the top right, steps the sound on, quiet and off. Levels are first guesses for playtesting.
+a town or a site is lost, a rising horn when you take or bring down one of the enemy's, a drum and a clashing brass
+stab when an ambush is sprung (on your caravan or by your army), and a bright arpeggio when one of yours is promoted
+or a hero levels up. F12, or the Sound button at the top right, steps the sound on, quiet and off; the Options panel
+has the volume and, under it, the effects, the ambience and the music each on its own slider. Levels are first guesses for playtesting.
 
 **Achievements** (issue #407). Winning in new ways earns achievements: a first victory, beating Hard rivals, winning
 as each faction, by dominion or ascendancy, quickly or without losing a building, and big matches (200 kills, 150
@@ -302,9 +384,11 @@ tutorial and replays earn none. See [Achievements](rules.md#achievements).
 **Encyclopedia** (`game/scripts/EncyclopediaPanel.cs`, built from the data by `src/Sim/Content/Codex.cs`, issue #412).
 The start screen's Encyclopedia button, beside Achievements, and in a match the Encyclopedia button beside Options or F1
 (in test mode F1 stays the test panel's) open a page for every unit, building and tech in the game, and the monsters and
-game of the wilds. Tabs along the top pick Units, Buildings, Techs or Wilds; the faction box shows what one faction can
+game of the wilds, and a Guide of how each system works (the first-time hints' pages, longer). Tabs along the top
+pick Units, Buildings, Techs, Wilds or Guide; the faction box shows what one faction can
 have (its own units and buildings in place of those it replaces) or every faction's; the search box keeps the entries
-whose name, role, kind, description or linked entries hold every word typed ("cavalry", "barracks", "Deepfolk"). A
+whose name, role, kind, description or linked entries hold every word typed ("cavalry", "barracks", "Deepfolk"; in
+the Guide also its keywords: "harpies", "lightning water"). A
 unit's page has its role and job, cost and training time, where it is trained and the tech it needs, what it evolves
 from and into, hit points, damage, range, speed and sight, the roles it is strong and weak against (from the role
 table) and what sets it apart; a building's its cost, size, housing, what it trains, works or makes and its upgrades; a
@@ -316,7 +400,8 @@ nothing in it; Esc or Close shuts it. Everything on it is read from `data/*.json
 (top right) and, in a match, the Options button beside Sound or F11 open the Options panel. Every choice takes
 effect at once and is kept for the next time you play (in `settings.cfg` and `sound.cfg` beside the replays,
 user://). The match goes on behind the panel.
-- **Sound:** a volume slider, under F12's on, quiet and off.
+- **Sound:** a volume slider, under F12's on, quiet and off, and under it effects, ambience and music sliders (music
+  starts at 70%).
 - **Graphics:** full screen or a window; vertical sync; a frame cap (none, 30, 60, 120 or 144 a second); render
   scale (the world drawn at 50% to 100% of the window's pixels and stretched to fit, faster on a weak graphics
   card, while the HUD stays sharp); shadows: high (the usual look), low (a smaller shadow map out to 90
@@ -337,6 +422,15 @@ user://). The match goes on behind the panel.
   Until you pick one, the game starts at High (Medium on graphics built into the processor) and, if it runs
   under 24 frames a second for a quarter of a minute, turns the lighting down a step for the rest of that run
   and says so. What you pick is kept and never changed for you.
+
+  **Town life**: *Full* (the usual look), *Low* or *Off*. Townsfolk in their side's colours, toned down, stroll
+  between their homes, the market, the well, the shrine and the fires and stand about; hens, dogs and other
+  animals of the faction wander the streets (boars among the Orcs, ponies among the Dwarves, deer at the edge of
+  an Elf town, wisps over the Fey); and goods pile up beside busy workshops and storehouses as their stock grows.
+  When a town is raided its folk run indoors, when the raid is beaten off (or an enemy town falls) they come out
+  and cheer at the hall and market, and at night most go home, a few staying out round the fires (Orcs, Dwarves
+  and Fey stay up late; Reptilians and Clan Kage are all in by dark). It is a look only: they cannot be clicked,
+  take no orders and change nothing in the match. *Low* shows fewer of them, *Off* none.
 - **Camera:** pan speed and turn speed (25% to 300%), and edge scrolling: the camera pans when the mouse touches
   the edge of the window (on by default; it waits while a mouse button is held, so a box drag near the edge stays put).
 - **Keys:** the **Hotkeys...** button opens the Hotkeys page (`KeyBindings.cs`, `KeyRemap.cs`): every

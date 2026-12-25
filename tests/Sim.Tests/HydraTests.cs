@@ -47,7 +47,7 @@ public class HydraTests
         Assert.Equal((60, 5), (rampage.Relic!.Hp, rampage.Relic.Damage));
         Assert.True(hydra.Splash > Fix64.Zero);
         // No other monster rampages.
-        Assert.All(db.WildMonsters.Where(u => u != hydra), u => Assert.Null(u.Lair!.Rampage));
+        Assert.All(db.WildMonsters.Where(u => u != hydra && u.Dragon == null), u => Assert.Null(u.Lair!.Rampage)); // the dragon rampages too (DragonTests)
     }
 
     [Fact]
@@ -163,8 +163,9 @@ public class HydraTests
         Assert.True(lair.Cleared);
         Assert.Equal(Settlers, lair.ClearedBy);
         Assert.Equal((400, 200, 100), (hall.Stock[(int)Good.Gold], hall.Stock[(int)Good.Food], hall.Stock[(int)Good.Iron]));
-        var scale = Assert.Single(sim.Items.Items);
-        Assert.Same(sim.Content.Relic("hydra_scale"), scale.Relic);
+        var scale = Assert.Single(sim.Items.Items, it => it.Relic?.Id == "hydra_scale");
+        // Its first fall also drops its hero relic (see "Hero relics" in docs/rules.md).
+        Assert.Single(sim.Items.Items, it => it.Relic?.Id == "hydra_hauberk");
         Assert.InRange(Math.Abs(scale.X - x), 0, 3);
         Assert.Contains(sim.Events.All, ev => ev.Kind == GameEventKind.LairCleared && ev.Subject == lair.Id);
     }

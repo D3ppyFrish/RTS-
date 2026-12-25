@@ -1,0 +1,129 @@
+// Leaders for the computer players (see "Leaders" under "Winning and computer players" in docs/rules.md). Each computer
+// rival from Easy up has one: picked on the start screen, or left to chance (by the match's seed, a different one for
+// each rival while there are enough). The temperament is how it plays:
+//   steady    as its level always has; its armies' battle plans picked by the enemy alone
+//   raider    harasses early: earlier, smaller waves, foray parties from early on, aggressive armies
+//   builder   turtles: walls its town whatever its faction, keeps a bigger guard,
+//             attacks and forays later, armies that hold the line
+//   schemer   waits for the enemy army to be seen away from the town it means to hit, then strikes with less; feints
+//             sooner; cautious armies that run the broken down
+// No temperament gives a leader anything its level does not have. Lines are what it says to its rivals, as alerts, at
+// these moments: greeting (early on), attack (a wave or joint attack sets out), raid (a foray party sets out), beaten
+// (a wave of its is beaten), defend (its town is attacked), triumph (it brought down a rival's town hall), losing (it
+// lost a town hall and fights on), learned (it has learned one of a rival's habits: an ambush
+// met twice, the side raids come from, the troops that keep killing its soldiers). Every moment needs at least one line. The leaders are listed with the temperaments
+// taking turns, so that rivals left to chance in the same match are of different temperaments.
+[
+  {
+    "id": "vessa", "name": "Vessa Quickbrand", "title": "the Ember Fox", "temperament": "raider",
+    "description": "Raids early and often: small, quick waves and riders at your outlying buildings.",
+    "lines": {
+      "greeting": [ "Fine fields you have. Shame about the fences.", "I hope you sleep lightly, neighbour." ],
+      "attack": [ "Riders out! Burn what you can carry off.", "Here we come again. Did you miss us?" ],
+      "raid": [ "Just a little visit to your woodcutters.", "Your outskirts look lonely. I'll keep them company." ],
+      "beaten": [ "A scratch. We'll be back before it scabs.", "Fall back, fall back! Ride again tomorrow." ],
+      "defend": [ "At my door? Bold. Foolish, but bold.", "Every rider home, now!" ],
+      "triumph": [ "Your hall burns bright. I do love a bonfire.", "Too slow. You were always too slow." ],
+      "losing": [ "You took my hall. I'll take ten of yours.", "Burn it all, then. I travel light." ],
+      "learned": [ "Same trick twice? I learn faster than that.", "Try something new, neighbour. That one is worn out." ]
+    }
+  },
+  {
+    "id": "maudrin", "name": "Old Maudrin", "title": "Keeper of the Stone Gate", "temperament": "builder",
+    "description": "Walls in and builds up: a walled, well-guarded town and armies that hold their ground.",
+    "lines": {
+      "greeting": [ "Build what you like. Mine will still be standing after.", "Stone first. Then we talk." ],
+      "attack": [ "The walls are done. Now the hammer.", "We march, slow and sure, like the mountain." ],
+      "raid": [ "A few lads to knock on your back door.", "Go and see what they keep out there." ],
+      "beaten": [ "Back behind the walls. We have time.", "A dent. Mend it and try again." ],
+      "defend": [ "Let them break their teeth on the gate.", "To the walls! Nobody gets through." ],
+      "triumph": [ "Built in haste, fallen in haste.", "Your hall had poor footings." ],
+      "losing": [ "One hall gone. The stone remembers.", "Dig in deeper. We do not move." ],
+      "learned": [ "I have seen how you come. The stone has too.", "Once is chance. Twice is a habit. I mark habits." ]
+    }
+  },
+  {
+    "id": "selvarrow", "name": "Sel Varrow", "title": "the Quiet Knife", "temperament": "schemer",
+    "description": "Waits and watches: strikes where your army is not, with feints to draw it off.",
+    "lines": {
+      "greeting": [ "We shall get along. For now.", "Do go about your business. I'll be watching." ],
+      "attack": [ "Your army is far from home, I hear.", "Now, while you look the other way." ],
+      "raid": [ "Something small, somewhere you forgot.", "A little lesson in keeping watch." ],
+      "beaten": [ "You were where you should not have been.", "Patience. There is always another night." ],
+      "defend": [ "Ah, you found me. How tiresome.", "Everyone home. Quietly." ],
+      "triumph": [ "You never saw it coming. They never do.", "Such a pity. It was a lovely hall." ],
+      "losing": [ "A setback. I have others planned.", "You will regret being so thorough." ],
+      "learned": [ "You repeat yourself. How careless.", "I know your favourite move now. Try another." ]
+    }
+  },
+  {
+    "id": "bram", "name": "Bram Oakhelm", "title": "the Fair", "temperament": "steady",
+    "description": "Plays a straight game: an even town and army, fought as it finds you.",
+    "lines": {
+      "greeting": [ "Good luck to you. May the better side win.", "Let it be a fair fight." ],
+      "attack": [ "Shields up, we go to meet them.", "Forward, all together!" ],
+      "raid": [ "A quick strike on their far buildings.", "Go and stretch their guard a little." ],
+      "beaten": [ "Well fought. We'll do better.", "Back home, see to the wounded." ],
+      "defend": [ "They're here! Hold the town!", "Stand fast, all of you." ],
+      "triumph": [ "Your hall has fallen. Yield while you can.", "Well fought, but it is done." ],
+      "losing": [ "We lost the hall, not the war.", "Regroup. We are not finished." ],
+      "learned": [ "We have learned from that. It won't work again.", "Noted. We will be ready next time." ]
+    }
+  },
+  {
+    "id": "korrak", "name": "Korrak Ashmane", "title": "Firstblood", "temperament": "raider",
+    "description": "Hits early and keeps hitting: never lets your workers rest.",
+    "lines": {
+      "greeting": [ "Grow fat. It makes the hunt easier.", "First blood is mine. It always is." ],
+      "attack": [ "Run them down! Leave nothing standing!", "Blood on the grass before supper!" ],
+      "raid": [ "Your far huts. Mine now.", "Fast legs, sharp teeth. Go!" ],
+      "beaten": [ "Ha! You bite back. Good.", "Pull back, lick the wounds, hunt again." ],
+      "defend": [ "You hunt me? I'll show you hunting.", "Turn and fight, all of you!" ],
+      "triumph": [ "Down it goes! Who's next?", "Your hall, my trophy." ],
+      "losing": [ "No hall? Then the whole land is my camp.", "I'm angrier now. You'll see." ],
+      "learned": [ "Hah! That old trick again? I have seen it.", "I know your tricks now, little chief." ]
+    }
+  },
+  {
+    "id": "talia", "name": "Talia Greywall", "title": "the Patient", "temperament": "builder",
+    "description": "Turtles behind stone and grows rich: dangerous if left alone too long.",
+    "lines": {
+      "greeting": [ "I have all the time in the world. Do you?", "Let us see whose town lasts." ],
+      "attack": [ "The work is done. Now we come for yours.", "A long time building, a short time breaking." ],
+      "raid": [ "A small party, to keep you honest.", "Mind your woodcutters." ],
+      "beaten": [ "Back to the walls. They have never failed me.", "We will come stronger. We always do." ],
+      "defend": [ "You come to me? Good. My walls are hungry.", "Archers to the walls." ],
+      "triumph": [ "You should have built thicker walls.", "Slow and steady. And now you fall." ],
+      "losing": [ "Walls can be rebuilt. So can I.", "One stone lost. A mountain remains." ],
+      "learned": [ "Patience teaches. I have learned your ways.", "Every blow you strike shows me the next." ]
+    }
+  },
+  {
+    "id": "ilsabet", "name": "Ilsabet Thorne", "title": "of the Hundred Masks", "temperament": "schemer",
+    "description": "Feints and false trails: strikes the town you left bare.",
+    "lines": {
+      "greeting": [ "What a pleasure. Truly.", "I so look forward to our little game." ],
+      "attack": [ "Did you think I would come by the front?", "Look over there. No, here." ],
+      "raid": [ "A gift for the edge of your town.", "Something to keep your army busy." ],
+      "beaten": [ "A feint, darling. Only a feint.", "You saw through that one. Not the next." ],
+      "defend": [ "Uninvited, and so rude.", "Close the doors. We are not at home." ],
+      "triumph": [ "Was that your hall? It's gone now.", "Checkmate, I believe." ],
+      "losing": [ "Clever. Let me be cleverer.", "You have made an enemy, you know." ],
+      "learned": [ "I wear a mask for each of your tricks now.", "Predictable. I had hoped for better." ]
+    }
+  },
+  {
+    "id": "ysolde", "name": "Ysolde Brightspear", "title": "the Even-Handed", "temperament": "steady",
+    "description": "Balanced and sound: builds well, fights well, adapts its armies to yours.",
+    "lines": {
+      "greeting": [ "May your fields be green and your walls high.", "I wish you a good match." ],
+      "attack": [ "In good order now. Advance.", "To their town, steady as we go." ],
+      "raid": [ "Strike their outposts, then home.", "A party to test their reach." ],
+      "beaten": [ "We misjudged them. Learn from it.", "Home, and heal." ],
+      "defend": [ "The town is ours to keep. Defend it!", "Everyone to the hall!" ],
+      "triumph": [ "Their hall is down. Press on.", "A clean victory. Well done, all." ],
+      "losing": [ "A hall lost. We carry on.", "Hold together. We can turn this." ],
+      "learned": [ "A lesson learned. We adjust.", "Fairly done, once. Not twice." ]
+    }
+  }
+]

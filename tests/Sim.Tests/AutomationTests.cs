@@ -41,6 +41,37 @@ public class AutomationTests
     private readonly record struct Minute(int Population, int Gathered, int Houses, int Farms);
 
     /// <summary>
+    /// What a tick does does not hang on whether anyone asked which blocks are claimed before it (a computer player looking
+    /// for herbs or stumps does, between ticks; a replay asks nothing): the claims are built afresh in every tick, so a
+    /// worker stopped in a tick frees its block for another sent to it in the same tick, whoever asked before.
+    /// </summary>
+    [Fact]
+    public void AskingForClaimsBetweenTicksChangesNothing()
+    {
+        var claimed = typeof(EconomySystem).GetMethod("Claimed", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance,
+            new[] { typeof(int), typeof(int), typeof(int) })!;
+        (int X, ulong Hash) Run(bool ask)
+        {
+            var sim = Flat();
+            Place(sim, 0, "storehouse", 10, 10);
+            sim.World.Set(30, Ground + 1, 30, BlockType.Stone);
+            sim.World.Set(31, Ground + 1, 30, BlockType.Stone);
+            int first = Worker(sim, 0, 20, 30), second = Worker(sim, 0, 20, 32);
+            sim.Schedule(0, new GatherCommand(0, new[] { first }, 30, Ground + 1, 30));
+            sim.Schedule(2, new StopCommand(0, new[] { first }));
+            sim.Schedule(2, new GatherCommand(0, new[] { second }, 30, Ground + 1, 30));
+            for (int t = 0; t < 3; t++)
+            {
+                if (ask) claimed.Invoke(sim.Economy, new object[] { 30, Ground + 1, 30 });
+                sim.Step();
+            }
+            return (sim.Units.JobX[Index(sim, second)], sim.StateHash());
+        }
+        Assert.Equal(30, Run(false).X); // the stopped worker's block
+        Assert.Equal(Run(false), Run(true));
+    }
+
+    /// <summary>
     /// From a generated region's real start (a town hall with the starting goods, and five workers) the
     /// player gives orders only at the start: every worker automatic, the town hall training workers on
     /// repeat, and farming researched. For the next ten minutes nobody gives an order. The economy is

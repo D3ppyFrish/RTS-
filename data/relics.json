@@ -8,6 +8,16 @@
 //   armor: added on every part of the bearer
 //   web: { pace, time }: whom the bearer's blows land on walks at pace percent for time seconds
 //   icon: the pixel icon (game/scripts/UiIcons.cs), by default the id
+// Hero relics ("hero": true) go only to a hero, who bears up to three relics (any others bear one). One may
+// have a "power" that changes how its bearer fights (CombatSystem.Relics.cs; see "Hero relics" in docs/rules.md):
+//   quake: { radius, percent, time, every }: a blow that fells an enemy strikes the enemies within radius of it at
+//     percent of the blow and staggers them time seconds; then it waits every seconds
+//   ward: { every }: the first blow or shot on the bearer once ready is turned aside whole
+//   veil: { radius }: the bearer and its side within radius that are not fighting are hidden as an army in ambush
+//   thorns: { percent }: a melee blow on the bearer gives the striker percent of it back
+//   horn: { radius, percent, speed, time, every }: going for a foe 3 to 16 columns off, it sounds a charge for time
+//     seconds: its side within radius walk speed percent faster and their first blow deals percent more
+//   drops: the wild monster whose fall drops it where it died, once a match
 [
   { "id": "giant_heart", "name": "Giant's heart", "icon": "giant_heart",
     "description": "The glowing stone heart of a stone giant. Its bearer stands like a hill: more hit points and harder skin.",
@@ -33,19 +43,64 @@
   { "id": "captains_cutlass", "name": "Captain's cutlass", "icon": "captains_cutlass",
     "description": "A pirate captain's cutlass with a gilt basket hilt, notched from a hundred boardings. Its bearer cuts quicker and harder.",
     "hp": 20, "damage": 5 },
+  { "id": "bandit_hood", "name": "Bandit chief's hood", "icon": "bandit_hood",
+    "description": "A bandit chief's green hood, patched and pocketed, with a long knife sewn into its lining. Its bearer is quicker to the blow and harder to pin down.",
+    "hp": 20, "damage": 4 },
+  { "id": "dragonscale", "name": "Dragonscale", "icon": "dragonscale",
+    "description": "A scale off the dragon's breast, red-black and as wide as a shield, still warm. Its bearer shrugs off blows that would fell anyone else and strikes like fire.",
+    "hp": 90, "damage": 7 },
   { "id": "hydra_scale", "name": "Hydra scale", "icon": "hydra_scale",
     "description": "A scale off the hydra's hide, green-gold and as broad as a shield. Its bearer turns blows on it and hits harder.",
     "hp": 60, "damage": 5 },
   { "id": "moonfang", "name": "Moonfang", "icon": "moonfang",
     "description": "A werewolf's fang on a cord, gleaming like silver. Its bearer is harder to fell and bites deeper.",
-    "hp": 25, "damage": 4 },
+    "hp": 25, "damage": 4, "fear": 3 },
   { "id": "queens_sting", "name": "Queen's sting", "icon": "queens_sting",
     "description": "The hornet queen's sting, as long as a dagger and still beaded with venom, set as a spike on its bearer's weapon. Whatever it strikes flinches: each blow that lands takes 8 morale.",
     "damage": 2, "fear": 8 },
+  { "id": "maw_tooth", "name": "Rockmaw tooth", "icon": "maw_tooth",
+    "description": "A rockmaw's grinding tooth as long as a dagger, shed in its pit and set as a spike on its bearer's weapon. It bites through shell and mail, and its bearer stands like a rock.",
+    "hp": 30, "damage": 3 },
+  { "id": "face_of_many", "name": "Face of many", "icon": "face_of_many",
+    "description": "A skinchanger's last borrowed face, dried thin as paper and worn as a mask. Its bearer is hard to read in a fight: foes flinch from it, and its blows find the gaps.",
+    "hp": 15, "damage": 4, "fear": 4 },
+  { "id": "storm_pinion", "name": "Storm pinion", "icon": "storm_pinion",
+    "description": "A harpy's long storm-grey flight feather, still crackling, bound to its bearer's weapon. Its bearer strikes quick and sure, and is harder to bring down.",
+    "hp": 20, "damage": 3 },
   { "id": "sunstone_circlet", "name": "Sunstone circlet", "icon": "sunstone_circlet",
     "description": "A warden's circlet of the old builders, found in a ruin, its stone still warm. Its bearer stands and strikes like one who has seen worse.",
     "hp": 30, "damage": 2, "armor": 1 },
   { "id": "barrow_blade", "name": "Barrow blade", "icon": "barrow_blade",
     "description": "A chieftain's bronze sword from a consecrated barrow, still bright after a thousand years in the dark. Its bearer is harder to fell and cuts deeper.",
-    "hp": 20, "damage": 4 }
+    "hp": 20, "damage": 4 },
+  { "id": "necro_staff", "name": "Necromancer's staff", "icon": "necro_staff",
+    "description": "A blackened staff crowned with a skull whose eyes still burn a faint green. Its bearer's blows take the heart out of the foe, and it shrugs off wounds that would fell another.",
+    "hp": 25, "damage": 4, "fear": 3 },
+  { "id": "wardens_horn", "name": "Warden's horn", "icon": "wardens_horn",
+    "description": "The horn the last wardens blew from the walls, banded in old silver. Its call shakes whoever its bearer strikes, and the bearer stands taller for it.",
+    "hp": 30, "damage": 2, "fear": 4 },
+  { "id": "sunwheel", "name": "Sunwheel amulet", "icon": "sunwheel",
+    "description": "A pilgrim's sunwheel of beaten gold on a leather cord, warm to the touch even at night. Its bearer is hard to wound.",
+    "hp": 40, "armor": 2 },
+  { "id": "warlord_crown", "name": "War-crown", "icon": "warlord_crown",
+    "description": "A warlord's crown of black iron spikes, dented by every fight he ran from. Its bearer is hard to fell and strikes like a chief.",
+    "hp": 50, "damage": 6 },
+  { "id": "earthsplitter", "name": "Earthsplitter", "icon": "earthsplitter", "hero": true, "drops": "stone_giant",
+    "description": "A stone giant's knuckle bound to an iron haft as a hammer. When its bearer fells a foe the ground splits round the body: those standing by are struck and stagger.",
+    "damage": 4, "power": { "kind": "quake", "radius": 3, "percent": 50, "time": 1.5, "every": 6 } },
+  { "id": "wyrmscale_aegis", "name": "Wyrmscale aegis", "icon": "wyrmscale_aegis", "hero": true, "drops": "cave_wyrm",
+    "description": "A shield cut from the cave wyrm's crown scale, humming when a blow comes. Every few seconds it turns one blow or shot aside whole.",
+    "hp": 30, "armor": 1, "power": { "kind": "ward", "every": 5 } },
+  { "id": "hydra_hauberk", "name": "Hydra-hide hauberk", "icon": "hydra_hauberk", "hero": true, "drops": "hydra",
+    "description": "A coat of the hydra's barbed hide, scales turned outward. Whoever strikes its bearer up close is cut on the barbs.",
+    "hp": 50, "power": { "kind": "thorns", "percent": 40 } },
+  { "id": "warlords_horn", "name": "Warlord's horn", "icon": "warlords_horn", "hero": true, "drops": "warlord",
+    "description": "The great ram's horn the warlord blew to set his warband running. Going for a foe, its bearer sounds the charge: those near run faster and their first blow lands harder.",
+    "hp": 20, "damage": 2, "power": { "kind": "horn", "radius": 7, "percent": 40, "speed": 30, "time": 5, "every": 25 } },
+  { "id": "grave_shroud", "name": "Grave-shroud", "icon": "grave_shroud", "hero": true, "drops": "necromancer",
+    "description": "The necromancer's shroud, grey as fog and cold to the touch. Its bearer and the soldiers waiting by it fade from sight until they strike.",
+    "hp": 20, "damage": 2, "power": { "kind": "veil", "radius": 5 } },
+  { "id": "deepking_hammer", "name": "Deepking's hammer", "icon": "deepking_hammer",
+    "description": "A war hammer of black iron banded with gold, from a tomb in a sealed vault of the deep caves. Its bearer hits like a falling stone and shrugs off what would fell another.",
+    "hp": 40, "damage": 5, "armor": 1 }
 ]

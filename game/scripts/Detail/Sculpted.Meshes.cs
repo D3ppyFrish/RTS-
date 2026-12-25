@@ -21,17 +21,30 @@ public static partial class Sculpted
     internal sealed record MeshFiles(string Near, string Middle);
 
     /// <summary>A low-poly unit (see the class summary): the voxel copy at <paramref name="voxPath"/>, cut into limbs.
-    /// <paramref name="lift"/>: a flier, drawn that many of the file's voxels over the ground.</summary>
-    private static RigDef MeshRig(string voxPath, string nearMesh, string middleMesh, float stride = 1.2f, float bob = 1f, int lift = 0) => new()
+    /// <paramref name="lift"/>: a flier, drawn that many of the file's voxels over the ground. <paramref name="lit"/>
+    /// palette colours and <paramref name="glows"/> boxes of the voxel copy glow, as on an imported model.</summary>
+    private static RigDef MeshRig(string voxPath, string nearMesh, string middleMesh, float stride = 1.2f, float bob = 1f, int lift = 0,
+        Color[]? lit = null, (int, int, int, int, int, int, FineMaterial)[]? glows = null) => new()
     {
-        Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero }, Build = step => Imported(voxPath, step, team: true, lift: lift),
-        StrideBlocks = stride, Bob = bob, Far = true, Source = new ImportSource(voxPath, null, null, lift),
+        Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero },
+        Build = step => Imported(voxPath, step, glows, lit, team: true, lift: lift),
+        StrideBlocks = stride, Bob = bob, Far = true, Source = new ImportSource(voxPath, glows, lit, lift),
         Mesh = new MeshFiles(nearMesh, middleMesh),
     };
 
     /// <summary>The low-poly unit <paramref name="name"/> from <c>game/models/lowpoly</c>.</summary>
     private static RigDef Low(string name, float stride = 1.2f, float bob = 1f, int lift = 0) =>
         MeshRig($"res://models/lowpoly/{name}.vox.gz", $"res://models/lowpoly/{name}.msh.gz", $"res://models/lowpoly/{name}_lite.msh.gz", stride, bob, lift);
+
+    /// <summary>
+    /// A low-poly unit made from its voxels by <c>scripts/voxel-lowpoly.py</c> (no Meshy model): its <paramref name="lit"/>
+    /// palette colours glow in the voxel copy drawn far away, as the triangles painted with them do close up.
+    /// </summary>
+    private static RigDef LowLit(string name, float stride, float bob, params Color[] lit) =>
+        MeshRig($"res://models/lowpoly/{name}.vox.gz", $"res://models/lowpoly/{name}.msh.gz", $"res://models/lowpoly/{name}_lite.msh.gz", stride, bob,
+            lit: lit.Length > 0 ? lit : null);
+
+    private static RigDef LowLit(string name, params Color[] lit) => LowLit(name, 1.2f, 1f, lit);
 
     /// <summary>
     /// The triangles at <paramref name="path"/> as one mesh per part: each triangle in the part
