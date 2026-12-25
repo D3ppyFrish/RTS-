@@ -4559,7 +4559,7 @@ public partial class Hud : CanvasLayer
         bool boss = waves.WaveOf(next).Def.Boss;
         _waveButton.Text = left > 0
             ? $"Wave {waves.Came}: {left} left   ·   next in {clock}   ·   score {waves.Score:N0}"
-            : $"{(boss ? "Boss wave" : "Wave")} {next} in {clock}{from}   ·   score {waves.Score:N0}";
+            : $"{(boss ? "Boss wave" : "Wave")} {next} in {clock}{from}{TwistNames(waves, next)}   ·   score {waves.Score:N0}";
         int framed = left > 0 ? 2 : waves.Warned ? 1 : 0;
         if (_waveFramed != framed)
         {
@@ -4571,8 +4571,20 @@ public partial class Hud : CanvasLayer
             $"Survival: hold your town against the wild. Wave {next}, {def.Name}{(def.Boss ? " (a boss wave)" : "")}: {waves.Describe(next)}." +
             (waves.Warned && waves.NextBearing >= 0 ? $"\nIt comes{from} in {clock}." : $"\nYou will be told where it comes from {SurvivalSystem.WarnTicks / Simulation.TicksPerSecond} seconds before it comes.") +
             (left > 0 ? $"\n{left} of the waves out are still coming for you; a wave not beaten in {SurvivalSystem.HoldTicks / (60 * Simulation.TicksPerSecond)} minutes does not hold the next back." : "") +
+            (waves.Warned && waves.TwistsOf(next).Count > 0 ? "\n" + string.Join("\n", waves.TwistsOf(next).Select(t => $"{t.Name}: {t.Text}")) : "") +
             $"\nBeaten: {waves.Beaten} wave{(waves.Beaten == 1 ? "" : "s")}, {waves.Slain} monsters slain. Score {waves.Score:N0}." +
+            (waves.Held.Count > 0 ? $"\nBoons held: {string.Join(", ", waves.Held.Select(b => b.Name))}." : "") +
             "\nEach wave beaten leaves goods in your town hall and a quiet spell before the next. Click to look where it comes from.";
+    }
+
+    /// <summary>The next wave's twists once you are told of it, for the wave button: "  ·  Ironhide".</summary>
+    private static string TwistNames(SurvivalSystem waves, int next)
+    {
+        if (!waves.Warned) return "";
+        var names = waves.TwistsOf(next).Select(t => t.Name).ToList();
+        int hard = waves.HardenedOf(next);
+        if (hard > 0) names.Add(hard > 1 ? $"Hardened x{hard}" : "Hardened");
+        return names.Count > 0 ? "   ·   " + string.Join(", ", names) : "";
     }
 
     /// <summary>Who holds the town, as the player sees it: neutral, yours, or another player's.</summary>
@@ -5522,6 +5534,7 @@ public partial class Hud : CanvasLayer
             if (u.Asleep[i] > 0 && _sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Sleeping && l.Pack.Contains(u.Id[i])) is { } den)
                 heals += den.Monster.Lair!.Barrow != null ? " (lying still in its barrow till nightfall)" : " (asleep in its den till nightfall)"; // the werewolves (MonsterSystem.Night.cs), barrow wights (MonsterSystem.Barrows.cs)
             if (_sim.Monsters.WalkingDead(i)) heals += " (walking on a town in the dark)";
+            heals += WildsText(i); // the living wilds (MonsterSystem.Wilds.cs)
             // Necromancers and the dead they raise (MonsterSystem.Necromancers.cs).
             if (_sim.Monsters.NecromancerLair(i) is { } necro)
                 heals += necro.Necro switch
@@ -6314,8 +6327,26 @@ public partial class Hud : CanvasLayer
         return label;
     }
 
-    private static string Plural(string name) =>
-        name.EndsWith("shaman") ? name + "s" : name.EndsWith("man") ? name[..^3] + "men" : name + "s";
+    public static string Plural(string name) =>
+        name.EndsWith("shaman") ? name + "s" : name.EndsWith("man") ? name[..^3] + "men" : name.EndsWith("deer") ? name
+        : name.EndsWith("f") ? name[..^1] + "ves" : name + "s";
+
+    /// <summary>What a wild monster is up to among the other kinds (MonsterSystem.Wilds.cs): a feud, a hunt, a riled chase, a fed pack.</summary>
+    private string WildsText(int i)
+    {
+        var u = _sim.Units;
+        if (!_sim.Monsters.IsWild(i) || _sim.Monsters.PackOf(i) is not { } pack) return "";
+        string text = "";
+        int t = u.Target[i] != 0 ? u.IndexOf(u.Target[i]) : -1;
+        if (t >= 0 && _sim.Monsters.Feuds(i, t))
+        {
+            var foe = _sim.Content.Units[u.Def[t]];
+            text += foe.IsGame ? $" (hunting a {foe.Name.ToLowerInvariant()})" : $" (fighting the {Plural(foe.Name.ToLowerInvariant())} over its ground)";
+        }
+        else if (_sim.Monsters.Riled(pack)) text += " (riled: giving chase far from its den)";
+        if (pack.Pack.Count > pack.Monster.Lair!.Pack && pack.Kills > 0) text += " (of a pack grown on its kills)";
+        return text;
+    }
 
     /// <summary>The unit panel's words for a warlord or one of his warband: who he is, whom he hunts, and what he has learned.</summary>
     private string WarlordText(Rts.Sim.Units.Lair camp, int i)

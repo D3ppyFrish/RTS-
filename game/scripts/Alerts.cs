@@ -352,7 +352,10 @@ public partial class Alerts : VBoxContainer
         var (def, _) = _sim.Waves.WaveOf(e.Def);
         int seconds = (e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond;
         string from = e.Subject >= 0 ? $" from the {Rts.Sim.World.SurvivalSystem.BearingNames[e.Subject]}" : "";
-        return $"{(def.Boss ? "Boss wave" : "Wave")} {e.Def} comes{from} in {seconds} seconds: {def.Name}, {_sim.Waves.Describe(e.Def)}";
+        var twists = _sim.Waves.TwistsOf(e.Def);
+        string twist = twists.Count == 0 ? "" : ". " + string.Join(", ", System.Linq.Enumerable.Select(twists, t => t.Name));
+        if (_sim.Waves.SecondBearing >= 0) from += $" and the {Rts.Sim.World.SurvivalSystem.BearingNames[_sim.Waves.SecondBearing]}";
+        return $"{(def.Boss ? "Boss wave" : "Wave")} {e.Def} comes{from} in {seconds} seconds: {def.Name}, {_sim.Waves.Describe(e.Def)}{twist}";
     }
 
     /// <summary>A rival leader's line: "Vessa Quickbrand (Orcs): “Riders out!”".</summary>
@@ -512,6 +515,8 @@ public partial class Alerts : VBoxContainer
             GameEventKind.MissionLine when _sim.Mission is { } m && e.Def >= 0 && Rts.Sim.World.CampaignSystem.LineOf(m, e.Def, e.Detail) is { } line && (e.Detail >= 1000 || line.At > 0) =>
                 ($"{_sim.Campaign.Speaker(line)}: \u201c{line.Text}\u201d", LeaderColour),
             GameEventKind.MissionLost when _sim.Mission is { } m => ("Mission failed: " + MissionPanel.LossText((Rts.Sim.World.MissionLoss)e.Def, m), AttackColour),
+            GameEventKind.BoonOffered => (e.Subject == 1 ? "The boss is down: take a rare boon from the cards at the top" : "Take a boon from the cards at the top: it lasts the rest of the run", GoodColour),
+            GameEventKind.BoonTaken => ($"Boon taken: {_sim.Content.SurvivalBoons[e.Def].Name}", GoodColour),
             GameEventKind.WaveBeaten => ($"Wave {e.Def} beaten: its spoils are in your town hall, and the next comes in {(e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond} seconds", GoodColour),
             GameEventKind.ArmyAmbush => ((ArmyAmbushNews)e.Def switch
             {

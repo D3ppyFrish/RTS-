@@ -493,7 +493,9 @@ public partial class StartScreen : CanvasLayer
             TooltipText = "You alone, with no rivals: waves of the wild's monsters and raiders come for your town hall, bigger each " +
                           "time, with a boss every fifth wave. You are told of each wave 40 seconds before it comes and where from, " +
                           "and each one beaten leaves goods and a quiet spell to rebuild. It goes on until your town falls; your score " +
-                          "is the waves beaten and the monsters killed. Off: the usual match against your rivals.",
+                          "is the waves beaten and the monsters killed. Every run is its own: each wave beaten deals you three boons to " +
+                          "take one from (rare ones after a boss), and from the third wave each wave comes with a twist. " +
+                          "Off: the usual match against your rivals.\n\nYour best runs:\n" + SurvivalBook.Describe(),
         };
         _survival.AddThemeFontSizeOverride("font_size", 16);
         rules.AddChild(_survival);

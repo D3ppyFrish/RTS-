@@ -948,6 +948,7 @@ public sealed class Simulation
             case TradeCommand t: Economy.Apply(t); break;
             case HireCommand h: Cities.Apply(h); break;
             case SurrenderCommand s: Match.Apply(s); break;
+            case PickBoonCommand pb: Waves.Apply(pb); break;
             case TruceCommand tr: Truces.Apply(tr); break;
             case EndTruceCommand et: Truces.Apply(et); break;
             case TradeDealCommand td: Deals.Apply(td); break;

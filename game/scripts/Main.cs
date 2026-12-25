@@ -257,6 +257,7 @@ public partial class Main : Node3D
     private CombatRenderer _combatRenderer = null!;
     private BloodRenderer _bloodRenderer = null!;
     private BurrowRenderer _burrowRenderer = null!;
+    private WaveBlastRenderer _waveBlastRenderer = null!;
     private WakeRenderer _wakeRenderer = null!;
     private GrappleRenderer _grappleRenderer = null!;
     private CorruptionRenderer _corruptionRenderer = null!;
@@ -821,6 +822,9 @@ public partial class Main : Node3D
         _burrowRenderer = new BurrowRenderer();
         _match.AddChild(_burrowRenderer);
         _burrowRenderer.Init(_sim, _fog);
+        _waveBlastRenderer = new WaveBlastRenderer();
+        _match.AddChild(_waveBlastRenderer);
+        _waveBlastRenderer.Init(_sim, _fog);
         _wakeRenderer = new WakeRenderer();
         _match.AddChild(_wakeRenderer);
         _wakeRenderer.Init(_sim, _fog);
@@ -918,6 +922,13 @@ public partial class Main : Node3D
             var hints = new HintPopup { Name = "Hints" };
             _match.AddChild(hints);
             hints.Init(_sim, PlayerControl.LocalPlayer, _hud);
+        }
+        // Survival: the boons dealt to take one from, those held and the next wave's twists.
+        if (_sim.Survival >= 0 && watching == null && !Spectating)
+        {
+            var survival = new SurvivalPanel { Name = "Survival" };
+            _match.AddChild(survival);
+            survival.Init(_sim, PlayerControl.LocalPlayer);
         }
         // A story mission: its objectives and story (a saved mission carries on with them too).
         if (_sim.Mission != null && watching == null)
@@ -1074,6 +1085,7 @@ public partial class Main : Node3D
         _combatRenderer.UpdateFrame(alpha, _control.Selected);
         _bloodRenderer.UpdateFrame(alpha);
         _burrowRenderer.UpdateFrame((float)delta, alpha);
+        _waveBlastRenderer.UpdateFrame(alpha);
         _wakeRenderer.UpdateFrame(alpha, (float)delta);
         _grappleRenderer.UpdateFrame(alpha);
         _corruptionRenderer.UpdateFrame();
@@ -1197,6 +1209,13 @@ public partial class Main : Node3D
             string when = waves.Came == 0 ? " before the first wave came" : $" in wave {waves.Came}";
             (title, color) = ("Overrun", MatchEndPanel.DefeatColor);
             summary = $"{who}{when}. {waves.Beaten} wave{(waves.Beaten == 1 ? "" : "s")} beaten, {waves.Slain} monster{(waves.Slain == 1 ? "" : "s")} slain: score {waves.Score:N0}.";
+            if (waves.Held.Count > 0) summary += $" Boons: {string.Join(", ", System.Linq.Enumerable.Select(waves.Held, b => b.Name))}.";
+            // The best runs kept on this PC (not for a replay or a spectator).
+            if (_sim.Survival == me && !_hud.Watching)
+            {
+                int place = SurvivalBook.Record(Rts.Sim.World.SurvivalRecord.Of(_sim));
+                summary += place == 1 ? " Your best run yet!" : place > 1 ? $" Your best runs: number {place}." : $" Your best: score {SurvivalBook.Best[0].Score:N0}.";
+            }
         }
         else if (!playing)
         {

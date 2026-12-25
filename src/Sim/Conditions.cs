@@ -497,7 +497,8 @@ public sealed class Lights
         var w = _sim.World;
         for (int z = 0; z < _sizeZ; z++)
         for (int x = 0; x < _sizeX; x++)
-            for (int y = w.SizeY - 1; y >= 1; y--)
+            // From the highest chunk with anything in it: every block above is air.
+            for (int y = w.TopBound(x, z); y >= 1; y--)
             {
                 var t = w.Get(x, y, z);
                 if (t == BlockType.Air) continue;

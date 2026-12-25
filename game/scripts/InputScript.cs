@@ -805,6 +805,16 @@ public sealed class InputScript
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture), n));
                 return true;
             }
+            case "lair":
+            {
+                // lair MONSTER X,Z: test mode puts a lair of the monster there, its pack round the den (SandboxSystem.Lair).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 3) return true;
+                var xz = parts[2].Split(',');
+                sim.Schedule(sim.Tick, new SandboxLairCommand(PlayerControl.LocalPlayer, parts[1],
+                    int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture)));
+                return true;
+            }
             case "board":
             {
                 // board OWNER: that player's units that are not boats and not aboard walk aboard their newest boat with seats
