@@ -399,12 +399,20 @@ public class HollowCrownTests
         Assert.Contains(sim.Events.All, e => e.Kind == GameEventKind.WorldEventComing && e.Player == 0);
         Assert.True(sim.Economy.HasTech(0, sim.Content.Tech("grave_reaping")));
         // The army breaks the nearest town's totem, then the next.
-        var army = Own(sim, 0, IsSoldier).ToArray();
+        // The host the mission gives takes the towns; the usual start's soldiers keep the barrow.
+        var army = Own(sim, 0, IsSoldier).OrderBy(id => id).TakeLast(sim.Mission!.Units.Sum(g => g.Count)).ToArray();
         Play(sim, 1500, () =>
         {
             if (sim.Tick % (4 * Tps) != 0) return;
             var u = sim.Units;
             var alive = army.Where(u.Exists).ToArray();
+            // Both towns held: the queen's sell-swords come for the barrow, and the whole host meets whatever is there.
+            if (c.Current?.Goal == MissionGoal.Defeat)
+            {
+                var foe = c.Forces.SelectMany(f => f.Monsters).Select(u.IndexOf).Where(k => k >= 0).DefaultIfEmpty(-1).First();
+                if (foe >= 0) sim.Schedule(sim.Tick, new AttackMoveCommand(0, Own(sim, 0, IsSoldier).ToArray(), u.X[foe].FloorToInt(), u.Z[foe].FloorToInt()));
+                return;
+            }
             var near = c.Forces.SelectMany(f => f.Monsters).Where(id => u.IndexOf(id) is int i && i >= 0 &&
                 Math.Abs(u.X[i].FloorToInt() - (sim.Economy.TownHall(0)?.X ?? 0)) + Math.Abs(u.Z[i].FloorToInt() - (sim.Economy.TownHall(0)?.Z ?? 0)) < 40).ToList();
             if (near.Count > 0)
@@ -421,7 +429,7 @@ public class HollowCrownTests
                 sim.Schedule(sim.Tick, new AttackBuildingCommand(0, alive, totem.Id));
             else sim.Schedule(sim.Tick, new AttackMoveCommand(0, alive, town.X, town.Z));
         });
-        Assert.True(c.Won, $"stage {c.Stage}, lost {c.Loss}, held {sim.Cities.Towns.Count(t => t.Holder == 0)}");
+        Assert.True(c.Won, $"stage {c.Stage}, lost {c.Loss}, held {sim.Cities.Towns.Count(t => t.Holder == 0)}, at {sim.Tick / Tps}s, soldiers {Own(sim, 0, IsSoldier).Count()}, foes {c.Forces.Sum(f => f.Monsters.Count)}");
     }
 
     [Fact]
@@ -468,7 +476,8 @@ public class HollowCrownTests
         Set(sim.Cities.Towns[1], "Holder", 0);
         Set(sim.Cities.Towns[2], "Holder", 0);
         Play(sim, 2);
-        Assert.True(c.Won);
+        Assert.Equal(2, c.Stage); // two held: on to the queen's sell-swords
+        Assert.Equal(MissionGoal.Defeat, c.Current!.Goal);
     }
 
     [Fact]

@@ -404,9 +404,17 @@
         "lines": [
           { "by": "Aurek, the Hollow King", "text": "One town kneels. One is a beginning. Take another, and hold them both: let the queen see her market close." },
           { "by": "{warlord}", "text": "The queen pays me to keep the roads open, bone-king. I hear your towns are paying the wrong master.", "at": 40 }
+        ]
+      },
+      {
+        "goal": "defeat",
+        "text": "Break the queen's sell-swords before they burn the barrow",
+        "lines": [
+          { "by": "Sexton Pell", "text": "Mistress! Banners on the north-east road, a whole column of them. The queen's paid somebody to take her market back." },
+          { "by": "Aurek, the Hollow King", "text": "Let them come to the barrow. Every one that falls by our bones is a soldier for the crown." }
         ],
         "forces": [
-          { "units": { "marauder": 6, "marauder_shield": 3, "marauder_bow": 4 }, "bearing": "north-east", "distance": 80, "delay": 60, "target": "hall", "text": "The queen's hired marauders march on the barrow",
+          { "units": { "marauder": 4, "marauder_shield": 2, "marauder_bow": 3 }, "bearing": "north-east", "distance": 100, "delay": 45, "target": "hall", "text": "The queen's hired marauders march on the barrow",
             "lines": [ { "by": "Morvaine the Unburied", "text": "Sell-swords with Brightspear coin in their purses. Meet them near our bones, Majesty: their souls spend as well as anyone's." } ] }
         ]
       }
