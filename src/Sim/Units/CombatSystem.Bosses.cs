@@ -315,11 +315,14 @@ public sealed partial class CombatSystem
         return (u.X[i] + dx * range / len, y, u.Z[i] + dz * range / len);
     }
 
-    /// <summary>True if a boss's move passes unit j by: up in the air, aboard, or an illusion.</summary>
+    /// <summary>
+    /// True if a boss's move passes unit j by: up in the air, aboard, an illusion, or a hero fighting a duel (its ring is
+    /// let be, as it is by everyone else: see CombatSystem.Duels.cs).
+    /// </summary>
     private bool Spared(int j)
     {
         var u = U;
-        return u.Hp[j] <= 0 || Aloft(j) || u.Aboard[j] != 0 || u.Illusion[j] > 0 || u.Subdued[j];
+        return u.Hp[j] <= 0 || Aloft(j) || u.Aboard[j] != 0 || u.Illusion[j] > 0 || u.Subdued[j] || InDuel(j);
     }
 
     /// <summary>Boss i's move lands: every foe in its ring takes the blow.</summary>

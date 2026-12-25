@@ -4,6 +4,7 @@ using Rts.Sim.Automation;
 using Rts.Sim.Economy;
 using Rts.Sim.Replay;
 using Rts.Sim.Units;
+using Rts.Sim.World;
 using Xunit;
 
 namespace Rts.Sim.Tests;
@@ -127,6 +128,40 @@ public class TownDefenceTests
         // It calls again only after a while.
         sim.Run(10 * Tps);
         Assert.Single(sim.Events.All, e => e.Kind == GameEventKind.TownNeedsHelp);
+    }
+
+    [Fact]
+    public void ATownStillOutmatchedCallsThePlayersAlliesToHelp()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(256, 16, 96, 3));
+        for (int p = 0; p < 3; p++) sim.Map.Starts.Add(new StartArea(p, 24 + 100 * p, 4, 48));
+        sim.Allies.SetTeam(0, 0);
+        sim.Allies.SetTeam(1, 0);
+        sim.Allies.SetTeam(2, 1);
+        sim.PlaceStartingBuildings();
+        var hall = Assert.Single(sim.Buildings.All, b => b.Owner == 0 && b.Active && b.Def.Kind == BuildingKind.TownHall);
+        sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Growth));
+        // Its own soldiers out of the town but near enough to see off two raiders: no call on the allies.
+        Spawn(sim, 0, "spearman", 4, hall.X + 40, hall.Z);
+        sim.Run(3 * Tps);
+        var two = Spawn(sim, 2, "spearman", 2, hall.X + 3, hall.Z + 26);
+        foreach (int r in two) sim.Units.Stance[I(sim, r)] = UnitStance.Hold;
+        sim.Run(3 * Tps);
+        Assert.Contains(sim.Events.All, e => e.Kind == GameEventKind.TownNeedsHelp);
+        Assert.DoesNotContain(sim.Events.All, e => e.Kind == GameEventKind.AllyCalled);
+
+        // A band of twelve: more than all its soldiers can see off, so its allies are called to the town.
+        var band = Spawn(sim, 2, "spearman", 12, hall.X + 3, hall.Z + 28);
+        foreach (int r in band) sim.Units.Stance[I(sim, r)] = UnitStance.Hold;
+        sim.Run(AutomationSystem.HelpTicks + 3 * Tps);
+        var call = Assert.Single(sim.Events.All, e => e.Kind == GameEventKind.AllyCalled);
+        Assert.Equal(1, call.Player); // to the ally
+        Assert.Equal(0, call.Subject); // from player 0
+        Assert.Equal((int)AllyCallKind.Help, call.Def);
+        Assert.Equal((hall.X + hall.Def.SizeX / 2, hall.Z + hall.Def.SizeZ / 2), (call.X, call.Z));
+        // Not again for a while, though it still calls its own soldiers.
+        sim.Run(AutomationSystem.HelpTicks + Tps);
+        Assert.Single(sim.Events.All, e => e.Kind == GameEventKind.AllyCalled);
     }
 
     [Fact]

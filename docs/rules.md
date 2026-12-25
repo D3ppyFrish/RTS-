@@ -1488,7 +1488,10 @@ its commands played back ends the same. An order of the player's always comes fi
   town (a unit's weight is its hit points times the damage it deals a second, as armies size up a fight) it **calls
   for help**, at most once every 30 seconds: spare soldiers within 64 columns of the hall, nearest first, attack-move
   to the nearest enemy until the town's side outweighs the enemy by half again, and you get an alert saying how many
-  came (or that nobody was near). Armies set to Defend the towns answer raids on their own as before.
+  came (or that nobody was near). If the town is still outweighed with all of those sent and you have allies (see
+  Allies), it also calls your allies to help the town, as the Allies menu's Help my town does
+  (`AllyCallCommand`), at most once every 2 minutes (`AllyHelpTicks`). Armies set to Defend the towns answer raids on
+  their own as before.
   **Modes** (issue #326, `GovernCommand`'s mode, `AutomationSystem.GovernorModes.cs`): a governor is Off, Zones
   or On, with its focus in both Zones and On. Everything above is how it runs a town in either mode; on top of that:
   - **Zones**: you paint zones round the town (`ZoneCommand`, a rectangle at most 64 columns on a side): homes,
@@ -2056,7 +2059,8 @@ leave clear, whose result moves both armies.
   as much (`RefuseMorale`); neither hero calls out or is called out for 20 seconds (`RestTicks`). A hero walking off on a
   plain move does not hear the call.
 - **The duel**: the two square off for a second and a half (`SquareTicks`), then fight only each other, whatever they were
-  told: orders from their armies or hero tactics wait. Nobody else picks either as a target, and the players' soldiers
+  told: orders from their armies or hero tactics wait. Nobody else picks either as a target, the moves of bosses and
+  colossi pass the two by (their rings, sweeps and stamps strike everyone else in reach), and the players' soldiers
   standing in the ring (4 columns round the middle between the two, following them) step out of it, as from a boss's ring.
   30% of the blows one lands on the other are parried (`ParryPercent`), and a blow that leaves the other at or under 15% of
   its hit points is the finishing move (`FinishPercent`): it kills it outright, hero or not. A move or stop order of the
@@ -6531,7 +6535,7 @@ The end of match panel opens on **The war** (`game/scripts/WarStoryView.cs`), to
   cost. The chapters are marked on it with numbers, and the moment that decided the war with a band of gold.
 - **How it went**: at most 7 chapters in the order they happened, weighted last town hall falls first, then other town
   halls falling and sides giving up (in a war of three or more), then the lead changing hands (a new strongest side at
-  least 15% stronger than the next) and armies broken (a side of at least 200 strength losing half of it between two
+  least 15% stronger than the next; in a team match not between allies) and armies broken (a side of at least 200 strength losing half of it between two
   samples), each with the battle that did it if one ended then, and last the three biggest battles. Battles are each
   side's battle reports (see Battle reports) put together: two reports are one battle if they overlap in time and lie
   within 40 columns; it is named for where it was, at a side's town (within 30 columns of a town hall, standing or
@@ -6541,8 +6545,9 @@ The end of match panel opens on **The war** (`game/scripts/WarStoryView.cs`), to
   report added up and the living by their valour now (veterans and heroes), with their kills, rank, and whether they
   lived: the winner's side (and allies) first, and of the losers only the one who stood out most.
 - **What decided it**: a comeback if the winner was behind after the first part of the war (up to three minutes) and
-  came back, naming the battle that turned it; else the battle in the biggest swing of strength toward the winner
-  (*The battle at the Orcs' town at 14:20 decided it: 46 fell there, and the Orcs never matched the Settlers again*);
+  came back, naming the battle that turned it; else the battle in the biggest swing of strength toward the winner, if
+  the winner's side won it and at least 20 fell there (`MinTurnFallen`; *The battle at the Orcs' town at 14:20 decided
+  it: 46 fell there, and the Orcs never matched the Settlers again*, or *the Orcs and their allies* in a team match);
   else that the winner was stronger all along, if they were for more than half the samples. A surrender adds the share
   of the winner's strength the loser gave up with (or that they gave up as strong as the winner); dominion and ascendancy say how it was won; Survival tells the waves held and the hardest fight. In a team
   match the winner's strength is their whole team's.
