@@ -111,6 +111,7 @@ public partial class UnitRenderer : Node3D
     /// A model put through its motions where it stands (--poses, --falls, --lab): scenery, to look at how units move.
     /// <see cref="Mode"/>: "strike" strikes over and over, a blow every <see cref="Period"/> seconds, one with a
     /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot;
+    /// "fly" flies, diving now and then; "land" comes down, walks and takes off again (a flyer: <see cref="DetailedUnits.Motion.Fly"/>);
     /// "die" dies over and over (rocked by a blow, then falling, lying, and standing again every
     /// <see cref="FallLoopSeconds"/>; <see cref="Kind"/> 0 falls back, 1 forwards, 2 onto its side, 3 with its head
     /// struck off); "reel" does all of it in turn every <see cref="ReelSeconds"/>. Positions in metres.
@@ -1139,6 +1140,21 @@ void fragment() {
         {
             case "idle":
                 return (mo, 0);
+            case "fly":
+                // Up on the wing, swooping down into a dive now and then (the dragon and the harpies: Motion.Fly).
+                mo.Fly = 1f;
+                mo.Dive = Mathf.SmoothStep(3f, 3.4f, Mathf.PosMod(t, 5f)) * (1f - Mathf.SmoothStep(4.4f, 4.9f, Mathf.PosMod(t, 5f)));
+                return (mo, 0);
+            case "land":
+                // Coming down to land, walking a little, and taking off again, every eight seconds.
+            {
+                float u = Mathf.PosMod(t, 8f);
+                mo.Fly = 1f - Mathf.SmoothStep(0.5f, 2f, u) + Mathf.SmoothStep(6f, 7.5f, u);
+                mo.Stride = Mathf.SmoothStep(2.5f, 3f, u) * (1f - Mathf.SmoothStep(5f, 5.5f, u));
+                mo.Walk = Mathf.PosMod(t * pace, Mathf.Tau);
+                mo.Speed = LabSpeed * mo.Stride;
+                return (mo, (int)MathF.Floor(t / 8f));
+            }
             case "walk":
                 mo.Stride = 1f;
                 mo.Walk = Mathf.PosMod(t * pace, Mathf.Tau);
