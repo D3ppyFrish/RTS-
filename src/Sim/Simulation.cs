@@ -564,6 +564,7 @@ public sealed class Simulation
             Monsters.PlaceFrontier(); // on a map bigger than the default: motherlodes and elder lairs
             Monsters.PlaceDragons(); // last of all: the dragon's lair, so every other lair is where it was before it
             Mercs.Place(); // the mercenary companies' camps after everything, so nothing else moves
+            Monsters.PlaceKrakens(); // the krakens out at sea after even those (MonsterSystem.Kraken.cs)
         }
         return towns;
     }

@@ -477,6 +477,7 @@ public sealed partial class MonsterSystem
         MixCoves(Mix);
         HashBurrows(Mix);
         HashImpostors(Mix);
+        if (_krakens.Count > 0) HashKrakens(Mix);
         Mix(_herds.Count);
         foreach (var herd in _herds)
         {
@@ -590,7 +591,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || (def.Guise != null) != guisers || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Warlord != null) continue;
+            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || (def.Guise != null) != guisers || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Warlord != null || def.Kraken != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
@@ -1191,6 +1192,7 @@ public sealed partial class MonsterSystem
         if (_delves.Count > 0 || _churn.Count > 0 || _ups.Count > 0) StepBurrows(); // burrowers under the ground (MonsterSystem.Burrows.cs)
         if (_impostors.Count > 0) StepImpostors(); // skinchangers in disguise (MonsterSystem.Skinchangers.cs)
         if (_herds.Count > 0) StepHerds();
+        if (_krakens.Count > 0) StepKrakens(); // the krakens out at sea (MonsterSystem.Kraken.cs)
         if (_lairs.Count == 0) return;
         long tick = _sim.Tick;
         if (_fed.Count > 0) Feed(); // packs fed by the rivals and prey they killed (MonsterSystem.Wilds.cs)
@@ -1507,7 +1509,7 @@ public sealed partial class MonsterSystem
             reward = paid;
         }
         // A faction that tames monsters keeps the beaten beasts instead of the reward; the undead it cannot tame (see UnitDef.Undead).
-        if ((!Economy.Faction(p).TamesMonsters || lair.Monster.Undead || warlord || lair.Monster.Dragon != null) && reward.Length > 0 && Economy.NearestStorage(p, lair.X, lair.Z) is { } store)
+        if ((!Economy.Faction(p).TamesMonsters || lair.Monster.Undead || warlord || lair.Monster.Dragon != null || lair.Monster.Lair!.Kraken != null) && reward.Length > 0 && Economy.NearestStorage(p, lair.X, lair.Z) is { } store)
         {
             foreach (var g in reward) store.Stock[(int)g.Good] += g.Amount;
             lair.Spoils = reward;
@@ -1781,6 +1783,8 @@ public sealed partial class MonsterSystem
             }
             if (lair.LoadList.Count > 0) TakeBack(lair, i, player);
         }
+        foreach (var k in _krakens)
+            if (!k.Lair.Cleared && k.Unit == id) k.Lair.LastBeatenBy = player;
     }
 
     /// <summary>True if the blow that kills unit <paramref name="dead"/> beats it instead: it is a wild monster and the killer's faction tames monsters.</summary>

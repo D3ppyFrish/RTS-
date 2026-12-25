@@ -503,7 +503,9 @@ public sealed partial class BoatSystem
         for (int j = 0; j < u.Count; j++)
         {
             if (u.Hp[j] <= 0 || u.Subdued[j] || u.Aboard[j] != 0 || !_sim.Truces.Hostile(owner, u.Owner[j])) continue;
-            bool hitting = j == by || j == wardBy;
+            // A kraken under the water is out of reach; one up at the surface holding a boat of its side's is the first to go after.
+            if (u.Delving[j]) continue;
+            bool hitting = j == by || j == wardBy || _sim.Monsters.KrakenOf(j) is { Gripped: not 0 } kraken && u.IndexOf(kraken.Gripped) is var held && held >= 0 && !_sim.Truces.Hostile(owner, u.Owner[held]);
             var dj = Def(j);
             int jx = u.X[j].FloorToInt(), jz = u.Z[j].FloorToInt();
             int fromPost = Math.Max(Math.Abs(jx - px), Math.Abs(jz - pz));

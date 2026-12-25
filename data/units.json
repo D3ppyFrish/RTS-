@@ -1243,5 +1243,21 @@
         { "id": "thorns", "name": "Ring of thorns", "at": "self", "radius": 3.5, "windup": 12, "damage": 50, "attack": "pierce", "every": 10, "first": 3, "exposed": 25, "down": 8 },
         { "id": "spear", "name": "Ash spear", "at": "foe", "range": 3, "radius": 2, "windup": 9, "damage": 90, "attack": "pierce", "every": 7, "first": 2, "down": 10 },
         { "id": "moonfire", "name": "Moonfire", "at": "far", "range": 12, "radius": 2.5, "windup": 14, "damage": 40, "attack": "crush", "every": 9, "first": 3 } ],
-      "wounded": { "at": 40, "faster": 25, "say": "The Erlking's crown of antlers blazes white: he sweeps and calls moonfire faster" } } }
+      "wounded": { "at": 40, "faster": 25, "say": "The Erlking's crown of antlers blazes white: he sweeps and calls moonfire faster" } } },
+
+  // The kraken: the deep sea's monster, one on every map with open sea far enough from the starts, in a deep out in
+  // the ocean (MonsterSystem.Kraken.cs). From the sixteenth minute it hunts the players' boats under the water (deep:
+  // never up the rivers), rises round one in a ring of tentacles (2.5 seconds' warning), grips whatever is left in the
+  // ring, crushes it and drags it under after 10 seconds, unless it is dealt 300 damage first (then it lets go, thrashes and
+  // comes again). Up at the surface it takes half again from every hit; under the water nothing reaches it. The first time
+  // it is brought to 30% it goes home to heal; after that it fights to the death. Whoever kills it takes the hoard of the wrecks and
+  // the kraken pearl. First guesses for playtesting.
+  { "id": "kraken", "name": "Kraken", "role": "monster",
+    "description": "A sea monster as long as a warship, a great mottled mantle with eyes like millstones and a ring of arms thick with suckers, living in a deep out in the open sea. From the sixteenth minute it hunts boats under the water, where nothing can touch it; it never comes up the rivers. When it strikes, its arms break the surface in a ring round its prey: a boat that gets out of the ring in time is missed, and whatever is still in it is gripped, crushed and dragged under within ten seconds, crew and all. Up at the surface it takes half again from every hit, and enough damage while it holds a boat makes it let go. Hurt badly it slinks home to heal, once; the next time it fights to the death. Whoever kills it takes the hoard of the wrecks it sank and the kraken pearl.",
+    "speed": 7.5, "hp": 2800, "model": "kraken", "damage": 0, "range": 3, "sight": 14,
+    "sails": true, "deep": true, "body": "beast", "armor": { "body": 2 },
+    "lair": { "lore": "The kraken's arms go slack and it sinks for the last time, turning slowly as it goes down into the dark. Where it lay the sea is strewn with what it pulled under: broken masts, casks of salt fish, timber, a sea chest that bobs up and bursts open, and among the wreckage a pearl as big as a fist, glowing faintly blue.",
+      "pack": 1, "guard": 3, "leash": 30, "reward": { "gold": 500, "iron": 150, "planks": 200 }, "biome": "ocean", "count": 1,
+      "kraken": { "first": 960, "range": 240, "rise": 25, "radius": 4, "grip": 10, "crush": 6, "break": 300, "open": 50, "thrash": 4,
+        "lash": 30, "lashEvery": 3, "lashReach": 7, "hunger": 2, "give": 240, "rest": 180, "heal": 4, "flee": 30, "relic": "kraken_pearl" } } }
 ]
