@@ -129,6 +129,35 @@ public class ColossusTests
         RunUntil(sim, () => sim.Combat.IsOpen(I(sim, c)), 30 * Tps, "it stands open after its sweep");
     }
 
+    /// <summary>
+    /// The wounded iron colossus's furnace blast scorches the enemy's buildings in its ring, by its owner, and never its own
+    /// side's.
+    /// </summary>
+    [Fact]
+    public void TheIronColossusFurnaceBurnsOnlyEnemyBuildings()
+    {
+        var sim = Flat();
+        var theirs = Place(sim, 1, "house", 56, 46);
+        var mine = Place(sim, 0, "house", 56, 51);
+        int c = sim.SpawnUnit(0, "iron_colossus", 46, 48);
+        var men = new List<int>();
+        for (int n = 0; n < 3; n++) men.Add(sim.SpawnUnit(1, "archer", 55 + n * 2, 49));
+        sim.Step();
+        foreach (int id in men)
+        {
+            sim.Units.Hp[I(sim, id)] = 10_000;
+            sim.Units.Stance[I(sim, id)] = UnitStance.Hold;
+        }
+        int i = I(sim, c);
+        sim.Units.Hp[i] = sim.Content.Unit("iron_colossus").MaxHp / 3; // wounded: the furnace blast is open to it
+        sim.Schedule(sim.Tick, new AttackCommand(0, new[] { c }, men[0]));
+        int health = theirs.Health, own = mine.Health;
+        RunUntil(sim, () => sim.Combat.BuildingsBurned > 0, 40 * Tps, "the furnace blast lands on the houses");
+        sim.Run(1);
+        Assert.True(theirs.Health < health, "the enemy house is scorched");
+        Assert.Equal(own, mine.Health);
+    }
+
     [Fact]
     public void AColossusNeverRunsOrSleeps()
     {

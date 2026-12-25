@@ -352,7 +352,7 @@ public sealed partial class CombatSystem
             if (_hitBy[j] == 0) _hitBy[j] = u.Id[i];
             struck++;
         }
-        if (move.Burns > 0) Burn(move, b.X, b.Y, b.Z); // fire (CombatSystem.Dragon.cs)
+        if (move.Burns > 0) Burn(move, b.X, b.Y, b.Z, U.Owner[i]); // fire (CombatSystem.Dragon.cs)
         BossMoves++;
         BossMoveHits += struck;
         _landings.Add(new BossLanding(_sim.Tick, u.Id[i], move, b.X, b.Y, b.Z, struck));
