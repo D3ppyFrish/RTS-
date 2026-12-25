@@ -84,6 +84,9 @@ public enum Sfx
     Ambush,
     /// <summary>One of yours promoted or a hero levelled: a bright rising arpeggio.</summary>
     Promoted,
+    // Ground that magic moves, going back as it was (see SpellRenderer): an earth wall coming down, a chasm heaving shut.
+    EarthCrumble,
+    EarthHeave,
 }
 
 /// <summary>The weapons a hit on a unit is heard by (an arrow or bolt counts on its own).</summary>
@@ -387,6 +390,35 @@ public static class SoundBank
                 Synth.Bell(b, 0, 784f * v, 0.3f, 0.45f, 1f, 2f);
                 Synth.Bell(b, 0.09f, 1174.7f * v, 0.26f, 0.55f, 1f, 2f, 3f);
                 Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.5f, 0, 0.12f, 0.3f), 2400 * v, 1.5f), 0.08f);
+                return b;
+            }
+            case Sfx.EarthHeave:
+            {
+                // The ground grinding upwards to close a chasm: a low roar swelling for half a second with a tone
+                // climbing under it, a rattle of stones through it, and the thump of it stopping.
+                var b = Synth.Shape(Synth.LowPass(Synth.Brown(rng, 1.5f), 300 * v), 0.3f, 0.45f);
+                Synth.Tone(b, 0.02f, 42 * v, 78 * v, 0.5f, 0.25f, 0.4f, 0.5f);
+                for (int k = 0; k < 26; k++)
+                {
+                    float at = 0.05f + 0.75f * (float)rng.NextDouble();
+                    var stone = Synth.BandPass(Synth.Noise(rng, 0.05f, 0, 0.0005f, 0.012f), 500 + 1500 * (float)rng.NextDouble(), 2f);
+                    Synth.Mix(b, stone, 0.3f, at);
+                }
+                Synth.Tone(b, 0.62f, 90 * v, 45 * v, 0.9f, 0.004f, 0.22f, 0.08f);
+                return b;
+            }
+            case Sfx.EarthCrumble:
+            {
+                // Loose earth coming down: a soft slump and a long hiss of dirt and pebbles running out.
+                var b = Synth.Shape(Synth.LowPass(Synth.Brown(rng, 1.7f), 380 * v), 0.25f, 0.6f, 0.1f);
+                Synth.Mix(b, Synth.Shape(Synth.BandPass(Synth.Noise(rng, 1.4f, 0, 0.2f, 0.5f), 2600 * v, 0.7f), 0.3f, 0.5f, 0.15f), 0.22f);
+                Synth.Tone(b, 0.4f, 70 * v, 40 * v, 0.6f, 0.01f, 0.3f, 0.15f);
+                for (int k = 0; k < 30; k++)
+                {
+                    float at = 0.15f + 1.0f * (float)rng.NextDouble();
+                    var pebble = Synth.BandPass(Synth.Noise(rng, 0.04f, 0, 0.0005f, 0.008f), 700 + 2200 * (float)rng.NextDouble(), 2.5f);
+                    Synth.Mix(b, pebble, 0.22f, at);
+                }
                 return b;
             }
             case Sfx.Trained:

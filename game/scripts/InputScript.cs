@@ -11,6 +11,8 @@ namespace Rts.Game;
 /// Scripted mouse and keyboard input for automated screenshot tests (--input="..." or --input-file=PATH).
 /// Steps are separated by ';' or new lines and run one after another, a frame at a time:
 ///   wait N               let N frames pass
+///   draw on|off          in a run that draws every frame (--draw=all, to film it): stop drawing the frames, to pass
+///                        quickly over a long wait, and start again
 ///   ticks N              let the simulation run N ticks, or until the match is over for you or a replay ends (gives up
 ///                        after a few seconds if paused)
 ///   untilmission WHAT [N] a story mission: until stage N starts (stage N), a force of the current stage is out (force),
@@ -76,6 +78,9 @@ namespace Rts.Game;
 ///                        N waves are beaten
 ///   untilbuilt           wait (up to 3600 frames) until none of your buildings is a site still being built (plans
 ///                        not yet started do not count)
+///   untilspell rise|fall|open|close [N [FRAMES]]   wait (up to FRAMES frames, 1800 if not given) until the ground
+///                        magic moves has begun, N times in all (1 if not given), to rise as an earth wall, to fall
+///                        back as one crumbles, to open as a chasm or to close over one: for a picture of it on its way
 ///   waitnet paused|running   in a networked match, wait (up to 3600 frames) until a pause holds it, or until none does
 ///   waitnet away|back|caughtup   in a networked match, wait (up to 3600 frames) until a player's connection is lost,
 ///                        until no player is away, or until this PC, rejoining, has caught up with the match (issue #400)
@@ -112,6 +117,9 @@ public sealed class InputScript
     /// Whether this frame has to be drawn: only the three before a "shot" step's screenshot is taken, the last
     /// of which is the one saved. A scripted run draws no other frame (see Main.HoldFrame).
     /// </summary>
+    /// <summary>A run that draws every frame (--draw=all) has been told to stop drawing for now ("draw off").</summary>
+    public bool DrawingOff { get; private set; }
+
     public bool WantsDrawing => _pendingShot != null && _waitFrames < ShotFrames;
 
     public InputScript(string text)
@@ -190,6 +198,10 @@ public sealed class InputScript
             case "wait":
                 _waitFrames = Int(parts, 1, 1);
                 return false;
+            case "draw":
+                // draw on|off: in a run that draws every frame (--draw=all, a film), stop drawing and start again.
+                DrawingOff = parts[1] == "off";
+                return true;
             case "ticks":
                 _waitUntilTick = (main.Sim?.Tick ?? 0) + Int(parts, 1, 1);
                 _tickTimeout = 600;
@@ -300,6 +312,28 @@ public sealed class InputScript
                 _untilWhat = "your building sites to be finished";
                 _untilLeft = 3600;
                 return false;
+            case "untilspell":
+            {
+                // When a wall crumbles or a chasm closes goes by when its casters were in reach to cast it.
+                SpellRenderer.Kind? kind = parts.Length > 1 ? parts[1] switch
+                {
+                    "rise" => SpellRenderer.Kind.WallRise,
+                    "fall" => SpellRenderer.Kind.WallFall,
+                    "open" => SpellRenderer.Kind.ChasmOpen,
+                    "close" => SpellRenderer.Kind.ChasmClose,
+                    _ => null,
+                } : null;
+                if (kind is not { } k)
+                {
+                    GD.PrintErr($"Input script: untilspell takes rise, fall, open or close: {step}");
+                    return true;
+                }
+                long n = Int(parts, 2, 1);
+                _until = () => main.GroundMagic is { } magic && magic.Count(k) >= n;
+                _untilWhat = $"the ground to {parts[1]}";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
             case "untilwarlord" when parts.Length > 1:
             {
                 // untilwarlord STATE [TICKS]: until a warlord is doing that (mustering, hunting, fleeing, returning; MonsterSystem.Warlord.cs).

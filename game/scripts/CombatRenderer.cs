@@ -110,7 +110,7 @@ public partial class CombatRenderer : Node3D
     {
         var u = _sim.Units;
         float bs = ChunkMesher.BlockSize;
-        return (Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + ChunkRenderer.GroundDrop(x, u.Y[i], z, radius / bs)) * bs;
+        return SpellRenderer.Carried(x, z, u.Y[i], Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + ChunkRenderer.GroundDrop(x, u.Y[i], z, radius / bs)) * bs;
     }
 
     /// <summary>Rebuilds everything for this frame; <paramref name="alpha"/> is how far we are between ticks.</summary>
@@ -169,7 +169,7 @@ public partial class CombatRenderer : Node3D
             if (!_fog.Shows(i)) continue;
             float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha);
             float z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha);
-            float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + ChunkRenderer.GroundDrop(x, u.Y[i], z);
+            float y = SpellRenderer.Carried(x, z, u.Y[i], Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + ChunkRenderer.GroundDrop(x, u.Y[i], z));
             // A ring lies on the highest ground it reaches over, so a lowered step's whole neighbour does not hide it.
             if (u.Rout[i] > 0)
                 _rings.Add(Vector3.Right, Vector3.Up, Vector3.Back, new Vector3(x * bs, RingY(i, x, z, alpha, 0.42f) + 0.04f, z * bs), Routing);

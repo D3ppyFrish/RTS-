@@ -224,7 +224,7 @@ void fragment() {
             if (u.Bleeding[i] == 0 || !_fog.Shows(i)) continue;
             float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha);
             float z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha);
-            float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + ChunkRenderer.GroundDrop(x, u.Y[i], z);
+            float y = SpellRenderer.Carried(x, z, u.Y[i], Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + ChunkRenderer.GroundDrop(x, u.Y[i], z));
             int parts = 0;
             for (int p = 0; p < Body.Parts; p++)
                 if ((u.Bleeding[i] & (1 << p)) != 0) parts++;
