@@ -87,6 +87,12 @@ public enum Sfx
     // Ground that magic moves, going back as it was (see SpellRenderer): an earth wall coming down, a chasm heaving shut.
     EarthCrumble,
     EarthHeave,
+    /// <summary>An ice bridge breaking up as it thaws: a crack through it, glassy knocks, and the floes going under.</summary>
+    IceBreak,
+    /// <summary>A flood draining away: a wash thinning out, gurgles and a last suck.</summary>
+    Drain,
+    /// <summary>A tree springing up: the earth breaking, wood creaking as it stretches, leaves opening with a rush.</summary>
+    Grow,
 }
 
 /// <summary>The weapons a hit on a unit is heard by (an arrow or bolt counts on its own).</summary>
@@ -405,6 +411,54 @@ public static class SoundBank
                     Synth.Mix(b, stone, 0.3f, at);
                 }
                 Synth.Tone(b, 0.62f, 90 * v, 45 * v, 0.9f, 0.004f, 0.22f, 0.08f);
+                return b;
+            }
+            case Sfx.IceBreak:
+            {
+                // Ice giving way: a deep crack running through it, glassy knocks as the floes part, and a wash and a
+                // few plops as they go under.
+                var b = Synth.Buffer(1.7f);
+                Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.25f, 0, 0.001f, 0.05f), 900), 0.8f);
+                Synth.Tone(b, 0, 190 * v, 70 * v, 0.6f, 0.002f, 0.09f, 0.05f);
+                for (int k = 0; k < 14; k++)
+                {
+                    float at = 0.08f + 0.9f * (float)rng.NextDouble();
+                    Synth.Bell(b, at, (1300 + 2600 * (float)rng.NextDouble()) * v, 0.16f, 0.05f, 1f, 2.1f);
+                    if (k % 3 == 0) Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.08f, 0, 0.001f, 0.02f), 1500), 0.4f, at);
+                }
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 1.3f, 0, 0.5f, 0.5f), 1400 * v), 0.3f, 0.3f);
+                for (int k = 0; k < 5; k++)
+                {
+                    float at = 0.6f + 0.8f * (float)rng.NextDouble(), f = 260 + 380 * (float)rng.NextDouble();
+                    Synth.Tone(b, at, f, f * 1.6f, 0.14f, 0.002f, 0.04f, 0.03f);
+                }
+                return b;
+            }
+            case Sfx.Drain:
+            {
+                // Water running away into the ground: a wash that thins, gurgles falling as it goes, and a last suck.
+                var b = Synth.LowPass(Synth.Noise(rng, 1.5f, 0, 0.1f, 0.6f), 1300 * v);
+                for (int k = 0; k < 12; k++)
+                {
+                    float at = 0.05f + (float)rng.NextDouble(), f = (520 - 260 * at) * (0.8f + 0.5f * (float)rng.NextDouble());
+                    Synth.Tone(b, at, f * 1.5f, f, 0.13f, 0.003f, 0.05f, 0.04f);
+                }
+                Synth.Tone(b, 1.05f, 240 * v, 110 * v, 0.3f, 0.02f, 0.18f, 0.15f);
+                return b;
+            }
+            case Sfx.Grow:
+            {
+                // A tree coming up: the earth it breaks, wood creaking as it stretches (each creak higher than the
+                // last), and its leaves opening with a rush.
+                var b = Synth.Buffer(1.9f);
+                Synth.Mix(b, Synth.Shape(Synth.LowPass(Synth.Brown(rng, 0.5f), 260 * v), 0.02f, 0.3f), 0.7f);
+                for (int k = 0; k < 7; k++)
+                {
+                    float at = 0.05f + k * 0.11f + 0.04f * (float)rng.NextDouble(), f = (150 + k * 38) * v;
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.14f, 0, 0.01f, 0.08f), f * 4f, 6f), 0.5f, at);
+                    Synth.Tone(b, at, f, f * 1.35f, 0.16f, 0.01f, 0.09f, 0.08f);
+                }
+                Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 1.3f, 0, 0.45f, 0.6f), 3200), 0.3f, 0.5f);
                 return b;
             }
             case Sfx.EarthCrumble:

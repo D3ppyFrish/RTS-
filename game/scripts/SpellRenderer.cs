@@ -122,6 +122,8 @@ public partial class SpellRenderer : Node3D
         internal Dictionary<(int X, int Y, int Z), BlockType>? Overlay, Veiled;
         internal Dictionary<(int X, int Z), (int Lo, int Hi)> Columns = new();
         internal Piece? Piece;
+        /// <summary>A flood's water, while its ground moves (see <see cref="BuildSheet"/>).</summary>
+        internal Sheet? Water;
         internal bool Built, Unveiled;
         /// <summary>A block in each chunk that draws it: when those have all been drawn again, the land is on screen as it is.</summary>
         internal List<(int X, int Y, int Z)>? Marks;
@@ -226,6 +228,7 @@ public partial class SpellRenderer : Node3D
         _fog = fog;
         _current = this;
         _material = terrain.Opaque;
+        _waterMaterial = terrain.Water;
         // What stands when the match is taken up (a saved game) is not new.
         foreach (var wall in sim.Spells.Walls) _walls[wall] = Look(wall.Blocks, new Known());
         foreach (var chasm in sim.Spells.Chasms) _chasms[chasm] = Look(chasm.Blocks, new Known());
@@ -377,9 +380,16 @@ public partial class SpellRenderer : Node3D
                 _floods[pool] = known = new Known();
                 if (pool.Flooded == tick)
                 {
+                    // The chunks draw the pool's bed dry meanwhile: its water wells up as a sheet of its own.
                     var s = Begin(Kind.FloodSink, pool.Owner, pool.Blocks);
                     s.Overlay = new();
-                    for (int k = 0; k < pool.Blocks.Count; k++) s.Overlay[pool.Blocks[k]] = pool.Was[k];
+                    s.Veiled = new();
+                    for (int k = 0; k < pool.Blocks.Count; k++)
+                    {
+                        s.Overlay[pool.Blocks[k]] = pool.Was[k];
+                        s.Veiled[pool.Blocks[k]] = BlockType.Air;
+                    }
+                    Veil(s);
                 }
             }
             Look(pool.Blocks, known);
@@ -397,7 +407,8 @@ public partial class SpellRenderer : Node3D
             {
                 var b = pool.Blocks[k];
                 if (known.Was[k] != BlockType.Water || !BlockInfo.IsSolid(pool.Was[k]) || w.Get(b.X, b.Y, b.Z) != pool.Was[k]) continue;
-                veiled[b] = BlockType.Water;
+                // The bed dry under it: the water drains away as a sheet of its own.
+                veiled[b] = BlockType.Air;
                 back.Add(b);
             }
             if (back.Count == 0) continue;
@@ -585,13 +596,17 @@ public partial class SpellRenderer : Node3D
         if (s.Radial) s.Wave = Math.Clamp(0.05f * length, 0.2f, 0.7f);
         _shifts.Add(s);
         _count[(int)kind]++;
+        // The ground round it is smoothed with it: the chunks beside those that hold it are drawn again too.
+        ChunkRenderer.RedrawRound(blocks);
         return s;
     }
 
     private void Veil(Shift s)
     {
         if (!ChunkRenderer.LowPoly || s.Veiled == null) return;
-        foreach (var (at, shown) in s.Veiled) _veil[at] = shown;
+        // Under the fog of war the land is drawn as it was last seen: nothing is shown otherwise there.
+        foreach (var (at, shown) in s.Veiled)
+            if (_fog.Sees(at.X, at.Z)) _veil[at] = shown;
         ChunkRenderer.SetVeil(_veil, s.Veiled.Keys);
     }
 
@@ -620,6 +635,7 @@ public partial class SpellRenderer : Node3D
                 s.Built = true;
                 var watch = System.Diagnostics.Stopwatch.StartNew();
                 s.Piece = s.Kind == Kind.TreeGrow ? BuildTrees(s) : Build(s);
+                if (s.Kind is Kind.FloodSink or Kind.FloodDrain) s.Water = BuildSheet(s);
                 if (s.Piece != null)
                 {
                     _pieces++;
@@ -629,6 +645,7 @@ public partial class SpellRenderer : Node3D
             }
             if (s.Piece != null && s.Kind == Kind.TreeGrow) MoveTrees(s, s.Piece, Math.Max(0f, t));
             else if (s.Piece != null) Move(s, s.Piece, Math.Max(0f, t));
+            if (s.Water != null) MoveSheet(s, s.Water, Math.Max(0f, t));
             if (s.Piece != null && !over && (Rises(s.Kind) || Sinks(s.Kind))) _carrying.Add(s);
             if (over)
             {
@@ -644,13 +661,19 @@ public partial class SpellRenderer : Node3D
                     foreach (var (x, z) in s.Columns.Keys)
                         if (!ChunkRenderer.Fresh(x, s.Level, z, 2)) { fresh = false; break; }
                 if (fresh) s.Settled++;
+                // A flood's water goes the moment the chunks draw theirs: one sheet of water over another would show.
+                if (s.Water != null && (s.Veiled == null || s.Settled > 0 || t > s.Seconds + MaxLinger))
+                {
+                    s.Water.Node.QueueFree();
+                    s.Water = null;
+                }
                 if (s.Piece != null && (s.Veiled == null || s.Settled > 2 || t > s.Seconds + MaxLinger))
                 {
                     s.Piece.Node.QueueFree();
                     s.Piece = null;
                 }
             }
-            if (t > s.Seconds + Kept && s.Piece == null)
+            if (t > s.Seconds + Kept && s.Piece == null && s.Water == null)
             {
                 Unveil(s);
                 _shifts.RemoveAt(k--);

@@ -376,7 +376,8 @@ public partial class CombatRenderer
     {
         if (d <= 0f || d >= life) return;
         float f = d / life;
-        DustRing(p, Mathf.Lerp(from, to, Mathf.Sqrt(f)), With(Foam, thick * Math.Min(1f, d / 0.05f) * (1f - f) * Math.Min(1f, _fade * 2f)), 0.16f - 0.08f * f);
+        // A soft, broad band that thins as it spreads: a swell, not a drawn circle.
+        DustRing(p, Mathf.Lerp(from, to, Mathf.Sqrt(f)), With(Foam, thick * Math.Min(1f, d / 0.08f) * (1f - f) * (1f - f) * Math.Min(1f, _fade * 2f)), 0.42f - 0.2f * f);
     }
 
     /// <summary>
@@ -394,8 +395,8 @@ public partial class CombatRenderer
             var lift = Vector3.Up * (0.12f * bs);
             var at = Beside(s, h, side, 0f) + lift;
             Streak(Beside(s, Math.Max(0f, h - 0.22f), side, 0f) + lift, at, 0.3f * bs + 0.3f * s.Half, With(tint, 0.6f * f), 0.9f, 0.35f);
-            Glow(at, 0.4f * bs + 0.5f * s.Half, With(tint, 0.6f * f), 0.9f, 1.6f, 0.45f);
-            Glint(at, (0.8f * bs + 0.5f * s.Half) * f, With(Rime, 0.8f * f), t * 7f);
+            Glow(at, 0.35f * bs + 0.4f * s.Half, With(tint, 0.5f * f), 0.8f, 1.8f, 0.4f);
+            Glint(at, (0.6f * bs + 0.35f * s.Half) * f, With(Rime, 0.65f * f), t * 7f);
             Lamp(at + Vector3.Up * (0.5f * bs), tint, 1.5f * f, 5f * bs);
         }
         for (int k = 0; k < n; k++)
@@ -444,9 +445,9 @@ public partial class CombatRenderer
     private void IceThawing(in Fx fx, SpellRenderer.Shift s, float t, int n, Vector3 side)
     {
         float bs = ChunkMesher.BlockSize;
-        float step = 1.3f * bs;
+        float step = 2.4f * bs;
         int across = Math.Max(0, Mathf.FloorToInt(s.Half / step));
-        n = Math.Max(2, n / 2);
+        n = Math.Max(2, n / 3);
         for (int k = 0; k < n; k++)
         for (int j = -across; j <= across; j++)
         {
@@ -461,9 +462,9 @@ public partial class CombatRenderer
             var water = new Vector3(p.X, s.Level * bs - LowPolyMesher.WaterDrop * bs + 0.02f, p.Z);
             // Going under.
             float under = d - 0.5f * s.Move;
-            Ripple(water, under, 1.2f, 0.3f * bs, 1.5f * bs, 0.5f);
-            Ripple(water, under - 0.28f, 1.1f, 0.2f * bs, 1.2f * bs, 0.36f);
-            if ((k + j) % 2 == 0) Spray(water, under - 0.05f, seed, N(4), 1.7f, 0.05f * bs * _spellBig, Foam);
+            Ripple(water, under, 1.3f, 0.4f * bs, (1.7f + 0.6f * r2) * bs, 0.34f);
+            if ((k + j) % 2 == 0) Ripple(water, under - 0.35f, 1.1f, 0.3f * bs, 1.3f * bs, 0.2f);
+            Spray(water, under - 0.05f, seed, N(4), 1.7f, 0.05f * bs * _spellBig, Foam);
             // A breath of mist where the ice was.
             if ((k + j) % 2 != 0)
                 EarthDust(water + Vector3.Up * ((0.2f + 0.3f * d) * bs), (0.4f + 0.45f * Math.Min(1f, d)) * bs, d - 0.15f, 1.7f, 0.2f, r2, Powder.Lerp(Frost, 0.4f));
@@ -513,11 +514,11 @@ public partial class CombatRenderer
                 Pool(new Vector3(x, top + 0.035f - Math.Max(0f, d) * 0.25f * bs, z), (0.8f + 0.4f * r2) * bs, With(tint, 0.34f * g), 0.3f, 1.5f, 0.4f);
             }
             // The water over it: rings where it welled up, and drops jumping.
-            float wet = d - 0.22f * s.Move - 0.25f * r2;
+            float wet = d - (SpellRenderer.WellsFrom + 0.36f) * s.Move - 0.2f * r2;
             if (wet <= 0f) continue;
-            var on = new Vector3(x, top - LowPolyMesher.WaterDrop * bs + 0.02f, z);
-            Ripple(on, wet, 1.2f, 0.15f * bs, 1.1f * bs, 0.46f);
-            Ripple(on, wet - 0.3f, 1.1f, 0.15f * bs, 0.9f * bs, 0.32f);
+            var on = new Vector3(x, top - LowPolyMesher.WaterDrop * bs - SpellRenderer.WaterDown(true, Math.Min(1f, d / Math.Max(0.01f, s.Move))) + 0.02f, z);
+            if (k % 3 == 0) Ripple(on, wet - 0.5f * r1, 1.2f + 0.5f * r3, 0.2f * bs, (0.9f + 1.1f * r3) * bs, 0.3f);
+            if (k % 6 == 4) Ripple(on, wet - 0.4f - 0.5f * r0, 1.1f, 0.2f * bs, (0.7f + 0.5f * r1) * bs, 0.2f);
             if (k % 2 == 0) Spray(on, wet - 0.1f * r3, fx.Seed + (uint)k * 17u, N(3), 1.4f, 0.045f * bs * _spellBig, Foam);
         }
     }
@@ -535,11 +536,13 @@ public partial class CombatRenderer
             float d = SpellRenderer.Since(s, x, z, t);
             if (d <= 0f) continue;
             // The water going: a ring closing in while the ground under it is on its way up.
-            float gone = 0.8f * s.Move;
+            float gone = 0.5f * SpellRenderer.DrainedBy * s.Move;
             if (d < gone)
             {
                 float f = d / gone;
-                DustRing(new Vector3(x, top - LowPolyMesher.WaterDrop * bs + 0.02f, z), Mathf.Lerp(0.9f, 0.15f, f) * bs, With(Foam, 0.4f * Math.Min(1f, d / 0.08f) * (1f - f * f)), 0.14f);
+                if (k % 2 == 0)
+                    DustRing(new Vector3(x, top - LowPolyMesher.WaterDrop * bs - SpellRenderer.WaterDown(false, d / Math.Max(0.01f, s.Move)) + 0.02f, z),
+                        Mathf.Lerp(1f, 0.25f, f) * bs, With(Foam, 0.26f * Math.Min(1f, d / 0.08f) * (1f - f * f)), 0.4f);
                 continue;
             }
             // Out of the water: drops off it, and flecks of mud.
@@ -605,7 +608,7 @@ public partial class CombatRenderer
                 var p = foot + new Vector3(Mathf.Cos(turn) * far, tree.Height * (0.55f + 0.35f * r3) - (0.5f + 0.5f * r2) * since - 0.5f * since * since, Mathf.Sin(turn) * far);
                 if (p.Y < foot.Y + 0.02f) continue;
                 p += new Vector3(Mathf.Sin(since * 5.2f + r0 * 9f), 0, Mathf.Cos(since * 4.1f + r1 * 9f)) * (0.12f * bs);
-                float size = 0.16f * bs * _spellBig * (0.7f + 0.6f * r3) * Math.Min(1f, since / 0.1f) * Math.Min(1f, (life - since) / 0.35f);
+                float size = 0.1f * bs * _spellBig * (0.7f + 0.6f * r3) * Math.Min(1f, since / 0.1f) * Math.Min(1f, (life - since) / 0.35f);
                 Flake(p, size, r2 > 0.5f ? leaf : Darker(leaf, 0.2f), since * (3.5f + 3f * r1) + r0 * 6f, seed + (uint)j);
             }
         }

@@ -265,7 +265,15 @@ public partial class SpellRenderer
     public static float Risen(float u) => Heave(Math.Min(1f, u / 0.72f));
 
     /// <summary>How far a clump of leaves has swollen (0 to 1, a little over as it stops), that far through its tree's growth and with its own lateness.</summary>
-    public static float Opened(float u, float own) => u <= 0.26f + 0.1f * own ? 0f : Heave(Math.Min(1f, (u - 0.26f - 0.1f * own) / (0.66f - 0.1f * own)));
+    public static float Opened(float u, float own)
+    {
+        // A bud of it on the tip from the first, a fifth its size, that swells once the trunk is well up.
+        float bud = Bud * Mathf.SmoothStep(0f, 0.1f, u), from = 0.2f + 0.1f * own;
+        return u <= from ? bud : bud + (1f - bud) * Heave(Math.Min(1f, (u - from) / (0.74f - from)));
+    }
+
+    /// <summary>The size of a crown's clumps while they are a bud on the tip of the shoot, of their full size.</summary>
+    private const float Bud = 0.2f;
 
     /// <summary>Puts the trees of a growth where they have got to, <paramref name="t"/> seconds after the tick they sprang up in.</summary>
     private void MoveTrees(Shift s, Piece p, float t)
@@ -291,7 +299,7 @@ public partial class SpellRenderer
             {
                 // Its crown rides up on it, each clump of it small and close to the trunk, then swelling and spreading out.
                 var c = p.Centre[i];
-                float spread = Mathf.SmoothStep(0.12f, 0.92f, u), open = Opened(u, p.Own[i]);
+                float spread = Bud + (1f - Bud) * Mathf.SmoothStep(0.15f, 0.9f, u), open = Opened(u, p.Own[i]);
                 var at = new Vector3(b.X + (c.X - b.X) * spread, b.Y + (c.Y - b.Y) * rise, b.Z + (c.Z - b.Z) * spread);
                 v = at + (v - c) * open;
             }

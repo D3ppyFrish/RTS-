@@ -241,16 +241,27 @@ public partial class Sounds : Node3D
         }
         _lastShotTick = tick;
 
-        // Ground that magic moves: the earth heaving up, giving way, or coming down.
-        // Ground that magic moved going back as it was: a wall coming down, a chasm heaving shut (their coming is
-        // heard with the other spells, below).
+        // Ground that magic moved going back as it was: a wall coming down, a chasm heaving shut, ice breaking up, a
+        // flood draining (their coming is heard with the other spells, below); and trees springing up, a sapling
+        // grown more softly than a grove called up.
         if (_spells != null)
             foreach (var shift in _spells.Shifts)
             {
-                if (shift.Born != tick || shift.Kind is not (SpellRenderer.Kind.WallFall or SpellRenderer.Kind.ChasmClose)) continue;
+                if (shift.Born != tick) continue;
+                Sfx? heard = shift.Kind switch
+                {
+                    SpellRenderer.Kind.WallFall => Sfx.EarthCrumble,
+                    SpellRenderer.Kind.ChasmClose => Sfx.EarthHeave,
+                    SpellRenderer.Kind.IceThaw => Sfx.IceBreak,
+                    SpellRenderer.Kind.FloodDrain => Sfx.Drain,
+                    SpellRenderer.Kind.TreeGrow => Sfx.Grow,
+                    _ => null,
+                };
+                if (heard is not { } sfx) continue;
                 var mid = (shift.From + shift.To) * 0.5f;
                 if (!_fog.Sees(Mathf.FloorToInt(mid.X / bs), Mathf.FloorToInt(mid.Z / bs))) continue;
-                Want(shift.Kind == SpellRenderer.Kind.WallFall ? Sfx.EarthCrumble : Sfx.EarthHeave, mid + Vector3.Up * bs);
+                bool sapling = shift.Kind == SpellRenderer.Kind.TreeGrow && shift.Trees.Count > 0 && shift.Trees[0].How == Sprout.Sapling;
+                Want(sfx, mid + Vector3.Up * bs, sapling ? -7f : 0f, sapling ? 1.25f : 1f);
             }
 
         // Heals: a soft chime where the healed stands.
@@ -427,6 +438,7 @@ public partial class Sounds : Node3D
     {
         Sfx.BossSlam or Sfx.BossWindup or Sfx.Finisher => 4f,
         Sfx.Blast or Sfx.Conduct or Sfx.Shatter or Sfx.Freeze or Sfx.SpellEarth or Sfx.SpellWater or Sfx.SpellDark or Sfx.SpellSleep => 2.5f,
+        Sfx.IceBreak or Sfx.Drain or Sfx.Grow => 2f,
         Sfx.Death or Sfx.TreeFall or Sfx.Rumble or Sfx.HeavyImpact => 1.8f,
         Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer => 0.6f,
         _ => 1f,
@@ -522,6 +534,7 @@ public partial class Sounds : Node3D
         Sfx.Finisher or Sfx.BossWindup => -6f,
         Sfx.BossSlam => -4f,
         Sfx.EarthHeave or Sfx.EarthCrumble => -8f,
+        Sfx.IceBreak or Sfx.Drain or Sfx.Grow => -10f,
         _ => -10f,
     };
 
