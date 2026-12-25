@@ -29,6 +29,16 @@ public sealed class LeaderSystem
     public LeaderDef? Of(int player) =>
         player >= 0 && player < _leader.Length && _leader[player] >= 0 ? _sim.Content.Leaders[_leader[player]] : null;
 
+    private readonly bool[] _computer = new bool[Simulation.WildPlayer];
+
+    /// <summary>True if player <paramref name="player"/> is a computer player (it said so with a <see cref="ComputerCommand"/>).</summary>
+    public bool IsComputer(int player) => player >= 0 && player < _computer.Length && _computer[player];
+
+    internal void Apply(ComputerCommand c)
+    {
+        if (c.PlayerId >= 0 && c.PlayerId < _computer.Length) _computer[c.PlayerId] = true;
+    }
+
     internal void Apply(LeaderCommand c)
     {
         if (c.PlayerId < 0 || c.PlayerId >= _leader.Length) return;
