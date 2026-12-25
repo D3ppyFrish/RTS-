@@ -1786,6 +1786,21 @@ public static partial class UnitModels
             .Box(-10, 4, -22, 9, 18, -2, Rock)                                           // the abdomen
             .Box(-5, 6, 14, 4, 15, 21, Dark).Box(-1, 4, 21, 0, 6, 22, Leaf)              // the head, dripping acid
             .Box(0, 18, -12, 0, 22, -4, Team),                                           // the banner
+        // The swamp leviathan: a long low river-beast, four splayed legs, a reed howdah on its back.
+        "swamp_leviathan" => new Builder()
+            .Box(-12, 0, -10, -9, 6, -6, Dark).Box(8, 0, -10, 11, 6, -6, Dark)
+            .Box(-12, 0, 8, -9, 6, 12, Dark).Box(8, 0, 8, 11, 6, 12, Dark)             // four legs
+            .Box(-9, 4, -20, 8, 13, 16, Leaf)                                            // the body
+            .Box(-4, 4, -36, 3, 9, -20, Leaf)                                            // the tail
+            .Box(-5, 5, 16, 4, 11, 30, Leaf).Box(-3, 11, 17, -2, 12, 18, Fire).Box(1, 11, 17, 2, 12, 18, Fire) // the head and its eyes
+            .Box(-6, 13, -6, 5, 18, 5, Wood).Box(-7, 22, -7, 6, 23, 6, Team),           // the howdah and its canopy
+        // The shadow oni: the stone giant's frame in smoke and red lacquer, violet eyes.
+        "shadow_oni" => Make("stone_giant")!.Recolor(Rock, Dark).Recolor(DarkRock, Dark).Recolor(Leaf, Dark).Recolor(Fire, Team)
+            .Box(-3, 18, 6, 2, 19, 7, Team),                                             // the sash
+        // The Erlking: the stone giant's frame in leaves, antlers above.
+        "erlking" => Make("stone_giant")!.Recolor(Rock, Leaf).Recolor(DarkRock, Leaf).Recolor(Fire, Bone)
+            .Box(-9, 44, -1, 8, 46, 0, Bone)                                             // the antlers
+            .Box(-3, 18, 6, 2, 19, 7, Team),                                             // the belt
         "wolf_rider" => new Builder().Wolf(DarkFur, Fur, big: true)
             .Box(-3, 6, -4, 2, 9, 1, TeamDark)                                           // saddle cloth down the flanks
             .Orc(lift: 4, legs: false)

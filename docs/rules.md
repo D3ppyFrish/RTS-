@@ -5927,8 +5927,7 @@ All the numbers are first guesses for playtesting.
 
 `src/Sim/Units/CombatSystem.Colossi.cs`, `src/Sim/Units/ArmySystem.Colossi.cs`: a faction's one towering late unit
 (`"colossus"` on a unit in `data/units.json`, `ColossusDef`), about five times a man's height, the showpiece of a late
-battle. So far the Settlers, the Orcs, the Gravebound, the Elves, the Dwarves and the Deepfolk have theirs; the other
-factions' come next. All numbers are first guesses for playtesting.
+battle. Every faction has one. All numbers are first guesses for playtesting.
 
 | Colossus | Faction | Tech | Trained at | Fights | Weak to |
 | --- | --- | --- | --- | --- | --- |
@@ -5938,6 +5937,9 @@ factions' come next. All numbers are first guesses for playtesting.
 | Elder treant | Elves | The elder treant (Wake the wood, Barkskin) | Barracks | Sweeps its boughs round it (then stands rooted), stamps on its foe, roots come up under the back line and hold it; takes root and heals 2% a second standing its ground, and trees spring up round it while it stands still (up to 6) | Blades (+50%), sappers (+80%) |
 | Rune golem | Dwarves | The rune golem (Runes of warding, Smelting) | Barracks | Shakes the ground round it, throwing everyone down (then its runes dim and it stands open), brings its fists down on its foe, hurls boulders at the back line; heavily armoured, sees in the dark, dwarves near it hold firm | Casters (+120%), crushing blows (+30%) |
 | Brood mother | Deepfolk | The brood mother (Molting, Brood warrens) | Brood chamber | Thrashes round it (then stands heaving), shears its foe, sprays acid at the back line; two skitterlings hatch round her every 15 seconds while fewer than eight she hatched live; frightens what she strikes | Ranged units (+50%), arrows and bolts (+50%) |
+| Swamp leviathan | Reptilians | The swamp leviathan (Lurkers' strike, Raptor pens) | Barracks | Lashes its tail round it (then lies still), death-rolls its foe, a mud wave knocks down the back line; its bite hobbles; wades, hides in the water and heals 1% a second even in a fight, twice that in the water, but is cold-blooded | Riders (+60%), blades (+40%); the cold |
+| Shadow oni | Clan Kage | The shadow oni (Strike from the shadows, Blinding dark) | Barracks, for 20 honour too | Sweeps its club round it (then stands open), smashes its foe, a shadow grips the back line; hides while it stands still, strikes workers, casters and heroes twice as hard, frightens; softer in the daylight, harder in the wilds | Riders (+80%), arrows (+50%); the daylight |
+| Erlking | Fey | The Erlking (The Wild Hunt, Moonlit revels) | Barracks, for 120 mana too | A ring of thorns round him (then stands open), runs his foe through, calls moonfire down on the back line; whoever he strikes is bewitched (deals half for 4 seconds); frightens | Heavy infantry (+80%), blades (+50%) |
 
 - **One of a kind**: a player has at most one living or in training, like a hero. It costs a great deal and takes over a
   minute to make.
@@ -5951,7 +5953,8 @@ factions' come next. All numbers are first guesses for playtesting.
 - **Its fall**: when it dies it goes over, away from whoever struck it down, and two seconds later lands across six or
   seven columns, crushing and knocking down whoever is under it, its own side too. The war mammoth's crew of archers leap
   clear; the bone colossus breaks apart and its bones get up as five skeletons; two treants step out of the elder treant's
-  crown; six skitterlings spill out of the brood mother. Every player is told it fell.
+  crown; six skitterlings spill out of the brood mother; the leviathan's three blowpipers leap clear, three kunoichi drop
+  from the oni's shoulders and six sprites scatter from the Erlking's cloak. Every player is told it fell.
 - **Armies**: an army that sees an enemy colossus brings it down (the tactic shows as "bringing down their colossus"):
   the soldiers that hurt it most, its weakness, the archers and the heroes go at it, and everyone piles in while it stands
   open. An army whose own colossus is beset guards it ("guarding its colossus"), going first at the foes that hurt it

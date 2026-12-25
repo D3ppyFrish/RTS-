@@ -18,7 +18,7 @@ public class ColossusTests
 {
     private const int Tps = Simulation.TicksPerSecond;
 
-    private static readonly string[] Colossi = { "iron_colossus", "war_mammoth", "bone_colossus", "elder_treant", "rune_golem", "brood_mother" };
+    private static readonly string[] Colossi = { "iron_colossus", "war_mammoth", "bone_colossus", "elder_treant", "rune_golem", "brood_mother", "swamp_leviathan", "shadow_oni", "erlking" };
 
     private static Simulation Flat(string me = "settlers", string them = "orcs", bool test = false)
     {
@@ -246,6 +246,55 @@ public class ColossusTests
     }
 
     [Fact]
+    public void TheSwampLeviathanWadesHidesInTheWaterHealsInAFightAndHobbles()
+    {
+        var sim = Flat("reptilians", "settlers", test: true);
+        var beast = sim.Content.Unit("swamp_leviathan");
+        Assert.True(beast.Amphibious);
+        Assert.True(beast.ColdBlooded);
+        Assert.True(beast.Regen > 0);
+        Assert.NotNull(beast.Hobble);
+        Assert.True(beast.WeaknessTo(UnitRole.Cavalry) > 0);
+        Assert.Same(sim.Content.Unit("blowpiper"), beast.Colossus!.Crew);
+        int c = sim.SpawnUnit(0, "swamp_leviathan", 48, 48);
+        int foe = sim.SpawnUnit(1, "spearman", 50, 48);
+        int i = I(sim, c);
+        Assert.False(sim.Combat.Chilled(i));
+        sim.Units.Hp[i] = beast.MaxHp / 2;
+        RunUntil(sim, () => sim.Combat.Hobbles > 0, 20 * Tps, "its bite hobbled the spearman");
+        Assert.True(sim.Units.Hp[I(sim, c)] > beast.MaxHp / 2 - 100, "it healed through the fight");
+    }
+
+    [Fact]
+    public void TheShadowOniHidesWhileItStandsStillAndCostsHonour()
+    {
+        var sim = Flat("kage", "settlers", test: true);
+        var oni = sim.Content.Unit("shadow_oni");
+        Assert.True(oni.Camouflage);
+        Assert.True(oni.Shadowborn);
+        Assert.True(oni.Assassin > 0);
+        Assert.True(oni.Honour > 0);
+        Assert.Same(sim.Content.Unit("kunoichi"), oni.Colossus!.Crew);
+        int c = sim.SpawnUnit(0, "shadow_oni", 48, 48);
+        RunUntil(sim, () => sim.Combat.Hiding(I(sim, c)), 10 * Tps, "the oni vanished while it stood still");
+    }
+
+    [Fact]
+    public void TheErlkingBewitchesWhoeverHeStrikesAndCostsMana()
+    {
+        var sim = Flat("fey", "settlers", test: true);
+        var king = sim.Content.Unit("erlking");
+        Assert.True(king.Mana > 0);
+        Assert.NotNull(king.Bewitch);
+        Assert.True(king.WeaknessTo(UnitRole.HeavyInfantry) > 0);
+        Assert.Same(sim.Content.Unit("sprite"), king.Colossus!.Crew);
+        sim.SpawnUnit(0, "erlking", 48, 48);
+        int foe = sim.SpawnUnit(1, "spearman", 50, 48);
+        RunUntil(sim, () => sim.Combat.Bewitchings > 0, 20 * Tps, "his spear bewitched the spearman");
+        Assert.True(sim.Combat.Bewitchings > 0);
+    }
+
+    [Fact]
     public void AFallenColossusTopplesAwayFromItsKillerOntoWhoeverIsUnderIt()
     {
         var sim = Flat("orcs", "settlers");
@@ -346,6 +395,9 @@ public class ColossusTests
     [InlineData("elves", "elder_treant", "barracks", "elf_elder_treant")]
     [InlineData("dwarves", "rune_golem", "barracks", "dwarf_rune_golem")]
     [InlineData("deepfolk", "brood_mother", "brood_chamber", "deep_brood_mother")]
+    [InlineData("reptilians", "swamp_leviathan", "barracks", "reptile_leviathan")]
+    [InlineData("kage", "shadow_oni", "barracks", "kage_shadow_oni")]
+    [InlineData("fey", "erlking", "barracks", "fey_erlking")]
     public void AComputerPlayerTrainsItsColossusOnceItHasAnArmy(string faction, string unit, string at, string tech)
     {
         foreach (var level in new[] { AI.AiLevel.Classic, AI.AiLevel.Hard })
@@ -358,6 +410,7 @@ public class ColossusTests
             var hall = sim.Economy.TownHall(0)!;
             foreach (var g in new[] { Good.Food, Good.Wood, Good.Stone, Good.Iron, Good.Planks }) hall.Stock[(int)g] = 3000;
             sim.Economy.Player(0).Mana = 1000;
+            sim.Economy.Player(0).Honour = 200;
             Place(sim, 0, at, 24, 84);
             var def = sim.Content.Unit(unit);
             var ai = new AI.AiPlayer(0, 1, level);

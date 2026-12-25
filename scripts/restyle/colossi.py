@@ -39,7 +39,8 @@ PLANK, PLANK_D = (132, 96, 60), (98, 70, 44)
 BONE_L = (240, 234, 212)
 
 GLOW = {'iron_colossus': (FIRE, FIRE_L), 'war_mammoth': (EYE,), 'bone_colossus': (SOUL, SOUL_L),
-        'elder_treant': ((150, 255, 90), (220, 255, 170)), 'rune_golem': ((255, 190, 60), (255, 236, 150)), 'brood_mother': ((150, 230, 40), (220, 255, 120))}
+        'elder_treant': ((150, 255, 90), (220, 255, 170)), 'rune_golem': ((255, 190, 60), (255, 236, 150)), 'brood_mother': ((150, 230, 40), (220, 255, 120)),
+        'swamp_leviathan': ((255, 210, 40), (255, 245, 160)), 'shadow_oni': ((190, 90, 255), (240, 200, 255)), 'erlking': ((150, 220, 255), (230, 248, 255))}
 
 
 def bands(g, mask, colour, every, dark, axis=1, width=1.2):
@@ -603,8 +604,261 @@ def brood_mother():
     return g
 
 
+# --- the swamp leviathan -----------------------------------------------------------------------------------------
+
+SCALE, SCALE_D, SCALE_L = (70, 96, 58), (46, 64, 40), (104, 128, 76)
+MOSS, MOSS_D = (88, 120, 44), (60, 86, 30)
+CREAM, CREAM_D = (196, 184, 140), (156, 144, 104)
+REED, REED_D = (176, 156, 92), (130, 112, 62)
+LIZARD = (96, 140, 70)
+SWAMP_EYE, SWAMP_EYE_L = (255, 210, 40), (255, 245, 160)
+
+
+def swamp_leviathan():
+    g = Grid(140, 104, 236)
+    cx = 70
+    x, y, z = g.p
+    scale = hash01(np.floor(x / 3), np.floor(y / 3), np.floor(z / 3))
+    # the body: a long low barrel, a cream belly, a ridged back of scutes
+    body = g.ell(cx, 36, 118, 34, 22, 62)
+    g.put(body, SCALE)
+    g.put(body & (y < 26), CREAM)
+    g.put(body & (y < 26) & ((np.floor(z) % 7) < 1.3), CREAM_D)
+    g.put(body & (y >= 26) & (scale < 0.25), SCALE_D)
+    # the tail: tapering away behind, swinging a little, a double row of scutes
+    tail = curve([(cx, 36, 64), (cx + 6, 30, 40), (cx - 4, 22, 18), (cx - 12, 14, 3)], 26)
+    tube(g, tail, 20.0, 3.0, SCALE)
+    for k, p in enumerate(tail[:-3]):
+        r = 20.0 - 17.0 * k / 25
+        for sx in (-1, 1):
+            g.put(g.ball((p[0] + sx * r * 0.35, p[1] + r * 0.95, p[2]), max(1.6, r * 0.22)), SCALE_D)
+    # the neck and the great long head, jaws a little open, teeth all along, bulging eyes
+    g.put(g.ell(cx, 36, 178, 24, 18, 20), SCALE)
+    skull = g.ell(cx, 38, 196, 20, 13, 16)
+    g.put(skull, SCALE)
+    upper = g.box(cx - 13, 34, 196, cx + 13, 44, 234) & g.ell(cx, 36, 212, 15, 12, 24)
+    lower = g.box(cx - 12, 22, 196, cx + 12, 30, 232) & g.ell(cx, 30, 210, 14, 10, 23)
+    g.put(upper, SCALE)
+    g.put(lower, CREAM)
+    g.put(g.box(cx - 12, 30, 200, cx + 12, 34, 232) & g.ell(cx, 32, 212, 13, 8, 22), (120, 40, 40))  # the mouth
+    for k in range(10):
+        for sx in (-1, 1):
+            zz = 202 + k * 3
+            w = 12 - k * 0.45
+            g.put(g.rod((cx + sx * w, 34.5, zz), (cx + sx * w, 30.5, zz + 0.6), 1.1, 0.4), BONE_L)
+            g.put(g.rod((cx + sx * (w - 0.6), 30.5, zz + 1.5), (cx + sx * (w - 0.6), 34, zz + 2), 1.0, 0.4), BONE_L)
+    for sx in (-1, 1):
+        g.put(g.ball((cx + sx * 11, 49, 196), 5.0), SCALE_D)
+        g.put(g.ball((cx + sx * 12, 50, 199), 3.0), SWAMP_EYE)
+        g.put(g.ball((cx + sx * 12.6, 50.5, 201), 1.4), SWAMP_EYE_L)
+        g.put(g.ball((cx + sx * 4, 43, 232), 1.6), SCALE_D)  # nostrils
+    # four splayed legs, clawed feet
+    for sx in (-1, 1):
+        for lz in (152, 86):
+            hip = (cx + sx * 26, 32, lz)
+            knee = (cx + sx * 44, 22, lz + 4)
+            foot = (cx + sx * 50, 3, lz + 10)
+            g.put(g.rod(hip, knee, 10.0, 8.5), SCALE)
+            g.put(g.rod(knee, foot, 8.0, 7.0), SCALE_D)
+            g.put(g.ell(foot[0], 3, foot[2] + 3, 9, 3, 10), SCALE_D)
+            for k in (-1, 0, 1):
+                g.put(g.rod((foot[0] + k * 5, 2, foot[2] + 10), (foot[0] + k * 6, 1.2, foot[2] + 15), 1.6, 0.6), BONE_L)
+    # scutes on the back, moss growing over them
+    for k in range(13):
+        zz = 66 + k * 9.5
+        for sx in (-1, 0, 1):
+            g.put(g.ell(cx + sx * 12, 57 - abs(sx) * 2 - abs(k - 6) * 0.3, zz, 4, 4, 3.5), SCALE_D)
+    back = (g.c > 0) & (y > 50) & (hash01(np.floor(x / 5), np.floor(y / 5), np.floor(z / 5)) > 0.55)
+    g.put(back, MOSS)
+    g.put(back & (scale > 0.8), MOSS_D)
+    # the reed howdah lashed on its back: a woven basket, posts, a canopy of the owner's colour, blowpipers looking out
+    hz = 116
+    g.put(g.box(cx - 22, 54, hz - 22, cx + 22, 58, hz + 22), REED_D)
+    walls = g.box(cx - 21, 58, hz - 21, cx + 21, 72, hz + 21) & ~g.box(cx - 18, 58, hz - 18, cx + 18, 74, hz + 18)
+    g.put(walls, REED)
+    g.put(walls & (((np.floor(x) + np.floor(y)) % 4) < 1.2), REED_D)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            g.put(g.rod((cx + sx * 20, 58, hz + sz * 20), (cx + sx * 20, 92, hz + sz * 20), 1.8), WOOD_D)
+    roof = g.box(cx - 24, 90, hz - 24, cx + 24, 93, hz + 24) & (np.abs(x - cx) + np.abs(z - hz) < 40)
+    g.put(roof, TEAM)
+    g.put(roof & ((np.abs(x - cx) + np.abs(z - hz)) > 35), TEAM_D)
+    g.put(g.rod((cx, 93, hz), (cx, 100, hz), 1.2), WOOD_D)
+    for (ox, oz) in ((-9, 8), (10, -6), (0, 12)):
+        g.put(g.ell(cx + ox, 78, hz + oz, 5, 6, 5), LIZARD)
+        g.put(g.ell(cx + ox, 78, hz + oz + 5, 3, 3, 4), LIZARD)
+        g.put(g.rod((cx + ox + 3, 78, hz + oz + 4), (cx + ox + 5, 77, hz + oz + 18), 0.8), REED_D)  # the blowpipe
+    # bands of the owner's colour on its flanks under the howdah
+    g.put(body & (np.abs(z - hz) < 3) & (y > 26), TEAM_D)
+    g.write('swamp_leviathan')
+    return g
+
+
+# --- the shadow oni ----------------------------------------------------------------------------------------------
+
+ONI, ONI_D, ONI_L = (70, 40, 66), (44, 24, 44), (102, 62, 92)
+LACQUER, LACQUER_D = (180, 30, 34), (120, 18, 22)
+GOLD, GOLD_D = (220, 180, 70), (160, 124, 40)
+MANE, MANE_D = (226, 226, 220), (180, 180, 176)
+SMOKE, SMOKE_D = (52, 44, 64), (34, 28, 44)
+HORN = (40, 34, 30)
+SHADE, SHADE_L = (190, 90, 255), (240, 200, 255)
+
+
+def shadow_oni():
+    g = Grid(132, 180, 84)
+    cx, cz = 66, 42
+    x, y, z = g.p
+    # legs in a wide hakama that frays into smoke near the ground, bare clawed feet
+    for sx in (-1, 1):
+        hip, knee, ankle = (cx + sx * 14, 80, cz), (cx + sx * 18, 44, cz + 2), (cx + sx * 19, 10, cz)
+        g.put(g.rod(knee, hip, 12.5, 13.5), SMOKE)
+        g.put(g.rod(ankle, knee, 10.5, 12.5), SMOKE_D)
+        g.put(g.ell(ankle[0], 4, ankle[2] + 4, 9, 4, 11), ONI_D)
+        for k in (-1, 0, 1):
+            g.put(g.rod((ankle[0] + k * 4, 2, ankle[2] + 13), (ankle[0] + k * 4.5, 1, ankle[2] + 17), 1.4, 0.5), HORN)
+    wisp = hash01(np.floor(x / 3), np.floor(y / 6), np.floor(z / 3))
+    g.put((g.c == g.col(SMOKE_D)) & (wisp < 0.35), SMOKE)
+    g.put(((g.c == g.col(SMOKE)) | (g.c == g.col(SMOKE_D))) & (y < 26) & (wisp > 0.5), SMOKE_D)  # darkening into shadow
+    # a sash of the owner's colour round the waist, its ends hanging
+    g.put(g.ell(cx, 86, cz, 26, 6, 18) & ~g.ell(cx, 86, cz, 22, 8, 15), TEAM)
+    g.put(g.box(cx + 6, 58, cz + 15, cx + 14, 86, cz + 18), TEAM_D)
+    # a huge bare chest and belly, muscles shaded
+    chest = g.ell(cx, 118, cz, 32, 34, 20)
+    g.put(chest, ONI)
+    g.put(chest & (np.abs(x - cx) < 1.5) & (z > cz + 10), ONI_D)
+    g.put(chest & (np.abs(y - 126) < 1.4) & (z > cz + 12) & (np.abs(x - cx) < 20), ONI_D)
+    g.put(chest & (scale_free := (hash01(np.floor(x / 4), np.floor(y / 4), np.floor(z / 4)) > 0.86)), ONI_L)
+    # shoulder guards of red lacquer with gold edges
+    for sx in (-1, 1):
+        sh = (cx + sx * 34, 140, cz)
+        pad = g.ell(*sh, 14, 9, 14) & (y > 134)
+        g.put(pad, LACQUER)
+        g.put(pad & ~g.ell(sh[0], sh[1] + 1, sh[2], 13, 9, 13), GOLD)
+    # the head: a lacquered mask, scowling, gold fangs, eyes burning violet, two great horns, a wild white mane
+    g.put(g.ell(cx, 150, cz - 2, 14, 13, 13), MANE)
+    mask = g.ell(cx, 154, cz + 3, 13, 15, 12)
+    g.put(mask, LACQUER)
+    g.put(mask & (z > cz + 12) & (np.abs(y - 160) < 1.4), LACQUER_D)  # a scowling brow
+    for sx in (-1, 1):
+        g.put(g.box(cx + sx * 6 - 3, 155, cz + 11, cx + sx * 6 + 3, 158.5, cz + 16), SHADE)
+        g.put(g.box(cx + sx * 6 - 1, 156, cz + 13, cx + sx * 6 + 1, 157.5, cz + 16.5), SHADE_L)
+        g.put(g.rod((cx + sx * 4, 146, cz + 13), (cx + sx * 4.5, 140, cz + 13), 1.4, 0.5), GOLD)  # fangs
+        horn = curve([(cx + sx * 9, 164, cz + 2), (cx + sx * 17, 174, cz + 1), (cx + sx * 20, 179, cz - 4)], 10)
+        tube(g, horn, 3.6, 1.0, HORN)
+    g.put(g.box(cx - 8, 145, cz + 12, cx + 8, 147.5, cz + 15) & mask, LACQUER_D)  # the mouth
+    for k in range(14):
+        a = k / 13 * math.pi
+        g.put(g.ball((cx + math.cos(a) * 15, 150 + math.sin(a) * 15, cz - 9), 4.0), MANE if k % 2 else MANE_D)
+    g.put(g.ell(cx, 128, cz - 14, 18, 22, 6), MANE_D)  # the mane down the back
+    # the arms: bare and huge, gold-banded wrists, clawed fists
+    arms = [((cx - 34, 134, cz), (cx - 43, 104, cz + 2), (cx - 47, 76, cz + 9)),
+            ((cx + 34, 134, cz), (cx + 43, 104, cz + 2), (cx + 47, 76, cz + 9))]
+    for sh, el, wr in arms:
+        g.put(g.rod(sh, el, 9.5, 8.5), ONI)
+        g.put(g.ball(el, 9.0), ONI_D)
+        g.put(g.rod(el, wr, 8.5, 9.0), ONI)
+        g.put(g.ell(wr[0], wr[1] + 5, wr[2], 10, 2.5, 10) & ~g.ell(wr[0], wr[1] + 5, wr[2], 8.5, 4, 8.5), GOLD)
+        g.put(g.ball((wr[0], wr[1] - 5, wr[2]), 9.0), ONI_D)
+    # the kanabo in the +x fist: a long club of black iron, studded, its head near the ground
+    kx, kz = arms[1][2][0] + 1, arms[1][2][2] + 1
+    g.put(g.rod((kx, 72, kz), (kx, 96, kz), 3.2), WOOD_D)
+    g.put(g.rod((kx, 6, kz), (kx, 72, kz), 8.0, 5.0), IRON_D)
+    for k in range(10):
+        for a in range(6):
+            ang = a / 6 * 2 * math.pi + k * 0.5
+            r = 8.0 - 3.0 * (k * 6.5) / 66
+            g.put(g.ball((kx + math.cos(ang) * r, 10 + k * 6.5, kz + math.sin(ang) * r), 1.8), IRON_L)
+    # wisps of shadow trailing off the shoulders and the back
+    for k, (ox, oy, oz) in enumerate(((-30, 150, -10), (28, 156, -12), (-12, 166, -14), (14, 120, -18), (-20, 100, -16))):
+        g.put(g.ell(cx + ox, oy, cz + oz, 6, 4, 5) & (g.c == 0), SMOKE)
+        g.put(g.ell(cx + ox * 1.1, oy + 5, cz + oz - 3, 4, 3, 3) & (g.c == 0), SMOKE_D)
+    g.write('shadow_oni')
+    return g
+
+
+# --- the Erlking -------------------------------------------------------------------------------------------------
+
+FEYSKIN, FEYSKIN_D = (196, 204, 210), (150, 160, 170)
+LEAF_E, LEAF_ED = (52, 110, 66), (32, 76, 44)
+THORN = (70, 50, 40)
+ANTLER, ANTLER_D = (226, 210, 176), (180, 160, 126)
+ASH = (236, 230, 214)
+MOON, MOON_L = (150, 220, 255), (230, 248, 255)
+
+
+def erlking():
+    g = Grid(124, 200, 84)
+    cx, cz = 62, 42
+    x, y, z = g.p
+    leaf = hash01(np.floor(x / 3), np.floor(y / 3), np.floor(z / 3))
+    # long legs in a robe of leaves falling to the ground, split at the front, thorny briars wound round it
+    for sx in (-1, 1):
+        hip, knee, ankle = (cx + sx * 11, 86, cz), (cx + sx * 13, 46, cz + 2), (cx + sx * 14, 10, cz)
+        g.put(g.rod(knee, hip, 10.0, 11.0), LEAF_ED)
+        g.put(g.rod(ankle, knee, 8.0, 10.0), LEAF_ED)
+        g.put(g.ell(ankle[0], 4, ankle[2] + 4, 6, 4, 9), FEYSKIN_D)
+    robe = g.ell(cx, 82, cz, 24, 40, 18) & (y < 100) & (y > 62)
+    g.put(robe, LEAF_E)
+    g.put(robe & (leaf < 0.3), LEAF_ED)
+    g.put(robe & (leaf > 0.9), MOSS)
+    briar = robe & (np.abs(np.sin(np.arctan2(z - cz, x - cx) * 3 + y * 0.12)) < 0.12)
+    g.put(briar, THORN)
+    # a cloak of the owner's colour falling from the shoulders behind
+    cloak = g.box(cx - 30, 10, cz - 22, cx + 30, 150, cz - 14) & (np.abs(x - cx) < 18 + (150 - y) * 0.09)
+    g.put(cloak, TEAM)
+    g.put(cloak & ((y < 16) | (np.abs(np.abs(x - cx) - (16 + (150 - y) * 0.09)) < 1.4)), TEAM_D)
+    # a slender torso in a bark-and-leaf cuirass, a belt of silver
+    torso = g.ell(cx, 124, cz, 22, 28, 15)
+    g.put(torso, LEAF_E)
+    g.put(torso & ((np.floor(y) % 6) < 1.2), LEAF_ED)
+    g.put(torso & (np.abs(y - 102) < 2.5), ASH)
+    g.put(g.ell(cx, 130, cz + 13, 6, 8, 3), MOON)  # a moonstone brooch
+    g.put(g.ell(cx, 130, cz + 14, 2.5, 3.5, 2), MOON_L)
+    # shoulders of layered leaves
+    for sx in (-1, 1):
+        g.put(g.ell(cx + sx * 24, 146, cz, 11, 7, 12) & (y > 141), LEAF_ED)
+        g.put(g.ell(cx + sx * 26, 142, cz, 10, 6, 11) & (y > 138), LEAF_E)
+    # the head: long and pale, a thin crown of silver, eyes of moonlight, and a vast crown of antlers
+    g.put(g.rod((cx, 148, cz), (cx, 154, cz), 5.0), FEYSKIN_D)
+    head = g.ell(cx, 163, cz + 2, 9, 13, 10)
+    g.put(head, FEYSKIN)
+    g.put(head & (y < 155), FEYSKIN_D)
+    for sx in (-1, 1):
+        g.put(g.box(cx + sx * 4 - 2, 164, cz + 9, cx + sx * 4 + 2, 166, cz + 12.5), MOON)
+        g.put(g.box(cx + sx * 4 - 0.8, 164.5, cz + 10, cx + sx * 4 + 0.8, 165.5, cz + 13), MOON_L)
+        g.put(g.ell(cx + sx * 10, 166, cz + 1, 2, 5, 2), FEYSKIN_D)  # long ears
+    g.put(g.ell(cx, 171, cz + 2, 10, 2.2, 11) & ~g.ell(cx, 171, cz + 2, 8.5, 3, 9.5), ASH)
+    for sx in (-1, 1):
+        beam = curve([(cx + sx * 6, 174, cz), (cx + sx * 18, 184, cz - 2), (cx + sx * 34, 190, cz - 3), (cx + sx * 46, 198, cz - 6)], 16)
+        tube(g, beam, 3.2, 1.2, ANTLER)
+        for k, t in enumerate((4, 7, 10, 13)):
+            b = beam[t]
+            tip = (b[0] + sx * (2 + k), b[1] + 9 - k, b[2] + (4 if k % 2 else -3))
+            g.put(g.rod(tuple(b), tip, 1.8, 0.7), ANTLER_D if k % 2 else ANTLER)
+    # the arms: long, in leaf sleeves, pale hands
+    arms = [((cx - 26, 140, cz), (cx - 34, 112, cz + 2), (cx - 38, 86, cz + 8)),
+            ((cx + 26, 140, cz), (cx + 34, 112, cz + 2), (cx + 38, 86, cz + 8))]
+    for sh, el, wr in arms:
+        g.put(g.rod(sh, el, 7.0, 6.5), LEAF_E)
+        g.put(g.ball(el, 7.0), LEAF_ED)
+        g.put(g.rod(el, wr, 6.5, 7.5), LEAF_E)
+        g.put(g.ball((wr[0], wr[1] - 4, wr[2]), 5.5), FEYSKIN)
+    # the ash spear in the +x hand: a white shaft from the ground to above his head, a leaf-shaped blade of moonlight
+    px, pz = arms[1][2][0] + 1, arms[1][2][2] + 1
+    g.put(g.rod((px, 2, pz), (px, 176, pz), 2.0), ASH)
+    for k in range(20):
+        w = 4.5 * math.sin((k + 1) / 21 * math.pi)
+        g.put(g.box(px - 1, 176 + k, pz - w, px + 1, 177 + k, pz + w), MOON if k % 5 else MOON_L)
+    # thorns all over the briars
+    g.put(briar & (leaf > 0.7) & (g.c > 0), ANTLER_D)
+    g.write('erlking')
+    return g
+
+
 MAKERS = {'iron_colossus': iron_colossus, 'war_mammoth': war_mammoth, 'bone_colossus': bone_colossus,
-          'elder_treant': elder_treant, 'rune_golem': rune_golem, 'brood_mother': brood_mother}
+          'elder_treant': elder_treant, 'rune_golem': rune_golem, 'brood_mother': brood_mother,
+          'swamp_leviathan': swamp_leviathan, 'shadow_oni': shadow_oni, 'erlking': erlking}
 
 if __name__ == '__main__':
     args = sys.argv[1:]
