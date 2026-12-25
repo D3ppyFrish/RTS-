@@ -48,12 +48,12 @@ public partial class WorldLighting
 
     // The looks. Noon: clean and vivid, the shade a little blue. The golden hours: orange light, violet shade,
     // the richest colours of the day. Night: deep blue shade, the lamps' and windows' light kept warm against it.
-    // Storm: steel and teal, hard contrast, the colour drained. Fog: soft and pale, the blacks gone to grey.
-    private static readonly Grade NoonGrade = new(new Color(0.50f, 0.66f, 1f), 0.10f, new Color(1f, 0.94f, 0.80f), 0.06f, 0.14f, 0.22f, 0f, 1f);
+    // Storm: steel and teal, hard contrast, the colour drained. Fog: soft and pale, the blacks a little grey.
+    private static readonly Grade NoonGrade = new(new Color(0.50f, 0.66f, 1f), 0.10f, new Color(1f, 0.94f, 0.80f), 0.06f, 0.14f, 0.12f, 0f, 1f);
     private static readonly Grade GoldenGrade = new(new Color(0.46f, 0.50f, 1f), 0.18f, new Color(1f, 0.74f, 0.46f), 0.14f, 0.16f, 0.26f, 0f, 1f);
     private static readonly Grade NightGrade = new(new Color(0.22f, 0.42f, 1f), 0.26f, new Color(1f, 0.80f, 0.55f), 0.14f, 0.26f, 0.18f, 0f, 1.10f);
     private static readonly Grade StormGrade = new(new Color(0.30f, 0.52f, 0.70f), 0.24f, new Color(0.84f, 0.93f, 1f), 0.10f, 0.40f, -0.05f, 0f, 1.15f);
-    private static readonly Grade FogGrade = new(new Color(0.62f, 0.68f, 0.76f), 0.12f, new Color(1f, 0.98f, 0.94f), 0.04f, -0.10f, -0.10f, 0.035f, 1f);
+    private static readonly Grade FogGrade = new(new Color(0.62f, 0.68f, 0.76f), 0.10f, new Color(1f, 0.98f, 0.94f), 0.04f, 0f, -0.06f, 0.02f, 1f);
     // The two skies that are omens: an eclipse (a cold violet dusk at midday, the colour gone out of things) and a
     // blood moon (red in the shade, hard and hot).
     private static readonly Grade EclipseGrade = new(new Color(0.46f, 0.30f, 0.84f), 0.20f, new Color(1f, 0.86f, 0.70f), 0.10f, 0.20f, -0.16f, 0f, 1f);
@@ -173,8 +173,7 @@ public partial class WorldLighting
             for (int gr = 0; gr < n; gr++)
             for (int r = 0; r < n; r++)
             {
-                // A texel stands for the colour at its middle.
-                var c = Graded(g, new Vector3((r + 0.5f) / n, (gr + 0.5f) / n, (b + 0.5f) / n));
+                var c = Graded(g, new Vector3(At(r), At(gr), At(b)));
                 slice[i++] = (byte)Mathf.RoundToInt(c.X * 255f);
                 slice[i++] = (byte)Mathf.RoundToInt(c.Y * 255f);
                 slice[i++] = (byte)Mathf.RoundToInt(c.Z * 255f);
@@ -187,11 +186,19 @@ public partial class WorldLighting
             _gradeTable.Create(Image.Format.Rgb8, n, n, n, false, images);
         }
         else _gradeTable.Update(images);
+        foreach (var image in images) image.Dispose();
         _env.AdjustmentColorCorrection = _gradeTable;
         _graded = g;
         _gradeWritten = true;
         GradeWrites++;
     }
+
+    /// <summary>
+    /// The colour a texel of the table stands for: the one at its middle, which is where the tone mapper reads it
+    /// unblended, but black and white themselves at the two ends, so the grade leaves them be (the tone mapper
+    /// reads nothing past the middle of an end texel).
+    /// </summary>
+    private static float At(int texel) => texel == 0 ? 0f : texel == GradeSize - 1 ? 1f : (texel + 0.5f) / GradeSize;
 
     private string DescribeGrade() => _gradeOn
         ? FormattableString.Invariant($"grade=on grade_writes={GradeWrites} grade_contrast={_graded.Contrast:0.00} grade_vibrance={_graded.Vibrance:0.00}")

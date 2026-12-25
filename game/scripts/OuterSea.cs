@@ -19,7 +19,7 @@ namespace Rts.Game;
 public partial class OuterSea : MeshInstance3D
 {
     /// <summary>Blocks from the map's edge the waves run at their full height to, and where they have died away.</summary>
-    private const int WavesTo = 32, CalmAt = 68;
+    private const int WavesTo = 40, CalmAt = 168;
     /// <summary>Blocks along the edge to a facet (the map's own water has one a block; twice that does here).</summary>
     private const int Along = 2;
     /// <summary>Blocks the sheet reaches in under the map's own water, and how far (blocks) it dips there: no gap shows where they meet.</summary>
@@ -71,7 +71,8 @@ public partial class OuterSea : MeshInstance3D
     {
         var o = new List<int>();
         for (int d = 0; d <= WavesTo; d += Along) o.Add(d);
-        foreach (int d in new[] { 35, 39, 44, 50, 58, CalmAt, 84, 116, 180, 308, 564, 1076, 2100, 4148 }) o.Add(d);
+        // The waves die away slowly, over lines ever further apart, so no line shows across the sea where they end.
+        foreach (int d in new[] { 43, 46, 50, 54, 59, 64, 70, 77, 85, 94, 104, 116, 130, 147, CalmAt, 200, 264, 392, 648, 1160, 2184, 4232 }) o.Add(d);
         return o.ToArray();
     }
 

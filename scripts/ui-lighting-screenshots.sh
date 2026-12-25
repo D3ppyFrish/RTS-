@@ -20,6 +20,12 @@
 #   water-dusk.png   out over the sea toward the setting sun: the sky and the sun's glitter in it
 #   water-swamp.png  the swamp's channels on the east coast: the trees mirrored in the water (the run fails if
 #                    the water mirrors no land at High)
+#   grade-dusk.png, grade-night.png   the town toward the sea at dusk and from above by night, graded
+#                    (WorldLighting.Grade.cs), each beside the picture as the renderer leaves it
+#                    (grade-dusk-off.png, grade-night-off.png); at dusk the sea runs on past the map's edge to
+#                    the horizon (OuterSea.cs). The run fails if the picture is not graded or there is no sea
+#                    beyond the edge
+#   storm.png        a storm at noon: dark, the rain a grey veil, the windows lit
 #   a stone wall put up beside the town in test mode, before and after: the traced light draws its field of the
 #   land afresh, so the wall shades the ground beside it (wall-before.png, wall-after.png, and wall-field.png,
 #   the engine's picture of that field; the run fails if the field was not drawn afresh).
@@ -130,6 +136,35 @@ shot $OUT/water-swamp.png
 WATER="$(grep '^UI' "$LOG" | tail -1)"
 [ "$(field "$WATER" water_mirror)" -gt 0 ] || fail "the water mirrors no land: ${WATER:0:200}"
 
+# The grade: the town at dusk and by night, as the renderer leaves the picture and graded; a storm at noon.
+game --lighting=high --input="
+hour 19.6
+camera start0 315 18 32
+grade off
+wait 40
+shot $OUT/grade-dusk-off.png
+grade on
+wait 3
+print
+shot $OUT/grade-dusk.png
+hour 23
+camera start0 45 30 28
+grade off
+wait 30
+shot $OUT/grade-night-off.png
+grade on
+wait 3
+shot $OUT/grade-night.png
+hour 13
+sky storm
+wait 30
+shot $OUT/storm.png
+"
+GRADE="$(grep '^UI' "$LOG" | tail -1)"
+[ "$(field "$GRADE" grade)" = on ] || fail "the picture is not graded: ${GRADE:0:200}"
+[ "$(field "$GRADE" grade_writes)" -gt 0 ] || fail "the grade's table was never written"
+[[ "$(field "$GRADE" outer_sea)" =~ ^[0-9]+$ ]] || fail "no sea beyond the map's edge: outer_sea=$(field "$GRADE" outer_sea)"
+
 # A wall going up: the traced light follows it.
 game --time-of-day=15 --lighting=high --test-mode --cam-yaw=45 --cam-pitch=35 --cam-distance=30 --input="
 key f1
@@ -145,6 +180,6 @@ shot $OUT/wall-field.png
 "
 WALL="$(grep '^UI' "$LOG" | tail -1)"
 [ "$(field "$WALL" trace_refreshes)" -gt 0 ] || fail "the traced light did not draw its field afresh for the wall"
-[ "$(grep -c '^Saved screenshot' "$LOG")" -eq $((count + 10)) ] || fail "missing screenshots"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq $((count + 15)) ] || fail "missing screenshots"
 ! grep -q '^Input script:' "$LOG" || fail "a step went wrong: $(grep '^Input script:' "$LOG" | head -1)"
 echo "Lighting screenshots OK: $OUT"
