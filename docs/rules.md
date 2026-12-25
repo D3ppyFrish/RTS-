@@ -2044,13 +2044,30 @@ fights as any soldier does). Computer players' heroes are Steady too.
 enemy heroes meet in a fight, one can call the other out to a duel, a short one-on-one in a ring the soldiers round them
 leave clear, whose result moves both armies.
 
-- **Who duels**: players' melee heroes (the Marshal, the Horselord, the Breachmaster, the swamp king, the master ninja and
-  the mercenary captains who fight hand to hand) with hero tactics on (not Off), on their feet, not hurt (over their
+- **Who duels**: players' melee heroes (the Marshal, the Horselord, the Breachmaster, the swamp king, the master ninja, the
+  six champions below and the mercenary captains who fight hand to hand) with hero tactics on (not Off), on their feet, not hurt (over their
   pull-out mark), not pulled out of a fight and not on a job. Ranged heroes, casters, the Master Builder and monsters
   never duel.
+- **Champions** (`ChampionTests.cs`): every faction has a hero that duels. The six that had none (the Orcs, the Deepfolk,
+  the Dwarves and the Fey had no hero; the Gravebound only the lich and the Elves only the wildwood queen, who both stand
+  back) each have a champion, one of a kind, trained at their barracks (the Deepfolk's brood chamber) once their first war
+  tech is in, steadying their side round it (`rally`) and with six skills of its own (`data/heroskills.json`):
+
+  | Champion | Faction | Needs | What it is |
+  | --- | --- | --- | --- |
+  | Orc warchief (`orc_warchief`) | Orcs | War drums | heavy infantry, 230 hit points, 18 slashing damage; his side round him gets its nerve back fast |
+  | Brood champion (`brood_champion`) | Deepfolk | Molting | heavy infantry (a beast, no blood), 200 hit points, quick scything blows, half again as hard after it bursts up out of the ground |
+  | Elven blademaster (`elf_blademaster`) | Elves | Thornwood | line infantry, 165 hit points, the fastest blade (0.6 seconds) and quick on her feet |
+  | Dwarf thane (`dwarf_thane`) | Dwarves | Book of Grudges | heavy infantry, 250 hit points, the heaviest armour and a shield (30%), sees in the dark, slow |
+  | Thorn knight (`thorn_knight`) | Fey | The Wild Hunt | line infantry, 170 hit points, a quick lance; her enchanters' spells come round sooner |
+  | Death knight (`death_knight`) | Gravebound | The reaping | heavy infantry (undead), 220 hit points, each blow takes 6 morale; raised for 40 souls too |
+
+  Computer players research the tech that opens their champion early (after Lurkers' strike in their order) and train it
+  at once, as they do the swamp king (`AiPlayer.HonourHero`); it then marches with their waves, so rival champions meet.
+  Models: `scripts/restyle/champions.py`, each the faction's soldier grown bigger, repainted and crowned.
 - **Calling out** (twice a second): a hero fighting on its own (or on an attack order) weighs each enemy hero that could
-  duel within 10 columns that it sees, one-on-one (hit points times damage a second), and calls out the one it beats most
-  if it beats it by its boldness's mark: Steady 110%, Cautious 150%, Bold 90% (`ChallengePercent`). One whose side round it
+  duel within 18 columns that it sees (`ChallengeRadius`: across the fight, the two striding to meet in the ring),
+  one-on-one (hit points times damage a second), and calls out the one it beats most if it beats it by its boldness's mark: Steady 110%, Cautious 150%, Bold 90% (`ChallengePercent`). One whose side round it
   is losing (under two thirds of the enemy's might, as hero tactics weigh sides) gambles on 25 less (`DesperatePercent`).
 - **Answering**: the one called out takes it up if it has at least its own mark of the other's might: Steady 75%, Cautious
   100%, Bold 55% (`AcceptPercent`; lower than calling out, as a refusal costs), 25 less with its side losing, and at least

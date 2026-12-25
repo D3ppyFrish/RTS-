@@ -139,6 +139,15 @@ public static partial class Sculpted
         ["shuriken_thrower"] = Low("shuriken_thrower"),
         ["shadow_caster"] = Low("shadow_caster"),
         ["master_ninja"] = Low("master_ninja"),
+        // The champions (scripts/restyle/champions.py, no Meshy models): each faction's soldier grown bigger, repainted
+        // and crowned: the orc warchief's tusk crown, the dwarf thane's gilded plate, the brood champion's crystal ridge, the
+        // elven blademaster's silver, the thorn knight's bark and thorns, the death knight's black iron.
+        ["orc_warchief"] = Low("orc_warchief"),
+        ["dwarf_thane"] = Low("dwarf_thane"),
+        ["brood_champion"] = Low("brood_champion", stride: 1.6f, bob: 0.8f),
+        ["elf_blademaster"] = Low("elf_blademaster"),
+        ["thorn_knight"] = Low("thorn_knight"),
+        ["death_knight"] = Low("death_knight"),
         // The Fey: small and slight, pale skin, lilac hair and glassy dragonfly wings, in petals and bark; the wisp a
         // tiny fairy in a swirl of witchfire, the wild huntsman on a white stag.
         ["fey/worker"] = Low("fey_worker"),

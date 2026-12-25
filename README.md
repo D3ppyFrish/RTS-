@@ -884,6 +884,10 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   scale guard itself made over by `scripts/restyle/swamp_king.py` (no Meshy model): mesh and voxel copy grown a quarter
   bigger, the scales darkened and mossy, the club's teeth black obsidian, and a round crown of bone spikes with a lit
   amber stone set on the skull; rigged after with `scripts/rig-lowpoly.py swamp_king`.
+  The six champions (orc warchief, dwarf thane, brood champion, elven blademaster, thorn knight, death knight) are made
+  the same way by `scripts/restyle/champions.py` from the orc spearman, the ironshield, the skitterling, the glade warden,
+  the sprite and the skeleton: grown 15 to 60%, repainted by a colour rule each and crowned (tusks, gold, crystal,
+  silver, thorns, black iron); the four that stand like people rigged after with `scripts/rig-lowpoly.py`.
   Clan Kage's worker, sapper, kunoichi, shinobi, shuriken thrower, shadow caster and master ninja are Sawyer's
   Settlers made ratfolk by `scripts/restyle/kage.py` (`ratify`: grey-brown fur with a pale muzzle, a pointed snout
   with a pink nose and whiskers, red eyes, big round ears and a long bare tail, dressed in dark ninja wrappings with a
