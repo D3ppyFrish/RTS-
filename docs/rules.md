@@ -3941,13 +3941,17 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
     city-state's guard);
   - a **sabotage** done (see Saboteurs above), 10;
   - **scouting**: the first time a unit of theirs comes within 12 columns of a rival's finished town hall, 15, once a
-    hall (`EconomySystem.Scouted`; checked once a second, with fog of war or without).
+    hall (`EconomySystem.Scouted`; checked once a second, with fog of war or without);
+  - a **bounty**: each wild lair they clear (its pack beaten, its totem knocked down; whoever gets the reward gets the
+    bounty), 15 (`"bounty"`, `HonourRules.Bounty`, `EconomySystem.LairBounty` from `MonsterSystem.Clear`;
+    `EarlyFactionTests`). The clan's hunting parties earn honour from the first minutes, so the master ninja comes
+    early, as the other factions' heroes do.
 
   It loses honour by **dishonourable defeats**: 5 for each finished building of theirs destroyed (knocked down, burned,
   fallen into the ground) or captured, but walls, gates, towers and bridges, 20 for a town hall, and 20 when its hero is
   killed (`EconomySystem.BuildingLost`). Honour is never below 0. It is spent (`"honour"` on a unit or a tech, paid when
   it is queued or its research starts, as goods are):
-  - the **master ninja** (40 honour with 80 food, 40 wood and 10 iron, at the barracks): a hero, one of a kind, so no
+  - the **master ninja** (40 honour with 80 food, 40 wood and 20 stone, at the barracks; no iron, so it comes as soon as the clan has the honour): a hero, one of a kind, so no
     second can be queued while one lives or is queued (`EconomySystem.HeroTaken`), and a hero's death is a dishonour.
     Line infantry, 160 hit points, speed 6, 14 slashing damage every 0.7 seconds, sight 11, an assassin as the kunoichi
     (twice the damage to workers, casters and heroes), hiding while it stands still and shadowborn; it never runs, and
@@ -3965,7 +3969,9 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
 Computer players go by hidden villages as anyone does: they know only the buildings they have found. From Easy up,
 while a rival plays Clan Kage under fog of war, a scout looking for its town goes right up to each place it looks at
 (within 8 columns, half the scouting grid) instead of being done with it once it has seen it from afar, and every place
-it passes that near on the way is done too (`AiPlayer.RivalHides`, `HiddenLook`, `PassBy`). Computer players play Clan Kage as a waves faction and research Strike from the shadows, Smoke bombs and Shadow step
+it passes that near on the way is done too (`AiPlayer.RivalHides`, `HiddenLook`, `PassBy`). Computer players play Clan Kage as a waves faction. They leave out Horse breeding (the shinobi stands in for the rider;
+`AI/AiPlayer.Brood.cs`, `HasNoUse`), research Strike from the shadows early, right after Lurkers' strike in the order
+(after Archery), so the clan's soldiers waiting at home strike first out of hiding, and Smoke bombs and Shadow step
 after their other techs, then Saboteurs, Wall climbing and Plague (their shadow casters' bolts then carry it with no more said). From Easy up, a wave within siege reach of its target that
 knows of a rival wall, gate or tower near it sends up to 6 of its climbers that are free and not fighting up the face
 of it nearest the wave; each one up on top attack-moves on at the target (fighting the defenders up there, then
@@ -3999,10 +4005,10 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
     a spearman or a rider one to one.
     The Fey win by numbers and magic, not in the melee.
   - The **wisp** (ranged, 40 hit points, speed 5, 7 crushing damage every 1.2 seconds at 10 blocks) throws sparks of
-    witchfire a block further than an archer shoots. 35 food and 5 mana; it needs no Archery.
+    witchfire a block further than an archer shoots. 20 food and 15 mana, most of its price in magic; it needs no Archery.
   - The **enchanter** (caster, 40 hit points, 12 crushing damage every 2 seconds at 9 blocks, splashing 1.5 blocks)
-    knows every terrain spell, Earth Wall, Ice Bridge, Chasm and Grow Forest (see Terrain magic). 40 food, 10 wood
-    and 20 mana; needs Basic magic.
+    knows every terrain spell, Earth Wall, Ice Bridge, Chasm and Grow Forest (see Terrain magic). 25 food, 10 wood
+    and 35 mana; needs Basic magic. Their mana is the Fey's army: a wood full of fairy rings pays for most of it.
 - **Paid in mana** (`"mana"` on a unit in `data/units.json`, `UnitDef.Mana`): a unit that costs mana is queued only
   while its player has the mana as well as the goods, and the mana is taken from their pool then, as the goods are
   (`EconomySystem.Apply(TrainCommand)`). The train buttons show it.
@@ -4017,9 +4023,14 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
 - **The rings' trees are spared** (`EconomySystem.NatureRings`, `Spared`): the Fey's automatic workers do not fell a
   tree within a ring's reach (finished, being built or planned), nor do their computer players' woodcutters. A worker
   sent by hand still does.
+- **The wellspring** (`"wellspring"` in `data/factions.json`, `FactionDef.Wellspring`, `EconomySystem.StepWellspring`;
+  `EarlyFactionTests`): a trait of theirs from the start, not a tech. The old magic of the court wells up under their
+  halls: each finished town hall of theirs gives them 1 mana every 3 seconds (20 a minute), so they call up wisps and
+  enchanters from the first minutes, before their first fairy ring grows in the woods. A ring deep in the woods still
+  gives far more.
 - **Wild woods** (`fey_wild_woods`, the `wild_woods` tech effect with a `percent`; `EconomySystem.MostTrees`): each of
   their fairy rings counts up to twice as many trees, 24, so a ring deep in a forest channels twice the mana.
-- **Glamour** (`fey_glamour`, after Basic magic; the `glamour` tech effect, `Units/CombatSystem.Glamour.cs`; numbers in
+- **Glamour** (`fey_glamour`, no tech before it: the Fey's own magic, not a school's; the `glamour` tech effect, `Units/CombatSystem.Glamour.cs`; numbers in
   `glamour` in `data/roles.json`; `GlamourTests`): their enchanters weave illusions (`GlamourCommand`, Ctrl+L or the
   Glamour button). Each ready enchanter selected weaves 3 illusory sprites round itself, on the standing spots within 2
   columns of it (nearest first), for 15 mana a weaving; with too little mana left it weaves none. It then waits 40
@@ -4152,7 +4163,11 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
 Computer players play the Fey as a waves faction. At every level, with no crystal needed, they lay out a fairy ring in
 the woods near their town hall as soon as they can pay for one: of the spots every 4 columns out to 48 from the hall,
 the one whose ring would count the most trees, at least 4, the nearest of those (`AI/AiPlayer.Nature.cs`,
-`FairyRing`); a second in other woods once the first is finished. They research Glamour, then Wild woods, then Fairy paths, then the Wild Hunt, then Moonlit revels, then Enchanted sleep, then Faerie fire, then Mischief, then Ring dance, then Fairy tithe, then The quarry, then Will-o'-the-wisp, after their other techs; once
+`FairyRing`); on Hard before their dock and their research, so the goods are not spent first; a second in other woods
+once the first is finished. They leave out Horse breeding (the sprite stands in for the rider), and with day and night
+off Moonlit revels and Will-o'-the-wisp, which work only by night (`AI/AiPlayer.Brood.cs`, `HasNoUse`). They research
+Glamour and Mischief early, right after Lurkers' strike and Strike from the shadows in the order (after Archery), then
+the rest after their other techs: Wild woods, then Fairy paths, then the Wild Hunt, then Moonlit revels, then Enchanted sleep, then Faerie fire, then Ring dance, then Fairy tithe, then The quarry, then Will-o'-the-wisp; once
 they have it their barracks train wild huntsmen as any cavalry, with the mana for them. At every level, each of their enchanters that is
 ready to weave, with the mana for it, weaves its illusions as soon as it sees a rival soldier within 10 columns; their
 illusions standing idle with nothing to fight are sent on (an attack-move) at the nearest rival soldier they see within

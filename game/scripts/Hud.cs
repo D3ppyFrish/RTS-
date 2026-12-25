@@ -684,7 +684,7 @@ public partial class Hud : CanvasLayer
         }
         _manaLabel = Stat(row, UiIcons.Get("mana"), "Mana: channelled from crystal at your shrines (the Fey: from the woods round their fairy rings), and spent on spells (and the Fey's wisps and enchanters)");
         _honourLabel = Stat(row, UiIcons.Get("honour"), "Clan honour: earned by contracts (assassinating rival workers, casters and heroes, " +
-            "sabotage, scouting rival town halls), lost when a building of yours falls or is taken or your hero dies, " +
+            "sabotage, scouting rival town halls, clearing wild lairs), lost when a building of yours falls or is taken or your hero dies, " +
             "and spent on the master ninja and the Moonless Night");
         _honourLabel.GetParent().Name = "honour_stat";
         _popLabel = Stat(row, UiIcons.Get("people"), "People over housing");
@@ -6395,6 +6395,9 @@ public partial class Hud : CanvasLayer
         // The Gravebound's mana is souls, harvested from the dying near them (EconomySystem.Souls.cs).
         if (econ.SoulsOf(player) is { } souls)
             _manaLabel.GetParent<Control>().TooltipText = $"Souls (your mana): every living unit that dies within {souls.Reach} columns of your units or buildings gives you {souls.PerDeath} (a hero {souls.Hero}), whoever killed it, and each town hall {souls.Hall} every {souls.HallTicks / Simulation.TicksPerSecond} seconds. Spent on your soldiers and spells. Souls harvested this match: {econ.SoulsHarvested}";
+        // The Fey's wellspring: mana from their town halls (EconomySystem.Nature.cs).
+        else if (econ.Faction(player).Wellspring is { } spring)
+            _manaLabel.GetParent<Control>().TooltipText = $"Mana: each of your town halls wells up {spring.Mana} every {spring.Ticks / Simulation.TicksPerSecond} seconds, and your fairy rings channel it from the trees round them. Spent on wisps, enchanters and spells.";
         // Clan honour, for a faction that keeps it (Clan Kage).
         _honourLabel.GetParent<Control>().Visible = econ.HonourOf(player) != null;
         _honourLabel.Text = econ.Honour(player).ToString(CultureInfo.InvariantCulture);

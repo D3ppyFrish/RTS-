@@ -245,7 +245,7 @@ public static class ContentLoader
         private void ReadFaction(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "tameMost", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour", "power", "souls", "preview");
+            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "tameMost", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour", "power", "souls", "wellspring", "preview");
             if (id == null) return;
             if (_db.TryGetFaction(id, out _) || id == _db.Wild.Id)
             {
@@ -268,6 +268,7 @@ public static class ContentLoader
                 Native = o.Bool("native"),
                 Honour = Honour(o),
                 Souls = Souls(o),
+                Wellspring = Wellspring(o),
                 Preview = o.Bool("preview"),
                 Power = Power(o),
             };
@@ -433,7 +434,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"assassination\": 2, \"sabotage\": 10, ... }");
                 return null;
             }
-            o.Keys("assassination", "heroSlain", "sabotage", "scouting", "scoutRange", "buildingLost", "hallLost", "heroLost");
+            o.Keys("assassination", "heroSlain", "sabotage", "scouting", "scoutRange", "bounty", "buildingLost", "hallLost", "heroLost");
             return new HonourRules
             {
                 Assassination = o.Int("assassination", 0, 10000, 2),
@@ -441,9 +442,31 @@ public static class ContentLoader
                 Sabotage = o.Int("sabotage", 0, 10000, 10),
                 Scouting = o.Int("scouting", 0, 10000, 15),
                 ScoutRange = o.Int("scoutRange", 1, 64, 12),
+                Bounty = o.Int("bounty", 0, 10000, 0),
                 BuildingLost = o.Int("buildingLost", 0, 10000, 5),
                 HallLost = o.Int("hallLost", 0, 10000, 20),
                 HeroLost = o.Int("heroLost", 0, 10000, 20),
+            };
+        }
+
+        /// <summary>
+        /// A faction's wellspring, <c>"wellspring": { "mana": 1, "seconds": 3 }</c>: mana from each finished town hall,
+        /// or null if it has none.
+        /// </summary>
+        private WellspringRules? Wellspring(Obj faction)
+        {
+            if (!faction.E.TryGetProperty("wellspring", out var e)) return null;
+            var o = new Obj(_errors, faction.File, "wellspring", $"{faction.Where}, wellspring", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"mana\": 1, \"seconds\": 3 }");
+                return null;
+            }
+            o.Keys("mana", "seconds");
+            return new WellspringRules
+            {
+                Mana = o.Int("mana", 0, 1000, 1),
+                Ticks = o.Int("seconds", 1, 600, 3) * Simulation.TicksPerSecond,
             };
         }
 
@@ -4586,6 +4609,7 @@ public static class ContentLoader
                     h.Add(3302);
                     h.Add(souls.Reach); h.Add(souls.PerDeath); h.Add(souls.Hero); h.Add(souls.Hall); h.Add(souls.HallTicks);
                 }
+                if (f.Wellspring is { } spring) { h.Add(3303); h.Add(spring.Mana); h.Add(spring.Ticks); }
                 foreach (var (from, to) in f.UnitReplacements) { h.Add(from.Id); h.Add(to.Id); }
                 foreach (var (from, to) in f.BuildingReplacements) { h.Add(from.Id); h.Add(to.Id); }
                 if (f.Honour is { } hon)
@@ -4593,6 +4617,7 @@ public static class ContentLoader
                     h.Add(3200);
                     h.Add(hon.Assassination); h.Add(hon.HeroSlain); h.Add(hon.Sabotage); h.Add(hon.Scouting);
                     h.Add(hon.ScoutRange); h.Add(hon.BuildingLost); h.Add(hon.HallLost); h.Add(hon.HeroLost);
+                    if (hon.Bounty > 0) { h.Add(3201); h.Add(hon.Bounty); }
                 }
                 if (f.Experience is not { } x)
                 {

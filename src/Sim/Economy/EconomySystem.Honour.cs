@@ -81,6 +81,12 @@ public sealed partial class EconomySystem
         GainHonour(by, def.Hero ? rules.HeroSlain : rules.Assassination);
     }
 
+    /// <summary>A wild lair was cleared by the player: for an honour-keeping one, its bounty, a contract (see <see cref="HonourRules.Bounty"/>).</summary>
+    internal void LairBounty(int player)
+    {
+        if ((uint)player < Simulation.WildPlayer && HonourOf(player) is { Bounty: > 0 } rules) GainHonour(player, rules.Bounty);
+    }
+
     /// <summary>A sabotage of the player's was done: a contract.</summary>
     private void SabotageDone(int player)
     {
