@@ -873,6 +873,7 @@ public partial class Alerts : VBoxContainer
                 Rts.Sim.Units.UnitRole.HeavyInfantry => "heavy infantry",
                 Rts.Sim.Units.UnitRole.Ranged => "archers",
                 Rts.Sim.Units.UnitRole.Cavalry => "riders",
+                Rts.Sim.Units.UnitRole.Caster => "mages",
                 _ => Lower(role.ToString()),
             }));
         string[] blows = { "blades", "arrows", "hammers and clubs" };

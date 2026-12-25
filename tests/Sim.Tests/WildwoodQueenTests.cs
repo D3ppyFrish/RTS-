@@ -54,7 +54,7 @@ public class WildwoodQueenTests
         Assert.Equal(8, queen.Greening.Most);
         Assert.Equal(new[] { "elf_treants" }, queen.Requires.Select(t => t.Id));
         Assert.Equal(6, content.HeroSkills.Count(s => s.Hero == queen));
-        Assert.All(content.Units.Where(u => u.Id != "wildwood_queen"), u => Assert.Null(u.Greening));
+        Assert.All(content.Units.Where(u => u.Id is not ("wildwood_queen" or "elder_treant")), u => Assert.Null(u.Greening)); // the elder treant, a colossus, too
     }
 
     [Fact]

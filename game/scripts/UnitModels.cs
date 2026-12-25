@@ -1769,6 +1769,23 @@ public static partial class UnitModels
         "bone_colossus" => Make("stone_giant")!.Recolor(Rock, Bone).Recolor(DarkRock, Bone).Recolor(Leaf, Bone).Recolor(Fire, SoulFire)
             .Box(-3, 25, 7, 2, 29, 8, SoulFire)                                          // the core through the ribs
             .Box(-3, 40, 2, 2, 41, 9, Iron),                                             // its iron crown
+        // The elder treant: the stone giant's frame in bark, a crown of leaves, sap glowing in its eyes.
+        "elder_treant" => Make("stone_giant")!.Recolor(Rock, Bark).Recolor(DarkRock, Bark).Recolor(Fire, Leaf)
+            .Box(-8, 40, -6, 7, 46, 6, Leaf)                                             // the crown of leaves
+            .Box(-3, 18, 6, 2, 19, 7, Team),                                             // the girdle
+        // The rune golem: the stone giant's frame in grey granite, runes glowing gold.
+        "rune_golem" => Make("stone_giant")!.Recolor(Rock, Iron).Recolor(DarkRock, Dark).Recolor(Leaf, Iron)
+            .Box(-1, 27, 7, 0, 29, 8, Fire)                                              // the rune-heart
+            .Box(-2, 18, 6, 1, 24, 7, Team),                                             // the banner
+        // The brood mother: a vast hive insect, six legs, a swollen abdomen behind.
+        "brood_mother" => new Builder()
+            .Box(-12, 0, -8, -10, 12, -6, Dark).Box(9, 0, -8, 11, 12, -6, Dark)
+            .Box(-12, 0, 2, -10, 12, 4, Dark).Box(9, 0, 2, 11, 12, 4, Dark)
+            .Box(-12, 0, 10, -10, 12, 12, Dark).Box(9, 0, 10, 11, 12, 12, Dark)         // six legs
+            .Box(-7, 6, -2, 6, 16, 14, Iron)                                             // the thorax
+            .Box(-10, 4, -22, 9, 18, -2, Rock)                                           // the abdomen
+            .Box(-5, 6, 14, 4, 15, 21, Dark).Box(-1, 4, 21, 0, 6, 22, Leaf)              // the head, dripping acid
+            .Box(0, 18, -12, 0, 22, -4, Team),                                           // the banner
         "wolf_rider" => new Builder().Wolf(DarkFur, Fur, big: true)
             .Box(-3, 6, -4, 2, 9, 1, TeamDark)                                           // saddle cloth down the flanks
             .Orc(lift: 4, legs: false)

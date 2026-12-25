@@ -18,7 +18,7 @@ public class ColossusTests
 {
     private const int Tps = Simulation.TicksPerSecond;
 
-    private static readonly string[] Colossi = { "iron_colossus", "war_mammoth", "bone_colossus" };
+    private static readonly string[] Colossi = { "iron_colossus", "war_mammoth", "bone_colossus", "elder_treant", "rune_golem", "brood_mother" };
 
     private static Simulation Flat(string me = "settlers", string them = "orcs", bool test = false)
     {
@@ -194,6 +194,58 @@ public class ColossusTests
     }
 
     [Fact]
+    public void TheBroodMotherHatchesSkitterlingsRoundHerUpToEight()
+    {
+        var sim = Flat("deepfolk", "settlers", test: true);
+        var mother = sim.Content.Unit("brood_mother");
+        Assert.Same(sim.Content.Unit("skitterling"), mother.Colossus!.Spawn);
+        int c = sim.SpawnUnit(0, "brood_mother", 48, 48);
+        var skitterling = sim.Content.Unit("skitterling").Index;
+        int Skitterlings() => Enumerable.Range(0, sim.Units.Count).Count(i => sim.Units.Def[i] == skitterling && sim.Units.Owner[i] == 0 && sim.Units.Hp[i] > 0);
+        for (int t = 0; t < mother.Colossus.SpawnTicks + 2; t++) sim.Step();
+        Assert.Equal(mother.Colossus.SpawnCount, Skitterlings());
+        Assert.Equal(mother.Colossus.SpawnCount, sim.Combat.BroodOf(I(sim, c)));
+        // Up to eight at once, no more however long she stands.
+        for (int t = 0; t < mother.Colossus.SpawnTicks * 8; t++) sim.Step();
+        Assert.Equal(mother.Colossus.SpawnMost, Skitterlings());
+        Assert.Equal(mother.Colossus.SpawnMost, sim.Combat.ColossusHatched);
+        // Kill some and she hatches again.
+        var some = Enumerable.Range(0, sim.Units.Count).Where(i => sim.Units.Def[i] == skitterling).Take(3).Select(i => sim.Units.Id[i]).ToArray();
+        sim.Schedule(sim.Tick, new SandboxUnitsCommand(0, some, SandboxAction.Kill));
+        for (int t = 0; t < mother.Colossus.SpawnTicks * 2 + 2; t++) sim.Step();
+        Assert.Equal(mother.Colossus.SpawnMost, Skitterlings());
+        Assert.True(sim.Combat.ColossusHatched > mother.Colossus.SpawnMost);
+    }
+
+    [Fact]
+    public void TheElderTreantTakesRootGrowsAWoodAndIsBrittleToBlades()
+    {
+        var sim = Flat("elves", "settlers", test: true);
+        var treant = sim.Content.Unit("elder_treant");
+        Assert.Equal(50, treant.Colossus!.Brittle[(int)AttackKind.Slash]);
+        Assert.Same(sim.Content.Unit("treant"), treant.Colossus.Crew);
+        Assert.True(treant.Rooted > 0);
+        Assert.NotNull(treant.Greening);
+        int c = sim.SpawnUnit(0, "elder_treant", 48, 48);
+        int before = sim.Combat.TreesGreened;
+        for (int t = 0; t < treant.Greening!.EveryTicks * 3 + 2; t++) sim.Step();
+        Assert.True(sim.Combat.TreesGreened > before, "trees sprang up round it");
+        Assert.True(sim.Combat.TakenRoot(I(sim, c)));
+    }
+
+    [Fact]
+    public void TheRuneGolemShrugsOffArrowsButNotMagic()
+    {
+        var db = ContentDb.Default;
+        var golem = db.Unit("rune_golem");
+        Assert.True(golem.WeaknessTo(UnitRole.Caster) >= 100);
+        Assert.Equal(0, golem.WeaknessTo(UnitRole.Ranged));
+        Assert.True(golem.DarkSight);
+        Assert.True(golem.Armour.Max() >= 5);
+        Assert.Null(golem.Colossus!.Crew);
+    }
+
+    [Fact]
     public void AFallenColossusTopplesAwayFromItsKillerOntoWhoeverIsUnderIt()
     {
         var sim = Flat("orcs", "settlers");
@@ -291,6 +343,9 @@ public class ColossusTests
     [InlineData("settlers", "iron_colossus", "siege_workshop", "settler_iron_colossus")]
     [InlineData("orcs", "war_mammoth", "barracks", "orc_war_mammoth")]
     [InlineData("gravebound", "bone_colossus", "barracks", "grave_bone_colossus")]
+    [InlineData("elves", "elder_treant", "barracks", "elf_elder_treant")]
+    [InlineData("dwarves", "rune_golem", "barracks", "dwarf_rune_golem")]
+    [InlineData("deepfolk", "brood_mother", "brood_chamber", "deep_brood_mother")]
     public void AComputerPlayerTrainsItsColossusOnceItHasAnArmy(string faction, string unit, string at, string tech)
     {
         foreach (var level in new[] { AI.AiLevel.Classic, AI.AiLevel.Hard })
@@ -324,7 +379,7 @@ public class ColossusTests
             Assert.DoesNotContain(log, c => c is TrainCommand t && t.Unit == unit); // not without an army
             string soldier = sim.Content.Units.First(u => u.Role == UnitRole.LineInfantry && sim.Economy.Unlocked(0, u) && u.Colossus == null).Id;
             for (int k = 0; k < AI.AiPlayer.ColossusArmy; k++) sim.SpawnUnit(0, soldier, 30 + k % 5, 40 + k / 5, 4);
-            Think(100 * Tps);
+            Think(150 * Tps); // time to finish what was queued before it, and its own long training
             Assert.True(Enumerable.Range(0, sim.Units.Count).Any(i => sim.Units.Def[i] == def.Index && sim.Units.Owner[i] == 0), $"{level}: a {unit} trained");
             Assert.Single(log, c => c is TrainCommand t && t.Unit == unit);
         }

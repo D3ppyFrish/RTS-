@@ -760,7 +760,8 @@ public static class ContentLoader
 
         /// <summary>
         /// A colossus, from <c>"colossus": { "fall": { "length": 6, "width": 1.5, "damage": 120, "seconds": 2, "down": 2 },
-        /// "crew": { "unit": "archer", "count": 3 }, "feeds": 2, "feedRadius": 8, "brittle": { "crush": 50 }, "arrive": 4 }</c>.
+        /// "crew": { "unit": "archer", "count": 3 }, "feeds": 2, "feedRadius": 8, "brittle": { "crush": 50 }, "arrive": 4,
+        /// "spawn": { "unit": "skitterling", "count": 2, "every": 15, "most": 8 } }</c>.
         /// </summary>
         private ColossusDef? Colossus(Obj owner)
         {
@@ -771,7 +772,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"fall\": { ... }, \"crew\": { ... }, \"brittle\": { ... } }");
                 return null;
             }
-            o.Keys("fall", "crew", "feeds", "feedRadius", "brittle", "arrive");
+            o.Keys("fall", "crew", "feeds", "feedRadius", "brittle", "arrive", "spawn");
             int length = 6, damage = 120, seconds = 2, down = 2;
             Fix64 width = Fix64.FromRatio(3, 2);
             if (e.TryGetProperty("fall", out var fe))
@@ -802,8 +803,22 @@ public static class ContentLoader
                 crew = c.Str("unit", true);
                 count = c.Int("count", 1, 12, 3);
             }
+            string? spawn = null;
+            int spawnCount = 0, spawnEvery = 15, spawnMost = 8;
+            if (e.TryGetProperty("spawn", out var se))
+            {
+                var sp = new Obj(_errors, owner.File, "spawn", $"{owner.Where}, colossus, spawn", se);
+                sp.Keys("unit", "count", "every", "most");
+                spawn = sp.Str("unit", true);
+                spawnCount = sp.Int("count", 1, 8, 2);
+                spawnEvery = sp.Int("every", 3, 120, 15);
+                spawnMost = sp.Int("most", 1, 32, 8);
+            }
             var def = new ColossusDef
             {
+                SpawnCount = spawn != null ? spawnCount : 0,
+                SpawnTicks = spawnEvery * Tps,
+                SpawnMost = spawnMost,
                 FallLength = length,
                 FallWidth = width,
                 FallDamage = damage,
@@ -821,6 +836,13 @@ public static class ContentLoader
                     if (!_db.TryGetUnit(crew, out var cu) || cu.Colossus != null || cu.Role == UnitRole.Monster)
                         o.Error($"\"crew\" is \"{crew}\", which is not a soldier in units.json");
                     else def.Crew = cu;
+                });
+            if (spawn != null)
+                _resolve.Add(() =>
+                {
+                    if (!_db.TryGetUnit(spawn, out var su) || su.Colossus != null || su.OneOfAKind || su.Role == UnitRole.Monster)
+                        o.Error($"\"spawn\" is \"{spawn}\", which is not a soldier in units.json");
+                    else def.Spawn = su;
                 });
             return def;
         }

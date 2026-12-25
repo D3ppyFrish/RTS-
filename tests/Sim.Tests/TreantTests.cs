@@ -61,7 +61,7 @@ public class TreantTests
         Assert.Contains("elf_treants", AiPlayer.TechOrder);
         Assert.Contains("elf_treants", AiPlayer.HardTechOrder);
         foreach (var u in db.Units)
-            if (u != treant) Assert.True(u.Rooted == 0 && !u.FallsAsTree, u.Id);
+            if (u != treant && u.Id != "elder_treant") Assert.True(u.Rooted == 0 && !u.FallsAsTree, u.Id); // the elder treant, a colossus, takes root too
 
         var sim = Flat();
         var hall = sim.Economy.PlaceFinished(Elves, sim.Content.Building("town_hall"), 4, 4)!;
