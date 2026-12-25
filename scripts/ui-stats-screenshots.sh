@@ -24,6 +24,8 @@ wait 3
 clickui surrender_yes
 ticks 20
 wait 5
+clickui end_tab_stats
+wait 3
 shot $OUT/ui-stats-army.png
 clickui stats_gathered
 wait 3
