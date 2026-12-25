@@ -228,10 +228,12 @@ public sealed partial class EconomySystem
     private void StepBuild(int i)
     {
         var b = Buildings.Get(U.JobTarget[i]);
-        if (b != null && b.Owner == U.Owner[i] && (b.Def.IsWall || b.Def.IsBridge) && !b.WantsBuilders)
+        if (b != null && b.Owner == U.Owner[i] && (b.Def.IsWall || b.Def.IsBridge || b.Blueprint != 0) && !b.WantsBuilders)
         {
-            // That stretch of wall (or bridge) is up, or upgraded: on to the next one along.
-            var next = b.Def.IsBridge ? NextBridgeSite(U.Owner[i], b.X, b.Z) : NextWallSite(U.Owner[i], b.X, b.Z);
+            // That stretch of wall (or bridge) is up, or upgraded: on to the next one along. A building of a blueprint:
+            // on to the next of the blueprint's going up (EconomySystem.Blueprints.cs).
+            var next = b.Blueprint != 0 ? NextBlueprintSite(U.Owner[i], b.Blueprint, b.X, b.Z) : null;
+            next ??= b.Def.IsBridge ? NextBridgeSite(U.Owner[i], b.X, b.Z) : b.Def.IsWall ? NextWallSite(U.Owner[i], b.X, b.Z) : null;
             if (next != null)
             {
                 StartJob(i, UnitJob.Build, next.Id);

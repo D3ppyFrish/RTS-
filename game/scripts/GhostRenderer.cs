@@ -72,6 +72,8 @@ void fragment() {
     /// <summary>Meshes by (building definition, its shape, first block still to come).</summary>
     private readonly Dictionary<(int Def, bool Base, int From), ArrayMesh?> _meshes = new();
     private MeshInstance3D _cursor = null!;
+    /// <summary>The blueprint tool's buildings under the cursor, and the buildings the save tool's box takes in.</summary>
+    private readonly List<MeshInstance3D> _pieces = new();
 
     /// <summary>Hides what is above level y of the height slice (a large y: nothing).</summary>
     public void SetSlice(float y)
@@ -180,7 +182,48 @@ void fragment() {
             _cursor.Visible = true;
         }
         else _cursor.Visible = false;
+        UpdatePieces(control);
     }
+
+    /// <summary>
+    /// The blueprint being laid: each building where it would go, violet as a plan (cyan where it could be started now),
+    /// red where it does not fit and is left out; and with the save tool, cyan over each building the box takes in.
+    /// </summary>
+    private void UpdatePieces(PlayerControl control)
+    {
+        float bs = ChunkMesher.BlockSize;
+        int n = 0;
+        void Show(BuildingDef def, int x, int y, int z, Color tint, float pulse)
+        {
+            if (MeshFor(def, 0) is not { } mesh) return;
+            if (n == _pieces.Count)
+            {
+                var node = new MeshInstance3D { MaterialOverride = _depth, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+                AddChild(node);
+                _pieces.Add(node);
+            }
+            var p = _pieces[n++];
+            p.Mesh = mesh;
+            p.Position = new Vector3(x, y, z) * bs;
+            p.SetInstanceShaderParameter("tint", tint);
+            p.SetInstanceShaderParameter("pulse", pulse);
+            p.Visible = true;
+        }
+        var look = _sim.Economy.LookOf(PlayerControl.LocalPlayer);
+        foreach (var s in control.BlueprintSpots)
+        {
+            // Left out: drawn at the ground under it, so it shows where it would have gone.
+            int y = s.Y >= 0 ? s.Y : Math.Max(0, control.Fog.World.SurfaceHeight(s.X + s.Def.SizeX / 2, s.Z + s.Def.SizeZ / 2) + 1);
+            var tint = !s.Fits ? BlockedColor : s.Result == PlaceResult.Ok ? ReadyColor : PlannedColor;
+            Show(s.Def.Shaped(look), s.X, y, s.Z, tint, 0);
+        }
+        foreach (var b in control.BlueprintPicked) Show(b.Shape, b.X, b.Y, b.Z, ReadyColor, 1);
+        for (int k = n; k < _pieces.Count; k++) _pieces[k].Visible = false;
+        Pieces = n;
+    }
+
+    /// <summary>Blueprint ghosts drawn now (for the scripted checks).</summary>
+    public int Pieces { get; private set; }
 
     /// <summary>The fine-voxel model of the building's blocks from index <paramref name="from"/> on (null if none are left), cached.</summary>
     private ArrayMesh? MeshFor(BuildingDef def, int from)

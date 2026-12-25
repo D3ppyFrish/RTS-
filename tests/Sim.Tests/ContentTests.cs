@@ -593,10 +593,12 @@ public class ContentTests
         // And the conquest's two regions held by the Orcs.
         Assert.Contains(e.Errors, m => m.Contains("'border_marches' rival 1: \"faction\" is \"orcs\""));
         Assert.Contains(e.Errors, m => m.Contains("'ashen_throne' rival 1: \"faction\" is \"orcs\""));
+        // And the Orcs' ready-made blueprint.
+        Assert.Contains(e.Errors, m => m.StartsWith("blueprints.json: blueprint 'orc_beast_yard': \"faction\" names \"orcs\""));
         // And the war mammoth and its tech.
         Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'war_mammoth': \"faction\" is \"orcs\", which is not a faction"));
         Assert.Contains(e.Errors, m => m.StartsWith("techs.json: tech 'orc_war_mammoth': \"faction\" is \"orcs\", which is not a faction"));
-        Assert.Equal(52, e.Errors.Count);
+        Assert.Equal(53, e.Errors.Count);
     }
 
     [Fact]

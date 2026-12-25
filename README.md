@@ -183,7 +183,7 @@ onto it.
 ### Game data
 
 Factions, techs, buildings, units, the combat role table and the city-states are data, in six JSON files under `data/`
-(with relics, ruin finds, lost bands, mercenary companies (`data/companies.json`), omens, quests, achievements, the campaign's story missions (`data/missions.json`) and the computer players' leaders, `data/leaders.json`, in their own files)
+(with relics, ruin finds, lost bands, mercenary companies (`data/companies.json`), omens, quests, achievements, the ready-made town blueprints (`data/blueprints.json`), the campaign's story missions (`data/missions.json`) and the computer players' leaders, `data/leaders.json`, in their own files)
 (comments and trailing commas allowed; each file describes its fields at the top). They are built into the simulation core,
 so the game, the tests and the match runner all play with the same content; `--data=DIR` makes the game
 load a folder of edited copies instead. `ContentLoader` checks everything before the game starts and

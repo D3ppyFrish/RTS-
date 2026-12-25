@@ -37,6 +37,12 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// 46 work 0 7 5,6                   (work at building 7: build, farm, supply a smelter, unload, or start a plan)
 /// 46 plan 0 house 60 70             (plan a house with its corner at column (60, 70), not yet paid for)
 /// 46 unplan 0 7                     (remove plan 7)
+/// 47 blueprint 0 60 70 1 0 4,9 Walled~gate watchtower:0:0,barrier:3:1   (lay a blueprint, its middle on (60, 70),
+///                                   turned once, hall 0 (a governor's town hall, else 0), for workers 4 and 9 ("-" for
+///                                   none); the name with ~ for its spaces)
+/// 48 unblueprint 0 3                (remove blueprint 3's plans)
+/// 49 governor-blueprints 0 Cottage~row house:0:0,house:5:0   (the blueprints player 0's governors build, a name and
+///                                   pieces for each; "-" for none)
 /// 47 capture 1 2 101,102            (or burn: raid building 2)
 /// 48 road 0 10 10 30 10
 /// 49 train 0 1 worker               (queue a worker at building 1)
@@ -380,6 +386,9 @@ public sealed class CommandLog
                 BuildCommand b => string.Create(ci, $"{tick} build {b.PlayerId} {Name(b.Building)} {b.X} {b.Z} {Ids(b.Units)}{(b.Y >= 0 ? $" {b.Y}" : "")}"),
                 PlanCommand pl => string.Create(ci, $"{tick} plan {pl.PlayerId} {Name(pl.Building)} {pl.X} {pl.Z}{(pl.Y >= 0 ? $" {pl.Y}" : "")}"),
                 CancelPlanCommand cp => string.Create(ci, $"{tick} unplan {cp.PlayerId} {cp.Building}"),
+                BlueprintCommand bpc => string.Create(ci, $"{tick} blueprint {bpc.PlayerId} {bpc.X} {bpc.Z} {bpc.Turns} {bpc.Hall} {Ids(bpc.Units)} {BlueprintField(bpc.Blueprint)}"),
+                CancelBlueprintCommand cbp => string.Create(ci, $"{tick} unblueprint {cbp.PlayerId} {cbp.Blueprint}"),
+                GovernorBlueprintsCommand gbp => string.Create(ci, $"{tick} governor-blueprints {gbp.PlayerId} {(gbp.Blueprints.Length == 0 ? "-" : string.Join(' ', gbp.Blueprints.Select(BlueprintField)))}"),
                 WorkCommand wk => string.Create(ci, $"{tick} work {wk.PlayerId} {wk.Building} {Ids(wk.Units)}"),
                 CaptureCommand c => string.Create(ci, $"{tick} capture {c.PlayerId} {c.Building} {Ids(c.Units)}"),
                 BurnCommand bn => string.Create(ci, $"{tick} burn {bn.PlayerId} {bn.Building} {Ids(bn.Units)}"),
@@ -668,6 +677,9 @@ public sealed class CommandLog
                             "build" => new BuildCommand(Int(f[2]), ParseIds(f[6]), Name(f[3]), Int(f[4]), Int(f[5]), f.Length > 7 ? Int(f[7]) : -1),
                             "plan" => new PlanCommand(Int(f[2]), Name(f[3]), Int(f[4]), Int(f[5]), f.Length > 6 ? Int(f[6]) : -1),
                             "unplan" => new CancelPlanCommand(Int(f[2]), Int(f[3])),
+                            "blueprint" => new BlueprintCommand(Int(f[2]), ParseIds(f[7]), ParseBlueprint(f[8], f[9]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
+                            "unblueprint" => new CancelBlueprintCommand(Int(f[2]), Int(f[3])),
+                            "governor-blueprints" => new GovernorBlueprintsCommand(Int(f[2]), ParseBlueprints(f, 3)),
                             "work" => new WorkCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "capture" => new CaptureCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "burn" => new BurnCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
@@ -1027,6 +1039,20 @@ public sealed class CommandLog
         foreach (char ch in id)
             if (!char.IsAsciiLetterOrDigit(ch) && ch != '_') throw new FormatException($"Bad content id '{id}'");
         return id;
+    }
+
+    /// <summary>A blueprint as two fields: its name with '~' for each space, then its pieces (see <see cref="Economy.Blueprint.PiecesText"/>).</summary>
+    private static string BlueprintField(Economy.Blueprint bp) => bp.Name.Replace(' ', '~') + " " + bp.PiecesText();
+
+    private static Economy.Blueprint ParseBlueprint(string name, string pieces) => Economy.Blueprint.Parse(name.Replace('~', ' '), pieces);
+
+    private static Economy.Blueprint[] ParseBlueprints(string[] f, int from)
+    {
+        if (f.Length == from + 1 && f[from] == "-") return Array.Empty<Economy.Blueprint>();
+        if ((f.Length - from) % 2 != 0) throw new FormatException("governor-blueprints: each blueprint is a name and its pieces");
+        var list = new Economy.Blueprint[(f.Length - from) / 2];
+        for (int k = 0; k < list.Length; k++) list[k] = ParseBlueprint(f[from + 2 * k], f[from + 2 * k + 1]);
+        return list;
     }
 
     private static int[] ParseIds(string s)
