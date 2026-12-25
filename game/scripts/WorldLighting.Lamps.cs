@@ -53,8 +53,15 @@ public partial class WorldLighting
     /// </summary>
     public float GlowGain => _full ? 1.9f : 1f;
 
+    /// <summary>
+    /// How far the water follows the view it mirrors to find the land in it (see <see cref="TerrainMaterials.SetMirror"/>):
+    /// steps, by Lighting quality; none at Low, where it mirrors the sky alone, as it does on the compatibility renderer.
+    /// </summary>
+    public int WaterMirrorSteps => !_full ? 0 : GameSettings.Lighting switch
+    { LightingQuality.Ultra => 40, LightingQuality.High => 26, LightingQuality.Medium => 14, _ => 0 };
+
     /// <summary>The lamps and the traced light, for the scripted runs' print line.</summary>
-    public string Describe() => $"lamps={LampsLit} lamp_shadows={LampShadows} trace_refreshes={TraceRefreshes}";
+    public string Describe() => $"lamps={LampsLit} lamp_shadows={LampShadows} trace_refreshes={TraceRefreshes} water_mirror={WaterMirrorSteps}";
 
     /// <summary>
     /// How a lamp's shadow is drawn: on two half-spheres, a third of the work of the six faces of a cube and from

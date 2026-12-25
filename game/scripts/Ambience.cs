@@ -160,7 +160,9 @@ public partial class Ambience : Node3D
         _terrain.SetWeather(look.Wind, _wet, _mud);
         _terrain.SetNight(_lighting.Light.Lanterns);
         _terrain.SetGlowGain(_lighting.GlowGain);
-        _terrain.SetSky(light.SkyTop, light.SkyHorizon, light.Ambient, light.AmbientEnergy);
+        _terrain.SetSky(light.SkyTop, light.SkyHorizon, light.Ambient, light.AmbientEnergy,
+            light.Sun, Mathf.Clamp(light.SunEnergy, 0f, 1f) * (1f - dark));
+        _terrain.SetMirror(_lighting.WaterMirrorSteps);
 
         var wind = new Vector3(WindTo.X, 0, WindTo.Y);
         foreach (var m in new[] { _smokeMat, _rainMat, _flameMat })

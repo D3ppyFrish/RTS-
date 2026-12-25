@@ -13,6 +13,13 @@
 #                    lamp casts a shadow)
 #   lightning.png    a flash of lightning held in a storm at night: stark, cold, every tree's shadow with it
 #   lava.png         the lava field by night, its glow on the rock round it
+#   water-shore.png  the sea shore by the town from the usual height: the water clear and green over the shallows,
+#                    the sun's ripples of light on the sand under it, dark blue over the deep, foam along a
+#                    shoreline that follows the land (TerrainMaterials' water, LowPolyMesher.BuildWater)
+#   water-low.png    the same shore from low over the sea
+#   water-dusk.png   the sea toward the setting sun: the sky and the sun's glitter in it
+#   water-swamp.png  the swamp's channels on the east coast: the trees mirrored in the water (the run fails if
+#                    the water mirrors no land at High)
 #   a stone wall put up beside the town in test mode, before and after: the traced light draws its field of the
 #   land afresh, so the wall shades the ground beside it (wall-before.png, wall-after.png, and wall-field.png,
 #   the engine's picture of that field; the run fails if the field was not drawn afresh).
@@ -93,6 +100,28 @@ shot $OUT/lava.png
 LAMPS="$(grep '^UI' "$LOG" | tail -1)"
 [ "$(field "$LAMPS" lamp_shadows)" -gt 0 ] || fail "no lamp casts a shadow: lamps=$(field "$LAMPS" lamps) lamp_shadows=$(field "$LAMPS" lamp_shadows)"
 
+# The water: the sea shore by the town, the sea toward the setting sun, the swamp's channels under its trees.
+game --lighting=high --input="
+hour 13
+camera 104,384 45 45 30
+wait 40
+print
+shot $OUT/water-shore.png
+camera 100,384 100 18 24
+wait 12
+shot $OUT/water-low.png
+hour 19
+camera 98,372 325 12 18
+wait 24
+shot $OUT/water-dusk.png
+hour 13
+camera 408,266 24 26 30
+wait 150
+shot $OUT/water-swamp.png
+"
+WATER="$(grep '^UI' "$LOG" | tail -1)"
+[ "$(field "$WATER" water_mirror)" -gt 0 ] || fail "the water mirrors no land: ${WATER:0:200}"
+
 # A wall going up: the traced light follows it.
 game --time-of-day=15 --lighting=high --test-mode --cam-yaw=45 --cam-pitch=35 --cam-distance=30 --input="
 key f1
@@ -108,6 +137,6 @@ shot $OUT/wall-field.png
 "
 WALL="$(grep '^UI' "$LOG" | tail -1)"
 [ "$(field "$WALL" trace_refreshes)" -gt 0 ] || fail "the traced light did not draw its field afresh for the wall"
-[ "$(grep -c '^Saved screenshot' "$LOG")" -eq $((count + 6)) ] || fail "missing screenshots"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq $((count + 10)) ] || fail "missing screenshots"
 ! grep -q '^Input script:' "$LOG" || fail "a step went wrong: $(grep '^Input script:' "$LOG" | head -1)"
 echo "Lighting screenshots OK: $OUT"

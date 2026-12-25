@@ -258,7 +258,11 @@ shafts between the trees, and the lanterns and fires of a town glow in it at nig
 at Medium or above, see Options). With it there too, the lamps nearest where you look cast shadows: soldiers
 round a campfire throw long shadows across the grass, a wall shuts a torch's light off from the ground behind it,
 a fireball lights one side of whatever it passes, and a flash of lightning in a storm throws every tree's shadow
-for an instant. A pixel sun hangs in the
+for an instant. Water is clear and green over the shallows, where the bed shows through and the sun's ripples of
+light play on it, and dark blue over the deep; foam lies along the shore and round whatever stands in the water,
+breathing in and out with the swell. It mirrors the sky, the more the lower you look across it, glitters toward
+a low sun, and (with the Lighting option at Medium or above) mirrors the land too: the trees on a bank, a ship's
+hull and sails, a town's lit windows at night. A pixel sun hangs in the
 sky where the light comes from (a pixel moon at night); tilt the camera down to the horizon (F) around
 sunrise or sunset, or at night, to see it and the stars. Weather rolls in and out: clouds grey the sky,
 rain falls around the camera and darkens the ground, and a long rain turns grass and soil to dappled brown
@@ -322,12 +326,13 @@ user://). The match goes on behind the panel.
     on everything, so it is dim under the trees, under roofs and in caves. It follows the land as it changes: a
     moment after a wall goes up, a wood comes down or a tunnel is dug, the light is as it should be there.
     The 8 lamps that matter most to the picture (lanterns, torches, campfires, lava, the flashes of spells and
-    blasts: the strong ones near where you look) cast shadows.
-  - *Ultra* traces it finer and steadier, for a strong graphics card, and 12 lamps cast shadows.
+    blasts: the strong ones near where you look) cast shadows. Water mirrors the land beside it.
+  - *Ultra* traces it finer and steadier, for a strong graphics card, 12 lamps cast shadows, and the water looks
+    further for the land it mirrors.
   - *Medium* has no traced light, but keeps the light in the air (the sun's shafts through the morning haze, the
-    glow of lanterns and fires in it), the light that bleeds between things close together, and the shadows of
-    4 lamps.
-  - *Low* is the plain look: the sun's shadows, soft shading in corners and glow.
+    glow of lanterns and fires in it), the light that bleeds between things close together, the shadows of
+    4 lamps, and the land mirrored in the water (found a little more roughly).
+  - *Low* is the plain look: the sun's shadows, soft shading in corners and glow; water mirrors the sky alone.
 
   Until you pick one, the game starts at High (Medium on graphics built into the processor) and, if it runs
   under 24 frames a second for a quarter of a minute, turns the lighting down a step for the rest of that run
