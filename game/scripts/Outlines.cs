@@ -45,6 +45,9 @@ void fragment() {
 }
 ";
 
+    /// <summary>Before whatever else is drawn see-through, but after the clouds' shadows on the land (<see cref="Atmosphere"/>).</summary>
+    private const int UnderTheRest = -50;
+
     private readonly ShaderMaterial _material;
     private float _reach = 350f;
 
@@ -62,7 +65,10 @@ void fragment() {
 
     public Outlines()
     {
-        var material = _material = new ShaderMaterial { Shader = new Shader { Code = Code }, RenderPriority = 100 };
+        // Drawn before the water and everything else that is seen through (smoke, rings, the glow of spells), which
+        // are then drawn over the lines as they are over the things the lines are round: the lines of the sea's
+        // bed lie under the water with the bed, clear in the shallows and gone in the deep, not on top of the waves.
+        var material = _material = new ShaderMaterial { Shader = new Shader { Code = Code }, RenderPriority = UnderTheRest };
         Mesh = new QuadMesh { Size = Vector2.One, Material = material };
         CastShadow = ShadowCastingSetting.Off;
         // Never culled: the vertex shader puts it over the whole screen wherever the node is.

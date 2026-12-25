@@ -115,7 +115,9 @@ public partial class WorldLighting
         bool on = _env.VolumetricFogEnabled && Volumetric;
         _haze.Visible = on;
         // Outlines fade into the distance, sooner the thicker the air is.
-        float thick = HazeAt(Hour) * (1f - 0.5f * Look.Cloud) + 2.6f * Look.Mist + 0.9f * Look.Rain;
+        // Mist is what fills the air; rain thins it as it falls through, and is a veil of its own (a dark one: the
+        // air's colour comes from the weather's light, see Overcast).
+        float thick = HazeAt(Hour) * (1f - 0.5f * Look.Cloud) + 2.6f * Look.Mist * (1f - 0.4f * Look.Rain) + 0.55f * Look.Rain;
         _outlines.Reach = Mathf.Lerp(380f, 60f, Mathf.Clamp((on ? thick : 2.6f * Look.Mist + 0.9f * Look.Rain) / 1.5f, 0f, 1f));
         if (!on) return;
         _env.VolumetricFogLength = Mathf.Clamp(_rig.Distance * 2.5f, 90f, 420f);
