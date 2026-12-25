@@ -6406,10 +6406,53 @@ at once as they say (seed 1234 unless given, the computer only with `--ai`, fog 
 `--fog`, dominion only with `--dominion`, starting automated only with `--automation`), as the tests run it.
 
 The Surrender button under the top bar asks first, then gives up the match. When the match is over for
-you (you won, lost your last town hall or surrendered), the clock stops and `MatchEndPanel` shows
-Victory, Defeat or Draw, how it came about, the match time and the seed, and the match's statistics (below). Look
-around hides it (the button under the top bar, now Results, brings it back), New match goes back to the start screen
-and Quit leaves.
+you (you won, lost your last town hall or surrendered), the finale plays (below), then the clock stops and
+`MatchEndPanel` shows Victory, Defeat or Draw, how it came about, the match time and the seed, the story of the war
+and, on its Statistics tab, the match's statistics (below). Look around hides it (the button under the top bar, now
+Results, brings it back), New match goes back to the start screen and Quit leaves.
+
+### The finale and the story of the war
+
+The end of a match is played out (`game/scripts/MatchFinale.cs`, about nine seconds, skipped by any key or click): the
+screen closes to cinema bars, the camera swoops down to where the war ended and circles it while the match runs on at
+a quarter speed, the result comes up in large letters with what happened under it, then the camera rises over the
+winners' soldiers near there, who cheer (arms up and down, a jump now and then; `UnitRenderer.Cheering`, the look
+only) while the war's name is shown. Where it ended (`WarStory.Finale`): the last town hall to fall if one fell in the
+last 20 seconds (the Survival town the horde took), else the winner's town hall for a win by dominion or ascendancy,
+else the town hall of the side that gave up, else the biggest fight of the last minute. The match was decided and its
+replay saved before the finale starts, and the extra slow-motion ticks are never saved, so a replay ends where the
+match did. In a networked match the clock is everyone's, so the finale plays without slow motion; scripted runs
+(`--input`) skip it unless `--finale=on`, and `--finale=off` turns it off.
+
+The end of match panel opens on **The war** (`game/scripts/WarStoryView.cs`), told by `src/Sim/WarStory.cs`
+(`WarStory.Tell`, `WarStoryTests`), which only reads the match:
+
+- **Its name**: how long it lasted in words (*The Twelve-Minute War*), *The Great War* once 400 have fallen in its
+  battles, *The Long War* past 90 minutes, *The Last Stand of the Settlers* in Survival, and *That No One Won* added
+  for a draw.
+- **Strength through the war**: a graph of each side's strength at every 30-second sample. Strength
+  (`StatSample.Strength`, `StatKind.Strength`) is what the side's soldiers alive cost in goods, all goods together (a
+  soldier that cost nothing, such as a tamed monster, half its hit points), and a third of what its finished buildings
+  cost. The chapters are marked on it with numbers, and the moment that decided the war with a band of gold.
+- **How it went**: at most 7 chapters in the order they happened, weighted last town hall falls first, then other town
+  halls falling and sides giving up (in a war of three or more), then the lead changing hands (a new strongest side at
+  least 15% stronger than the next) and armies broken (a side of at least 200 strength losing half of it between two
+  samples), each with the battle that did it if one ended then, and last the three biggest battles. Battles are each
+  side's battle reports (see Battle reports) put together: two reports are one battle if they overlap in time and lie
+  within 40 columns; it is named for where it was, at a side's town (within 30 columns of a town hall, standing or
+  fallen) or by where it lies on the map (*the battle in the north-west*, *in the heart of the land*); its winner is
+  the side whose report says it won, or the winner of the war if it was still being fought when the war ended.
+- **Heroes and veterans**: four units, heroes first and then by valour over the war, from the standouts of every battle
+  report added up and the living by their valour now (veterans and heroes), with their kills, rank, and whether they
+  lived: the winner's side (and allies) first, and of the losers only the one who stood out most.
+- **What decided it**: a comeback if the winner was behind after the first part of the war (up to three minutes) and
+  came back, naming the battle that turned it; else the battle in the biggest swing of strength toward the winner
+  (*The battle at the Orcs' town at 14:20 decided it: 46 fell there, and the Orcs never matched the Settlers again*);
+  else that the winner was stronger all along, if they were for more than half the samples. A surrender adds the share
+  of the winner's strength the loser gave up with (or that they gave up as strong as the winner); dominion and ascendancy say how it was won; Survival tells the waves held and the hardest fight. In a team
+  match the winner's strength is their whole team's.
+
+**Statistics** shows the tables and graphs below.
 
 ### Tutorial
 
