@@ -220,6 +220,13 @@ public partial class CombatRenderer
         }
     }
 
+    /// <summary>Where the crack of a chasm lies at a station of its line: to and fro across it, its two ends on it.</summary>
+    private static Vector3 CrackAt(SpellRenderer.Shift s, uint seed, int k, int n, Vector3 side)
+    {
+        float f = Math.Clamp(k / (float)n, 0f, 1f), off = k <= 0 || k >= n ? 0f : (Rand(seed, 300 + k) - 0.5f) * 0.9f * s.Half;
+        return Beside(s, f, side, off) + Vector3.Up * 0.04f;
+    }
+
     /// <summary>
     /// A chasm opening: a crack of light runs its length, the ground caves in behind it with light coming up from
     /// below, dust is blown up out of it and stones are thrown off its lips.
@@ -229,13 +236,8 @@ public partial class CombatRenderer
         float bs = ChunkMesher.BlockSize;
         var tint = fx.Look.Tint;
         float run = Math.Max(0.05f, s.Wave);
-        // Where the crack lies at each station: to and fro across the line.
         uint seed = fx.Seed;
-        Vector3 Crack(int k)
-        {
-            float f = Math.Clamp(k / (float)n, 0f, 1f), off = k <= 0 || k >= n ? 0f : (Rand(seed, 300 + k) - 0.5f) * 0.9f * s.Half;
-            return Beside(s, f, side, off) + Vector3.Up * 0.04f;
-        }
+        Vector3 Crack(int k) => CrackAt(s, seed, k, n, side);
         for (int k = 0; k < n; k++)
         {
             float f = (k + 0.5f) / n, begins = s.Begins(f), d = t - begins;
@@ -304,9 +306,10 @@ public partial class CombatRenderer
             if (shut <= 0f) continue;
             if (shut < 0.45f)
             {
+                // The crack it shut along, as jagged as the one it opened by, each stretch drawn a little past its ends.
                 float glow = Math.Min(1f, shut / 0.04f) * (1f - shut / 0.45f);
-                Vector3 s0 = Beside(s, (k - 0.3f) / n, side, 0f) + Vector3.Up * 0.04f, s1 = Beside(s, (k + 1.3f) / n, side, 0f) + Vector3.Up * 0.04f;
-                Streak(s0, s1, 0.14f * bs, With(tint.Lerp(Colors.White, 0.3f), 0.8f * glow), 0.85f, 0.5f);
+                Vector3 s0 = CrackAt(s, fx.Seed, k, n, side), s1 = CrackAt(s, fx.Seed, k + 1, n, side), over = (s1 - s0) * 0.3f;
+                Streak(s0 - over, s1 + over, 0.18f * bs, With(tint.Lerp(Colors.White, 0.25f), 0.8f * glow), 0.85f, 0.6f);
                 if (k % 4 == 0) Lamp(s0 + Vector3.Up * (0.3f * bs), tint, 0.6f * glow, 3.5f * bs);
             }
             if (k % 3 == 0)

@@ -5905,6 +5905,16 @@ use (the design doc's "Shape with magic"). A unit type has its spells in `data/u
 - **In the game**: the Earth Wall button (Shift+Y), the Ice Bridge button (Shift+'), the Chasm button (Shift+Z) and the Grow
   Forest button (Shift+L) show with a mage selected, the Flood button (Ctrl+Y) with a marsh shaman, greyed out with the wait while none of the selected is ready. All numbers are starting guesses to
   be tuned in playtests.
+- **How it looks** (`game/scripts/SpellRenderer.cs`, `CombatRenderer.Spells.cs`; none of it is part of the rules, where
+  a wall is there, and a chasm open, in the tick it is cast): the ground an earth wall and a chasm move is drawn
+  moving. The casters plant their staffs and haul (to raise a wall) or raise them and thrust them at the line
+  (to open a chasm). A light in the caster's own colour runs the line from their end; the wall heaves up behind it
+  with a little overshoot, in about a second, throwing dust from its foot and clods from its top, and when its time
+  is up it slumps back unevenly into the ground under a cloud of dust. A chasm opens along a jagged crack of light:
+  the ground caves in behind it, the middle of the line first, with those standing on it, dust blows up and stones
+  roll off the lips; when it closes the ground comes up again under them, the edges first, and a seam of light
+  runs out along the crack as it shuts. With fog of war the ground moves only where you see: elsewhere the land
+  stays as you last saw it, and the light, dust and sound are held back like any shot's.
 
 ## Elemental combos
 

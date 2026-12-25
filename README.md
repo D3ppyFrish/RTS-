@@ -439,7 +439,8 @@ So that a script's frame counts mean what they did, a frame that is not drawn is
 match as a drawn frame does, and a script reads the same ticks and hashes either way. Before the frames of a
 screenshot are drawn the land's meshes are finished for where the camera is, however long that takes, so a
 picture does not depend on the PC's speed. To draw every frame, as a played game does, add `--draw=all`:
-`RTS_ARGS=--draw=all scripts/ui-dig-screenshots.sh`.
+`RTS_ARGS=--draw=all scripts/ui-dig-screenshots.sh`. In such a run (to film it, say, with the engine's
+`--write-movie`) the steps `draw off` and `draw on` stop drawing and start again, to pass quickly over a long wait.
 
 `Optimize=true` in the environment (`export Optimize=true`, or `Optimize=true scripts/ui-dig-screenshots.sh`)
 makes every `dotnet build` and `dotnet test` an optimised one: still the Debug configuration, the one Godot runs,
@@ -738,7 +739,26 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   (`WouldHeal`), the healer turns to them and is posed by `Strike.Tend` (`DetailedUnits.Skeleton.cs`: lifted, given,
   held out, back to rest) while the light gathers at the staff (`CombatRenderer.DrawCharges`); one trading blows
   itself fights instead, and its heals still cross. `print` gives `heals` (drawn so far) and `heal_gathered`
-  (frames a healer was drawn with the light gathering);
+  (frames a healer was drawn with the light gathering). Ground that a spell moves is drawn moving by
+  `SpellRenderer.cs`: after each tick it finds the earth walls and chasms that came and went in it from the spell
+  system's lists (a `Shift` each: `WallRise`, `WallFall`, `ChasmOpen`, `ChasmClose`), meshes that ground once as
+  the land's own smoothed surface (`LowPolyMesher.BuildGround`, over the world with the blocks that are gone laid
+  back in) and moves it a vertex at a time (`Move`: a wall stretched up out of its foot behind a wave from the
+  casters' end, a chasm's lid dropped along the crack), tucked under the land round it so nothing lies doubled.
+  A shift's line is worked out from how its columns lie (`Begin`), so one drawn at an angle runs the right way, and
+  with fog of war only the columns you see are made to move (`Build`): the rest stay as you last saw them.
+  While new ground is on its way the chunks go on drawing the land as it was (`ChunkRenderer.SetVeil`), and the
+  piece goes once they draw it as it is (`ChunkRenderer.Fresh`). Units over a chasm ride its lid down and up
+  (`SpellRenderer.Carried`, used wherever a unit's height is drawn). Who cast is worked out from whose wait began in
+  that tick (`FindCasters`), and they are posed by `Strike.Conjure` (`DetailedUnits.Skeleton.cs`). The light, dust,
+  clods and stones are effects like any other (`CombatRenderer.Spells.cs`), the crumble and the closing have
+  sounds of their own (`Sfx.EarthCrumble`, `Sfx.EarthHeave`). Low-poly ground only: `--terrain=voxel` and
+  `--terrain=blocks` keep the change at a stroke, with the effects. `print` gives `wall_rises`, `wall_falls`,
+  `chasm_opens`, `chasm_closes` (shifts begun so far), `spell_pieces` and `spell_tris` (pieces of ground made for
+  them, and their triangles), `spell_moving` (pieces there now), `spell_veiled` (blocks the chunks draw as they
+  were), `spell_casts` (casters found), `spell_build_ms`, `spell_effects` and `conjured` (frames a caster was drawn
+  casting); the scripted input's `untilspell rise|fall|open|close [N [FRAMES]]` waits for the Nth such move to
+  start (for FRAMES frames at most, 1800 unless given), for a picture of it on its way (`scripts/ui-spell-screenshots.sh`, `scripts/ui-chasm-screenshots.sh`);
   `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
   digging and building close up and checks those counts, `scripts/ui-archery-screenshots.sh` has an archer
   and a crossbowman shoot at a knight each and checks that they held arrows and bolts, and

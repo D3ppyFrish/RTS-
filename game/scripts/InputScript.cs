@@ -78,9 +78,9 @@ namespace Rts.Game;
 ///                        N waves are beaten
 ///   untilbuilt           wait (up to 3600 frames) until none of your buildings is a site still being built (plans
 ///                        not yet started do not count)
-///   untilspell rise|fall|open|close [N]   wait (up to 3600 frames) until the ground magic moves has begun, N times in
-///                        all (1 if not given), to rise as an earth wall, to fall back as one crumbles, to open as a
-///                        chasm or to close over one: for a picture of it on its way
+///   untilspell rise|fall|open|close [N [FRAMES]]   wait (up to FRAMES frames, 1800 if not given) until the ground
+///                        magic moves has begun, N times in all (1 if not given), to rise as an earth wall, to fall
+///                        back as one crumbles, to open as a chasm or to close over one: for a picture of it on its way
 ///   waitnet paused|running   in a networked match, wait (up to 3600 frames) until a pause holds it, or until none does
 ///   waitnet away|back|caughtup   in a networked match, wait (up to 3600 frames) until a player's connection is lost,
 ///                        until no player is away, or until this PC, rejoining, has caught up with the match (issue #400)
@@ -331,7 +331,7 @@ public sealed class InputScript
                 long n = Int(parts, 2, 1);
                 _until = () => main.GroundMagic is { } magic && magic.Count(k) >= n;
                 _untilWhat = $"the ground to {parts[1]}";
-                _untilLeft = 3600;
+                _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
             case "untilwarlord" when parts.Length > 1:

@@ -20,7 +20,7 @@ namespace Rts.Game;
 /// The dust, the clods and the light of it are drawn with the other effects (<c>CombatRenderer.Spells.cs</c>), the
 /// casters' pose by <see cref="UnitRenderer"/> (<see cref="CastBy"/>). Nothing here is part of the game state.
 /// Only with the low-poly ground (<see cref="ChunkRenderer.LowPoly"/>): the other looks keep the change at a stroke,
-/// with the dust and the rest.
+/// with the dust and the rest. Only where the player sees: under the fog of war the land stays as it was last seen.
 /// </summary>
 public partial class SpellRenderer : Node3D
 {
@@ -103,6 +103,8 @@ public partial class SpellRenderer : Node3D
         public Vector3[] Base = Array.Empty<Vector3>(), Now = Array.Empty<Vector3>();
         /// <summary>Per vertex: the level of the ground it grows out of (metres), its place along the line, its lag (seconds) and a number of its own.</summary>
         public float[] Ground = Array.Empty<float>(), Along = Array.Empty<float>(), Lag = Array.Empty<float>(), Own = Array.Empty<float>();
+        /// <summary>Per vertex: how much of the move's overshoot it takes part in, 1 over the shift's own columns and none a block out.</summary>
+        public float[] Over = Array.Empty<float>();
         /// <summary>Its mesh is as its vertices lie, and none of them is moving.</summary>
         public bool Rested;
     }
@@ -120,6 +122,7 @@ public partial class SpellRenderer : Node3D
     private const float Kept = 4f;
 
     private Simulation _sim = null!;
+    private FogOfWar _fog = null!;
     private ShaderMaterial _material = null!;
     private readonly List<Shift> _shifts = new();
     private readonly Dictionary<EarthWall, Known> _walls = new();
@@ -166,9 +169,10 @@ public partial class SpellRenderer : Node3D
     /// <summary>The shifts of a kind begun so far.</summary>
     public long Count(Kind kind) => _count[(int)kind];
 
-    public void Init(Simulation sim, TerrainMaterials terrain)
+    public void Init(Simulation sim, FogOfWar fog, TerrainMaterials terrain)
     {
         _sim = sim;
+        _fog = fog;
         _current = this;
         _material = terrain.Opaque;
         // What stands when the match is taken up (a saved game) is not new.
@@ -368,18 +372,28 @@ public partial class SpellRenderer : Node3D
         int most = 0;
         foreach (var (level, n) in levels)
             if (n > most) (s.Level, most) = (level, n);
-        bool alongX = x1 - x0 >= z1 - z0;
+        // Its line: through the middle of its columns, the way they lie longest (a line may be drawn at any angle, and
+        // the Dwarves' Crack the Earth opens two chasms cornerwise), from end to end; and how far they reach to its sides.
+        float mx = 0f, mz = 0f;
+        foreach (var (x, z) in s.Columns.Keys) (mx, mz) = (mx + x + 0.5f, mz + z + 0.5f);
+        (mx, mz) = (mx / s.Columns.Count, mz / s.Columns.Count);
+        float sxx = 0f, szz = 0f, sxz = 0f;
+        foreach (var (x, z) in s.Columns.Keys)
+        {
+            float dx = x + 0.5f - mx, dz = z + 0.5f - mz;
+            (sxx, szz, sxz) = (sxx + dx * dx, szz + dz * dz, sxz + dx * dz);
+        }
+        float turn = Math.Abs(sxz) < 1e-3f && Math.Abs(sxx - szz) < 1e-3f ? 0f : 0.5f * Mathf.Atan2(2f * sxz, sxx - szz);
+        float ax = Mathf.Cos(turn), az = Mathf.Sin(turn), t0 = float.MaxValue, t1 = float.MinValue, wide = 0f;
+        foreach (var (x, z) in s.Columns.Keys)
+        {
+            float dx = x + 0.5f - mx, dz = z + 0.5f - mz, t = dx * ax + dz * az;
+            (t0, t1, wide) = (Math.Min(t0, t), Math.Max(t1, t), Math.Max(wide, Math.Abs(dx * az - dz * ax)));
+        }
         float y0 = s.Level * Bs;
-        if (alongX)
-        {
-            float zc = (z0 + z1 + 1) * 0.5f * Bs;
-            (s.From, s.To, s.Half) = (new Vector3(x0 * Bs, y0, zc), new Vector3((x1 + 1) * Bs, y0, zc), (z1 - z0 + 1) * 0.5f * Bs);
-        }
-        else
-        {
-            float xc = (x0 + x1 + 1) * 0.5f * Bs;
-            (s.From, s.To, s.Half) = (new Vector3(xc, y0, z0 * Bs), new Vector3(xc, y0, (z1 + 1) * Bs), (x1 - x0 + 1) * 0.5f * Bs);
-        }
+        s.From = new Vector3((mx + ax * (t0 - 0.5f)) * Bs, y0, (mz + az * (t0 - 0.5f)) * Bs);
+        s.To = new Vector3((mx + ax * (t1 + 0.5f)) * Bs, y0, (mz + az * (t1 + 0.5f)) * Bs);
+        s.Half = (wide + 0.5f) * Bs;
         float length = s.From.DistanceTo(s.To) / Bs;
         s.Seed = LowPolyMesher.Hash(x0, (int)s.Born, z0) ^ (uint)kind * 0x9E3779B9u;
         switch (kind)
@@ -507,11 +521,14 @@ public partial class SpellRenderer : Node3D
         var colours = new List<Color>();
         var ground = new List<float>();
         var tuck = new List<float>();
+        var over = new List<float>();
         for (int i = 0; i + 2 < _tris.Count; i += 3)
         {
             Vector3 a = _tris.Vertices[i], b = _tris.Vertices[i + 1], c = _tris.Vertices[i + 2];
             var mid = (a + b + c) / 3f;
             int cx = Mathf.FloorToInt(mid.X / Bs), cz = Mathf.FloorToInt(mid.Z / Bs);
+            // Under the fog of war the land is drawn as it was last seen: nothing moves there.
+            if (!_fog.Sees(cx, cz)) continue;
             if (wall)
             {
                 // The wall, the bank at its foot and the ground round that (nothing under it, a cave's roof say). The ground
@@ -525,6 +542,9 @@ public partial class SpellRenderer : Node3D
                 tuck.Add(Tuck(da));
                 tuck.Add(Tuck(db));
                 tuck.Add(Tuck(dc));
+                over.Add(1f);
+                over.Add(1f);
+                over.Add(1f);
             }
             else
             {
@@ -538,6 +558,10 @@ public partial class SpellRenderer : Node3D
                 tuck.Add(Tuck(da));
                 tuck.Add(Tuck(db));
                 tuck.Add(Tuck(dc));
+                // The rim comes up to where it lay and no further: past that it would stand out of the land round it.
+                over.Add(1f - Mathf.SmoothStep(0f, 0.9f, da));
+                over.Add(1f - Mathf.SmoothStep(0f, 0.9f, db));
+                over.Add(1f - Mathf.SmoothStep(0f, 0.9f, dc));
             }
             for (int k = 0; k < 3; k++)
             {
@@ -548,7 +572,7 @@ public partial class SpellRenderer : Node3D
         }
         if (verts.Count == 0) return null;
 
-        var p = new Piece { Base = verts.ToArray(), Now = verts.ToArray(), Ground = ground.ToArray() };
+        var p = new Piece { Base = verts.ToArray(), Now = verts.ToArray(), Ground = ground.ToArray(), Over = over.ToArray() };
         int n = p.Base.Length;
         (p.Along, p.Lag, p.Own) = (new float[n], new float[n], new float[n]);
         for (int i = 0; i < n; i++)
@@ -729,8 +753,13 @@ public partial class SpellRenderer : Node3D
                     v.Y -= s.Travel * u * u;
                     break;
                 default:
-                    v.Y -= s.Travel * (1f - Heave(u));
+                {
+                    // Up a little too far and back, over the pit itself; the ground round it only to where it lay.
+                    float k = Heave(u);
+                    if (k > 1f) k = 1f + (k - 1f) * p.Over[i];
+                    v.Y -= s.Travel * (1f - k);
                     break;
+                }
             }
             p.Now[i] = v;
         }

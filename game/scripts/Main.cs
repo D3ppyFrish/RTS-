@@ -873,7 +873,7 @@ public partial class Main : Node3D
         _fallingRenderer.Init(_sim, _fog, _terrain);
         _spellRenderer = new SpellRenderer();
         _match.AddChild(_spellRenderer);
-        _spellRenderer.Init(_sim, _terrain);
+        _spellRenderer.Init(_sim, _fog, _terrain);
         _combatRenderer.Follow(_spellRenderer);
         _unitRenderer.Follow(_spellRenderer);
         _sounds.Follow(_spellRenderer);
