@@ -17,7 +17,7 @@
 #                    the sun's ripples of light on the sand under it, dark blue over the deep, foam along a
 #                    shoreline that follows the land (TerrainMaterials' water, LowPolyMesher.BuildWater)
 #   water-low.png    the same shore from low over the sea
-#   water-dusk.png   the sea toward the setting sun: the sky and the sun's glitter in it
+#   water-dusk.png   the sea from the water's edge toward the setting sun: the sky and the sun's glitter in it
 #   water-swamp.png  the swamp's channels on the east coast: the trees mirrored in the water (the run fails if
 #                    the water mirrors no land at High)
 #   a stone wall put up beside the town in test mode, before and after: the traced light draws its field of the
@@ -37,6 +37,14 @@ cd "$(dirname "$0")/.."
 dotnet build game/Game.csproj -v q -nologo >/dev/null
 [ -d game/.godot ] || godot --headless --path game --import >/dev/null 2>&1 || true
 if [ -z "${VK_ICD_FILENAMES:-}" ] && [ -f /opt/lavapipe/lvp_icd.json ]; then export VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json; fi
+# Mesa keeps the shaders a software driver compiles on disk, as machine code for the CPU they were compiled on.
+# Kept apart by CPU model here: a machine whose disk moved to another host crashes on the last one's otherwise
+# ("Illegal instruction" as the game starts).
+if [ -z "${MESA_SHADER_CACHE_DIR:-}" ] && [ -r /proc/cpuinfo ]; then
+  cpu="$(awk -F': ' '/^cpu family|^model\t|^stepping/ {printf "%s-", $2} /^$/ {exit}' /proc/cpuinfo)"
+  export MESA_SHADER_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/mesa_shader_cache_${cpu%-}"
+  mkdir -p "$MESA_SHADER_CACHE_DIR"
+fi
 
 fail() { echo "Lighting test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
@@ -103,15 +111,15 @@ LAMPS="$(grep '^UI' "$LOG" | tail -1)"
 # The water: the sea shore by the town, the sea toward the setting sun, the swamp's channels under its trees.
 game --lighting=high --input="
 hour 13
-camera 104,384 45 45 30
+camera 97,377 45 45 36
 wait 40
 print
 shot $OUT/water-shore.png
 camera 100,384 100 18 24
 wait 12
 shot $OUT/water-low.png
-hour 19
-camera 98,372 325 12 18
+hour 19.7
+camera 56,376 323 10 22
 wait 24
 shot $OUT/water-dusk.png
 hour 13
