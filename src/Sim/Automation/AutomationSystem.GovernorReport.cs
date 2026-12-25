@@ -22,6 +22,8 @@ public enum GovernorTask
     Strengthening,
     /// <summary>It laid a road.</summary>
     Paving,
+    /// <summary>It is building one of the blueprints the player chose for it (see AutomationSystem.GovernorBlueprints.cs).</summary>
+    Blueprint,
 }
 
 /// <summary>
@@ -31,7 +33,7 @@ public enum GovernorTask
 /// Bookkeeping for the player to read: it decides nothing and is not part of the match's state.
 /// </summary>
 public readonly record struct GovernorReport(
-    GovernorTask Task, BuildingDef? Building, Good Short, int Need, bool Reserved, int Workers, int WorkerTarget, long Tick);
+    GovernorTask Task, BuildingDef? Building, Good Short, int Need, bool Reserved, int Workers, int WorkerTarget, long Tick, string? Blueprint = null);
 
 public sealed partial class AutomationSystem
 {
@@ -46,13 +48,13 @@ public sealed partial class AutomationSystem
     }
 
     /// <summary>Notes what the governor of the hall did on this look.</summary>
-    private void Note(Building hall, Stats s, GovernorTask task, BuildingDef? def = null)
+    private void Note(Building hall, Stats s, GovernorTask task, BuildingDef? def = null, string? blueprint = null)
     {
         Good shortGood = default;
         int need = 0;
         bool reserved = false;
         if (task == GovernorTask.Saving && def != null) (shortGood, need, reserved) = Shortfall(hall.Owner, def.Cost);
-        _reports[hall.Id] = new GovernorReport(task, def, shortGood, need, reserved, s.Workers, WorkerTarget(hall.Governor), _sim.Tick);
+        _reports[hall.Id] = new GovernorReport(task, def, shortGood, need, reserved, s.Workers, WorkerTarget(hall.Governor), _sim.Tick, blueprint);
     }
 
     /// <summary>The first good of the cost the player is short of, keeping their reserve, how many more they need, and whether they have enough but for the reserve.</summary>

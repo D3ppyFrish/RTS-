@@ -278,6 +278,43 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   burn it otherwise. The wave's orders leave the raiders alone until the storehouse is taken or burned, a rival
   soldier comes within 10 blocks of it, or 30 seconds pass; then they are the wave's again. One raid at a time.
 
+### Town blueprints
+
+Part of a town kept as a blueprint and laid down again in one click (`Blueprint`, `BlueprintCommand`,
+`Economy/EconomySystem.Blueprints.cs`; game: `PlayerControl.Blueprints.cs`, `BlueprintPanel.cs`, `BlueprintBook.cs`).
+
+- **What a blueprint is**: a name (up to 32 letters) and up to 160 buildings, each a building id and its corner, inside
+  64 by 64 columns. Ready-made ones are data (`data/blueprints.json`, `BlueprintDef`): six for every faction (a walled
+  gate, a watch corner, a cottage row, a farmstead, a barracks yard, a market square) and one for each faction (the
+  Settlers' woodworks, the Orcs' beast yard, the Deepfolk's brood warren, the Elves' glade hamlet, the Dwarves' quarry
+  works, the Reptilians' basking court, Clan Kage's hidden watch, the Fey's fairy circle, the Gravebound's crypt row).
+- **Saving one** (`Blueprint.Of`): the player's finished buildings in a box. Each is kept as everyone's building it
+  stands for: a faction's own building as the one it replaces, an upgraded building as its first tier (centred where
+  the bigger one stood), so a blueprint saved by one faction works for every other. Wall facings, bridges, den
+  buildings, totems and great works are left out. The player's blueprints are kept between matches on their PC.
+- **Laying one out** (`LayOut`): the blueprint's middle goes on the column clicked, turned a quarter clockwise as many
+  times as asked (`Blueprint.Turn`; the buildings themselves keep facing as they always do: only where they stand
+  turns). Each building is the player's faction's own (a barrier the Elves' living wall, a barracks the Deepfolk's
+  brood chamber) and stands at its own ground level, so a blueprint follows uneven ground. One that does not fit
+  where it falls (the ground too steep, something in the way, too close to another building, no water beside a hut)
+  is tried up to 2 columns off (not walls, gates and towers, which must keep their line); if it still does not fit it
+  is left out, and the tool says which and why. A building not yet researched is planned all the same and waits for
+  the research. Buildings of the blueprint keep the usual column apart, walls, gates and towers joined up tight.
+- **Building it** (`StepBlueprints`, every half second): every building that fits is put down as a plan at once
+  (marked out, not paid for: see Plans). The plans are started in a set order: storage first, then houses, farms and
+  orchards, workshops and the rest, barracks, towers, gates, walls and lights last; nearest the player's town hall
+  first among the same kind. A plan is started as soon as it can be paid for, and the order waits there for the goods:
+  later ones are not started ahead of it. At most 2 buildings and 8 wall columns of one blueprint go up at once. The
+  workers selected when it was laid build each one as it starts and go on to the next; automatic workers help as with
+  any site. **Remove the blueprint's plans** on a plan of it takes away what is not yet started (`CancelBlueprintCommand`).
+- **Governors** (`GovernorBlueprintsCommand`, `Automation/AutomationSystem.GovernorBlueprints.cs`): the player ticks
+  which blueprints their town governors may build. When a governed town has nothing more pressing (no building it
+  needs), its governor lays one of them: the one it has laid fewest times in that town, up to 2 each, once the first
+  building of it can be paid for while keeping the goods held in reserve. It goes in the nearest spot round the
+  hall, 10 to 24 columns out, where every building fits turned some way, clear of roads and of ground zoned to keep
+  clear. The governor builds it to the end (keeping the reserve as it pays for each) before laying the next, and lays
+  none with a building not yet researched. The report says "Building your blueprint ...".
+
 ## Town specialities
 
 (`Economy/EconomySystem.Specialities.cs`, `SpecialityTests`.) A town grows good at what it actually does. A town is a

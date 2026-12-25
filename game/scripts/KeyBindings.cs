@@ -123,6 +123,8 @@ public static class KeyBindings
             new("empire", Panels, "Empire", K(Key.F6)),
             new("priorities", Panels, "Work priorities", Ctrl(Key.J)),
             new("plan_mode", Panels, "Plan mode", K(Key.Tab)),
+            new("blueprints", Panels, "Town blueprints", Shift(Key.B)),
+            new("blueprint_turn", Panels, "Turn a blueprint", K(Key.T)),
 
             new("idle_worker", Orders, "Next idle worker", K(Key.Period)),
             new("idle_building", Orders, "Next idle building", Shift(Key.Period)),

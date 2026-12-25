@@ -40,6 +40,7 @@ public sealed class ContentDb
     private readonly List<ConquestRegionDef> _regions = new();
     private readonly List<BoonDef> _boons = new();
     private readonly List<ConquestTwistDef> _twists = new();
+    private readonly List<BlueprintDef> _blueprints = new();
     private readonly List<SurvivalBoonDef> _survivalBoons = new();
     private readonly List<WaveTwistDef> _waveTwists = new();
 
@@ -111,6 +112,8 @@ public sealed class ContentDb
 
     /// <summary>The conquest's twists, dealt to the regions of a run, in the data's order (see <see cref="ConquestTwistDef"/>).</summary>
     public IReadOnlyList<ConquestTwistDef> Twists => _twists;
+    /// <summary>The ready-made town blueprints (data/blueprints.json), in data order.</summary>
+    public IReadOnlyList<BlueprintDef> Blueprints => _blueprints;
 
     /// <summary>The boons of Survival, in the data's order (see <see cref="SurvivalBoonDef"/>).</summary>
     public IReadOnlyList<SurvivalBoonDef> SurvivalBoons => _survivalBoons;
@@ -341,6 +344,12 @@ public sealed class ContentDb
     {
         def.Index = _regions.Count;
         _regions.Add(def);
+    }
+
+    internal void Add(BlueprintDef def)
+    {
+        def.Index = _blueprints.Count;
+        _blueprints.Add(def);
     }
 
     internal void Add(ConquestTwistDef def)

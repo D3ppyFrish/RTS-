@@ -302,6 +302,10 @@ public sealed class Building
     public int MaxZ => Z + Def.SizeZ - 1;
     public bool Active => State == BuildingState.Active;
     public bool Planned => State == BuildingState.Planned;
+    /// <summary>The blueprint order it was laid by (see EconomySystem.Blueprints.cs), or 0.</summary>
+    public int Blueprint { get; internal set; }
+    /// <summary>Its place in that order's building order: the lowest is started first.</summary>
+    public int BlueprintStep { get; internal set; }
 
     /// <summary>True if column (x, z) is inside the footprint.</summary>
     public bool Covers(int x, int z) => x >= X && x <= MaxX && z >= Z && z <= MaxZ;

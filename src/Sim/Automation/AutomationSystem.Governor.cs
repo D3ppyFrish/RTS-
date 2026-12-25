@@ -155,6 +155,7 @@ public sealed partial class AutomationSystem
                     Note(hall, s, GovernorTask.Saving, def);
                 }
             }
+            else if (GovernorBlueprint(p, hall, mode, cx, cz) is { } blueprint) { Refresh(); Note(hall, s, GovernorTask.Blueprint, blueprint: blueprint); } // AutomationSystem.GovernorBlueprints.cs
             else if (mode == GovernorMode.Zones ? LayWallZones(p)
                 : focus == GovernorFocus.Defence ? LayWall(p, s, cx, cz)
                 : NearestThreat(p, cx, cz) != null && LayWall(p, s, cx, cz, threatOnly: true)) { Refresh(); Note(hall, s, GovernorTask.Walling); }

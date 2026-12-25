@@ -201,6 +201,8 @@ public partial class Hud : CanvasLayer
     private Button _townDefenceButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
     private EmpirePanel _empirePanel = null!;
+    private BlueprintPanel _blueprintPanel = null!;
+    private Button _blueprintsButton = null!, _cancelBlueprintButton = null!;
     private Button _empireButton = null!;
     private Label _toolLabel = null!;
     private Minimap _minimap = null!;
@@ -347,6 +349,13 @@ public partial class Hud : CanvasLayer
         _empirePanel.GrowHorizontal = Control.GrowDirection.Both;
         _empirePanel.GrowVertical = Control.GrowDirection.Both;
         root.AddChild(_empirePanel);
+
+        _blueprintPanel = new BlueprintPanel { Visible = false };
+        _blueprintPanel.Init(_sim, _control);
+        Place(_blueprintPanel, Control.LayoutPreset.Center, 0, 0);
+        _blueprintPanel.GrowHorizontal = Control.GrowDirection.Both;
+        _blueprintPanel.GrowVertical = Control.GrowDirection.Both;
+        root.AddChild(_blueprintPanel);
 
         _toolLabel = MakeLabel("", 14);
         Place(_toolLabel, Control.LayoutPreset.BottomRight, -14, -10);
@@ -1130,6 +1139,13 @@ public partial class Hud : CanvasLayer
                                       "Placing what you cannot afford makes a plan even with this off.";
         _planModeButton.Pressed += () => _control.TogglePlanMode();
         column.AddChild(_planModeButton);
+        _blueprintsButton = MakeToolButton("Blueprints  [Shift+B]");
+        _blueprintsButton.Name = "blueprints_button";
+        _blueprintsButton.Icon = UiIcons.Get("blueprint");
+        _blueprintsButton.TooltipText = "Town blueprints: lay down a ready-made part of a town, or one you saved, with one click, " +
+                                        "turned as you like; or save part of your town to build again, this match or the next.";
+        _blueprintsButton.Pressed += () => _control.ToggleBlueprints();
+        column.AddChild(_blueprintsButton);
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation", 4);
         grid.AddThemeConstantOverride("v_separation", 4);
@@ -1362,6 +1378,12 @@ public partial class Hud : CanvasLayer
         cancel.ToggleMode = false;
         cancel.Pressed += () => _control.CancelSelectedPlan();
         _planRow.AddChild(cancel);
+        _cancelBlueprintButton = MakeToolButton("Remove the blueprint's plans");
+        _cancelBlueprintButton.Name = "blueprint_cancel";
+        _cancelBlueprintButton.ToggleMode = false;
+        _cancelBlueprintButton.TooltipText = "Take away every plan of the blueprint this belongs to; what is going up already stays.";
+        _cancelBlueprintButton.Pressed += () => _control.CancelBlueprint();
+        _planRow.AddChild(_cancelBlueprintButton);
         column.AddChild(_planRow);
         _upgradeRow = new HBoxContainer { Visible = false };
         _upgradeRow.AddThemeConstantOverride("separation", 4);
@@ -3253,9 +3275,49 @@ public partial class Hud : CanvasLayer
             GovernorTask.Upgrading => "Upgrading the town's buildings out of spare goods",
             GovernorTask.Strengthening => "Strengthening the town's wall out of spare goods",
             GovernorTask.Paving => "Paving a road",
+            GovernorTask.Blueprint => $"Building your blueprint {r.Blueprint}",
             _ => "All is well: the town has what it needs",
         };
         return $"{line} ({r.Workers} of {r.WorkerTarget} workers).";
+    }
+
+    /// <summary>The blueprint tool's hint: what goes in where you point, and what is left out and why.</summary>
+    private string DescribeBlueprintTool()
+    {
+        var spots = _control.BlueprintSpots;
+        int fit = 0;
+        var why = new SortedDictionary<string, int>(System.StringComparer.Ordinal);
+        foreach (var s in spots)
+        {
+            if (s.Fits) { fit++; continue; }
+            string reason = s.Result switch
+            {
+                PlaceResult.Crowded => "too close to another building",
+                PlaceResult.Uneven => "the ground is too steep",
+                PlaceResult.Blocked => "something is in the way",
+                PlaceResult.NoWater => "it must stand beside water",
+                PlaceResult.NotDeep => "it must stand in the deep caves",
+                PlaceResult.OnlyOne => "you have one already",
+                _ => "off the map",
+            };
+            string key = $"{s.Def.Name.ToLowerInvariant()}: {reason}";
+            why[key] = why.GetValueOrDefault(key) + 1;
+        }
+        int waiting = 0;
+        foreach (var s in spots)
+            if (s.Result == PlaceResult.Locked) waiting++;
+        string name = _control.PlacingBlueprint?.Name ?? "";
+        string line = spots.Count == 0 ? $"Placing {name}: point at the ground"
+            : fit == 0 ? $"Placing {name}: none of it fits here"
+            : $"Placing {name}: left click plans its {fit} buildings, started in order as the goods come in";
+        if (waiting > 0) line += $"   ({waiting} wait for research)";
+        if (why.Count > 0)
+        {
+            var parts = new List<string>();
+            foreach (var (k, n) in why) parts.Add(n > 1 ? $"{n} x {k}" : k);
+            line += "\nLeft out (red): " + string.Join("; ", parts);
+        }
+        return line + $"\n{KeyOf("blueprint_turn")} turns it (now {_control.BlueprintTurns * 90} degrees), Shift+click to lay another, right click or Esc to stop";
     }
 
     private static string Article(string name) => (name.Length > 0 && "aeiou".Contains(name[0]) ? "an " : "a ") + name;
@@ -3351,6 +3413,8 @@ public partial class Hud : CanvasLayer
         }
         _empirePanel.Visible = _control.EmpireOpen;
         if (_control.EmpireOpen) _empirePanel.Refresh(delta);
+        _blueprintPanel.Visible = _control.BlueprintsOpen;
+        if (_control.BlueprintsOpen) _blueprintPanel.Refresh();
         for (int i = 0; i < _speedButtons.Count; i++) _speedButtons[i].SetPressedNoSignal(!_clock.Paused && i == _clock.SpeedIndex);
         _pausedBanner.Visible = _clock.Paused;
         string space = KeyBindings.Text("pause");
@@ -3931,6 +3995,8 @@ public partial class Hud : CanvasLayer
         bool plan = b is { Planned: true } && b.Owner == player;
         _planRow.Visible = plan;
         if (plan) _startPlanButton.Disabled = econ.CanStart(b!) != PlaceResult.Ok;
+        _cancelBlueprintButton.Visible = plan && b!.Blueprint != 0;
+        _blueprintsButton.SetPressedNoSignal(_control.BlueprintsOpen || _control.Tool is PlayerControl.ToolMode.Blueprint or PlayerControl.ToolMode.SaveBlueprint);
         RefreshUpgrade(b);
         RefreshSupply(b);
         RefreshMarket(b);
@@ -5107,6 +5173,12 @@ public partial class Hud : CanvasLayer
                 };
                 return what + (_control.SelectedArmy() is { } a ? $" (army {a.Id})" : "") + "\nThe buttons pick another goal   Right click or Esc to stop";
             }
+            case PlayerControl.ToolMode.Blueprint:
+                return DescribeBlueprintTool();
+            case PlayerControl.ToolMode.SaveBlueprint:
+                return $"Saving a blueprint: draw a box round buildings of yours to keep them" +
+                       (_control.BlueprintPicked.Count > 0 ? $"   ({_control.BlueprintPicked.Count} in the box)" : "") +
+                       "\nRight click or Esc to stop";
             case PlayerControl.ToolMode.AllyCall:
                 return (_control.AllyTool == AllyCallKind.Attack
                            ? "Call your allies to attack: click the enemy town they gather by, to strike once your army comes"
@@ -5829,6 +5901,8 @@ public partial class Hud : CanvasLayer
                 PlaceResult.Locked => $"Planned: {Needs(b.Def.Requires, b.Def.Faction)}",
                 _ => "Planned: something is in the way now",
             });
+            if (b.Blueprint != 0 && _sim.Economy.BlueprintOf(b.Blueprint) is { } order)
+                text.Append($"\nPart of the blueprint {order.Name}: started in its turn, {b.BlueprintStep + 1} in its building order");
         }
         else if (b.State == BuildingState.Site)
         {

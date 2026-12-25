@@ -112,6 +112,34 @@ public sealed record BuildCommand(int PlayerId, int[] Units, string Building, in
 /// </summary>
 public sealed record PlanCommand(int PlayerId, string Building, int X, int Z, int Y = -1) : Command(PlayerId);
 
+/// <summary>
+/// Lay a town blueprint (see <see cref="Economy.Blueprint"/>, Economy/EconomySystem.Blueprints.cs) with its middle on column
+/// (X, Z), turned a quarter clockwise <paramref name="Turns"/> times: every building of it that fits is marked out as a plan,
+/// and the plans are started in a sensible order as the goods come in, the workers among the units building them.
+/// <paramref name="Hall"/> is the town hall whose governor laid it (0 for the player's own), which keeps the reserve.
+/// </summary>
+public sealed record BlueprintCommand(int PlayerId, int[] Units, Economy.Blueprint Blueprint, int X, int Z, int Turns = 0, int Hall = 0)
+    : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(BlueprintCommand? other) =>
+        base.Equals(other) && Blueprint.Equals(other!.Blueprint) && X == other.X && Z == other.Z && Turns == other.Turns && Hall == other.Hall;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Blueprint, X, Z, Turns, Hall);
+}
+
+/// <summary>Takes away the plans of one of the player's blueprints (by its order's id) that are not yet started.</summary>
+public sealed record CancelBlueprintCommand(int PlayerId, int Blueprint) : Command(PlayerId);
+
+/// <summary>
+/// The blueprints the player's town governors may build (see Automation/AutomationSystem.GovernorBlueprints.cs), in the
+/// order they are tried; none to stop them.
+/// </summary>
+public sealed record GovernorBlueprintsCommand(int PlayerId, Economy.Blueprint[] Blueprints) : Command(PlayerId)
+{
+    public bool Equals(GovernorBlueprintsCommand? other) =>
+        other is not null && PlayerId == other.PlayerId && Blueprints.AsSpan().SequenceEqual(other.Blueprints);
+    public override int GetHashCode() => HashCode.Combine(PlayerId, Blueprints.Length);
+}
+
 /// <summary>Remove one of the player's plans (a building not yet started).</summary>
 public sealed record CancelPlanCommand(int PlayerId, int Building) : Command(PlayerId);
 

@@ -136,6 +136,12 @@ public static class UiIcons
             "t.........v.", "...kkkkkk...", "..kggggggk.t", "..kGGGGGGk..", "..kbbBbbbk..", "v.kbBbbbBk..",
             "..kbbbbBbk..", "..kBbbbbbk..", "..kbbBbbbk..", "kkkbbbbbBkkk", "kBbBbbBbbBbk", "kkkkkkkkkkkk",
         },
+        // Blueprint: a rolled-out blue sheet with a town drawn on it in white, houses and a wall.
+        ["blueprint"] = new[]
+        {
+            "kkkkkkkkkkk.", "knnnnnnnnnkk", "knwwwnwwwnkk", "knwnwnwnwnkk", "knwwwnwwwnkk", "knnnnnnnnnkk",
+            "knwwwwwwwnkk", "knwnnnnnwnkk", "knwnwwwnwnkk", "knwnwnwnwnkk", "knnnnnnnnnkk", "kkkkkkkkkkk.",
+        },
         // Ramp: a slope of earth heaped a step a column up against a stone wall.
         ["ramp"] = new[]
         {
