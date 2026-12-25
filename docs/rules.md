@@ -6059,8 +6059,8 @@ use (the design doc's "Shape with magic"). A unit type has its spells in `data/u
   ahead over the water and the ice pops up behind it along a ragged front, throwing rime, in well under a second;
   when its time is up it breaks into floes that tip, shrink and sink, leaving swells and spray. A flood's ground
   sinks along the line from the shaman's end into a trench, and the pool's water wells up over it behind the
-  sinking, with ripples running out; when it drains the water goes down nearly level while the ground comes back
-  up under it, and a wet patch dries where it was. Trees a spell grows shoot up out of the ground thin, with a bud
+  sinking, meeting its banks in a line of foam, with ripples running out; when it drains the water sinks away level
+  into its muddy bed, the ground comes back up from the shaman's end, and a wet patch dries where it was. Trees a spell grows shoot up out of the ground thin, with a bud
   of leaves on the tip that swells into the crown, a grove's trees one after another away from its mages, leaves
   blowing round them; a forester's sapling grows into its tree the same way without the magic's light, and so do
   the trees that spring up round the wildwood queen and where a treant falls. With fog of war the ground moves
