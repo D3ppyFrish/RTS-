@@ -37,6 +37,7 @@ namespace Rts.Game;
 ///   --cam-yaw=DEG --cam-pitch=DEG --cam-distance=M   starting camera view
 ///   --lighting=LEVEL     how much the lighting does for this run: low, medium, high (the default) or ultra (see
 ///                        LightingQuality); all but low only show with the Forward+ renderer
+///   --grade=off          the picture as the renderer leaves it: no colour grade, no vignette (WorldLighting.Grade.cs)
 ///   --debug-draw=MODE    draw one of the renderer's own debug views instead of the picture (Viewport.DebugDrawEnum:
 ///                        Sdfgi, SdfgiProbes, Ssao, Ssil, DirectionalShadowAtlas, ...), to see what the lighting is doing
 ///   --benchmark[=SECONDS] dig 100 blocks per second while slowly orbiting, log frame times and quit
@@ -251,6 +252,7 @@ public partial class Main : Node3D
     private WorldLighting _lighting = null!;
     private Ambience _ambience = null!;
     private Atmosphere _atmosphere = null!;
+    private OuterSea _outerSea = null!;
     private UnitRenderer _unitRenderer = null!;
     /// <summary>Where units stand under the trees, for see-through canopies; null with --canopy=off.</summary>
     private CanopyMask? _canopy;
@@ -341,6 +343,7 @@ public partial class Main : Node3D
         if (_args.ContainsKey("hints")) GameSettings.ForceHints();
         if (_args.TryGetValue("lighting", out var lightingArg) && Enum.TryParse<LightingQuality>(lightingArg, ignoreCase: true, out var lightingQuality))
             GameSettings.ForceLighting(lightingQuality);
+        if (_args.TryGetValue("grade", out var gradeArg)) WorldLighting.GradeWanted = gradeArg != "off";
         if (_args.TryGetValue("debug-draw", out var debugDraw) && Enum.TryParse<Viewport.DebugDrawEnum>(debugDraw, ignoreCase: true, out var debugMode))
             GetViewport().DebugDraw = debugMode;
         // The player's hotkeys, kept the same way, and the node that turns each key pressed into its action's.
@@ -782,6 +785,10 @@ public partial class Main : Node3D
         _atmosphere = new Atmosphere();
         _match.AddChild(_atmosphere);
         _atmosphere.Init(_sim, _rig, _lighting, _terrain);
+        // The sea beyond the map's edge, out to the horizon (the look only).
+        _outerSea = new OuterSea();
+        _match.AddChild(_outerSea);
+        _outerSea.Init(_sim.World, _terrain);
         // Sound (issue #386): --sound=off, quiet or on sets the volume for this run.
         if (_args.TryGetValue("sound", out var soundArg)) Sound.SoundSettings.FromArgs(soundArg);
         _sounds = new Sound.Sounds();
@@ -1730,7 +1737,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} " +
-               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} conjured={_unitRenderer.Conjured} {_lighting.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} conjured={_unitRenderer.Conjured} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 

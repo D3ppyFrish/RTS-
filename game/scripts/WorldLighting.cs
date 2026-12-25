@@ -100,6 +100,7 @@ public partial class WorldLighting : Node3D
         };
         AddChild(new WorldEnvironment { Environment = _env });
         MakeAir();
+        InitGrade();
 
         _sun = new DirectionalLight3D
         {
@@ -241,6 +242,7 @@ public partial class WorldLighting : Node3D
         UpdateLamps((float)delta);
         KeepTraceFresh(delta, light);
         WatchFrameRate(delta);
+        UpdateGrade(light, delta);
     }
 
     /// <summary>
@@ -325,15 +327,18 @@ public partial class WorldLighting : Node3D
             return col.Lerp(new Color(v, v, v * 1.05f), amount);
         }
         float dim = 1f - 0.65f * c;
+        // Rain takes more of the light than cloud does: under a storm the land is dark and the air a grey veil,
+        // where under plain cloud (and in fog, which is bright) the light is only flat.
+        float wet = sky.Rain;
         return l with
         {
             Sun = Grey(l.Sun, 0.6f * c),
-            SunEnergy = l.SunEnergy * dim,
+            SunEnergy = l.SunEnergy * dim * (1f - 0.25f * wet),
             Ambient = Grey(l.Ambient, 0.5f * c),
-            AmbientEnergy = l.AmbientEnergy * (1f + 0.25f * c),
-            SkyTop = Grey(l.SkyTop, 0.8f * c) * (1f - 0.35f * c),
-            SkyHorizon = Grey(l.SkyHorizon, 0.7f * Mathf.Max(c, sky.Mist)),
-            Haze = Grey(l.Haze, 0.6f * Mathf.Max(c, sky.Mist)),
+            AmbientEnergy = l.AmbientEnergy * (1f + 0.25f * c) * (1f - 0.3f * wet),
+            SkyTop = Grey(l.SkyTop, 0.8f * c) * (1f - 0.35f * c) * (1f - 0.25f * wet),
+            SkyHorizon = Grey(l.SkyHorizon, 0.7f * Mathf.Max(c, sky.Mist)) * (1f - 0.3f * wet),
+            Haze = Grey(l.Haze, 0.6f * Mathf.Max(c, sky.Mist)) * (1f - 0.4f * wet),
             Lanterns = Mathf.Max(l.Lanterns, Mathf.Clamp((c - 0.7f) * 1.2f, 0f, 0.35f)),
         };
     }

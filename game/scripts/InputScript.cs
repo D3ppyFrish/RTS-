@@ -1071,6 +1071,10 @@ public sealed class InputScript
                 if (Enum.TryParse<LightingQuality>(parts[1], ignoreCase: true, out var quality)) GameSettings.ForceLighting(quality);
                 else GD.PrintErr($"Input script: no lighting level '{parts[1]}'");
                 return true;
+            case "grade":
+                // grade on|off: the colour grade and the vignette (WorldLighting.Grade.cs), to compare the picture with and without.
+                main.Lighting?.SetGrading(parts[1] != "off");
+                return true;
             case "hour":
                 // hour H|off: light the world as at hour H whatever the match's clock says (the look only).
                 if (main.Lighting != null) main.Lighting.Cycle.HourOverride = parts[1] == "off" ? null : Float(parts[1]);

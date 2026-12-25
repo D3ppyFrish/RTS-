@@ -285,6 +285,7 @@ uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest
 uniform int mirror_steps = 0;
 " : "") + @"varying float v_world_y;
 varying float v_normal_y;
+varying float v_flat;
 varying vec3 v_world;
 " + FogCode + @"
 vec3 linear_of(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
@@ -356,8 +357,11 @@ void vertex() {
     v_world_y = v_world.y;
     v_normal_y = (MODEL_MATRIX * vec4(NORMAL, 0.0)).y;
     v_fog_xz = v_world.xz;
-    if (UV.x > 0.5) {
-        float h = wave(v_world.xz, TIME) * wave_height;
+    // UV.x is how much of the waves a point of the surface has: all of it on the map's water, less and then none on
+    // the sea beyond the map (OuterSea), which is marked flat (UV.y) where it lies flat.
+    v_flat = UV.y;
+    if (UV.x > 0.0) {
+        float h = wave(v_world.xz, TIME) * wave_height * UV.x;
         VERTEX.y += h;
         v_world.y += h;
     }
@@ -376,6 +380,8 @@ void fragment() {
         // The facet's own normal, from how its position changes across the screen: flat over the triangle.
         n = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
         if (dot(n, NORMAL) < 0.0) n = -n;
+        // Flat water far off: its own normal, which does not shimmer as one worked out a pixel at a time does.
+        if (v_flat > 0.999) n = normalize(NORMAL);
         NORMAL = n;
         // What is under the water here, and how far down.
         vec3 bed = (INV_VIEW_MATRIX * vec4(scene_at(SCREEN_UV, INV_PROJECTION_MATRIX), 1.0)).xyz;
