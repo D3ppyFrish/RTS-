@@ -64,8 +64,10 @@ wait 3
 print
 shot $OUT/ui-reptilians-flood-drag.png
 up here
-ticks 10
+untilspell flood
+ticks 9
 print
+shot $OUT/ui-reptilians-flooding.png
 spawn scale_guard 157,402 5
 spawn blowpiper 160,398 2
 ticks 40
@@ -82,6 +84,13 @@ shot $OUT/ui-reptilians-ambush.png
 camera 158,399 200 25 7
 wait 5
 shot $OUT/ui-reptilians-close.png
+camera 160,401 18 38 14
+untilspell drain 1 3000
+ticks 8
+print
+shot $OUT/ui-reptilians-draining.png
+ticks 60
+print
 "
 LOG2="$OUT/ui-reptilians-test.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
@@ -90,12 +99,24 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 
 ! grep -q '^Input script' "$LOG2" || fail "a scripted step failed: $(grep '^Input script' "$LOG2")"
 mapfile -t UI < <(grep '^UI ' "$LOG2")
-[ "${#UI[@]}" -eq 4 ] || fail "expected 4 UI lines, got ${#UI[@]}"
+[ "${#UI[@]}" -eq 6 ] || fail "expected 6 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" tool)" = Flood ] || fail "the Flood tool is not on: ${UI[0]}"
 [ "$(field "${UI[0]}" flood_casters)" -eq 2 ] || fail "the shamans are not selected: ${UI[0]}"
 [ "$(field "${UI[0]}" floods)" -eq 0 ] || fail "the ground flooded before letting go: ${UI[0]}"
 [ "$(field "${UI[1]}" floods)" -eq 1 ] && [ "$(field "${UI[1]}" flood_water)" -ge 12 ] || fail "the ground did not flood: ${UI[1]}"
 [ "$(field "${UI[2]}" lurking)" -ge 3 ] || fail "no scale guards lie in the pool: ${UI[2]}"
+# The flood is drawn coming and going (SpellRenderer.cs, SpellRenderer.Water.cs): the ground sinks along the line
+# and the pool's water wells up over it, and when its time is up the water drains away and the ground comes back
+# (pieces made for it in the low-poly look only: not with RTS_ARGS=--terrain=voxel or blocks).
+PIECES=1
+[[ "${RTS_ARGS:-}" != *--terrain=* || "${RTS_ARGS:-}" == *--terrain=lowpoly* ]] || PIECES=0
+[ "$(field "${UI[1]}" flood_sinks)" -eq 1 ] && [ "$(field "${UI[1]}" spell_pieces)" -eq $PIECES ] && [ "$(field "${UI[1]}" spell_moving)" -eq $PIECES ] || fail "the ground is not drawn sinking: ${UI[1]}"
+[ "$(field "${UI[2]}" spell_moving)" -eq 0 ] && [ "$(field "${UI[2]}" spell_veiled)" -eq 0 ] || fail "the pool was not handed back to the chunks: ${UI[2]}"
+[ "$(field "${UI[2]}" conjured)" -ge 1 ] || fail "no shaman was drawn casting: ${UI[2]}"
+[ "$(field "${UI[2]}" spell_effects)" -ge 1 ] || fail "the ground flooded without its light and ripples: ${UI[2]}"
+[ "$(field "${UI[4]}" floods)" -eq 0 ] && [ "$(field "${UI[4]}" flood_drains)" -eq 1 ] || fail "the flood did not drain: ${UI[4]}"
+[ "$(field "${UI[4]}" spell_pieces)" -eq $((2 * PIECES)) ] && [ "$(field "${UI[4]}" spell_moving)" -eq $PIECES ] || fail "the flood is not drawn draining: ${UI[4]}"
+[ "$(field "${UI[5]}" spell_moving)" -eq 0 ] && [ "$(field "${UI[5]}" spell_veiled)" -eq 0 ] || fail "the drained ground was not handed back to the chunks: ${UI[5]}"
 
 # Raptor riders by Settler workers go at them on their own and hobble them with their bites.
 STEPS="
@@ -123,5 +144,5 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 mapfile -t UI < <(grep '^UI ' "$LOG3")
 [ "${#UI[@]}" -eq 1 ] || fail "expected 1 UI line, got ${#UI[@]}"
 [ "$(field "${UI[0]}" hobbles)" -ge 1 ] || fail "no raptor bite hobbled anyone: ${UI[0]}"
-[ "$(grep -c '^Saved screenshot' "$LOG" "$LOG2" "$LOG3" | awk -F: '{s+=$2} END {print s}')" -eq 8 ] || fail "missing screenshots"
+[ "$(grep -c '^Saved screenshot' "$LOG" "$LOG2" "$LOG3" | awk -F: '{s+=$2} END {print s}')" -eq 10 ] || fail "missing screenshots"
 echo "UI Reptilians screenshot test OK: $OUT"
