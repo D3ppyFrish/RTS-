@@ -1073,13 +1073,17 @@ public sealed partial class ArmySystem
     /// <summary>The raider (index) the army defending the towns marches at this step, or -1 (set by <see cref="StepArmy"/>).</summary>
     private int _raider = -1;
 
+    /// <summary>An army defending the towns also defends an ally's town within this many columns of its post (see <see cref="AllianceSystem"/>).</summary>
+    public const int AllyReach = 120;
+
     /// <summary>
     /// For an army defending the towns: the player's town under attack and the raider in it to march at, or null if
     /// every town is clear. A town is under attack while an enemy unit the player can see (not a beaten monster, a
     /// neutral city-state's guard or wild game, which everyone leaves alone) is within <see cref="DefendRadius"/>
     /// columns of one of their finished town halls. The army keeps to the town it is defending while that town is
     /// under attack; otherwise it takes the town nearest its main body (ties to the lower id). The raider is the one in
-    /// that town nearest the main body (ties to the lower id).
+    /// that town nearest the main body (ties to the lower id). With none of the player's own towns attacked, an ally's
+    /// within <see cref="AllyReach"/> columns of the army's post counts too.
     /// </summary>
     private (Building Hall, int Raider)? Threat(Army a)
     {
@@ -1087,9 +1091,12 @@ public sealed partial class ArmySystem
         Building? hall = null;
         int raider = -1;
         long hallD = long.MaxValue, raiderD = long.MaxValue;
+        // Its own towns first; then, with none of those attacked, an ally's town within AllyReach of its post.
+        for (int pass = 0; pass < 2 && hall == null; pass++)
         foreach (var b in _sim.Buildings.All)
         {
-            if (b.Owner != a.Owner || !b.Active || b.Def.Kind != BuildingKind.TownHall) continue;
+            if (!b.Active || b.Def.Kind != BuildingKind.TownHall) continue;
+            if (pass == 0 ? b.Owner != a.Owner : !_sim.Allies.Allied(a.Owner, b.Owner) || b.ColumnDistance(a.X, a.Z) > AllyReach) continue;
             bool kept = b.Id == a.Target;
             long hd = kept ? -1 : b.CentreDistance2(a.PosX, a.PosZ);
             if (hd >= hallD) continue;

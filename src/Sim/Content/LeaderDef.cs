@@ -39,6 +39,12 @@ public enum LeaderMoment : byte
     Losing,
     /// <summary>It learned one of a rival's habits (see <c>Units/ArmySystem.Lessons.cs</c>): an ambush met twice, the side raids come from, the troops that keep killing its soldiers.</summary>
     Learned,
+    /// <summary>It says yes to an ally's call (see <see cref="AllianceSystem"/>); said to that ally alone, with the answer.</summary>
+    Agree,
+    /// <summary>It says no to an ally's call; the game adds why (<see cref="AllyReason"/>).</summary>
+    Refuse,
+    /// <summary>It calls its allies to help its town; shown to them with the call.</summary>
+    Plea,
 }
 
 /// <summary>A thing a leader says, and when.</summary>
