@@ -38,6 +38,7 @@ public partial class CombatRenderer
             case Missile.Work: DrawStroke(fx, age); return;
             case Missile.Raised: DrawRaised(fx, age); return;
             case Missile.Heal: DrawHeal(fx, age); return;
+            case Missile.Terrain: DrawSpell(fx, age); return;
         }
         if (age < fx.Flight) DrawMissile(fx, age);
         else DrawImpact(fx, age - fx.Flight);

@@ -123,6 +123,7 @@ public partial class Main
                 break;
             }
             _fallingRenderer.AfterTick();
+            _spellRenderer.AfterTick();
             _accumulator -= step;
             ticks++;
             if (!_ended && Decided())
@@ -148,6 +149,7 @@ public partial class Main
         {
             if (_session.Advance(LockstepSession.TicksPerTurn) == 0) break;
             _fallingRenderer.AfterTick();
+            _spellRenderer.AfterTick();
             if (!_ended && Decided())
             {
                 EndMatch();

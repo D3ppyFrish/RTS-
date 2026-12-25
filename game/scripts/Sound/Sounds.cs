@@ -67,6 +67,11 @@ public partial class Sounds : Node3D
     /// <summary>Sounds started since the match began, by kind (for scripted checks).</summary>
     public Dictionary<Sfx, int> Played { get; } = new();
 
+    private SpellRenderer? _spells;
+
+    /// <summary>Lets the sounds hear ground that magic moves (see <see cref="SpellRenderer"/>).</summary>
+    public void Follow(SpellRenderer spells) => _spells = spells;
+
     public void Init(Simulation sim, FogOfWar fog, CameraRig rig)
     {
         _sim = sim;
@@ -235,6 +240,18 @@ public partial class Sounds : Node3D
             }
         }
         _lastShotTick = tick;
+
+        // Ground that magic moves: the earth heaving up, giving way, or coming down.
+        // Ground that magic moved going back as it was: a wall coming down, a chasm heaving shut (their coming is
+        // heard with the other spells, below).
+        if (_spells != null)
+            foreach (var shift in _spells.Shifts)
+            {
+                if (shift.Born != tick || shift.Kind is not (SpellRenderer.Kind.WallFall or SpellRenderer.Kind.ChasmClose)) continue;
+                var mid = (shift.From + shift.To) * 0.5f;
+                if (!_fog.Sees(Mathf.FloorToInt(mid.X / bs), Mathf.FloorToInt(mid.Z / bs))) continue;
+                Want(shift.Kind == SpellRenderer.Kind.WallFall ? Sfx.EarthCrumble : Sfx.EarthHeave, mid + Vector3.Up * bs);
+            }
 
         // Heals: a soft chime where the healed stands.
         foreach (var heal in _sim.Combat.Heals)
@@ -504,6 +521,7 @@ public partial class Sounds : Node3D
         Sfx.Blast or Sfx.Rumble or Sfx.TreeFall or Sfx.SpellEarth or Sfx.SpellWater or Sfx.SpellDark or Sfx.Shatter or Sfx.Conduct => -8f,
         Sfx.Finisher or Sfx.BossWindup => -6f,
         Sfx.BossSlam => -4f,
+        Sfx.EarthHeave or Sfx.EarthCrumble => -8f,
         _ => -10f,
     };
 

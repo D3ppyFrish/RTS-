@@ -322,6 +322,7 @@ public partial class DetailedUnits
                 return;
             case Strike.Cast:
             case Strike.Tend: // a healer with no rig of its own tends as a caster casts
+            case Strike.Conjure: // and a terrain spell is cast as any other
                 ready = St(0.05f, 0.02f, -0.95f, 0.35f, 0.15f, -0.95f, 0.35f, 0.15f, 0.12f);
                 if (stroke % 2 == 0)
                 {

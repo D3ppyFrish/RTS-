@@ -50,6 +50,11 @@ public enum Strike
     Fish,
     /// <summary>A healer tending the hurt: the staff lifted as the light gathers, then an open hand held out to the one it heals.</summary>
     Tend,
+    /// <summary>
+    /// A caster moving the ground with a terrain spell: the staff driven down as the spell is cast, then the ground
+    /// hauled up with both arms (an earth wall) or torn apart with them (a chasm), held, and let go.
+    /// </summary>
+    Conjure,
 }
 
 /// <summary>
