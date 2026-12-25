@@ -520,6 +520,12 @@ public partial class Alerts : VBoxContainer
                 : "Your town guard is outmatched and no spare soldiers are near: send help", AttackColour),
             GameEventKind.GeneralNews => (_sim.Armies.NewsText(e), (Rts.Sim.Units.GeneralNote)e.Def is Rts.Sim.Units.GeneralNote.TownTaken or Rts.Sim.Units.GeneralNote.Attacking or Rts.Sim.Units.GeneralNote.StrikingBack ? GoodColour : (Rts.Sim.Units.GeneralNote)e.Def is Rts.Sim.Units.GeneralNote.TookCharge or Rts.Sim.Units.GeneralNote.NoTown ? Hud.PlainColour : AttackColour),
             GameEventKind.WarlordTaunt => (_sim.Monsters.TauntText(e), e.Detail / 100 == (int)Rts.Sim.Units.WarlordMoment.Fallen ? GoodColour : AttackColour),
+            GameEventKind.ColossusComes => (e.Detail == e.Player
+                ? $"Your {Lower(content.Units[e.Def].Name)} has come: guard it from {ColossusBane(content.Units[e.Def])}"
+                : $"The {Faction(e.Detail)} have raised a {Lower(content.Units[e.Def].Name)}: bring it down with {ColossusBane(content.Units[e.Def])}, and step out of its rings", e.Detail == e.Player ? GoodColour : AttackColour),
+            GameEventKind.ColossusFalls => (e.Detail == e.Player
+                ? $"Your {Lower(content.Units[e.Def].Name)} has fallen"
+                : $"The {Lower(content.Units[e.Def].Name)} of the {Faction(e.Detail)} has fallen", e.Detail == e.Player ? AttackColour : GoodColour),
             GameEventKind.BossWounded => (content.Units[e.Def].Boss is { Say.Length: > 0 } boss ? boss.Say
                 : $"The {Lower(content.Units[e.Def].Name)} is wounded and fights harder", AttackColour),
             GameEventKind.BossRampage => (content.Units[e.Def].Dragon != null
@@ -853,4 +859,28 @@ public partial class Alerts : VBoxContainer
         $"leaders={LeadersNow()} " +
         (LairPopup?.Describe() ?? "lair_popup=0") +
         $" battle_button={(_battleButton.Visible ? _battleFresh > 0 ? 2 : 1 : 0)} " + (BattlePanel?.Describe() ?? "battle_report=0");
+
+    /// <summary>What a colossus is weak to, in words: the roles that hurt it more, then the kinds of blow (for the alerts).</summary>
+    private static string ColossusBane(Rts.Sim.Units.UnitDef d)
+    {
+        var bane = new System.Collections.Generic.List<(int, string)>();
+        foreach (var role in Enum.GetValues<Rts.Sim.Units.UnitRole>())
+            if (d.WeaknessTo(role) > 0) bane.Add((d.WeaknessTo(role), role switch
+            {
+                Rts.Sim.Units.UnitRole.Sapper => "sappers",
+                Rts.Sim.Units.UnitRole.Siege => "siege engines",
+                Rts.Sim.Units.UnitRole.LineInfantry => "spears",
+                Rts.Sim.Units.UnitRole.HeavyInfantry => "heavy infantry",
+                Rts.Sim.Units.UnitRole.Ranged => "archers",
+                Rts.Sim.Units.UnitRole.Cavalry => "riders",
+                _ => Lower(role.ToString()),
+            }));
+        string[] blows = { "blades", "arrows", "hammers and clubs" };
+        if (d.Colossus is { } c)
+            for (int k = 0; k < c.Brittle.Length && k < blows.Length; k++)
+                if (c.Brittle[k] > 0) bane.Add((c.Brittle[k], blows[k]));
+        bane.Sort((a, b) => b.Item1.CompareTo(a.Item1));
+        return bane.Count == 0 ? "everything you have" : string.Join(" and ", bane.ConvertAll(b => b.Item2));
+    }
+
 }

@@ -526,7 +526,7 @@ public sealed partial class EconomySystem
     private bool CanTrainAt(int player, Building b)
     {
         foreach (var id in b.Def.Trains)
-            if (_sim.Content.TryGetUnit(id, out var def) && Unlocked(player, def) && !(def.Hero && HeroTaken(player, def)))
+            if (_sim.Content.TryGetUnit(id, out var def) && Unlocked(player, def) && !(def.OneOfAKind && HeroTaken(player, def)))
                 return true;
         return false;
     }
@@ -1180,7 +1180,7 @@ public sealed partial class EconomySystem
         }
         b.Queue.RemoveAt(0);
         b.TrainTicks = 0;
-        if (b.Repeat && !def.Hero) b.Owed.Add(def.Index); // a hero is one of a kind: not again
+        if (b.Repeat && !def.OneOfAKind) b.Owed.Add(def.Index); // a hero is one of a kind: not again
     }
 
     /// <summary>
@@ -1597,7 +1597,7 @@ public sealed partial class EconomySystem
         if (b == null || b.Owner != c.PlayerId || !b.Active || b.Queue.Count >= MaxQueue) return;
         if (Array.IndexOf(b.Def.Trains, c.Unit) < 0 || !_sim.Content.TryGetUnit(c.Unit, out var def)) return;
         if (!Unlocked(c.PlayerId, def) || Faction(c.PlayerId).Replaces(b.Def)) return;
-        if (Player(c.PlayerId).Honour < def.Honour || (def.Hero && HeroTaken(c.PlayerId, def))) return;
+        if (Player(c.PlayerId).Honour < def.Honour || (def.OneOfAKind && HeroTaken(c.PlayerId, def))) return;
         if (Player(c.PlayerId).Mana < def.Mana) return; // the Fey's wisps and enchanters are paid in mana too
         if (def.Deep && !_sim.Boats.Launch(b, def, out _, out _, out _)) return; // a deep-draft ship needs the sea by its dock
         if (!TrySpend(c.PlayerId, def.Cost, b.X + b.Def.SizeX / 2, b.Z + b.Def.SizeZ / 2)) return;

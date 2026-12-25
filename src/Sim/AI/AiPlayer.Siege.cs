@@ -38,12 +38,12 @@ public sealed partial class AiPlayer
     /// <summary>The wave's catapults handled this look, and its soldiers screening them: the rest of the wave's orders leave them be.</summary>
     private readonly List<int> _engines = new(), _shield = new();
 
-    /// <summary>True if the building trains only siege engines (a siege workshop): it is not counted as a barracks.</summary>
+    /// <summary>True if the building trains only siege engines (and a colossus: a siege workshop): it is not counted as a barracks.</summary>
     public static bool SiegeWorks(Simulation sim, BuildingDef def)
     {
         if (def.Kind != BuildingKind.Barracks || def.Trains.Length == 0) return false;
         foreach (string id in def.Trains)
-            if (!sim.Content.TryGetUnit(id, out var d) || !(Engine(d) || d.SiegeTower)) return false;
+            if (!sim.Content.TryGetUnit(id, out var d) || !(Engine(d) || d.SiegeTower || d.Colossus != null)) return false; // the Settlers' iron colossus is built there too
         return true;
     }
 

@@ -1739,6 +1739,29 @@ public static partial class UnitModels
             .Orc(lift: 31, legs: false)
             .Box(-2, 46, -1, 1, 46, 2, Iron).Box(-3, 46, 0, -3, 48, 0, Bone).Box(2, 46, 0, 2, 48, 0, Bone) // horned helm
             .Box(3, 36, 1, 3, 50, 1, Wood).Box(3, 51, 1, 3, 53, 1, Steel),              // and goad spear
+        // The colossi (see "Colossi" in docs/rules.md); their low-poly sculpts (scripts/restyle/colossi.py) show instead
+        // unless detailed units are off. The iron colossus: the stone giant's frame in riveted iron, a furnace in its chest.
+        "iron_colossus" => Make("stone_giant")!.Recolor(Rock, Iron).Recolor(DarkRock, Dark).Recolor(Leaf, Steel)
+            .Box(-3, 26, 7, 2, 30, 8, Fire)                                              // the furnace grille
+            .Box(-2, 8, 5, 1, 20, 6, Team)                                               // the tabard
+            .Box(-3, 37, 10, 2, 37, 10, Fire)                                            // the helm's slit
+            .Box(12, 0, -1, 12, 12, 1, Wood).Box(10, 0, -3, 14, 3, 3, Iron),             // the hammer
+        // The war mammoth: a shaggy beast with long tusks and a timber tower on its back.
+        "war_mammoth" => new Builder()
+            .Box(-8, 0, -12, -4, 10, -8, DarkFur).Box(3, 0, -12, 7, 10, -8, DarkFur)    // hind legs
+            .Box(-8, 0, 6, -4, 10, 10, DarkFur).Box(3, 0, 6, 7, 10, 10, DarkFur)        // forelegs
+            .Box(-9, 8, -15, 8, 24, 13, Rock)                                            // the body
+            .Box(-10, 14, -8, 9, 22, 6, TeamDark)                                        // the saddle cloth
+            .Box(-6, 14, 13, 5, 24, 19, DarkRock)                                        // the head
+            .Box(-2, 2, 19, 1, 14, 21, DarkRock)                                         // the trunk
+            .Box(-5, 6, 19, -4, 12, 24, Bone).Box(3, 6, 19, 4, 12, 24, Bone)             // tusks
+            .Box(-5, 12, 24, -4, 15, 25, Bone).Box(3, 12, 24, 4, 15, 25, Bone)
+            .Box(-6, 25, -8, 5, 31, 6, Wood).Box(-6, 32, -8, -6, 36, -8, Team).Box(5, 32, 6, 5, 36, 6, Team) // the tower and banners
+            .Box(-3, 30, -3, -2, 32, -2, OrcSkin).Box(1, 30, 1, 2, 32, 2, OrcSkin),      // its crew
+        // The bone colossus: the stone giant's frame in bone, soul-fire in its chest and eyes.
+        "bone_colossus" => Make("stone_giant")!.Recolor(Rock, Bone).Recolor(DarkRock, Bone).Recolor(Leaf, Bone).Recolor(Fire, SoulFire)
+            .Box(-3, 25, 7, 2, 29, 8, SoulFire)                                          // the core through the ribs
+            .Box(-3, 40, 2, 2, 41, 9, Iron),                                             // its iron crown
         "wolf_rider" => new Builder().Wolf(DarkFur, Fur, big: true)
             .Box(-3, 6, -4, 2, 9, 1, TeamDark)                                           // saddle cloth down the flanks
             .Orc(lift: 4, legs: false)

@@ -439,6 +439,18 @@ public enum GameEventKind : byte
     /// (<see cref="Economy.Good"/>), <see cref="GameEvent.Detail"/> how many; (x, y, z) the storage they went into.
     /// </summary>
     GiftReceived,
+    /// <summary>
+    /// A colossus came into the world (see <c>CombatSystem.Colossi.cs</c>); every player is told. (x, y, z) is where it
+    /// stands, <see cref="GameEvent.Subject"/> its unit id, <see cref="GameEvent.Def"/> its unit type and
+    /// <see cref="GameEvent.Detail"/> its owner.
+    /// </summary>
+    ColossusComes,
+    /// <summary>
+    /// A colossus fell (see <c>CombatSystem.Colossi.cs</c>); every player is told. (x, y, z) is where it fell,
+    /// <see cref="GameEvent.Subject"/> its unit id, <see cref="GameEvent.Def"/> its unit type and
+    /// <see cref="GameEvent.Detail"/> its owner.
+    /// </summary>
+    ColossusFalls,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -519,6 +531,15 @@ public sealed partial class EventLog
         if (player < 0 || player >= Simulation.WildPlayer) return;
         _events.Add(new GameEvent(_nextSeq++, _sim.Tick, player, kind, x, y, z, subject, def, detail));
         if (_events.Count > Capacity) _events.RemoveRange(0, _events.Count - Capacity);
+    }
+
+    /// <summary>Colossus i (an index) came into the world, or fell (<paramref name="fell"/>): every player is told.</summary>
+    internal void Colossus(int i, bool fell)
+    {
+        var u = _sim.Units;
+        for (int p = 0; p < Simulation.WildPlayer; p++)
+            Add(p, fell ? GameEventKind.ColossusFalls : GameEventKind.ColossusComes, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(),
+                u.Id[i], u.Def[i], u.Owner[i]);
     }
 
     /// <summary>Boss i (an index) was wounded near the player's units.</summary>

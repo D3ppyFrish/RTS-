@@ -238,7 +238,7 @@ public class GraveboundTests
     {
         var content = ContentDb.Default;
         var grave = content.Faction("gravebound");
-        Assert.Equal(new[] { "grave_reaping", "grave_soul_mending", "grave_rise_again", "grave_bone_ward", "grave_black_crown" },
+        Assert.Equal(new[] { "grave_reaping", "grave_soul_mending", "grave_rise_again", "grave_bone_colossus", "grave_bone_ward", "grave_black_crown" },
             content.Techs.Where(t => t.Faction == grave).Select(t => t.Id));
         Assert.Equal(grave, content.Building("necropolis").Faction);
         Assert.Equal(BuildingKind.GreatWork, content.Building("necropolis").Kind);

@@ -268,6 +268,7 @@ public static class Codex
     {
         string role = Capital(RoleName(u.Role));
         if (u.Hero) return role + ", hero";
+        if (u.Colossus != null) return "Colossus";
         if (u.EvolvesFrom != null) return $"{role}, from the {Lower(u.EvolvesFrom.Name)}";
         if (u.HiredFrom != null) return $"{role}, hired from the {u.HiredFrom.Name}";
         if (u.Role == UnitRole.Monster && u.IsGame) return "Game";
@@ -279,6 +280,7 @@ public static class Codex
     {
         var t = new List<string>();
         if (u.Hero) t.Add("A hero: one of a kind, and never breaks and runs");
+        if (u.Colossus != null) t.Add("A colossus: one of a kind, towering; never breaks, runs or sleeps, and topples on whoever is under it when it falls");
         if (u.Heal > 0) t.Add($"Heals the most hurt ally within {Number(u.HealRange)} blocks by {u.Heal} every {Seconds(u.HealTicks)}");
         if (u.Regen > 0) t.Add($"Regenerates {u.Regen}% of its hit points a second" + (u.NightRegen ? " out of the daylight" : ""));
         var spells = new List<string>();

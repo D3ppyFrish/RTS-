@@ -335,7 +335,12 @@ for an instant. Water is clear and green over the shallows, where the bed shows 
 light play on it, and dark blue over the deep; foam lies along the shore and round whatever stands in the water,
 breathing in and out with the swell. It mirrors the sky, the more the lower you look across it, glitters toward
 a low sun, and (with the Lighting option at Medium or above) mirrors the land too: the trees on a bank, a ship's
-hull and sails, a town's lit windows at night. A pixel sun hangs in the
+hull and sails, a town's lit windows at night. Past the edge of the map the sea runs on to the horizon.
+The whole picture is graded by the hour and the weather, as a film is: warm light and violet shade in the
+golden hours, clean and vivid at noon, deep blue round the warm lamps by night, steel and hard under a storm
+(which is dark now, the rain a grey veil), soft and pale in fog, cold violet under an eclipse and red under a
+blood moon, with the corners of the screen a little darker (the full renderer, at every Lighting quality).
+A pixel sun hangs in the
 sky where the light comes from (a pixel moon at night); tilt the camera down to the horizon (F) around
 sunrise or sunset, or at night, to see it and the stars. Weather rolls in and out: clouds grey the sky,
 rain falls around the camera and darkens the ground, and a long rain turns grass and soil to dappled brown

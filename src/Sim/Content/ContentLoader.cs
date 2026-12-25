@@ -758,6 +758,73 @@ public static class ContentLoader
             }
         }
 
+        /// <summary>
+        /// A colossus, from <c>"colossus": { "fall": { "length": 6, "width": 1.5, "damage": 120, "seconds": 2, "down": 2 },
+        /// "crew": { "unit": "archer", "count": 3 }, "feeds": 2, "feedRadius": 8, "brittle": { "crush": 50 }, "arrive": 4 }</c>.
+        /// </summary>
+        private ColossusDef? Colossus(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("colossus", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "colossus", $"{owner.Where}, colossus", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"fall\": { ... }, \"crew\": { ... }, \"brittle\": { ... } }");
+                return null;
+            }
+            o.Keys("fall", "crew", "feeds", "feedRadius", "brittle", "arrive");
+            int length = 6, damage = 120, seconds = 2, down = 2;
+            Fix64 width = Fix64.FromRatio(3, 2);
+            if (e.TryGetProperty("fall", out var fe))
+            {
+                var f = new Obj(_errors, owner.File, "fall", $"{owner.Where}, colossus, fall", fe);
+                f.Keys("length", "width", "damage", "seconds", "down");
+                length = f.Int("length", 1, 16, 6);
+                width = f.Decimal("width", Fix64.Half, Fix64.FromInt(4), width, required: false);
+                damage = f.Int("damage", 0, 1000, 120);
+                seconds = f.Int("seconds", 1, 5, 2);
+                down = f.Int("down", 0, 10, 2);
+            }
+            var brittle = new int[3];
+            if (e.TryGetProperty("brittle", out var be))
+            {
+                var b = new Obj(_errors, owner.File, "brittle", $"{owner.Where}, colossus, brittle", be);
+                b.Keys("slash", "pierce", "crush");
+                brittle[(int)AttackKind.Slash] = b.Int("slash", 0, 500, 0);
+                brittle[(int)AttackKind.Pierce] = b.Int("pierce", 0, 500, 0);
+                brittle[(int)AttackKind.Crush] = b.Int("crush", 0, 500, 0);
+            }
+            string? crew = null;
+            int count = 0;
+            if (e.TryGetProperty("crew", out var ce))
+            {
+                var c = new Obj(_errors, owner.File, "crew", $"{owner.Where}, colossus, crew", ce);
+                c.Keys("unit", "count");
+                crew = c.Str("unit", true);
+                count = c.Int("count", 1, 12, 3);
+            }
+            var def = new ColossusDef
+            {
+                FallLength = length,
+                FallWidth = width,
+                FallDamage = damage,
+                FallTicks = seconds * Tps,
+                FallDown = down * Tps,
+                CrewCount = crew != null ? count : 0,
+                Feeds = o.Int("feeds", 0, 50, 0),
+                FeedRadius = o.Int("feedRadius", 1, 32, 8),
+                Brittle = brittle,
+                ArriveRadius = o.Int("arrive", 0, 16, 4),
+            };
+            if (crew != null)
+                _resolve.Add(() =>
+                {
+                    if (!_db.TryGetUnit(crew, out var cu) || cu.Colossus != null || cu.Role == UnitRole.Monster)
+                        o.Error($"\"crew\" is \"{crew}\", which is not a soldier in units.json");
+                    else def.Crew = cu;
+                });
+            return def;
+        }
+
         /// <summary>Flight, from <c>"flies": { "height": 6, "low": 15, "snatch": true }</c> on a unit.</summary>
         private FlightDef? Flight(Obj owner)
         {
@@ -1615,7 +1682,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies", "boss", "dragon");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies", "boss", "dragon", "colossus");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -1720,6 +1787,7 @@ public static class ContentLoader
                 Flight = Flight(o),
                 Dragon = Dragon(o),
                 Boss = Boss(o, o.Enum("attack", AttackKind.Slash, required: false)),
+                Colossus = Colossus(o),
                 Keg = Keg(o),
                 Poison = Poison(o),
                 Fear = o.Int("fear", 0, 100, 0),
@@ -1734,8 +1802,10 @@ public static class ContentLoader
                 o.Error("only a unit that fights hand to hand can hobble (\"hobble\")");
             if (def.Bewitch != null && (!def.CanAttack || def.IsRanged))
                 o.Error("only a unit that fights hand to hand can bewitch (\"bewitch\")");
-            if (def.Boss != null && (def.Role != UnitRole.Monster || !def.CanAttack))
-                o.Error("only a monster that fights is a boss (\"boss\")");
+            if (def.Boss != null && ((def.Role != UnitRole.Monster && def.Colossus == null) || !def.CanAttack))
+                o.Error("only a monster or a colossus that fights is a boss (\"boss\")");
+            if (def.Colossus != null && (def.Boss == null || def.Hero || def.Machine || def.IsBoat || def.Flies || def.Role == UnitRole.Monster))
+                o.Error("a colossus (\"colossus\") fights with a boss's moves (\"boss\") and is no hero, machine, ship, flyer or monster");
             if (def.Flight != null && (def.IsBoat || def.Machine || def.Hero))
                 o.Error("a ship, machine or hero does not fly (\"flies\")");
             if (def.Flight is { Snatch: true } && def.Role != UnitRole.Monster)

@@ -105,8 +105,8 @@ public sealed partial class CombatSystem
     /// <summary>Crushing blows heroes' finishers dealt bosses since the match began.</summary>
     public long BossFinishers { get; private set; }
 
-    /// <summary>True if unit i is a boss fighting as one: a wild monster with a <see cref="BossDef"/>.</summary>
-    public bool IsBoss(int i) => (uint)i < (uint)U.Count && U.Owner[i] == Simulation.WildPlayer && Def(i).Boss != null;
+    /// <summary>True if unit i is a boss fighting as one: a wild monster with a <see cref="BossDef"/>, or a colossus (CombatSystem.Colossi.cs).</summary>
+    public bool IsBoss(int i) => (uint)i < (uint)U.Count && Def(i) is { Boss: not null } d && (U.Owner[i] == Simulation.WildPlayer || d.Colossus != null);
 
     /// <summary>True if boss i stands cracked open after a move now.</summary>
     public bool IsOpen(int i) => (uint)i < (uint)U.Count && _bosses.TryGetValue(U.Id[i], out var b) && b.OpenUntil > _sim.Tick;
@@ -180,7 +180,9 @@ public sealed partial class CombatSystem
         _windups.Clear();
         for (int i = 0; i < u.Count; i++)
         {
-            if (u.Hp[i] <= 0 || u.Owner[i] != Simulation.WildPlayer || Def(i).Boss is not { } boss) continue;
+            if (u.Hp[i] <= 0 || Def(i).Boss is not { } boss) continue;
+            if (Def(i).Colossus is { } colossus) Arrived(i, colossus); // its first step (CombatSystem.Colossi.cs)
+            else if (u.Owner[i] != Simulation.WildPlayer) continue;
             if (!_bosses.TryGetValue(u.Id[i], out var b))
             {
                 _bosses[u.Id[i]] = b = new BossState { Id = u.Id[i], Ready = new long[boss.Moves.Length] };
@@ -195,7 +197,7 @@ public sealed partial class CombatSystem
         {
             _goneBosses.Clear();
             foreach (var (id, _) in _bosses)
-                if (u.IndexOf(id) is var k && (k < 0 || u.Hp[k] <= 0 || u.Owner[k] != Simulation.WildPlayer)) _goneBosses.Add(id);
+                if (u.IndexOf(id) is var k && (k < 0 || u.Hp[k] <= 0 || !IsBoss(k))) _goneBosses.Add(id);
             foreach (int id in _goneBosses) _bosses.Remove(id);
         }
         if (_grounding.Count > 0 && tick % Tps == 0) StepGrounding(); // flyers brought down (CombatSystem.Dragon.cs)
@@ -350,7 +352,7 @@ public sealed partial class CombatSystem
             if (_hitBy[j] == 0) _hitBy[j] = u.Id[i];
             struck++;
         }
-        if (move.Burns > 0) Burn(move, b.X, b.Y, b.Z); // fire (CombatSystem.Dragon.cs)
+        if (move.Burns > 0) Burn(move, b.X, b.Y, b.Z, U.Owner[i]); // fire (CombatSystem.Dragon.cs)
         BossMoves++;
         BossMoveHits += struck;
         _landings.Add(new BossLanding(_sim.Tick, u.Id[i], move, b.X, b.Y, b.Z, struck));

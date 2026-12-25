@@ -112,7 +112,7 @@ public sealed partial class CombatSystem
         var u = U;
         if ((uint)t >= (uint)u.Count) return false;
         var def = Def(t);
-        return !def.Hero && !def.Machine && !def.IsBoat && u.Illusion[t] == 0 && u.Aboard[t] == 0 && !u.Subdued[t]
+        return !def.OneOfAKind && !def.Machine && !def.IsBoat && u.Illusion[t] == 0 && u.Aboard[t] == 0 && !u.Subdued[t]
             && u.Penned[t] == 0 && u.RunStage[t] == 0 && u.Hp[t] > 0;
     }
 

@@ -149,12 +149,14 @@ torches and a campfire around your town hall, and `--focus=swamp` or `--focus=la
 or the first pool of lava (see [Day, night and weather](docs/rules.md#day-night-and-weather)).
 `--lighting=low|medium|high|ultra` sets the Options panel's Lighting for the run, whatever is saved (nothing is
 saved from it), and `--debug-draw=MODE` draws one of the renderer's debug views (`Sdfgi`, the field the traced
-light is cast through; `SdfgiProbes`, `Ssao`, `Ssil`, `Overdraw`, ...). The lighting beyond Low needs the full
+light is cast through; `SdfgiProbes`, `Ssao`, `Ssil`, `Overdraw`, ...), and `--grade=off` leaves the picture as the
+renderer made it, with no colour grade and no vignette. The lighting beyond Low needs the full
 renderer, which is what the game starts with; the screenshot scripts use the compatibility renderer
 (`--rendering-driver opengl3`), which draws Low whatever is picked. `scripts/ui-lighting-screenshots.sh` is the
 one that uses the full renderer: dawn, noon, dusk and night at each Lighting quality, torchlight throwing the
 soldiers' shadows, a held flash of lightning, the lava field by night, the water (the sea shore, the sea toward
-the setting sun, the swamp's trees mirrored in its channels), and the traced light following a wall put
+the setting sun, the swamp's trees mirrored in its channels), the town at dusk, by night and in a storm with and
+without the grade, and the traced light following a wall put
 up in test mode (it needs a Vulkan driver; without a graphics card Mesa's lavapipe does, at a
 second or more a frame).
 Generated maps grow their trees twice the size of the first ones (`RegionGenerator.DefaultTreeScale`), a
@@ -384,7 +386,8 @@ knocks blocks out of the building on that column, as `scripts/ui-repair-screensh
 and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does, and `lair MONSTER X,Z` puts down a lair of that monster with its pack, as `scripts/ui-living-wilds-screenshots.sh` does to set a wolf pack and a boar herd at feud;
 for the look alone, changing nothing in the match: `lighting LEVEL` sets the Lighting quality, `hour H` lights the
 world as at that hour and `sky WEATHER` as in that weather (`off` gives each back to the match), `flash LEVEL` holds
-a flash of lightning at that strength (0 to 1, `off` lets it go), `env PROPERTY VALUE`
+a flash of lightning at that strength (0 to 1, `off` lets it go), `grade on|off` turns the colour grade and
+the vignette on or off, `env PROPERTY VALUE`
 sets a property of the world's Environment by its engine name, `debugdraw MODE` draws a debug view, and `camera`
 takes a place by name (`start0`, `lava`, ...) or `here` in place of `X,Z`).
 `scripts/ui-screenshots.sh` uses it to box-select the starting units, order them to move, pause, and
@@ -518,6 +521,18 @@ a hull, a wading unit's legs). Each facet mirrors the sky as it is drawn and, on
 Lighting up, the land: the mirrored view is followed across the picture already drawn behind the water
 (`mirrored_land`; 14, 26 or 40 steps by Lighting quality, `WorldLighting.WaterMirrorSteps`, `water_mirror` in
 `print`), so it can only show what is on screen.
+A generated map is an island, and the sea does not stop at its edge: `OuterSea.cs` draws one more sheet of
+water in the same material from the edge out to the horizon (found from the water standing on the map's rim,
+`SeaLevelAtEdge`; a handmade map with land at its edge gets none; `outer_sea` in `print`). It has the map's
+waves for its first 40 blocks, fading to flat by 168 (the share of the waves a point has is its UV.x), and its
+facets grow with the distance.
+
+The last thing done to the picture is its grade (`WorldLighting.Grade.cs`, the full renderer only): a 32-cubed
+table of colours the tone mapper looks every pixel up in (`Environment.AdjustmentColorCorrection`), written from
+a look (`Grade`: the colours the dark and the bright tones are drawn toward, contrast, vibrance, lift, gamma)
+blended from the looks for noon, the golden hours, night, storm, fog, an eclipse and a blood moon by the hour and
+the weather (`GradeFor`), and written again only once the look has moved on (`grade_writes` in `print`). A canvas
+layer under the HUD darkens the corners of the screen.
 It is a look only: the rules, the mouse and everything standing on the ground still go by whole blocks, so
 a unit on a smoothed step can stand up to about a sixth of a metre off the drawn slope. The mouse is aimed
 about where the slopes are drawn (`VoxelRay.CastLowPoly`: the ray is marched in half blocks, a step's

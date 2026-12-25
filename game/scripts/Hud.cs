@@ -3034,6 +3034,8 @@ public partial class Hud : CanvasLayer
         if ((a.Tactics & ArmyTactic.Rush) != 0) parts.Add("closing fast on the archers");
         if ((a.Tactics & ArmyTactic.GangUp) != 0)
             parts.Add(_sim.Units.IndexOf(a.BigFoe) is >= 0 and var b ? $"all on the {_sim.Content.Units[_sim.Units.Def[b]].Name.ToLowerInvariant()}" : "all on the great foe");
+        if ((a.Tactics & ArmyTactic.Topple) != 0) parts.Add("bringing down their colossus");
+        if ((a.Tactics & ArmyTactic.Escort) != 0) parts.Add("guarding its colossus");
         if ((a.Tactics & ArmyTactic.Hunt) != 0) parts.Add("riders hunting casters and engines");
         if ((a.Tactics & ArmyTactic.Kite) != 0) parts.Add("archers keeping out of reach");
         if ((a.Tactics & ArmyTactic.Spread) != 0) parts.Add("spread out against area attacks");
