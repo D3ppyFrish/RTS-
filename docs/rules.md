@@ -278,6 +278,43 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   burn it otherwise. The wave's orders leave the raiders alone until the storehouse is taken or burned, a rival
   soldier comes within 10 blocks of it, or 30 seconds pass; then they are the wave's again. One raid at a time.
 
+### Town blueprints
+
+Part of a town kept as a blueprint and laid down again in one click (`Blueprint`, `BlueprintCommand`,
+`Economy/EconomySystem.Blueprints.cs`; game: `PlayerControl.Blueprints.cs`, `BlueprintPanel.cs`, `BlueprintBook.cs`).
+
+- **What a blueprint is**: a name (up to 32 letters) and up to 160 buildings, each a building id and its corner, inside
+  64 by 64 columns. Ready-made ones are data (`data/blueprints.json`, `BlueprintDef`): six for every faction (a walled
+  gate, a watch corner, a cottage row, a farmstead, a barracks yard, a market square) and one for each faction (the
+  Settlers' woodworks, the Orcs' beast yard, the Deepfolk's brood warren, the Elves' glade hamlet, the Dwarves' quarry
+  works, the Reptilians' basking court, Clan Kage's hidden watch, the Fey's fairy circle, the Gravebound's crypt row).
+- **Saving one** (`Blueprint.Of`): the player's finished buildings in a box. Each is kept as everyone's building it
+  stands for: a faction's own building as the one it replaces, an upgraded building as its first tier (centred where
+  the bigger one stood), so a blueprint saved by one faction works for every other. Wall facings, bridges, den
+  buildings, totems and great works are left out. The player's blueprints are kept between matches on their PC.
+- **Laying one out** (`LayOut`): the blueprint's middle goes on the column clicked, turned a quarter clockwise as many
+  times as asked (`Blueprint.Turn`; the buildings themselves keep facing as they always do: only where they stand
+  turns). Each building is the player's faction's own (a barrier the Elves' living wall, a barracks the Deepfolk's
+  brood chamber) and stands at its own ground level, so a blueprint follows uneven ground. One that does not fit
+  where it falls (the ground too steep, something in the way, too close to another building, no water beside a hut)
+  is tried up to 2 columns off (not walls, gates and towers, which must keep their line); if it still does not fit it
+  is left out, and the tool says which and why. A building not yet researched is planned all the same and waits for
+  the research. Buildings of the blueprint keep the usual column apart, walls, gates and towers joined up tight.
+- **Building it** (`StepBlueprints`, every half second): every building that fits is put down as a plan at once
+  (marked out, not paid for: see Plans). The plans are started in a set order: storage first, then houses, farms and
+  orchards, workshops and the rest, barracks, towers, gates, walls and lights last; nearest the player's town hall
+  first among the same kind. A plan is started as soon as it can be paid for, and the order waits there for the goods:
+  later ones are not started ahead of it. At most 2 buildings and 8 wall columns of one blueprint go up at once. The
+  workers selected when it was laid build each one as it starts and go on to the next; automatic workers help as with
+  any site. **Remove the blueprint's plans** on a plan of it takes away what is not yet started (`CancelBlueprintCommand`).
+- **Governors** (`GovernorBlueprintsCommand`, `Automation/AutomationSystem.GovernorBlueprints.cs`): the player ticks
+  which blueprints their town governors may build. When a governed town has nothing more pressing (no building it
+  needs), its governor lays one of them: the one it has laid fewest times in that town, up to 2 each, once the first
+  building of it can be paid for while keeping the goods held in reserve. It goes in the nearest spot round the
+  hall, 10 to 24 columns out, where every building fits turned some way, clear of roads and of ground zoned to keep
+  clear. The governor builds it to the end (keeping the reserve as it pays for each) before laying the next, and lays
+  none with a building not yet researched. The report says "Building your blueprint ...".
+
 ## Town specialities
 
 (`Economy/EconomySystem.Specialities.cs`, `SpecialityTests`.) A town grows good at what it actually does. A town is a
@@ -2593,7 +2630,10 @@ areas, and Orcs who beat a wolf keep it.
   - **Automatic armies** clearing lairs leave it alone unless they have 16 shooters or more and the strength to win
     (`ArmySystem.CanBringDown`), or it is already their target.
   The game draws it as a sculpted wyvern (`scripts/restyle/dragon.py`) whose arms are its wings and flap as the harpy's
-  do, and its lair as a scorched hollow round a heap of gold (`UnitModels.Dens.cs`, `LowPolyDens.Dragon`). All numbers are
+  do in the air. On the ground it goes on all fours (`DetailedUnits.Wyvern.cs`, issue #578): its body tipped level over
+  crouched hind legs, its long neck rising forward with the head held level, the wrists of its folded wings planted as
+  forefeet with the elbows up like a bat's, stepping in diagonal pairs as it walks; it fights by rearing back with its
+  wings flung open and throwing itself down claws and jaws first, and rears up roaring over a kill. Its lair as a scorched hollow round a heap of gold (`UnitModels.Dens.cs`, `LowPolyDens.Dragon`). All numbers are
   first guesses for playtesting.
 - **The warlord hunts you** (`WarlordTests`; `warlord` in `data/units.json`, `warlord` in its lair, `LairDef.Warlord`,
   `WarlordDef`, `MonsterSystem.Warlord.cs`): a named raider chief with a war camp in the grassland, one on every map but in
@@ -5846,14 +5886,17 @@ All the numbers are first guesses for playtesting.
 
 `src/Sim/Units/CombatSystem.Colossi.cs`, `src/Sim/Units/ArmySystem.Colossi.cs`: a faction's one towering late unit
 (`"colossus"` on a unit in `data/units.json`, `ColossusDef`), about five times a man's height, the showpiece of a late
-battle. So far the Settlers, the Orcs and the Gravebound have theirs; the other factions' come next. All numbers are
-first guesses for playtesting.
+battle. So far the Settlers, the Orcs, the Gravebound, the Elves, the Dwarves and the Deepfolk have theirs; the other
+factions' come next. All numbers are first guesses for playtesting.
 
 | Colossus | Faction | Tech | Trained at | Fights | Weak to |
 | --- | --- | --- | --- | --- | --- |
 | Iron colossus | Settlers | The iron colossus (Smelting, Veterans' school) | Siege workshop | A great sweep round it (then stands open), a hammer fall on its foe, a furnace blast at the back line once wounded; soldiers near it hold their nerve | Sappers (+150%), siege engines (+50%) |
 | War mammoth | Orcs | War mammoths (Beast pens, Blood rage) | Barracks | Gores after a run, tramples round it (then stands blowing), tosses its foe, its tower's archers volley at the back line; frightens what it strikes | Spears (+80%) |
 | Bone colossus | Gravebound | The bone colossus (Soul-mending, The reaping) | Barracks | Reaps round it (then stands spent), the dead's hands grasp the back line and hold it; every death near it gives it back 3% of its life | Crushing blows (+60%); no healer mends it |
+| Elder treant | Elves | The elder treant (Wake the wood, Barkskin) | Barracks | Sweeps its boughs round it (then stands rooted), stamps on its foe, roots come up under the back line and hold it; takes root and heals 2% a second standing its ground, and trees spring up round it while it stands still (up to 6) | Blades (+50%), sappers (+80%) |
+| Rune golem | Dwarves | The rune golem (Runes of warding, Smelting) | Barracks | Shakes the ground round it, throwing everyone down (then its runes dim and it stands open), brings its fists down on its foe, hurls boulders at the back line; heavily armoured, sees in the dark, dwarves near it hold firm | Casters (+120%), crushing blows (+30%) |
+| Brood mother | Deepfolk | The brood mother (Molting, Brood warrens) | Brood chamber | Thrashes round it (then stands heaving), shears its foe, sprays acid at the back line; two skitterlings hatch round her every 15 seconds while fewer than eight she hatched live; frightens what she strikes | Ranged units (+50%), arrows and bolts (+50%) |
 
 - **One of a kind**: a player has at most one living or in training, like a hero. It costs a great deal and takes over a
   minute to make.
@@ -5866,13 +5909,15 @@ first guesses for playtesting.
   step are knocked off their feet.
 - **Its fall**: when it dies it goes over, away from whoever struck it down, and two seconds later lands across six or
   seven columns, crushing and knocking down whoever is under it, its own side too. The war mammoth's crew of archers leap
-  clear; the bone colossus breaks apart and its bones get up as five skeletons. Every player is told it fell.
+  clear; the bone colossus breaks apart and its bones get up as five skeletons; two treants step out of the elder treant's
+  crown; six skitterlings spill out of the brood mother. Every player is told it fell.
 - **Armies**: an army that sees an enemy colossus brings it down (the tactic shows as "bringing down their colossus"):
   the soldiers that hurt it most, its weakness, the archers and the heroes go at it, and everyone piles in while it stands
   open. An army whose own colossus is beset guards it ("guarding its colossus"), going first at the foes that hurt it
   most. The general's armies do the same.
-- **Computer players** research their faction's colossus tech late and train the colossus once they have an army of 10
-  soldiers, then send it with their waves.
+- **Computer players** research their faction's colossus tech mid-game and train the colossus once they have an army of
+  10 soldiers, then send it with their waves. Once they have 24 soldiers and still cannot pay for it, they hold back
+  the training that would spend what it needs, to save up for it.
 - **Look**: hand-sculpted low-poly models (`scripts/restyle/colossi.py`), dust thrown out by its first step, a shadow
   lengthening along where it will fall, a slow topple and dust bursting up along its length when it lands
   (`CombatRenderer.Colossi.cs`, `UnitRenderer.Topple`).
@@ -6342,6 +6387,12 @@ played with Survival, and is not offered for network matches.
   share of the way to a reach stage's spot (`"along"`), coming out when the hero is within `"trigger"` columns. A force
   goes for the town hall (battering it from 10 columns out, as a Survival wave does) or for the hero, turning after them
   as they move. An alert says each one is coming, from where, and how many.
+- **Where a spot lands** (a stage's place or a force's, `CampaignSystem.FindSpot`): the nearest dry, open column that can
+  be walked to from the start, within 16 columns of the point that far out on the bearing. With none there (the coast, a
+  lake, a cliff or the map's edge in the way), the point as far out on a bearing beside it, one eighth round either way
+  (clockwise first; a bearing beside it that runs off the map is passed over); only with none on those either does it
+  look nearer in, three quarters as far each time. So a far place stays far: The Grave-shroud's drowned chapel, south of
+  a west start, comes out south-east where the fen is cut off rather than 80 columns out.
 - **Won** when the last stage is done (the match ends with the player the winner); **lost** when the player's town has
   no finished town hall (a Landfall camp still being built keeps them in), when a hero the mission keeps (`"keepHero"`)
   falls, when a stage's time runs out, or on surrender.
@@ -6371,9 +6422,11 @@ played with Survival, and is not offered for network matches.
   the first Brightspear queen buried three hundred years ago; Morvaine the Unburied, Sexton Pell (the one living thrall)
   and the King tell it, Hask Greyhand and Ysolde Brightspear stand against them. *The Bell Beneath* (40 souls gathered
   from grave-robbers and wolves, then the lich raised: an ossuary, Basic magic, Soul-mending, a crypt and 120 souls,
-  with bounty-men and robbers coming), *The Grave-shroud* (the King, who must live, and a warband to the drowned chapel
-  past Hask's dead in the reeds; Hask himself and his dead slain, his Grave-shroud taken up by the King; home past
-  bounty-riders; Soul-mending given, the only mending out there), *The Sealed Deep* (down into the deep caves to the
+  with bounty-men and robbers coming), *The Grave-shroud* (the King, who must live, and a warband south past carrion wolves to
+  the gibbet crossroads; 60 souls reaped there from wolves, bog horrors and fen spiders sent at the King, and the barrow's
+  old graves; on far down the fen, 260 columns from the start, past two ambushes of Hask's dead to the drowned chapel;
+  Hask himself and his dead slain, with the chapel's flooded crypt breaking open after, his Grave-shroud taken up by the
+  King; home past bounty-riders ahead and Hask's last dead behind; Soul-mending given, the only mending out there), *The Sealed Deep* (down into the deep caves to the
   nearest sealed vault, its sentinels beaten and it searched while crawlers and spiders come up at the barrow left
   behind; then the barrow held 3½ minutes against crawlers and a cave wyrm), *Red Moon over the Free Towns* (a blood
   moon announced 45 seconds in; a city-state's town taken with werewolves coming at the barrow, then two held at once,

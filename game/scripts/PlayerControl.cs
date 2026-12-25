@@ -87,7 +87,7 @@ public partial class PlayerControl : Node
     private const float DragThreshold = 6f;
     private const ulong DoubleTapMs = 350;
 
-    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, ArmyGoal, PatrolArea, FleetGoal, Power, AllyCall, Test }
+    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, ArmyGoal, PatrolArea, FleetGoal, Power, AllyCall, Blueprint, SaveBlueprint, Test }
 
     /// <summary>Building hotkeys, in the order the HUD lists them; Key.None for a building placed from its button only.</summary>
     public static readonly (Key Key, string Building)[] BuildKeys =
@@ -259,6 +259,7 @@ public partial class PlayerControl : Node
         _preview.Clear();
         if (_dragging) UnitsInRect(DragRect, _preview);
         UpdateGhost();
+        UpdateBlueprint();
         UpdateRoadPreview();
         UpdateDigPreview();
         UpdateZonePreview();
@@ -282,6 +283,10 @@ public partial class PlayerControl : Node
                             return;
                         case ToolMode.Build:
                             PlaceBuilding(mb.ShiftPressed);
+                            return;
+                        case ToolMode.Blueprint:
+                            PlaceBlueprint(mb.ShiftPressed);
+                            GetViewport().SetInputAsHandled();
                             return;
                         case ToolMode.Road:
                             RoadClick(mb.Position, mb.ShiftPressed);
@@ -397,7 +402,8 @@ public partial class PlayerControl : Node
                 {
                     _leftDown = false;
                     _mousePos = mb.Position;
-                    if (_dragging) BoxSelect(DragRect, mb.ShiftPressed);
+                    if (Tool == ToolMode.SaveBlueprint) { if (_dragging) SaveBlueprintFrom(DragRect); }
+                    else if (_dragging) BoxSelect(DragRect, mb.ShiftPressed);
                     else ClickSelect(mb.Position, mb.ShiftPressed);
                     _dragging = false;
                     _preview.Clear();
@@ -454,6 +460,18 @@ public partial class PlayerControl : Node
         if (code == Key.C && key.ShiftPressed && !key.CtrlPressed)
         {
             ActionCam?.Toggle(); // Shift+C, before C places a farm
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (code == Key.B && key.ShiftPressed && !key.CtrlPressed)
+        {
+            ToggleBlueprints(); // Shift+B, before B places a barracks
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (code == Key.T && key.ShiftPressed && Tool == ToolMode.Blueprint && !key.CtrlPressed)
+        {
+            TurnBlueprint();
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -575,6 +593,7 @@ public partial class PlayerControl : Node
                 if (TechTreeOpen) ToggleTechTree();
                 else if (PrioritiesOpen) TogglePriorities();
                 else if (EmpireOpen) ToggleEmpire();
+                else if (BlueprintsOpen) ToggleBlueprints();
                 else if (Tool != ToolMode.Select) SetTool(ToolMode.Select);
                 else SetSelection(Array.Empty<int>());
                 break;
@@ -1467,6 +1486,9 @@ public partial class PlayerControl : Node
         if (tool != Tool || tool is not (ToolMode.Wall or ToolMode.Bridge or ToolMode.Ramp or ToolMode.Ladder or ToolMode.Dam or ToolMode.EarthWall or ToolMode.IceBridge or ToolMode.Chasm or ToolMode.GrowForest or ToolMode.Flood or ToolMode.Fell or ToolMode.Prospect or ToolMode.Kindle or ToolMode.Stampede)) _wallDragging = false;
         Tool = tool;
         if (tool != ToolMode.Build) BuildDef = null;
+        if (tool != ToolMode.Blueprint) PlacingBlueprint = null;
+        _blueprintSpots.Clear();
+        _blueprintPicked.Clear();
         if (tool != ToolMode.Road) _roadStarted = false;
         if (tool != ToolMode.Dig) _digDragging = false;
         if (tool != ToolMode.Zone) _zoneDragging = false;
@@ -1617,6 +1639,7 @@ public partial class PlayerControl : Node
         if (b == null || b.Owner != LocalPlayer || b.Def.Kind != BuildingKind.TownHall) return;
         var focus = b.Governor != GovernorFocus.None ? b.Governor : _lastFocus.GetValueOrDefault(b.Id, GovernorFocus.Growth);
         if (b.Governor != GovernorFocus.None) _lastFocus[b.Id] = b.Governor;
+        SendGovernorBlueprints();
         _sim.Schedule(_sim.Tick, new GovernCommand(LocalPlayer, b.Id, mode == GovernorMode.Off ? GovernorFocus.None : focus, mode));
         if (mode == GovernorMode.Off && Tool == ToolMode.Zone) SetTool(ToolMode.Select);
         Changed?.Invoke();
@@ -3831,7 +3854,7 @@ public partial class PlayerControl : Node
     {
         TechTreeOpen = !TechTreeOpen;
         PickedTech = null;
-        if (TechTreeOpen) PrioritiesOpen = EmpireOpen = false;
+        if (TechTreeOpen) PrioritiesOpen = EmpireOpen = BlueprintsOpen = false;
         Changed?.Invoke();
     }
 
@@ -3855,7 +3878,7 @@ public partial class PlayerControl : Node
     public void TogglePriorities()
     {
         PrioritiesOpen = !PrioritiesOpen;
-        if (PrioritiesOpen) TechTreeOpen = EmpireOpen = false;
+        if (PrioritiesOpen) TechTreeOpen = EmpireOpen = BlueprintsOpen = false;
         Changed?.Invoke();
     }
 
@@ -3867,7 +3890,7 @@ public partial class PlayerControl : Node
     public void ToggleEmpire()
     {
         EmpireOpen = !EmpireOpen;
-        if (EmpireOpen) TechTreeOpen = PrioritiesOpen = false;
+        if (EmpireOpen) TechTreeOpen = PrioritiesOpen = BlueprintsOpen = false;
         Changed?.Invoke();
     }
 
@@ -3880,6 +3903,7 @@ public partial class PlayerControl : Node
         var b = _sim.Buildings.Get(hall);
         if (b == null || b.Owner != LocalPlayer || b.Def.Kind != BuildingKind.TownHall) return;
         var mode = b.GovernorMode == GovernorMode.Off ? GovernorMode.On : b.GovernorMode;
+        SendGovernorBlueprints();
         _sim.Schedule(_sim.Tick, new GovernCommand(LocalPlayer, b.Id, focus, mode));
         Changed?.Invoke();
     }
@@ -5108,7 +5132,7 @@ public partial class PlayerControl : Node
         return $"selected={_selected.Count} first_id={(_selected.Count > 0 ? _selected[0] : 0)} own={own.Count} preview={_preview.Count} dragging={(_dragging ? 1 : 0)} " +
                $"paused={(_clock.Paused ? 1 : 0)} speed={_clock.Speed} slice={_slice.Level} tool={Tool} " +
                $"working={working} buildings={buildings} sites={sites} building={building} look={(sel != null ? sel.Look.ToString().ToLowerInvariant() : "none")} queue={sel?.Queue.Count ?? 0} rally={(sel is { HasRally: true } ? $"{sel.RallyX},{sel.RallyZ}" : "none")} " +
-               $"ghost={(Ghost.Visible ? Ghost.Result.ToString() : "none")} road={_roadPreview.Count} " +
+               DescribeBlueprints() + $"ghost={(Ghost.Visible ? Ghost.Result.ToString() : "none")} road={_roadPreview.Count} " +
                $"plans={plans} plans_ready={ready} plan_mode={(PlanMode ? 1 : 0)} " +
                $"supply={(supply.Count > 0 ? string.Join(',', supply) : "none")} on_supply={onSupply} carts={carts} carts_on_supply={cartsOnSupply} cart_load={cartLoad} " +
                $"ponies={ponies} ponies_bringing={poniesBringing} pony_load={ponyLoad} due={due} " +
@@ -5129,7 +5153,7 @@ public partial class PlayerControl : Node
                $"sleep_casters={OwnSleepers().Count} sleeps={_sim.Combat.SleepsCast} slept={_sim.Combat.Slept} woken={_sim.Combat.Woken} asleep={Sleeping()} dens_asleep={_sim.Monsters.Lairs.Count(l => l.Sleeping && l.Monster.Dragon == null)} night_hunters={NightHunters()} barrows={Barrows().Count()} barrows_asleep={Barrows().Count(l => l.Sleeping)} walking_dead={WalkingDead()} barrow_walks={Barrows().Sum(l => l.Walks)} rite={Barrows().Select(l => l.Rite / Simulation.TicksPerSecond).DefaultIfEmpty(0).Max()} consecrated={_sim.Monsters.Lairs.Count(l => l.Consecrated)} hydra_state={HydraState()} hydra_rampages={_sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Rampage != null).Sum(l => l.Rampages)} " +
                $"dragon_state={DragonState()} dragon_flying={(Dragon() is { } dr && _sim.Combat.Aloft(dr.Unit) ? 1 : 0)} dragon_grounding={(Dragon() is { } dg ? _sim.Combat.GroundingPercent(dg.Unit) : 0)} dragon_groundings={_sim.Combat.Groundings} dragon_burned={_sim.Combat.BuildingsBurned} dragon_scorched={_sim.Monsters.DragonScorched} dragon_stolen={_sim.Monsters.DragonGoldStolen} " +
                $"necromancers={Necromancers().Count()} necro_state={Necromancers().Select(l => l.Necro.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} raisings={_sim.Monsters.Lairs.Sum(l => l.Raisings)} necro_raised={_sim.Monsters.Lairs.Sum(l => l.Raised)} risen={_sim.Monsters.Lairs.Sum(l => l.Risen.Count)} risen_marching={_sim.Monsters.Lairs.Sum(l => l.Marching.Count)} necros_slain={_sim.Monsters.Lairs.Count(l => l.Monster.Lair!.Necro != null && l.Cleared)} " +
-               $"colossi_arrived={_sim.Combat.ColossiArrived} colossi_fallen={_sim.Combat.ColossiFallen} topple_hits={_sim.Combat.ToppleHits} toppling={_sim.Combat.Topplings.Count} " +
+               $"colossi_arrived={_sim.Combat.ColossiArrived} colossi_fallen={_sim.Combat.ColossiFallen} topple_hits={_sim.Combat.ToppleHits} toppling={_sim.Combat.Topplings.Count} colossi_hatched={_sim.Combat.ColossusHatched} " +
                $"boss_windups={_sim.Combat.Windups.Count} boss_moves={_sim.Combat.BossMoves} boss_landed={(_sim.Combat.Landings.Count > 0 ? _sim.Tick - _sim.Combat.Landings[^1].Tick : -1)} boss_hits={_sim.Combat.BossMoveHits} dodges={_sim.Combat.Dodges} boss_interrupts={_sim.Combat.BossInterrupts} boss_finishers={_sim.Combat.BossFinishers} " +
                $"warlords={_sim.Monsters.Warlords.Count(l => !l.Cleared)} warlord_state={_sim.Monsters.Warlords.Select(l => l.Warlord.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} warlord_escapes={_sim.Monsters.Warlords.Sum(l => l.Escapes)} warband={_sim.Monsters.Warlords.Sum(l => l.Band.Count)} warlord_prepared={_sim.Monsters.Warlords.Select(l => l.Prepared.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} warlord_rival={_sim.Monsters.Warlords.Select(l => l.Rival).LastOrDefault(-1)} warlord_taunts={_sim.Events.All.Count(e => e.Kind == GameEventKind.WarlordTaunt)} " +
                $"hideouts={Hideouts().Count()} bandit_state={Hideouts().Select(l => l.Waylay.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} ambushes={Hideouts().Sum(l => l.Ambushes)} bandits_robbed={Hideouts().Sum(l => l.Robbed)} lying_in_wait={Enumerable.Range(0, _sim.Units.Count).Count(_sim.Monsters.LyingInWait)} " +

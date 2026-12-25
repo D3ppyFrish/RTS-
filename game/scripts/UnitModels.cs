@@ -1539,27 +1539,34 @@ public static partial class UnitModels
         // green with a pale gold belly, a ridge of gold fins down its back to a long tapering tail, and three long necks
         // rising off its shoulders, the middle one tallest and the other two fanning out, each with a wedge of a head,
         // gaping red jaws, white fangs and glowing yellow eyes. A band round the middle neck once it is someone's.
-        // The dragon: a wyvern standing on two great hind legs, blood-red scales, a plated gold belly, a long tail behind, a
-        // horned head held high, its forelimbs its wings: dark red hide hanging behind each arm to the ground. Amber eyes
+        // The dragon: a wyvern on all fours, as the close-up model goes on the ground (DetailedUnits.Wyvern.cs): blood-red
+        // scales, a plated gold belly, its body long and level over crouched hind legs, a long tail sweeping down behind,
+        // a long neck rising forward to a horned head with a long snout, its forelimbs its wings: planted in front as
+        // forelegs and the dark red hide of each mantled out from the shoulders, a bone finger along its top. Amber eyes
         // and the fire in its throat. (Close up it is the sculpted scripts/restyle/dragon.py.)
         "dragon" => new Builder()
-            .Box(-7, 0, 0, -4, 1, 4, Dark).Box(3, 0, 0, 6, 1, 4, Dark)                         // talons
-            .Box(-6, 2, -1, -4, 8, 1, DragonScale).Box(3, 2, -1, 5, 8, 1, DragonScale)         // shanks
-            .Box(-7, 9, -3, 6, 14, 3, DragonScale)                                             // thighs and hips
-            .Box(-3, 8, -8, 2, 12, -4, DragonScale).Box(-2, 4, -14, 1, 8, -9, DragonScale)     // the tail, sweeping down
-            .Box(-1, 1, -20, 1, 3, -15, DragonDark).Box(-1, 0, -24, 0, 1, -21, Bone)
-            .Box(-6, 15, -3, 5, 24, 3, DragonScale).Box(-4, 14, 3, 3, 22, 4, DragonBelly)       // chest, gold belly plates
-            .Box(-5, 18, -4, 4, 24, -4, DragonDark).Box(-1, 25, -5, 0, 26, -4, Bone)            // dark back, a spine
-            .Box(-3, 25, -1, 2, 29, 3, DragonScale).Box(-1, 26, 4, 0, 28, 4, DragonFire)        // neck, the fire in it
-            .Box(-3, 30, -1, 2, 33, 4, DragonScale).Box(-2, 30, 5, 1, 32, 9, DragonScale)       // skull, long snout
-            .Box(-2, 29, 4, 1, 29, 8, DragonBelly)                                             // jaw
-            .Box(-3, 32, 4, -3, 32, 4, DragonEye).Box(2, 32, 4, 2, 32, 4, DragonEye)           // eyes
-            .Box(-4, 34, -3, -3, 36, 0, Bone).Box(2, 34, -3, 3, 36, 0, Bone)                   // horns sweeping back
-            .Box(-4, 37, -5, -4, 38, -3, Bone).Box(3, 37, -5, 3, 38, -3, Bone)
-            .Box(-8, 13, -1, -7, 23, 1, DragonScale).Box(6, 13, -1, 7, 23, 1, DragonScale)     // arms
-            .Box(-9, 2, -12, -9, 23, -2, DragonHide).Box(8, 2, -12, 8, 23, -2, DragonHide)     // the wings behind them
-            .Box(-9, 23, -2, -9, 23, 0, Bone).Box(8, 23, -2, 8, 23, 0, Bone)
-            .Box(-9, 2, -12, -9, 4, -6, DragonDark).Box(8, 2, -12, 8, 4, -6, DragonDark),
+            .Box(-7, 0, -4, -4, 1, 0, Dark).Box(3, 0, -4, 6, 1, 0, Dark)                       // hind talons
+            .Box(-7, 1, -6, -5, 5, -4, DragonScale).Box(4, 1, -6, 6, 5, -4, DragonScale)       // shanks
+            .Box(-8, 6, -8, -4, 13, -1, DragonScale).Box(3, 6, -8, 7, 13, -1, DragonScale)     // crouched thighs
+            .Box(-8, 0, 8, -6, 0, 11, Dark).Box(5, 0, 8, 7, 0, 11, Dark)                       // fore talons
+            .Box(-8, 1, 7, -6, 11, 9, DragonScale).Box(5, 1, 7, 7, 11, 9, DragonScale)         // forelegs, the wings' wrists
+            .Box(-6, 9, -7, 5, 16, 9, DragonScale).Box(-4, 8, -5, 3, 8, 8, DragonBelly)         // body, gold belly plates
+            .Box(-5, 17, -6, 4, 17, 8, DragonDark)                                             // dark back
+            .Box(-1, 18, -4, 0, 18, -3, Bone).Box(-1, 18, 0, 0, 18, 1, Bone).Box(-1, 18, 4, 0, 18, 5, Bone) // spines
+            .Box(-2, 10, -13, 1, 14, -8, DragonScale).Box(-1, 7, -19, 0, 11, -14, DragonScale) // the tail, sweeping down
+            .Box(-1, 4, -24, 0, 7, -20, DragonDark).Box(-1, 3, -27, 1, 4, -25, Bone)
+            .Box(-2, 15, 9, 1, 21, 12, DragonScale).Box(-2, 20, 12, 1, 24, 14, DragonScale)     // neck rising forward
+            .Box(-1, 15, 13, 0, 19, 13, DragonFire)                                            // the fire in its throat
+            .Box(-3, 24, 12, 2, 27, 16, DragonScale).Box(-2, 24, 17, 1, 26, 21, DragonScale)    // skull, long snout
+            .Box(-2, 23, 14, 1, 23, 20, DragonBelly)                                           // jaw
+            .Box(-3, 26, 16, -3, 26, 16, DragonEye).Box(2, 26, 16, 2, 26, 16, DragonEye)       // eyes
+            .Box(-3, 28, 10, -2, 29, 12, Bone).Box(1, 28, 10, 2, 29, 12, Bone)                 // horns sweeping back
+            .Box(-3, 30, 8, -3, 30, 9, Bone).Box(2, 30, 8, 2, 30, 9, Bone)
+            .Box(-12, 17, -6, -7, 17, 7, DragonHide).Box(6, 17, -6, 11, 17, 7, DragonHide)     // the wings mantled out
+            .Box(-17, 19, -4, -13, 19, 6, DragonHide).Box(12, 19, -4, 16, 19, 6, DragonHide)
+            .Box(-12, 18, 7, -7, 18, 8, Bone).Box(6, 18, 7, 11, 18, 8, Bone)                   // the bone along each
+            .Box(-17, 20, 6, -13, 20, 7, Bone).Box(12, 20, 6, 16, 20, 7, Bone)
+            .Box(-17, 19, -6, -13, 19, -5, DragonDark).Box(12, 19, -6, 16, 19, -5, DragonDark), // ragged trailing edge
         "hydra" => new Builder()
             .Box(-10, 0, 3, -6, 6, 7, HydraDark).Box(5, 0, 3, 9, 6, 7, HydraDark)              // front legs
             .Box(-10, 0, -9, -6, 6, -5, HydraDark).Box(5, 0, -9, 9, 6, -5, HydraDark)          // hind legs
@@ -1762,6 +1769,23 @@ public static partial class UnitModels
         "bone_colossus" => Make("stone_giant")!.Recolor(Rock, Bone).Recolor(DarkRock, Bone).Recolor(Leaf, Bone).Recolor(Fire, SoulFire)
             .Box(-3, 25, 7, 2, 29, 8, SoulFire)                                          // the core through the ribs
             .Box(-3, 40, 2, 2, 41, 9, Iron),                                             // its iron crown
+        // The elder treant: the stone giant's frame in bark, a crown of leaves, sap glowing in its eyes.
+        "elder_treant" => Make("stone_giant")!.Recolor(Rock, Bark).Recolor(DarkRock, Bark).Recolor(Fire, Leaf)
+            .Box(-8, 40, -6, 7, 46, 6, Leaf)                                             // the crown of leaves
+            .Box(-3, 18, 6, 2, 19, 7, Team),                                             // the girdle
+        // The rune golem: the stone giant's frame in grey granite, runes glowing gold.
+        "rune_golem" => Make("stone_giant")!.Recolor(Rock, Iron).Recolor(DarkRock, Dark).Recolor(Leaf, Iron)
+            .Box(-1, 27, 7, 0, 29, 8, Fire)                                              // the rune-heart
+            .Box(-2, 18, 6, 1, 24, 7, Team),                                             // the banner
+        // The brood mother: a vast hive insect, six legs, a swollen abdomen behind.
+        "brood_mother" => new Builder()
+            .Box(-12, 0, -8, -10, 12, -6, Dark).Box(9, 0, -8, 11, 12, -6, Dark)
+            .Box(-12, 0, 2, -10, 12, 4, Dark).Box(9, 0, 2, 11, 12, 4, Dark)
+            .Box(-12, 0, 10, -10, 12, 12, Dark).Box(9, 0, 10, 11, 12, 12, Dark)         // six legs
+            .Box(-7, 6, -2, 6, 16, 14, Iron)                                             // the thorax
+            .Box(-10, 4, -22, 9, 18, -2, Rock)                                           // the abdomen
+            .Box(-5, 6, 14, 4, 15, 21, Dark).Box(-1, 4, 21, 0, 6, 22, Leaf)              // the head, dripping acid
+            .Box(0, 18, -12, 0, 22, -4, Team),                                           // the banner
         "wolf_rider" => new Builder().Wolf(DarkFur, Fur, big: true)
             .Box(-3, 6, -4, 2, 9, 1, TeamDark)                                           // saddle cloth down the flanks
             .Orc(lift: 4, legs: false)

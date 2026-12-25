@@ -875,6 +875,9 @@ public sealed class Simulation
             case BuildCommand b: Economy.Apply(b); break;
             case PlanCommand pc: Economy.Apply(pc); break;
             case CancelPlanCommand cp: Economy.Apply(cp); break;
+            case BlueprintCommand bpc: Economy.Apply(bpc); break;
+            case CancelBlueprintCommand cbp: Economy.Apply(cbp); break;
+            case GovernorBlueprintsCommand gbp: Automation.Apply(gbp); break;
             case CaptureCommand c: Economy.Apply(c); break;
             case BurnCommand b: Economy.Apply(b); break;
             case SabotageCommand sb: Economy.Apply(sb); break;

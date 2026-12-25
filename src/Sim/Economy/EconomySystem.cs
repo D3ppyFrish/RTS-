@@ -594,6 +594,7 @@ public sealed partial class EconomySystem
         MixHonour(ref h);
         MixMarkets(ref h);
         MixZones(ref h);
+        MixBlueprints(ref h);
         return h;
     }
 
@@ -655,6 +656,7 @@ public sealed partial class EconomySystem
         StepLenses();
         StepDeepFinds();
         SettlePrices();
+        StepBlueprints(); // town blueprints started as goods come in (EconomySystem.Blueprints.cs)
         StepSpecialities(); // what each town has grown good at (EconomySystem.Specialities.cs)
         if (_sim.Tick % Tps == 0) SampleFood();
     }

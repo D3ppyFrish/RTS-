@@ -70,6 +70,11 @@ public static class GameSettings
     public static int RotateSpeed { get; private set; } = 100;
     /// <summary>Move the camera when the mouse touches the edge of the window.</summary>
     public static bool EdgeScroll { get; private set; } = true;
+    /// <summary>
+    /// With the camera brought in close, the land far behind what it looks at softly out of focus
+    /// (<see cref="WorldLighting"/>'s soft focus; the full renderer at Lighting High or Ultra).
+    /// </summary>
+    public static bool SoftFocus { get; private set; } = true;
     /// <summary>An alert after each battle that opens its report (see <see cref="BattleReportPanel"/>); the reports are kept either way.</summary>
     public static bool BattleAlerts { get; private set; } = true;
 
@@ -151,6 +156,7 @@ public static class GameSettings
             PanSpeed = Math.Clamp((int)cfg.GetValue("camera", "pan_speed", PanSpeed), 25, 300);
             RotateSpeed = Math.Clamp((int)cfg.GetValue("camera", "rotate_speed", RotateSpeed), 25, 300);
             EdgeScroll = (bool)cfg.GetValue("camera", "edge_scroll", EdgeScroll);
+            SoftFocus = (bool)cfg.GetValue("camera", "soft_focus", SoftFocus);
             BattleAlerts = (bool)cfg.GetValue("alerts", "battle_reports", BattleAlerts);
             Hints = (bool)cfg.GetValue("hints", "on", Hints);
             foreach (var id in ((string)cfg.GetValue("hints", "seen", "")).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -171,6 +177,7 @@ public static class GameSettings
     public static void SetPanSpeed(int percent) { PanSpeed = Math.Clamp(percent, 25, 300); Done(); }
     public static void SetRotateSpeed(int percent) { RotateSpeed = Math.Clamp(percent, 25, 300); Done(); }
     public static void SetEdgeScroll(bool on) { EdgeScroll = on; Done(); }
+    public static void SetSoftFocus(bool on) { SoftFocus = on; Done(); }
     public static void SetBattleAlerts(bool on) { BattleAlerts = on; Done(); }
 
     /// <summary>The lighting for this run whatever is saved (<c>--lighting=low|medium|high|ultra</c>), for screenshots.</summary>
@@ -219,6 +226,7 @@ public static class GameSettings
         TownLife = TownLifeLevel.Full;
         PanSpeed = RotateSpeed = 100;
         EdgeScroll = true;
+        SoftFocus = true;
         BattleAlerts = true;
         Hints = UseSaved || _hintsForced;
         Done(window: true);
@@ -254,6 +262,7 @@ public static class GameSettings
         cfg.SetValue("camera", "pan_speed", PanSpeed);
         cfg.SetValue("camera", "rotate_speed", RotateSpeed);
         cfg.SetValue("camera", "edge_scroll", EdgeScroll);
+        cfg.SetValue("camera", "soft_focus", SoftFocus);
         cfg.SetValue("alerts", "battle_reports", BattleAlerts);
         cfg.SetValue("hints", "on", Hints);
         cfg.SetValue("hints", "seen", string.Join(",", SeenHints));
@@ -289,6 +298,6 @@ public static class GameSettings
     /// <summary>The options, for scripted checks.</summary>
     public static string Describe() => string.Create(CultureInfo.InvariantCulture,
         $"fullscreen={(Fullscreen ? 1 : 0)} vsync={(VSync ? 1 : 0)} max_fps={MaxFps} render_scale={RenderScale} " +
-        $"shadows={Shadows.ToString().ToLowerInvariant()} lighting={Lighting.ToString().ToLowerInvariant()} town_life={TownLife.ToString().ToLowerInvariant()} pan_speed={PanSpeed} rotate_speed={RotateSpeed} edge_scroll={(EdgeScroll ? 1 : 0)} hints={(Hints ? 1 : 0)} hints_seen={SeenHints.Count} ") +
+        $"shadows={Shadows.ToString().ToLowerInvariant()} lighting={Lighting.ToString().ToLowerInvariant()} town_life={TownLife.ToString().ToLowerInvariant()} pan_speed={PanSpeed} rotate_speed={RotateSpeed} edge_scroll={(EdgeScroll ? 1 : 0)} soft_focus_on={(SoftFocus ? 1 : 0)} hints={(Hints ? 1 : 0)} hints_seen={SeenHints.Count} ") +
         Sound.SoundSettings.Describe();
 }

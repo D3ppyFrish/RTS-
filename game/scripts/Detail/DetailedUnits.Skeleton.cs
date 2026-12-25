@@ -237,7 +237,12 @@ public partial class DetailedUnits
         public float ArmB, SpreadB, SweepB, ReachB, ElbowB, AimB, BladeB, YawB;
         /// <summary>The hips moved in the unit's own frame (to its side, up, forward) and the whole unit turned.</summary>
         public float X, Y, Z, Yaw;
-        public const int Count = 41;
+        /// <summary>
+        /// A wyvern on all fours (see <see cref="OnAllFours"/>): how far its arms are planted on the ground as forelegs
+        /// rather than where the arm numbers above put them, and each forefoot up and forward from where it is planted.
+        /// </summary>
+        public float Plant, HandAY, HandAZ, HandBY, HandBZ;
+        public const int Count = 46;
         public const int Body = 12, Head = 18, Arms = 21, Root = 37;
     }
 
@@ -720,7 +725,9 @@ public partial class DetailedUnits
             j.Turn += 0.22f * look * still * (1f - m.Fight);
             j.Tilt += 0.03f * shift * still;
         }
-        if (m.Fight > 0f)
+        // A wyvern on all fours fights as a beast (OnAllFours), not as a person with a weapon.
+        bool fours = rig.Fours && sk.HasLegs;
+        if (m.Fight > 0f && !fours)
         {
             var st = Striking(in m, sk.Shield == free, time, id, ref feel);
             float f = m.Fight;
@@ -776,7 +783,7 @@ public partial class DetailedUnits
             (feel.Body, feel.Head, feel.HeadDamp) = (24f, 15f, 0.45f);
         }
         // Cutting down a foe: the weapon thrust up high over it, the chest out, the head thrown back.
-        if (m.Flourish > 0f)
+        if (m.Flourish > 0f && !fours)
         {
             float f = m.Flourish;
             var high = new ArmAt(-2.9f + 0.06f * Mathf.Sin(time * 15f + id), 0.3f, 0.1f, 0.97f, -3.2f + 0.1f * Mathf.Sin(time * 15f + id), 0.1f);
@@ -788,6 +795,7 @@ public partial class DetailedUnits
             j.Nod = Mix(j.Nod, -0.3f, f);
             j.Y += 0.02f * size * f;
         }
+        if (fours) OnAllFours(sk, rig, in m, time, id, phase, in gait, ref j, ref g, ref feel);
         if (m.Fly > 0f) Flap(sk, rig, in m, time, id, ref j, ref feel);
         if (m.Death is { } death) DyingSkel(sk, death, id, ref j, ref feel);
         if (Bend) Exercise(sk, time, ref j);
@@ -1364,12 +1372,14 @@ public partial class DetailedUnits
             float length = arm.L1 + arm.L2;
             var way = Way(a ? j.ArmA : j.ArmB, a ? j.SpreadA : j.SpreadB, a ? j.SweepA : j.SweepB, x);
             float reach = Math.Clamp(a ? j.ReachA : j.ReachB, 0.25f, 1f);
+            if (j.Plant > 0.001f) Planted(sk, side, a, in j, in chest, waist, ref way, ref reach);
             float raise = a ? j.ElbowA : j.ElbowB;
             float aim = Math.Clamp(a ? j.AimA : j.AimB, 0f, 1f);
             var other = new Vector3(x, 0f, -0.3f);
             var perp = Across(ArmPole(x, way, raise), way, other);
             // Near how it stands, its elbow where the model has it.
             float swivel = arm.Swivel0 * Mathf.SmoothStep(0.5f, 0.95f, way.Dot(arm.Way0)) * (1f - Math.Min(1f, Math.Abs(raise)));
+            if (j.Plant > 0.001f) FoldedElbow(x, way, other, in chest, j.Plant, ref perp, ref swivel);
             Vector3 d1, d2, n;
             if (sk.Item[side] == Held.Shield && aim > 0.001f)
             {

@@ -38,7 +38,8 @@ EYE = (255, 60, 30)
 PLANK, PLANK_D = (132, 96, 60), (98, 70, 44)
 BONE_L = (240, 234, 212)
 
-GLOW = {'iron_colossus': (FIRE, FIRE_L), 'war_mammoth': (EYE,), 'bone_colossus': (SOUL, SOUL_L)}
+GLOW = {'iron_colossus': (FIRE, FIRE_L), 'war_mammoth': (EYE,), 'bone_colossus': (SOUL, SOUL_L),
+        'elder_treant': ((150, 255, 90), (220, 255, 170)), 'rune_golem': ((255, 190, 60), (255, 236, 150)), 'brood_mother': ((150, 230, 40), (220, 255, 120))}
 
 
 def bands(g, mask, colour, every, dark, axis=1, width=1.2):
@@ -382,7 +383,228 @@ def bone_colossus():
     return g
 
 
-MAKERS = {'iron_colossus': iron_colossus, 'war_mammoth': war_mammoth, 'bone_colossus': bone_colossus}
+# --- the elder treant --------------------------------------------------------------------------------------------
+
+BARK, BARK_D, BARK_L = (96, 70, 46), (64, 46, 30), (128, 98, 66)
+MOSS, MOSS_D = (88, 120, 52), (60, 88, 36)
+LEAF, LEAF_D, LEAF_L = (70, 128, 50), (46, 92, 34), (110, 160, 70)
+SAP, SAP_L = (150, 255, 90), (220, 255, 170)
+GRANITE, GRANITE_D, GRANITE_L = (118, 116, 112), (84, 82, 80), (150, 148, 142)
+RUNE, RUNE_L = (255, 190, 60), (255, 236, 150)
+CHITIN, CHITIN_D, CHITIN_L = (48, 40, 50), (30, 24, 32), (84, 72, 88)
+ACID, ACID_L = (150, 230, 40), (220, 255, 120)
+BELLY, BELLY_D = (150, 118, 84), (112, 86, 60)
+
+
+def furrows(g, mask, colour, dark):
+    """Bark: the voxels of mask in colour, cut by deep vertical furrows that wander a little."""
+    x, y, z = g.p
+    a = np.arctan2(z - z.mean(), x - x.mean())
+    wob = np.sin(y * 0.11 + a * 3.0) * 0.6
+    g.put(mask & (g.c == g.col(colour)) & (np.sin(a * 11 + wob) > 0.72), dark)
+
+
+def elder_treant():
+    g = Grid(136, 192, 88)
+    cx, cz = 68, 44
+    x, y, z = g.p
+    # two legs of twisted root, splaying into great feet of roots on the ground
+    for sx in (-1, 1):
+        hip, knee, ankle = (cx + sx * 15, 84, cz), (cx + sx * 20, 46, cz + 3), (cx + sx * 22, 12, cz)
+        g.put(g.rod(ankle, knee, 10.0, 10.5), BARK)
+        g.put(g.rod(knee, hip, 11.5, 13.0), BARK)
+        g.put(g.ball(knee, 12), BARK_D)
+        for k, (ox, oz) in enumerate(((10, 14), (-6, 16), (14, -4), (-10, -10), (2, -14))):
+            g.put(g.rod((ankle[0], 10, ankle[2]), (ankle[0] + sx * ox * 1.2, 2.5, ankle[2] + oz), 6.0 - k * 0.4, 2.2), BARK_D)
+    # the trunk: a great oak bole, wider at the hips and shoulders, a hollow face in the bark
+    trunk = g.ell(cx, 112, cz, 26, 36, 20) | g.ell(cx, 136, cz, 30, 18, 21) | g.rod((cx, 84, cz), (cx, 150, cz), 20)
+    g.put(trunk, BARK)
+    furrows(g, trunk, BARK, BARK_D)
+    g.put(trunk & ~g.ell(cx, 120, cz - 2, 25, 40, 18) & (hash01(np.floor(x / 3), np.floor(y / 3), np.floor(z / 3)) > 0.8), BARK_L)
+    # moss on the shoulders and the north side
+    g.put(trunk & (z < cz - 12) & (hash01(np.floor(x / 2), np.floor(y / 4), 1) > 0.55), MOSS_D)
+    # the face: a brow of bark over two deep eyes glowing with sap, a gnarled mouth
+    face = (cx, 142, cz + 18)
+    g.put(g.ell(face[0], face[1] + 7, face[2], 19, 4.5, 5), BARK_D)
+    for sx in (-1, 1):
+        eye = (cx + sx * 8, 140, cz + 19)
+        g.put(g.ell(*eye, 4.6, 3.6, 4), BARK_D)
+        g.put(g.ell(eye[0], eye[1], eye[2] + 1, 3, 2.4, 3), SAP)
+        g.put(g.ball((eye[0], eye[1], eye[2] + 2.4), 1.4), SAP_L)
+    g.put(g.ell(cx, 127, cz + 19, 9, 3, 4), BARK_D)
+    g.put(g.ell(cx, 127, cz + 20, 6.5, 1.6, 3), SAP)
+    # the arms: great boughs from the shoulders, gnarled elbows, hands of branching twigs
+    arms = [((cx - 30, 140, cz), (cx - 44, 108, cz + 4), (cx - 48, 78, cz + 12)),
+            ((cx + 30, 140, cz), (cx + 44, 108, cz + 4), (cx + 48, 78, cz + 12))]
+    for sh, el, wr in arms:
+        g.put(g.rod(sh, el, 10.0, 8.5), BARK)
+        g.put(g.ball(el, 9.5), BARK_D)
+        g.put(g.rod(el, wr, 8.0, 6.5), BARK)
+        w = np.array(wr)
+        for k in range(5):
+            a = (k - 2) * 0.45
+            tip = w + (math.sin(a) * 14, -18 + abs(k - 2) * 3, 6 + math.cos(a) * 4)
+            f = curve([w, w + (math.sin(a) * 6, -8, 4), tip], 8)
+            tube(g, f, 3.4, 1.2, BARK_D if k % 2 else BARK)
+    furrows(g, g.box(0, 70, 0, 136, 150, 88) & (np.abs(x - cx) > 30), BARK, BARK_D)
+    # the crown: boughs up out of the shoulders into a great canopy of leaves, blossoms of the owner's colour in it
+    for k, (ox, oz, top) in enumerate(((-22, -6, 172), (20, -4, 176), (0, -10, 184), (-10, 8, 168), (14, 10, 170))):
+        g.put(g.rod((cx + ox * 0.4, 146, cz + oz * 0.3), (cx + ox, top, cz + oz), 6.5 - k * 0.5, 3.0), BARK_D)
+    leaf = hash01(np.floor(x / 3), np.floor(y / 3), np.floor(z / 3))
+    canopy = (g.ell(cx, 174, cz - 2, 46, 16, 34) | g.ell(cx - 24, 166, cz, 24, 12, 22) | g.ell(cx + 24, 168, cz - 4, 24, 12, 22)
+              | g.ell(cx, 184, cz - 4, 28, 8, 22))
+    canopy &= (leaf < 0.86) & (y >= 152)
+    g.put(canopy, LEAF)
+    g.put(canopy & (leaf < 0.3), LEAF_D)
+    g.put(canopy & (leaf > 0.74), LEAF_L)
+    g.put(canopy & (hash01(np.floor(x / 4), np.floor(y / 4) + 7, np.floor(z / 4)) > 0.95), TEAM)
+    # vines hanging from the shoulders, a girdle of the owner's colour bound round the trunk
+    for k in range(7):
+        vx = cx - 27 + k * 9
+        f = curve([(vx, 156, cz + 14 - abs(k - 3) * 3), (vx + 1, 132, cz + 21 - abs(k - 3) * 2), (vx - 1, 112 + (k % 3) * 6, cz + 22 - abs(k - 3) * 2)], 8)
+        tube(g, f, 1.4, 1.0, MOSS)
+    g.put(g.ell(cx, 96, cz, 25, 3.2, 20.5) & ~g.ell(cx, 96, cz, 22, 4, 17.5), TEAM)
+    g.put(g.ell(cx, 93.5, cz, 25, 0.8, 20.5) & ~g.ell(cx, 93.5, cz, 22, 2, 17.5), TEAM_D)
+    g.write('elder_treant')
+    return g
+
+
+# --- the rune golem ----------------------------------------------------------------------------------------------
+
+def runes(g, mask, every, colour, light):
+    """Rune lines cut into stone and glowing: short strokes on a grid over the mask's skin."""
+    x, y, z = g.p
+    h = hash01(np.floor(x / every), np.floor(y / every), np.floor(z / every))
+    stroke = ((np.abs((y % every) - every / 2) < 1.0) & (h > 0.8)) | ((np.abs((x % every) - every / 2) < 1.0) & (h < 0.1))
+    g.put(mask & stroke, colour)
+    g.put(mask & stroke & (h > 0.92), light)
+
+
+def rune_golem():
+    g = Grid(132, 176, 84)
+    cx, cz = 66, 42
+    x, y, z = g.p
+    stone = hash01(np.floor(x / 4), np.floor(y / 4), np.floor(z / 4))
+    # thick legs of stacked stone, iron bands at the knee and ankle, blocky feet
+    for sx in (-1, 1):
+        hip, knee, ankle = (cx + sx * 16, 80, cz), (cx + sx * 18, 44, cz + 2), (cx + sx * 19, 12, cz)
+        g.put(g.rod(ankle, knee, 11.0, 12.0), GRANITE)
+        g.put(g.rod(knee, hip, 13.0, 14.0), GRANITE)
+        g.put(g.ell(knee[0], knee[1], knee[2], 14, 5, 14) & ~g.ell(knee[0], knee[1], knee[2], 12, 7, 12), IRON_D)
+        g.put(g.ell(ankle[0], ankle[1] + 2, ankle[2], 12.5, 3, 12.5) & ~g.ell(ankle[0], ankle[1] + 2, ankle[2], 10.5, 5, 10.5), IRON_D)
+        g.put(g.box(ankle[0] - 12, 0, ankle[2] - 11, ankle[0] + 12, 11, ankle[2] + 17), GRANITE_D)
+    # the trunk: a great slab of a chest on a narrower waist, cracks and runes in it, a glowing rune-heart
+    g.put(g.ell(cx, 92, cz, 24, 14, 17), GRANITE_D)
+    chest = g.box(cx - 34, 104, cz - 20, cx + 34, 146, cz + 20) & g.ell(cx, 124, cz, 44, 32, 26)
+    g.put(chest, GRANITE)
+    g.put(chest & (stone < 0.25), GRANITE_D)
+    g.put(chest & (stone > 0.85), GRANITE_L)
+    g.put(g.ell(cx, 124, cz, 46, 34, 22) & ~g.ell(cx, 124, cz, 44, 30, 21) & (np.abs(y - 112) < 3), IRON_D)  # an iron band
+    heart = g.ell(cx, 128, cz + 19, 7, 8, 4)
+    g.put(heart, RUNE)
+    g.put(g.ell(cx, 128, cz + 20, 3.5, 4, 3), RUNE_L)
+    runes(g, chest & ~g.ell(cx, 124, cz, 42, 30, 24), 9, RUNE, RUNE_L)
+    # the head: a squat block sunk between the shoulders, a heavy brow, two glowing eyes
+    head = g.box(cx - 13, 146, cz - 10, cx + 13, 166, cz + 14) & g.ell(cx, 156, cz + 2, 17, 14, 16)
+    g.put(head, GRANITE)
+    g.put(g.box(cx - 14, 158, cz + 8, cx + 14, 163, cz + 16) & g.ell(cx, 156, cz + 2, 18, 15, 17), GRANITE_D)
+    for sx in (-1, 1):
+        g.put(g.box(cx + sx * 7 - 3, 153, cz + 12, cx + sx * 7 + 3, 157, cz + 16), RUNE)
+        g.put(g.box(cx + sx * 7 - 1.2, 154, cz + 13, cx + sx * 7 + 1.2, 156, cz + 16.5), RUNE_L)
+    g.put(g.box(cx - 3, 164, cz - 4, cx + 3, 170, cz + 8), RUNE)  # a crest rune
+    # great shoulders of boulders, banner of the owner's colour hung from one
+    for sx in (-1, 1):
+        sh = (cx + sx * 38, 140, cz)
+        g.put(g.ell(*sh, 15, 13, 15), GRANITE)
+        g.put(g.ell(*sh, 15, 13, 15) & (stone < 0.3), GRANITE_D)
+        g.put(g.ell(sh[0], sh[1] + 2, sh[2], 16, 3, 16) & ~g.ell(sh[0], sh[1] + 2, sh[2], 14, 5, 14), IRON_D)
+    flag = g.box(cx - 12, 92, cz + 17, cx + 12, 108, cz + 20) | (g.box(cx - 9, 80, cz + 17, cx + 9, 92, cz + 20) & (np.abs(x - cx) > (92 - y) * 0.6))
+    g.put(flag, TEAM)
+    g.put(flag & ((y > 105) | (np.abs(np.abs(x - cx) - 10) < 1.2)), TEAM_D)
+    # the arms: thick stone, iron-banded wrists, huge fists near the knees
+    arms = [((cx - 38, 136, cz), (cx - 46, 106, cz + 2), (cx - 48, 76, cz + 8)),
+            ((cx + 38, 136, cz), (cx + 46, 106, cz + 2), (cx + 48, 76, cz + 8))]
+    for sh, el, wr in arms:
+        g.put(g.rod(sh, el, 11.0, 10.0), GRANITE)
+        g.put(g.ball(el, 11), GRANITE_D)
+        g.put(g.rod(el, wr, 10.5, 11.5), GRANITE)
+        g.put(g.ell(wr[0], wr[1] + 6, wr[2], 13, 3, 13) & ~g.ell(wr[0], wr[1] + 6, wr[2], 11.5, 5, 11.5), IRON_D)
+        g.put(g.box(wr[0] - 11, wr[1] - 20, wr[2] - 10, wr[0] + 11, wr[1] + 2, wr[2] + 12), GRANITE_D)
+        g.put(g.box(wr[0] - 11.5, wr[1] - 12, wr[2] + 12, wr[0] + 11.5, wr[1] - 9, wr[2] + 12.5), RUNE)  # a rune line across the knuckles
+    # cracks: dark lines wandering over the stone
+    crack = (np.abs(np.sin(x * 0.21 + np.sin(y * 0.13) * 2) + np.cos(z * 0.17 + y * 0.05)) < 0.06)
+    for col in (GRANITE, GRANITE_D):
+        g.put((g.c == g.col(col)) & crack, IRON_DD)
+    g.write('rune_golem')
+    return g
+
+
+# --- the brood mother --------------------------------------------------------------------------------------------
+
+def brood_mother():
+    g = Grid(150, 116, 214)
+    cx = 75
+    x, y, z = g.p
+    shell = hash01(np.floor(x / 3), np.floor(y / 3), np.floor(z / 3))
+    # six legs, each a thigh up and out from the thorax and a shin down to a hooked foot
+    for sx in (-1, 1):
+        for k, lz in enumerate((132, 112, 92)):
+            hip = (cx + sx * 16, 54, lz)
+            knee = (cx + sx * 50, 84 - k * 4, lz + (k - 1) * 18)
+            foot = (cx + sx * 66, 3, lz + (k - 1) * 34)
+            g.put(g.rod(hip, knee, 9.0, 7.0), CHITIN)
+            g.put(g.ball(knee, 8.0), CHITIN_L)
+            g.put(g.rod(knee, foot, 7.0, 3.0), CHITIN_D)
+            g.put(g.rod(foot, (foot[0] + sx * 3, 1.5, foot[2] + 5), 2.0, 1.0), CHITIN_L)
+    # the thorax: an armoured hump, plates edged pale
+    thorax = g.ell(cx, 56, 114, 24, 22, 34)
+    g.put(thorax, CHITIN)
+    g.put(thorax & ((np.floor(z) % 11) < 1.6), CHITIN_L)
+    g.put(thorax & (shell > 0.88), CHITIN_L)
+    # the abdomen: a vast swollen sac trailing behind, banded plates on top, a pale soft belly, glowing egg-sacs
+    ab = g.ell(cx, 52, 52, 38, 34, 52)
+    g.put(ab, BELLY)
+    g.put(ab & (shell < 0.3), BELLY_D)
+    top = ab & (y > 40 + np.abs(x - cx) * 0.25)
+    g.put(top, CHITIN)
+    g.put(top & ((np.floor(z) % 12) < 2), CHITIN_L)
+    for k, (ox, oy, oz) in enumerate(((-24, 46, 54), (24, 46, 54), (-18, 36, 28), (18, 36, 28), (0, 30, 60), (-28, 54, 72), (28, 54, 72))):
+        g.put(g.ell(cx + ox, oy, oz, 7, 6, 8) & (g.c > 0) | g.ell(cx + ox * 1.06, oy, oz, 6, 5, 7), ACID)
+        g.put(g.ball((cx + ox * 1.08, oy, oz), 2.6), ACID_L)
+    g.put(g.ell(cx, 46, 4, 10, 10, 6), CHITIN_D)  # the ovipositor
+    # spines along the back, banners of the owner's colour stretched between the two tallest
+    for k in range(7):
+        zz = 30 + k * 16
+        top_y = 86 + 6 * math.sin(k / 6 * math.pi)
+        g.put(g.rod((cx, 70 if zz > 100 else 82, zz), (cx, top_y + 14, zz - 6), 3.2, 1.0), CHITIN_D)
+        for sx in (-1, 1):
+            g.put(g.rod((cx + sx * 16, 66 if zz > 100 else 78, zz), (cx + sx * 24, top_y + 4, zz - 6), 2.4, 0.8), CHITIN_D)
+    cloth = g.box(cx - 1, 84, 60, cx + 1, 100, 92)
+    g.put(cloth & (y < 84 + (z - 60) * 0.1 + 14), TEAM)
+    g.put(cloth & (y < 88), TEAM_D)
+    # the head: a broad armoured skull, clusters of glowing eyes, great sickle mandibles, antennae
+    head = g.ell(cx, 60, 160, 25, 21, 22)
+    g.put(head, CHITIN)
+    g.put(head & (shell > 0.82), CHITIN_L)
+    g.put(g.ell(cx, 72, 152, 22, 6, 16) & (y > 68), CHITIN_D)  # a crest
+    for sx in (-1, 1):
+        for k, (ox, oy) in enumerate(((7, 66), (12, 62), (5, 60), (13, 68))):
+            g.put(g.ball((cx + sx * ox, oy, 173 - abs(ox) * 0.25), 2.4 - k * 0.2), ACID)
+        g.put(g.ball((cx + sx * 7, 66, 175), 1.2), ACID_L)
+        mand = curve([(cx + sx * 10, 52, 170), (cx + sx * 22, 46, 186), (cx + sx * 16, 42, 204), (cx + sx * 4, 44, 210)], 16)
+        tube(g, mand, 5.0, 1.0, CHITIN_D)
+        for p in mand[6:12]:
+            g.put(g.ball((p[0] - sx * 3, p[1] + 1, p[2]), 1.5), BONE)  # teeth on the inner edge
+        ant = curve([(cx + sx * 6, 74, 168), (cx + sx * 16, 96, 182), (cx + sx * 26, 104, 200)], 14)
+        tube(g, ant, 1.6, 0.8, CHITIN_D)
+    # dripping acid from the jaws
+    g.put(g.rod((cx, 46, 176), (cx, 28, 178), 2.0, 0.8), ACID)
+    g.write('brood_mother')
+    return g
+
+
+MAKERS = {'iron_colossus': iron_colossus, 'war_mammoth': war_mammoth, 'bone_colossus': bone_colossus,
+          'elder_treant': elder_treant, 'rune_golem': rune_golem, 'brood_mother': brood_mother}
 
 if __name__ == '__main__':
     args = sys.argv[1:]

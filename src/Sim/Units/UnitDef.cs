@@ -691,6 +691,14 @@ public sealed class ColossusDef
     public int[] Brittle { get; init; } = new int[3];
     /// <summary>Columns round it that enemy soldiers are knocked down as it first comes into the world (its arrival).</summary>
     public int ArriveRadius { get; init; } = 4;
+    /// <summary>What it hatches round itself while it lives (<c>"spawn"</c>'s <c>"unit"</c>; the Deepfolk's brood mother), or null.</summary>
+    public UnitDef? Spawn { get; internal set; }
+    /// <summary>How many of <see cref="Spawn"/> it hatches at a time.</summary>
+    public int SpawnCount { get; init; }
+    /// <summary>Ticks between its hatchings (<c>"every"</c>, in seconds, in <c>"spawn"</c>).</summary>
+    public int SpawnTicks { get; init; } = 15 * Simulation.TicksPerSecond;
+    /// <summary>Most of its hatchlings living at once (<c>"most"</c>): it hatches no more until some die.</summary>
+    public int SpawnMost { get; init; } = 8;
 }
 
 /// <summary>A boss's fight (<c>"boss"</c> on a monster): see <see cref="UnitDef.Boss"/> and <c>CombatSystem.Bosses.cs</c>.</summary>

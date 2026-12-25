@@ -39,11 +39,11 @@ public class ContentTests
         var db = ContentLoader.LoadEmbedded();
         Assert.Equal(new[] { "settlers", "orcs", "deepfolk", "elves", "dwarves", "reptilians", "kage", "fey", "gravebound" }, db.Factions.Select(f => f.Id));
         Assert.Equal(new[] { "town_hall", "great_hall", "castle_keep", "storehouse", "warehouse", "house", "large_house", "manor", "farm", "large_farm", "orchard", "barracks", "great_barracks", "siege_workshop", "dock", "smelter", "foundry", "sawmill", "mason_yard", "shrine", "sanctum", "quarry", "mine", "fishing_hut", "forester_lodge", "hunting_lodge", "barrier", "wooden_wall", "stone_wall", "stone_facing", "barrier_gate", "wooden_gate", "stone_gate", "stone_gate_facing", "watchtower", "stone_tower", "listening_post", "field_hospital", "crystal_lens", "torch", "campfire", "lightning_rod", "market", "well", "basking_stones", "wolf_lodge", "boar_pen", "beast_pen", "crab_pots", "hall_of_legends", "beast_throne", "queens_chamber", "goblin_totem", "ogre_idol", "kobold_crystal", "troll_stone", "centaur_standard", "merfolk_conch", "spider_totem", "hornet_hive", "harpy_eyrie", "maw_pit", "skin_hollow", "gnoll_camp", "pirate_cove", "bandit_hideout", "war_camp", "bridge", "brood_chamber", "living_wall", "eldertree", "stonework", "mountain_hall", "spawning_mound", "moonless_shrine", "fairy_ring", "necropolis", "hollow_hill" }, db.Buildings.Select(b => b.Id));
-        Assert.Equal(new[] { "worker", "spearman", "archer", "rider", "sapper", "mage", "catapult", "battering_ram", "siege_tower", "healer", "war_drummer", "glider", "skyreaver", "delver", "skitterling", "spitter", "burrower", "glade_warden", "elf_archer", "druid", "treant", "wildwood_queen", "ironshield", "crossbowman", "runesmith", "scale_guard", "blowpiper", "marsh_shaman", "raptor_rider", "swamp_king", "kunoichi", "shinobi", "shuriken_thrower", "shadow_caster", "master_ninja", "sprite", "wisp", "enchanter", "wild_huntsman", "skeleton", "bone_archer", "grave_rider", "gravecaller", "lich", "iron_colossus", "war_mammoth", "bone_colossus" }, db.BaseUnits.Select(u => u.Id));
+        Assert.Equal(new[] { "worker", "spearman", "archer", "rider", "sapper", "mage", "catapult", "battering_ram", "siege_tower", "healer", "war_drummer", "glider", "skyreaver", "delver", "skitterling", "spitter", "burrower", "glade_warden", "elf_archer", "druid", "treant", "wildwood_queen", "ironshield", "crossbowman", "runesmith", "scale_guard", "blowpiper", "marsh_shaman", "raptor_rider", "swamp_king", "kunoichi", "shinobi", "shuriken_thrower", "shadow_caster", "master_ninja", "sprite", "wisp", "enchanter", "wild_huntsman", "skeleton", "bone_archer", "grave_rider", "gravecaller", "lich", "iron_colossus", "war_mammoth", "bone_colossus", "elder_treant", "rune_golem", "brood_mother" }, db.BaseUnits.Select(u => u.Id));
         Assert.Equal(new[] { "worker", "spearman", "archer", "rider", "sapper", "mage" }, db.StartUnits.Select(u => u.Id)); // healers are only trained
         Assert.Equal(new[] { "foreman", "master_builder", "militia", "knight", "marshal", "pathfinder", "battle_priest", "siege_engineer", "longbowman",
             "bowmaster", "ranger", "lancer", "horselord", "outrider", "tunneller", "demolisher", "breachmaster", "battle_mage", "archmage", "seer", "wolfheart" }, db.Units.Where(u => u.IsForm).Select(u => u.Id));
-        Assert.Equal(127, db.Techs.Count);
+        Assert.Equal(130, db.Techs.Count);
 
         // A branching tree: shared roots, techs that lead to more than one, long chains, a few per faction.
         Assert.True(db.Techs.Count(t => t.Requires.Count == 0 && t.Faction == null) >= 3);
@@ -53,7 +53,7 @@ public class ContentTests
 
         // What the loader works out.
         Assert.Equal(new[] { "worker", "delver", "caravan", "cart", "pack_pony" }, db.Building("town_hall").Trains);
-        Assert.Equal(new[] { "spearman", "archer", "rider", "sapper", "mage", "healer", "war_drummer", "glider", "skyreaver", "glade_warden", "elf_archer", "druid", "treant", "wildwood_queen", "ironshield", "crossbowman", "runesmith", "scale_guard", "blowpiper", "marsh_shaman", "raptor_rider", "swamp_king", "kunoichi", "shinobi", "shuriken_thrower", "shadow_caster", "master_ninja", "sprite", "wisp", "enchanter", "wild_huntsman", "skeleton", "bone_archer", "grave_rider", "gravecaller", "lich", "war_mammoth", "bone_colossus" }, db.Building("barracks").Trains);
+        Assert.Equal(new[] { "spearman", "archer", "rider", "sapper", "mage", "healer", "war_drummer", "glider", "skyreaver", "glade_warden", "elf_archer", "druid", "treant", "wildwood_queen", "ironshield", "crossbowman", "runesmith", "scale_guard", "blowpiper", "marsh_shaman", "raptor_rider", "swamp_king", "kunoichi", "shinobi", "shuriken_thrower", "shadow_caster", "master_ninja", "sprite", "wisp", "enchanter", "wild_huntsman", "skeleton", "bone_archer", "grave_rider", "gravecaller", "lich", "war_mammoth", "bone_colossus", "elder_treant", "rune_golem" }, db.Building("barracks").Trains);
         Assert.True(db.RoadsNeedTech);
         Assert.Equal(2, db.Tech("smelting").Depth);
         Assert.Equal(new[] { "Farm" }, db.UnlockedBy(db.Tech("farming")));
@@ -593,10 +593,12 @@ public class ContentTests
         // And the conquest's two regions held by the Orcs.
         Assert.Contains(e.Errors, m => m.Contains("'border_marches' rival 1: \"faction\" is \"orcs\""));
         Assert.Contains(e.Errors, m => m.Contains("'ashen_throne' rival 1: \"faction\" is \"orcs\""));
+        // And the Orcs' ready-made blueprint.
+        Assert.Contains(e.Errors, m => m.StartsWith("blueprints.json: blueprint 'orc_beast_yard': \"faction\" names \"orcs\""));
         // And the war mammoth and its tech.
         Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'war_mammoth': \"faction\" is \"orcs\", which is not a faction"));
         Assert.Contains(e.Errors, m => m.StartsWith("techs.json: tech 'orc_war_mammoth': \"faction\" is \"orcs\", which is not a faction"));
-        Assert.Equal(52, e.Errors.Count);
+        Assert.Equal(53, e.Errors.Count);
     }
 
     [Fact]

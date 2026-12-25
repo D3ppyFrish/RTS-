@@ -280,6 +280,7 @@ uniform vec3 ambient : source_color = vec3(0.68, 0.76, 0.88);
 uniform float ambient_energy = 0.55;
 uniform vec3 sunlight : source_color = vec3(1.0, 0.97, 0.9);
 uniform float sunshine = 1.0;
+uniform float moonlit = 0.0;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 " + (mirrors ? @"uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear;
 uniform int mirror_steps = 0;
@@ -427,7 +428,10 @@ void fragment() {
     float cover = clear + mirror * (1.0 - clear);
     float own = (1.0 - mirror) * clear / cover;
     ALBEDO = fogged(body, fog) * own;
-    ROUGHNESS = mix(0.16, 1.0, foam);
+    // By day the water is glass: the sun glints off a facet here and there. A low moon would glint as hard off a
+    // whole column of them, and stand in the sea as a white pillar; by moonlight the water is rougher, and the
+    // moon lies on it as a broad silver path.
+    ROUGHNESS = mix(mix(0.16, 0.46, moonlit), 1.0, foam);
     METALLIC = 0.0;
     SPECULAR = mix(0.5, 0.1, foam) * fog.x;
     EMISSION = UNSEEN * (1.0 - fog.x) + fogged(body * ambient * ambient_energy * own + seen * mirror / cover + ripples / cover, fog);
@@ -551,6 +555,8 @@ void fragment() {
         _night = glow;
         Opaque.SetShaderParameter("night_glow", glow);
         Piece.SetShaderParameter("night_glow", glow);
+        // Night proper: at dusk the low sun still glints as the sun does.
+        Water.SetShaderParameter("moonlit", Mathf.SmoothStep(0.75f, 1f, glow));
     }
 
     /// <summary>

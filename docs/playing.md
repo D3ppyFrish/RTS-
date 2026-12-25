@@ -148,6 +148,7 @@ Controls:
 | Quarry, Mine, Fishing hut, Forester's lodge and Hunter's lodge buttons | place a quarry, a mine, a fishing hut, a forester's lodge or a hunter's lodge the same way (no key: from the build panel only). A fishing hut must stand right beside open water: it shows red elsewhere. Right click it with workers to work it; foresters plant saplings round their lodge, and the panel says how many are growing; hunters shoot the deer within reach of theirs, and the panel says how many deer are in reach |
 | Siege workshop button | place a siege workshop (40 wood, 40 planks and 20 stone, needs Smelting; no key: from the build panel only). Select it to train catapults (60 planks, 10 iron, 40 food) with its Train button or U. A catapult throws stones over walls from up to 15 blocks off and knocks down walls and towers, but cannot hit anything within 5 blocks of it: keep soldiers in front of it. It also trains battering rams (40 planks, 40 wood, 10 iron, 30 food): right click an enemy wall, gate or building with rams selected to send them at it; they never attack soldiers, shrug off arrows and break gates fast |
 | Tab | plan mode (also the Plan mode button at the top of the Build panel): what you place is a plan, marked out but not paid for or built. Plans show as a see-through model: violet while you cannot pay for it, cyan (pulsing) once you can. Right click a plan, with workers selected or not, to pay and start building it; select it for Start building and Remove plan (Delete) buttons |
+| Shift+B | town blueprints (also the Blueprints button in the Build panel): a list of ready-made parts of a town for your faction and the ones you saved. **Place** picks one up: a see-through model of each of its buildings follows the cursor, violet or cyan as plans, red where one does not fit (the tool hint says which and why). Shift+T turns it a quarter; click to lay it down: its buildings are planned and started in a sensible order as the goods come in, by the workers you had selected and your automatic workers (Shift+click lays another). **Save part of a town** (type a name first, or it is called Blueprint N): draw a box round buildings of yours to keep them; your blueprints are kept for the next match. **Governor** lets your town governors build it too. Select a plan of a blueprint for **Remove the blueprint's plans** |
 | O | place a gate (a barrier gate, 3 wood): a wall column whose bottom is a gate only your units walk through (draw a wall through it, or up to it) |
 | I, ; | place a torch (1 wood) or a campfire (3 wood): from dusk to dawn they light the ground around them, so what stands there is seen and shot at as by day; a storm puts them out until it passes |
 | (button) | place a lightning rod (6 stone, 2 iron): in a storm every bolt that falls within 14 columns of it runs down it into the ground, sparing the towers, trees and troops near it |
@@ -333,12 +334,15 @@ a fireball lights one side of whatever it passes, and a flash of lightning in a 
 for an instant. Water is clear and green over the shallows, where the bed shows through and the sun's ripples of
 light play on it, and dark blue over the deep; foam lies along the shore and round whatever stands in the water,
 breathing in and out with the swell. It mirrors the sky, the more the lower you look across it, glitters toward
-a low sun, and (with the Lighting option at Medium or above) mirrors the land too: the trees on a bank, a ship's
+a low sun, carries a broad, soft path of light toward the moon by night, and (with the Lighting option at Medium or above) mirrors the land too: the trees on a bank, a ship's
 hull and sails, a town's lit windows at night. Past the edge of the map the sea runs on to the horizon.
 The whole picture is graded by the hour and the weather, as a film is: warm light and violet shade in the
 golden hours, clean and vivid at noon, deep blue round the warm lamps by night, steel and hard under a storm
 (which is dark now, the rain a grey veil), soft and pale in fog, cold violet under an eclipse and red under a
 blood moon, with the corners of the screen a little darker (the full renderer, at every Lighting quality).
+Bring the camera in close among the houses and the land far behind what you look at goes softly out of focus,
+as through a lens held near a model; pull back to the heights you play from and everything is sharp again (the
+full renderer, Lighting at High or Ultra; Soft focus up close in Options turns it off).
 A pixel sun hangs in the
 sky where the light comes from (a pixel moon at night); tilt the camera down to the horizon (F) around
 sunrise or sunset, or at night, to see it and the stars. Weather rolls in and out: clouds grey the sky,
@@ -442,6 +446,8 @@ user://). The match goes on behind the panel.
   take no orders and change nothing in the match. *Low* shows fewer of them, *Off* none.
 - **Camera:** pan speed and turn speed (25% to 300%), and edge scrolling: the camera pans when the mouse touches
   the edge of the window (on by default; it waits while a mouse button is held, so a box drag near the edge stays put).
+  Soft focus up close (on by default): with the camera brought in close, the land far behind what you look at
+  goes softly out of focus; it needs the Lighting at High or Ultra.
 - **Keys:** the **Hotkeys...** button opens the Hotkeys page (`KeyBindings.cs`, `KeyRemap.cs`): every
   rebindable action by kind (camera, game, panels and menus, selection and orders, control groups, building,
   tools, faction powers) with the key it is on. Click a key, then press the new one, with Ctrl, Shift or Alt if

@@ -22,10 +22,13 @@ public class HollowCrownTests
     private const int Ground = 3; // flat test worlds: grass at 3, units stand at 4
     private const int Size = 200;
 
-    /// <summary>A flat world with starts west and east, set up as the usual start for the mission; deep, the ground is in the deep caves.</summary>
-    private static Simulation Flat(string mission, bool deep = false)
+    /// <summary>
+    /// A flat world with starts west and east, set up as the usual start for the mission; deep, the ground is in the deep
+    /// caves; <paramref name="sizeZ"/> rows from north to south (the starts stay 100 rows in).
+    /// </summary>
+    private static Simulation Flat(string mission, bool deep = false, int sizeZ = Size)
     {
-        var sim = new Simulation(new RegionMap(1, TestWorlds.Flat(Size, deep ? 128 : 16, Size, Ground)));
+        var sim = new Simulation(new RegionMap(1, TestWorlds.Flat(Size, deep ? 128 : 16, sizeZ, Ground)));
         sim.Map.Starts.Add(new StartArea(0, 50, Ground + 1, Size / 2));
         sim.Map.Starts.Add(new StartArea(1, Size - 50, Ground + 1, Size / 2));
         sim.Mission = sim.Content.Mission(mission) ?? throw new ArgumentException(mission);
@@ -198,48 +201,76 @@ public class HollowCrownTests
     // --- The Grave-shroud: the relic hunt -----------------------------------------------------------------------
 
     [Fact]
-    public void The_grave_shroud_is_won_by_killing_the_necromancer_taking_his_shroud_and_coming_home()
+    public void The_grave_shroud_is_won_by_reaping_souls_killing_the_necromancer_taking_his_shroud_and_coming_home()
     {
-        var sim = Flat("the_grave_shroud");
+        var sim = Flat("the_grave_shroud", sizeZ: 400);
         sim.Step();
         var c = sim.Campaign;
         int king = c.Hero;
         Assert.Equal("lich", UnitId(sim, king));
         Assert.True(sim.Economy.HasTech(0, sim.Content.Tech("grave_soul_mending"))); // given, and Basic magic before it
         Assert.True(sim.Economy.HasTech(0, sim.Content.Tech("basic_magic")));
-        Assert.True(c.PlaceX < c.StartX && c.PlaceZ > c.StartZ); // south-west
+        Assert.True(c.PlaceZ - c.StartZ is > 80 and < 100 && Math.Abs(c.PlaceX - c.StartX) < 8); // the crossroads, south
         var band = Own(sim, 0, IsSoldier).ToArray();
-        // To the chapel, through Hask's dead in the reeds.
-        Play(sim, 400, () =>
+        void March(int stage) => Play(sim, 400, () =>
         {
             if (sim.Tick % (3 * Tps) != 0) return;
-            if (c.Forces.Any(f => f.Came && f.Monsters.Count > 0)) Defend(sim, band);
-            else sim.Schedule(sim.Tick, new AttackMoveCommand(0, band, c.PlaceX, c.PlaceZ));
-        }, until: () => c.Stage == 1);
+            if (c.Forces.Any(f => f.Stage == stage && f.Came && f.Monsters.Count > 0)) Defend(sim, band);
+            else sim.Schedule(sim.Tick, new AttackMoveCommand(0, band.Where(sim.Units.Exists).ToArray(), c.PlaceX, c.PlaceZ));
+        }, until: () => c.Stage == stage + 1);
+        // To the gibbet crossroads, past the carrion wolves.
+        March(0);
         Assert.Equal(1, c.Stage);
+        // Souls reaped there from the fen's living (wolves, bog horrors, spiders) and the barrow's old graves.
+        Assert.Equal(MissionGoal.Souls, c.Current!.Goal);
+        Play(sim, 400, () => Defend(sim, band), until: () => c.Stage == 2);
+        Assert.Equal(2, c.Stage);
+        // Far down the fen to the drowned chapel, through Hask's dead in the reeds.
+        Assert.True(c.PlaceZ - c.StartZ > 240, $"the chapel {c.PlaceZ - c.StartZ} rows south");
+        March(2);
+        Assert.Equal(3, c.Stage);
         Assert.Equal(MissionGoal.Relic, c.Current!.Goal);
         // Hask and his dead; once he falls the shroud lies where he fell, and the King walks onto it.
         Play(sim, 400, () =>
         {
             if (sim.Tick % (2 * Tps) != 0) return;
             var shroud = sim.Items.Items.FirstOrDefault(it => it.Relic?.Id == "grave_shroud");
-            if (c.Forces.Any(f => f.Stage == 1 && f.Came && f.Monsters.Count > 0)) Defend(sim, band);
+            if (c.Forces.Any(f => f.Stage == 3 && f.Came && f.Monsters.Count > 0)) Defend(sim, band);
             else if (shroud != null)
             {
                 Assert.Equal((shroud.X, shroud.Z), c.Mark());
                 sim.Schedule(sim.Tick, new MoveCommand(0, new[] { king }, shroud.X, shroud.Z));
             }
-        }, until: () => c.Stage == 2);
-        Assert.Equal(2, c.Stage);
+        }, until: () => c.Stage == 4);
+        Assert.Equal(4, c.Stage);
         Assert.Contains(sim.RelicsOf(sim.Units.IndexOf(king)), r => r.Id == "grave_shroud");
-        // Home, past the bounty-riders.
+        // Home, past the bounty-riders ahead and Hask's last dead behind.
         Play(sim, 600, () =>
         {
             if (sim.Tick % (3 * Tps) != 0) return;
-            if (c.Forces.Any(f => f.Stage == 2 && f.Came && f.Monsters.Count > 0)) Defend(sim, band);
+            if (c.Forces.Any(f => f.Stage == 4 && f.Came && f.Monsters.Count > 0)) Defend(sim, band);
             else sim.Schedule(sim.Tick, new MoveCommand(0, band.Where(sim.Units.Exists).ToArray(), c.PlaceX, c.PlaceZ));
         });
         Assert.True(c.Won, $"stage {c.Stage}, lost {c.Loss}");
+        Assert.True(sim.Tick > 4 * 60 * Tps, $"won in {sim.Tick / Tps} seconds"); // a march, not a minute
+    }
+
+    [Theory]
+    [InlineData(1234ul)]
+    [InlineData(7ul)]
+    [InlineData(42ul)]
+    public void The_drowned_chapel_lies_far_down_the_fen_on_real_maps(ulong seed)
+    {
+        // It used to end up about 80 columns out: the spot finder shrank the distance until something fit, where the
+        // coast or a lake stood on the bearing. It now tries the bearings beside it at the same distance first.
+        var sim = Real("the_grave_shroud", seed);
+        sim.Step();
+        var c = sim.Campaign;
+        typeof(CampaignSystem).GetMethod("StartStage", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(c, new object[] { 2 });
+        Assert.Equal("the drowned chapel", c.Current!.Place);
+        int dx = c.PlaceX - c.StartX, dz = c.PlaceZ - c.StartZ;
+        Assert.True(dx * dx + dz * dz >= 230 * 230, $"the chapel at {c.PlaceX},{c.PlaceZ}, {Math.Sqrt(dx * dx + dz * dz):F0} columns from the start");
+        Assert.True(dz > 0); // south, or south-east where the fen is cut off
     }
 
     [Fact]

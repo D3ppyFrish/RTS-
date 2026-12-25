@@ -26,6 +26,10 @@
 #                    the horizon (OuterSea.cs). The run fails if the picture is not graded or there is no sea
 #                    beyond the edge
 #   storm.png        a storm at noon: dark, the rain a grey veil, the windows lit
+#   sea-night.png    out over the sea toward the moon: a broad, soft path of light on the water
+#   close.png        the camera brought in close to the town at noon: the far woods softly out of focus
+#                    (WorldLighting.Focus.cs), beside the same picture all sharp (close-sharp.png). The run fails if
+#                    there is no soft focus that close
 #   a stone wall put up beside the town in test mode, before and after: the traced light draws its field of the
 #   land afresh, so the wall shades the ground beside it (wall-before.png, wall-after.png, and wall-field.png,
 #   the engine's picture of that field; the run fails if the field was not drawn afresh).
@@ -165,6 +169,25 @@ GRADE="$(grep '^UI' "$LOG" | tail -1)"
 [ "$(field "$GRADE" grade_writes)" -gt 0 ] || fail "the grade's table was never written"
 [[ "$(field "$GRADE" outer_sea)" =~ ^[0-9]+$ ]] || fail "no sea beyond the map's edge: outer_sea=$(field "$GRADE" outer_sea)"
 
+# Moonlight on the sea, and soft focus up close: the camera in among the houses, the far woods sharp and then soft.
+game --lighting=high --input="
+hour 23
+camera 36,384 323 16 30
+wait 40
+shot $OUT/sea-night.png
+hour 12
+camera start0 45 16 12
+softfocus off
+wait 30
+shot $OUT/close-sharp.png
+softfocus on
+wait 3
+print
+shot $OUT/close.png
+"
+FOCUS="$(grep '^UI' "$LOG" | tail -1)"
+[ "$(field "$FOCUS" soft_focus)" = 1.00 ] || fail "no soft focus with the camera in close: soft_focus=$(field "$FOCUS" soft_focus)"
+
 # A wall going up: the traced light follows it.
 game --time-of-day=15 --lighting=high --test-mode --cam-yaw=45 --cam-pitch=35 --cam-distance=30 --input="
 key f1
@@ -180,6 +203,6 @@ shot $OUT/wall-field.png
 "
 WALL="$(grep '^UI' "$LOG" | tail -1)"
 [ "$(field "$WALL" trace_refreshes)" -gt 0 ] || fail "the traced light did not draw its field afresh for the wall"
-[ "$(grep -c '^Saved screenshot' "$LOG")" -eq $((count + 15)) ] || fail "missing screenshots"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq $((count + 18)) ] || fail "missing screenshots"
 ! grep -q '^Input script:' "$LOG" || fail "a step went wrong: $(grep '^Input script:' "$LOG" | head -1)"
 echo "Lighting screenshots OK: $OUT"

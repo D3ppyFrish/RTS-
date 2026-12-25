@@ -38,6 +38,7 @@ namespace Rts.Game;
 ///   --lighting=LEVEL     how much the lighting does for this run: low, medium, high (the default) or ultra (see
 ///                        LightingQuality); all but low only show with the Forward+ renderer
 ///   --grade=off          the picture as the renderer leaves it: no colour grade, no vignette (WorldLighting.Grade.cs)
+///   --soft-focus=off     the far distance sharp even with the camera brought in close (WorldLighting.Focus.cs)
 ///   --debug-draw=MODE    draw one of the renderer's own debug views instead of the picture (Viewport.DebugDrawEnum:
 ///                        Sdfgi, SdfgiProbes, Ssao, Ssil, DirectionalShadowAtlas, ...), to see what the lighting is doing
 ///   --benchmark[=SECONDS] dig 100 blocks per second while slowly orbiting, log frame times and quit
@@ -163,7 +164,8 @@ namespace Rts.Game;
 ///                         default four columns south of the camera focus, those with a shield blocking a blow
 ///                         between their own (issue #352)
 ///   --lab=MODE[:M,M...]   unit models put through their motions (scenery, in player 1's colour) in a row facing
-///                         south, four columns south of the camera focus: MODE is idle, walk, strike, work
+///                         south, four columns south of the camera focus: MODE is idle, walk, fly (on the wing,
+///                         diving now and then), land (landing, walking and taking off again), strike, work
 ///                         (hammering, chopping, hoeing and fishing, one after another along the row), die, cut
 ///                         (limbs held out and tinted, to see how a model is cut), bend (a rigged model put through
 ///                         its joints, each part tinted, to see what goes with which bone) or reel (standing,
@@ -344,6 +346,7 @@ public partial class Main : Node3D
         if (_args.TryGetValue("lighting", out var lightingArg) && Enum.TryParse<LightingQuality>(lightingArg, ignoreCase: true, out var lightingQuality))
             GameSettings.ForceLighting(lightingQuality);
         if (_args.TryGetValue("grade", out var gradeArg)) WorldLighting.GradeWanted = gradeArg != "off";
+        if (_args.TryGetValue("soft-focus", out var focusArg)) WorldLighting.SoftFocusWanted = focusArg != "off";
         if (_args.TryGetValue("debug-draw", out var debugDraw) && Enum.TryParse<Viewport.DebugDrawEnum>(debugDraw, ignoreCase: true, out var debugMode))
             GetViewport().DebugDraw = debugMode;
         // The player's hotkeys, kept the same way, and the node that turns each key pressed into its action's.
@@ -1926,7 +1929,7 @@ public partial class Main : Node3D
     /// <summary>
     /// --lab=MODE[:MODEL,MODEL...]: unit models put through their motions (scenery, in player 1's colour) in a row two
     /// and a half columns apart facing south (+z), four columns south of the camera focus, twelve to a row: MODE is
-    /// idle, walk, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
+    /// idle, walk, fly, land, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
     /// healer's heal every two seconds), die,
     /// reel (everything in turn, see UnitRenderer.Poser), cut or bend (how a model is cut into limbs and rigged); with
     /// no models named, every fighting unit type's model. A model striking strikes as its unit type does, at its own pace.

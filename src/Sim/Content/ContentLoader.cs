@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "companies.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json", "boons.json", "twists.json", "conquest.json", "survivalboons.json", "wavetwists.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "companies.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json", "boons.json", "twists.json", "conquest.json", "survivalboons.json", "wavetwists.json", "blueprints.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -179,6 +179,7 @@ public static class ContentLoader
                 ReadFile("conquest.json", "region", ReadRegion);
                 ReadFile("survivalboons.json", "survival boon", ReadSurvivalBoon);
                 ReadFile("wavetwists.json", "wave twist", ReadWaveTwist);
+                if (_read("blueprints.json") != null) ReadFile("blueprints.json", "blueprint", ReadBlueprint);
                 foreach (var resolve in _resolve) resolve();
                 CheckTree();
                 CheckFactions();
@@ -759,7 +760,8 @@ public static class ContentLoader
 
         /// <summary>
         /// A colossus, from <c>"colossus": { "fall": { "length": 6, "width": 1.5, "damage": 120, "seconds": 2, "down": 2 },
-        /// "crew": { "unit": "archer", "count": 3 }, "feeds": 2, "feedRadius": 8, "brittle": { "crush": 50 }, "arrive": 4 }</c>.
+        /// "crew": { "unit": "archer", "count": 3 }, "feeds": 2, "feedRadius": 8, "brittle": { "crush": 50 }, "arrive": 4,
+        /// "spawn": { "unit": "skitterling", "count": 2, "every": 15, "most": 8 } }</c>.
         /// </summary>
         private ColossusDef? Colossus(Obj owner)
         {
@@ -770,7 +772,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"fall\": { ... }, \"crew\": { ... }, \"brittle\": { ... } }");
                 return null;
             }
-            o.Keys("fall", "crew", "feeds", "feedRadius", "brittle", "arrive");
+            o.Keys("fall", "crew", "feeds", "feedRadius", "brittle", "arrive", "spawn");
             int length = 6, damage = 120, seconds = 2, down = 2;
             Fix64 width = Fix64.FromRatio(3, 2);
             if (e.TryGetProperty("fall", out var fe))
@@ -801,8 +803,22 @@ public static class ContentLoader
                 crew = c.Str("unit", true);
                 count = c.Int("count", 1, 12, 3);
             }
+            string? spawn = null;
+            int spawnCount = 0, spawnEvery = 15, spawnMost = 8;
+            if (e.TryGetProperty("spawn", out var se))
+            {
+                var sp = new Obj(_errors, owner.File, "spawn", $"{owner.Where}, colossus, spawn", se);
+                sp.Keys("unit", "count", "every", "most");
+                spawn = sp.Str("unit", true);
+                spawnCount = sp.Int("count", 1, 8, 2);
+                spawnEvery = sp.Int("every", 3, 120, 15);
+                spawnMost = sp.Int("most", 1, 32, 8);
+            }
             var def = new ColossusDef
             {
+                SpawnCount = spawn != null ? spawnCount : 0,
+                SpawnTicks = spawnEvery * Tps,
+                SpawnMost = spawnMost,
                 FallLength = length,
                 FallWidth = width,
                 FallDamage = damage,
@@ -820,6 +836,13 @@ public static class ContentLoader
                     if (!_db.TryGetUnit(crew, out var cu) || cu.Colossus != null || cu.Role == UnitRole.Monster)
                         o.Error($"\"crew\" is \"{crew}\", which is not a soldier in units.json");
                     else def.Crew = cu;
+                });
+            if (spawn != null)
+                _resolve.Add(() =>
+                {
+                    if (!_db.TryGetUnit(spawn, out var su) || su.Colossus != null || su.OneOfAKind || su.Role == UnitRole.Monster)
+                        o.Error($"\"spawn\" is \"{spawn}\", which is not a soldier in units.json");
+                    else def.Spawn = su;
                 });
             return def;
         }
@@ -2275,6 +2298,49 @@ public static class ContentLoader
                 }
                 def.Units = list.ToArray();
             });
+        }
+
+        /// <summary>A ready-made town blueprint: its pieces as "building x z", corners in columns from the blueprint's corner.</summary>
+        private void ReadBlueprint(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "text", "faction", "pieces");
+            if (id == null) return;
+            foreach (var other in _db.Blueprints)
+                if (other.Id == id)
+                {
+                    o.Error("another blueprint already has this id");
+                    return;
+                }
+            var name = o.Str("name", true) ?? id;
+            if (Blueprint.CleanName(name) != name) o.Error($"\"name\" should be at most {Blueprint.MaxName} letters, digits, single spaces and ' - & . ( )");
+            var pieces = new List<BlueprintPiece>();
+            if (!o.E.TryGetProperty("pieces", out var list) || list.ValueKind != JsonValueKind.Array) o.Error("\"pieces\" should list its buildings: [ \"house 0 0\", ... ]");
+            else
+                foreach (var item in list.EnumerateArray())
+                {
+                    var f = item.ValueKind == JsonValueKind.String ? item.GetString()!.Split(' ', StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
+                    if (f.Length != 3 || !int.TryParse(f[1], out int x) || !int.TryParse(f[2], out int z) || x < 0 || z < 0)
+                    {
+                        o.Error($"a piece should be \"building x z\" with x and z 0 or more, not {item}");
+                        continue;
+                    }
+                    if (!_db.TryGetBuilding(f[0], out var b)) o.Error($"\"pieces\" names \"{f[0]}\", which is not a building");
+                    else if (b.UpgradeOf != null || b.FacingOf != null || b.IsBridge || b.Kind is BuildingKind.Totem or BuildingKind.GreatWork)
+                        o.Error($"\"pieces\" names \"{f[0]}\", which is not placed as it is");
+                    pieces.Add(new BlueprintPiece(f[0], x, z));
+                }
+            if (pieces.Count == 0 || pieces.Count > Blueprint.MaxPieces) o.Error($"a blueprint has 1 to {Blueprint.MaxPieces} buildings");
+            var def = new BlueprintDef { Id = id, Text = o.Str("text", false) ?? "", Blueprint = new Blueprint(name, pieces) };
+            var (w, d) = def.Blueprint.Size(_db);
+            if (w > Blueprint.MaxSide || d > Blueprint.MaxSide) o.Error($"a blueprint spans at most {Blueprint.MaxSide} columns a side");
+            var faction = o.Str("faction", false);
+            if (faction != null)
+            {
+                if (_db.TryGetFaction(faction, out var fd)) def.Faction = fd;
+                else o.Error($"\"faction\" names \"{faction}\", which is not a faction");
+            }
+            _db.Add(def);
         }
 
         private void ReadTwist(Obj o)
@@ -5025,6 +5091,11 @@ public static class ContentLoader
                 h.Add(t.Fog ? 1 : 0); h.Add(t.DayNight ? 1 : 0); h.Add(t.Awakening ? 1 : 0); h.Add(t.WorldEvents ? 1 : 0);
                 h.Add(t.RivalGoods); h.Add(t.RivalValor); h.Add(t.LevelUp); h.Add(t.Goods); h.Add(t.MoreOffered); h.Add(t.Banners);
                 foreach (var (u, n) in t.RivalUnits) { h.Add(u.Index); h.Add(n); }
+            }
+            h.Add(db.Blueprints.Count);
+            foreach (var b in db.Blueprints)
+            {
+                h.Add(b.Id); h.Add(b.Faction?.Index ?? -1); h.Add(b.Blueprint.Name); h.Add(b.Blueprint.PiecesText());
             }
             h.Add(db.SurvivalBoons.Count);
             foreach (var b in db.SurvivalBoons)
