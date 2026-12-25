@@ -53,6 +53,72 @@ public class GrowForestTests
     }
 
     [Fact]
+    public void TheTreesThatSpringUpAreNotedForAFewTicksToBeDrawnGrowing()
+    {
+        var sim = Flat();
+        int mage = Spawn(sim, P, "mage", 20, 30);
+        Assert.Empty(sim.Spells.Sprung);
+        Grow(sim, new[] { mage }, 26, 27, 26, 33);
+        var sprung = sim.Spells.Sprung;
+        Assert.Equal(sim.Spells.GroveTrees, sprung.Count);
+        var w = sim.World;
+        var seen = new HashSet<(int, int, int)>();
+        foreach (var tree in sprung)
+        {
+            Assert.Equal(Sprout.Grove, tree.How);
+            Assert.Equal(P, tree.Owner);
+            Assert.Equal(sim.Tick - 1, tree.Tick);
+            Assert.Equal((26, Stand, 1), (tree.X, tree.Y, tree.Size));
+            Assert.Equal((tree.Z - 27) % 2, 0);
+            // Its blocks: the trunk from the ground up and its crown, each a tree's block now, with what was there before.
+            Assert.Contains((tree.X, tree.Y, tree.Z), tree.Blocks);
+            Assert.Equal(tree.Blocks.Count, tree.Was.Count);
+            for (int k = 0; k < tree.Blocks.Count; k++)
+            {
+                var (x, y, z) = tree.Blocks[k];
+                var now = w.Get(x, y, z);
+                Assert.True(BlockInfo.IsTrunk(now) || BlockInfo.IsLeaves(now));
+                // What was there before it: open air, or a leaf of a tree grown a moment before it in the same grove
+                // that its trunk went through.
+                if (seen.Add((x, y, z))) Assert.Equal(BlockType.Air, tree.Was[k]);
+                else Assert.True(tree.Was[k] == BlockType.Leaves && BlockInfo.IsTrunk(now));
+            }
+        }
+        // Between them they are every block of the grove.
+        var all = sprung.SelectMany(t => t.Blocks).Distinct().ToList();
+        int standing = 0;
+        for (int y = 1; y < w.SizeY; y++)
+        for (int z = 0; z < w.SizeZ; z++)
+        for (int x = 0; x < w.SizeX; x++)
+            if (BlockInfo.IsTrunk(w.Get(x, y, z)) || BlockInfo.IsLeaves(w.Get(x, y, z)))
+            {
+                standing++;
+                Assert.Contains((x, y, z), all);
+            }
+        Assert.Equal(standing, all.Count);
+        // The note is for drawing only: it is gone in half a second, and the state is as it would be without it.
+        sim.Run(SpellSystem.SproutTicks);
+        Assert.Empty(sim.Spells.Sprung);
+    }
+
+    [Fact]
+    public void ABigTreeIsNotedByTheCornerOfItsTrunk()
+    {
+        var sim = Flat(treeScale: 2);
+        int mage = Spawn(sim, P, "mage", 20, 30);
+        Grow(sim, new[] { mage }, 26, 27, 26, 33);
+        Assert.NotEmpty(sim.Spells.Sprung);
+        foreach (var tree in sim.Spells.Sprung)
+        {
+            Assert.Equal(2, tree.Size);
+            Assert.Equal((0, 0, Stand), (tree.X % 2, tree.Z % 2, tree.Y));
+            for (int dz = 0; dz < 2; dz++)
+            for (int dx = 0; dx < 2; dx++)
+                Assert.Contains((tree.X + dx, tree.Y, tree.Z + dz), tree.Blocks);
+        }
+    }
+
+    [Fact]
     public void TheTreesStay()
     {
         var sim = Flat();
