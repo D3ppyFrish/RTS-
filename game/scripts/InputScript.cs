@@ -317,18 +317,24 @@ public sealed class InputScript
                 return false;
             case "untilspell":
             {
-                // When a wall crumbles or a chasm closes goes by when its casters were in reach to cast it.
+                // When a wall crumbles or a chasm closes goes by when its casters were in reach to cast it; so with ice
+                // thawing and a flood draining. grow: trees springing up, by a spell or a forester's sapling grown.
                 SpellRenderer.Kind? kind = parts.Length > 1 ? parts[1] switch
                 {
                     "rise" => SpellRenderer.Kind.WallRise,
                     "fall" => SpellRenderer.Kind.WallFall,
                     "open" => SpellRenderer.Kind.ChasmOpen,
                     "close" => SpellRenderer.Kind.ChasmClose,
+                    "freeze" => SpellRenderer.Kind.IceForm,
+                    "thaw" => SpellRenderer.Kind.IceThaw,
+                    "flood" => SpellRenderer.Kind.FloodSink,
+                    "drain" => SpellRenderer.Kind.FloodDrain,
+                    "grow" => SpellRenderer.Kind.TreeGrow,
                     _ => null,
                 } : null;
                 if (kind is not { } k)
                 {
-                    GD.PrintErr($"Input script: untilspell takes rise, fall, open or close: {step}");
+                    GD.PrintErr($"Input script: untilspell takes rise, fall, open, close, freeze, thaw, flood, drain or grow: {step}");
                     return true;
                 }
                 long n = Int(parts, 2, 1);
@@ -416,6 +422,14 @@ public sealed class InputScript
                 main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
                 _waitFrames = 2;
+                return false;
+            }
+            case "untilduelend":
+            {
+                // untilduelend [TICKS]: until a hero duel has ended (CombatSystem.Duels.cs).
+                _until = () => main.Sim is { } sim && sim.Combat.DuelEnds.Count > 0 && sim.Combat.Duels.Count == 0;
+                _untilWhat = "a duel to end";
+                _untilLeft = Int(parts, 1, 1800);
                 return false;
             }
             case "untilboss" when parts.Length > 1:

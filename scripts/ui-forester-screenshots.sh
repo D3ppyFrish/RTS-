@@ -57,5 +57,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[3]}" sites)" -eq 0 ] && [ "$(field "${UI[3]}" quarries)" -eq 1 ] || fail "lodge not built: ${UI[3]}"
 [ "$(field "${UI[4]}" saplings)" -ge 2 ] || fail "the foresters should have planted saplings: ${UI[4]}"
 [ "$(field "${UI[5]}" trees_grown)" -ge 2 ] || fail "the saplings should have grown into trees: ${UI[5]}"
+# Each was noted as it grew, to be drawn shooting up out of its sapling (SpellRenderer.Trees.cs).
+[ "$(field "${UI[5]}" trees_sprung)" = "$(field "${UI[5]}" trees_grown)" ] && [ "$(field "${UI[5]}" tree_grows)" -ge 1 ] || fail "the grown saplings were not drawn growing: ${UI[5]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 2 ] || fail "missing screenshots"
 echo "UI forester screenshot test OK: $OUT"

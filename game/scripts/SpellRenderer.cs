@@ -10,7 +10,10 @@ namespace Rts.Game;
 /// Ground that magic moves is drawn moving. The rules change the land at a stroke (an earth wall is there the tick
 /// it is cast, a chasm is open, and each is gone again in a tick when its time is up); here the wall heaves up out
 /// of the ground along its line and crumbles back into it, and the ground over a chasm caves in along the crack and
-/// comes up again to close it.
+/// comes up again to close it. So with the rest of the terrain magic: an ice bridge freezes across the water from
+/// the caster's bank and breaks up into floes that melt away, flooded ground sinks under the water welling up
+/// through it and comes back up as the water drains, and trees spring up out of the ground
+/// (<c>SpellRenderer.Trees.cs</c>).
 ///
 /// Each such change is a <see cref="Shift"/>, found after the tick it happened in (<see cref="AfterTick"/>) from the
 /// spell system's own lists. The ground that moves is the land's own smoothed surface (<see cref="LowPolyMesher"/>),
@@ -35,7 +38,26 @@ public partial class SpellRenderer : Node3D
         ChasmOpen,
         /// <summary>The ground coming up again to close a chasm.</summary>
         ChasmClose,
+        /// <summary>An ice bridge freezing across the water.</summary>
+        IceForm,
+        /// <summary>Its ice breaking up into floes and melting away.</summary>
+        IceThaw,
+        /// <summary>Ground sinking under a flood.</summary>
+        FloodSink,
+        /// <summary>The ground coming back up as a flood drains.</summary>
+        FloodDrain,
+        /// <summary>Trees springing up out of the ground (see <c>SpellRenderer.Trees.cs</c>).</summary>
+        TreeGrow,
     }
+
+    /// <summary>The ground of the kind is new, and on its way up: the chunks draw what was there until it is in place.</summary>
+    private static bool Rises(Kind kind) => kind is Kind.ChasmClose or Kind.IceForm or Kind.FloodDrain;
+
+    /// <summary>The ground of the kind is gone by the rules, and on its way down.</summary>
+    private static bool Sinks(Kind kind) => kind is Kind.ChasmOpen or Kind.IceThaw or Kind.FloodSink;
+
+    private static bool IsWall(Kind kind) => kind is Kind.WallRise or Kind.WallFall;
+    private static bool IsIce(Kind kind) => kind is Kind.IceForm or Kind.IceThaw;
 
     /// <summary>One change of the ground as it is drawn: where, when, and how long each part of it takes.</summary>
     public sealed class Shift
@@ -57,6 +79,10 @@ public partial class SpellRenderer : Node3D
         /// <summary>Seconds more that a part may lag behind its place in the line.</summary>
         public float Lag;
         public uint Seed;
+        /// <summary>It spreads from its middle outwards (a round pool, as the swamp rising), not along its line.</summary>
+        public bool Radial;
+        /// <summary>The trees of a <see cref="Kind.TreeGrow"/>.</summary>
+        public readonly List<GrownTree> Trees = new();
         /// <summary>The units (ids) that cast it; none for a wall crumbling or a chasm closing.</summary>
         public readonly List<int> Casters = new();
         /// <summary>The blocks the rules changed.</summary>
@@ -69,7 +95,14 @@ public partial class SpellRenderer : Node3D
         public float Along(float x, float z)
         {
             float dx = To.X - From.X, dz = To.Z - From.Z, l2 = dx * dx + dz * dz;
-            return l2 < 1e-6f ? 0f : Math.Clamp(((x - From.X) * dx + (z - From.Z) * dz) / l2, 0f, 1f);
+            if (l2 < 1e-6f) return 0f;
+            if (Radial)
+            {
+                // From its middle (0) out to its rim (1).
+                float mx = x - (From.X + To.X) * 0.5f, mz = z - (From.Z + To.Z) * 0.5f;
+                return Math.Clamp(Mathf.Sqrt((mx * mx + mz * mz) / (l2 * 0.25f)), 0f, 1f);
+            }
+            return Math.Clamp(((x - From.X) * dx + (z - From.Z) * dz) / l2, 0f, 1f);
         }
 
         /// <summary>How far to one side of its line (metres, either sign) a place lies.</summary>
@@ -79,14 +112,21 @@ public partial class SpellRenderer : Node3D
             return l < 1e-3f ? 0f : ((x - From.X) * dz - (z - From.Z) * dx) / l;
         }
 
+        /// <summary>Whether a place (metres) lies over one of its own columns.</summary>
+        public bool Covers(float x, float z) => Columns.ContainsKey((Mathf.FloorToInt(x / Bs), Mathf.FloorToInt(z / Bs)));
+
         /// <summary>Seconds after the tick it happened in that the part <paramref name="along"/> its line (0..1) starts to move.</summary>
-        public float Begins(float along) => Start + Wave * along;
+        public float Begins(float along) => Start + Wave * (Radial && Kind == Kind.FloodDrain ? 1f - along : along);
 
         // What it is drawn from, and with.
         internal Dictionary<(int X, int Y, int Z), BlockType>? Overlay, Veiled;
         internal Dictionary<(int X, int Z), (int Lo, int Hi)> Columns = new();
         internal Piece? Piece;
+        /// <summary>A flood's water, while its ground moves (see <see cref="BuildSheet"/>).</summary>
+        internal Sheet? Water;
         internal bool Built, Unveiled;
+        /// <summary>A block in each chunk that draws it: when those have all been drawn again, the land is on screen as it is.</summary>
+        internal List<(int X, int Y, int Z)>? Marks;
         /// <summary>Where its casters stood, summed (metres).</summary>
         internal Vector3 CastFrom;
         internal int Settled;
@@ -105,6 +145,13 @@ public partial class SpellRenderer : Node3D
         public float[] Ground = Array.Empty<float>(), Along = Array.Empty<float>(), Lag = Array.Empty<float>(), Own = Array.Empty<float>();
         /// <summary>Per vertex: how much of the move's overshoot it takes part in, 1 over the shift's own columns and none a block out.</summary>
         public float[] Over = Array.Empty<float>();
+        /// <summary>Per vertex: the middle of what it is a part of and moves with (a floe of thawing ice, a clump of a growing tree's leaves).</summary>
+        public Vector3[] Centre = Array.Empty<Vector3>();
+        /// <summary>Per vertex: how far through its move it is, as of the last frame.</summary>
+        public float[] U = Array.Empty<float>();
+        /// <summary>Per vertex: the tree of the shift's it is of, and whether it is of its leaves.</summary>
+        public int[] Tree = Array.Empty<int>();
+        public bool[] Leaf = Array.Empty<bool>();
         /// <summary>Its mesh is as its vertices lie, and none of them is moving.</summary>
         public bool Rested;
     }
@@ -127,6 +174,8 @@ public partial class SpellRenderer : Node3D
     private readonly List<Shift> _shifts = new();
     private readonly Dictionary<EarthWall, Known> _walls = new();
     private readonly Dictionary<Chasm, Known> _chasms = new();
+    private readonly Dictionary<IceBridge, Known> _ice = new();
+    private readonly Dictionary<FloodPool, Known> _floods = new();
     private readonly List<object> _gone = new();
     private readonly Dictionary<(int X, int Y, int Z), BlockType> _veil = new();
     private readonly Dictionary<int, long> _readySeen = new();
@@ -140,11 +189,13 @@ public partial class SpellRenderer : Node3D
     private long _pieces, _triangles;
     private double _buildMs;
 
-    /// <summary>What a wall or a chasm was made of when last looked at: what is drawn moving when it goes.</summary>
+    /// <summary>What a wall, a chasm, an ice bridge or a flood was made of when last looked at: what is drawn moving when it goes.</summary>
     private sealed class Known
     {
         public long Seen;
         public BlockType[] Was = Array.Empty<BlockType>();
+        /// <summary>Where its blocks were (an ice bridge loses those that fire melts).</summary>
+        public (int X, int Y, int Z)[] At = Array.Empty<(int, int, int)>();
     }
 
     /// <summary>The shifts of the last few seconds, oldest first.</summary>
@@ -160,7 +211,9 @@ public partial class SpellRenderer : Node3D
         foreach (var s in _shifts)
             if (s.Piece != null) moving++;
         return $"wall_rises={_count[(int)Kind.WallRise]} wall_falls={_count[(int)Kind.WallFall]} chasm_opens={_count[(int)Kind.ChasmOpen]} " +
-               $"chasm_closes={_count[(int)Kind.ChasmClose]} spell_pieces={_pieces} spell_tris={_triangles} spell_moving={moving} " +
+               $"chasm_closes={_count[(int)Kind.ChasmClose]} ice_forms={_count[(int)Kind.IceForm]} ice_thaws={_count[(int)Kind.IceThaw]} " +
+               $"flood_sinks={_count[(int)Kind.FloodSink]} flood_drains={_count[(int)Kind.FloodDrain]} tree_grows={_count[(int)Kind.TreeGrow]} " +
+               $"trees_sprung={_treesSprung} spell_pieces={_pieces} spell_tris={_triangles} spell_moving={moving} " +
                $"spell_veiled={_veil.Count} spell_casts={_casts} spell_build_ms={(_pieces == 0 ? 0 : _buildMs / _pieces):F1}";
     }
 
@@ -175,9 +228,12 @@ public partial class SpellRenderer : Node3D
         _fog = fog;
         _current = this;
         _material = terrain.Opaque;
+        _waterMaterial = terrain.Water;
         // What stands when the match is taken up (a saved game) is not new.
         foreach (var wall in sim.Spells.Walls) _walls[wall] = Look(wall.Blocks, new Known());
         foreach (var chasm in sim.Spells.Chasms) _chasms[chasm] = Look(chasm.Blocks, new Known());
+        foreach (var ice in sim.Spells.IceBridges) _ice[ice] = Look(ice.Blocks, new Known());
+        foreach (var pool in sim.Spells.Floods) _floods[pool] = Look(pool.Blocks, new Known());
         var u = sim.Units;
         for (int i = 0; i < u.Count; i++)
         {
@@ -200,9 +256,9 @@ public partial class SpellRenderer : Node3D
 
     private Known Look(List<(int X, int Y, int Z)> blocks, Known known)
     {
-        if (known.Was.Length != blocks.Count) known.Was = new BlockType[blocks.Count];
+        if (known.Was.Length != blocks.Count) (known.Was, known.At) = (new BlockType[blocks.Count], new (int, int, int)[blocks.Count]);
         var w = _sim.World;
-        for (int k = 0; k < blocks.Count; k++) known.Was[k] = w.Get(blocks[k].X, blocks[k].Y, blocks[k].Z);
+        for (int k = 0; k < blocks.Count; k++) (known.Was[k], known.At[k]) = (w.Get(blocks[k].X, blocks[k].Y, blocks[k].Z), blocks[k]);
         known.Seen = _sim.Tick;
         return known;
     }
@@ -288,16 +344,111 @@ public partial class SpellRenderer : Node3D
             Veil(s);
         }
 
+        // Ice: what froze in this tick comes up out of the water; what was ice a tick ago and is not now (its time up,
+        // or melted by fire) breaks up and melts away.
+        foreach (var ice in spells.IceBridges)
+        {
+            if (!_ice.TryGetValue(ice, out var known))
+            {
+                _ice[ice] = known = new Known();
+                if (ice.Frozen == tick && ice.Blocks.Count > 0)
+                {
+                    // The chunks go on drawing the water there until the ice has reached across it.
+                    var s = Begin(Kind.IceForm, ice.Owner, ice.Blocks);
+                    s.Veiled = new();
+                    for (int k = 0; k < ice.Blocks.Count; k++) s.Veiled[ice.Blocks[k]] = ice.Water[k] ? BlockType.Water : BlockType.Air;
+                    Veil(s);
+                }
+            }
+            else Thaw(ice.Owner, known);
+            Look(ice.Blocks, known);
+        }
+        _gone.Clear();
+        foreach (var (ice, known) in _ice)
+            if (known.Seen != _sim.Tick) _gone.Add(ice);
+        foreach (IceBridge ice in _gone)
+        {
+            Thaw(ice.Owner, _ice[ice]);
+            _ice.Remove(ice);
+        }
+
+        // Floods: the ground that was there, as it lay, sinks under the water; and comes back up as the water drains.
+        foreach (var pool in spells.Floods)
+        {
+            if (!_floods.TryGetValue(pool, out var known))
+            {
+                _floods[pool] = known = new Known();
+                if (pool.Flooded == tick)
+                {
+                    // The chunks draw the pool's bed dry meanwhile: its water wells up as a sheet of its own.
+                    var s = Begin(Kind.FloodSink, pool.Owner, pool.Blocks);
+                    s.Overlay = new();
+                    s.Veiled = new();
+                    for (int k = 0; k < pool.Blocks.Count; k++)
+                    {
+                        s.Overlay[pool.Blocks[k]] = pool.Was[k];
+                        s.Veiled[pool.Blocks[k]] = BlockType.Air;
+                    }
+                    Veil(s);
+                }
+            }
+            Look(pool.Blocks, known);
+        }
+        _gone.Clear();
+        foreach (var (pool, known) in _floods)
+            if (known.Seen != _sim.Tick) _gone.Add(pool);
+        foreach (FloodPool pool in _gone)
+        {
+            var known = _floods[pool];
+            _floods.Remove(pool);
+            var back = new List<(int X, int Y, int Z)>();
+            var veiled = new Dictionary<(int X, int Y, int Z), BlockType>();
+            for (int k = 0; k < pool.Blocks.Count && k < known.Was.Length; k++)
+            {
+                var b = pool.Blocks[k];
+                if (known.Was[k] != BlockType.Water || !BlockInfo.IsSolid(pool.Was[k]) || w.Get(b.X, b.Y, b.Z) != pool.Was[k]) continue;
+                // The bed dry under it: the water drains away as a sheet of its own.
+                veiled[b] = BlockType.Air;
+                back.Add(b);
+            }
+            if (back.Count == 0) continue;
+            var s = Begin(Kind.FloodDrain, pool.Owner, back);
+            s.Veiled = veiled;
+            Veil(s);
+        }
+
+        // Trees that sprang up in this tick grow.
+        SproutTrees(tick);
+
         // Who cast: those whose wait began in this tick (the spell system notes no caster with what it makes). Looked
         // for after a cast of any spell, so that the wait of one who froze a river is not taken for a wall's later.
         var last = (spells.LastCast, spells.LastChasm, spells.LastFreeze, spells.LastFlood, spells.LastGrove);
         if (last != _lastCasts) FindCasters(tick);
         _lastCasts = last;
+        // A grove's trees come up one after another, away from those who called them.
+        for (int k = _shifts.Count - 1; k >= 0 && _shifts[k].Born == tick; k--)
+            if (_shifts[k].Kind == Kind.TreeGrow) StaggerTrees(_shifts[k]);
+    }
+
+    /// <summary>The ice of a bridge that was there when last looked at and is not now breaks up and melts away.</summary>
+    private void Thaw(int owner, Known known)
+    {
+        var w = _sim.World;
+        List<(int X, int Y, int Z)>? thawed = null;
+        for (int k = 0; k < known.At.Length; k++)
+        {
+            var b = known.At[k];
+            if (known.Was[k] == BlockType.Ice && w.Get(b.X, b.Y, b.Z) != BlockType.Ice) (thawed ??= new()).Add(b);
+        }
+        if (thawed == null) return;
+        var s = Begin(Kind.IceThaw, owner, thawed);
+        s.Overlay = new();
+        foreach (var b in thawed) s.Overlay[b] = BlockType.Ice;
     }
 
     /// <summary>
-    /// Notes the units whose wait after a spell began in this tick, each as a caster of the wall or the chasm of its
-    /// side's begun in it that it stands in reach of (the nearest, of two).
+    /// Notes the units whose wait after a spell began in this tick, each as a caster of what its side's magic began in
+    /// it (a wall, a chasm, ice, a flood, a grove) that it stands in reach of (the nearest, of two).
     /// </summary>
     private void FindCasters(long tick)
     {
@@ -305,7 +456,7 @@ public partial class SpellRenderer : Node3D
         float reach = (SpellSystem.CastRange + 6) * Bs;
         _cast.Clear();
         for (int k = _shifts.Count - 1; k >= 0 && _shifts[k].Born == tick; k--)
-            if (_shifts[k].Kind is Kind.WallRise or Kind.ChasmOpen) _cast.Add(_shifts[k]);
+            if (_shifts[k].Kind is Kind.WallRise or Kind.ChasmOpen or Kind.IceForm or Kind.FloodSink or Kind.TreeGrow) _cast.Add(_shifts[k]);
         for (int i = 0; i < u.Count; i++)
         {
             long ready = _sim.Spells.ReadyAt(i);
@@ -362,11 +513,12 @@ public partial class SpellRenderer : Node3D
             s.Columns[(x, z)] = s.Columns.TryGetValue((x, z), out var c) ? (Math.Min(c.Lo, y), Math.Max(c.Hi, y)) : (y, y);
             (x0, x1, z0, z1) = (Math.Min(x0, x), Math.Max(x1, x), Math.Min(z0, z), Math.Max(z1, z));
         }
-        // The level units stand at beside it: the foot of a wall, the lip of a chasm (the commonest among its columns).
+        // The level units stand at beside it: the foot of a wall or a tree, the lip of a chasm, the top of ice, the ground
+        // a flood took (the commonest among its columns).
         var levels = new SortedDictionary<int, int>();
         foreach (var c in s.Columns.Values)
         {
-            int level = kind is Kind.WallRise or Kind.WallFall ? c.Lo : c.Hi + 1;
+            int level = kind is Kind.WallRise or Kind.WallFall or Kind.TreeGrow ? c.Lo : c.Hi + 1;
             levels[level] = levels.GetValueOrDefault(level) + 1;
         }
         int most = 0;
@@ -410,20 +562,51 @@ public partial class SpellRenderer : Node3D
                 (s.Start, s.Wave, s.Move, s.Lag) = (0f, Math.Clamp(0.03f * length, 0.12f, 0.4f), 0.42f, 0.12f);
                 s.Travel = (SpellSystem.ChasmDepth + 0.6f) * Bs;
                 break;
-            default:
+            case Kind.ChasmClose:
                 (s.Start, s.Wave, s.Move, s.Lag) = (0f, Math.Clamp(0.03f * length, 0.12f, 0.4f), 0.4f, 0.1f);
                 s.Travel = (SpellSystem.ChasmDepth + 0.6f) * Bs;
                 break;
+            case Kind.IceForm:
+                // It runs across the water at some 20 blocks a second, its edge ragged, each part of it up in a moment.
+                (s.Start, s.Wave, s.Move, s.Lag) = (0.1f, Math.Clamp(0.05f * length, 0.25f, 0.85f), 0.3f, 0.16f);
+                s.Travel = 0.45f * Bs;
+                break;
+            case Kind.IceThaw:
+                // Floe by floe, in no order.
+                (s.Start, s.Wave, s.Move, s.Lag) = (0f, 0f, 0.8f, 0.9f);
+                s.Travel = 0.75f * Bs;
+                break;
+            case Kind.FloodSink:
+                // A block down, and a little more: to under the pool's floor.
+                (s.Start, s.Wave, s.Move, s.Lag) = (0.08f, Math.Clamp(0.04f * length, 0.15f, 0.55f), 0.85f, 0.25f);
+                s.Travel = 1.3f * Bs;
+                break;
+            case Kind.FloodDrain:
+                (s.Start, s.Wave, s.Move, s.Lag) = (0f, Math.Clamp(0.04f * length, 0.15f, 0.55f), 0.95f, 0.3f);
+                s.Travel = 1.3f * Bs;
+                break;
+            default:
+                // Trees: a grove's one after another along its line, each in its own time.
+                (s.Start, s.Wave, s.Move, s.Lag) = (0.08f, Math.Clamp(0.07f * length, 0f, 0.7f), 1.15f, 0.22f);
+                s.Travel = 0f;
+                break;
         }
+        // A pool as wide as it is long spreads from its middle.
+        s.Radial = kind is Kind.FloodSink or Kind.FloodDrain && s.Columns.Count >= 12 && 2f * wide + 1f >= 0.7f * length;
+        if (s.Radial) s.Wave = Math.Clamp(0.05f * length, 0.2f, 0.7f);
         _shifts.Add(s);
         _count[(int)kind]++;
+        // The ground round it is smoothed with it: the chunks beside those that hold it are drawn again too.
+        ChunkRenderer.RedrawRound(blocks);
         return s;
     }
 
     private void Veil(Shift s)
     {
         if (!ChunkRenderer.LowPoly || s.Veiled == null) return;
-        foreach (var (at, shown) in s.Veiled) _veil[at] = shown;
+        // Under the fog of war the land is drawn as it was last seen: nothing is shown otherwise there.
+        foreach (var (at, shown) in s.Veiled)
+            if (_fog.Sees(at.X, at.Z)) _veil[at] = shown;
         ChunkRenderer.SetVeil(_veil, s.Veiled.Keys);
     }
 
@@ -451,7 +634,8 @@ public partial class SpellRenderer : Node3D
             {
                 s.Built = true;
                 var watch = System.Diagnostics.Stopwatch.StartNew();
-                s.Piece = Build(s);
+                s.Piece = s.Kind == Kind.TreeGrow ? BuildTrees(s) : Build(s);
+                if (s.Kind is Kind.FloodSink or Kind.FloodDrain) s.Water = BuildSheet(s);
                 if (s.Piece != null)
                 {
                     _pieces++;
@@ -459,23 +643,37 @@ public partial class SpellRenderer : Node3D
                     _buildMs += watch.Elapsed.TotalMilliseconds;
                 }
             }
-            if (s.Piece != null) Move(s, s.Piece, Math.Max(0f, t));
-            if (s.Piece != null && !over && s.Kind is Kind.ChasmOpen or Kind.ChasmClose) _carrying.Add(s);
+            if (s.Piece != null && s.Kind == Kind.TreeGrow) MoveTrees(s, s.Piece, Math.Max(0f, t));
+            else if (s.Piece != null) Move(s, s.Piece, Math.Max(0f, t));
+            if (s.Water != null) MoveSheet(s, s.Water, Math.Max(0f, t));
+            if (s.Piece != null && !over && (Rises(s.Kind) || Sinks(s.Kind))) _carrying.Add(s);
             if (over)
             {
                 // New ground in place: the chunks draw the land as it is, and the piece goes once they have.
                 Unveil(s);
                 bool fresh = true;
-                foreach (var (x, z) in s.Columns.Keys)
-                    if (!ChunkRenderer.Fresh(x, s.Level, z, 2)) { fresh = false; break; }
+                if (s.Marks != null)
+                {
+                    foreach (var (x, y, z) in s.Marks)
+                        if (!ChunkRenderer.Fresh(x, y, z, 1)) { fresh = false; break; }
+                }
+                else
+                    foreach (var (x, z) in s.Columns.Keys)
+                        if (!ChunkRenderer.Fresh(x, s.Level, z, 2)) { fresh = false; break; }
                 if (fresh) s.Settled++;
+                // A flood's water goes the moment the chunks draw theirs: one sheet of water over another would show.
+                if (s.Water != null && (s.Veiled == null || s.Settled > 0 || t > s.Seconds + MaxLinger))
+                {
+                    s.Water.Node.QueueFree();
+                    s.Water = null;
+                }
                 if (s.Piece != null && (s.Veiled == null || s.Settled > 2 || t > s.Seconds + MaxLinger))
                 {
                     s.Piece.Node.QueueFree();
                     s.Piece = null;
                 }
             }
-            if (t > s.Seconds + Kept && s.Piece == null)
+            if (t > s.Seconds + Kept && s.Piece == null && s.Water == null)
             {
                 Unveil(s);
                 _shifts.RemoveAt(k--);
@@ -515,7 +713,7 @@ public partial class SpellRenderer : Node3D
             for (int i = first; i < _tris.Count; i++) _tris.Vertices[i] += origin;
         }
 
-        bool wall = s.Kind is Kind.WallRise or Kind.WallFall;
+        bool wall = IsWall(s.Kind), ice = IsIce(s.Kind);
         var verts = new List<Vector3>();
         var normals = new List<Vector3>();
         var colours = new List<Color>();
@@ -548,12 +746,16 @@ public partial class SpellRenderer : Node3D
             }
             else
             {
-                // The lid: the ground that lay over the chasm's own columns, and a rim of what lay round them. The land the
-                // chunks draw is rounded off at the pit's lip, so a lid no wider than the pit would leave a gap all round
-                // it; the rim covers that, and runs out under the land beyond as a wall's bank does (see Tuck).
-                if (!Lip(s, cx, cz, out float lip) || Math.Abs(mid.Y - lip) > 0.75f * Bs) continue;
+                // The lid: the ground that lay over the chasm's own columns (or a flood's; or the ice of a bridge, its
+                // sides too), and a rim of what lay round them. The land the chunks draw is rounded off at the pit's lip,
+                // so a lid no wider than the pit would leave a gap all round it; the rim covers that, and runs out under
+                // the land beyond as a wall's bank does (see Tuck).
+                if (!Lip(s, cx, cz, out float lip) || mid.Y > lip + 0.75f * Bs || mid.Y < lip - (ice ? 0.85f : 0.75f) * Bs) continue;
                 float da = Outside(s, a), db = Outside(s, b), dc = Outside(s, c);
                 if (Math.Min(da, Math.Min(db, dc)) >= TuckEnd) continue;
+                // Thawing, the ice alone: the banks are as they are at once. (The land's corners are nudged about, so a
+                // corner of the ice may lie a little outside its columns.)
+                if (s.Kind == Kind.IceThaw && Math.Max(da, Math.Max(db, dc)) > 0.5f) continue;
                 for (int k = 0; k < 3; k++) ground.Add(0f);
                 tuck.Add(Tuck(da));
                 tuck.Add(Tuck(db));
@@ -574,7 +776,7 @@ public partial class SpellRenderer : Node3D
 
         var p = new Piece { Base = verts.ToArray(), Now = verts.ToArray(), Ground = ground.ToArray(), Over = over.ToArray() };
         int n = p.Base.Length;
-        (p.Along, p.Lag, p.Own) = (new float[n], new float[n], new float[n]);
+        (p.Along, p.Lag, p.Own, p.U) = (new float[n], new float[n], new float[n], new float[n]);
         for (int i = 0; i < n; i++)
         {
             var v = p.Base[i];
@@ -587,9 +789,29 @@ public partial class SpellRenderer : Node3D
             {
                 // Crumbling: stretches of it go at their own time, in no order.
                 Kind.WallFall => s.Lag * (0.75f * LowPolyMesher.Noise(gx, gz, 3, s.Seed) + 0.25f * ((hc & 0xFFFF) / 65535f)),
-                Kind.ChasmOpen or Kind.ChasmClose => LidLag(s, v.X, v.Z),
+                Kind.ChasmOpen or Kind.ChasmClose or Kind.FloodSink or Kind.FloodDrain => LidLag(s, v.X, v.Z),
+                Kind.IceForm => FrontLag(s, gx, gz) + 0.25f * s.Lag * ((hc & 0xFFFF) / 65535f),
                 _ => s.Lag * ((hc & 0xFFFF) / 65535f),
             };
+        }
+        if (s.Kind == Kind.IceThaw)
+        {
+            // Each triangle is of the floe its middle lies in, and goes with it: all at one time, about the floe's middle.
+            p.Centre = new Vector3[n];
+            var floes = new Dictionary<(int, int), (Vector3 Sum, int N)>();
+            for (int i = 0; i + 2 < n; i += 3)
+            {
+                var mid = (p.Base[i] + p.Base[i + 1] + p.Base[i + 2]) / 3f;
+                var f = Floe(s, mid.X, mid.Z);
+                floes[f] = floes.TryGetValue(f, out var sum) ? (sum.Sum + mid, sum.N + 1) : (mid, 1);
+            }
+            for (int i = 0; i + 2 < n; i += 3)
+            {
+                var f = Floe(s, (p.Base[i].X + p.Base[i + 1].X + p.Base[i + 2].X) / 3f, (p.Base[i].Z + p.Base[i + 1].Z + p.Base[i + 2].Z) / 3f);
+                var middle = floes[f].Sum / floes[f].N;
+                float lag = FloeLag(s, f), own = (LowPolyMesher.Hash(f.Item1, 0x1CE, f.Item2) & 0xFFFF) / 65535f;
+                for (int k = 0; k < 3; k++) (p.Centre[i + k], p.Lag[i + k], p.Own[i + k], p.Along[i + k]) = (middle, lag, own, 0f);
+            }
         }
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -610,9 +832,57 @@ public partial class SpellRenderer : Node3D
     /// </summary>
     private static float LidLag(Shift s, float x, float z)
     {
+        // A round pool spreads from its middle (see Shift.Along): no part of it lags.
+        if (s.Radial) return 0f;
         float edge = Math.Clamp(Math.Abs(s.Across(x, z)) / Math.Max(0.01f, s.Half), 0f, 1f);
-        return s.Lag * (s.Kind == Kind.ChasmOpen ? edge : 1f - edge);
+        return s.Lag * (Sinks(s.Kind) ? edge : 1f - edge);
     }
+
+    /// <summary>Seconds the ice at a corner of the block grid lags behind its place along the line as it freezes: the edge of it runs ragged.</summary>
+    private static float FrontLag(Shift s, int gx, int gz) => 0.75f * s.Lag * LowPolyMesher.Noise(gx, gz, 2, s.Seed);
+
+    /// <summary>Blocks across a floe of thawing ice, more or less.</summary>
+    private const float FloeSize = 2.6f;
+
+    /// <summary>The floe a place (metres) on thawing ice is of: the ice breaks into a few blocks' width of them, their edges crooked.</summary>
+    private static (int, int) Floe(Shift s, float x, float z)
+    {
+        float bx = x / Bs, bz = z / Bs;
+        int ix = Mathf.FloorToInt(bx), iz = Mathf.FloorToInt(bz);
+        float nx = LowPolyMesher.Noise(ix, iz, 2, s.Seed) - 0.5f, nz = LowPolyMesher.Noise(ix, iz, 2, s.Seed ^ 0x5BD1E995u) - 0.5f;
+        return (Mathf.FloorToInt((bx + 1.8f * nx + (s.Seed & 3)) / FloeSize), Mathf.FloorToInt((bz + 1.8f * nz + (s.Seed >> 2 & 3)) / FloeSize));
+    }
+
+    /// <summary>Seconds into the thaw that a floe starts to go.</summary>
+    private static float FloeLag(Shift s, (int, int) floe) => s.Lag * ((LowPolyMesher.Hash(floe.Item1, (int)(s.Seed & 0x7FFF), floe.Item2) & 0xFFFF) / 65535f);
+
+    /// <summary>
+    /// How far through its move (0 to 1) the ground of a shift at a place (metres) is, by the shift's age: for what
+    /// stands or lies on it (see <see cref="Carried"/>), and for what is drawn where it has got to.
+    /// </summary>
+    public static float Progress(Shift s, float x, float z) => Math.Clamp(Since(s, x, z, s.Age) / Math.Max(0.01f, s.Move), 0f, 1f);
+
+    /// <summary>
+    /// Seconds since the ground of a shift at a place (metres) began to move, <paramref name="t"/> seconds after the
+    /// tick the shift happened in; negative before it does.
+    /// </summary>
+    public static float Since(Shift s, float x, float z, float t)
+    {
+        float lag = s.Kind switch
+        {
+            Kind.IceThaw => FloeLag(s, Floe(s, x, z)),
+            Kind.IceForm => FrontLag(s, Mathf.RoundToInt(x / Bs), Mathf.RoundToInt(z / Bs)) + 0.12f * s.Lag,
+            Kind.WallRise or Kind.WallFall or Kind.TreeGrow => 0.5f * s.Lag,
+            _ => LidLag(s, x, z),
+        };
+        return t - s.Begins(s.Along(x, z)) - lag;
+    }
+
+    /// <summary>How far down (0 to 1 of its way) sinking ground is, <paramref name="u"/> of the way through its move.</summary>
+    private static float Sunken(Kind kind, float u) => kind == Kind.FloodSink ? u * u * (3f - 2f * u) : u * u;
+
+    /// <summary>How far up (0 to 1 of its way, or a little over) rising ground is, <paramref name="u"/> of the way through its move.</summary>
+    private static float Risen(Kind kind, float u) => kind == Kind.FloodDrain ? 1f - (1f - u) * (1f - u) : Heave(u);
 
     /// <summary>The level (metres) of the ground that lay over a chasm's column, or over the highest of those near a column outside it; false further off.</summary>
     private static bool Lip(Shift s, int x, int z, out float lip)
@@ -639,7 +909,9 @@ public partial class SpellRenderer : Node3D
     /// The height (blocks) at which to draw what stands at (x, z) (blocks) on the rules' <paramref name="level"/>,
     /// drawn at <paramref name="y"/> otherwise: the rules drop those over a chasm to its floor in a tick, and lift
     /// them out of it in a tick as it closes, but the ground they stood on is still on its way (see
-    /// <see cref="Kind.ChasmOpen"/>, <see cref="Kind.ChasmClose"/>), and they ride it down, and up.
+    /// <see cref="Kind.ChasmOpen"/>, <see cref="Kind.ChasmClose"/>), and they ride it down, and up. So with those who
+    /// sink into a flood and are lifted as it drains, those wading where ice forms under them, and those on a floe
+    /// as it goes under.
     /// </summary>
     public static float Carried(float x, float z, int level, float y)
     {
@@ -649,17 +921,20 @@ public partial class SpellRenderer : Node3D
         {
             if (!s.Columns.TryGetValue((cx, cz), out var col)) continue;
             float wx = x * Bs, wz = z * Bs, top = col.Hi + 1, fall = s.Travel / Bs;
-            float u = Math.Clamp((s.Age - s.Begins(s.Along(wx, wz)) - LidLag(s, wx, wz)) / s.Move, 0f, 1f);
-            if (s.Kind == Kind.ChasmOpen)
+            float u = Progress(s, wx, wz);
+            if (Sinks(s.Kind))
             {
-                // One that fell in: on the ground as it falls, until that passes where the rules have it.
-                float lid = top - fall * u * u;
+                // One that fell in (into a chasm, a flood, the water under thawed ice): on the ground as it goes down,
+                // until that passes where the rules have it. A floe goes under with whoever is on it, all the way.
+                if (s.Kind == Kind.IceThaw) fall = Math.Max(fall, top - level);
+                float lid = top - fall * Sunken(s.Kind, u);
                 if (level < top && lid > level) return lid;
             }
             else if (level == top && u < 1f)
             {
-                // One standing where it closed: on the ground as it comes up, no lower than the pit's floor.
-                return Math.Min(level, Math.Max(col.Lo, top - fall * (1f - Heave(u))));
+                // One standing where it closed (or drained, or froze under it): on the ground as it comes up, no lower
+                // than where it stood before.
+                return Math.Min(level, Math.Max(col.Lo, top - Math.Max(fall, 1f) * (1f - Risen(s.Kind, u))));
             }
         }
         return y;
@@ -752,9 +1027,27 @@ public partial class SpellRenderer : Node3D
                     // Let go: it falls as things fall.
                     v.Y -= s.Travel * u * u;
                     break;
+                case Kind.FloodSink:
+                    // Settling under the water as it wells up through it.
+                    v.Y -= s.Travel * Sunken(s.Kind, u);
+                    break;
+                case Kind.FloodDrain:
+                    // Coming back up through the water, and easing to a stop.
+                    v.Y -= s.Travel * (1f - Risen(s.Kind, u));
+                    break;
+                case Kind.IceThaw:
+                {
+                    // Its floe tips, shrinks toward its middle as it melts, and goes under.
+                    var c = p.Centre[i];
+                    float turn = p.Own[i] * Mathf.Tau, shrink = 1f - 0.92f * u * u, dx = v.X - c.X, dz = v.Z - c.Z;
+                    float tip = (dx * Mathf.Cos(turn) + dz * Mathf.Sin(turn)) * 0.5f * u, bob = 0.06f * Bs * Mathf.Sin(Math.Min(1f, u * 3f) * Mathf.Pi);
+                    v = new Vector3(c.X + dx * shrink, v.Y + bob + tip * shrink - s.Travel * u * u, c.Z + dz * shrink);
+                    break;
+                }
                 default:
                 {
-                    // Up a little too far and back, over the pit itself; the ground round it only to where it lay.
+                    // Up a little too far and back, over the pit itself (or the water, for ice); the ground round it only
+                    // to where it lay.
                     float k = Heave(u);
                     if (k > 1f) k = 1f + (k - 1f) * p.Over[i];
                     v.Y -= s.Travel * (1f - k);
@@ -762,6 +1055,18 @@ public partial class SpellRenderer : Node3D
                 }
             }
             p.Now[i] = v;
+            p.U[i] = u;
+        }
+        if (IsIce(s.Kind))
+        {
+            // Ice that the freeze has not reached yet is not there, nor a floe that has melted away: such a triangle is
+            // drawn as a point. One the freeze has reached at a corner slopes up out of the water to it.
+            bool forming = s.Kind == Kind.IceForm;
+            for (int i = 0; i + 2 < p.Base.Length; i += 3)
+            {
+                bool hidden = forming ? p.U[i] <= 0f && p.U[i + 1] <= 0f && p.U[i + 2] <= 0f : p.U[i] >= 1f;
+                if (hidden) p.Now[i + 1] = p.Now[i + 2] = p.Now[i];
+            }
         }
         // None of it on the move, and drawn where it lies: as it is.
         if (!busy && p.Rested) return;

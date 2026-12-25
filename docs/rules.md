@@ -2038,6 +2038,47 @@ fights as any soldier does). Computer players' heroes are Steady too.
 - Counted: `HeroPullOuts`, `HeroRejoins`; boldness and the spot to go back to are in the units' state hash. All numbers are
   first guesses for playtesting.
 
+## Hero duels
+
+`src/Sim/Units/CombatSystem.Duels.cs` (tests in `DuelTests.cs`; look in `game/scripts/CombatRenderer.Duels.cs`): when two
+enemy heroes meet in a fight, one can call the other out to a duel, a short one-on-one in a ring the soldiers round them
+leave clear, whose result moves both armies.
+
+- **Who duels**: players' melee heroes (the Marshal, the Horselord, the Breachmaster, the swamp king, the master ninja and
+  the mercenary captains who fight hand to hand) with hero tactics on (not Off), on their feet, not hurt (over their
+  pull-out mark), not pulled out of a fight and not on a job. Ranged heroes, casters, the Master Builder and monsters
+  never duel.
+- **Calling out** (twice a second): a hero fighting on its own (or on an attack order) weighs each enemy hero that could
+  duel within 10 columns that it sees, one-on-one (hit points times damage a second), and calls out the one it beats most
+  if it beats it by its boldness's mark: Steady 110%, Cautious 150%, Bold 90% (`ChallengePercent`). One whose side round it
+  is losing (under two thirds of the enemy's might, as hero tactics weigh sides) gambles on 25 less (`DesperatePercent`).
+- **Answering**: the one called out takes it up if it has at least its own mark of the other's might: Steady 75%, Cautious
+  100%, Bold 55% (`AcceptPercent`; lower than calling out, as a refusal costs), 25 less with its side losing, and at least
+  100% with its side over twice as strong (no need to risk itself when the fight is won). So two Steady heroes duel when one
+  is a tenth to a third stronger. A refusal costs the refuser's side within 16 columns 10 morale and gives the challenger's
+  as much (`RefuseMorale`); neither hero calls out or is called out for 20 seconds (`RestTicks`). A hero walking off on a
+  plain move does not hear the call.
+- **The duel**: the two square off for a second and a half (`SquareTicks`), then fight only each other, whatever they were
+  told: orders from their armies or hero tactics wait. Nobody else picks either as a target, and the players' soldiers
+  standing in the ring (4 columns round the middle between the two, following them) step out of it, as from a boss's ring.
+  30% of the blows one lands on the other are parried (`ParryPercent`), and a blow that leaves the other at or under 15% of
+  its hit points is the finishing move (`FinishPercent`): it kills it outright, hero or not. A move or stop order of the
+  player's walks its hero out, yielding the duel; a duelist that breaks, is taken aboard, put to sleep or frozen yields
+  too. A duel with no winner after 40 seconds (`DuelTicks`) is drawn and both part.
+- **What it is worth**: the winner takes heart and 120 renown (60 for a yield, `WinRenown`); its side within 16 columns of
+  the ring takes 30 morale and the loser's side loses 30 (20 each for a yield; `WinMorale`, `YieldMorale`), which can
+  break the loser's soldiers. Both players are told as a duel begins, is refused and ends
+  (`GameEventKind.DuelBegun`/`DuelRefused`/`DuelEnded`), and the action camera counts a duel among its best moments.
+- **Computer players** judge exactly as players' heroes do (their heroes are Steady), so they call out heroes they beat,
+  refuse ones they do not and gamble when their side is losing.
+- **Looks**: a gold flare over the hero that calls out and a ring sent to the other (grey and a puff if refused); a gold
+  ring closing round the two as they square off, a pool of each side's colour under its hero and a glint passing between
+  their blades; white sparks and a flash at each parry; a red-gold blast, a shock ring and a flash for the finishing move;
+  the winner in a column of gold light.
+- Test and scripted runs: `duels`, `duels_fought`, `duels_refused`, `duel_falls`, `duel_yields`, `parries`,
+  `duel_finishers`, `ring_clears` in `print`; `untilduelend` in `InputScript.cs`; `scripts/ui-duel-screenshots.sh`.
+  Kept in the state hash: the duels, the heroes resting and the counts. All numbers are first guesses for playtesting.
+
 ## Evolution
 
 `src/Sim/Units/EvolutionSystem.cs` is the Settlers' signature: their units earn experience and evolve.
@@ -5889,8 +5930,7 @@ All the numbers are first guesses for playtesting.
 
 `src/Sim/Units/CombatSystem.Colossi.cs`, `src/Sim/Units/ArmySystem.Colossi.cs`: a faction's one towering late unit
 (`"colossus"` on a unit in `data/units.json`, `ColossusDef`), about five times a man's height, the showpiece of a late
-battle. So far the Settlers, the Orcs, the Gravebound, the Elves, the Dwarves and the Deepfolk have theirs; the other
-factions' come next. All numbers are first guesses for playtesting.
+battle. Every faction has one. All numbers are first guesses for playtesting.
 
 | Colossus | Faction | Tech | Trained at | Fights | Weak to |
 | --- | --- | --- | --- | --- | --- |
@@ -5900,6 +5940,9 @@ factions' come next. All numbers are first guesses for playtesting.
 | Elder treant | Elves | The elder treant (Wake the wood, Barkskin) | Barracks | Sweeps its boughs round it (then stands rooted), stamps on its foe, roots come up under the back line and hold it; takes root and heals 2% a second standing its ground, and trees spring up round it while it stands still (up to 6) | Blades (+50%), sappers (+80%) |
 | Rune golem | Dwarves | The rune golem (Runes of warding, Smelting) | Barracks | Shakes the ground round it, throwing everyone down (then its runes dim and it stands open), brings its fists down on its foe, hurls boulders at the back line; heavily armoured, sees in the dark, dwarves near it hold firm | Casters (+120%), crushing blows (+30%) |
 | Brood mother | Deepfolk | The brood mother (Molting, Brood warrens) | Brood chamber | Thrashes round it (then stands heaving), shears its foe, sprays acid at the back line; two skitterlings hatch round her every 15 seconds while fewer than eight she hatched live; frightens what she strikes | Ranged units (+50%), arrows and bolts (+50%) |
+| Swamp leviathan | Reptilians | The swamp leviathan (Lurkers' strike, Raptor pens) | Barracks | Lashes its tail round it (then lies still), death-rolls its foe, a mud wave knocks down the back line; its bite hobbles; wades, hides in the water and heals 1% a second even in a fight, twice that in the water, but is cold-blooded | Riders (+60%), blades (+40%); the cold |
+| Shadow oni | Clan Kage | The shadow oni (Strike from the shadows, Blinding dark) | Barracks, for 20 honour too | Sweeps its club round it (then stands open), smashes its foe, a shadow grips the back line; hides while it stands still, strikes workers, casters and heroes twice as hard, frightens; softer in the daylight, harder in the wilds | Riders (+80%), arrows (+50%); the daylight |
+| Erlking | Fey | The Erlking (The Wild Hunt, Moonlit revels) | Barracks, for 120 mana too | A ring of thorns round him (then stands open), runs his foe through, calls moonfire down on the back line; whoever he strikes is bewitched (deals half for 4 seconds); frightens | Heavy infantry (+80%), blades (+50%) |
 
 - **One of a kind**: a player has at most one living or in training, like a hero. It costs a great deal and takes over a
   minute to make.
@@ -5913,7 +5956,8 @@ factions' come next. All numbers are first guesses for playtesting.
 - **Its fall**: when it dies it goes over, away from whoever struck it down, and two seconds later lands across six or
   seven columns, crushing and knocking down whoever is under it, its own side too. The war mammoth's crew of archers leap
   clear; the bone colossus breaks apart and its bones get up as five skeletons; two treants step out of the elder treant's
-  crown; six skitterlings spill out of the brood mother. Every player is told it fell.
+  crown; six skitterlings spill out of the brood mother; the leviathan's three blowpipers leap clear, three kunoichi drop
+  from the oni's shoulders and six sprites scatter from the Erlking's cloak. Every player is told it fell.
 - **Armies**: an army that sees an enemy colossus brings it down (the tactic shows as "bringing down their colossus"):
   the soldiers that hurt it most, its weakness, the archers and the heroes go at it, and everyone piles in while it stands
   open. An army whose own colossus is beset guards it ("guarding its colossus"), going first at the foes that hurt it
@@ -6050,15 +6094,25 @@ use (the design doc's "Shape with magic"). A unit type has its spells in `data/u
   Forest button (Shift+L) show with a mage selected, the Flood button (Ctrl+Y) with a marsh shaman, greyed out with the wait while none of the selected is ready. All numbers are starting guesses to
   be tuned in playtests.
 - **How it looks** (`game/scripts/SpellRenderer.cs`, `CombatRenderer.Spells.cs`; none of it is part of the rules, where
-  a wall is there, and a chasm open, in the tick it is cast): the ground an earth wall and a chasm move is drawn
+  a wall is there, a chasm open, the water frozen, the ground flooded and a tree full-grown in the tick it is
+  cast): the ground, ice, water and trees a spell makes are drawn
   moving. The casters plant their staffs and haul (to raise a wall) or raise them and thrust them at the line
   (to open a chasm). A light in the caster's own colour runs the line from their end; the wall heaves up behind it
   with a little overshoot, in about a second, throwing dust from its foot and clods from its top, and when its time
   is up it slumps back unevenly into the ground under a cloud of dust. A chasm opens along a jagged crack of light:
   the ground caves in behind it, the middle of the line first, with those standing on it, dust blows up and stones
   roll off the lips; when it closes the ground comes up again under them, the edges first, and a seam of light
-  runs out along the crack as it shuts. With fog of war the ground moves only where you see: elsewhere the land
-  stays as you last saw it, and the light, dust and sound are held back like any shot's.
+  runs out along the crack as it shuts. An ice bridge freezes across from the casters' bank: a cold light runs
+  ahead over the water and the ice pops up behind it along a ragged front, throwing rime, in well under a second;
+  when its time is up it breaks into floes that tip, shrink and sink, leaving swells and spray. A flood's ground
+  sinks along the line from the shaman's end into a trench, and the pool's water wells up over it behind the
+  sinking, meeting its banks in a line of foam, with ripples running out; when it drains the water sinks away level
+  into its muddy bed, the ground comes back up from the shaman's end, and a wet patch dries where it was. Trees a spell grows shoot up out of the ground thin, with a bud
+  of leaves on the tip that swells into the crown, a grove's trees one after another away from its mages, leaves
+  blowing round them; a forester's sapling grows into its tree the same way without the magic's light, and so do
+  the trees that spring up round the wildwood queen and where a treant falls. With fog of war the ground moves
+  only where you see: elsewhere the land stays as you last saw it, and the light, dust and sound are held back
+  like any shot's.
 
 ## Elemental combos
 

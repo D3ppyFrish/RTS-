@@ -159,7 +159,7 @@ public sealed partial class CombatSystem
         var u = U;
         for (int i = 0; i < u.Count; i++)
         {
-            if (u.Hp[i] <= 0 || !Tactical(i) || u.Aboard[i] != 0 || u.Rout[i] > 0 || u.Subdued[i]) continue;
+            if (u.Hp[i] <= 0 || !Tactical(i) || u.Aboard[i] != 0 || u.Rout[i] > 0 || u.Subdued[i] || InDuel(i)) continue;
             if (u.Rejoin[i] != 0 && GoBack(i)) continue;
             PullOut(i);
         }

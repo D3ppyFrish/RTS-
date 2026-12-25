@@ -2010,6 +2010,9 @@ public partial class Hud : CanvasLayer
             if (heroes.LearnedAt(i, l) is { } s) learned.Add(s.Name);
         if (learned.Count > 0) text.Append("    skills: ").Append(string.Join(", ", learned));
         if (heroes.PickLevel(i) > 0) text.Append("    a skill to pick!");
+        // In a duel (CombatSystem.Duels.cs): with whom.
+        if (_sim.Combat.DuelFoe(i) is var foe and >= 0)
+            text.Append($"\nIn a duel with the enemy {_sim.Content.Units[_sim.Units.Def[foe]].Name.ToLowerInvariant()}: a move or stop order walks out of it, yielding");
         // Its relics (up to three), and what the powers of hero relics do in a fight (CombatSystem.Relics.cs).
         var borne = _sim.RelicsOf(i);
         text.Append($"\nRelics {borne.Count}/{Simulation.HeroRelicSlots}");
