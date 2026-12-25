@@ -6377,6 +6377,12 @@ played with Survival, and is not offered for network matches.
   share of the way to a reach stage's spot (`"along"`), coming out when the hero is within `"trigger"` columns. A force
   goes for the town hall (battering it from 10 columns out, as a Survival wave does) or for the hero, turning after them
   as they move. An alert says each one is coming, from where, and how many.
+- **Where a spot lands** (a stage's place or a force's, `CampaignSystem.FindSpot`): the nearest dry, open column that can
+  be walked to from the start, within 16 columns of the point that far out on the bearing. With none there (the coast, a
+  lake, a cliff or the map's edge in the way), the point as far out on a bearing beside it, one eighth round either way
+  (clockwise first; a bearing beside it that runs off the map is passed over); only with none on those either does it
+  look nearer in, three quarters as far each time. So a far place stays far: The Grave-shroud's drowned chapel, south of
+  a west start, comes out south-east where the fen is cut off rather than 80 columns out.
 - **Won** when the last stage is done (the match ends with the player the winner); **lost** when the player's town has
   no finished town hall (a Landfall camp still being built keeps them in), when a hero the mission keeps (`"keepHero"`)
   falls, when a stage's time runs out, or on surrender.
@@ -6406,9 +6412,11 @@ played with Survival, and is not offered for network matches.
   the first Brightspear queen buried three hundred years ago; Morvaine the Unburied, Sexton Pell (the one living thrall)
   and the King tell it, Hask Greyhand and Ysolde Brightspear stand against them. *The Bell Beneath* (40 souls gathered
   from grave-robbers and wolves, then the lich raised: an ossuary, Basic magic, Soul-mending, a crypt and 120 souls,
-  with bounty-men and robbers coming), *The Grave-shroud* (the King, who must live, and a warband to the drowned chapel
-  past Hask's dead in the reeds; Hask himself and his dead slain, his Grave-shroud taken up by the King; home past
-  bounty-riders; Soul-mending given, the only mending out there), *The Sealed Deep* (down into the deep caves to the
+  with bounty-men and robbers coming), *The Grave-shroud* (the King, who must live, and a warband south past carrion wolves to
+  the gibbet crossroads; 60 souls reaped there from wolves, bog horrors and fen spiders sent at the King, and the barrow's
+  old graves; on far down the fen, 260 columns from the start, past two ambushes of Hask's dead to the drowned chapel;
+  Hask himself and his dead slain, with the chapel's flooded crypt breaking open after, his Grave-shroud taken up by the
+  King; home past bounty-riders ahead and Hask's last dead behind; Soul-mending given, the only mending out there), *The Sealed Deep* (down into the deep caves to the
   nearest sealed vault, its sentinels beaten and it searched while crawlers and spiders come up at the barrow left
   behind; then the barrow held 3½ minutes against crawlers and a cave wyrm), *Red Moon over the Free Towns* (a blood
   moon announced 45 seconds in; a city-state's town taken with werewolves coming at the barrow, then two held at once,

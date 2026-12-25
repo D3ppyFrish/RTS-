@@ -273,7 +273,7 @@
     "id": "the_grave_shroud",
     "name": "The Grave-shroud",
     "campaign": "The Hollow Crown",
-    "description": "Hask Greyhand, a necromancer who raises the dead for no king, stole the Grave-shroud from the Hollow King's tomb. Take the King and a small warband out into the swamp, kill the thief, take back the shroud and bring it home. The dead do not mend in the field: keep your gravecallers close.",
+    "description": "Hask Greyhand, a necromancer who raises the dead for no king, stole the Grave-shroud from the Hollow King's tomb. Take the King and a small warband far out into the fen, past the gibbet crossroads, kill the thief in his drowned chapel, take back the shroud and bring it home. The dead do not mend in the field: keep your gravecallers close, and reap the living of the fen to pay them.",
     "faction": "gravebound",
     "fog": true, "dayNight": true,
     "units": { "lich": 1, "skeleton": 6, "bone_archer": 4, "gravecaller": 2 },
@@ -281,20 +281,48 @@
     "techs": [ "grave_soul_mending" ],
     "stages": [
       {
-        "goal": "reach", "bearing": "south-west", "distance": 120, "radius": 8, "place": "the drowned chapel",
-        "text": "Bring the Hollow King to the drowned chapel",
+        "goal": "reach", "bearing": "south", "distance": 90, "radius": 8, "place": "the gibbet crossroads",
+        "text": "Bring the Hollow King to the gibbet crossroads",
         "lines": [
-          { "by": "Morvaine the Unburied", "text": "My shroud, Majesty, the one we laid you in, is gone from the tomb. Hask Greyhand took it. He hides in the drowned chapel in the fen and raises the dead for nobody but himself." },
+          { "by": "Morvaine the Unburied", "text": "My shroud, Majesty, the one we laid you in, is gone from the tomb. Hask Greyhand took it. He hides in the drowned chapel, far down in the fen, and raises the dead for nobody but himself." },
           { "by": "Aurek, the Hollow King", "text": "A thief who wears my grave-clothes. Bones, with me. Archers behind, and keep the gravecallers where they can reach you." },
-          { "by": "Morvaine the Unburied", "text": "Remember: out here nothing mends your bones but the gravecallers, and they spend a soul for each mending. Bring them home whole.", "at": 45 }
+          { "by": "Morvaine the Unburied", "text": "The road south comes first to the gibbet crossroads. Hask hangs the ones he cannot use there. Start there.", "at": 20 }
         ],
         "forces": [
-          { "units": { "risen_dead": 8 }, "along": 55, "trigger": 14, "target": "hero", "text": "Hask's dead stagger up out of the reeds",
-            "lines": [ { "by": "Hask Greyhand", "text": "Ohh, a king! A real crowned skull, walking my fen. You'll make a lovely lamp-post when I'm done with you." } ] }
+          { "units": { "wolf": 5 }, "along": 55, "trigger": 16, "target": "hero", "text": "Carrion wolves come out of the gorse after the King",
+            "lines": [ { "by": "Sexton Pell", "text": "Wolves, Majesty! They've been fat on Hask's leavings all winter." } ] }
         ]
       },
       {
-        "goal": "relic", "relic": "grave_shroud", "bearing": "south-west", "distance": 128,
+        "goal": "souls", "count": 60,
+        "text": "Reap 60 souls at the crossroads to pay the gravecallers",
+        "lines": [
+          { "by": "Morvaine the Unburied", "text": "Out here nothing mends your bones but the gravecallers, Majesty, and each mending costs them a soul. Hask has hundreds of dead. We have a handful of souls." },
+          { "by": "Aurek, the Hollow King", "text": "Then we take more. The fen is full of living things. Let them come to the gibbets." },
+          { "by": "Morvaine the Unburied", "text": "Pell keeps the bell ringing at the barrow, Majesty, and the old graves send you what souls they can. The rest you must reap.", "at": 50 }
+        ],
+        "forces": [
+          { "units": { "wolf": 6 }, "bearing": "south-east", "distance": 120, "delay": 6, "target": "hero", "text": "A wolf pack comes howling up the fen road" },
+          { "units": { "bog_horror": 3 }, "bearing": "south", "distance": 150, "delay": 35, "target": "hero", "text": "Bog horrors drag themselves out of the black water",
+            "lines": [ { "by": "Sexton Pell", "text": "Those are bog things, Majesty. Big, and slow, and full of life. Full of souls." } ] },
+          { "units": { "giant_spider": 4 }, "bearing": "south-east", "distance": 150, "delay": 60, "target": "hero", "text": "Fen spiders come down out of the dead trees" }
+        ]
+      },
+      {
+        "goal": "reach", "bearing": "south", "distance": 260, "radius": 8, "place": "the drowned chapel",
+        "text": "Bring the Hollow King down the fen to the drowned chapel",
+        "lines": [
+          { "by": "Aurek, the Hollow King", "text": "Enough. South, to the chapel. Stay in the reeds and stay together." },
+          { "by": "Hask Greyhand", "text": "I hear bones on my road. Clattering, clattering. Come on, then, your majesty. Mind the water.", "at": 15 }
+        ],
+        "forces": [
+          { "units": { "risen_dead": 8 }, "along": 65, "trigger": 16, "target": "hero", "text": "Hask's dead stagger up out of the reeds",
+            "lines": [ { "by": "Hask Greyhand", "text": "Ohh, a king! A real crowned skull, walking my fen. You'll make a lovely lamp-post when I'm done with you." } ] },
+          { "units": { "risen_dead": 6, "barrow_wight": 2 }, "along": 85, "trigger": 16, "target": "hero", "text": "More of Hask's dead wait in the drowned graves by the chapel" }
+        ]
+      },
+      {
+        "goal": "relic", "relic": "grave_shroud", "bearing": "south", "distance": 268,
         "text": "Kill Hask Greyhand and take back the Grave-shroud",
         "reward": { "stone": 80 },
         "lines": [
@@ -302,7 +330,9 @@
           { "by": "Aurek, the Hollow King", "text": "Kill him. Then I take the shroud myself: no common bone may wear a king's grave-clothes.", "at": 6 }
         ],
         "forces": [
-          { "units": { "necromancer": 1, "risen_dead": 10, "barrow_wight": 3 }, "bearing": "south-west", "distance": 128, "delay": 3, "target": "hero", "text": "Hask Greyhand comes out of the chapel with his dead" }
+          { "units": { "necromancer": 1, "risen_dead": 10, "barrow_wight": 3 }, "bearing": "south", "distance": 268, "delay": 3, "target": "hero", "text": "Hask Greyhand comes out of the chapel with his dead" },
+          { "units": { "risen_dead": 6, "bog_horror": 1 }, "bearing": "south", "distance": 276, "delay": 30, "target": "hero", "text": "The chapel's flooded crypt breaks open",
+            "lines": [ { "by": "Hask Greyhand", "text": "Up, up, my drowned ones! Up out of the water! Company!" } ] }
         ]
       },
       {
@@ -314,7 +344,9 @@
           { "by": "Sexton Pell", "text": "Mistress! Riders on the north road with torches and the queen's colours. They're hunting for whatever rang that bell.", "at": 4 }
         ],
         "forces": [
-          { "units": { "bandit": 8 }, "bearing": "north", "distance": 60, "delay": 6, "target": "hero", "text": "Bounty-riders hunt the Hollow King on the road home" }
+          { "units": { "bandit": 8 }, "bearing": "north", "distance": 60, "delay": 6, "target": "hero", "text": "Bounty-riders hunt the Hollow King on the road home" },
+          { "units": { "risen_dead": 8, "barrow_wight": 2 }, "bearing": "south", "distance": 260, "delay": 12, "target": "hero", "text": "Hask's last dead crawl out of the fen after the shroud",
+            "lines": [ { "by": "Morvaine the Unburied", "text": "His dead still walk, Majesty, and they follow the shroud. Do not stop to fight them in the reeds." } ] }
         ]
       }
     ],
