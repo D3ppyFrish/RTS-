@@ -323,7 +323,9 @@ dotnet run -c Release --project tools/MatchRunner -- --battle --minutes=0.5 --ru
 
 With `--ai`, `--players=N` (2 to 7) plays a free-for-all of N computer players (issue #323): the map gets a
 start for every player, even players on the west coast and odd ones on the east, each coast's starts spread
-evenly from north to south. A command log records it as `players N`. For example, four sides:
+evenly from north to south. A command log records it as `players N`. `--teams=0,1,0,1` puts the players on teams,
+in player order (two against two here: evens on the west coast, odds on the east, so each team shares a coast; see
+[Allies](docs/rules.md#allies)), recorded as `teams 0 1 0 1`. For example, four sides:
 
 ```bash
 dotnet run -c Release --project tools/MatchRunner -- --ai --players=4 --levels=hard,normal,classic,easy --fog --minutes=40

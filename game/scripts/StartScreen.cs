@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Godot;
 using Rts.Sim.AI;
 using Rts.Sim.Content;
@@ -19,12 +20,14 @@ namespace Rts.Game;
 /// computer player's level, by player (null, or a missing entry, for <see cref="Level"/>). <see cref="Map"/> is a handmade
 /// map's name in the maps folder (issue #389, see <see cref="Maps"/>), played in place of a generated one; null for a
 /// generated map. <see cref="Tutorial"/> is a guided first match (issue #402, see <see cref="TutorialPanel"/>).
+/// <see cref="Teams"/> is each player's team (see <see cref="Rts.Sim.AllianceSystem"/>), by player: those on one team are
+/// allies; null for every side on its own.
 /// </summary>
 public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog, AiLevel Level = AiLevel.Normal, bool DayNight = false,
     bool TestMode = false, bool Dominion = false, bool Awakening = false, IReadOnlyList<string?>? Factions = null, int Size = 0,
     bool Automation = false, int Players = 2, IReadOnlyList<AiLevel>? Levels = null, string? Map = null, bool Tutorial = false, bool Landfall = false,
     bool Survival = false, IReadOnlyList<string?>? Leaders = null, string? Mission = null, bool WorldEvents = false,
-    string? Conquest = null)
+    string? Conquest = null, IReadOnlyList<int>? Teams = null)
 {
     /// <summary>
     /// The match for a conquest battle (see <see cref="Rts.Sim.World.ConquestRun"/>, <see cref="ConquestPanel"/>): you are
@@ -61,6 +64,9 @@ public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog,
             Leaders: new string?[] { "", m.RivalLeader?.Id ?? "" }, Mission: m.Id);
 
     /// <summary>The level player <paramref name="p"/> plays at, if a computer plays it.</summary>
+    /// <summary>Player <paramref name="p"/>'s team: its own number when there are no teams.</summary>
+    public int TeamOf(int p) => Teams is { } teams && p >= 0 && p < teams.Count ? teams[p] : p;
+
     public AiLevel LevelOf(int p) => Levels is { } levels && p >= 0 && p < levels.Count ? levels[p] : Level;
 
     /// <summary>
@@ -142,6 +148,21 @@ public partial class StartScreen : CanvasLayer
     private FactionDef _mine = null!;
     /// <summary>Each rival's faction and computer level, as picked, in the order they take the starts that are not yours.</summary>
     private readonly List<(FactionDef Faction, AiLevel Level, string Leader)> _rivals = new();
+    /// <summary>Each rival's side, beside <see cref="_rivals"/>: <see cref="Alone"/>, <see cref="Ally"/> or <see cref="EnemyTeam"/>.</summary>
+    private readonly List<int> _sides = new();
+    private const int Alone = 0, Ally = 1, EnemyTeam = 2;
+    private static readonly (string Name, string Tip)[] SideNames =
+    {
+        ("Enemy", "Against you and every other side"),
+        ("Ally", "On your side: you share sight, call each other to arms, trade goods and win together"),
+        ("Enemy team", "Allied with the other rivals on the enemy team, against you and your allies"),
+    };
+    private int SideOf(int k) => k < _sides.Count ? _sides[k] : Alone;
+    private void SetSide(int k, int side)
+    {
+        while (_sides.Count <= k) _sides.Add(Alone);
+        _sides[k] = side;
+    }
     /// <summary>The rows of rivals (one per rival), and the Add rival button under them.</summary>
     private GridContainer _rivalRows = null!;
     private Button _addRival = null!;
@@ -216,7 +237,12 @@ public partial class StartScreen : CanvasLayer
             setup.Factions is { } chosen && p < chosen.Count && chosen[p] is { } id && content.TryGetFaction(id, out var f) ? f : UsualFaction(p);
         _mine = Picked(_player);
         for (int p = 0; p < players; p++)
-            if (p != _player) _rivals.Add((Picked(p), setup.LevelOf(p), setup.LeaderOf(p) is { Length: > 0 } id ? id : AiPlayer.AnyLeader));
+            if (p != _player)
+            {
+                _rivals.Add((Picked(p), setup.LevelOf(p), setup.LeaderOf(p) is { Length: > 0 } id ? id : AiPlayer.AnyLeader));
+                int team = setup.TeamOf(p);
+                _sides.Add(team == setup.TeamOf(_player) ? Ally : team != p || Enumerable.Range(0, players).Any(q => q != p && setup.TeamOf(q) == team) ? EnemyTeam : Alone);
+            }
         UiStyle.UseFor(_mine);
 
         var look = UiStyle.Current;
@@ -778,7 +804,7 @@ public partial class StartScreen : CanvasLayer
 
     /// <summary>The choices as they stand, for scripted tests.</summary>
     public string Describe() =>
-        $"player={_player} faction={_mine.Id} rival={_rivals[0].Faction.Id} rivals={_rivals.Count} sides={Sides()} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
+        $"player={_player} faction={_mine.Id} rival={_rivals[0].Faction.Id} rivals={_rivals.Count} sides={Sides()} teams={(Teams() is { } t ? string.Join(",", t) : "none")} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
         $"level={_rivals[0].Level.ToString().ToLowerInvariant()} leader={_rivals[0].Leader} leaders={_content.Leaders.Count} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} landfall={(_landfall.ButtonPressed ? 1 : 0)} events={(_worldEvents.ButtonPressed ? 1 : 0)} survival={(_survival.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
         $"cards_fit={(CardsFit() ? 1 : 0)} map={SelectedMap?.Name ?? "generated"} achievements={AchievementBook.Count(_content.Achievements)}/{_content.Achievements.Count} " +
         $"achievements_open={(AchievementsPanel.IsOpen ? 1 : 0)} {CampaignPanel.Describe(_content.Missions)} {ConquestPanel.Describe(_content)} {EncyclopediaPanel.Describe()}";
@@ -863,7 +889,34 @@ public partial class StartScreen : CanvasLayer
         for (int p = 0; p < Players; p++) leaders[p] = p == _player ? null : _rivals[p < _player ? p : p - 1].Leader;
         return new MatchSetup(seed, _player, _computer.ButtonPressed, _fog.ButtonPressed, _rivals[0].Level, _dayNight.ButtonPressed, _test.ButtonPressed,
             _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize, _automation.ButtonPressed, Players, levels, SelectedMap?.Name, Landfall: _landfall.ButtonPressed,
-            Survival: _survival.ButtonPressed, Leaders: leaders, WorldEvents: _worldEvents.ButtonPressed);
+            Survival: _survival.ButtonPressed, Leaders: leaders, WorldEvents: _worldEvents.ButtonPressed, Teams: Teams());
+    }
+
+    /// <summary>
+    /// Each player's team from the rivals' sides: allies on yours (your number), the enemy team on the first of its
+    /// rivals' numbers, the rest each alone; null when no rival is on a team, or none is left to fight.
+    /// </summary>
+    private int[]? Teams()
+    {
+        if (_rivals.Count < 2) return null;
+        var teams = new int[Players];
+        int enemyTeam = -1;
+        bool any = false, foe = false;
+        for (int p = 0; p < Players; p++)
+        {
+            teams[p] = p;
+            if (p == _player) continue;
+            int side = SideOf(p < _player ? p : p - 1);
+            if (side == Ally) { teams[p] = _player; any = true; continue; }
+            foe = true;
+            if (side == EnemyTeam)
+            {
+                if (enemyTeam < 0) enemyTeam = p;
+                teams[p] = enemyTeam;
+                any = true;
+            }
+        }
+        return any && foe ? teams : null;
     }
 
     /// <summary>
@@ -959,6 +1012,7 @@ public partial class StartScreen : CanvasLayer
     private void ShowRivals()
     {
         foreach (var child in _rivalRows.GetChildren()) { _rivalRows.RemoveChild(child); child.QueueFree(); }
+        while (_sides.Count > _rivals.Count) _sides.RemoveAt(_sides.Count - 1);
         for (int k = 0; k < _rivals.Count; k++) _rivalRows.AddChild(RivalRow(k));
         _addRival.Disabled = _rivals.Count >= MaxRivals || SelectedMap is { } map && _rivals.Count >= map.Starts - 1;
         ShowWhere();
@@ -990,10 +1044,20 @@ public partial class StartScreen : CanvasLayer
             _where.Text = $"You start in the {Coast(_player)}, the {theirs.Name} in the {Coast(RivalPlayer(0))}" + (_mine == theirs ? ": a mirror match" : "");
             _hint.Text = "Win by destroying the other side's town hall.";
         }
+        else if (Teams() is { } teams)
+        {
+            int allies = 0;
+            for (int p = 0; p < Players; p++) if (p != _player && teams[p] == _player) allies++;
+            _where.Text = $"A team match of {Players}: you start on the {Coast(_player)} coast" +
+                          (allies > 0 ? $" with {allies} {(allies == 1 ? "ally" : "allies")}" : "") + ", sharing sight with your team";
+            _hint.Text = "Win, with your allies, by destroying every enemy town hall.";
+        }
         else
         {
             _where.Text = $"A free-for-all of {Players}: you start on the {Coast(_player)} coast, every side against every other";
-            _hint.Text = "Win by destroying every rival's town hall.";
+            _hint.Text = _rivals.Count > 1 && Enumerable.Range(0, _rivals.Count).All(k => SideOf(k) == Ally)
+                ? "Every rival is your ally: put at least one on the enemy side to have a match."
+                : "Win by destroying every rival's town hall.";
         }
     }
 
@@ -1015,7 +1079,9 @@ public partial class StartScreen : CanvasLayer
         name.AddThemeColorOverride("font_color", team.Lightened(0.45f));
         row.AddChild(name);
 
-        var faction = new OptionButton { Name = $"start_rival{k + 1}_faction", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(170, 0) };
+        // With sides to choose (two rivals or more) the row's choices are kept narrower, so two rows still fit on a line.
+        bool sides = _rivals.Count > 1;
+        var faction = new OptionButton { Name = $"start_rival{k + 1}_faction", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(sides ? 150 : 170, 0), FitToLongestItem = !sides };
         faction.AddThemeFontSizeOverride("font_size", 16);
         for (int f = 0; f < _content.Factions.Count; f++)
         {
@@ -1033,7 +1099,7 @@ public partial class StartScreen : CanvasLayer
         };
         row.AddChild(faction);
 
-        var level = new OptionButton { Name = $"start_rival{k + 1}_level", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(130, 0) };
+        var level = new OptionButton { Name = $"start_rival{k + 1}_level", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(sides ? 110 : 130, 0), FitToLongestItem = !sides };
         level.AddThemeFontSizeOverride("font_size", 16);
         for (int l = 0; l < Levels.Length; l++)
         {
@@ -1044,7 +1110,7 @@ public partial class StartScreen : CanvasLayer
         level.TooltipText = "How well the computer plays this rival";
         level.Disabled = !_computer.ButtonPressed;
         // Its leader (data/leaders.json): by chance, or one picked; how it plays is in the tooltip.
-        var leader = new OptionButton { Name = $"start_rival{k + 1}_leader", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(160, 0) };
+        var leader = new OptionButton { Name = $"start_rival{k + 1}_leader", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(150, 0), FitToLongestItem = !sides };
         leader.AddThemeFontSizeOverride("font_size", 16);
         leader.AddItem("Any leader", 0);
         leader.SetItemTooltip(0, "A leader picked by chance as the match starts");
@@ -1071,7 +1137,28 @@ public partial class StartScreen : CanvasLayer
         row.AddChild(level);
         row.AddChild(leader);
 
+        // Its side, once there are two or more rivals: against everyone, your ally, or on the enemy team.
+        if (_rivals.Count > 1)
+        {
+            var side = new OptionButton { Name = $"start_rival{k + 1}_side", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(110, 0), FitToLongestItem = false };
+            side.AddThemeFontSizeOverride("font_size", 16);
+            for (int t = 0; t < SideNames.Length; t++)
+            {
+                side.AddItem(SideNames[t].Name, t);
+                side.SetItemTooltip(t, SideNames[t].Tip);
+            }
+            side.Select(SideOf(k));
+            side.TooltipText = "Whose side this rival is on: an ally fights beside you, and you win or lose together";
+            side.ItemSelected += t =>
+            {
+                SetSide(k, (int)t);
+                ShowWhere();
+            };
+            row.AddChild(side);
+        }
+
         var where = Hud.MakeLabel(Where(p), 14);
+        where.Visible = !sides; // the name's tooltip still says where
         where.ThemeTypeVariation = UiStyle.Dim;
         where.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         where.CustomMinimumSize = new Vector2(36, 0);
@@ -1079,7 +1166,7 @@ public partial class StartScreen : CanvasLayer
 
         if (_rivals.Count > 1 && SelectedMap == null)
         {
-            var remove = Hud.MakeButton("Remove");
+            var remove = Hud.MakeButton("X");
             remove.Name = $"start_rival{k + 1}_remove";
             remove.ToggleMode = false;
             remove.TooltipText = $"Take rival {k + 1} out of the match";
@@ -1087,6 +1174,7 @@ public partial class StartScreen : CanvasLayer
             remove.Pressed += () =>
             {
                 _rivals.RemoveAt(k);
+                if (k < _sides.Count) _sides.RemoveAt(k);
                 ShowRivals();
             };
             row.AddChild(remove);

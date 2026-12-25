@@ -47,8 +47,8 @@ public sealed class TruceSystem
     /// <summary>True if the two players are at peace this tick.</summary>
     public bool AtPeace(int a, int b) => a != b && IsPlayer(a) && IsPlayer(b) && _ends[a * N + b] > _sim.Tick;
 
-    /// <summary>True if units of the two sides fight each other: different sides, not at peace.</summary>
-    public bool Hostile(int a, int b) => a != b && !AtPeace(a, b);
+    /// <summary>True if units of the two sides fight each other: different sides, not allies (see <see cref="AllianceSystem"/>), not at peace.</summary>
+    public bool Hostile(int a, int b) => a != b && !AtPeace(a, b) && !_sim.Allies.Allied(a, b);
 
     /// <summary>The tick the truce between the two ends on, or -1 if they are not at peace.</summary>
     public long EndsAt(int a, int b) => AtPeace(a, b) ? _ends[a * N + b] : -1;
@@ -73,6 +73,7 @@ public sealed class TruceSystem
     {
         if (a == b || !IsPlayer(a) || !IsPlayer(b) || _sim.Match.Over) return false;
         if (_sim.Match.Players.Count > 0 && (!_sim.Match.InPlay(a) || !_sim.Match.InPlay(b))) return false;
+        if (_sim.Allies.Allied(a, b)) return false; // allies need no truce
         return !AtPeace(a, b) && _after[a * N + b] <= _sim.Tick;
     }
 

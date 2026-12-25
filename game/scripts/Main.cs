@@ -100,6 +100,8 @@ namespace Rts.Game;
 ///   --ai-level=L          how well they play: easy, normal (the default), hard or classic (see AiLevel)
 ///   --ai-levels=A,B,..    each computer player's level, in player order (--ai-level for any not given)
 ///   --players=N           a map with a start for each of N sides (2 to 7, default 2): a free-for-all
+///   --teams=T0,T1,..      each player's team, in player order: players on one team are allies (see
+///                         Rts.Sim.AllianceSystem), sharing sight and winning together; 0,1,0,1 is two against two
 ///   --daynight[=off]      day, night and weather (see Rts.Sim.Conditions): night, bad weather and mist shorten
 ///                         sight and make ranged shots miss. A match started from the command line has them only
 ///                         with --daynight or --time-of-day; on the start screen they are ticked unless --daynight=off
@@ -356,6 +358,10 @@ public partial class Main : Node3D
         string?[]? leaders = _args.TryGetValue("ai-leader", out var lds)
             ? Array.ConvertAll(lds.Split(','), x => x.Trim() == "none" ? "" : x.Trim() == "random" || _content.Leader(x.Trim()) != null ? x.Trim() : null)
             : null;
+        // --teams=0,1,0,1: each player's team, in player order (as the match runner takes it); those on one team are allies.
+        int[]? teams = _args.TryGetValue("teams", out var tms)
+            ? Array.ConvertAll(tms.Split(','), t => int.TryParse(t.Trim(), out var n) ? n : 0)
+            : null;
         // --factions=orcs,orcs: each player's faction, in player order (as the match runner takes it).
         string?[]? factions = _args.TryGetValue("factions", out var fcs)
             ? Array.ConvertAll(fcs.Split(','), f => _content.TryGetFaction(f.Trim(), out _) ? f.Trim() : null)
@@ -430,13 +436,13 @@ public partial class Main : Node3D
         }
         else if (_args.Count == 0 || _args.ContainsKey("menu"))
             ShowStartScreen(new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, test, dominion ?? true, awakening ?? true, factions,
-                WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall, Survival: survival, Leaders: leaders, WorldEvents: worldEvents ?? true));
+                WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall, Survival: survival, Leaders: leaders, WorldEvents: worldEvents ?? true, Teams: teams));
         else if (_args.TryGetValue("mission", out var missionId) && _content.Mission(missionId) is { } missionDef)
             StartMatch(MatchSetup.ForMission(missionDef, seed ?? 1234UL), fromMenu: false);
         else
             StartMatch(new MatchSetup(seed ?? 1234UL, player, _args.ContainsKey("ai"), Fog: fog ?? false, level, DayNight: dayNight ?? false, test, dominion ?? false, awakening ?? false, factions,
                 Automation: automation ?? false, Players: players, Levels: levels, Tutorial: _args.ContainsKey("tutorial"), Landfall: landfall, Survival: survival,
-                Leaders: leaders, WorldEvents: worldEvents ?? false), fromMenu: false);
+                Leaders: leaders, WorldEvents: worldEvents ?? false, Teams: teams), fromMenu: false);
     }
 
     public override void _Process(double delta)
@@ -684,6 +690,10 @@ public partial class Main : Node3D
             for (int p = 0; p < setup.Factions.Count; p++)
                 if (setup.Factions[p] is { } factionId && _content.TryGetFaction(factionId, out var faction))
                     _sim.SetFaction(p, faction);
+        // Each player's team, from the start screen's sides or --teams (see Rts.Sim.AllianceSystem).
+        if (scenario == null && resumed == null && watching == null && _netStart == null && setup.Teams != null)
+            for (int p = 0; p < setup.Teams.Count && p < Rts.Sim.Simulation.WildPlayer; p++)
+                _sim.Allies.SetTeam(p, setup.Teams[p]);
         if (scenario == null && resumed == null && watching == null && _netStart == null && _args.ContainsKey("time-of-day"))
             _sim.DayStart = (int)(Mathf.PosMod(ArgFloat(_args, "time-of-day", 8f), 24f) * 60f);
         _issue = c => _sim.Schedule(_sim.Tick, c);
@@ -1240,6 +1250,12 @@ public partial class Main : Node3D
             summary = match.Winner >= 0 ? $"The {Name(match.Winner)} (player {match.Winner}) won{(match.ByDominion ? " by holding the ancient sites" : match.ByAscendancy ? " by their great work" : "")}."
                 : "It ended in a draw.";
         }
+        else if (match.Won(me) && _sim.Allies.AlliesOf(me).Count + (match.InPlay(me) ? 0 : 1) > 0 && !match.ByDominion && !match.ByAscendancy)
+        {
+            // A team match (see Rts.Sim.AllianceSystem): you win with your allies, even if your own town fell.
+            (title, color) = ("Victory", MatchEndPanel.VictoryColor);
+            summary = match.InPlay(me) ? "You and your allies stand alone: every enemy town is down." : "Your town fell, but your allies fought on and won for your side.";
+        }
         else if (match.InPlay(me))
         {
             (title, color) = ("Victory", MatchEndPanel.VictoryColor);
@@ -1407,7 +1423,7 @@ public partial class Main : Node3D
         _startScreen?.QueueFree();
         _startScreen = null;
         StartMatch(new MatchSetup(log.Seed, viewer, Computer: false, log.Fog, DayNight: log.DayNight, Dominion: log.Dominion,
-            Awakening: log.Awakening, Factions: log.Factions, Size: log.SizeX == log.SizeZ ? log.SizeX : 0, Players: log.Players), fromMenu: true);
+            Awakening: log.Awakening, Factions: log.Factions, Size: log.SizeX == log.SizeZ ? log.SizeX : 0, Players: log.Players, Teams: log.Teams), fromMenu: true);
         return true;
     }
 
@@ -1502,7 +1518,7 @@ public partial class Main : Node3D
         var setup = new MatchSetup(log.Seed, log.You ?? 0, Computer: log.Computers.Count > 0, log.Fog,
             log.Computers.Count > 0 ? log.Computers[0].Level : AiLevel.Normal, log.DayNight, log.TestMode, log.Dominion, log.Awakening,
             log.Factions, log.SizeX == log.SizeZ ? log.SizeX : 0, Automation: false, log.Players, levels, Landfall: log.Landfall, Survival: log.Survival >= 0, Mission: log.Mission,
-            WorldEvents: log.WorldEvents, Conquest: log.Conquest);
+            WorldEvents: log.WorldEvents, Conquest: log.Conquest, Teams: log.Teams);
         _resume = null;
         _resumeScreen?.QueueFree();
         _resumeScreen = null;
@@ -1571,7 +1587,16 @@ public partial class Main : Node3D
         if (odd.Count == 0) _sim.Recording = CommandLog.UsualStart(setup.Seed, WorldX, WorldY, WorldZ, _content, setup.Fog,
             setup.DayNight, _sim.DayStart, setup.TestMode, _sim.World.TreeScale, setup.Dominion, setup.Awakening, ChosenFactions(),
             handmade ? _sim.Map.Starts.Count : setup.Players, handmade ? setup.Map : null, handmade ? _mapHash : 0, setup.Landfall, setup.Survival ? setup.Player : -1, _sim.Mission?.Id,
-            setup.WorldEvents, _sim.ConquestBattle?.Encode());
+            setup.WorldEvents, _sim.ConquestBattle?.Encode(), TeamsOf(setup));
+    }
+
+    /// <summary>Each player's team as set for the match, for its replay (null without teams).</summary>
+    private int[]? TeamsOf(MatchSetup setup)
+    {
+        if (!_sim.Allies.Any) return null;
+        var teams = new int[setup.Players];
+        for (int p = 0; p < teams.Length; p++) teams[p] = _sim.Allies.Team(p);
+        return teams;
     }
 
     /// <summary>Each player's faction as set for the match, for its replay (null when every player has the one in data order).</summary>
@@ -1704,7 +1729,7 @@ public partial class Main : Node3D
         return $"tick={_sim.Tick} hash={_sim.StateHash():X16} computers={_computer.Count} paused={(_clock.Paused ? 1 : 0)} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} " +
-               $"truce={TruceState()} deal={DealState()} " +
+               $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} " +
                $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} conjured={_unitRenderer.Conjured} {_lighting.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
@@ -1745,7 +1770,7 @@ public partial class Main : Node3D
         var match = _sim.Match;
         int me = PlayerControl.LocalPlayer;
         if (!match.Players.Contains(me)) return "over";
-        if (match.InPlay(me)) return "victory";
+        if (match.InPlay(me) || match.Won(me)) return "victory";
         return match.Over && match.Winner < 0 ? "draw" : "defeat";
     }
 
