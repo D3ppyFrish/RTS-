@@ -826,6 +826,27 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   (`--lab-speed=N` blocks a second), `strike`, `work`, `tend` (a healer's heal every two seconds), `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
   a rig through its joints with each part tinted, to see what goes with which bone; the scripted input's
   `lab YAW PITCH DISTANCE [SLOT [HEIGHT]]` aims the camera at the row.
+- **Beasts** (`Sculpted.Beasts`, `DetailedUnits.Beasts`): a four-legged beast with a beast rig beside its meshes
+  (`game/models/lowpoly/NAME.beast.gz`: the wolf, boar, deer (the elk too), shade stalker, blight hound and pack
+  pony) has bones of its own: hips, chest, neck, head and tail, and four legs of thigh, shin and foot, the skin
+  bending at each joint. `scripts/rig-beast.py NAME` makes the file from the model's shape alone (numpy and scipy;
+  `--all` for every beast in its `BEASTS` list, which also holds the few hints a shape needs, such as where a
+  bushy tail ends; `--map=OUT.png` to draw each part in its own colour); run it again whenever the model is made
+  again. A beast's legs go round as fast as the ground goes by, at the gait its speed and the length of its legs
+  call for (`PaceOf`): a walk with each foot down in turn, a trot on diagonal pairs, a canter, then a gallop with
+  the back arching and stretching and a moment in the air, each foot planted where it lands until it lifts, the
+  head and tail following on springs. Standing, it shifts its weight, looks about, and a grazer puts its head
+  down to the grass. It fights as its kind does (`BeastWays`): the wolf, shade stalker and blight hound lunge and
+  bite, shaking what they have hold of; the boar and the stag lower their heads and hook upward; the pony rears
+  and strikes with its forefeet. Struck, it shies from the blow; killed, its legs buckle under it and it goes
+  over onto its side, legs limp (`DyingBeast`). `--beasts=off` draws them in one stiff piece as before;
+  `--lab=paces:MODEL,...` takes beasts from a slow walk up to `--lab-speed` and back, a step up every two and a
+  half seconds, and `--lab-gap=COLUMNS` and `--lab-turn=DEGREES` space a lab row and turn it (`--lab-turn=90`
+  shows it side-on to a camera at yaw 0). `print` gives `beast_rigs` (rigs read), `beasts` (beasts drawn on their
+  bones in the last frame), `beast_walks`, `beast_trots`, `beast_canters`, `beast_gallops` (frames one was drawn
+  moving at each gait), `beast_blows` and `beast_falls` (frames one was drawn in a blow, and falling dead);
+  `scripts/ui-beasts-screenshots.sh` has a wolf, a boar and a blight hound fight a spearman each and then runs
+  all six through their paces, and checks those counts.
 - **Sculpted units** (`Sculpt`, `Sculpted`): the Orcs' spearman and worker, the wolf, the wolf rider, and a
   stone golem with an orc on its back are modelled in shapes (balls, tapered limbs, boxes with bevelled
   edges, armour plates with a raised rim and rivets, straps) in units of a thirty-second of a block

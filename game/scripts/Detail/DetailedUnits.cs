@@ -416,6 +416,7 @@ public partial class DetailedUnits : Node3D
         _delta = Math.Clamp(delta, 0.0001f, 0.1f);
         _frameNo++;
         Shafts.Clear();
+        BeginBeasts();
         // Now and then, forget the units not drawn for a while.
         if (_frameNo % 600 == 0)
         {

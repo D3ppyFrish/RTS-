@@ -579,6 +579,30 @@ public partial class DetailedUnits
 
     // ---- Drawing it ---------------------------------------------------------------------------------------
 
+    /// <summary>For scripted tests: the beasts drawn on their bones in the last frame.</summary>
+    public int Beasts { get; private set; }
+
+    private int _beastsNow;
+    private readonly long[] _beastGaits = new long[4];
+    private long _beastBlows, _beastFalls;
+
+    /// <summary>
+    /// For scripted tests: <c>beast_rigs</c> (the beast rigs read), <c>beasts</c> (those drawn on their bones in the
+    /// last frame), <c>beast_walks</c>, <c>beast_trots</c>, <c>beast_canters</c>, <c>beast_gallops</c> (the frames
+    /// one was drawn moving at each gait), <c>beast_blows</c> (the frames one was drawn winding up or landing a
+    /// blow) and <c>beast_falls</c> (the frames one was drawn falling dead).
+    /// </summary>
+    public string DescribeBeasts() =>
+        $"beast_rigs={Sculpted.BeastCount} beasts={Beasts} beast_walks={_beastGaits[0]} beast_trots={_beastGaits[1]} " +
+        $"beast_canters={_beastGaits[2]} beast_gallops={_beastGaits[3]} beast_blows={_beastBlows} beast_falls={_beastFalls}";
+
+    /// <summary>A frame begins: the beasts counted in the last one are those drawn.</summary>
+    private void BeginBeasts()
+    {
+        Beasts = _beastsNow;
+        _beastsNow = 0;
+    }
+
     private void AddBeast(Rig rig, Beast b, Level level, Vector3 pos, float yaw, Color team, in Motion m, float time, int id)
     {
         if (!_puppets.TryGetValue(id, out var puppet)) _puppets[id] = puppet = new Puppet { Frame = -10, Phase = Chance(id, 7) * MathF.Tau };
@@ -586,6 +610,13 @@ public partial class DetailedUnits
         // Its legs go round as fast as the ground goes by.
         var pace = PaceOf(b, m.Speed);
         if (!again) puppet.Phase = Mathf.PosMod(puppet.Phase + m.Speed * _delta * MathF.Tau / pace.Stride, MathF.Tau);
+        if (!again)
+        {
+            _beastsNow++;
+            if (m.Death != null) _beastFalls++;
+            else if (m.Fight > 0.5f && (m.Since < 0.3f || (m.Until > 0f && m.Until < 0.3f))) _beastBlows++;
+            else if (m.Stride > 0.5f && m.Speed > 0.05f) _beastGaits[Math.Clamp((int)MathF.Round(pace.Gait), 0, 3)]++;
+        }
         var want = default(BeastPose);
         var stride = default(BeastPose);
         var feel = Feel.Alive;
