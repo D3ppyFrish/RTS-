@@ -167,6 +167,9 @@ public static partial class Sculpted
         ["elder_treant"] = LowLit("elder_treant", 4.5f, 2.5f, Color.Color8(150, 255, 90), Color.Color8(220, 255, 170)),
         ["rune_golem"] = LowLit("rune_golem", 4.5f, 2.5f, Color.Color8(255, 190, 60), Color.Color8(255, 236, 150)),
         ["brood_mother"] = LowLit("brood_mother", 5f, 2.5f, Color.Color8(150, 230, 40), Color.Color8(220, 255, 120)),
+        ["swamp_leviathan"] = LowLit("swamp_leviathan", 5f, 2.5f, Color.Color8(255, 210, 40), Color.Color8(255, 245, 160)),
+        ["shadow_oni"] = LowLit("shadow_oni", 4.5f, 2.5f, Color.Color8(190, 90, 255), Color.Color8(240, 200, 255)),
+        ["erlking"] = LowLit("erlking", 4.5f, 2.5f, Color.Color8(150, 220, 255), Color.Color8(230, 248, 255)),
         // The city-states' troops (issue #303, scripts/restyle/citystates.py): Sawyer's Settlers made goblins (small,
         // yellow-green, long-eared), ogres (half again as tall, twice as broad, sallow and pot-bellied), a troll (grey-green,
         // long-nosed, a mossy stone back), kobolds (small rust-scaled lizards with bone horns) and merfolk (a scaled fish
