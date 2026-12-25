@@ -469,7 +469,7 @@ public partial class PlayerControl : Node
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (code == Key.T && Tool == ToolMode.Blueprint && !key.CtrlPressed)
+        if (code == Key.T && key.ShiftPressed && Tool == ToolMode.Blueprint && !key.CtrlPressed)
         {
             TurnBlueprint();
             GetViewport().SetInputAsHandled();

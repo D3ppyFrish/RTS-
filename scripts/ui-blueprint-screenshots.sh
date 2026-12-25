@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for town blueprints: Shift+B opens the Blueprints panel, a ready-made walled gate is
-# picked up and shown under the cursor as plans (violet, cyan where it could start now), T turns it, pointed at the
+# picked up and shown under the cursor as plans (violet, cyan where it could start now), Shift+T turns it, pointed at the
 # town hall what does not fit shows red and is named in the tool hint, a click lays it down for the selected workers
 # and they start it in its order; then the town hall is saved as a blueprint of your own with the save tool's box and
 # the panel lists it. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
@@ -32,14 +32,14 @@ mouseworld 146,g,393
 wait 3
 print
 shot $OUT/ui-blueprint-cursor.png
-key t
+key shift+t
 mouseworld 146,g,393
 wait 3
 print
 shot $OUT/ui-blueprint-turned.png
-key t
-key t
-key t
+key shift+t
+key shift+t
+key shift+t
 mouseworld 131,g,388
 wait 3
 print
