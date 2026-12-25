@@ -293,6 +293,7 @@ public sealed partial class CombatSystem
         HashScouting(Mix);
         HashHerbs(Mix);
         HashBosses(Mix);
+        HashColossi(Mix);
         HashGrounding(Mix);
         HashElements(Mix);
         HashOil(Mix);
@@ -399,6 +400,7 @@ public sealed partial class CombatSystem
         StepDeckFights(); // boarders and crews fighting on a boarded deck (CombatSystem.Boarding.cs)
         MarkFocus(); // who each side's archers are shooting, for focus fire (CombatSystem.Tactics.cs)
         StepBosses(); // bosses' telegraphed moves, wounds, and soldiers stepping out of the rings (CombatSystem.Bosses.cs)
+        StepColossi(); // colossi toppling onto whoever is under them (CombatSystem.Colossi.cs)
         MarkOpenings(); // who has left itself open this tick, for reading the fight (CombatSystem.Openings.cs)
         Scatter(tick); // soldiers stepping out of a big shot's splash (CombatSystem.Openings.cs)
         for (int i = 0; i < u.Count; i++) StepUnit(i);
@@ -413,7 +415,7 @@ public sealed partial class CombatSystem
         StepRecovery();
         DrainBlocks();
         for (int i = 0; i < u.Count; i++)
-            if (u.Rout[i] == 0 && u.Molting[i] == 0 && u.Asleep[i] == 0 && u.Morale[i] <= BreakMorale && Def(i).Role != UnitRole.Monster && !Def(i).Hero && !Def(i).Machine && !Def(i).Undead && u.Called[i] == 0 && !HoldsFirm(i)) StartRout(i);
+            if (u.Rout[i] == 0 && u.Molting[i] == 0 && u.Asleep[i] == 0 && u.Morale[i] <= BreakMorale && Def(i).Role != UnitRole.Monster && !Def(i).OneOfAKind && !Def(i).Machine && !Def(i).Undead && u.Called[i] == 0 && !HoldsFirm(i)) StartRout(i);
     }
 
     /// <summary>
@@ -1250,6 +1252,7 @@ public sealed partial class CombatSystem
         {
             damage = HitDamage(i, def, t, part);
             damage = Opened(t, damage); // a boss cracked open after a move (CombatSystem.Bosses.cs)
+            damage = Brittle(def, t, damage); // what a colossus is weak to (CombatSystem.Colossi.cs)
             damage = GroundedDamage(t, damage); // a flyer brought down out of the air (CombatSystem.Dragon.cs)
             if (percent != 100) damage = Math.Max(1, damage * percent / 100); // a hero's strikes round the struck (CombatSystem.HeroSkills.cs)
             damage = Corroding(t, damage); // eaten by the Deepfolk's acid (CombatSystem.Acid.cs)
@@ -1613,6 +1616,7 @@ public sealed partial class CombatSystem
             Mourn(d, trophy);
             Avenge(d); // the Dwarves' Avenge the fallen (CombatSystem.Vengeance.cs)
             FallAsTree(d); // a treant falls as a tree (CombatSystem.Treants.cs)
+            ColossusDeath(d, killer); // a colossus topples, or one that feeds on death takes its share (CombatSystem.Colossi.cs)
             // A death leaves a pool where the unit fell. (Corpses, #74, will keep bleeding until hauled off.)
             if (Def(d).Bleeds) _sim.Blood.Spill(u.X[d], u.Y[d] - 1, u.Z[d], Rts.Sim.World.BloodSystem.Pool, u.Id[d]);
             Count(_losses, u.Owner[d]);

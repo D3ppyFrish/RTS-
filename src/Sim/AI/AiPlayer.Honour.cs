@@ -24,7 +24,7 @@ public sealed partial class AiPlayer
         {
             if (!sim.Content.TryGetUnit(id, out var d) || !TrainedAlone(d) || !econ.Unlocked(Player, d)) continue;
             if (d.Honour > 0 && !honour) continue;
-            if (!econ.HasHonour(Player, d.Honour) || (d.Hero && econ.HeroTaken(Player, d)) || !Affordable(sim, d.Cost)
+            if (!econ.HasHonour(Player, d.Honour) || (d.OneOfAKind && econ.HeroTaken(Player, d)) || !Affordable(sim, d.Cost)
                 || d.Mana > econ.Player(Player).Mana) continue; // the lich is raised for souls (mana) too
             return d;
         }
