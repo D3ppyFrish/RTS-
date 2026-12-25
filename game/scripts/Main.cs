@@ -38,6 +38,7 @@ namespace Rts.Game;
 ///   --lighting=LEVEL     how much the lighting does for this run: low, medium, high (the default) or ultra (see
 ///                        LightingQuality); all but low only show with the Forward+ renderer
 ///   --grade=off          the picture as the renderer leaves it: no colour grade, no vignette (WorldLighting.Grade.cs)
+///   --soft-focus=off     the far distance sharp even with the camera brought in close (WorldLighting.Focus.cs)
 ///   --debug-draw=MODE    draw one of the renderer's own debug views instead of the picture (Viewport.DebugDrawEnum:
 ///                        Sdfgi, SdfgiProbes, Ssao, Ssil, DirectionalShadowAtlas, ...), to see what the lighting is doing
 ///   --benchmark[=SECONDS] dig 100 blocks per second while slowly orbiting, log frame times and quit
@@ -344,6 +345,7 @@ public partial class Main : Node3D
         if (_args.TryGetValue("lighting", out var lightingArg) && Enum.TryParse<LightingQuality>(lightingArg, ignoreCase: true, out var lightingQuality))
             GameSettings.ForceLighting(lightingQuality);
         if (_args.TryGetValue("grade", out var gradeArg)) WorldLighting.GradeWanted = gradeArg != "off";
+        if (_args.TryGetValue("soft-focus", out var focusArg)) WorldLighting.SoftFocusWanted = focusArg != "off";
         if (_args.TryGetValue("debug-draw", out var debugDraw) && Enum.TryParse<Viewport.DebugDrawEnum>(debugDraw, ignoreCase: true, out var debugMode))
             GetViewport().DebugDraw = debugMode;
         // The player's hotkeys, kept the same way, and the node that turns each key pressed into its action's.

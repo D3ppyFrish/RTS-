@@ -1124,6 +1124,10 @@ public sealed class InputScript
                 // grade on|off: the colour grade and the vignette (WorldLighting.Grade.cs), to compare the picture with and without.
                 main.Lighting?.SetGrading(parts[1] != "off");
                 return true;
+            case "softfocus":
+                // softfocus on|off: the far distance out of focus with the camera in close (WorldLighting.Focus.cs).
+                main.Lighting?.SetSoftFocus(parts[1] != "off");
+                return true;
             case "hour":
                 // hour H|off: light the world as at hour H whatever the match's clock says (the look only).
                 if (main.Lighting != null) main.Lighting.Cycle.HourOverride = parts[1] == "off" ? null : Float(parts[1]);

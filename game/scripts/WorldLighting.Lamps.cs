@@ -61,7 +61,7 @@ public partial class WorldLighting
     { LightingQuality.Ultra => 40, LightingQuality.High => 26, LightingQuality.Medium => 14, _ => 0 };
 
     /// <summary>The lamps and the traced light, for the scripted runs' print line.</summary>
-    public string Describe() => $"lamps={LampsLit} lamp_shadows={LampShadows} trace_refreshes={TraceRefreshes} water_mirror={WaterMirrorSteps} {DescribeGrade()}";
+    public string Describe() => $"lamps={LampsLit} lamp_shadows={LampShadows} trace_refreshes={TraceRefreshes} water_mirror={WaterMirrorSteps} {DescribeGrade()} {DescribeFocus()}";
 
     /// <summary>
     /// How a lamp's shadow is drawn: on two half-spheres, a third of the work of the six faces of a cube and from
