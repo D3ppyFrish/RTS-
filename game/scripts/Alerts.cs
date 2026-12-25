@@ -336,6 +336,21 @@ public partial class Alerts : VBoxContainer
         or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.CompanyLeft or GameEventKind.TributeSent or GameEventKind.OrderPosted
         or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded or GameEventKind.ArmyLearned;
 
+    /// <summary>How a duel of the player's hero ended (see GameEventKind.DuelEnded).</summary>
+    private string DuelText(GameEvent e)
+    {
+        var content = _sim.Content;
+        string mine = Lower(content.Units[e.Def].Name), foe = Lower(content.Units[e.Detail % 10000].Name);
+        return (e.Detail / 10000) switch
+        {
+            0 => $"Your {mine} won the duel: the enemy {foe} has fallen and your soldiers there take heart",
+            1 => $"Your {mine} fell in a duel with the enemy {foe}: your soldiers there lose heart",
+            3 => $"The enemy {foe} walked out of the duel: your {mine} wins it",
+            4 => $"Your {mine} walked out of the duel: the enemy {foe} wins it and your soldiers there lose heart",
+            _ => $"Your {mine} and the enemy {foe} parted, neither the winner",
+        };
+    }
+
     /// <summary>Why a toll town's guards fight the player's units: they struck it, or cannot pay its toll.</summary>
     private string TollUnpaid(GameEvent e)
     {
@@ -526,6 +541,11 @@ public partial class Alerts : VBoxContainer
             GameEventKind.ColossusFalls => (e.Detail == e.Player
                 ? $"Your {Lower(content.Units[e.Def].Name)} has fallen"
                 : $"The {Lower(content.Units[e.Def].Name)} of the {Faction(e.Detail)} has fallen", e.Detail == e.Player ? AttackColour : GoodColour),
+            GameEventKind.DuelBegun => ($"Your {Lower(content.Units[e.Def].Name)} fights a duel with the enemy {Lower(content.Units[e.Detail].Name)}", GoodColour),
+            GameEventKind.DuelRefused => (e.Detail >= 10000
+                ? $"Your {Lower(content.Units[e.Def].Name)} refused the enemy {Lower(content.Units[e.Detail % 10000].Name)}'s challenge: your soldiers there lose heart"
+                : $"The enemy {Lower(content.Units[e.Detail % 10000].Name)} refused your {Lower(content.Units[e.Def].Name)}'s challenge: your soldiers there take heart", e.Detail >= 10000 ? AttackColour : GoodColour),
+            GameEventKind.DuelEnded => (DuelText(e), e.Detail / 10000 is 0 or 3 ? GoodColour : e.Detail / 10000 == 2 ? Hud.PlainColour : AttackColour),
             GameEventKind.BossWounded => (content.Units[e.Def].Boss is { Say.Length: > 0 } boss ? boss.Say
                 : $"The {Lower(content.Units[e.Def].Name)} is wounded and fights harder", AttackColour),
             GameEventKind.BossRampage => (content.Units[e.Def].Dragon != null

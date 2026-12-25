@@ -544,6 +544,7 @@ void fragment() {
         DrawLoaded();
         DrawPowers(); // faction powers coming down and landing (CombatRenderer.Powers.cs)
         DrawColossi(); // colossi coming and toppling (CombatRenderer.Colossi.cs)
+        DrawDuels(); // hero duels: challenges, the ring, parries, the finishing move (CombatRenderer.Duels.cs)
         DrawBossMoves(); // bosses' warning rings, their moves landing, and a boss cracked open (CombatRenderer.Bosses.cs)
         DrawRelicPowers(); // hero relics' quakes, wards, war horns and shrouds (CombatRenderer.Relics.cs)
         DrawCombos(now); // elemental combos: lightning in the water, the frozen, shattering, steam (CombatRenderer.Reactions.cs)

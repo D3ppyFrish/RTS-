@@ -2035,6 +2035,47 @@ fights as any soldier does). Computer players' heroes are Steady too.
 - Counted: `HeroPullOuts`, `HeroRejoins`; boldness and the spot to go back to are in the units' state hash. All numbers are
   first guesses for playtesting.
 
+## Hero duels
+
+`src/Sim/Units/CombatSystem.Duels.cs` (tests in `DuelTests.cs`; look in `game/scripts/CombatRenderer.Duels.cs`): when two
+enemy heroes meet in a fight, one can call the other out to a duel, a short one-on-one in a ring the soldiers round them
+leave clear, whose result moves both armies.
+
+- **Who duels**: players' melee heroes (the Marshal, the Horselord, the Breachmaster, the swamp king, the master ninja and
+  the mercenary captains who fight hand to hand) with hero tactics on (not Off), on their feet, not hurt (over their
+  pull-out mark), not pulled out of a fight and not on a job. Ranged heroes, casters, the Master Builder and monsters
+  never duel.
+- **Calling out** (twice a second): a hero fighting on its own (or on an attack order) weighs each enemy hero that could
+  duel within 10 columns that it sees, one-on-one (hit points times damage a second), and calls out the one it beats most
+  if it beats it by its boldness's mark: Steady 110%, Cautious 150%, Bold 90% (`ChallengePercent`). One whose side round it
+  is losing (under two thirds of the enemy's might, as hero tactics weigh sides) gambles on 25 less (`DesperatePercent`).
+- **Answering**: the one called out takes it up if it has at least its own mark of the other's might: Steady 75%, Cautious
+  100%, Bold 55% (`AcceptPercent`; lower than calling out, as a refusal costs), 25 less with its side losing, and at least
+  100% with its side over twice as strong (no need to risk itself when the fight is won). So two Steady heroes duel when one
+  is a tenth to a third stronger. A refusal costs the refuser's side within 16 columns 10 morale and gives the challenger's
+  as much (`RefuseMorale`); neither hero calls out or is called out for 20 seconds (`RestTicks`). A hero walking off on a
+  plain move does not hear the call.
+- **The duel**: the two square off for a second and a half (`SquareTicks`), then fight only each other, whatever they were
+  told: orders from their armies or hero tactics wait. Nobody else picks either as a target, and the players' soldiers
+  standing in the ring (4 columns round the middle between the two, following them) step out of it, as from a boss's ring.
+  30% of the blows one lands on the other are parried (`ParryPercent`), and a blow that leaves the other at or under 15% of
+  its hit points is the finishing move (`FinishPercent`): it kills it outright, hero or not. A move or stop order of the
+  player's walks its hero out, yielding the duel; a duelist that breaks, is taken aboard, put to sleep or frozen yields
+  too. A duel with no winner after 40 seconds (`DuelTicks`) is drawn and both part.
+- **What it is worth**: the winner takes heart and 120 renown (60 for a yield, `WinRenown`); its side within 16 columns of
+  the ring takes 30 morale and the loser's side loses 30 (20 each for a yield; `WinMorale`, `YieldMorale`), which can
+  break the loser's soldiers. Both players are told as a duel begins, is refused and ends
+  (`GameEventKind.DuelBegun`/`DuelRefused`/`DuelEnded`), and the action camera counts a duel among its best moments.
+- **Computer players** judge exactly as players' heroes do (their heroes are Steady), so they call out heroes they beat,
+  refuse ones they do not and gamble when their side is losing.
+- **Looks**: a gold flare over the hero that calls out and a ring sent to the other (grey and a puff if refused); a gold
+  ring closing round the two as they square off, a pool of each side's colour under its hero and a glint passing between
+  their blades; white sparks and a flash at each parry; a red-gold blast, a shock ring and a flash for the finishing move;
+  the winner in a column of gold light.
+- Test and scripted runs: `duels`, `duels_fought`, `duels_refused`, `duel_falls`, `duel_yields`, `parries`,
+  `duel_finishers`, `ring_clears` in `print`; `untilduelend` in `InputScript.cs`; `scripts/ui-duel-screenshots.sh`.
+  Kept in the state hash: the duels, the heroes resting and the counts. All numbers are first guesses for playtesting.
+
 ## Evolution
 
 `src/Sim/Units/EvolutionSystem.cs` is the Settlers' signature: their units earn experience and evolve.

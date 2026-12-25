@@ -418,6 +418,14 @@ public sealed class InputScript
                 _waitFrames = 2;
                 return false;
             }
+            case "untilduelend":
+            {
+                // untilduelend [TICKS]: until a hero duel has ended (CombatSystem.Duels.cs).
+                _until = () => main.Sim is { } sim && sim.Combat.DuelEnds.Count > 0 && sim.Combat.Duels.Count == 0;
+                _untilWhat = "a duel to end";
+                _untilLeft = Int(parts, 1, 1800);
+                return false;
+            }
             case "untilboss" when parts.Length > 1:
             {
                 // untilboss STATE [TICKS]: until a boss winds up a move (windup), a move has just landed (landed), a boss stands

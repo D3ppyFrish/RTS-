@@ -451,6 +451,22 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Detail"/> its owner.
     /// </summary>
     ColossusFalls,
+    /// <summary>
+    /// The player's hero and an enemy hero began a duel (see <c>Units/CombatSystem.Duels.cs</c>). (x, y, z) is the ring,
+    /// <see cref="GameEvent.Subject"/> the player's hero's id, <see cref="GameEvent.Def"/> its unit type and
+    /// <see cref="GameEvent.Detail"/> the enemy hero's unit type.
+    /// </summary>
+    DuelBegun,
+    /// <summary>
+    /// A duel was refused: <see cref="GameEvent.Detail"/> is the other hero's unit type plus 10000 if the player's hero
+    /// (<see cref="GameEvent.Subject"/>, of type <see cref="GameEvent.Def"/>) was the one that refused.
+    /// </summary>
+    DuelRefused,
+    /// <summary>
+    /// A duel of the player's hero ended: <see cref="GameEvent.Detail"/> is the other hero's unit type plus 10000 times the
+    /// outcome for the player: 0 won by a fall, 1 lost by a fall, 2 drawn, 3 won by a yield, 4 lost by a yield.
+    /// </summary>
+    DuelEnded,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -575,6 +591,15 @@ public sealed partial class EventLog
         var u = _sim.Units;
         Add(u.Owner[i], GameEventKind.HeroLevelled, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), u.Id[i], u.Def[i], level);
     }
+
+    internal void DuelBegun(int player, Fix64 x, int y, Fix64 z, int hero, int def, int foeDef) =>
+        Add(player, GameEventKind.DuelBegun, x.FloorToInt(), y, z.FloorToInt(), hero, def, foeDef);
+
+    internal void DuelRefused(int player, Fix64 x, int y, Fix64 z, int hero, int def, int foeDef, int refused) =>
+        Add(player, GameEventKind.DuelRefused, x.FloorToInt(), y, z.FloorToInt(), hero, def, foeDef + 10000 * refused);
+
+    internal void DuelEnded(int player, Fix64 x, int y, Fix64 z, int hero, int def, int foeDef, int outcome) =>
+        Add(player, GameEventKind.DuelEnded, x.FloorToInt(), y, z.FloorToInt(), hero, def, Math.Max(0, foeDef) + 10000 * outcome);
 
     internal void BattleReported(BattleReport r) =>
         Add(r.Player, GameEventKind.BattleReported, r.X, r.Y, r.Z, r.Number, (int)r.Outcome, r.LostCount);

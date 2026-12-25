@@ -559,6 +559,13 @@ public partial class Sounds : Node3D
                 PlayUi(Sfx.Ambush, 0.8f, minGap: 6);
                 _intensity = Math.Max(_intensity, 0.6f);
                 break;
+            case GameEventKind.DuelBegun:
+                PlayUi(Sfx.Ambush, 0.7f, minGap: 4);
+                _intensity = Math.Max(_intensity, 0.6f);
+                break;
+            case GameEventKind.DuelEnded when e.Detail / 10000 is 0 or 3:
+                PlayUi(Sfx.Promoted, 0.7f, minGap: 2);
+                break;
             case GameEventKind.UnitPromoted or GameEventKind.HeroLevelled:
                 PlayUi(Sfx.Promoted, 0.55f, minGap: 2);
                 break;
