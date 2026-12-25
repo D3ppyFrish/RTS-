@@ -5738,6 +5738,41 @@ the matches are Hard against Classic with fog of war; Hard plays the Settlers th
 it plays them balanced they are won in 23 to 34 minutes (20 to 27 before).
 All the numbers are first guesses for playtesting.
 
+## Colossi
+
+`src/Sim/Units/CombatSystem.Colossi.cs`, `src/Sim/Units/ArmySystem.Colossi.cs`: a faction's one towering late unit
+(`"colossus"` on a unit in `data/units.json`, `ColossusDef`), about five times a man's height, the showpiece of a late
+battle. So far the Settlers, the Orcs and the Gravebound have theirs; the other factions' come next. All numbers are
+first guesses for playtesting.
+
+| Colossus | Faction | Tech | Trained at | Fights | Weak to |
+| --- | --- | --- | --- | --- | --- |
+| Iron colossus | Settlers | The iron colossus (Smelting, Veterans' school) | Siege workshop | A great sweep round it (then stands open), a hammer fall on its foe, a furnace blast at the back line once wounded; soldiers near it hold their nerve | Sappers (+150%), siege engines (+50%) |
+| War mammoth | Orcs | War mammoths (Beast pens, Blood rage) | Barracks | Gores after a run, tramples round it (then stands blowing), tosses its foe, its tower's archers volley at the back line; frightens what it strikes | Spears (+80%) |
+| Bone colossus | Gravebound | The bone colossus (Soul-mending, The reaping) | Barracks | Reaps round it (then stands spent), the dead's hands grasp the back line and hold it; every death near it gives it back 3% of its life | Crushing blows (+60%); no healer mends it |
+
+- **One of a kind**: a player has at most one living or in training, like a hero. It costs a great deal and takes over a
+  minute to make.
+- **A boss's moves**: it fights with the telegraphed moves of the wild bosses (see Boss fights): a ring on the ground
+  before each lands, so the enemy can step out of it, and after its big move it stands cracked open for a moment, taking
+  more and open to a hero's crushing finisher. It is a boss to the powers too.
+- **Unshaken**: it never breaks and runs, is never frightened or put to sleep. The Dwarves' staggering blows still cost
+  it the move it was winding up.
+- **Its coming**: every player is told when one comes into the world, and the enemy within a few columns of its first
+  step are knocked off their feet.
+- **Its fall**: when it dies it goes over, away from whoever struck it down, and two seconds later lands across six or
+  seven columns, crushing and knocking down whoever is under it, its own side too. The war mammoth's crew of archers leap
+  clear; the bone colossus breaks apart and its bones get up as five skeletons. Every player is told it fell.
+- **Armies**: an army that sees an enemy colossus brings it down (the tactic shows as "bringing down their colossus"):
+  the soldiers that hurt it most, its weakness, the archers and the heroes go at it, and everyone piles in while it stands
+  open. An army whose own colossus is beset guards it ("guarding its colossus"), going first at the foes that hurt it
+  most. The general's armies do the same.
+- **Computer players** research their faction's colossus tech late and train the colossus once they have an army of 10
+  soldiers, then send it with their waves.
+- **Look**: hand-sculpted low-poly models (`scripts/restyle/colossi.py`), dust thrown out by its first step, a shadow
+  lengthening along where it will fall, a slow topple and dust bursting up along its length when it lands
+  (`CombatRenderer.Colossi.cs`, `UnitRenderer.Topple`).
+
 ## Faction powers
 
 `src/Sim/Units/PowerSystem.cs`: each faction has one spectacular late-game move of its own (`"power"` in

@@ -26,7 +26,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gravebound import Grid, hash01, rags, skull, BONE, BONE_D, BONE_DD, SOCKET, SOUL, SOUL_L, TEAM, TEAM_D, RAG_D, WOOD, WOOD_D, preview  # noqa: E402
 
-IRON, IRON_L, IRON_D, IRON_DD = (112, 116, 126), (158, 162, 172), (72, 74, 84), (46, 46, 54)
+IRON, IRON_L, IRON_D, IRON_DD = (84, 88, 100), (128, 132, 144), (56, 58, 68), (36, 36, 44)
 BRASS, BRASS_D = (184, 146, 72), (130, 98, 46)
 FIRE, FIRE_L = (255, 150, 40), (255, 222, 130)
 LEATHER = (92, 60, 38)
