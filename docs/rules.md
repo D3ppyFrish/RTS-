@@ -6267,6 +6267,9 @@ buildings and units below (cast from a picture of the clouds over the whole scre
 Mist rolls through the low ground in banks, at dawn (gathering before sunrise, gone by 9:30), thick in fog and a
 little in the rain, never over ground not yet seen. Flocks of birds wheel overhead by day (bats at night), none
 in rain or fog, and leaves blow past on the wind, a flurry in a storm. `scripts/ui-weather-screenshots.sh`.
+The leaves are lit as the land is, by the sun, the moon and the lamps, so by night they are dim flecks and not
+bright ones. The mist is measured down to the sea's surface and no further (not down to the bed, which made a
+grey slab of the sea), and far off its banks even out into one soft haze.
 
 ## Landfall
 

@@ -401,11 +401,19 @@ public static class LowPolyMesher
     /// land rises out of it and not along the blocks' edges: where it touches the water the surface is level with
     /// it and moves with the waves, and its far side dips under the land. Call right after
     /// <see cref="BuildGround"/> for the same chunk, on the same thread: it reads where the land was drawn.
+    ///
+    /// With a sea beyond the map's edge (<paramref name="sea"/>), water at its level or under it has no side at the
+    /// edge of the world: the water goes on there. (Its side showed through the sea beyond as a band of flat
+    /// colour along the map's edge, seen from over that sea.)
     /// </summary>
-    public static void BuildWater(ReadOnlySpan<BlockType> padded, ReadOnlySpan<BlockType> wide, Triangles output)
+    public static void BuildWater(ReadOnlySpan<BlockType> padded, ReadOnlySpan<BlockType> wide, Triangles output,
+        int cx = 0, int cy = 0, int cz = 0, SeaBeyond? sea = null)
     {
         var colour = ChunkMesher.ColorOf(BlockType.Water);
         bool any = false;
+        // The chunk's place in the world, and the highest of its levels the sea beyond the edge covers.
+        int ox = cx * S, oz = cz * S, sizeX = sea?.SizeX ?? 0, sizeZ = sea?.SizeZ ?? 0;
+        int seaTop = sea is { } beyond ? beyond.Level - cy * S : int.MinValue;
         for (int y = 0; y < S; y++)
         for (int z = 0; z < S; z++)
         for (int x = 0; x < S; x++)
@@ -433,6 +441,9 @@ public static class LowPolyMesher
                 // Open to the air, or, on the surface, against land the surface is not carried over: a side, so no
                 // gap shows where the smoothed shore pulls back.
                 if (n != BlockType.Air && !(surface && IsSmooth(n) && !Shore(wide, x + dx, y, z + dz))) continue;
+                // The edge of the world with the sea carried on beyond it: no side.
+                int wx = ox + x + dx, wz = oz + z + dz;
+                if (y <= seaTop && (wx < 0 || wx >= sizeX || wz < 0 || wz >= sizeZ)) continue;
                 var c = colour * (dx != 0 ? 0.8f : 0.65f); c.A = 0.7f;
                 float fx = dx > 0 ? x + 1 : x, fz = dz > 0 ? z + 1 : z;
                 Vector3 b0, b1;
@@ -479,6 +490,12 @@ public static class LowPolyMesher
                 c, mark[0], mark[1], mark[2], mark[3]);
         }
     }
+
+    /// <summary>
+    /// The sea beyond the map's edge (see <see cref="OuterSea"/>): the block level of its top water, and the map's
+    /// size in blocks.
+    /// </summary>
+    public readonly record struct SeaBeyond(int Level, int SizeX, int SizeZ);
 
     /// <summary>How far (blocks) the water's surface falls over a block of shore, how far under the land it ends, and how high the waves lift it.</summary>
     private const float ShoreFall = 0.12f, ShoreUnder = 0.06f, ShoreWave = 0.16f;

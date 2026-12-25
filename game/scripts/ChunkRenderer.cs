@@ -132,6 +132,12 @@ public partial class ChunkRenderer : Node3D
 
     private readonly record struct Result((int, int, int) Key, int Content, ChunkLod Lod, ChunkMeshData Data);
 
+    /// <summary>
+    /// The block level of the sea carried on beyond the map's edge (<see cref="OuterSea"/>), or -1 with none: set
+    /// before <see cref="Init"/>. The map's own water then has no side at the edge of the world.
+    /// </summary>
+    public int SeaBeyond { get; set; } = -1;
+
     /// <param name="eye">Where the camera is (world metres): what each chunk's level of detail is measured from.</param>
     public void Init(VoxelWorld world, TerrainMaterials materials, Func<Vector3> eye)
     {
@@ -458,7 +464,9 @@ public partial class ChunkRenderer : Node3D
             _world.CopyBoxPadded(key.Item1 * s - m, key.Item2 * s - m, key.Item3 * s - m, s + 2 * m, wide);
             if (_veil is { } veil) ApplyVeil(veil, key, padded, wide);
         }
-        var data = ChunkMesher.BuildData(padded, key.Item1, key.Item2, key.Item3, lod, half, wide);
+        int sea = SeaBeyond;
+        var data = ChunkMesher.BuildData(padded, key.Item1, key.Item2, key.Item3, lod, half, wide,
+            sea >= 0 ? new LowPolyMesher.SeaBeyond(sea, _world.SizeX, _world.SizeZ) : null);
         _bufferPool.Add(padded);
         if (half != null) _halfPool.Add(half);
         return data;

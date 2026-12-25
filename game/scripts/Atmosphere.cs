@@ -161,7 +161,6 @@ public partial class Atmosphere : Node3D
             _leafMat.SetShaderParameter("amount", gusts);
             _leafMat.SetShaderParameter("wind_dir", WindTo);
             _leafMat.SetShaderParameter("wind", look.Wind);
-            _leafMat.SetShaderParameter("bright", Mathf.Clamp(light.SunEnergy * 0.5f + light.AmbientEnergy * 0.6f, 0.2f, 1.1f));
         }
     }
 
@@ -491,6 +490,10 @@ void fragment() {
     vec3 cam = CAMERA_POSITION_WORLD;
     vec3 p = world_under(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
     vec3 ray = p - cam;
+    // No mist under the water: a ray down into the sea ends at its surface. (The sea past the map's edge has no
+    // bed for a ray to end on, and lay under a flat slab of mist from the edge to the horizon.)
+    float sea = base - 0.4;
+    if (p.y < sea && cam.y > sea) { ray *= (cam.y - sea) / (cam.y - p.y); p = cam + ray; }
     float len = length(ray);
     if (len > 500.0) { ray *= 500.0 / len; len = 500.0; p = cam + ray; }
     // Mist along the ray, its density falling off with height (exactly, for a density of exp(-h / falloff)).
@@ -500,6 +503,9 @@ void fragment() {
     vec2 xz = p.xz;
     float n = noise(xz * 0.035 + drift * 0.035 + TIME * 0.01) * 0.6 + noise(xz * 0.11 - drift * 0.06) * 0.4;
     float bank = mix(0.25, 1.6, smoothstep(0.3, 0.75, n));
+    // A long look through the mist passes thick banks and thin, and comes out even: one bank read where the ray
+    // ends stood as a column of mist on the horizon, up the sky.
+    bank = mix(bank, 0.9, smoothstep(160.0, 420.0, len));
     float a = 1.0 - exp(-depth * amount * 0.07 * bank);
     a *= fog_at(xz).x;
     if (a < 0.003) discard;
@@ -548,14 +554,15 @@ void fragment() {
 ";
 
     // Leaves blown along on the wind through a box round the camera's focus, tumbling and dipping as they go; how
-    // many fly is how hard it blows. None over ground never seen.
+    // many fly is how hard it blows. None over ground never seen. Lit as the land is, as if each lay flat (a
+    // tumbling leaf would flash light and dark): they were drawn unlit, at a brightness that came out highest at
+    // night, bright flecks over a dark sea.
     private const string LeafCode = @"
 shader_type spatial;
-render_mode cull_disabled, shadows_disabled, specular_disabled, unshaded, world_vertex_coords;
+render_mode cull_disabled, shadows_disabled, specular_disabled, world_vertex_coords;
 uniform float amount = 0.0;
 uniform vec2 wind_dir = vec2(1.0, 0.0);
 uniform float wind = 0.5;
-uniform float bright = 1.0;
 " + TerrainMaterials.FogCode + @"
 varying vec3 v_tint;
 const float BOX = 60.0;
@@ -573,14 +580,20 @@ void vertex() {
         float spin = TIME * (3.0 + 5.0 * c.w) + c.x * 20.0;
         mat3 turn = mat3(vec3(cos(spin), sin(spin), 0.0), vec3(-sin(spin), cos(spin), 0.0), vec3(0.0, 0.0, 1.0));
         mat3 tip = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, cos(spin * 0.7), sin(spin * 0.7)), vec3(0.0, -sin(spin * 0.7), cos(spin * 0.7)));
-        VERTEX = NODE_POSITION_WORLD + vec3(p.x, y, p.y) * scale + tip * turn * local;
+        vec3 at = NODE_POSITION_WORLD + vec3(p.x, y, p.y) * scale;
+        // A leaf blown past right in front of a close camera would fill a corner of the screen: it shrinks away.
+        float room = smoothstep(2.5, 7.0, distance(at, CAMERA_POSITION_WORLD));
+        VERTEX = at + tip * turn * local * room;
     }
     v_fog_xz = VERTEX.xz;
     v_tint = c.w < 0.4 ? vec3(0.36, 0.55, 0.18) : c.w < 0.7 ? vec3(0.78, 0.6, 0.16) : vec3(0.62, 0.3, 0.12);
 }
 void fragment() {
     if (fog_at(v_fog_xz).x < 0.5) discard;
-    ALBEDO = v_tint * bright;
+    ALBEDO = v_tint * 0.65;
+    ROUGHNESS = 1.0;
+    // Up, whichever side of the leaf is seen.
+    NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 }
 ";
 }
