@@ -522,4 +522,22 @@ public class PathTests
         Assert.True(maxZ > 201, $"the unit stayed on its side of the ridge (got no further than z = {maxZ})");
         AssertAllNear(sim, ids, 200, 300, 2.5);
     }
+
+    [Fact]
+    public void A_computer_players_unit_still_goes_as_near_as_it_can_the_old_way()
+    {
+        // For now only a person's units search toward the goal (#593): a computer player's still search breadth-first,
+        // so its far marches go in hops as before and the computer players' matches play as they did.
+        var w = TestWorlds.Flat(400, 16, 400);
+        TestWorlds.Box(w, 0, Feet, 200, 349, Feet + 2, 201, BlockType.Stone);
+        TestWorlds.Box(w, 200, Feet, 300, 200, Feet + 3, 300, BlockType.Stone);
+        var sim = TestWorlds.Sim(w);
+        int[] ids = SpawnGroup(sim, 1, 200, 100);
+        sim.Schedule(0, new ComputerCommand(0));
+        sim.Schedule(0, new MoveCommand(0, ids, 200, 300));
+        var (ticks, maxZ, _) = RunUntilIdle(sim, ids, 6000);
+        Assert.True(sim.Leaders.IsComputer(0));
+        Assert.True(ticks < 6000, "the unit never stopped");
+        Assert.True(maxZ < 200, $"the unit got past the ridge (to z = {maxZ})");
+    }
 }
