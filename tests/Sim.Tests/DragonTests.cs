@@ -187,6 +187,26 @@ public class DragonTests
         Assert.True(sim.Combat.BuildingsBurned > 0);
     }
 
+    /// <summary>
+    /// Its breath burning down a torch goes on to scorch the house beside it (a match once stopped here: the burnt torch
+    /// was taken off the list of buildings being scorched).
+    /// </summary>
+    [Fact]
+    public void ItsBreathBurnsDownATorchAndScorchesTheHouseBesideItAsWell()
+    {
+        var sim = Flat();
+        var weak = sim.Economy.PlaceFinished(Settlers, sim.Content.Building("torch"), 58, 41)!;
+        var next = sim.Economy.PlaceFinished(Settlers, sim.Content.Building("house"), 62, 40)!;
+        int spear = sim.SpawnUnit(Settlers, "spearman", 59, 44);
+        sim.Units.Stance[Index(sim, spear)] = UnitStance.Hold;
+        int dragon = sim.SpawnUnit(Simulation.WildPlayer, "dragon", 59, 50);
+        sim.Schedule(sim.Tick, new AttackCommand(Simulation.WildPlayer, new[] { dragon }, spear));
+        int health = next.Health;
+        RunUntil(sim, () => sim.Combat.BossMoves > 0, 15 * Tps, "the dragon breathes fire");
+        Assert.Null(sim.Buildings.Get(weak.Id));
+        Assert.True(next.Health < health, "the house is scorched too");
+    }
+
     /// <summary>Out on a rampage over a forest it sets the trees under it alight.</summary>
     [Fact]
     public void ItsFlightsSetTheForestsBurning()

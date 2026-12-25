@@ -130,6 +130,8 @@ public sealed partial class CombatSystem
     /// A move that burns (<see cref="BossMoveDef.Burns"/>) lands round (x, z) on level y: the trees in its ring catch alight
     /// and every building in it is scorched.
     /// </summary>
+    private readonly List<Building> _burning = new();
+
     private void Burn(BossMoveDef move, Fix64 x, int y, Fix64 z)
     {
         int cx = x.FloorToInt(), cz = z.FloorToInt();
@@ -148,12 +150,17 @@ public sealed partial class CombatSystem
                 _sim.Fire.IgniteAround(bx, top, bz, Simulation.WildPlayer);
             }
         if (move.Burns <= 0) return;
+        // The buildings in the ring are gathered first: one burnt down is taken off the list being read.
+        _burning.Clear();
         foreach (var b in _sim.Buildings.All)
+            if (b.Owner >= 0 && b.Owner < Simulation.WildPlayer && b.ColumnDistance(cx, cz) <= r) _burning.Add(b);
+        foreach (var b in _burning)
         {
-            if (b.Owner < 0 || b.Owner >= Simulation.WildPlayer || b.ColumnDistance(cx, cz) > r) continue;
+            if (_sim.Buildings.Get(b.Id) != b) continue; // brought down with one burnt before it
             Scorch(b, move.Burns, Simulation.WildPlayer);
             BuildingsBurned++;
         }
+        _burning.Clear();
     }
 
     private void HashGrounding(Action<long> mix)

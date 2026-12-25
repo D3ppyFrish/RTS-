@@ -82,21 +82,33 @@ public partial class ItemRenderer
         var colour = CompanyColour(co);
         var root = new Node3D();
         AddChild(root);
-        // Three tents round the fire, in the company's colour, the middle one bigger (the captain's).
+        // Three tents round the fire, in the company's colour, the middle one bigger (the captain's), each standing
+        // taller than the soldiers round the fire, its door, a dark flap, toward the fire and a ridge pole along the top.
+        var wood = new Color(0.42f, 0.3f, 0.18f);
         void Tent(Vector3 at, float size, float turn, Color c)
         {
+            float w = 2.4f * size * s, h = 2.2f * size * s, d = 3f * size * s;
             var tent = new MeshInstance3D
             {
-                Mesh = new PrismMesh { Size = new Vector3(1.8f * size * s, 1.5f * size * s, 2.3f * size * s) },
+                Mesh = new PrismMesh { Size = new Vector3(w, h, d) },
                 MaterialOverride = Matte(c),
-                Position = at + new Vector3(0, 0.75f * size * s, 0),
+                Position = at + new Vector3(0, h / 2, 0),
                 Rotation = new Vector3(0, turn, 0),
             };
             root.AddChild(tent);
+            tent.AddChild(new MeshInstance3D
+            {
+                Mesh = new PrismMesh { Size = new Vector3(0.42f * w, 0.55f * h, 0.06f * s) },
+                MaterialOverride = Matte(c.Darkened(0.65f)),
+                Position = new Vector3(0, -0.225f * h, d / 2 + 0.03f * s),
+            });
+            Box(tent, new Vector3(0.1f * s, 0.1f * s, d + 0.5f * s), new Vector3(0, h / 2 + 0.02f * s, 0), wood.Darkened(0.2f));
+            foreach (float end in new[] { -1f, 1f })
+                Box(tent, new Vector3(0.1f * s, h + 0.3f * s, 0.1f * s), new Vector3(0, 0.15f * s, end * (d / 2 + 0.2f * s)), wood);
         }
-        Tent(new Vector3(0, 0, -4.6f * s), 1.3f, 0f, colour);
-        Tent(new Vector3(-4.3f * s, 0, -1.4f * s), 1f, 1.1f, colour.Darkened(0.2f));
-        Tent(new Vector3(4.3f * s, 0, -1.6f * s), 1f, -1.1f, colour.Lightened(0.15f));
+        Tent(new Vector3(0, 0, -5.4f * s), 1.3f, 0f, colour);
+        Tent(new Vector3(-5.2f * s, 0, -1.7f * s), 1f, 1.1f, colour.Darkened(0.2f));
+        Tent(new Vector3(5.2f * s, 0, -1.7f * s), 1f, -1.1f, colour.Lightened(0.15f));
         // A ring of stones and the fire.
         for (int k = 0; k < 6; k++)
         {
@@ -120,15 +132,14 @@ public partial class ItemRenderer
         var glow = new OmniLight3D { OmniRange = 7f * s, LightEnergy = 2.4f, LightColor = new Color(1f, 0.6f, 0.3f), ShadowEnabled = false, Position = new Vector3(0, 0.9f * s, 0) };
         root.AddChild(glow);
         // A rack of spears and a pair of shields in the company's colour beside the captain's tent.
-        var wood = new Color(0.42f, 0.3f, 0.18f);
         Box(root, new Vector3(2.2f * s, 0.12f * s, 0.12f * s), new Vector3(-2.6f * s, 1.1f * s, -3.4f * s), wood);
         for (int k = 0; k < 4; k++)
             Box(root, new Vector3(0.08f * s, 2.6f * s, 0.08f * s), new Vector3((-3.4f + 0.5f * k) * s, 1.3f * s, -3.3f * s), wood, new Vector3(0.12f, 0, 0));
         Box(root, new Vector3(0.9f * s, 0.9f * s, 0.12f * s), new Vector3(2.4f * s, 0.5f * s, -3.6f * s), colour, new Vector3(-0.3f, 0, 0));
         Box(root, new Vector3(0.9f * s, 0.9f * s, 0.12f * s), new Vector3(3.3f * s, 0.5f * s, -3.5f * s), colour.Darkened(0.25f), new Vector3(-0.3f, 0.2f, 0));
         // The banner: a tall pole, a cross-bar, and the flag hanging from it in the company's colour with a pale border.
-        Box(root, new Vector3(0.16f * s, 7f * s, 0.16f * s), new Vector3(1.8f * s, 3.5f * s, -5f * s), wood.Darkened(0.2f));
-        var flagRoot = new Node3D { Position = new Vector3(1.8f * s, 6.8f * s, -5f * s) };
+        Box(root, new Vector3(0.16f * s, 7f * s, 0.16f * s), new Vector3(2.5f * s, 3.5f * s, -5f * s), wood.Darkened(0.2f));
+        var flagRoot = new Node3D { Position = new Vector3(2.5f * s, 6.8f * s, -5f * s) };
         root.AddChild(flagRoot);
         var flag = new MeshInstance3D
         {

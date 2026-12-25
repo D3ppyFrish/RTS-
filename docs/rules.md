@@ -526,6 +526,12 @@ All the numbers are first guesses for playtesting.
   but not one that only changes how it fights or what it is (stance, shield wall, a charge or forced march, a
   spell of its own, evolving, automation). Ships take plain orders only. Queues are kept by unit id, in order,
   and are part of the state hash.
+- **What a unit goes after on its own**: a melee unit only enemies within 3 levels of it, a ranged one only within 12
+  (`RangedSearchHeight`): a cave crawler in the deep caves far under an army's feet is no one's to chase. An enemy a
+  unit chased and let go (it got out of the leash, or out of reach, say up a cliff) is that unit's spurned foe
+  (`UnitStore.Spurned`): it does not pick that one again on its own, only answers it if it is hit by it, so an army
+  no longer turns back and forth between such a foe and where it was going. Once it takes on another enemy it forgets
+  the spurned one, which can be picked again later. An attack order on it still stands.
 - **Orders**: an attack order (`AttackCommand`, `AttackBuildingCommand`) sends units after their
   target wherever it goes; an attack-move (`AttackMoveCommand`) walks somewhere and fights what it meets
   on the way, then carries on; a plain move walks past enemies. A patrol (`PatrolCommand`) is an
@@ -6325,10 +6331,12 @@ played with Survival, and is not offered for network matches.
   bounty-riders; Soul-mending given, the only mending out there), *The Sealed Deep* (down into the deep caves to the
   nearest sealed vault, its sentinels beaten and it searched while crawlers and spiders come up at the barrow left
   behind; then the barrow held 3½ minutes against crawlers and a cave wyrm), *Red Moon over the Free Towns* (a blood
-  moon announced 45 seconds in; a city-state's town taken, then two held at once, werewolves and the queen's hired
-  marauders coming at the barrow) and *The Hollow Crown* (the Necropolis raised in the deep caves, the Black Crown and its
+  moon announced 45 seconds in; a city-state's town taken with werewolves coming at the barrow, then two held at once,
+  then the queen's hired marauders broken as they come at the barrow) and *The Hollow Crown* (the Necropolis raised in the deep caves, the Black Crown and its
   goods given, against Ysolde Brightspear as a Hard computer rival; then kept standing five minutes, the match won by
   ascendancy, or her town brought down; a great starfall announced 7 minutes in). Each opens with a goal of its own.
+- A mission whose hero must come home alive (`"keepHero"`) and that is not about the warlord has no warlord's camp on
+  its map (`MonsterSystem.HerosJourney`): a small warband marching blind to a chapel or a vault cannot beat his camp.
 - Missions won are kept per computer (`user://campaign.cfg`); each campaign's first is always open, each other once the
   one before it in its campaign is won. Missions earn no achievements.
 - All numbers are first guesses for playtesting.
