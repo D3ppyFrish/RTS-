@@ -287,6 +287,7 @@ uniform int mirror_steps = 0;
 " : "") + @"varying float v_world_y;
 varying float v_normal_y;
 varying float v_flat;
+varying float v_calm;
 varying vec3 v_world;
 " + FogCode + @"
 vec3 linear_of(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
@@ -361,6 +362,9 @@ void vertex() {
     // UV.x is how much of the waves a point of the surface has: all of it on the map's water, less and then none on
     // the sea beyond the map (OuterSea), which is marked flat (UV.y) where it lies flat.
     v_flat = UV.y;
+    // UV2.x is how much of its foam the water goes without: none of it on any water but a flood's as it drains
+    // (SpellRenderer.Water.cs), which would froth white all over as its bed comes up under it.
+    v_calm = UV2.x;
     if (UV.x > 0.0) {
         float h = wave(v_world.xz, TIME) * wave_height * UV.x;
         VERTEX.y += h;
@@ -399,7 +403,7 @@ void fragment() {
         foam = 1.0 - smoothstep(edge * 0.75, edge, deep);
         float line = 0.17 + 0.05 * sin(TIME * 0.7 - v_world.x * 0.7 + v_world.z * 0.9);
         foam = max(foam, 0.6 * (1.0 - smoothstep(0.006, 0.02, abs(deep - line))));
-        foam *= near;
+        foam *= near * (1.0 - v_calm);
         ripples = sunlight * sunshine * caustic(bed.xz, TIME) * (1.0 - murk) * (1.0 - murk) * smoothstep(0.03, 0.15, deep) * near * (1.0 - foam) * 0.3;
     }
     float facing = clamp(dot(n, VIEW), 0.0, 1.0);

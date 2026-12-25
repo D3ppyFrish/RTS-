@@ -1488,7 +1488,10 @@ its commands played back ends the same. An order of the player's always comes fi
   town (a unit's weight is its hit points times the damage it deals a second, as armies size up a fight) it **calls
   for help**, at most once every 30 seconds: spare soldiers within 64 columns of the hall, nearest first, attack-move
   to the nearest enemy until the town's side outweighs the enemy by half again, and you get an alert saying how many
-  came (or that nobody was near). Armies set to Defend the towns answer raids on their own as before.
+  came (or that nobody was near). If the town is still outweighed with all of those sent and you have allies (see
+  Allies), it also calls your allies to help the town, as the Allies menu's Help my town does
+  (`AllyCallCommand`), at most once every 2 minutes (`AllyHelpTicks`). Armies set to Defend the towns answer raids on
+  their own as before.
   **Modes** (issue #326, `GovernCommand`'s mode, `AutomationSystem.GovernorModes.cs`): a governor is Off, Zones
   or On, with its focus in both Zones and On. Everything above is how it runs a town in either mode; on top of that:
   - **Zones**: you paint zones round the town (`ZoneCommand`, a rectangle at most 64 columns on a side): homes,
@@ -2056,7 +2059,8 @@ leave clear, whose result moves both armies.
   as much (`RefuseMorale`); neither hero calls out or is called out for 20 seconds (`RestTicks`). A hero walking off on a
   plain move does not hear the call.
 - **The duel**: the two square off for a second and a half (`SquareTicks`), then fight only each other, whatever they were
-  told: orders from their armies or hero tactics wait. Nobody else picks either as a target, and the players' soldiers
+  told: orders from their armies or hero tactics wait. Nobody else picks either as a target, the moves of bosses and
+  colossi pass the two by (their rings, sweeps and stamps strike everyone else in reach), and the players' soldiers
   standing in the ring (4 columns round the middle between the two, following them) step out of it, as from a boss's ring.
   30% of the blows one lands on the other are parried (`ParryPercent`), and a blow that leaves the other at or under 15% of
   its hit points is the finishing move (`FinishPercent`): it kills it outright, hero or not. A move or stop order of the
@@ -5942,8 +5946,7 @@ All the numbers are first guesses for playtesting.
 
 `src/Sim/Units/CombatSystem.Colossi.cs`, `src/Sim/Units/ArmySystem.Colossi.cs`: a faction's one towering late unit
 (`"colossus"` on a unit in `data/units.json`, `ColossusDef`), about five times a man's height, the showpiece of a late
-battle. So far the Settlers, the Orcs, the Gravebound, the Elves, the Dwarves and the Deepfolk have theirs; the other
-factions' come next. All numbers are first guesses for playtesting.
+battle. Every faction has one. All numbers are first guesses for playtesting.
 
 | Colossus | Faction | Tech | Trained at | Fights | Weak to |
 | --- | --- | --- | --- | --- | --- |
@@ -5953,6 +5956,9 @@ factions' come next. All numbers are first guesses for playtesting.
 | Elder treant | Elves | The elder treant (Wake the wood, Barkskin) | Barracks | Sweeps its boughs round it (then stands rooted), stamps on its foe, roots come up under the back line and hold it; takes root and heals 2% a second standing its ground, and trees spring up round it while it stands still (up to 6) | Blades (+50%), sappers (+80%) |
 | Rune golem | Dwarves | The rune golem (Runes of warding, Smelting) | Barracks | Shakes the ground round it, throwing everyone down (then its runes dim and it stands open), brings its fists down on its foe, hurls boulders at the back line; heavily armoured, sees in the dark, dwarves near it hold firm | Casters (+120%), crushing blows (+30%) |
 | Brood mother | Deepfolk | The brood mother (Molting, Brood warrens) | Brood chamber | Thrashes round it (then stands heaving), shears its foe, sprays acid at the back line; two skitterlings hatch round her every 15 seconds while fewer than eight she hatched live; frightens what she strikes | Ranged units (+50%), arrows and bolts (+50%) |
+| Swamp leviathan | Reptilians | The swamp leviathan (Lurkers' strike, Raptor pens) | Barracks | Lashes its tail round it (then lies still), death-rolls its foe, a mud wave knocks down the back line; its bite hobbles; wades, hides in the water and heals 1% a second even in a fight, twice that in the water, but is cold-blooded | Riders (+60%), blades (+40%); the cold |
+| Shadow oni | Clan Kage | The shadow oni (Strike from the shadows, Blinding dark) | Barracks, for 20 honour too | Sweeps its club round it (then stands open), smashes its foe, a shadow grips the back line; hides while it stands still, strikes workers, casters and heroes twice as hard, frightens; softer in the daylight, harder in the wilds | Riders (+80%), arrows (+50%); the daylight |
+| Erlking | Fey | The Erlking (The Wild Hunt, Moonlit revels) | Barracks, for 120 mana too | A ring of thorns round him (then stands open), runs his foe through, calls moonfire down on the back line; whoever he strikes is bewitched (deals half for 4 seconds); frightens | Heavy infantry (+80%), blades (+50%) |
 
 - **One of a kind**: a player has at most one living or in training, like a hero. It costs a great deal and takes over a
   minute to make.
@@ -5966,7 +5972,8 @@ factions' come next. All numbers are first guesses for playtesting.
 - **Its fall**: when it dies it goes over, away from whoever struck it down, and two seconds later lands across six or
   seven columns, crushing and knocking down whoever is under it, its own side too. The war mammoth's crew of archers leap
   clear; the bone colossus breaks apart and its bones get up as five skeletons; two treants step out of the elder treant's
-  crown; six skitterlings spill out of the brood mother. Every player is told it fell.
+  crown; six skitterlings spill out of the brood mother; the leviathan's three blowpipers leap clear, three kunoichi drop
+  from the oni's shoulders and six sprites scatter from the Erlking's cloak. Every player is told it fell.
 - **Armies**: an army that sees an enemy colossus brings it down (the tactic shows as "bringing down their colossus"):
   the soldiers that hurt it most, its weakness, the archers and the heroes go at it, and everyone piles in while it stands
   open. An army whose own colossus is beset guards it ("guarding its colossus"), going first at the foes that hurt it
@@ -6103,15 +6110,25 @@ use (the design doc's "Shape with magic"). A unit type has its spells in `data/u
   Forest button (Shift+L) show with a mage selected, the Flood button (Ctrl+Y) with a marsh shaman, greyed out with the wait while none of the selected is ready. All numbers are starting guesses to
   be tuned in playtests.
 - **How it looks** (`game/scripts/SpellRenderer.cs`, `CombatRenderer.Spells.cs`; none of it is part of the rules, where
-  a wall is there, and a chasm open, in the tick it is cast): the ground an earth wall and a chasm move is drawn
+  a wall is there, a chasm open, the water frozen, the ground flooded and a tree full-grown in the tick it is
+  cast): the ground, ice, water and trees a spell makes are drawn
   moving. The casters plant their staffs and haul (to raise a wall) or raise them and thrust them at the line
   (to open a chasm). A light in the caster's own colour runs the line from their end; the wall heaves up behind it
   with a little overshoot, in about a second, throwing dust from its foot and clods from its top, and when its time
   is up it slumps back unevenly into the ground under a cloud of dust. A chasm opens along a jagged crack of light:
   the ground caves in behind it, the middle of the line first, with those standing on it, dust blows up and stones
   roll off the lips; when it closes the ground comes up again under them, the edges first, and a seam of light
-  runs out along the crack as it shuts. With fog of war the ground moves only where you see: elsewhere the land
-  stays as you last saw it, and the light, dust and sound are held back like any shot's.
+  runs out along the crack as it shuts. An ice bridge freezes across from the casters' bank: a cold light runs
+  ahead over the water and the ice pops up behind it along a ragged front, throwing rime, in well under a second;
+  when its time is up it breaks into floes that tip, shrink and sink, leaving swells and spray. A flood's ground
+  sinks along the line from the shaman's end into a trench, and the pool's water wells up over it behind the
+  sinking, meeting its banks in a line of foam, with ripples running out; when it drains the water sinks away level
+  into its muddy bed, the ground comes back up from the shaman's end, and a wet patch dries where it was. Trees a spell grows shoot up out of the ground thin, with a bud
+  of leaves on the tip that swells into the crown, a grove's trees one after another away from its mages, leaves
+  blowing round them; a forester's sapling grows into its tree the same way without the magic's light, and so do
+  the trees that spring up round the wildwood queen and where a treant falls. With fog of war the ground moves
+  only where you see: elsewhere the land stays as you last saw it, and the light, dust and sound are held back
+  like any shot's.
 
 ## Elemental combos
 
@@ -6543,7 +6560,7 @@ The end of match panel opens on **The war** (`game/scripts/WarStoryView.cs`), to
   cost. The chapters are marked on it with numbers, and the moment that decided the war with a band of gold.
 - **How it went**: at most 7 chapters in the order they happened, weighted last town hall falls first, then other town
   halls falling and sides giving up (in a war of three or more), then the lead changing hands (a new strongest side at
-  least 15% stronger than the next) and armies broken (a side of at least 200 strength losing half of it between two
+  least 15% stronger than the next; in a team match not between allies) and armies broken (a side of at least 200 strength losing half of it between two
   samples), each with the battle that did it if one ended then, and last the three biggest battles. Battles are each
   side's battle reports (see Battle reports) put together: two reports are one battle if they overlap in time and lie
   within 40 columns; it is named for where it was, at a side's town (within 30 columns of a town hall, standing or
@@ -6553,8 +6570,9 @@ The end of match panel opens on **The war** (`game/scripts/WarStoryView.cs`), to
   report added up and the living by their valour now (veterans and heroes), with their kills, rank, and whether they
   lived: the winner's side (and allies) first, and of the losers only the one who stood out most.
 - **What decided it**: a comeback if the winner was behind after the first part of the war (up to three minutes) and
-  came back, naming the battle that turned it; else the battle in the biggest swing of strength toward the winner
-  (*The battle at the Orcs' town at 14:20 decided it: 46 fell there, and the Orcs never matched the Settlers again*);
+  came back, naming the battle that turned it; else the battle in the biggest swing of strength toward the winner, if
+  the winner's side won it and at least 20 fell there (`MinTurnFallen`; *The battle at the Orcs' town at 14:20 decided
+  it: 46 fell there, and the Orcs never matched the Settlers again*, or *the Orcs and their allies* in a team match);
   else that the winner was stronger all along, if they were for more than half the samples. A surrender adds the share
   of the winner's strength the loser gave up with (or that they gave up as strong as the winner); dominion and ascendancy say how it was won; Survival tells the waves held and the hardest fight. In a team
   match the winner's strength is their whole team's.

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Rts.Sim.Units;
 using Rts.Sim.World;
 
 namespace Rts.Sim.Economy;
@@ -194,10 +195,13 @@ public sealed partial class EconomySystem
             }
             if (_sim.Tick - p.Planted < SaplingGrowTicks || Occupied(p.X, p.Z, s, p.Y)) continue;
             _saplings.RemoveAt(k--);
+            // Noted with the sapling it grew from, to be drawn growing (see SpellSystem.Sprung).
+            _sim.Spells.WatchTree(p.X, p.Y - 1, p.Z);
             w.Set(p.X, p.Y, p.Z, BlockType.Air);
             TreesGrown++;
             uint h = DeterministicRandom.Hash(p.X, p.Z, _sim.Seed + 33);
-            Trees.Grow(w, p.X, p.Y - 1, p.Z, 4 + (int)(h & 1), (int)(h >> 1 & 3), p.Kind, _sim.Seed);
+            if (Trees.Grow(w, p.X, p.Y - 1, p.Z, 4 + (int)(h & 1), (int)(h >> 1 & 3), p.Kind, _sim.Seed))
+                _sim.Spells.NoteTree(p.X, p.Y - 1, p.Z, Sprout.Sapling, -1);
         }
     }
 

@@ -150,6 +150,34 @@ public class WarStoryTests
     }
 
     [Fact]
+    public void ALeadPassingBetweenAlliesIsNoTurningPointAndASmallFightDecidesNothing()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(280, 16, 96, Ground));
+        for (int k = 0; k < 3; k++) sim.Map.Starts.Add(new StartArea(k, 16 + 120 * k, Ground + 1, 48));
+        sim.PlaceStartingBuildings();
+        sim.Allies.SetTeam(0, 0);
+        sim.Allies.SetTeam(1, 0);
+        sim.Allies.SetTeam(2, 1);
+        for (int k = 0; k < 6; k++) sim.SpawnUnit(2, "spearman", 250 + k, 30);
+        sim.Run(MatchStats.SampleTicks + 1);
+        // The first ally grows strongest, then the second outgrows it: one side the whole time.
+        for (int k = 0; k < 20; k++) sim.SpawnUnit(0, "spearman", 20 + k % 10, 30 + k / 10);
+        sim.Run(MatchStats.SampleTicks);
+        for (int k = 0; k < 40; k++) sim.SpawnUnit(1, "spearman", 130 + k % 10, 20 + k / 10);
+        sim.Run(MatchStats.SampleTicks);
+        sim.Schedule(sim.Tick, new SurrenderCommand(2));
+        sim.Step();
+        Assert.True(sim.Match.Over);
+
+        var story = WarStory.Tell(sim);
+        Assert.All(story.Beats.Where(b => b.Kind == StoryBeatKind.Lead), b => Assert.False(sim.Allies.Allied(b.Player, b.Other)));
+        // No battle was fought, so none decided it.
+        Assert.DoesNotContain("decided it", story.Decided);
+        Assert.Equal("the Settlers and their allies".Replace("Settlers", sim.FactionOf(0).Name), WarStory.Side(sim, 0));
+        Assert.Equal(WarStory.The(sim, 2), WarStory.Side(sim, 2));
+    }
+
+    [Fact]
     public void PlacesAreNamedByTownOrByWhereOnTheMap()
     {
         var sim = WithStarts(0, 1);

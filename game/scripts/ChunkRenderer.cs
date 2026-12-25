@@ -384,9 +384,35 @@ public partial class ChunkRenderer : Node3D
     {
         if (_current is not { } r) return;
         r._veil = shown is { Count: > 0 } ? new Dictionary<(int X, int Y, int Z), BlockType>(shown) : null;
-        foreach (var (x, y, z) in changed)
-            if (r._world.InBounds(x, y, z)) r.MarkBlockDirty(x, y, z);
+        r.MarkRoundDirty(changed);
     }
+
+    /// <summary>
+    /// Has every chunk drawn again whose smoothed ground a change of one of <paramref name="blocks"/> shapes. A block
+    /// that changes has only the chunks drawn again that draw the block itself (<see cref="MarkBlockDirty"/>), but
+    /// the low-poly ground is smoothed over <see cref="LowPolyMesher.Margin"/> blocks: a change that near a chunk's
+    /// edge moves the vertices the next chunk shares with it, and left as it was the two no longer meet (a dark seam
+    /// along the edge). For ground a spell changes (see <see cref="SpellRenderer"/>).
+    /// </summary>
+    public static void RedrawRound(IEnumerable<(int X, int Y, int Z)> blocks) => _current?.MarkRoundDirty(blocks);
+
+    private void MarkRoundDirty(IEnumerable<(int X, int Y, int Z)> blocks)
+    {
+        const int s = VoxelWorld.ChunkSize;
+        int m = LowPoly ? LowPolyMesher.Margin : 1;
+        _round.Clear();
+        foreach (var (x, y, z) in blocks)
+        {
+            if (!_world.InBounds(x, y, z)) continue;
+            for (int cy = Math.Max(0, (y - m) / s); cy <= Math.Min(_world.ChunksY - 1, (y + m) / s); cy++)
+            for (int cz = Math.Max(0, (z - m) / s); cz <= Math.Min(_world.ChunksZ - 1, (z + m) / s); cz++)
+            for (int cx = Math.Max(0, (x - m) / s); cx <= Math.Min(_world.ChunksX - 1, (x + m) / s); cx++)
+                _round.Add((cx, cy, cz));
+        }
+        foreach (var (cx, cy, cz) in _round) MarkDirty(cx, cy, cz);
+    }
+
+    private readonly HashSet<(int, int, int)> _round = new();
 
     /// <summary>
     /// Whether what is on screen of the chunks round block (x, y, z) (its own, and any other that draws a block within

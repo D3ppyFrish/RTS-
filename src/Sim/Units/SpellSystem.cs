@@ -118,7 +118,7 @@ public enum Spell
 /// <see cref="IceWidthPerHelper"/> columns wider (<see cref="IceWidthFor"/>). Every caster in the group then
 /// waits. All numbers are starting guesses to be tuned in playtests.</para>
 /// </summary>
-public sealed class SpellSystem
+public sealed partial class SpellSystem
 {
     /// <summary>Most columns one earth wall covers.</summary>
     public const int MaxLength = 8;
@@ -672,7 +672,7 @@ public sealed class SpellSystem
         // A plan that spans nothing (no ground at its ends, no water between) freezes nothing and costs nothing.
         if (spell == Spell.IceBridge && !Freeze(i, n, x1, z1, x2, z2)) return;
         if (spell == Spell.Chasm && !Open(i, n, x1, z1, x2, z2)) return;
-        if (spell == Spell.GrowForest && !Grow(n, x1, z1, x2, z2)) return;
+        if (spell == Spell.GrowForest && !Grow(i, n, x1, z1, x2, z2)) return;
         if (spell == Spell.Flood && !Drown(i, n, x1, z1, x2, z2)) return;
         if (spell == Spell.EarthWall) Raise(i, n, x1, z1, x2, z2);
         _sim.Economy.SpendMana(owner, cost * n);
@@ -706,9 +706,10 @@ public sealed class SpellSystem
     /// tall and its crown a hash of the square, as a forester's grown sapling); leaves in the way are pushed aside.
     /// False (nothing grows, nothing is spent) if no square has room.
     /// </summary>
-    private bool Grow(int casters, int x1, int z1, int x2, int z2)
+    private bool Grow(int i, int casters, int x1, int z1, int x2, int z2)
     {
         var w = World;
+        int owner = U.Owner[i];
         int s = Math.Clamp(w.TreeScale, 1, Trees.MaxScale), grown = 0;
         PlanGrove(x1, z1, x2, z2, _icePlan, casters);
         for (int k = 0; k < _icePlan.Count; k += s * s)
@@ -716,12 +717,15 @@ public sealed class SpellSystem
             var (x, z, stand, room) = _icePlan[k];
             if (!room) continue;
             int g = stand - 1; // the ground block the tree stands on
+            WatchTree(x, g, z);
             for (int dz = 0; dz < s; dz++)
             for (int dx = 0; dx < s; dx++)
             for (int y = g + 1; y <= g + Walk.Clearance; y++)
                 if (BlockInfo.IsLeaves(w.Get(x + dx, y, z + dz))) w.Set(x + dx, y, z + dz, BlockType.Air);
             uint h = DeterministicRandom.Hash(x, z, _sim.Seed + 34);
-            if (Trees.Grow(w, x, g, z, 4 + (int)(h & 1), (int)(h >> 1 & 3), TreeKind.Broadleaf, _sim.Seed)) grown++;
+            if (!Trees.Grow(w, x, g, z, 4 + (int)(h & 1), (int)(h >> 1 & 3), TreeKind.Broadleaf, _sim.Seed)) continue;
+            grown++;
+            NoteTree(x, g, z, Sprout.Grove, owner);
         }
         if (grown == 0) return false;
         GroveTrees += grown;
@@ -742,12 +746,15 @@ public sealed class SpellSystem
         var (x0, z0, _) = Trees.Footprint(w, x, z);
         if (!GroveRoom(x0, z0, s)) return false;
         int g = Walk.GroundLevel(w, x0, z0) - 1; // the ground block the tree stands on
+        WatchTree(x0, g, z0);
         for (int dz = 0; dz < s; dz++)
         for (int dx = 0; dx < s; dx++)
         for (int y = g + 1; y <= g + Walk.Clearance; y++)
             if (BlockInfo.IsLeaves(w.Get(x0 + dx, y, z0 + dz))) w.Set(x0 + dx, y, z0 + dz, BlockType.Air);
         uint h = DeterministicRandom.Hash(x0, z0, _sim.Seed + 35);
-        return Trees.Grow(w, x0, g, z0, 4 + (int)(h & 1), (int)(h >> 1 & 3), TreeKind.Broadleaf, _sim.Seed);
+        if (!Trees.Grow(w, x0, g, z0, 4 + (int)(h & 1), (int)(h >> 1 & 3), TreeKind.Broadleaf, _sim.Seed)) return false;
+        NoteTree(x0, g, z0, Sprout.Wild, -1);
+        return true;
     }
 
     /// <summary>
@@ -1082,6 +1089,7 @@ public sealed class SpellSystem
     public void Step()
     {
         var u = U;
+        DropOldSprouts();
         for (int k = 0; k < _pending.Count; k++)
         {
             var p = _pending[k];

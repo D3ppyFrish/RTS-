@@ -70,10 +70,10 @@ public class HonourTests
         Assert.Equal("barracks", ninja.TrainedAt?.Id);
         Assert.Equal(60, content.Tech("kage_moonless").Honour);
         // Nothing else costs honour.
-        Assert.Equal(new[] { "master_ninja" }, content.Units.Where(u => u.Honour > 0).Select(u => u.Id));
+        Assert.Equal(new[] { "master_ninja", "shadow_oni" }, content.Units.Where(u => u.Honour > 0).Select(u => u.Id));
         Assert.Equal(new[] { "kage_moonless" }, content.Techs.Where(t => t.Honour > 0).Select(t => t.Id));
         // A trait, not a tech: Clan Kage stays at six techs.
-        Assert.Equal(16, content.Techs.Count(t => t.Faction?.Id == "kage"));
+        Assert.Equal(17, content.Techs.Count(t => t.Faction?.Id == "kage"));
     }
 
     [Fact]

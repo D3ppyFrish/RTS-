@@ -789,13 +789,36 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   (`SpellRenderer.Carried`, used wherever a unit's height is drawn). Who cast is worked out from whose wait began in
   that tick (`FindCasters`), and they are posed by `Strike.Conjure` (`DetailedUnits.Skeleton.cs`). The light, dust,
   clods and stones are effects like any other (`CombatRenderer.Spells.cs`), the crumble and the closing have
-  sounds of their own (`Sfx.EarthCrumble`, `Sfx.EarthHeave`). Low-poly ground only: `--terrain=voxel` and
-  `--terrain=blocks` keep the change at a stroke, with the effects. `print` gives `wall_rises`, `wall_falls`,
-  `chasm_opens`, `chasm_closes` (shifts begun so far), `spell_pieces` and `spell_tris` (pieces of ground made for
-  them, and their triangles), `spell_moving` (pieces there now), `spell_veiled` (blocks the chunks draw as they
-  were), `spell_casts` (casters found), `spell_build_ms`, `spell_effects` and `conjured` (frames a caster was drawn
-  casting); the scripted input's `untilspell rise|fall|open|close [N [FRAMES]]` waits for the Nth such move to
-  start (for FRAMES frames at most, 1800 unless given), for a picture of it on its way (`scripts/ui-spell-screenshots.sh`, `scripts/ui-chasm-screenshots.sh`);
+  sounds of their own (`Sfx.EarthCrumble`, `Sfx.EarthHeave`). Ice bridges, floods and trees are shifts of the same
+  kind (`IceForm`, `IceThaw`, `FloodSink`, `FloodDrain`, `TreeGrow`). An ice bridge's blocks are meshed as the
+  chunks draw them and pop up out of the water behind a ragged front that races across from the casters' bank
+  (`Since`: when each spot's turn comes); thawed, the same blocks are cut into floes that tip, shrink and go
+  under. Flooded ground sinks along the line while the chunks draw its bed dry, and the pool has a water sheet of
+  its own for the moment (`SpellRenderer.Water.cs`: `BuildSheet` as `LowPolyMesher.BuildWater` makes water, its
+  shore carried a block out under the land the same way so it meets its banks in a line of foam; `MoveSheet`,
+  `WaterDown`, `Draining`) that wells up behind the sinking ground and, when the flood's time is up, goes down
+  nearly level from the first moment, ahead of the ground that comes back. Water a finger deep is all foam to the
+  water shader, so a draining sheet says how much of its foam to leave out in `UV2.x` (`v_calm` in
+  `TerrainMaterials.cs`; no other water has a second UV, and froths as before). Trees that spring up are noted by the rules for a few ticks
+  (`SpellSystem.Sprung` in `src/Sim/Units/SpellSystem.Sprouts.cs`: a mage's grove, a tree out of the ground at a
+  spot, a forester's sapling grown; a note for the drawing, not part of the state) and drawn growing by
+  `SpellRenderer.Trees.cs`: each tree is meshed alone as `LowPolyFoliage` makes it (`BuildTrees`), its trunk pushed
+  up out of the ground and its crown opened from a bud on its tip (`MoveTrees`, `Risen`, `Opened`), a grove's trees
+  one after another away from the casters (`StaggerTrees`). The ripples, rime, spray, foam and leaves are in
+  `CombatRenderer.Spells.cs` (`IceForming`, `IceThawing`, `FloodSinking`, `FloodDraining`, `TreesGrowing`), the
+  sounds `Sfx.IceBreak`, `Sfx.Drain` and `Sfx.Grow`. Ground changed beside a chunk's edge has every chunk within
+  the smoothing's reach drawn again (`ChunkRenderer.RedrawRound`), or the smoothed land would keep a dark seam
+  there. Low-poly ground only: `--terrain=voxel` and
+  `--terrain=blocks` keep the change at a stroke, with the effects (and `--plants=off` the trees). `print` gives
+  `wall_rises`, `wall_falls`, `chasm_opens`, `chasm_closes`, `ice_forms`, `ice_thaws`, `flood_sinks`,
+  `flood_drains`, `tree_grows` (shifts begun so far), `trees_sprung` (trees noted), `spell_pieces` and `spell_tris`
+  (pieces made for them, and their triangles), `spell_moving` (pieces there now), `spell_veiled` (blocks the chunks
+  draw as they were), `spell_casts` (casters found), `spell_build_ms`, `spell_effects` and `conjured` (frames a
+  caster was drawn casting); the scripted input's
+  `untilspell rise|fall|open|close|freeze|thaw|flood|drain|grow [N [FRAMES]]` waits for the Nth such move to
+  start (for FRAMES frames at most, 1800 unless given), for a picture of it on its way (`scripts/ui-spell-screenshots.sh`,
+  `scripts/ui-chasm-screenshots.sh`, `scripts/ui-ice-screenshots.sh`, `scripts/ui-grove-screenshots.sh`,
+  `scripts/ui-reptilians-screenshots.sh`);
   `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
   digging and building close up and checks those counts, `scripts/ui-archery-screenshots.sh` has an archer
   and a crossbowman shoot at a knight each and checks that they held arrows and bolts, and

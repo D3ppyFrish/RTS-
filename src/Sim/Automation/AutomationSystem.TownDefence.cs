@@ -23,7 +23,8 @@ namespace Rts.Sim.Automation;
 ///    help, at most once every <see cref="HelpTicks"/>: the spare soldiers within <see cref="HelpReach"/> columns of
 ///    the hall, nearest first, until the town's side outweighs the enemy by half again, attack-move to the nearest
 ///    enemy, and the player gets an alert (<see cref="GameEventKind.TownNeedsHelp"/>), also when nobody was near to
-///    send. Armies set to defend the towns answer raids on their own (see ArmySystem.cs).
+///    send. Still outweighed with every spare soldier sent, it calls the player's allies to help the town too (see
+///    <see cref="CallAllies"/>). Armies set to defend the towns answer raids on their own (see ArmySystem.cs).
 /// </summary>
 public sealed partial class AutomationSystem
 {
@@ -76,7 +77,8 @@ public sealed partial class AutomationSystem
         long ours = Defenders(hall, p);
         if (theirs <= ours || hall.HelpCalled != 0 && tick - hall.HelpCalled < HelpTicks) return;
         hall.HelpCalled = tick;
-        int sent = SendHelp(hall, p, ours, theirs);
+        int sent = SendHelp(hall, p, ours, theirs, out long after);
+        if (after < theirs) CallAllies(hall, p, cx, cz);
         int percent = ours > 0 ? (int)Math.Min(100_000, theirs * 100 / ours) : 0;
         _sim.Events.TownNeedsHelp(hall, hall.AlarmX, hall.AlarmZ, sent, percent);
     }
@@ -167,7 +169,7 @@ public sealed partial class AutomationSystem
     /// Sends spare soldiers within <see cref="HelpReach"/> of the hall, nearest first, to the alarm until the town's
     /// side outweighs the enemy by half again. Returns how many it sent.
     /// </summary>
-    private int SendHelp(Building hall, int p, long ours, long theirs)
+    private int SendHelp(Building hall, int p, long ours, long theirs, out long after)
     {
         var u = U;
         var near = new List<(int D, int Id, int I)>();
@@ -187,6 +189,24 @@ public sealed partial class AutomationSystem
             ours += _sim.Armies.Power(i);
         }
         if (ids.Count > 0) Issue(new AttackMoveCommand(p, ids.ToArray(), hall.AlarmX, hall.AlarmZ));
+        after = ours;
         return ids.Count;
+    }
+
+    /// <summary>Ticks between a governor's calls on the player's allies to help its town.</summary>
+    public const int AllyHelpTicks = 2 * 60 * Tps;
+
+    /// <summary>
+    /// The town still outmatched with every spare soldier sent: the governor calls the player's allies to help it, as the
+    /// player would from the Allies menu (an <see cref="AllyCallCommand"/> to every ally), unless a call for help went to
+    /// them in the last <see cref="AllyHelpTicks"/>.
+    /// </summary>
+    private void CallAllies(Building hall, int p, int cx, int cz)
+    {
+        var allies = _sim.Allies.AlliesOf(p);
+        if (allies.Count == 0) return;
+        foreach (int a in allies)
+            if (_sim.Allies.Latest(p, a, AllyCallKind.Help) is { } last && _sim.Tick - last.Tick < AllyHelpTicks) return;
+        Issue(new AllyCallCommand(p, -1, AllyCallKind.Help, cx, cz));
     }
 }

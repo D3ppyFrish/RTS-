@@ -993,12 +993,13 @@ void fragment() {
                 }
                 else if (conjuring)
                 {
-                    // The ground it moves: raised (a wall, a chasm closing) or opened.
+                    // The ground it moves: raised (a wall, ice out of the water, trees out of the ground) or opened (a
+                    // chasm) and pressed down (a flood).
                     mo.Style = Strike.Conjure;
                     mo.Period = DetailedUnits.ConjureTime;
                     mo.Since = castSince;
                     mo.Until = 0f;
-                    mo.Blow = castKind == SpellRenderer.Kind.ChasmOpen ? 1 : 0;
+                    mo.Blow = castKind is SpellRenderer.Kind.ChasmOpen or SpellRenderer.Kind.FloodSink ? 1 : 0;
                     mo.Finisher = -1;
                     // The light of the spell at its staff: there with the cast, and going out as the ground comes to rest.
                     float held = DetailedUnits.ConjurePlant + DetailedUnits.ConjureHeave;
