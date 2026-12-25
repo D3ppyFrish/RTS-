@@ -660,17 +660,23 @@ public sealed class CampaignSystem
 
     /// <summary>
     /// The spot on <paramref name="bearing"/> about <paramref name="distance"/> columns from the start that can be walked to
-    /// from it, or, with none there, nearer in; null if none at all.
+    /// from it; with none there (the sea, a cliff, the map's edge), the spot as far out on a bearing beside it (one eighth
+    /// round either way, clockwise first), so that a far place stays far; and only with none on those either, nearer in.
+    /// Null if none at all.
     /// </summary>
     private (int X, int Z)? FindSpot(int bearing, int distance)
     {
-        var (bx, bz) = Bearings[bearing];
         for (int d = distance; d >= 8; d = d * 3 / 4)
-        {
-            int tx = Math.Clamp(StartX + bx * d / 10, 1, _sim.World.SizeX - 2);
-            int tz = Math.Clamp(StartZ + bz * d / 10, 1, _sim.World.SizeZ - 2);
-            if (Near(tx, tz) is { } spot) return spot;
-        }
+            foreach (int b in new[] { bearing, (bearing + 1) % 8, (bearing + 7) % 8 })
+            {
+                var (bx, bz) = Bearings[b];
+                int tx = StartX + bx * d / 10, tz = StartZ + bz * d / 10;
+                // Off the map on this bearing: the clamped spot would be nearer than asked, so only the bearing asked takes it.
+                if (b != bearing && (tx < 1 || tz < 1 || tx > _sim.World.SizeX - 2 || tz > _sim.World.SizeZ - 2)) continue;
+                tx = Math.Clamp(tx, 1, _sim.World.SizeX - 2);
+                tz = Math.Clamp(tz, 1, _sim.World.SizeZ - 2);
+                if (Near(tx, tz) is { } spot) return spot;
+            }
         return null;
     }
 
