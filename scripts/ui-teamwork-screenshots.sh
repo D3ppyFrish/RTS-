@@ -74,7 +74,7 @@ grep -E "^(Saved|Screenshot|Input script)" "$LOG" || true
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 6 ] || fail "expected 6 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" shield_covers)" -ge 1 ] || fail "no shot was caught on a cover's shield: ${UI[0]}"
-[ "$(field "${UI[0]}" covering)" -ge 1 ] || fail "no soldier of yours standing cover: ${UI[0]}"
+[ "$(field "${UI[0]}" standing_cover)" -ge 1 ] || fail "no soldier of yours standing cover: ${UI[0]}"
 [ "$(field "${UI[1]}" spear_checks)" -ge 1 ] || fail "no spear checked a charge: ${UI[1]}"
 [ "$(field "${UI[1]}" reeling)" -ge 1 ] || fail "the checked rider is not reeling: ${UI[1]}"
 [ "$(field "${UI[2]}" counter_charges)" -ge 1 ] || fail "nobody counter-charged the checked rider: ${UI[2]}"

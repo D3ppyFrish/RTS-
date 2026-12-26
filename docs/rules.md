@@ -698,9 +698,9 @@ All the numbers are first guesses for playtesting.
     charge on its spear". Normal and
     Hard computer players train the other half of a pair: foot soldiers count 150% at the barracks while they have fewer
     than their archers, riders while they have fewer than a third of their spearmen. The numbers are first guesses.
-    `shield_covers`, `spear_checks`, `counter_charges`, `pincers`, `combo_finishers`, `reeling`, `covering`,
+    `shield_covers`, `spear_checks`, `counter_charges`, `pincers`, `combo_finishers`, `reeling`, `standing_cover`,
     `standing_to_charge`,
-    `team_drawn`, `finisher_run`, `team_knocks`, `team_thrown` in `print`; `untilteam KIND [N]` in `InputScript.cs`
+    `team_drawn`, `finisher_run`, `team_knocks`, `team_flung` in `print`; `untilteam KIND [N]` in `InputScript.cs`
     (cover, check, charge, pincer, finisher, kill); `scripts/ui-teamwork-screenshots.sh`; the match runner's
     `--standings` ends with how often each was made in the match.
 - **Patching up the wounded** (`CombatSystem.PatchUp.cs`, `PatchUpTests`): a player's melee soldier (not an archer,

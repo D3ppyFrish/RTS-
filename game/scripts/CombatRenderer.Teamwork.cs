@@ -64,7 +64,7 @@ public partial class CombatRenderer
     /// For scripted checks: combos taken up to be drawn, the longest run of finishers counted, units drawn thrown about
     /// by a combo and bodies thrown clear by a finisher (UnitRenderer).
     /// </summary>
-    public string DescribeTeamwork() => $"team_drawn={_teamDrawn} finisher_run={_teamBest} team_knocks={_units?.ComboKnocks ?? 0} team_thrown={_units?.ComboThrown ?? 0}";
+    public string DescribeTeamwork() => $"team_drawn={_teamDrawn} finisher_run={_teamBest} team_knocks={_units?.ComboKnocks ?? 0} team_flung={_units?.ComboThrown ?? 0}";
 
     private Vector3 TeamAt(int k, float lift)
     {
