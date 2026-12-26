@@ -174,7 +174,7 @@ public sealed partial class AutomationSystem
         for (int i = 0; i < u.Count; i++)
         {
             if (!u.Auto[i] || u.Aboard[i] != 0 || (tick + u.Id[i]) % Tps != 0) continue;
-            if (StepCover(i, tick) || StepPosting(i, tick) || u.Held[i] || !Idle(i)) continue; // taking cover (AutomationSystem.Cover.cs), on its way to another town (.Staffing.cs)
+            if (StepCover(i, tick) || StepPosting(i, tick) || u.Held[i] || !Idle(i) || _sim.Monsters.Coaxes(u.Id[i])) continue; // winning a beast over (MonsterSystem.Befriend.cs) // taking cover (AutomationSystem.Cover.cs), on its way to another town (.Staffing.cs)
             _braving.Remove(u.Id[i]); // what the player sent it to do is done
             int id = u.Id[i];
             CheckLastJob(id, tick);

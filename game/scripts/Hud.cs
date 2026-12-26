@@ -6205,11 +6205,29 @@ public partial class Hud : CanvasLayer
                $"Mercenaries for its holder: {town.Ready} of {def.Pool} ready{refill}";
     }
 
+    /// <summary>A worker winning a beast over, or a beast being won over: what it is at and how far along.</summary>
+    private string? CoaxText(UnitStore u, int i)
+    {
+        if (_sim.Monsters.CoaxingBy(u.Id[i]) is { } c)
+        {
+            int b = u.IndexOf(c.Beast);
+            string beast = b >= 0 ? _sim.Content.Units[u.Def[b]].Name.ToLowerInvariant() : "beast";
+            if (c.Ticks == 0) return c.Paid ? $"waiting for the {beast} to calm down" : $"going to win over the {beast} with food";
+            return $"winning over the {beast}: {c.Ticks * 100 / Math.Max(1, c.Total)}%";
+        }
+        if (_sim.Monsters.CoaxingOf(u.Id[i]) is { } w)
+            return w.Ticks > 0 ? $"being won over with food: {w.Ticks * 100 / Math.Max(1, w.Total)}%" : "a worker is coming with food for it";
+        if (u.Owner[i] == Simulation.WildPlayer && _sim.Monsters.CanBefriend(PlayerControl.LocalPlayer, i) && _sim.Content.Units[u.Def[i]].Befriend is { } f)
+            return $"wild: right click it with a worker to win it over for {f.Food} food";
+        return null;
+    }
+
     /// <summary>What a unit is doing: running away, its job, fighting or chasing, moving, or idle.</summary>
     private string Activity(UnitStore u, int i)
     {
         if (u.Subdued[i]) return u.Owner[i] == PlayerControl.LocalPlayer ? "beaten: ride it or recruit it (below)" : "beaten";
         if (u.Rout[i] > 0) return "running away (broken)";
+        if (CoaxText(u, i) is { } coax) return coax;
         if (_sim.Automation.TakingCover(u.Id[i], out int shelter))
             return $"taking cover at the {_sim.Buildings.Get(shelter)?.Def.Name.ToLowerInvariant() ?? "town"} until it is safe";
         if (_sim.Boats.Held(i))

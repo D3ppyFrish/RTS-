@@ -105,7 +105,7 @@ public sealed partial class AiPlayer
     {
         "farming", "tools", "archery", "reptile_lurkers", "kage_shadow_strike", "fey_glamour", "orc_war_drums", "deep_chitin", "elf_thornwood", "dwarf_grudges", "fey_wild_hunt", "grave_reaping", "elf_treants", "horse_breeding", "masonry", "sapping", "gliding", "basic_magic", "crop_rotation",
         "orc_beast_pens", "orc_blood_rage", "orc_war_mammoth", "orc_trophies", "orc_feast", "orc_plunder", "orc_run_down", "orc_thick_hides", "orc_bloodlust", "orc_horde", "orc_skyreavers", "deep_swarm", "deep_acid", "deep_trails", "deep_larder", "deep_teeming", "deep_acid_blood", "deep_terror", "deep_jaws", "settler_guilds", "settler_bell", "settler_veterans", "settler_iron_colossus", "settler_march", "settler_mentors", "settler_camp", "settler_hearth", "settler_heirs", "settler_glory", "deep_warrens", "deep_brood_mother", "roads", "carts", "smelting",
-        "settler_drill", "settler_combined_arms", "elf_veil", "elf_stride", "elf_roots", "elf_far_shot", "elf_barkskin", "elf_return", "elf_starsight", "elf_heartwood", "elf_elder_treant", "dwarf_stubborn", "dwarf_stagger", "dwarf_brace", "dwarf_tunnel_fighters", "dwarf_hewn_stone", "dwarf_giant_slayers", "dwarf_vengeance", "dwarf_wards", "dwarf_rune_golem", "dwarf_cave_in", "reptile_raptors", "reptile_basking", "reptile_leviathan", "reptile_death_roll", "reptile_blood_scent", "reptile_shed_tail", "reptile_numbing", "reptile_sun_warmed", "reptile_low_water", "reptile_swift_swimmers", "reptile_torpor", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_shadow_oni", "kage_caltrops", "kage_curse", "kage_cut_roads", "kage_night_runners", "kage_lick_wounds", "kage_lone_blade", "kage_watchers", "kage_shadow_dance", "fey_wild_woods", "fey_fairy_paths", "fey_moonlight", "fey_erlking", "fey_slumber", "fey_faerie_fire", "fey_mischief", "fey_ring_dance", "fey_tithe", "fey_quarry", "fey_will_o_wisp", "grave_soul_mending", "grave_rise_again", "grave_bone_colossus", "grave_bone_ward", "silk_knives", "field_dressings", "field_hospital",
+        "settler_drill", "settler_combined_arms", "elf_veil", "elf_stride", "elf_roots", "elf_far_shot", "elf_barkskin", "elf_return", "elf_starsight", "elf_heartwood", "elf_elder_treant", "dwarf_stubborn", "dwarf_stagger", "dwarf_brace", "dwarf_tunnel_fighters", "dwarf_hewn_stone", "dwarf_giant_slayers", "dwarf_vengeance", "dwarf_wards", "dwarf_rune_golem", "dwarf_cave_in", "reptile_raptors", "reptile_basking", "reptile_leviathan", "reptile_death_roll", "reptile_blood_scent", "reptile_shed_tail", "reptile_numbing", "reptile_sun_warmed", "reptile_low_water", "reptile_swift_swimmers", "reptile_torpor", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_shadow_oni", "kage_caltrops", "kage_curse", "kage_cut_roads", "kage_night_runners", "kage_lick_wounds", "kage_lone_blade", "kage_watchers", "kage_shadow_dance", "fey_wild_woods", "fey_fairy_paths", "fey_moonlight", "fey_erlking", "fey_slumber", "fey_faerie_fire", "fey_mischief", "fey_ring_dance", "fey_tithe", "fey_quarry", "fey_will_o_wisp", "grave_soul_mending", "grave_rise_again", "grave_bone_colossus", "grave_bone_ward", "silk_knives", "beast_handling", "field_dressings", "field_hospital",
     };
 
     /// <summary>The smart levels research the discovery techs they have opened after this many of their usual order.</summary>
@@ -585,7 +585,7 @@ public sealed partial class AiPlayer
             }
             bool digging = u.Job[i] == UnitJob.Gather && u.CarryAmount[i] == 0 && (u.JobBlock[i] != BlockType.BerryBush || foodRich);
             if (foodRich && u.Job[i] == UnitJob.Farm && u.CarryAmount[i] == 0) digging = true;
-            bool idle = u.Job[i] == UnitJob.None && u.Order[i] == UnitOrder.Idle && !u.Held[i];
+            bool idle = u.Job[i] == UnitJob.None && u.Order[i] == UnitOrder.Idle && !u.Held[i] && Free(sim, i);
             if (Smart && idle) _scratch.Insert(idlers++, u.Id[i]); // the idle first
             else if (digging || idle) _scratch.Add(u.Id[i]);
         }
@@ -1177,6 +1177,7 @@ public sealed partial class AiPlayer
     /// <summary>Beaten monsters: first try to have a unit ride each, and recruit the ones nobody could ride.</summary>
     private void Tame(Simulation sim, Action<Command> issue)
     {
+        BeastStep(sim, issue); // workers winning beasts over with food (AiPlayer.Befriend.cs)
         var u = sim.Units;
         List<int>? ride = null, recruit = null;
         for (int i = 0; i < u.Count; i++)

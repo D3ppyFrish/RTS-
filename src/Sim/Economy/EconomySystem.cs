@@ -143,6 +143,10 @@ public sealed class PlayerEconomy
     internal readonly List<int> ResearchQueue = new();
     // Bonuses from the techs had, recomputed when one is added (see EconomySystem.UpdateBonuses).
     internal bool Roads, SpareWorkers, MurderHoles, Salvage, FieldRepairs, CutWebs, Thorns, FairyPaths, ForcedMarch, ReturnToWood, Starsight;
+    /// <summary>The most beasts the player's workers may win over and keep at once, 0 if they cannot (<see cref="TechEffectType.Befriend"/>).</summary>
+    internal int BefriendMost;
+    /// <summary>Its automatic workers win beasts over on their own (see <see cref="AutoBefriendCommand"/>); off from the start.</summary>
+    internal bool AutoBefriend;
     /// <summary>Ticks out of the fight after which the player's units bind their own wounds, 0 if they cannot (<see cref="TechEffectType.BindWounds"/>).</summary>
     internal int BindTicks;
     /// <summary>How much more (percent) the player's units deal units they bear a grudge against, 0 for no grudges (<see cref="TechEffectType.Grudges"/>).</summary>
@@ -565,6 +569,7 @@ public sealed partial class EconomySystem
             Mix(p.Rebuild ? 1 : 0);
             foreach (int r in p.Reserve) Mix(r);
             Mix(p.TakeCover ? 1 : 0);
+            if (p.AutoBefriend) Mix(0x5BEF);
             Mix(p.AutoCast ? 1 : 0);
             Mix((long)p.DefaultPriorities);
             Mix(p.Researching);

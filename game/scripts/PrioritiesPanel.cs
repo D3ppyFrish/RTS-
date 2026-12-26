@@ -29,7 +29,7 @@ public partial class PrioritiesPanel : PanelContainer
     private Button _defaultButton = null!, _selectedButton = null!;
     private VBoxContainer _workerBox = null!, _rows = null!;
     private Label _title = null!, _note = null!;
-    private Button _useDefault = null!, _reset = null!, _applyAll = null!, _cover = null!;
+    private Button _useDefault = null!, _reset = null!, _applyAll = null!, _cover = null!, _befriend = null!;
     private readonly List<(int Id, Button Button)> _workerButtons = new();
     // Lists just changed, by worker id (0 for the default), until the command has been applied.
     private readonly Dictionary<int, (long Tick, ulong List)> _pending = new();
@@ -59,6 +59,12 @@ public partial class PrioritiesPanel : PanelContainer
                              "Nobody is sent to work by an enemy. Workers you send to work yourself stay at it.";
         _cover.Pressed += _control.ToggleTakeCover;
         header.AddChild(_cover);
+        _befriend = new Button { Text = "Befriend beasts", ToggleMode = true, FocusMode = FocusModeEnum.None, Name = "prio_befriend" };
+        _befriend.TooltipText = "Befriend beasts (needs Beast handling): every few seconds, an automatic worker goes to the calm\n" +
+                                "wild beast you see nearest your town halls and wins it over with food, one at a time, while\n" +
+                                "you have room for another beast and food to spare. Right click a beast with workers to do it yourself.";
+        _befriend.Pressed += _control.ToggleAutoBefriend;
+        header.AddChild(_befriend);
         var close = new Button { Text = "Close  [Ctrl+J]", FocusMode = FocusModeEnum.None, Name = "prio_close" };
         close.Pressed += _control.TogglePriorities;
         header.AddChild(close);
@@ -149,6 +155,8 @@ public partial class PrioritiesPanel : PanelContainer
     public void Refresh()
     {
         _cover.SetPressedNoSignal(_sim.Automation.TakesCover(PlayerControl.LocalPlayer));
+        _befriend.SetPressedNoSignal(_sim.Economy.AutoBefriends(PlayerControl.LocalPlayer));
+        _befriend.Disabled = _sim.Monsters.BefriendMost(PlayerControl.LocalPlayer) <= 0;
         var selected = _control.OwnWorkers();
         if (_target == SelectedTarget && selected.Count == 0) _target = DefaultTarget;
         if (_target > 0 && _sim.Units.IndexOf(_target) < 0) _target = DefaultTarget;

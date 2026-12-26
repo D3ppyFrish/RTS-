@@ -347,7 +347,7 @@ public sealed partial class AiPlayer
         var u = sim.Units;
         _scratch.Clear();
         foreach (int id in _hallDiggers)
-            if (u.IndexOf(id) is var i and >= 0 && u.Job[i] == UnitJob.None && u.Order[i] == UnitOrder.Idle) _scratch.Add(id);
+            if (u.IndexOf(id) is var i and >= 0 && u.Job[i] == UnitJob.None && u.Order[i] == UnitOrder.Idle && Free(sim, i)) _scratch.Add(id);
         if (_scratch.Count == 0) return;
         var stock = sim.Economy.Stockpile(Player);
         foreach (var (good, block) in new[] { (Good.Crystal, BlockType.Crystal), (Good.Gold, BlockType.GoldOre) })
