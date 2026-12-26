@@ -400,6 +400,37 @@ public sealed class InputScript
                 sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, new[] { last.Pack[0] }, SandboxAction.Wound));
                 return true;
             }
+            case "lookkraken":
+            {
+                // lookkraken [YAW PITCH DISTANCE]: the camera on the newest kraken still alive: the ring its arms rise in
+                // while it is up, the kraken itself under the water (MonsterSystem.Kraken.cs).
+                if (main.Sim is not { } sim) return true;
+                var k = sim.Monsters.Krakens.LastOrDefault(k => !k.Done);
+                int i = k == null ? -1 : sim.Units.IndexOf(k.Unit);
+                if (k == null || i < 0) return true;
+                bool up = Rts.Sim.Units.MonsterSystem.Surfaced(k);
+                int x = up ? k.RiseX.FloorToInt() : sim.Units.X[i].FloorToInt(), z = up ? k.RiseZ.FloorToInt() : sim.Units.Z[i].FloorToInt();
+                main.FocusCamera(x, z, parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "untilkraken" when parts.Length > 1:
+            {
+                // untilkraken STATE [FRAMES]: until a kraken is doing that (slumber, hunting, rising, gripping, thrashing,
+                // diving, resting), or has dragged a boat under (sunk), or is dead (dead) (MonsterSystem.Kraken.cs).
+                string state = parts[1].ToLowerInvariant();
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var k in sim.Monsters.Krakens)
+                        if (state == "dead" ? k.Done : state == "sunk" ? k.Sunk > 0 : !k.Done && k.State.ToString().ToLowerInvariant() == state) return true;
+                    return false;
+                };
+                _untilWhat = $"a kraken to be '{state}'";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "lookwarlord":
             {
                 // lookwarlord [YAW PITCH DISTANCE]: the camera on the newest warlord and his warband (their middle).

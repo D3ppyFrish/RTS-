@@ -905,6 +905,12 @@ public sealed class LairDef
     /// </summary>
     public SeaRaidDef? Sea { get; init; }
     /// <summary>
+    /// The lair is a kraken's deep out in the open sea (see <c>MonsterSystem.Kraken.cs</c>): its den is a column of deep
+    /// water far from every start, and from <see cref="KrakenDef.FirstTicks"/> it hunts the players' boats under the water,
+    /// rises round one, grips it and drags it down; null for any other lair. <c>kraken</c> in the data.
+    /// </summary>
+    public KrakenDef? Kraken { get; init; }
+    /// <summary>
     /// The lair is a barrow of the walking dead (the barrow wights, see <see cref="MonsterSystem"/>, "Barrows"): by day
     /// its pack lies still in it, by night it walks on the nearest town, it raises its dead again however often they are
     /// killed, and only a rite of a unit that heals, said at it, clears it; null for any other lair. <c>barrow</c> in the data.
@@ -1045,6 +1051,51 @@ public sealed class SeaRaidDef
     public int GiveUpTicks { get; init; }
     /// <summary>Ticks after the ship is lost before the cove has a new one at its berth (<c>rebuild</c>, in seconds).</summary>
     public int RebuildTicks { get; init; }
+}
+
+/// <summary>
+/// How a kraken hunts (see <see cref="LairDef.Kraken"/> and <c>MonsterSystem.Kraken.cs</c>): it lies in its deep until
+/// <see cref="FirstTicks"/>, then goes after the players' boats under the water, rises round one in a ring of
+/// <see cref="Radius"/> columns for <see cref="RiseTicks"/> (the boat can still get out), grips whatever is left in the
+/// ring and drags it under after <see cref="GripTicks"/>, unless it is dealt <see cref="Break"/> damage first.
+/// </summary>
+public sealed class KrakenDef
+{
+    /// <summary>Ticks into the match before it first hunts (<c>first</c> in the data, in seconds).</summary>
+    public int FirstTicks { get; init; }
+    /// <summary>How far from its deep (columns) a boat may be and still be hunted (<c>range</c>).</summary>
+    public int Range { get; init; }
+    /// <summary>Ticks from the tentacles breaking the surface to their closing on what is in the ring (<c>rise</c>, in tenths of a second).</summary>
+    public int RiseTicks { get; init; }
+    /// <summary>Columns from where it rises within which a boat is caught (<c>radius</c>).</summary>
+    public int Radius { get; init; }
+    /// <summary>Ticks it holds a boat before it drags it under (<c>grip</c>, in seconds).</summary>
+    public int GripTicks { get; init; }
+    /// <summary>Damage a second the boat it holds takes, crushed in its arms (<c>crush</c>).</summary>
+    public int Crush { get; init; }
+    /// <summary>Damage it has to take while it rises or holds a boat for it to let go and dive (<c>break</c>).</summary>
+    public int Break { get; init; }
+    /// <summary>Percent more it takes from every hit while it is up at the surface (<c>open</c>).</summary>
+    public int OpenPercent { get; init; }
+    /// <summary>Ticks it thrashes at the surface after a miss or being beaten off, before it dives (<c>thrash</c>, in seconds).</summary>
+    public int ThrashTicks { get; init; }
+    /// <summary>Damage its arms lash the nearest other enemy boat with while it holds one (<c>lash</c>), every <see cref="LashTicks"/>.</summary>
+    public int Lash { get; init; }
+    /// <summary>Ticks between lashes (<c>lashEvery</c>, in seconds), and the columns they reach (<c>lashReach</c>).</summary>
+    public int LashTicks { get; init; }
+    public int LashReach { get; init; }
+    /// <summary>Boats it drags under on one hunt before it goes home (<c>hunger</c>).</summary>
+    public int Hunger { get; init; }
+    /// <summary>Ticks a hunt may last before it goes home (<c>give</c>, in seconds).</summary>
+    public int GiveUpTicks { get; init; }
+    /// <summary>Ticks it lies in its deep between hunts (<c>rest</c>, in seconds).</summary>
+    public int RestTicks { get; init; }
+    /// <summary>Hit points a second it heals lying in its deep (<c>heal</c>).</summary>
+    public int Heal { get; init; }
+    /// <summary>Percent of its hit points at or under which it gives up the hunt and goes home to heal (<c>flee</c>).</summary>
+    public int FleePercent { get; init; }
+    /// <summary>The relic it bears and drops where it dies (<c>relic</c>, an id in relics.json), or null.</summary>
+    public Content.RelicDef? Relic { get; internal set; }
 }
 
 /// <summary>
