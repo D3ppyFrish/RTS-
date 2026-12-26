@@ -263,6 +263,77 @@ public class ComboTests
         Assert.Equal(before, e.TrainWeight(easy, easy.Content.Unit("spearman")));
     }
 
+    /// <summary>
+    /// A match with combo moves off (<see cref="CombatSystem.Teamwork"/>, the match runner's --no-combos) has none: no
+    /// pincer, no cover, no spearman standing to a charge, and computer players train as they did without them.
+    /// </summary>
+    [Fact]
+    public void AMatchWithCombosOffHasNone()
+    {
+        var sim = Flat();
+        sim.Combat.Teamwork = false;
+        // The pincer of APincerFromBehindSetsUpAFinisher.
+        int front = sim.SpawnUnit(Us, "spearman", 42, 40);
+        int foe = sim.SpawnUnit(Them, "spearman", 41, 40);
+        int back = sim.SpawnUnit(Us, "rider", 39, 40);
+        // The cover of AFootSoldierStandsCoverForAnArcherUnderFire, well away from it.
+        int archer = sim.SpawnUnit(Us, "archer", 40, 70);
+        int guard = sim.SpawnUnit(Us, "spearman", 38, 73);
+        int shooter = sim.SpawnUnit(Them, "archer", 48, 70);
+        foreach (int id in new[] { front, foe, back, archer, guard, shooter }) Tough(sim, id);
+        sim.Units.Stance[Index(sim, archer)] = UnitStance.Hold;
+        sim.Units.Stance[Index(sim, shooter)] = UnitStance.Hold;
+        sim.Units.Stance[Index(sim, guard)] = UnitStance.Hold; // it stays out of the fight either way
+        sim.Schedule(0, new AttackCommand(Them, new[] { foe }, front));
+        sim.Schedule(0, new AttackCommand(Us, new[] { front }, foe));
+        sim.Schedule(0, new AttackCommand(Us, new[] { back }, foe));
+        sim.Schedule(0, new AttackCommand(Them, new[] { shooter }, archer));
+        Run(sim, 20 * Tps);
+        Assert.True(sim.Units.Hp[Index(sim, foe)] < 100000); // they did fight
+        Assert.True(sim.Units.Hp[Index(sim, archer)] < 100000);
+        Assert.Equal(0, sim.Combat.Pincers + sim.Combat.ComboFinishers + sim.Combat.ShieldCovers + sim.Combat.SpearChecks + sim.Combat.CounterCharges);
+        Assert.Empty(sim.Combat.Combos);
+        for (int i = 0; i < sim.Units.Count; i++)
+            Assert.False(sim.Combat.IsReeling(i) || sim.Combat.IsCovering(i) || sim.Combat.StandsToCharge(i));
+
+        // A spearman a rider charges walks to meet it, as before combo moves.
+        var charge = Flat();
+        charge.Combat.Teamwork = false;
+        int spear = charge.SpawnUnit(Us, "spearman", 40, 40);
+        int rider = charge.SpawnUnit(Them, "rider", 52, 40);
+        Tough(charge, spear);
+        Tough(charge, rider);
+        charge.Schedule(0, new AttackCommand(Them, new[] { rider }, spear));
+        RunUntil(charge, () => charge.Units.Hp[Index(charge, spear)] < 100000, 10 * Tps, "the rider's blow");
+        Assert.Equal(0, charge.Combat.SpearChecks);
+
+        // Normal trains no foot for its archers' sake.
+        var ai = new AiPlayer(Us, 1, AiLevel.Normal);
+        var spearDef = sim.Content.Unit("spearman");
+        var plain = Flat();
+        plain.Combat.Teamwork = false;
+        long before = ai.TrainWeight(plain, spearDef);
+        for (int k = 0; k < 4; k++) plain.SpawnUnit(Us, "archer", 20 + k, 20);
+        Assert.Equal(before, ai.TrainWeight(plain, spearDef));
+    }
+
+    /// <summary>A match recorded without combo moves says so in its log, and replays without them wherever it is replayed.</summary>
+    [Fact]
+    public void ARecordedMatchKeepsWhetherItHasCombos()
+    {
+        var with = Rts.Sim.Replay.CommandLog.UsualStart(1, 64, 32, 64);
+        Assert.False(with.NoCombos);
+        Assert.DoesNotContain("no-combos", with.ToString());
+        Assert.True(with.CreateSimulation().Combat.Teamwork);
+
+        var without = Rts.Sim.Replay.CommandLog.UsualStart(1, 64, 32, 64, noCombos: true);
+        Assert.Contains("no-combos 1", without.ToString());
+        var read = Rts.Sim.Replay.CommandLog.Parse(without.ToString());
+        Assert.True(read.NoCombos);
+        Assert.False(read.CreateSimulation().Combat.Teamwork);
+        Assert.True(read.Continue().NoCombos); // a saved game played on
+    }
+
     /// <summary>Wild monsters make no combos, and the same match played twice gives the same hash.</summary>
     [Fact]
     public void CombosAreTheSameEveryTime()

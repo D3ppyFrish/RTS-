@@ -1270,7 +1270,7 @@ public sealed partial class AiPlayer
         if (def.SiegeTower) return KnowsWalls(sim) && SiegeTowers(sim) < SiegeTowersWanted ? 3 : 0;
         if (def.Role == UnitRole.Siege) return mine[(int)UnitRole.Siege] - Rams(sim) - SiegeTowers(sim) < 2 ? 2 : 0;
         long w = Weight(sim, def.Role, seen, mine);
-        if (Skilled) w = PairUp(def.Role, mine, w); // the other half of a combo pair (CombatSystem.Combos.cs)
+        if (Skilled && sim.Combat.Teamwork) w = PairUp(def.Role, mine, w); // the other half of a combo pair (CombatSystem.Combos.cs)
         if (!Hard || w == 0 || def.Role is UnitRole.Sapper or UnitRole.Siege) return w;
         var line = CheapSoldier(sim);
         if (line == null) return w;

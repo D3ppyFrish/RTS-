@@ -703,6 +703,12 @@ All the numbers are first guesses for playtesting.
     `team_drawn`, `finisher_run`, `team_knocks`, `team_flung` in `print`; `untilteam KIND [N]` in `InputScript.cs`
     (cover, check, charge, pincer, finisher, kill); `scripts/ui-teamwork-screenshots.sh`; the match runner's
     `--standings` ends with how often each was made in the match.
+
+    A match can be played without combo moves (`CombatSystem.Teamwork`, set before the first tick; the match runner's
+    `--no-combos` with `--ai`): nobody covers, stands to a charge, checks, pincers or finishes, computer players train
+    as they did without them, and the match plays as it did before there were any. Its log says so (`no-combos 1`,
+    `CommandLog.NoCombos`), so it replays the same anywhere. The game and every other script leave them on;
+    CI's five AI matches (`scripts/ai-matches.sh`) are played without them, see [Winning and computer players](#winning-and-computer-players).
 - **Patching up the wounded** (`CombatSystem.PatchUp.cs`, `PatchUpTests`): a player's melee soldier (not an archer,
   caster, healer, machine, ship or worker) fighting on its own, an attack-move or a patrol, down to a third of its hit
   points with a healer of its side in sight, pulls back: it walks to 2 columns behind the nearest such healer, on the
@@ -6148,6 +6154,12 @@ CI runs `scripts/ai-matches.sh`, issue #15's check: on seeds 1 to 5 (512×512 ma
 won within 40 game minutes, and replaying its log must give the same hashes and winner. Since issue #47
 the matches are Hard against Classic with fog of war; Hard plays the Settlers there, and since
 it plays them balanced they are won in 23 to 34 minutes (20 to 27 before).
+The check's matches are played without [combo moves](#combat) (`--no-combos`; `COMBOS=1 scripts/ai-matches.sh` plays
+them with), as they are without day and night, weather and world events: with combo moves the fights go a little
+differently, and on two of the five maps (seeds 1 and 3) Hard's waves then stall on the wild (the warlord's warband,
+the hydra, the dragon) and on its own raiding parties until the 40 minutes run out. Over seeds 1 to 10 Hard won 10 of
+10 without combo moves and 8 of 10 with them (the other two undecided, not lost); no one combo is behind it, each
+turned off alone leaves a match undecided. Making Hard finish those wars with combo moves on is work of its own.
 All the numbers are first guesses for playtesting.
 
 ## Colossi

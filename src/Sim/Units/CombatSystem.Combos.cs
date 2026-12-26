@@ -61,6 +61,14 @@ public sealed partial class CombatSystem
     /// <summary>Ticks a combo is kept for drawing.</summary>
     public const int ComboShownTicks = 2 * Tps;
 
+    /// <summary>
+    /// True (the default) if soldiers make combo moves in this match. Off, nobody covers, stands to a charge, checks, pincers
+    /// or finishes, and computer players train as they did without them: the match plays as one without combo moves, for
+    /// comparing matches with and without them. Set before the first tick; a recorded match keeps it
+    /// (<see cref="Rts.Sim.Replay.CommandLog.NoCombos"/>, the match runner's <c>--no-combos</c>).
+    /// </summary>
+    public bool Teamwork { get; set; } = true;
+
     /// <summary>A combo move on a tick: what, who made it (unit ids), the partner whose work it finished, the foe, where, and whether the blow killed.</summary>
     public readonly record struct ComboMove(long Tick, ComboKind Kind, int By, int Partner, int Target, Fix64 X, int Y, Fix64 Z, bool Killed = false);
 
@@ -128,6 +136,7 @@ public sealed partial class CombatSystem
             else if (u.CoverLeft[c] > 0) u.CoverLeft[c]--;
             if (a < 0 || u.Hp[a] <= 0 || u.CoverLeft[c] == 0 || !FreeToCover(c, a) || !Within(c, a, Fix64.FromInt(CoverReach + 2))) EndCover(c);
         }
+        if (!Teamwork) return;
         for (int a = 0; a < u.Count; a++)
         {
             if (_aimedBy[a] < 0 || ShieldOf(a) >= 0) continue;
@@ -242,7 +251,7 @@ public sealed partial class CombatSystem
     private int Catcher(int i, UnitDef def, int t)
     {
         var u = U;
-        if (!def.IsRanged || def.Splash > Fix64.Zero || def.Lobs || !Coverable(t)) return -1;
+        if (!Teamwork || !def.IsRanged || def.Splash > Fix64.Zero || def.Lobs || !Coverable(t)) return -1;
         Fix64 sx = u.X[i] - u.X[t], sz = u.Z[i] - u.Z[t];
         Fix64 len = Fix64.Sqrt(sx * sx + sz * sz);
         if (len < Fix64.One) return -1;
@@ -294,7 +303,7 @@ public sealed partial class CombatSystem
     private int ComboBlow(int i, UnitDef def, int t, int damage)
     {
         var u = U;
-        if (damage <= 0 || u.Owner[i] >= Simulation.WildPlayer || u.Illusion[i] > 0 || def.Machine || def.IsBoat) return damage;
+        if (!Teamwork || damage <= 0 || u.Owner[i] >= Simulation.WildPlayer || u.Illusion[i] > 0 || def.Machine || def.IsBoat) return damage;
         int owner = u.Owner[i];
         // A reeling foe, set up by another of the striker's side: the finishing blow.
         if (u.Reeling[t] > 0 && u.ReelOwner[t] == owner + 1 && u.ReelBy[t] != u.Id[i])
@@ -344,7 +353,7 @@ public sealed partial class CombatSystem
     private bool Braces(int i, UnitDef def, int t)
     {
         var u = U;
-        if (u.Owner[i] >= Simulation.WildPlayer || def.Role != UnitRole.LineInfantry || def.IsRanged || u.ShieldWall[i] || u.Illusion[i] > 0) return false;
+        if (!Teamwork || u.Owner[i] >= Simulation.WildPlayer || def.Role != UnitRole.LineInfantry || def.IsRanged || u.ShieldWall[i] || u.Illusion[i] > 0) return false;
         if (u.Combat[i] == CombatOrder.Attack || u.Owner[t] >= Simulation.WildPlayer || u.Owner[t] == u.Owner[i]) return false;
         var foe = Def(t);
         if (foe.Role != UnitRole.Cavalry || foe.IsRanged || foe.Machine || foe.IsBoat) return false;

@@ -33,6 +33,9 @@ using Rts.Sim.Replay;
 //     --daynight          with --ai: play with day, night and weather
 //     --no-lessons        nobody learns from their battles (Units/ArmySystem.Lessons.cs), for comparing matches with
 //                         and without it; the replays too
+//     --no-combos         with --ai: nobody makes combo moves (Units/CombatSystem.Combos.cs), for comparing matches
+//                         with and without them; kept in the match's log ("no-combos 1"), so it replays the same
+//                         anywhere. CI's AI matches play without them (scripts/ai-matches.sh)
 //     --lessons           with --ai: print at the end what each side learned (ambushes met, raids' sides, banes)
 //     --profile           with --ai: print where the time went, by system, each 5 game minutes and at the end
 //     --story             with --ai: print what each computer player from Easy up decided, as it decides
@@ -516,7 +519,8 @@ try
             dayNight: opts.ContainsKey("daynight"), dominion: opts.ContainsKey("dominion"),
             awakening: opts.ContainsKey("awakening"), factions: factions, players: players,
             landfall: opts.ContainsKey("landfall"), leaders: leaders, survival: opts.ContainsKey("survival") ? 0 : -1,
-            mission: opts.TryGetValue("mission", out var mission) ? mission : null, worldEvents: opts.ContainsKey("events"), teams: teams);
+            mission: opts.TryGetValue("mission", out var mission) ? mission : null, worldEvents: opts.ContainsKey("events"), teams: teams,
+            noCombos: opts.ContainsKey("no-combos"));
         if (profiled != null) Profile(profiled, Array.Empty<AiPlayer>(), end: true);
         if (opts.ContainsKey("standings") && watched != null) Standings(watched);
         if (opts.ContainsKey("lessons") && watched != null) Lessons(watched);
