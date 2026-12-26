@@ -617,7 +617,8 @@ public sealed partial class CombatSystem
             // One in disguise is let be unless it was named in an order (MonsterSystem.Skinchangers.cs).
             if (t >= 0 && !u.Delving[t] && (u.Guise[t] == 0 || order == CombatOrder.Attack) && Foes(i, t) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
                 && (order == CombatOrder.Attack || (!u.Subdued[t] && !OutOfDepth(i, def, t) && (Within(i, t, hold ? Reach(i, def, t) : Sight(i, def, t) * Leash)
-                    || order == CombatOrder.Guard && !hold && TownGuard(i) && _sim.Vision.SeesUnit(u.Owner[i], t))))
+                    || order == CombatOrder.Guard && !hold && TownGuard(i) && _sim.Vision.SeesUnit(u.Owner[i], t)
+                    || !hold && SeeksDuel(i, t)))) // a hero going to meet a rival hero for a duel (CombatSystem.Duels.cs)
                 && (order != CombatOrder.Guard || NearCharge(i, t, LeashOf(i)))
                 && !Veiled(i, t) // lost in the smoke (CombatSystem.Smoke.cs)
                 && !BlindedFrom(i, t)) // out of sight in the dark (CombatSystem.Darkness.cs)
