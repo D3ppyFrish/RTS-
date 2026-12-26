@@ -74,6 +74,8 @@ public sealed class BeastSkeleton
     public Vector3[] Joint = new Vector3[Bones], End = new Vector3[Bones];
     /// <summary>Half the width of its trunk (sculpt units): how high its back lies when it is down on its side.</summary>
     public float Flank;
+    /// <summary>How far out to a side of its middle its rider reaches (sculpt units; 0 with no rider): an axe held out at arm's length.</summary>
+    public float RiderReach;
     public BeastBlow Blow;
     /// <summary>It puts its head down to the ground now and then while it stands: grazing, rooting.</summary>
     public bool Grazes;
@@ -179,6 +181,12 @@ public static partial class Sculpted
     }
 
     /// <summary>
+    /// Under a rider, a slice across the trunk counts towards its flank only if it holds at least one part in this
+    /// many of what the fullest slice holds: the rider's legs out to the side are thin beside the trunk itself.
+    /// </summary>
+    private const int FlankShare = 5;
+
+    /// <summary>
     /// Low-poly beast <paramref name="def"/> (<paramref name="name"/>), whose voxel copy is <paramref name="g"/>, with
     /// the bones of its beast rig file; null if it has none, or the file does not fit the model.
     /// </summary>
@@ -225,12 +233,27 @@ public static partial class Sculpted
         }
         var part = new sbyte[file.Part.Length];
         int lowX = g.X, highX = -1;
+        var across = new int[g.X];
         for (int k = 0; k < part.Length; k++)
         {
             part[k] = g.Cells[k] == 0 ? NoPart : partOf[Math.Min((int)file.Part[k], BeastSkeleton.Bones)] is var p && p >= 0 ? p : (sbyte)0;
             if (part[k] != sk.Part[(int)BeastBone.Hind] && part[k] != sk.Part[(int)BeastBone.Fore]) continue;
             int x = k % g.X;
             (lowX, highX) = (Math.Min(lowX, x), Math.Max(highX, x));
+            across[x]++;
+        }
+        int riderPart = sk.Part[(int)BeastBone.Rider];
+        if (riderPart >= 0)
+            for (int k = 0; k < part.Length; k++)
+                if (part[k] == riderPart) sk.RiderReach = Math.Max(sk.RiderReach, MathF.Abs(k % g.X + 0.5f - ox));
+        if (file.Has[(int)BeastBone.Rider] && highX >= lowX)
+        {
+            // Its rider's legs are its own (they grip its sides) and stand out from them, feet and stirrups furthest:
+            // its flank is where its trunk itself ends, not what it would lie propped up on.
+            int most = 0;
+            for (int x = lowX; x <= highX; x++) most = Math.Max(most, across[x]);
+            while (lowX < highX && across[lowX] * FlankShare < most) lowX++;
+            while (highX > lowX && across[highX] * FlankShare < most) highX--;
         }
         sk.Flank = Math.Max(0f, (highX - lowX + 1) / 2f);
         int parts = bones.Count;

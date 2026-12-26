@@ -770,8 +770,14 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   the shafts in flight: `DetailedUnits.Nock` works out, from where the posed hands and the bow or stock are, the
   arrow an archer takes from the quiver, lays on the bow and draws (and the bowstring, between the tips of the
   bow found in the model by `FindBow`, bent back to the drawing hand and humming after the shot; within 16 m
-  only), the bolt a crossbowman takes from the belt and lays on the stock, and a blowpiper's dart, as
-  `DetailedUnits.Shafts`, which `CombatRenderer.DrawLoaded` draws. `print` gives `effects`, `effects_alive`, `effect_pieces`,
+  only), the bolt a crossbowman takes from the quiver and lays on the stock, and a blowpiper's dart, as
+  `DetailedUnits.Shafts`, which `CombatRenderer.DrawLoaded` draws. The quiver is on the back, so the hand goes up
+  and back over its own shoulder for an arrow or a bolt (an arm pitched past straight up) and comes back by the
+  ear in one movement (`BowTimes`, `BowOver`; `BoltPlace`, `BoltOver`, `QuiverTaken` for a crossbow), and the
+  shaft turns the long way round with it: lying as the quiver does, trailing behind the hand over the shoulder,
+  swung upright outside the head and down onto the bow or the stock (`ArrowTrails`, `ArrowUpright`,
+  `BoltTrails`, `BoltUpright`, `BoltLaid`), never the short way through the body. A blowpiper (`Rig.Pipe`)
+  takes her dart from the belt. `print` gives `effects`, `effects_alive`, `effect_pieces`,
   `effect_lights` and `effects_ms` (the time a frame's effects take to work out), `work_strokes`, `work_kinds`
   (as `Wood:3,Stone:2`) and `raised`, `held_arrows`, `held_bolts`, `held_darts` and `bowstrings` (each drawn, a
   frame at a time), and `tree_cuts` (trees with a cut in them now), `cuts_begun` and `cuts_deepened`, `stumps` (left so far) and
@@ -872,7 +878,12 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   a surge with its neck stretched low, and half rearing for a finishing blow); a wolf still bites and a boar
   or a stag still gores under its rider. A stopped blow rocks the rider back behind its shield, one that gets
   through throws it about in the saddle further than its mount, and a kill slumps it over the neck or back in
-  the saddle as the mount's legs go, the two coming down together. Over a foe they have brought down a horse
+  the saddle as the mount's legs go, the two coming down together. A fallen mount rests on its own flank:
+  how thick it is across is measured without the rider's legs and whatever juts out with them (slices across
+  the trunk under a fifth as full as the fullest are left off its sides, `FlankShare` in
+  `Sculpted.Beasts.cs`), and a rider who holds something far out to a side (the tusker's axe; `Beast.Sprawl`,
+  from `BeastSkeleton.RiderReach`) turns at the waist as it lands to lie on its back with it on the ground
+  (`RiderOnBack`). Over a foe they have brought down a horse
   rears with its rider sitting tall. A centaur (`torso` in `BEASTS`, `Beast.Upright`) has a beast's bones and no
   more: its own body from the waist up is the neck, carried upright over its stride and leaning into a run;
   the lancer draws back, turns and throws itself forward behind the point (`BeastBlow.Thrust`), the archer
@@ -1005,7 +1016,9 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   The last units in the old block look come from `scripts/restyle/haulers.py`: the delver is Sawyer's pathfinder in a
   dark slate cloak with a lamp on its brow, a crystal-tipped staff for the spear (both lit) and a coil of rope with a
   grapnel on its back; the caravan's grey-brown pack mule, the bay pack pony with its panniers of planks and stone, and
-  the cream ox pulling a planked cart on two spoked wheels are sculpted with the Painter like the deer. The beasts keep
+  the cream ox pulling a planked cart on two spoked wheels are sculpted with the Painter like the deer (a tail is
+  sculpted by `tail`, from inside the haunches out, so that it is one piece with the rump and not a loose
+  piece hanging behind it). The beasts keep
   their owner's colour on saddlebags, saddle cloth and the cart's cover through `TeamImportedRig` (with a bob, since
   they walk), and the goods a hauler carries still sit on its back; `scripts/ui-restyle-haulers-screenshots.sh` stands
   them between the worker and spearman.

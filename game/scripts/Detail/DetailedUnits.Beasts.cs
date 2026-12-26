@@ -62,6 +62,11 @@ public partial class DetailedUnits
         public RiderBlow Riding;
         /// <summary>Its neck is a body standing on its shoulders (a centaur): carried upright, never put down to the ground.</summary>
         public bool Upright;
+        /// <summary>
+        /// How much its rider holds out to a side, 0 (nothing much past its mount's flanks) to 1 (an axe at arm's length, twice as far out):
+        /// that far a fallen rider rolls onto its back, so what it held lies on the ground and does not point at the sky.
+        /// </summary>
+        public float Sprawl;
     }
 
     private static Beast MakeBeast(BeastSkeleton s)
@@ -80,6 +85,7 @@ public partial class DetailedUnits
         {
             (b.Rider, b.RiderHead, b.Riding) = (s.Part[(int)BeastBone.Rider], s.Part[(int)BeastBone.RiderHead], s.Rider);
             (b.Seat, b.RiderNeck) = (J(BeastBone.Rider), J(BeastBone.RiderHead));
+            if (s.Flank > 0f) b.Sprawl = Math.Clamp((s.RiderReach / s.Flank - 1.5f) * 2f, 0f, 1f);
         }
         b.Above = new int[s.BoneOf.Length];
         for (int p = 0; p < b.Above.Length; p++)
@@ -663,6 +669,9 @@ public partial class DetailedUnits
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float FallsTo(int id) => Chance(id, 5) > 0.5f ? 1f : -1f;
 
+    /// <summary>How far a fallen rider that holds something out to its side turns at the waist to lie on its back (radians).</summary>
+    private const float RiderOnBack = 1.15f;
+
     /// <summary>How far over a dying beast goes in all (radians): onto its side.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float BeastLies(Death death) => Math.Min(death.Lie, 1.5f) * 0.98f;
@@ -717,7 +726,7 @@ public partial class DetailedUnits
             float slump = (death.Forward ? 0.55f : -0.42f) + 0.2f * (r2 - 0.5f);
             j.RiderPitch = Mix(Mix(j.RiderPitch, death.Forward ? 0.15f : -0.25f, rock), slump, buckle);
             j.RiderRoll = Mix(j.RiderRoll * (1f - rock), 0.12f * side, down);
-            j.RiderYaw = Mix(j.RiderYaw * (1f - rock), 0.35f * side * (r1 - 0.3f), buckle);
+            j.RiderYaw = Mix(j.RiderYaw * (1f - rock), 0.35f * side * (r1 - 0.3f), buckle) + RiderOnBack * b.Sprawl * side * limp;
             j.RiderHeadPitch = Mix(Mix(j.RiderHeadPitch, -0.3f, rock), 0.45f, buckle);
             j.RiderHeadYaw = Mix(j.RiderHeadYaw * (1f - rock), 0.35f * side, down);
         }
