@@ -314,6 +314,12 @@ public sealed class SandboxSystem
                 case SandboxAction.Wound:
                     u.Hp[i] = Math.Max(1, Math.Min(u.Hp[i], _sim.MaxHpOf(i) / 5));
                     break;
+                case SandboxAction.Break:
+                    if (def.Role == UnitRole.Monster) break; // monsters never break
+                    u.Hp[i] = 1;
+                    u.Morale[i] = 0;
+                    u.Rout[i] = CombatSystem.RoutTicks;
+                    break;
             }
         }
     }

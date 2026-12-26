@@ -1888,7 +1888,7 @@ public sealed partial class MonsterSystem
         foreach (int id in c.Units)
         {
             int i = u.IndexOf(id);
-            if (i < 0 || u.Owner[i] != c.PlayerId || !u.Subdued[i] || !seen.Add(id)) continue;
+            if (i < 0 || u.Owner[i] != c.PlayerId || !u.Subdued[i] || _sim.Prisoners.IsPrisoner(i) || !seen.Add(id)) continue;
             if (c.Choice == TameChoice.Recruit) Recruit(i);
             else Ride(i);
         }

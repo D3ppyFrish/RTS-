@@ -178,6 +178,7 @@ public sealed partial class UnitMovement
         if (u.Winded[i] > 0) full = full * _sim.Combat.WindedPace(i) / 100; // winded after one
         int dash = _sim.Combat.DashOf(i); // darting off after shedding its tail (CombatSystem.ShedTail.cs)
         if (dash > 0) full = full * dash / 100;
+        if (u.Subdued[i] && _sim.Prisoners.IsPrisoner(i)) full = full * PrisonerSystem.MarchPace / 100; // a prisoner, hands bound (PrisonerSystem.cs)
         var speed = full;
         bool formation = u.Formation[i] && u.Order[i] == UnitOrder.Move;
         // A spurred formation keeps the slowest member's pace, a spurred one's faster (riders round the hero

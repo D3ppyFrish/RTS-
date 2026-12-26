@@ -434,7 +434,7 @@ public sealed partial class EconomySystem
     {
         int n = 0;
         for (int i = 0; i < U.Count; i++)
-            if (U.Owner[i] == player && U.Town[i] == 0 && U.Company[i] == 0 && U.Illusion[i] == 0) n++;
+            if (U.Owner[i] == player && U.Town[i] == 0 && U.Company[i] == 0 && U.Illusion[i] == 0 && !_sim.Prisoners.IsPrisoner(i)) n++;
         return n;
     }
 

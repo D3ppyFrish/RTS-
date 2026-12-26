@@ -497,6 +497,24 @@ public enum GameEventKind : byte
     /// the beast, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> the worker (an id).
     /// </summary>
     BeastBefriended,
+    /// <summary>
+    /// One of the player's soldiers threw down its weapon and gave up (see <c>Units/PrisonerSystem.cs</c>): (x, y, z) where,
+    /// <see cref="GameEvent.Subject"/> the unit, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> its captor.
+    /// The prisoner events below are the same, <see cref="GameEvent.Detail"/> being the other side.
+    /// </summary>
+    SoldierCaptured,
+    /// <summary>An enemy soldier gave up to the player's units: their prisoner now.</summary>
+    PrisonerTaken,
+    /// <summary>A prisoner was freed by its own side's soldiers (told to both sides).</summary>
+    PrisonerRescued,
+    /// <summary>A prisoner went home, its ransom paid (told to both sides).</summary>
+    PrisonerRansomed,
+    /// <summary>A prisoner was let go, or freed because its captor has no town hall left (told to both sides).</summary>
+    PrisonerReleased,
+    /// <summary>A prisoner of the player's was won over: it fights for them now.</summary>
+    PrisonerWonOver,
+    /// <summary>One of the player's soldiers held prisoner was won over by its captor.</summary>
+    PrisonerTurned,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -578,6 +596,10 @@ public sealed partial class EventLog
         _events.Add(new GameEvent(_nextSeq++, _sim.Tick, player, kind, x, y, z, subject, def, detail));
         if (_events.Count > Capacity) _events.RemoveRange(0, _events.Count - Capacity);
     }
+
+    /// <summary>A prisoner event (see <see cref="GameEventKind.SoldierCaptured"/>) for the player.</summary>
+    internal void Prisoner(int player, GameEventKind kind, int x, int y, int z, int unit, int def, int other) =>
+        Add(player, kind, x, y, z, unit, def, other);
 
     /// <summary>Colossus i (an index) came into the world, or fell (<paramref name="fell"/>): every player is told.</summary>
     internal void Colossus(int i, bool fell)
