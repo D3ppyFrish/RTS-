@@ -51,6 +51,13 @@ public sealed partial class AiPlayer
     private static bool Engine(UnitDef def) => def.Role == UnitRole.Siege && def.Machine && !def.SiegeTower;
 
     /// <summary>True if unit i is a siege engine, or a keg bomber, which is kept and sent the same way (see AiPlayer.Kegs.cs).</summary>
+    /// <summary>
+    /// True for unit i if it is a hero that fights hand to hand (one that can duel: not ranged, a caster, a worker, a flyer,
+    /// a boat or a machine): its waves take it along rather than leave it at home, so rival heroes meet.
+    /// </summary>
+    private static bool LeadsWave(Simulation sim, int i) => i >= 0 && sim.Content.Units[sim.Units.Def[i]] is var d && d.Hero
+        && !d.IsRanged && !d.Flies && !d.IsBoat && !d.Machine && d.Role is not (UnitRole.Worker or UnitRole.Caster);
+
     private static bool EngineAt(Simulation sim, int i) => i >= 0 && sim.Content.Units[sim.Units.Def[i]] is var d && (Engine(d) || Bomber(d));
 
     /// <summary>Takes the siege engines (and keg bombers) out of the list and returns them, in the same order.</summary>

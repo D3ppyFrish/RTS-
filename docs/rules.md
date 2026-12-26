@@ -2048,13 +2048,30 @@ fights as any soldier does). Computer players' heroes are Steady too.
 enemy heroes meet in a fight, one can call the other out to a duel, a short one-on-one in a ring the soldiers round them
 leave clear, whose result moves both armies.
 
-- **Who duels**: players' melee heroes (the Marshal, the Horselord, the Breachmaster, the swamp king, the master ninja and
-  the mercenary captains who fight hand to hand) with hero tactics on (not Off), on their feet, not hurt (over their
+- **Who duels**: players' melee heroes (the Marshal, the Horselord, the Breachmaster, the swamp king, the master ninja, the
+  six champions below and the mercenary captains who fight hand to hand) with hero tactics on (not Off), on their feet, not hurt (over their
   pull-out mark), not pulled out of a fight and not on a job. Ranged heroes, casters, the Master Builder and monsters
   never duel.
+- **Champions** (`ChampionTests.cs`): every faction has a hero that duels. The six that had none (the Orcs, the Deepfolk,
+  the Dwarves and the Fey had no hero; the Gravebound only the lich and the Elves only the wildwood queen, who both stand
+  back) each have a champion, one of a kind, trained at their barracks (the Deepfolk's brood chamber) once their first war
+  tech is in, steadying their side round it (`rally`) and with six skills of its own (`data/heroskills.json`):
+
+  | Champion | Faction | Needs | What it is |
+  | --- | --- | --- | --- |
+  | Orc warchief (`orc_warchief`) | Orcs | War drums | heavy infantry, 230 hit points, 18 slashing damage; his side round him gets its nerve back fast |
+  | Brood champion (`brood_champion`) | Deepfolk | Molting | heavy infantry (a beast, no blood), 200 hit points, quick scything blows, half again as hard after it bursts up out of the ground |
+  | Elven blademaster (`elf_blademaster`) | Elves | Thornwood | line infantry, 165 hit points, the fastest blade (0.6 seconds) and quick on her feet |
+  | Dwarf thane (`dwarf_thane`) | Dwarves | Book of Grudges | heavy infantry, 250 hit points, the heaviest armour and a shield (30%), sees in the dark, slow |
+  | Thorn knight (`thorn_knight`) | Fey | The Wild Hunt | line infantry, 170 hit points, a quick lance; her enchanters' spells come round sooner |
+  | Death knight (`death_knight`) | Gravebound | The reaping | heavy infantry (undead), 220 hit points, each blow takes 6 morale; raised for 40 souls too |
+
+  Computer players research the tech that opens their champion early (after Lurkers' strike in their order) and train it
+  at once, as they do the swamp king (`AiPlayer.HonourHero`); it then marches with their waves, so rival champions meet.
+  Models: `scripts/restyle/champions.py`, each the faction's soldier grown bigger, repainted and crowned.
 - **Calling out** (twice a second): a hero fighting on its own (or on an attack order) weighs each enemy hero that could
-  duel within 10 columns that it sees, one-on-one (hit points times damage a second), and calls out the one it beats most
-  if it beats it by its boldness's mark: Steady 110%, Cautious 150%, Bold 90% (`ChallengePercent`). One whose side round it
+  duel within 18 columns that it sees (`ChallengeRadius`: across the fight, the two striding to meet in the ring),
+  one-on-one (hit points times damage a second), and calls out the one it beats most if it beats it by its boldness's mark: Steady 110%, Cautious 150%, Bold 90% (`ChallengePercent`). One whose side round it
   is losing (under two thirds of the enemy's might, as hero tactics weigh sides) gambles on 25 less (`DesperatePercent`).
 - **Answering**: the one called out takes it up if it has at least its own mark of the other's might: Steady 75%, Cautious
   100%, Bold 55% (`AcceptPercent`; lower than calling out, as a refusal costs), 25 less with its side losing, and at least
@@ -5542,6 +5559,17 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   with, when every army has been falling back for 90 seconds, when it has taken nothing for 6 minutes, when nothing
   of theirs it knows of is left, or when it is called home: by enemies at home while any of its armies is within 48
   columns (Hard: as it calls a wave home). Easy and Classic never attack this way.
+- **The final push** (Hard, issue #597; `AI/AiPlayer.FinalPush.cs`, tests in `AiFinalPushTests`): from the 20th
+  minute on, with 40 soldiers or more (at home, in its wave, joining it, in its joint attack or being formed into
+  one) worth two and a half times what it reckons the enemy has (the most of their soldiers it has seen in the last
+  10 minutes, or more if it reckons with more), Hard makes its final push to finish the match, and its leader says so
+  (a `push` line, said even right after another). While it pushes: a wave or joint attack is called home only by a
+  rival's force at one of its town halls, worth more than 80% of what it has at home (not by wild monsters, nor by a
+  rival at its outlying buildings); a wave no longer turns back for being outmatched or losing; a joint attack no
+  longer gives up for taking nothing for 6 minutes, and each of its armies within 40 columns of the town it attacks is
+  given the charge once (committed: no more falling back); when every building of theirs it knew of is razed, the
+  soldiers go on together as a wave looking for the rest, and look for as long as it takes. The push ends once what it
+  has falls below 110% of what it reckons they have.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog
   horrors, crabs, wolves; not the cavern's, nor the dusk tree's warden unless it wants the tree: see "The dusk

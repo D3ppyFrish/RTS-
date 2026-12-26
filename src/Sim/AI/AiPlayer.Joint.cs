@@ -213,7 +213,8 @@ public sealed partial class AiPlayer
             EndJoint(sim, hall, issue);
             return;
         }
-        if (sim.Tick - _jointProgress > JointGiveUpTicks)
+        // Making its final push it does not give the town up for taking nothing for long (AiPlayer.FinalPush.cs).
+        if (!Pushing && sim.Tick - _jointProgress > JointGiveUpTicks)
         {
             Note(sim, "its joint attack has taken nothing for long and comes home");
             EndJoint(sim, hall, issue);
@@ -244,6 +245,17 @@ public sealed partial class AiPlayer
                 foreach (int id in JointIds()) issue(new ArmyGoalCommand(Player, id, ArmyGoal.AttackTown, next.X, next.Z));
                 return;
             }
+            if (Pushing && sim.Fog)
+            {
+                // Making its final push it does not go home with their town still standing somewhere: its soldiers look
+                // for the rest as one wave (AiPlayer.FinalPush.cs).
+                EndJoint(sim, hall, issue);
+                _wave.AddRange(members.FindAll(id => !_mending.Contains(id)));
+                _waveSize = _wave.Count;
+                _waveSent = sim.Tick;
+                if (_wave.Count == 0 || !Seek(sim, hall, issue)) EndWave();
+                return;
+            }
             Note(sim, "its joint attack has razed every building of theirs it knew of and comes home");
             EndJoint(sim, hall, issue);
             return;
@@ -253,6 +265,7 @@ public sealed partial class AiPlayer
             _jointProgress = sim.Tick; // the building it was sent for is down
             if (lead != null && lead.Target != 0) _jointBuilding = lead.Target;
         }
+        PushCharges(sim, issue); // making its final push, its armies charge the town (AiPlayer.FinalPush.cs)
         if (Skilled) Micro(sim, members, issue);
         if (Hard) JointReinforce(sim, home, issue);
     }

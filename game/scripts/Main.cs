@@ -155,6 +155,8 @@ namespace Rts.Game;
 ///   --detail-near=M       how near the camera (metres, default 16) sculpted units are drawn in their finest voxels;
 ///                         --detail-fine=off draws them no finer than the middle level
 ///                         --streaks=off leaves out the streak a rigged unit's weapon leaves in the air as it cuts
+///                         --beasts=off draws the beasts on four legs in one stiff piece, as before they had bones
+///                         (see Detail/DetailedUnits.Beasts.cs)
 ///   --golems=N            N stone golems with orc riders (scenery, not units of the rules) north-east of the
 ///                         camera focus, to look at and measure detailed models (--golem-yaw=DEGREES turns them)
 ///   --showcase[=X,Z]      a golem, orcs and wolves (scenery, in player 1's colour) at block (X, Z), by default
@@ -802,6 +804,8 @@ public partial class Main : Node3D
         _match.AddChild(_sounds);
         _sounds.Init(_sim, _fog, _rig);
         Detail.DetailedUnits.Pop = ArgFloat(_args, "unit-pop", 1f); // before the unit renderer makes its materials
+        // Before the rigs are made: beasts in one piece, as they were, to compare with (--beasts=off).
+        Detail.Sculpted.Beasts = !(_args.TryGetValue("beasts", out var beastsArg) && beastsArg == "off");
         _unitRenderer = new UnitRenderer();
         _match.AddChild(_unitRenderer);
         _unitRenderer.Init(_sim, _fog);
@@ -1794,7 +1798,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} " +
-               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} conjured={_unitRenderer.Conjured} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} conjured={_unitRenderer.Conjured} {_unitRenderer.DescribeBeasts()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 
@@ -1937,10 +1941,11 @@ public partial class Main : Node3D
     /// <summary>
     /// --lab=MODE[:MODEL,MODEL...]: unit models put through their motions (scenery, in player 1's colour) in a row two
     /// and a half columns apart facing south (+z), four columns south of the camera focus, twelve to a row: MODE is
-    /// idle, walk, fly, land, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
+    /// idle, walk, paces (from a slow walk up to the lab's speed in four steps, each gait of a beast in turn), fly, land, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
     /// healer's heal every two seconds), die,
     /// reel (everything in turn, see UnitRenderer.Poser), cut or bend (how a model is cut into limbs and rigged); with
     /// no models named, every fighting unit type's model. A model striking strikes as its unit type does, at its own pace.
+    /// --lab-gap=COLUMNS sets how far apart they stand and --lab-turn=DEGREES turns each where it stands.
     /// </summary>
     private void PlaceLab(string spec, int fx, int fz)
     {
@@ -1961,7 +1966,7 @@ public partial class Main : Node3D
         var team = UnitRenderer.TeamColors[1];
         int n = 0;
         // On level ground if there is any near, so feet can be seen to stand on it; and looked at from close up.
-        int across = (int)(Math.Min(models.Count, 12) * 2.5f) + 4, deep = 6 + (models.Count - 1) / 12 * 7;
+        int across = (int)(Math.Min(models.Count, 12) * _labGap) + 4, deep = 6 + (models.Count - 1) / 12 * 7;
         (fx, fz) = LevelNear(fx, fz, across, deep);
         _labAt = new Vector3(fx + 0.5f, _sim.World.SurfaceHeight(fx, fz + 4) + 1, fz + 4.5f) * bs;
         _labAcross = Math.Min(models.Count, 12);
@@ -1969,18 +1974,22 @@ public partial class Main : Node3D
         if (_args.TryGetValue("lab-speed", out var labSpeed) && float.TryParse(labSpeed, System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out float blocksASecond))
             UnitRenderer.LabSpeed = blocksASecond * bs;
+        // --lab-gap=COLUMNS apart along the row, --lab-turn=DEGREES turned from facing south (90 nose to tail along
+        // the row, to see beasts side on from the south).
+        _labGap = Math.Max(1f, ArgFloat(_args, "lab-gap", 2.5f));
+        float labTurn = Mathf.DegToRad(ArgFloat(_args, "lab-turn", 0f));
         foreach (string model in models)
         {
             if (!Detail.DetailedUnits.Has(model)) { GD.Print($"Lab: no detailed model {model}"); continue; }
             byModel.TryGetValue(model, out var def);
-            float x = fx + 0.5f + (n % 12 - Math.Min(models.Count, 12) / 2f + 0.5f) * 2.5f, z = fz + 4.5f + n / 12 * 7f;
+            float x = fx + 0.5f + (n % 12 - Math.Min(models.Count, 12) / 2f + 0.5f) * _labGap, z = fz + 4.5f + n / 12 * 7f;
             int y = _sim.World.SurfaceHeight(Math.Clamp((int)x, 0, WorldX - 1), Math.Clamp((int)z, 0, WorldZ - 1)) + 1;
             var style = def != null ? UnitRenderer.StrikeOf(def) : Detail.Strike.Swing;
             float period = def != null ? def.AttackTicks / (float)Simulation.TicksPerSecond : UnitRenderer.PoseSeconds;
             // work: hammering, chopping, hoeing and fishing, one after another along the row.
             if (work) (style, period) = (Works[n % Works.Length], UnitRenderer.WorkBeat(Works[n % Works.Length]));
             if (tend) (style, period) = (Detail.Strike.Tend, 2f);
-            _unitRenderer.Posers.Add(new UnitRenderer.Poser(model, new Vector3(x, y, z) * bs, 0f, team, style, def is { Shield: > 0 }, mode, period, n % 4));
+            _unitRenderer.Posers.Add(new UnitRenderer.Poser(model, new Vector3(x, y, z) * bs, labTurn, team, style, def is { Shield: > 0 }, mode, period, n % 4));
             n++;
         }
         GD.Print($"Lab: {n} models, {mode}, from {fx},{fz + 4}");
@@ -1988,6 +1997,7 @@ public partial class Main : Node3D
 
     private Vector3 _labAt;
     private int _labAcross;
+    private float _labGap = 2.5f;
 
     /// <summary>
     /// The camera on the lab's row (--lab) from <paramref name="distance"/> metres: on the model <paramref name="slot"/>
@@ -1995,7 +2005,7 @@ public partial class Main : Node3D
     /// </summary>
     public void LookAtLab(float yaw, float pitch, float distance, float slot, float height)
     {
-        float along = slot < 0f ? 0f : (slot - _labAcross / 2f + 0.5f) * 2.5f * ChunkMesher.BlockSize;
+        float along = slot < 0f ? 0f : (slot - _labAcross / 2f + 0.5f) * _labGap * ChunkMesher.BlockSize;
         _rig.Position = _labAt + new Vector3(along, height, 0f);
         _rig.SetView(yaw, pitch, distance);
     }
