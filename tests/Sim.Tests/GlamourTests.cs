@@ -45,7 +45,7 @@ public class GlamourTests
         var content = ContentDb.Default;
         var tech = content.Tech("fey_glamour");
         Assert.Equal("fey", tech.Faction?.Id);
-        Assert.Contains("basic_magic", tech.Requires.Select(t => t.Id));
+        Assert.Empty(tech.Requires); // the Fey's own magic: no Basic magic first (EarlyFactionTests)
         Assert.Equal(new[] { "enchanter" }, tech.Effects.Where(e => e.Type == TechEffectType.Glamour).Select(e => e.Unit!.Id));
         var rules = content.Combat.Glamour;
         Assert.Equal((3, "sprite", 2, 20 * Tps, 15, 40 * Tps), (rules.Count, rules.Unit, rules.Spread, rules.Ticks, rules.Mana, rules.WaitTicks));

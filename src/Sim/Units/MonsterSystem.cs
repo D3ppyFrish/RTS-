@@ -1493,6 +1493,7 @@ public sealed partial class MonsterSystem
         // Emptied by a rival kind: the victors may take the den (MonsterSystem.Wilds.cs).
         if (p == Simulation.WildPlayer) TakeOver(lair);
         if (p < 0 || p == Simulation.WildPlayer) return;
+        Economy.LairBounty(p); // Clan Kage's bounty on a den: honour (EconomySystem.Honour.cs)
         var reward = WithHoard(lair);
         if (lair.Elder) // an elder lair of the frontier pays more (MonsterSystem.Frontier.cs)
         {
