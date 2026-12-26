@@ -1329,6 +1329,43 @@ stained block clears it, blood stays under the cap in a 1,000-unit battle, and a
 past its leash to the bleeding unit while ignoring old trails and wild ones. All the numbers are first
 guesses for playtesting.
 
+## Field works
+
+Soldiers throw up quick works where they stand (`CombatSystem.FieldWorks.cs`, `FieldWorkTests`). Every faction can, with
+no tech and no goods: foot soldiers who fight (line and heavy infantry, archers and other shooters, sappers and casters) dig;
+riders, machines, boats, flyers, colossi, illusions and the wild do not. Each soldier builds its own piece, 3 columns across,
+facing the enemy, so a line that digs in throws up a line of works. The numbers are in `fieldWorks` in `data/roles.json`.
+
+- **The works** (`FieldWorkKind`):
+  - *Stakes* (6 seconds): sharpened stakes 1.5 columns in front of the digger. A rider or ground monster (not a flyer or a
+    boss) that runs onto stakes of a side it is hostile to takes 12 damage as bleeding, loses its charge (a tusker's gore run
+    and any charge called) and is held to 20% pace for 2 seconds; it is not hurt again until that has worn off. Foot
+    soldiers pick their way through at 60%.
+  - *Trench* (10 seconds): dug where the soldier stands. Its side's units in it take 40% less from shots and blasts; enemies
+    crossing it walk at 55%.
+  - *Barricade* (8 seconds): a wicker breastwork a column in front. Its side's units in it or up to 2 columns behind take 30%
+    less from shots and 15% less from blows; enemies climbing it walk at 45%.
+  - *Camp* (12 seconds): a tent and a fire where the soldier stands. Its side's units within 4 columns heal and rest as at
+    home (`AtHome`) while out of the fight.
+- **Building**: a digger stops and works a tick of work each tick, pausing while it fights, sleeps or is stunned. One that
+  walks more than a column off, is given an order or a job, breaks or dies leaves the work half done; it crumbles in 30
+  seconds unless a soldier of its side digs in on it again (`Digging`, a soldier taking up a half-done work of the same kind
+  within a column). A finished work stands 4 minutes, then sinks away, and is worn down by the enemy on it (30 hit points:
+  a point a second for each enemy treading it, 8 for each rider stopped by stakes). A side has at most 32 works standing;
+  digging a new one when it has more drops its oldest. Works are not blocks: nobody is walled in or walled out, they slow
+  and hurt instead.
+- **Which work suits** (`SuitedWork`): stakes if riders are at least 30% of the enemy weight (`ArmySystem.BracePercent`), a
+  trench if shooters are at least 40%, otherwise a barricade.
+- **Players**: Dig in (Ctrl+Shift+D, the Dig in button) sets the selected soldiers digging the work that suits the enemy
+  soldiers they see within 30 columns, facing their middle (or the way the camera looks when none is in sight); the Works
+  button beside it picks the work instead (suited, stakes, trench, barricade, camp). `DigInCommand`, logged as `dig-in`.
+- **Armies** dig in on their own (`ArmySystem.DigIn.cs`, the *Dig in* tactic of adapting to the enemy): see
+  [Armies](#armies).
+- **Computer players** from Easy up (`AiPlayer.FieldWorks.cs`): when at least 3 rival soldiers are coming at a town hall
+  (on the move or after a target) from 32 to 56 columns away and none is nearer, its idle soldiers at home dig in the work
+  that suits them, facing them. Its defenders then hold their works while the rivals come: shooters stay in them, melee
+  until a rival is within 5 columns (`HoldsWork`).
+
 ## Automation
 
 `src/Sim/Automation/AutomationSystem.cs` runs each tick, right after the tick's commands. It gives the
@@ -1805,6 +1842,13 @@ give, right after automation each tick, so a replay gives the same orders again.
     columns straight away from it (`KiteBack`), then shoots again.
   - *Gang up* (`GangUp`): one foe is at least 40% of the enemy weight (`BigPercent`) with at least 4 times the army's average
     hit points (`BigHpTimes`): every soldier of the main body not hunting attacks it (`Army.BigFoe`).
+  - *Dig in* (`DigIn`, `ArmySystem.DigIn.cs`, not while bracing or rushing, nor while a battle plan's rule acts): an army
+    holding its ground (a goal that holds a place: hold, guard a road and the like) with its main body within 6 columns of
+    its spot and not at grips digs in when the nearest enemy it sees is still 8 columns or more off: each idle soldier with
+    no work within 2 columns digs the work that suits the enemy (`SuitedWork`), facing their middle (`Army.DigKind`). With
+    no enemy in sight and a soldier of its main body below 75% of its hit points, the soldier nearest its middle pitches a
+    camp, if there is none within 12 columns. The goal leaves its diggers and those at their works alone until the fight
+    reaches them.
   - Breaking into a walled town under its siege plan it does not rush, brace or keep away. An army called to charge does not
     brace or keep away. An army standing down (no goal) does not adapt, as it does not read the battle.
   - **On or off** (`ArmyTacticsCommand`, `Army.Adapts`, the Adapts button on the second goal row, so the panel keeps its width):

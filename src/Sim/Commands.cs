@@ -797,6 +797,12 @@ public sealed record ForcedMarchCommand(int PlayerId, int[] Units) : UnitsComman
 public sealed record CaltropsCommand(int PlayerId, int[] Units) : UnitsCommand(PlayerId, Units);
 
 /// <summary>
+/// Field works (see "Field works" in docs/rules.md): the selected foot soldiers stop and each throws up a work of
+/// <paramref name="Kind"/> where it stands, facing column (<paramref name="FaceX"/>, <paramref name="FaceZ"/>).
+/// </summary>
+public sealed record DigInCommand(int PlayerId, int[] Units, Units.FieldWorkKind Kind, int FaceX, int FaceZ) : UnitsCommand(PlayerId, Units);
+
+/// <summary>
 /// The units that can weave illusions (see <see cref="Content.TechEffectType.Glamour"/>, the Fey's) and are ready weave
 /// them round themselves: decoys that look like one of their side's units to everyone, walk and strike as it does but
 /// deal no damage, and fade at the first blow or after a while (see <c>Units/CombatSystem.Glamour.cs</c>). Each weaving
