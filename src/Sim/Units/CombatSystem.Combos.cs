@@ -130,7 +130,7 @@ public sealed partial class CombatSystem
         }
         for (int a = 0; a < u.Count; a++)
         {
-            if (_aimedBy[a] < 0 || CoverOf(a) >= 0) continue;
+            if (_aimedBy[a] < 0 || ShieldOf(a) >= 0) continue;
             Near(u.X[a], u.Y[a], u.Z[a], Fix64.FromInt(CoverReach), 3, u.Owner[a], allies: true, _comboNear);
             int best = -1;
             Fix64 bestD = Fix64.MaxValue;
@@ -182,7 +182,7 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>The unit covering archer a now (an index), or -1.</summary>
-    private int CoverOf(int a)
+    private int ShieldOf(int a)
     {
         var u = U;
         Near(u.X[a], u.Y[a], u.Z[a], Fix64.FromInt(CoverReach + 2), 3, u.Owner[a], allies: true, _comboNear);
