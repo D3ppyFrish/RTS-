@@ -29,7 +29,7 @@ public partial class KrakenRenderer : Node3D
     private const int Segments = 14;
     /// <summary>How much bigger than a man's scale the kraken is drawn, to stand beside the boats (drawn
     /// <see cref="UnitModels.BoatScale"/> times larger).</summary>
-    private const float Size = 1.9f;
+    private const float Size = 2.8f;
     /// <summary>Seconds a boat dragged under is drawn going down in the arms.</summary>
     public const float DragSeconds = 2.6f;
 
