@@ -2234,7 +2234,7 @@ public static class ContentLoader
                 {
                     if (!TryEnum<LeaderMoment>(p.Name, out var when))
                     {
-                        o.Error($"\"lines\": \"{p.Name}\" is not a moment (greeting, attack, raid, beaten, defend, triumph, losing)");
+                        o.Error($"\"lines\": \"{p.Name}\" is not a moment (greeting, attack, raid, beaten, defend, triumph, losing, learned, agree, refuse, plea, push)");
                         continue;
                     }
                     if (p.Value.ValueKind != JsonValueKind.Array)

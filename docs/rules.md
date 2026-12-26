@@ -366,10 +366,9 @@ All the numbers are first guesses for playtesting.
   next sent on. Workers and sappers in a hole too deep for that dig out (below).
 - **Going as near as it can**: sent somewhere it cannot get to (across deep water, up a cliff), a unit goes to the
   nearest place it can walk to, but never onto a ledge or into a hole it could not walk off again; it would rather
-  stop short on the bank above. A person's unit finds that place however far the way bends (#593): the search
-  for it heads for the goal first, round a ravine or a long ridge, rather than spreading out evenly round the
-  unit and running out of room on its own side. Computer players' units and the wild's still search the old way
-  (for now: their far marches go in hops, each order taking them about 110 columns on). A building's roof counts here too: a move order onto a building with no
+  stop short on the bank above. Every unit finds that place however far the way bends (#593; computer players' and
+  the wild's units too since #599): the search for it heads for the goal first, round a ravine or a long ridge,
+  rather than spreading out evenly round the unit and running out of room on its own side. A building's roof counts here too: a move order onto a building with no
   height given aims for its roof, which nobody can reach, so the unit goes to the ground beside it.
 - **Digging out** (#37): a worker or sapper sent somewhere from a pit, hole or cave it cannot walk out of
   (64 places to stand or fewer) digs a stair out instead (as a sapper tunnels, at its own digging pace),
@@ -5545,6 +5544,17 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   with, when every army has been falling back for 90 seconds, when it has taken nothing for 6 minutes, when nothing
   of theirs it knows of is left, or when it is called home: by enemies at home while any of its armies is within 48
   columns (Hard: as it calls a wave home). Easy and Classic never attack this way.
+- **The final push** (Hard, issue #597; `AI/AiPlayer.FinalPush.cs`, tests in `AiFinalPushTests`): from the 20th
+  minute on, with 40 soldiers or more (at home, in its wave, joining it, in its joint attack or being formed into
+  one) worth two and a half times what it reckons the enemy has (the most of their soldiers it has seen in the last
+  10 minutes, or more if it reckons with more), Hard makes its final push to finish the match, and its leader says so
+  (a `push` line, said even right after another). While it pushes: a wave or joint attack is called home only by a
+  rival's force at one of its town halls, worth more than 80% of what it has at home (not by wild monsters, nor by a
+  rival at its outlying buildings); a wave no longer turns back for being outmatched or losing; a joint attack no
+  longer gives up for taking nothing for 6 minutes, and each of its armies within 40 columns of the town it attacks is
+  given the charge once (committed: no more falling back); when every building of theirs it knew of is razed, the
+  soldiers go on together as a wave looking for the rest, and look for as long as it takes. The push ends once what it
+  has falls below 110% of what it reckons they have.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog
   horrors, crabs, wolves; not the cavern's, nor the dusk tree's warden unless it wants the tree: see "The dusk
@@ -5802,8 +5812,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   stands (the ground levelled for a house can leave a hole beside it) is left out of everything. It
   takes the enemy army to be worth what it has seen of it in the last 3 minutes, never less than the
   army a player starts with, and for 6 minutes after one of its own waves was beaten, what that wave
-  was worth. While its own army is worth less than 120% of that, soldiers come before everything but
-  houses. Its barracks weigh a unit as Easy's do, times what it is worth in a fight for its price, and keeps its army mixed: once it has 12 soldiers, a role
+  was worth. While its own army is worth less than 20 points more than the edge its waves need to set out
+  (below: 155% for a raider, 170% steady or a builder, 195% a schemer; never less than 120%), soldiers come
+  before everything but houses (#599: kept at 120%, a Hard player that never saw the enemy army stayed short of
+  the wave its own edge asked for and in some matches never attacked). Its barracks weigh a unit as Easy's do, times what it is worth in a fight for its price, and keeps its army mixed: once it has 12 soldiers, a role
   that is over half of them weighs half as much (`MixedArmyFrom`). It
   scouts the enemy town only when it means to attack (every look risks a rider, who comes home at 85%
   of its hit points): a wave of at least 12, leaving 15% at home (a quarter for a faction it plays
