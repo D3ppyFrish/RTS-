@@ -235,6 +235,12 @@ public partial class DetailedUnits
         public float Nod, Turn, Tilt;
         public float ArmA, SpreadA, SweepA, ReachA, ElbowA, AimA, BladeA, YawA;
         public float ArmB, SpreadB, SweepB, ReachB, ElbowB, AimB, BladeB, YawB;
+        /// <summary>
+        /// How far its weapon hand is brought to where it wards a blow off, and how far the thing in it is turned to
+        /// pass through the point where it meets a foe's weapon (see <c>DetailedUnits.Parry.cs</c>; the two places
+        /// themselves are not followed on springs: see <see cref="Puppet.HandAt"/>).
+        /// </summary>
+        public float Parry, Meet;
         /// <summary>The hips moved in the unit's own frame (to its side, up, forward) and the whole unit turned.</summary>
         public float X, Y, Z, Yaw;
         /// <summary>
@@ -242,8 +248,8 @@ public partial class DetailedUnits
         /// rather than where the arm numbers above put them, and each forefoot up and forward from where it is planted.
         /// </summary>
         public float Plant, HandAY, HandAZ, HandBY, HandBZ;
-        public const int Count = 46;
-        public const int Body = 12, Head = 18, Arms = 21, Root = 37;
+        public const int Count = 48;
+        public const int Body = 12, Head = 18, Arms = 21, Root = 39;
     }
 
     private static void Follow(Puppet p, ref Pose want, in Feel feel, float dt)
@@ -660,6 +666,8 @@ public partial class DetailedUnits
         {
             // The blow has landed: held a moment in it, then back to the ready.
             Strokes(m.Style, m.Blow + id, m.Blow == m.Finisher, shield, out ready, out wound, out hit);
+            // Stopped on a weapon or a shield: it bounces back off that.
+            if (m.Stopped == m.Blow + 1) return Bounced(in m, in ready, in wound, in hit, follow, ref feel);
             if (m.Since < Hold)
             {
                 (feel.Arms, feel.ArmsDamp, feel.Body, feel.BodyDamp, feel.Root) = (40f, 0.6f, 26f, 0.65f, 30f);
@@ -675,9 +683,9 @@ public partial class DetailedUnits
         if (m.Until <= 0f) return Guard2.Between(ready, wound, 0.55f); // waiting with the blow half wound up
         if (m.Until <= Lead)
         {
-            // About to land: the blow comes down as it does.
+            // About to land: the blow comes down as it does, as far as what it meets lets it.
             (feel.Arms, feel.ArmsDamp, feel.Body, feel.BodyDamp, feel.Root) = (40f, 0.6f, 26f, 0.65f, 30f);
-            return hit;
+            return m.Stopped == next + 1 ? StoppedAt(in wound, in hit, m.Style) : hit;
         }
         if (m.Until <= wind) return Guard2.Between(ready, wound, Ease(Seg(wind - m.Until, 0f, (wind - Lead) * 0.85f)));
         return ready;
@@ -808,6 +816,15 @@ public partial class DetailedUnits
             j.HipTwist = Mix(j.HipTwist, wside * st.Twist * 0.3f, f * still);
             j.Z += st.Z * size * f;
             j.Y += st.Y * size * f;
+        }
+        // A blow warded off with the weapon, and the weapon turned to where it meets the foe's.
+        if (m.Death == null && !fours && sk.HasArm[sk.Weapon] && sk.Item[sk.Weapon] == Held.Rod)
+        {
+            if (m.Ward > 0f) Warding(sk, rig, in m, wside, ref j, ref feel);
+            j.Parry = Math.Max(j.Parry, m.HandTo);
+            j.Meet = m.Meet;
+            // Its own blow stopped: hand and blade come onto the place as fast as the blow does.
+            if (m.Stopped != 0 && m.HandTo > 0f) feel.Arms = Math.Max(feel.Arms, StopSnap);
         }
         // The shield raised square in front against a blow, its shoulder turned to it; one it stops knocks it back towards
         // the body, and the body with it.
@@ -1286,6 +1303,36 @@ public partial class DetailedUnits
         return false;
     }
 
+    /// <summary>
+    /// Where unit <paramref name="id"/>'s fist that holds no weapon (its shield arm's, if it bears one) was when it
+    /// was drawn rigged, this frame or the last; false for one not drawn so.
+    /// </summary>
+    public bool OffHand(int id, out Vector3 fist)
+    {
+        if (_puppets.TryGetValue(id, out var puppet) && puppet.HandsFrame >= _frameNo - 1)
+        {
+            fist = puppet.Free;
+            return true;
+        }
+        fist = default;
+        return false;
+    }
+
+    /// <summary>
+    /// Where unit <paramref name="id"/>'s weapon hand was and which way the thing in it pointed when it was drawn
+    /// rigged, this frame or the last; false for one not drawn so, or with nothing in its hand.
+    /// </summary>
+    public bool WeaponLine(int id, out Vector3 grip, out Vector3 blade)
+    {
+        if (_puppets.TryGetValue(id, out var puppet) && puppet.HandsFrame >= _frameNo - 1 && puppet.Blade != Vector3.Zero)
+        {
+            (grip, blade) = (puppet.Grip, puppet.Blade);
+            return true;
+        }
+        (grip, blade) = (default, default);
+        return false;
+    }
+
     /// <summary>Draws a rigged unit (see <see cref="Add"/>).</summary>
     private void AddSkel(Rig rig, Skel sk, Level level, Vector3 pos, float yaw, Color team, in Motion m, float time, int id)
     {
@@ -1323,9 +1370,21 @@ public partial class DetailedUnits
             var add = MemoryMarshal.CreateSpan(ref stride.FootAX, Pose.Count);
             for (int k = 0; k < Pose.Count; k++) to[k] += add[k] * alive;
         }
-        PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, out var grip, out var blade, out var hands);
+        // Where its hand goes to ward and where the blades meet: taken as they are given while nothing of them shows,
+        // then followed, so a new place does not jerk the arm across. A blow it stops drives hand and blade back at it.
+        if (!again)
+        {
+            var ahead = new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw));
+            var hand = m.HandAt - ahead * (0.11f * sk.Height * m.Knock) - Vector3.Up * (0.02f * sk.Height * m.Knock);
+            var meet = m.MeetAt - (m.Ward > 0f ? ahead * (0.07f * sk.Height * m.Knock) : Vector3.Zero);
+            float keep = fresh ? 0f : MathF.Exp(-_delta * 30f);
+            puppet.HandAt = pose.Parry < 0.03f ? hand : hand.Lerp(puppet.HandAt, keep);
+            puppet.MeetAt = pose.Meet < 0.03f ? meet : meet.Lerp(puppet.MeetAt, keep);
+        }
+        PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, puppet.HandAt, puppet.MeetAt, out var grip, out var blade, out var hands);
         if (!again && blade != Vector3.Zero && sk.Item[sk.Weapon] == Held.Rod)
             (puppet.Tip, puppet.TipFrame) = (grip + blade * sk.ItemReach[sk.Weapon], _frameNo);
+        if (!again) (puppet.Grip, puppet.Blade, puppet.Free, puppet.HandsFrame) = (grip, blade, hands.Free, _frameNo);
         // The arrow or bolt it has ready.
         if (!again)
         {
@@ -1348,11 +1407,15 @@ public partial class DetailedUnits
     /// nothing held), in the world, and where its fists and its chest are (<paramref name="hands"/>).
     /// </summary>
     private void PlaceSkel(Rig rig, Skel sk, Level level, Vector3 pos, float yaw, Color team, in Pose j, in Pose stand, Death? death,
-        out Vector3 grip, out Vector3 blade, out Hands hands)
+        Vector3 handAt, Vector3 meetAt, out Vector3 grip, out Vector3 blade, out Hands hands)
     {
         (grip, blade, hands) = (default, default, default);
         Span<Vector3> fist = stackalloc Vector3[2];
         var heading = M3.Heading(yaw + j.Yaw);
+        // Where its weapon hand goes to ward, and where its weapon meets a foe's, in its own frame.
+        float parry = Math.Clamp(j.Parry, 0f, 1f), meets = Math.Clamp(j.Meet, 0f, 1f);
+        if (parry > 0.001f) handAt = heading.T().Of(handAt - pos);
+        if (meets > 0.001f) meetAt = heading.T().Of(meetAt - pos);
         var root = heading;
         var at = pos;
         float headSeconds = -1f;
@@ -1478,6 +1541,18 @@ public partial class DetailedUnits
             if (j.Plant > 0.001f) Planted(sk, side, a, in j, in chest, waist, ref way, ref reach);
             float raise = a ? j.ElbowA : j.ElbowB;
             float aim = Math.Clamp(a ? j.AimA : j.AimB, 0f, 1f);
+            if (!a && parry > 0.001f)
+            {
+                // Warding: the hand to the place given, as far as the arm reaches.
+                var to = chest.T().Of(handAt - (waist + chest.Of(arm.Root - sk.Waist)));
+                float far = to.Length();
+                var mixed = far > 1e-4f ? way.Lerp(to / far, parry) : way;
+                if (mixed.LengthSquared() > 1e-4f)
+                {
+                    way = mixed.Normalized();
+                    reach = Mix(reach, Math.Clamp(far / length, 0.3f, 0.98f), parry);
+                }
+            }
             var other = new Vector3(x, 0f, -0.3f);
             var perp = Across(ArmPole(x, way, raise), way, other);
             // Near how it stands, its elbow where the model has it.
@@ -1514,12 +1589,24 @@ public partial class DetailedUnits
             fist[side] = wrist + fore.Of(palm);
             if (arm.Hand < 0) continue;
             var hand = fore;
-            if (aim > 0.001f)
+            bool meeting = !a && meets > 0.001f && sk.Item[side] == Held.Rod;
+            if (aim > 0.001f || meeting)
             {
                 // Where the forearm carries the thing, and where it should point: turned about the elbow's hinge as far
                 // as that goes, then the rest of the way the short way round.
                 var carried = foreIn.Of(sk.ItemAxis[side]);
-                var want = Way(a ? j.BladeA : j.BladeB, 0f, a ? j.YawA : j.YawB, x);
+                var want = aim > 0.001f ? Way(a ? j.BladeA : j.BladeB, 0f, a ? j.YawA : j.YawB, x) : carried.Normalized();
+                if (meeting)
+                {
+                    // Meeting a foe's weapon: on from the wrist through the point where the two cross.
+                    var through = chest.T().Of(meetAt - wrist);
+                    if (through.LengthSquared() > 1e-6f)
+                    {
+                        var turned = want.Lerp(through.Normalized(), meets);
+                        if (turned.LengthSquared() > 1e-4f) want = turned.Normalized();
+                        aim = Math.Max(aim, meets);
+                    }
+                }
                 var cp = carried - n * carried.Dot(n);
                 var wp = want - n * want.Dot(n);
                 float lc = cp.Length(), lw = wp.Length();

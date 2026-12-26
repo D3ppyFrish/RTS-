@@ -418,6 +418,7 @@ public partial class UnitRenderer : Node3D
             Array.Fill(_hitTickById, NoHit);
             Array.Fill(_healTickById, NoHit);
             _healsSeen = -1;
+            ForgetMeetings();
         }
         _lastTick = now;
         // Each healer's latest heal, how many it has given, and whom the last was for.
@@ -443,7 +444,9 @@ public partial class UnitRenderer : Node3D
                     _blowById[shot.Attacker]++;
                 }
             }
-            if (!shot.Blocked && shot.Target != 0 && shot.Damage > 0)
+            // A blow in close stopped on a weapon or a shield (UnitRenderer.Meetings.cs) rocks nobody.
+            var met = MeetingOf(shot);
+            if (!shot.Blocked && shot.Target != 0 && shot.Damage > 0 && !met.Stopped)
             {
                 float hit = (now - shot.Tick + alpha - CombatRenderer.Flight(shot.Ranged, shot.Splash)) / Simulation.TicksPerSecond;
                 if (hit >= 0 && hit < FlinchSeconds)
@@ -457,7 +460,9 @@ public partial class UnitRenderer : Node3D
                     }
                 }
             }
-            if (!shot.Blocked || shot.Target == 0) continue;
+            // What a shield stops knocks it back: what the rules say it stopped, and what it is drawn catching; not what
+            // a weapon wards off (that knocks the weapon).
+            if (shot.Target == 0 || met.Kind == MeetKind.Parried || !(shot.Blocked || met.Kind == MeetKind.Shielded)) continue;
             float since = (now - shot.Tick + alpha - CombatRenderer.Flight(shot.Ranged, shot.Splash)) / Simulation.TicksPerSecond;
             if (since < 0 || since >= JoltSeconds) continue;
             float jolt = Envelope(since, JoltSeconds);
@@ -863,6 +868,7 @@ void fragment() {
         _detail.BeginFrame(delta);
         _frame++;
         FindBlocks(alpha);
+        FindMeetings();
         bool detailed = DetailedUnits.Enabled;
         var camera = GetViewport()?.GetCamera3D();
         var eye = camera?.GlobalPosition ?? Vector3.Zero;
@@ -1183,6 +1189,8 @@ void fragment() {
                 drawn.X = x;
                 drawn.Z = z;
                 drawn.Detailed = _frame;
+                // Its blows stopped on a foe's weapon or shield, and its own weapon or shield brought to a foe's blow.
+                Meet(i, id, ref mo, alpha, work == Strike.Jab && !conjuring && !tending && !def.IsRanged);
                 // A shield comes up while an enemy attacks from the front, and is knocked back by a blow it stops.
                 bool threatened = id < _threatById.Length && _threatById[id] == _frame;
                 _guardById[id] = Mathf.MoveToward(_guardById[id], threatened ? 1f : 0f, delta * GuardPerSecond);
