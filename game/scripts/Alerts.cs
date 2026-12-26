@@ -333,7 +333,7 @@ public partial class Alerts : VBoxContainer
     /// </summary>
     public static bool IsMinor(GameEventKind kind) => kind is GameEventKind.BuildingFinished or GameEventKind.UnitTrained
         or GameEventKind.UnitPromoted or GameEventKind.ResearchDone or GameEventKind.HeroLevelled or GameEventKind.LeaderSays
-        or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.CompanyLeft or GameEventKind.TributeSent or GameEventKind.OrderPosted
+        or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.BeastBefriended or GameEventKind.CompanyLeft or GameEventKind.TributeSent or GameEventKind.OrderPosted
         or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded or GameEventKind.ArmyLearned;
 
     /// <summary>How a duel of the player's hero ended (see GameEventKind.DuelEnded).</summary>
@@ -471,6 +471,7 @@ public partial class Alerts : VBoxContainer
                 ? "The writing in the ruin tells of a sealed vault in the deep caves: click to look"
                 : "Your units found a sealed vault in the deep caves, its sentinels standing guard: click to look", ResearchColour),
             GameEventKind.BandJoined => (BandJoined(e), GoodColour),
+            GameEventKind.BeastBefriended => ($"Your worker won over a {Lower(content.Units[e.Def].Name)}: it fights for you now", GoodColour),
             GameEventKind.CompanyHired => (CompanyText(e, d => e.Detail == 1
                 ? $"You paid {d.Name} on: they fight for you a while longer"
                 : $"{Capital(d.Name)} fight for you now, {d.Captain} at their head: \"{d.Motto}\""), GoodColour),

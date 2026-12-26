@@ -492,6 +492,11 @@ public enum GameEventKind : byte
     /// damage dealt it, 1 missed its prey, 2 hurt too badly and going home to heal.
     /// </summary>
     KrakenBeatenOff,
+    /// <summary>
+    /// One of the player's workers won a wild beast over with food (Beast handling): <see cref="GameEvent.Subject"/> is
+    /// the beast, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> the worker (an id).
+    /// </summary>
+    BeastBefriended,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -771,6 +776,13 @@ public sealed partial class EventLog
     /// <summary>The lost band joined the player; the unit (id) talked it round.</summary>
     internal void BandJoined(int player, World.LostBand band, int unitId) =>
         Add(player, GameEventKind.BandJoined, band.X, band.Y, band.Z, unitId, band.Index);
+
+    /// <summary>The player's worker (an id) won beast b over.</summary>
+    internal void BeastBefriended(int player, int b, int worker)
+    {
+        var u = _sim.Units;
+        Add(player, GameEventKind.BeastBefriended, u.X[b].FloorToInt(), u.Y[b], u.Z[b].FloorToInt(), u.Id[b], u.Def[b], worker);
+    }
 
     /// <summary>The lost band waits for the player to have room for it.</summary>
     internal void BandNeedsRoom(int player, World.LostBand band) =>

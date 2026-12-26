@@ -467,6 +467,12 @@ public sealed partial class EconomySystem
     /// <summary>True if the player's units cut themselves out of webs (a <see cref="TechEffectType.CutWebs"/> tech).</summary>
     public bool CutsWebs(int player) => Find(player)?.CutWebs ?? false;
 
+    /// <summary>The most beasts the player's workers may win over and keep at once (a <see cref="TechEffectType.Befriend"/> tech), 0 if they cannot.</summary>
+    public int BefriendMost(int player) => Find(player)?.BefriendMost ?? 0;
+
+    /// <summary>True if the player's automatic workers win beasts over on their own (see <see cref="AutoBefriendCommand"/>; off from the start).</summary>
+    public bool AutoBefriends(int player) => Find(player)?.AutoBefriend ?? false;
+
     /// <summary>
     /// Ticks out of the fight after which the player's units bind their own wounds (a <see cref="TechEffectType.BindWounds"/>
     /// tech, Field dressings), or 0 if they cannot.
@@ -770,7 +776,7 @@ public sealed partial class EconomySystem
     {
         var units = Content.Units;
         p.Roads = p.SpareWorkers = p.MurderHoles = p.Salvage = p.FieldRepairs = p.CutWebs = p.Thorns = p.FairyPaths = p.ForcedMarch = p.ReturnToWood = p.Starsight = false;
-        p.BindTicks = p.GrudgePercent = p.AmbushPercent = p.WildWoodsPercent = p.VeilRadius = 0;
+        p.BindTicks = p.BefriendMost = p.GrudgePercent = p.AmbushPercent = p.WildWoodsPercent = p.VeilRadius = 0;
         p.Bell = null;
         p.Stubborn = null;
         p.Mentors = null;
@@ -878,6 +884,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.FairyPaths: p.FairyPaths = true; break;
                     case TechEffectType.TownBell: p.Bell ??= e; break;
                     case TechEffectType.Grudges: p.GrudgePercent = Math.Max(p.GrudgePercent, e.Percent); break;
+                    case TechEffectType.Befriend: p.BefriendMost = Math.Max(p.BefriendMost, e.Most); break;
                     case TechEffectType.WildWoods: p.WildWoodsPercent = Math.Max(p.WildWoodsPercent, e.Percent); break;
                     case TechEffectType.Veil: p.VeilRadius = Math.Max(p.VeilRadius, e.Radius); break;
                     case TechEffectType.Stubborn: p.Stubborn ??= e; break;
