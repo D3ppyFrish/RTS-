@@ -72,7 +72,7 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 mapfile -t UI < <(grep '^UI ' "$LOG2")
 [ "${#UI[@]}" -eq 2 ] || fail "expected 2 UI lines from the paces, got ${#UI[@]}"
 [ "$(field "${UI[0]}" beasts)" -ge 9 ] || fail "the nine beasts were not drawn on their bones: ${UI[0]}"
-[ "$(field "${UI[0]}" riders)" -ge 2 ] || fail "the two riders were not drawn on their mounts' bones: ${UI[0]}"
+[ "$(field "${UI[0]}" beast_riders)" -ge 2 ] || fail "the two riders were not drawn on their mounts' bones: ${UI[0]}"
 [ "$(field "${UI[0]}" centaurs)" -ge 1 ] || fail "the centaur was not drawn on its bones: ${UI[0]}"
 for gait in walks trots canters gallops; do
   [ "$(field "${UI[1]}" beast_$gait)" -gt "$(field "${UI[0]}" beast_$gait)" ] || fail "no beast was drawn at this gait ($gait): ${UI[1]}"

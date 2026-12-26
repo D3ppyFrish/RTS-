@@ -887,7 +887,7 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   rears with its rider sitting tall. A centaur (`torso` in `BEASTS`, `Beast.Upright`) has a beast's bones and no
   more: its own body from the waist up is the neck, carried upright over its stride and leaning into a run;
   the lancer draws back, turns and throws itself forward behind the point (`BeastBlow.Thrust`), the archer
-  turns side on and leans back to draw (`BeastBlow.Loose`). `print` adds `riders` and `centaurs` (those drawn on
+  turns side on and leans back to draw (`BeastBlow.Loose`). `print` adds `beast_riders` and `centaurs` (those drawn on
   their bones in the last frame) and `rider_blows` and `centaur_blows` (frames one was drawn in a blow); the
   beasts script has a lancer, a wolf rider and a centaur lancer in its fight and its paces. The raptor rider
   and the giant rider, on two legs, are still drawn in one piece.

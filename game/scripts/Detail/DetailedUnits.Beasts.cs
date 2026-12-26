@@ -786,14 +786,15 @@ public partial class DetailedUnits
     /// For scripted tests: <c>beast_rigs</c> (the beast rigs read), <c>beasts</c> (those drawn on their bones in the
     /// last frame), <c>beast_walks</c>, <c>beast_trots</c>, <c>beast_canters</c>, <c>beast_gallops</c> (the frames
     /// one was drawn moving at each gait), <c>beast_blows</c> (the frames one was drawn winding up or landing a
-    /// blow) and <c>beast_falls</c> (the frames one was drawn falling dead); <c>riders</c> and <c>centaurs</c> (those
-    /// of the beasts drawn in the last frame that carry a rider, and that are centaurs), <c>rider_blows</c> and
+    /// blow) and <c>beast_falls</c> (the frames one was drawn falling dead); <c>beast_riders</c> and <c>centaurs</c>
+    /// (those of the beasts drawn in the last frame that carry a rider, and that are centaurs; not <c>riders</c>,
+    /// which <c>print</c> already has for the tamed monsters being ridden), <c>rider_blows</c> and
     /// <c>centaur_blows</c> (the frames one of them was drawn winding up or landing a blow).
     /// </summary>
     public string DescribeBeasts() =>
         $"beast_rigs={Sculpted.BeastCount} beasts={Beasts} beast_walks={_beastGaits[0]} beast_trots={_beastGaits[1]} " +
         $"beast_canters={_beastGaits[2]} beast_gallops={_beastGaits[3]} beast_blows={_beastBlows} beast_falls={_beastFalls} " +
-        $"riders={Riders} rider_blows={_riderBlows} centaurs={Centaurs} centaur_blows={_centaurBlows}";
+        $"beast_riders={Riders} rider_blows={_riderBlows} centaurs={Centaurs} centaur_blows={_centaurBlows}";
 
     /// <summary>A frame begins: the beasts counted in the last one are those drawn.</summary>
     private void BeginBeasts()
