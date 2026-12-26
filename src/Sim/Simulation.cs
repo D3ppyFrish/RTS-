@@ -70,6 +70,8 @@ public sealed class Simulation
     public WorldEventSystem Happenings { get; }
     /// <summary>Relics and the Dusk Staff lying where their bearers fell, until a unit picks them up.</summary>
     public DroppedItemSystem Items { get; }
+    /// <summary>Prisoners of war: broken soldiers who gave up, marched home, ransomed, put to work or won over (see <see cref="PrisonerSystem"/>).</summary>
+    public PrisonerSystem Prisoners { get; }
     /// <summary>Terrain magic: earth walls (see <see cref="SpellSystem"/>).</summary>
     public SpellSystem Spells { get; }
     /// <summary>Faction powers: charged, called down, warned of, landing (see <see cref="PowerSystem"/>).</summary>
@@ -155,6 +157,7 @@ public sealed class Simulation
         Walkable = new WalkGraph(World);
         Paths = new PathService(Walkable);
         Paths.GateOwner = Buildings.GateOwner;
+        Prisoners = new PrisonerSystem(this);
         Economy = new EconomySystem(this);
         Combat = new CombatSystem(this);
         Evolution = new EvolutionSystem(this);
@@ -717,6 +720,7 @@ public sealed class Simulation
         Quests.Step();
         Lap(15);
         Items.Step();
+        Prisoners.Step(); // prisoners marched home, held, put to work, rescued (Units/PrisonerSystem.cs)
         Lap(16);
         Spells.Step();
         Lap(17);
@@ -778,6 +782,7 @@ public sealed class Simulation
         ^ (Queues.Count > 0 ? Queues.ComputeHash() * 0xA24BAED4963EE407UL : 0)
         ^ (Boats.Watching > 0 || Boats.PullBacks > 0 ? Boats.ComputeHash() * 0x9FB21C651E98DF27UL : 0)
         ^ Spells.ComputeHash() * 0x2127599BF4325C37UL ^ Items.ComputeHash() * 0x5851F42D4C957F2DUL
+        ^ (Prisoners.Taken > 0 ? Prisoners.ComputeHash() * 0x6C8E9CF570932BD5UL : 0)
         ^ (_fog ? Vision.ComputeHash() * 0xBF58476D1CE4E5B9UL : 0)
         ^ (_testMode ? 0x7A3E1C5B9D2F4E61UL ^ Sandbox.ComputeHash() * 0xE7037ED1A0B428DBUL : 0)
         ^ (_dayNight ? 0x5851F42D4C957F2DUL ^ (ulong)_dayStart * 0x2545F4914F6CDD1DUL ^ Conditions.ComputeHash() * 0xD1B54A32D192ED03UL : 0);
@@ -949,6 +954,7 @@ public sealed class Simulation
             case AutoSkillsCommand a: Heroes.Apply(a); break;
             case HeroBoldnessCommand hb: Combat.Apply(hb); break;
             case TameCommand t: Monsters.Apply(t); break;
+            case PrisonerCommand pr: Prisoners.Apply(pr); break;
             case BefriendCommand bf: Monsters.Apply(bf); break;
             case AutoBefriendCommand ab: Monsters.Apply(ab); break;
             case DenCommand d: Monsters.Apply(d); break;

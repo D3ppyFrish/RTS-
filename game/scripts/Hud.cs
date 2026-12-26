@@ -127,6 +127,9 @@ public partial class Hud : CanvasLayer
     private HBoxContainer _tameRow = null!;
     private Label _tameLabel = null!;
     private Button _rideButton = null!, _recruitButton = null!, _beatenButton = null!;
+    private HBoxContainer _prisonerRow = null!;
+    private Label _prisonerLabel = null!;
+    private Button _ransomButton = null!, _workButton = null!, _winOverButton = null!, _releaseButton = null!;
     private Button _denButton = null!;
     private Button _ruinButton = null!;
     private Button _bandButton = null!;
@@ -1767,6 +1770,32 @@ public partial class Hud : CanvasLayer
         _recruitButton.Pressed += () => _control.TameSelected(TameChoice.Recruit);
         _tameRow.AddChild(_recruitButton);
         column.AddChild(_tameRow);
+
+        // Prisoners (Units/PrisonerSystem.cs): your choice for the ones you hold, or buying your own back.
+        _prisonerRow = new HBoxContainer { Visible = false };
+        _prisonerRow.AddThemeConstantOverride("separation", 4);
+        _prisonerLabel = MakeLabel("", 13);
+        _prisonerLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        _prisonerLabel.CustomMinimumSize = new Vector2(170, 0);
+        _prisonerRow.AddChild(_prisonerLabel);
+        Button PrisonerButton(string text, string name, PrisonerChoice choice, string tip)
+        {
+            var b = MakeToolButton(text);
+            b.Name = name;
+            b.ToggleMode = false;
+            b.TooltipText = tip;
+            b.Pressed += () => _control.ChoosePrisoners(choice);
+            _prisonerRow.AddChild(b);
+            return b;
+        }
+        _ransomButton = PrisonerButton("Ransom", "prisoner_ransom", PrisonerChoice.Ransom,
+            $"It goes home and its side pays you {PrisonerSystem.RansomPercent}% of what it cost to train ({PrisonerSystem.RansomPerRank}% more for each veteran rank).");
+        _workButton = PrisonerButton("Put to work", "prisoner_work", PrisonerChoice.Work,
+            $"It works at your town hall: {PrisonerSystem.WorkYield} wood or stone every {PrisonerSystem.WorkTicks / Simulation.TicksPerSecond} seconds. One you leave waiting is put to work.");
+        _winOverButton = PrisonerButton("Win over", "prisoner_win_over", PrisonerChoice.WinOver,
+            $"Held at your town hall for {PrisonerSystem.WinOverTicks / Simulation.TicksPerSecond} seconds, it comes over to your side at half its health.");
+        _releaseButton = PrisonerButton("Let go", "prisoner_release", PrisonerChoice.Release, "It goes home for nothing.");
+        column.AddChild(_prisonerRow);
         abilities = AbilityGrid(column);
 
         _denButton = MakeToolButton("Use the den");
@@ -4121,6 +4150,7 @@ public partial class Hud : CanvasLayer
         RefreshEvolveRows();
         RefreshSkillRow();
         RefreshTaming();
+        RefreshPrisoners();
         RefreshDen();
         RefreshRuin();
         RefreshBand();
@@ -4722,6 +4752,32 @@ public partial class Hud : CanvasLayer
     /// The Beaten button while you have beaten monsters, and the Ride and Recruit buttons while some are
     /// selected. Ride is greyed out when none of them has a unit near that could climb on.
     /// </summary>
+    /// <summary>
+    /// The prisoner buttons while prisoners you hold are selected (Ransom greyed out while their side cannot pay), or Buy
+    /// back while soldiers of yours held by an enemy are.
+    /// </summary>
+    private void RefreshPrisoners()
+    {
+        var held = _control.SelectedPrisoners(ours: false);
+        var ours = held.Count == 0 ? _control.SelectedPrisoners(ours: true) : held;
+        _prisonerRow.Visible = ours.Count > 0;
+        if (ours.Count == 0) return;
+        var u = _sim.Units;
+        var p = _sim.Prisoners.Of(ours[0])!;
+        int i = u.IndexOf(ours[0]);
+        string price = CostText(_sim.Prisoners.Ransom(i));
+        bool mine = held.Count > 0;
+        _prisonerLabel.Text = mine ? $"{ours.Count} prisoner{(ours.Count > 1 ? "s" : "")} of yours:" : $"{ours.Count} of yours held prisoner:";
+        _ransomButton.Text = mine ? $"Ransom ({price})" : $"Buy back ({price})";
+        bool canPay = false;
+        foreach (int id in ours)
+            if (_sim.Prisoners.Of(id) is { } q && _sim.Prisoners.CanRansom(q)) canPay = true;
+        _ransomButton.Disabled = !canPay;
+        _workButton.Visible = _winOverButton.Visible = _releaseButton.Visible = mine;
+        _workButton.Disabled = p.Stage == PrisonerStage.Working && ours.Count == 1;
+        _winOverButton.Disabled = p.Stage == PrisonerStage.WinningOver && ours.Count == 1;
+    }
+
     private void RefreshTaming()
     {
         int waiting = _control.AllBeaten().Count;
@@ -5810,7 +5866,7 @@ public partial class Hud : CanvasLayer
                    DescribeRank(i) + DescribeHero(i) + DescribeExperience(u, i);
         }
         var counts = new int[defs.Count];
-        int moving = 0, working = 0, fighting = 0, routing = 0, automatic = 0, ready = 0, beaten = 0, healing = 0, patrolling = 0, guarding = 0, walled = 0, exploring = 0, rounds = 0, queued = 0;
+        int moving = 0, working = 0, fighting = 0, routing = 0, automatic = 0, ready = 0, beaten = 0, healing = 0, patrolling = 0, guarding = 0, walled = 0, exploring = 0, rounds = 0, queued = 0, prisoners = 0;
         var stances = new int[3];
         foreach (int id in sel)
         {
@@ -5827,7 +5883,8 @@ public partial class Hud : CanvasLayer
             if (u.Combat[i] == CombatOrder.PatrolArea) rounds++;
             if (u.ShieldWall[i]) walled++;
             if (_sim.Queues.Of(id).Count > 0) queued++;
-            if (u.Subdued[i]) beaten++;
+            if (u.Subdued[i] && _sim.Prisoners.Of(id) != null) prisoners++;
+            else if (u.Subdued[i]) beaten++;
             else if (u.Rout[i] > 0) routing++;
             else if (u.Job[i] != UnitJob.None) working++;
             else if (u.Target[i] != 0 || u.TargetBuilding[i] != 0) fighting++;
@@ -5852,6 +5909,7 @@ public partial class Hud : CanvasLayer
         for (int r = CombatSystem.MaxRank; r >= 1; r--)
             if (ranks[r] > 0) parts.Add($"{ranks[r]} {(ranks[r] > 1 ? Plural(CombatSystem.RankNames[r]) : CombatSystem.RankNames[r]).ToLowerInvariant()}");
         if (beaten > 0) parts.Add($"{beaten} beaten, waiting for you");
+        if (prisoners > 0) parts.Add($"{prisoners} prisoners");
         if (stances[(int)UnitStance.Hold] > 0) parts.Add($"{stances[(int)UnitStance.Hold]} holding");
         if (stances[(int)UnitStance.Retreat] > 0) parts.Add($"{stances[(int)UnitStance.Retreat]} retreat when hurt");
         string busy = string.Join(", ", parts);
@@ -6279,9 +6337,34 @@ public partial class Hud : CanvasLayer
         return null;
     }
 
+    /// <summary>What a prisoner is doing, as its captor or its own side sees it.</summary>
+    private string PrisonerText(Prisoner p)
+    {
+        bool mine = p.Captor == PlayerControl.LocalPlayer;
+        string whose = mine ? $"your prisoner (a {_sim.Economy.Player(p.From).Faction.Name} soldier)" : $"held prisoner by the {_sim.Economy.Player(p.Captor).Faction.Name}";
+        int Seconds(int ticks) => Math.Max(0, ticks) / Simulation.TicksPerSecond;
+        return p.Stage switch
+        {
+            PrisonerStage.Yielding => $"{whose}: thrown down its weapon",
+            PrisonerStage.Marching => $"{whose}: marched to the town hall, hands bound{(p.Choice is { } c ? $" ({ChoiceWord(c)} when it gets there)" : "")}",
+            PrisonerStage.Held => mine ? $"{whose}: held at the town hall, put to work in {Seconds(PrisonerSystem.DecideTicks - p.Ticks)}s unless you choose (below)" : $"{whose}: held at their town hall",
+            PrisonerStage.Working => $"{whose}: put to work at the town hall",
+            _ => $"{whose}: being won over, {Seconds(PrisonerSystem.WinOverTicks - p.Ticks)}s to go",
+        };
+    }
+
+    private static string ChoiceWord(PrisonerChoice c) => c switch
+    {
+        PrisonerChoice.Work => "put to work",
+        PrisonerChoice.WinOver => "won over",
+        PrisonerChoice.Ransom => "ransomed",
+        _ => "let go",
+    };
+
     /// <summary>What a unit is doing: running away, its job, fighting or chasing, moving, or idle.</summary>
     private string Activity(UnitStore u, int i)
     {
+        if (u.Subdued[i] && _sim.Prisoners.Of(u.Id[i]) is { } captive) return PrisonerText(captive);
         if (u.Subdued[i]) return u.Owner[i] == PlayerControl.LocalPlayer ? "beaten: ride it or recruit it (below)" : "beaten";
         if (u.Rout[i] > 0) return "running away (broken)";
         if (CoaxText(u, i) is { } coax) return coax;

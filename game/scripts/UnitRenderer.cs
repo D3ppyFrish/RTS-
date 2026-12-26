@@ -296,6 +296,8 @@ public partial class UnitRenderer : Node3D
     // Per unit id: how far its shield is raised against a blow from the front (0..1, eased), and the frame it was last
     // threatened from the front. Per unit type: how its arms strike (see StrikeOf).
     private float[] _guardById = new float[1024];
+    // Prisoners' kneel and bound hands as drawn (eased), by unit id; kept on a moment after one is freed so it gets up.
+    private readonly Dictionary<int, (float Kneel, float Bound)> _captiveById = new();
     private int[] _threatById = new int[1024];
     private int _frame;
     private Strike[] _strikeOfDef = Array.Empty<Strike>();
@@ -941,6 +943,22 @@ void fragment() {
             if (work == Strike.Jab && !fighting && u.Job[i] == UnitJob.None && dx * dx + dz * dz < 1e-5f && _sim.Combat.Works.Count > 0
                 && (digAt = _sim.Combat.Digging(u.Id[i])) >= 0)
                 work = _sim.Combat.Works[digAt].Kind == FieldWorkKind.Trench ? Strike.Hoe : Strike.Hammer;
+            // A prisoner (Units/PrisonerSystem.cs): on its knees with its hands up, marched bowed with them bound, kneeling
+            // bound at the town hall, or hammering away there when put to work.
+            var captive = u.Subdued[i] && _sim.Prisoners.All.Count > 0 ? _sim.Prisoners.Of(id) : null;
+            if (captive is { Stage: PrisonerStage.Working } && work == Strike.Jab && dx * dx + dz * dz < 1e-5f) work = Strike.Hammer;
+            if (captive != null || _captiveById.ContainsKey(id))
+            {
+                bool kneel = captive is { Stage: PrisonerStage.Yielding or PrisonerStage.Held or PrisonerStage.WinningOver } && dx * dx + dz * dz < 1e-5f;
+                bool bound = captive is { Stage: not PrisonerStage.Yielding and not PrisonerStage.Working };
+                var was = _captiveById.GetValueOrDefault(id);
+                // It goes down fast as it gives up and gets up more slowly; its hands are tied a moment after it is led off.
+                var now = (Mathf.MoveToward(was.Kneel, kneel ? 1f : 0f, delta * (kneel ? 2.6f : 1.6f)),
+                    Mathf.MoveToward(was.Bound, bound ? 1f : 0f, delta * 1.8f));
+                if (captive == null && now.Item1 == 0f && now.Item2 == 0f) _captiveById.Remove(id);
+                else _captiveById[id] = now;
+                y -= 0.35f * now.Item1; // a unit too far off to be drawn in detail sinks as it kneels
+            }
             // A healer with someone to tend (and no blows or work of its own): its staff comes up before each heal. Behind
             // the line with an enemy only in sight it is tending, not fighting; trading blows itself, it fights.
             float healIn = 0f;
@@ -1175,6 +1193,8 @@ void fragment() {
                     (mo.Flinch, mo.FlinchX, mo.FlinchZ) = (knock.F, knock.X * c - knock.Z * s, knock.X * s + knock.Z * c);
                 else mo.Flinch = 0f;
                 mo.Flourish = Math.Max(_flourishes.GetValueOrDefault(id), cheer);
+                (mo.Kneel, mo.Bound) = _captiveById.TryGetValue(id, out var cap) ? (cap.Kneel, cap.Bound) : (0f, 0f);
+                if (mo.Kneel > 0f) at.Y += 0.35f * mo.Kneel * bs; // the detailed rig kneels on its own legs
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
                 {
                     // A stroke of an axe at a tree bites into the trunk where its head comes down.
@@ -1712,7 +1732,9 @@ void fragment() {
     // Whose and what unit i looks like: a skinchanger in disguise looks like a worker of the side it poses as.
     private int _workerDef = -2;
 
-    private int LookOwner(int i) => _sim.Units.Guise[i] != 0 && WorkerDef >= 0 ? _sim.Units.Guise[i] - 1 : _sim.Units.Owner[i];
+    private int LookOwner(int i) => _sim.Units.Guise[i] != 0 && WorkerDef >= 0 ? _sim.Units.Guise[i] - 1
+        : _sim.Units.Subdued[i] && _sim.Prisoners.All.Count > 0 && _sim.Prisoners.Of(_sim.Units.Id[i]) is { } p ? p.From // a prisoner keeps its colours
+        : _sim.Units.Owner[i];
 
     private int LookDef(int i) => _sim.Units.Guise[i] != 0 && WorkerDef >= 0 ? WorkerDef : _sim.Units.Def[i];
 

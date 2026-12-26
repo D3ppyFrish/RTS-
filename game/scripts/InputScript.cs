@@ -47,6 +47,7 @@ namespace Rts.Game;
 ///                        as the test panel's blocks do (a Y of g+N counts from the highest solid block at X1, Z1)
 ///   spawn UNIT X,Z [N] [OWNER]   test mode: put down N (1) units of that kind for OWNER (you) at column (X, Z)
 ///                        ("event" for X,Z: by the world event coming or on)
+///   break OWNER                  test mode: every soldier of that player broken, on its last hit point (prisoners)
 ///   valor A,B,C                  your newest soldiers earn A, B, C valour (newest first) toward their veteran ranks
 ///   surrender [rivals]           you give up the match, or with "rivals" every other player in it does
 ///   tree X,Z [KIND]   test mode: grow a tree (broadleaf, or that kind) on column (X, Z)
@@ -907,6 +908,19 @@ public sealed class InputScript
                     if (sim.Units.Owner[i] == PlayerControl.LocalPlayer) sim.Heroes.Earn(i, amount);
                 return true;
             }
+            case "break":
+            {
+                // break OWNER: every soldier of that player (by number) broken and running on its last hit point, so the
+                // next enemy blow takes it prisoner (test mode scripts only; Units/PrisonerSystem.cs).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                int owner = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                var ids = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < sim.Units.Count; i++)
+                    if (sim.Units.Owner[i] == owner && sim.Combat.Soldier(i)) ids.Add(sim.Units.Id[i]);
+                if (ids.Count > 0) sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, ids.ToArray(), SandboxAction.Break));
+                return true;
+            }
             case "valor":
             {
                 // valor A,B,C: your newest soldiers earn A, B, C valour, newest first (veteran ranks; scripted runs only).
@@ -1133,6 +1147,26 @@ public sealed class InputScript
                 int i = sim.Units.IndexOf(sim.Monsters.Impostors[^1].Id);
                 if (i < 0) return true;
                 main.FocusCamera(sim.Units.X[i].FloorToInt(), sim.Units.Z[i].FloorToInt(), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookprisoners":
+            {
+                // lookprisoners [YAW PITCH DISTANCE]: the camera on the middle of the prisoners (Units/PrisonerSystem.cs).
+                if (main.Sim is not { } sim || sim.Prisoners.All.Count == 0) return true;
+                long sx = 0, sz = 0;
+                int n = 0;
+                foreach (var p in sim.Prisoners.All)
+                {
+                    int i = sim.Units.IndexOf(p.Id);
+                    if (i < 0) continue;
+                    sx += sim.Units.X[i].FloorToInt();
+                    sz += sim.Units.Z[i].FloorToInt();
+                    n++;
+                }
+                if (n == 0) return true;
+                main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
                 _waitFrames = 2;
                 return false;

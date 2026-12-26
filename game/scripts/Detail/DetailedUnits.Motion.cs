@@ -55,6 +55,8 @@ public partial class DetailedUnits
         /// dive or a strike from the air it is (0..1), wings swept back and talons thrown forward (see <c>Flap</c>).
         /// </summary>
         public float Fly, Dive;
+        /// <summary>A prisoner (see <c>DetailedUnits.Captive.cs</c>): how far down on one knee it is, and how far its hands are bound behind it rather than up (0..1).</summary>
+        public float Kneel, Bound;
         /// <summary>Dead: how it falls.</summary>
         public Death? Death;
     }
@@ -559,6 +561,7 @@ public partial class DetailedUnits
             j.Nod = Mix(j.Nod, -0.3f, f);
             j.Y += 0.03f * size * f;
         }
+        if (m.Kneel > 0f || m.Bound > 0f) Captive(rig, in m, time, id, ref j, ref feel);
         if (m.Death is { } death) Dying(rig, death, id, ref j, ref feel);
         if (Splay > 0f)
         {
