@@ -2740,7 +2740,7 @@ areas, and Orcs who beat a wolf keep it.
   are first guesses for playtesting.
 - **Witch covens curse towns and armies** (`CovenTests`; `witch` in `data/units.json`, `coven` in its lair, `LairDef.Coven`,
   `CovenDef`, `MonsterSystem.Covens.cs`): one coven for each 512 by 512 blocks of map keeps a cauldron among thatched huts
-  deep in the forest, at least 140 columns from every start (`MonsterSystem.PlaceCovens`, `StartGap`; placed last of all, after the krakens, so every other lair lies where it did;
+  deep in the forest, at least 130 columns from every start (`MonsterSystem.PlaceCovens`, `StartGap`; placed last of all, after the krakens, so every other lair lies where it did;
   none in a story mission or in Survival). Three **witches** (150 hit points, speed 5, bolts of green witch-fire of 11
   every 2 seconds at range 8, armour 1, sight 12) guard it like any lair (guard 12, leash 18).
   - **The ritual** (`"coven": { "first": 600, "every": 300, "range": 160, "cast": 20, "break": 120, "hex": 120, "cut": 25,

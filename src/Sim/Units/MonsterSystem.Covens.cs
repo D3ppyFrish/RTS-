@@ -45,7 +45,7 @@ public sealed partial class MonsterSystem
     public const int CauldronReach = 3;
 
     /// <summary>How near (columns) a coven's cauldron may be to a start: deep in the forest, a march from every town.</summary>
-    public const int StartGap = 140;
+    public const int StartGap = 130;
 
     /// <summary>
     /// Match setup, last of the lairs (after the mercenary camps, so every other lair is where it was without covens): the
