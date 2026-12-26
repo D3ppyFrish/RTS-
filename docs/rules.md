@@ -2885,6 +2885,43 @@ areas, and Orcs who beat a wolf keep it.
   waiting and selects the next on each click (a box around several selects them all). They have a gold
   ring under them, and their panel has Ride (greyed out until a spearman is near enough) and Recruit.
 
+### Befriending beasts
+
+`src/Sim/Units/MonsterSystem.Befriend.cs`, tests in `BefriendTests`. Every side, not only the Orcs, can win wild beasts
+over without a fight.
+
+- **Beast handling** (`beast_handling` in `data/techs.json`, the `befriend` effect with `most` 4,
+  `EconomySystem.BefriendMost`): a shared tech after Beast lore (so after clearing a lair), 80 food and 40 wood, 40
+  seconds. Beast lore has the wild leave workers alone, so a worker can walk right up to a beast at its den.
+- **Which beasts**: a monster with `befriend` in `data/units.json` (`BefriendDef`): the wolf (50 food, 6 seconds), wild
+  boar (60, 7), giant spider (60, 7), cave crawler (40, 5), shade stalker (80, 8), elk (70, 8), harpy (80, 8), bog
+  horror (100, 9), giant crab (100, 9) and rockmaw (150, 12). People (gnolls, bandits, pirates, the warlord's band),
+  the undead, bosses and city-state guards cannot be befriended.
+- **Coaxing** (`BefriendCommand`): the nearest of the workers sent walks up to the beast (within `CoaxReach`, 3
+  columns, following it if it moves), sets out its food (paid from the storage nearest it when the coaxing starts; it
+  waits while the food is short) and coaxes it while the beast is calm: not fighting, not struck, not under the ground.
+  The beast stands still while it is fed. After the beast's seconds of calm coaxing it is the player's at the hit points
+  it had, a fighter, scout and guard as any recruited beast; its packmates stay wild, and the lair counts it as beaten
+  by the player when it comes to clearing. A worker that is struck runs off and the food set out is lost; another
+  order, or 60 seconds without winning it over (`CoaxGiveUp`), ends it too. One worker coaxes a beast at a time.
+- **At most four beasts** (`MonsterSystem.BefriendMost`, counted with the beasts beaten and recruited: `Tamed`), or the
+  faction's own taming limit where it is more (the Orcs' six). The Orcs' power charges for each as for a beast tamed.
+- **Automatic** (`AutoBefriendCommand`, `PlayerEconomy.AutoBefriend`, off from the start): every 5 seconds
+  (`AutoTicks`) a player with room for another beast, no coaxing under way and the beast's food and 100 more
+  (`AutoReserve`) sends their automatic worker nearest the calm beast they see nearest one of their town halls, within 40
+  columns of it (`AutoReach`, `BeastToBefriend`). Automation leaves a coaxing worker be.
+- **Computer players** (`AI/AiPlayer.Befriend.cs`, from Normal up): Beast handling is in their tech order with the later
+  shared techs (after Silk knives), once they have Beast lore; with it, every 5 seconds they send their nearest free
+  worker to the beast `BeastToBefriend` picks for them, keeping 200 food (`BeastReserve`) so the army is fed first. Their
+  other work leaves a coaxing worker be. (Researched straight after Beast lore it slowed a Normal Deepfolk player's
+  first six minutes too much.)
+- **In the game**: with Beast handling, right click a wild beast with workers selected (the rest of the selection holds
+  off). Its panel says what it costs, then how far the coaxing is; a warm ring lies under the beast, widening and turning
+  from rose to gold, motes float up over it, and a gold ring bursts out when it is won over, with an alert. The work
+  priorities panel (Ctrl+J) has the Befriend beasts switch for the automatic workers.
+- The numbers are first guesses for playtesting: four beasts is fewer than the Orcs keep, and paying food rather than
+  blood keeps it from replacing the Orcs' way.
+
 ### Living wilds
 
 `MonsterSystem.Wilds.cs`, tests in `LivingWildsTests`. The lairs are not only camps waiting for soldiers: the kinds of

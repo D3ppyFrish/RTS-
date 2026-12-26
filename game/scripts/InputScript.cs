@@ -959,6 +959,24 @@ public sealed class InputScript
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture), n));
                 return true;
             }
+            case "grant":
+            {
+                // grant TECH [OWNER]: test mode gives the player (you by default) the tech at once (SandboxSystem.Tech).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                int owner = parts.Length > 2 ? int.Parse(parts[2], CultureInfo.InvariantCulture) : PlayerControl.LocalPlayer;
+                sim.Schedule(sim.Tick, new SandboxTechCommand(PlayerControl.LocalPlayer, owner, parts[1]));
+                return true;
+            }
+            case "goods":
+            {
+                // goods N [OWNER]: test mode gives the player (you by default) N of every good (SandboxSystem).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                int owner = parts.Length > 2 ? int.Parse(parts[2], CultureInfo.InvariantCulture) : PlayerControl.LocalPlayer;
+                sim.Schedule(sim.Tick, new SandboxGoodsCommand(PlayerControl.LocalPlayer, owner, int.Parse(parts[1], CultureInfo.InvariantCulture)));
+                return true;
+            }
             case "lair":
             {
                 // lair MONSTER X,Z: test mode puts a lair of the monster there, its pack round the den (SandboxSystem.Lair).

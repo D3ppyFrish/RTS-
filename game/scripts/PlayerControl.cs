@@ -886,6 +886,20 @@ public partial class PlayerControl : Node
                 if (own.Count == 0) return;
             }
         }
+        if (target > 0 && _sim.Monsters.CanBefriend(LocalPlayer, _sim.Units.IndexOf(target)))
+        {
+            // A wild beast, with Beast handling: the nearest selected worker goes to win it over with food, and the rest
+            // of the selection holds off (blows would only rile it).
+            var coaxers = OwnWorkers(own);
+            if (coaxers.Count > 0)
+            {
+                var u = _sim.Units;
+                int t = u.IndexOf(target);
+                _sim.Schedule(_sim.Tick, new BefriendCommand(LocalPlayer, coaxers.ToArray(), target));
+                _rings.ShowMarker(new Vector3(u.X[t].ToFloat(), u.Y[t], u.Z[t].ToFloat()) * bs, SelectionRenderer.Work);
+                return;
+            }
+        }
         if (target > 0 && OwnerOf(target) != LocalPlayer)
         {
             var u = _sim.Units;
@@ -1572,6 +1586,13 @@ public partial class PlayerControl : Node
     public void ToggleTakeCover()
     {
         _sim.Schedule(_sim.Tick, new TakeCoverCommand(LocalPlayer, !_sim.Automation.TakesCover(LocalPlayer)));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Your automatic workers befriend beasts near your towns on their own, or no longer (see <see cref="AutoBefriendCommand"/>).</summary>
+    public void ToggleAutoBefriend()
+    {
+        _sim.Schedule(_sim.Tick, new AutoBefriendCommand(LocalPlayer, !_sim.Economy.AutoBefriends(LocalPlayer)));
         Changed?.Invoke();
     }
 
@@ -5206,6 +5227,8 @@ public partial class PlayerControl : Node
                $"vaults={_sim.Ruins.Vaults.Count} vaults_known={_sim.Ruins.Vaults.Count(v => _sim.Ruins.Knows(LocalPlayer, v))} " +
                $"vaults_guarded={_sim.Ruins.Vaults.Count(_sim.Ruins.Guarded)} vaults_searched={_sim.Ruins.Vaults.Count(v => v.SearchedBy == LocalPlayer)} " +
                $"vault_near={(NearRuin() is { Deep: true } nv ? nv.Index : -1)} slice_to={SelectionCutLevel()} " +
+               $"coaxing={_sim.Monsters.Coaxings.Count(c => c.Player == LocalPlayer)} coax_ticks={_sim.Monsters.Coaxings.Where(c => c.Player == LocalPlayer).Sum(c => c.Ticks)} " +
+               $"befriended={_sim.Monsters.Befriended} beasts_kept={_sim.Monsters.Tamed(LocalPlayer)} auto_befriend={(_sim.Economy.AutoBefriends(LocalPlayer) ? 1 : 0)} " +
                $"bands={_sim.Bands.Bands.Count} band_near={NearBand()?.Index ?? -1} band_talking={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Bands.Talking(u.Id[i]) >= 0)} " +
                $"bands_joined={_sim.Bands.Bands.Count(b => b.JoinedBy == LocalPlayer)} " +
                $"companies={_sim.Mercs.Companies.Count} company_near={NearCompany()?.Index ?? -1} " +
