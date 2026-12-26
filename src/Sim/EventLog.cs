@@ -467,6 +467,36 @@ public enum GameEventKind : byte
     /// outcome for the player: 0 won by a fall, 1 lost by a fall, 2 drawn, 3 won by a yield, 4 lost by a yield.
     /// </summary>
     DuelEnded,
+    /// <summary>
+    /// The kraken is about to wake in its deep (see <c>Units/MonsterSystem.Kraken.cs</c>): every player with a boat or a dock
+    /// is told. (x, y, z) is its deep, <see cref="GameEvent.Subject"/> its unit id, <see cref="GameEvent.Def"/> its unit type
+    /// and <see cref="GameEvent.Detail"/> the seconds until it hunts.
+    /// </summary>
+    KrakenStirs,
+    /// <summary>
+    /// The kraken is hunting one of the player's boats under the water. (x, y, z) is the boat, <see cref="GameEvent.Subject"/>
+    /// the boat's id, <see cref="GameEvent.Def"/> the kraken's unit type and <see cref="GameEvent.Detail"/> the boat's unit type.
+    /// </summary>
+    KrakenHunts,
+    /// <summary>
+    /// The kraken's arms broke the surface round one of the player's boats: it has <see cref="GameEvent.Detail"/> tenths of a
+    /// second to get out of the ring. As <see cref="KrakenHunts"/> otherwise, (x, y, z) the ring's middle.
+    /// </summary>
+    KrakenRises,
+    /// <summary>The kraken gripped one of the player's boats: <see cref="GameEvent.Detail"/> is the seconds before it drags it under.</summary>
+    KrakenGrips,
+    /// <summary>The kraken dragged one of the player's boats under, and whoever was aboard: <see cref="GameEvent.Detail"/> is the boat's unit type.</summary>
+    KrakenDragsDown,
+    /// <summary>
+    /// The kraken let go and dived (players with units near are told): <see cref="GameEvent.Detail"/> 0 beaten off by the
+    /// damage dealt it, 1 missed its prey, 2 hurt too badly and going home to heal.
+    /// </summary>
+    KrakenBeatenOff,
+    /// <summary>
+    /// One of the player's workers won a wild beast over with food (Beast handling): <see cref="GameEvent.Subject"/> is
+    /// the beast, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> the worker (an id).
+    /// </summary>
+    BeastBefriended,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -747,6 +777,13 @@ public sealed partial class EventLog
     internal void BandJoined(int player, World.LostBand band, int unitId) =>
         Add(player, GameEventKind.BandJoined, band.X, band.Y, band.Z, unitId, band.Index);
 
+    /// <summary>The player's worker (an id) won beast b over.</summary>
+    internal void BeastBefriended(int player, int b, int worker)
+    {
+        var u = _sim.Units;
+        Add(player, GameEventKind.BeastBefriended, u.X[b].FloorToInt(), u.Y[b], u.Z[b].FloorToInt(), u.Id[b], u.Def[b], worker);
+    }
+
     /// <summary>The lost band waits for the player to have room for it.</summary>
     internal void BandNeedsRoom(int player, World.LostBand band) =>
         Add(player, GameEventKind.BandNeedsRoom, band.X, band.Y, band.Z, 0, band.Index);
@@ -863,6 +900,9 @@ public sealed partial class EventLog
 
     internal void TownNeedsHelp(Economy.Building hall, int x, int z, int sent, int percent) =>
         Add(hall.Owner, GameEventKind.TownNeedsHelp, x, hall.Y, z, hall.Id, sent, percent);
+
+    internal void Kraken(int player, GameEventKind kind, int x, int y, int z, int subject, int def, int detail) =>
+        Add(player, kind, x, y, z, subject, def, detail);
 
     internal void DragonStirs(int player, Units.Lair lair, int seconds) =>
         Add(player, GameEventKind.DragonStirs, lair.X, lair.Y, lair.Z, lair.Id, lair.Monster.Index, seconds);

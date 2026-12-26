@@ -944,6 +944,19 @@ public enum TameChoice : byte
     Ride,
 }
 
+/// <summary>
+/// The nearest of the player's workers among the units walks up to a wild beast (a unit id) and wins it over with food
+/// (Beast handling, see <see cref="Units.MonsterSystem"/>, befriending); the others are left be.
+/// </summary>
+public sealed record BefriendCommand(int PlayerId, int[] Units, int Beast) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(BefriendCommand? other) => base.Equals(other) && Beast == other!.Beast;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Beast);
+}
+
+/// <summary>The player's automatic workers win calm beasts near their towns over on their own, or stop (off from the start).</summary>
+public sealed record AutoBefriendCommand(int PlayerId, bool On) : Command(PlayerId);
+
 /// <summary>The player's beaten monsters among the units are recruited or ridden (see <see cref="TameChoice"/>).</summary>
 public sealed record TameCommand(int PlayerId, int[] Units, TameChoice Choice) : UnitsCommand(PlayerId, Units)
 {

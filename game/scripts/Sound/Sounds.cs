@@ -558,7 +558,7 @@ public partial class Sounds : Node3D
             case GameEventKind.UnitsAttacked or GameEventKind.BuildingAttacked:
                 PlayUi(Sfx.Alarm, 0.8f, minGap: 20);
                 break;
-            case GameEventKind.BuildingFinished or GameEventKind.GreatWorkBegun or GameEventKind.BandJoined or GameEventKind.TributeSent or GameEventKind.OrderPosted:
+            case GameEventKind.BuildingFinished or GameEventKind.GreatWorkBegun or GameEventKind.BandJoined or GameEventKind.BeastBefriended or GameEventKind.TributeSent or GameEventKind.OrderPosted:
                 PlayUi(Sfx.Built, 0.7f, minGap: 1.5);
                 break;
             case GameEventKind.ResearchDone or GameEventKind.TechDiscovered or GameEventKind.RuinSearched or GameEventKind.VaultFound or GameEventKind.LairCleared:
@@ -586,11 +586,11 @@ public partial class Sounds : Node3D
                 PlayUi(Sfx.Trained, 0.6f, minGap: 1);
                 break;
             case GameEventKind.TownHallDestroyed or GameEventKind.TownHallCaptured or GameEventKind.TownLost or GameEventKind.SiteLost
-                or GameEventKind.AwakeningStage or GameEventKind.BroodRising or GameEventKind.WaveCame or GameEventKind.LairRaid or GameEventKind.DeadRaised or GameEventKind.UnitLostToHazard or GameEventKind.BoatLost or GameEventKind.BossRampage or GameEventKind.WarlordTaunt or GameEventKind.TownNeedsHelp:
+                or GameEventKind.AwakeningStage or GameEventKind.BroodRising or GameEventKind.WaveCame or GameEventKind.LairRaid or GameEventKind.DeadRaised or GameEventKind.UnitLostToHazard or GameEventKind.BoatLost or GameEventKind.BossRampage or GameEventKind.KrakenRises or GameEventKind.KrakenDragsDown or GameEventKind.WarlordTaunt or GameEventKind.TownNeedsHelp:
                 PlayUi(Sfx.Doom, 0.8f, minGap: 6);
                 break;
             case GameEventKind.EnemyTownHallDestroyed or GameEventKind.EnemyTownHallTaken or GameEventKind.TownConquered or GameEventKind.SiteTaken
-                or GameEventKind.GreatWorkFinished or GameEventKind.BoatTaken:
+                or GameEventKind.GreatWorkFinished or GameEventKind.BoatTaken or GameEventKind.KrakenBeatenOff when e.Kind != GameEventKind.KrakenBeatenOff || e.Detail == 0:
                 PlayUi(Sfx.Fanfare, 0.8f, minGap: 4);
                 break;
         }

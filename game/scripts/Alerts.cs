@@ -333,7 +333,7 @@ public partial class Alerts : VBoxContainer
     /// </summary>
     public static bool IsMinor(GameEventKind kind) => kind is GameEventKind.BuildingFinished or GameEventKind.UnitTrained
         or GameEventKind.UnitPromoted or GameEventKind.ResearchDone or GameEventKind.HeroLevelled or GameEventKind.LeaderSays
-        or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.CompanyLeft or GameEventKind.TributeSent or GameEventKind.OrderPosted
+        or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.BeastBefriended or GameEventKind.CompanyLeft or GameEventKind.TributeSent or GameEventKind.OrderPosted
         or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded or GameEventKind.ArmyLearned;
 
     /// <summary>How a duel of the player's hero ended (see GameEventKind.DuelEnded).</summary>
@@ -471,6 +471,7 @@ public partial class Alerts : VBoxContainer
                 ? "The writing in the ruin tells of a sealed vault in the deep caves: click to look"
                 : "Your units found a sealed vault in the deep caves, its sentinels standing guard: click to look", ResearchColour),
             GameEventKind.BandJoined => (BandJoined(e), GoodColour),
+            GameEventKind.BeastBefriended => ($"Your worker won over a {Lower(content.Units[e.Def].Name)}: it fights for you now", GoodColour),
             GameEventKind.CompanyHired => (CompanyText(e, d => e.Detail == 1
                 ? $"You paid {d.Name} on: they fight for you a while longer"
                 : $"{Capital(d.Name)} fight for you now, {d.Captain} at their head: \"{d.Motto}\""), GoodColour),
@@ -556,6 +557,17 @@ public partial class Alerts : VBoxContainer
                 ? $"Your workers stole from the {Lower(content.Units[e.Def].Name)}'s hoard and woke it: it is coming for you"
                 : $"The {Faction(e.Detail)} stole from the {Lower(content.Units[e.Def].Name)}'s hoard and woke it: it is going after them", AttackColour),
             GameEventKind.DragonGrounded => ($"The {Lower(content.Units[e.Def].Name)} is brought down out of the air for {e.Detail} seconds: strike now, it takes more on the ground", GoodColour),
+            GameEventKind.KrakenStirs => ($"Something vast stirs in the deep: the {Lower(content.Units[e.Def].Name)} hunts the seas in {e.Detail} seconds. Keep your boats together, near the shore and your warships", AttackColour),
+            GameEventKind.KrakenHunts => ($"The {Lower(content.Units[e.Def].Name)} is hunting your {Lower(content.Units[e.Detail].Name)}: sail it for the shore or your warships", AttackColour),
+            GameEventKind.KrakenRises => ($"The {Lower(content.Units[e.Def].Name)}'s arms are rising round your boat: get out of the ring in {e.Detail / 10f:0.#} seconds", AttackColour),
+            GameEventKind.KrakenGrips => ($"The {Lower(content.Units[e.Def].Name)} has your boat in its arms: shoot it to beat it off within {e.Detail} seconds, or it drags it under", AttackColour),
+            GameEventKind.KrakenDragsDown => ($"The {Lower(content.Units[e.Def].Name)} dragged your {Lower(content.Units[e.Detail].Name)} under with all aboard", AttackColour),
+            GameEventKind.KrakenBeatenOff => (e.Detail switch
+            {
+                0 => $"The {Lower(content.Units[e.Def].Name)} is beaten off and lets go, thrashing: strike while it is up",
+                1 => $"The {Lower(content.Units[e.Def].Name)}'s arms closed on empty water",
+                _ => $"The {Lower(content.Units[e.Def].Name)} is badly hurt and sinks back to its deep to heal",
+            }, GoodColour),
             GameEventKind.LairRaid => (content.Units[e.Def].Lair?.Barrow != null
                 ? $"{e.Detail} barrow wights rise from their barrow in the dark and walk on your town"
                 : content.Units[e.Def].Lair?.Sea != null

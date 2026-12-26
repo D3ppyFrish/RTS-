@@ -564,6 +564,7 @@ public sealed class Simulation
             Monsters.PlaceFrontier(); // on a map bigger than the default: motherlodes and elder lairs
             Monsters.PlaceDragons(); // last of all: the dragon's lair, so every other lair is where it was before it
             Mercs.Place(); // the mercenary companies' camps after everything, so nothing else moves
+            Monsters.PlaceKrakens(later: true); // the krakens' deeps out at sea after even those, each kraken coming later (MonsterSystem.Kraken.cs)
         }
         return towns;
     }
@@ -793,6 +794,8 @@ public sealed class Simulation
             Ruins.Release(left);
         if (command is UnitsCommand talked and not (WelcomeBandCommand or BloomCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Bands.Release(talked);
+        if (command is UnitsCommand coaxed and not (BefriendCommand or StanceCommand or HeroBoldnessCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
+            Monsters.ReleaseCoaxers(coaxed);
         if (command is UnitsCommand stopped and not (EarthWallCommand or IceBridgeCommand or ChasmCommand or GrowForestCommand or FloodCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Spells.Release(stopped);
         // An order to go somewhere or fight lowers a shield wall first (see CombatSystem.ShieldWall.cs).
@@ -946,6 +949,8 @@ public sealed class Simulation
             case AutoSkillsCommand a: Heroes.Apply(a); break;
             case HeroBoldnessCommand hb: Combat.Apply(hb); break;
             case TameCommand t: Monsters.Apply(t); break;
+            case BefriendCommand bf: Monsters.Apply(bf); break;
+            case AutoBefriendCommand ab: Monsters.Apply(ab); break;
             case DenCommand d: Monsters.Apply(d); break;
             case DuskTreeCommand dt: DuskTree.Apply(dt); break;
             case BloomCommand bl: DuskTree.Apply(bl); break;

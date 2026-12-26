@@ -654,6 +654,24 @@ public static class ContentLoader
             };
         }
 
+        /// <summary>A beast won over with food, from <c>"befriend": { "food": 50, "seconds": 6 }</c> on a monster.</summary>
+        private BefriendDef? Befriend(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("befriend", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "befriend", $"{owner.Where}, befriend", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"food\": 50, \"seconds\": 6 }");
+                return null;
+            }
+            o.Keys("food", "seconds");
+            return new BefriendDef
+            {
+                Food = o.Int("food", 0, 1000, 50),
+                Ticks = o.Int("seconds", 1, 120, 6) * Tps,
+            };
+        }
+
         /// <summary>A goring charge, from <c>"gore": { "run": 6, "blow": 100, "down": 1 }</c> on a unit.</summary>
         private GoreDef? Gore(Obj owner)
         {
@@ -964,7 +982,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow", "vault", "guise", "rivals");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow", "vault", "guise", "rivals", "kraken");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -972,8 +990,9 @@ public static class ContentLoader
             Biome? biome = null;
             if (o.Str("biome", false) is { } name)
             {
-                if (Enum.TryParse<Biome>(name, ignoreCase: true, out var b) && b is not (Biome.Ocean or Biome.River)) biome = b;
-                else o.Error($"\"biome\" is \"{name}\": it should be grassland, forest, hills, swamp, beach or wilds");
+                // Only a kraken's deep lies out in the ocean (see "kraken" below).
+                if (Enum.TryParse<Biome>(name, ignoreCase: true, out var b) && (b is not (Biome.Ocean or Biome.River) || b == Biome.Ocean && e.TryGetProperty("kraken", out _))) biome = b;
+                else o.Error($"\"biome\" is \"{name}\": it should be grassland, forest, hills, swamp, beach or wilds (ocean only for a \"kraken\")");
             }
             var cavern = CavernSpot.None;
             if (o.Str("cavern", false) is { } spot)
@@ -1245,6 +1264,50 @@ public static class ContentLoader
                         o.Error("a necromancer's lair (\"necro\") raises the dead: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\", \"waylay\" or keep a \"barrow\", \"totem\", \"pass\" or \"cave\"");
                 }
             }
+            KrakenDef? kraken = null;
+            if (e.TryGetProperty("kraken", out var kre))
+            {
+                var r = new Obj(_errors, unit.File, "kraken", $"{unit.Where}, lair, kraken", kre);
+                if (kre.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"first\": 900, \"range\": 220, \"rise\": 25, \"radius\": 4, \"grip\": 9, \"break\": 300 }");
+                else
+                {
+                    r.Keys("first", "range", "rise", "radius", "grip", "crush", "break", "open", "thrash", "lash", "lashEvery", "lashReach", "hunger", "give", "rest", "heal", "flee", "relic");
+                    var kd = new KrakenDef
+                    {
+                        FirstTicks = r.Int("first", 0, 7200, 900) * Simulation.TicksPerSecond,
+                        Range = r.Int("range", 8, 2048, 220),
+                        RiseTicks = r.Int("rise", 1, 200, 25) * Simulation.TicksPerSecond / 10,
+                        Radius = r.Int("radius", 1, 16, 4),
+                        GripTicks = r.Int("grip", 1, 120, 9) * Simulation.TicksPerSecond,
+                        Crush = r.Int("crush", 0, 1000, 8),
+                        Break = r.Int("break", 1, 100000, 300),
+                        OpenPercent = r.Int("open", 0, 500, 50),
+                        ThrashTicks = r.Int("thrash", 0, 60, 4) * Simulation.TicksPerSecond,
+                        Lash = r.Int("lash", 0, 1000, 25),
+                        LashTicks = r.Int("lashEvery", 1, 60, 3) * Simulation.TicksPerSecond,
+                        LashReach = r.Int("lashReach", 1, 32, 7),
+                        Hunger = r.Int("hunger", 1, 50, 2),
+                        GiveUpTicks = r.Int("give", 10, 3600, 240) * Simulation.TicksPerSecond,
+                        RestTicks = r.Int("rest", 5, 3600, 180) * Simulation.TicksPerSecond,
+                        Heal = r.Int("heal", 0, 1000, 8),
+                        FleePercent = r.Int("flee", 0, 99, 25),
+                    };
+                    kraken = kd;
+                    if (r.Str("relic", false) is { } relicId)
+                        _resolve.Add(() =>
+                        {
+                            if (!_db.TryGetRelic(relicId, out var rr)) r.Error($"\"relic\" is \"{relicId}\", which is not in relics.json");
+                            else kd.Relic = rr;
+                        });
+                    if (biome != Biome.Ocean) o.Error("a kraken's deep (\"kraken\") lies out at sea: its \"biome\" is \"ocean\"");
+                    if (pack != 1 || grow > 0) o.Error("a kraken's deep (\"kraken\") is the kraken alone: its \"pack\" is 1 and it does not \"grow\"");
+                    if (!unit.E.TryGetProperty("sails", out _) || !unit.E.TryGetProperty("deep", out _))
+                        o.Error("a kraken \"sails\" and is \"deep\": it swims the open sea, never the rivers");
+                    if (raid != null || rampage != null || sea != null || barrow != null || waylay != null || necro != null || roam > 0 || lurk || hunt > 0 || totemId != null || inPass || cave || spread > 0)
+                        o.Error("a kraken's deep (\"kraken\") hunts boats at sea: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\", \"waylay\", raise the dead (\"necro\") or keep a \"barrow\", \"totem\", \"pass\" or \"cave\"");
+                }
+            }
             WarlordDef? warlord = null;
             (string Axe, string Shield, string Pike, string Bow)? bandIds = null;
             string? warRelic = null;
@@ -1361,6 +1424,7 @@ public static class ContentLoader
                 Waylay = biome != null ? waylay : null,
                 Necro = biome != null ? necro : null,
                 Warlord = biome != null ? warlord : null,
+                Kraken = biome != null ? kraken : null,
             };
             if (def.Warlord is { } warDef)
                 _resolve.Add(() =>
@@ -1727,7 +1791,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies", "boss", "dragon", "colossus");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "befriend", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies", "boss", "dragon", "colossus");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -1829,6 +1893,7 @@ public static class ContentLoader
                 Hobble = Web(o, spits: false, key: "hobble"),
                 Bewitch = Bewitch(o),
                 Gore = Gore(o),
+                Befriend = Befriend(o),
                 Flight = Flight(o),
                 Dragon = Dragon(o),
                 Boss = Boss(o, o.Enum("attack", AttackKind.Slash, required: false)),
@@ -1847,6 +1912,8 @@ public static class ContentLoader
                 o.Error("only a unit that fights hand to hand can hobble (\"hobble\")");
             if (def.Bewitch != null && (!def.CanAttack || def.IsRanged))
                 o.Error("only a unit that fights hand to hand can bewitch (\"bewitch\")");
+            if (def.Befriend != null && (def.Role != UnitRole.Monster || def.Boss != null || def.Undead))
+                o.Error("only a wild beast that is no boss and not undead can be befriended (\"befriend\")");
             if (def.Boss != null && ((def.Role != UnitRole.Monster && def.Colossus == null) || !def.CanAttack))
                 o.Error("only a monster or a colossus that fights is a boss (\"boss\")");
             if (def.Colossus != null && (def.Boss == null || def.Hero || def.Machine || def.IsBoat || def.Flies || def.Role == UnitRole.Monster))
@@ -1908,8 +1975,10 @@ public static class ContentLoader
                 o.Error("is a cart (role hauler): it needs a \"carry\" and cannot have \"damage\", \"evolvesFrom\", \"lair\" or \"hiredFrom\"");
             if (def.Role == UnitRole.Boat && ((def.Seats == 0) == (def.Catch == 0) || (def.Damage > 0 && def.Carry == 0) || evolvesFrom != null || def.Lair != null || hiredFrom != null))
                 o.Error("is a boat (role boat): it needs \"seats\" (a ship) or a \"catch\" (a fishing boat), not both, and cannot have \"evolvesFrom\", \"lair\" or \"hiredFrom\", nor \"damage\" unless it has a \"carry\" (a schooner)");
-            if (def.Sails && (def.Role == UnitRole.Boat || !def.Machine || evolvesFrom != null || def.Lair != null || hiredFrom != null || def.Ram))
-                o.Error("sails (\"sails\"): it is a ship of a role other than boat, a machine, and cannot have \"evolvesFrom\", \"lair\", \"hiredFrom\" or \"ram\"");
+            // A sea monster with a deep of its own (the kraken, see MonsterSystem.Kraken.cs) swims as a ship sails.
+            bool seaBeast = def.Role == UnitRole.Monster && def.Lair?.Kraken != null;
+            if (def.Sails && !seaBeast && (def.Role == UnitRole.Boat || !def.Machine || evolvesFrom != null || def.Lair != null || hiredFrom != null || def.Ram))
+                o.Error("sails (\"sails\"): it is a ship of a role other than boat, a machine, and cannot have \"evolvesFrom\", \"lair\", \"hiredFrom\" or \"ram\" (a monster only with a \"kraken\"'s deep)");
             if (def.Deep && !def.IsBoat)
                 o.Error("is deep-draft (\"deep\") but is no boat: only a ship (role boat, or \"sails\") can be");
             if (def.Role != UnitRole.Boat && def.Seats > 0)
@@ -2182,7 +2251,7 @@ public static class ContentLoader
                 {
                     if (!_db.TryGetUnit(guards, out var g)) o.Error($"\"guards\" is \"{guards}\", which is not a unit");
                     else if (g.Lair == null || g.IsGame || g.Lair.Totem != null || g.Lair.Raid != null || g.Lair.Lurk || g.Lair.Necro != null
-                        || g.Lair.Barrow != null || g.Lair.Waylay != null || g.Lair.Rampage != null || g.Lair.Pass)
+                        || g.Lair.Barrow != null || g.Lair.Waylay != null || g.Lair.Rampage != null || g.Lair.Kraken != null || g.Lair.Pass)
                         o.Error($"\"guards\" is \"{guards}\", which cannot make a den of its own there (a monster with a \"lair\", no \"totem\", \"raid\" or \"lurk\")");
                     else def.Guards = g;
                 }
@@ -3852,6 +3921,11 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 1000, 0, required: true) });
                         break;
+                    case TechEffectType.Befriend:
+                        // { "type": "befriend", "most": 4 }: the player's workers win beasts over with food, at most that many kept at once.
+                        o.Keys("type", "most");
+                        effects.Add(new TechEffect { Type = type, Most = o.Int("most", 1, 100, 0, required: true) });
+                        break;
                     case TechEffectType.WildWoods:
                         // { "type": "wild_woods", "percent": 100 }: how many more trees the player's fairy rings count at most.
                         o.Keys("type", "percent");
@@ -4961,6 +5035,12 @@ public static class ContentLoader
                         foreach (var c in war.Chiefs) h.Add((int)c.Prey);
                         h.Add(war.Axe?.Index ?? -1); h.Add(war.Shield?.Index ?? -1); h.Add(war.Pike?.Index ?? -1); h.Add(war.Bow?.Index ?? -1);
                         h.Add(war.Relic?.Index ?? -1);
+                    }
+                    if (lair.Kraken is { } kr)
+                    {
+                        h.Add(kr.FirstTicks); h.Add(kr.Range); h.Add(kr.RiseTicks); h.Add(kr.Radius); h.Add(kr.GripTicks); h.Add(kr.Crush);
+                        h.Add(kr.Break); h.Add(kr.OpenPercent); h.Add(kr.ThrashTicks); h.Add(kr.Lash); h.Add(kr.LashTicks); h.Add(kr.LashReach);
+                        h.Add(kr.Hunger); h.Add(kr.GiveUpTicks); h.Add(kr.RestTicks); h.Add(kr.Heal); h.Add(kr.FleePercent); h.Add(kr.Relic?.Index ?? -1);
                     }
                     h.Add(lair.Prizes.Count);
                     foreach (var p in lair.Prizes)
