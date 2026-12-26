@@ -565,6 +565,9 @@ public sealed class Simulation
             Monsters.PlaceDragons(); // last of all: the dragon's lair, so every other lair is where it was before it
             Mercs.Place(); // the mercenary companies' camps after everything, so nothing else moves
             Monsters.PlaceKrakens(later: true); // the krakens' deeps out at sea after even those, each kraken coming later (MonsterSystem.Kraken.cs)
+            // The witch covens last of all, so every other lair and camp is where it was before them; none in a story mission
+            // (each is played as it was made) or in Survival (the waves are the threat there).
+            if (Mission == null && Survival < 0) Monsters.PlaceCovens();
         }
         return towns;
     }

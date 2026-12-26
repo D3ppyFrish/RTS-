@@ -982,7 +982,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow", "vault", "guise", "rivals", "kraken");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow", "vault", "guise", "rivals", "kraken", "coven");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -1264,6 +1264,36 @@ public static class ContentLoader
                         o.Error("a necromancer's lair (\"necro\") raises the dead: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\", \"waylay\" or keep a \"barrow\", \"totem\", \"pass\" or \"cave\"");
                 }
             }
+            CovenDef? coven = null;
+            if (e.TryGetProperty("coven", out var cve))
+            {
+                var r = new Obj(_errors, unit.File, "coven", $"{unit.Where}, lair, coven", cve);
+                if (cve.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"first\": 420, \"every\": 200, \"range\": 150, \"cast\": 20, \"break\": 120, \"hex\": 120, \"cut\": 25, \"pace\": 75, \"radius\": 14, \"army\": 6, \"rot\": 3, \"rotEvery\": 10 }");
+                else
+                {
+                    r.Keys("first", "every", "range", "cast", "break", "hex", "cut", "pace", "radius", "army", "rot", "rotEvery");
+                    coven = new CovenDef
+                    {
+                        FirstTicks = r.Int("first", 0, 7200, 420) * Simulation.TicksPerSecond,
+                        EveryTicks = r.Int("every", 10, 3600, 200) * Simulation.TicksPerSecond,
+                        Range = r.Int("range", 8, 1024, 150),
+                        CastTicks = r.Int("cast", 1, 600, 20) * Simulation.TicksPerSecond,
+                        Break = r.Int("break", 1, 100000, 120),
+                        HexTicks = r.Int("hex", 1, 3600, 120) * Simulation.TicksPerSecond,
+                        Cut = r.Int("cut", 0, 90, 25),
+                        Pace = r.Int("pace", 10, 100, 75),
+                        Radius = r.Int("radius", 1, 64, 14),
+                        Army = r.Int("army", 1, 200, 6),
+                        Rot = r.Int("rot", 0, 50, 3),
+                        RotTicks = r.Int("rotEvery", 1, 600, 10) * Simulation.TicksPerSecond,
+                    };
+                    if (biome == null) o.Error("a witch coven (\"coven\") needs a \"biome\": only the lairs spread across the map are covens");
+                    if (grow > 0) o.Error("a witch coven (\"coven\") does not \"grow\": killing its witches ends it");
+                    if (raid != null || rampage != null || sea != null || barrow != null || waylay != null || necro != null || roam > 0 || lurk || hunt > 0 || totemId != null || inPass || cave || spread > 0)
+                        o.Error("a witch coven (\"coven\") curses from its cauldron: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\", \"waylay\", raise the dead (\"necro\") or keep a \"barrow\", \"totem\", \"pass\" or \"cave\"");
+                }
+            }
             KrakenDef? kraken = null;
             if (e.TryGetProperty("kraken", out var kre))
             {
@@ -1423,6 +1453,7 @@ public static class ContentLoader
                 Barrow = biome != null ? barrow : null,
                 Waylay = biome != null ? waylay : null,
                 Necro = biome != null ? necro : null,
+                Coven = biome != null ? coven : null,
                 Warlord = biome != null ? warlord : null,
                 Kraken = biome != null ? kraken : null,
             };
@@ -2250,7 +2281,7 @@ public static class ContentLoader
                 if (guards != null)
                 {
                     if (!_db.TryGetUnit(guards, out var g)) o.Error($"\"guards\" is \"{guards}\", which is not a unit");
-                    else if (g.Lair == null || g.IsGame || g.Lair.Totem != null || g.Lair.Raid != null || g.Lair.Lurk || g.Lair.Necro != null
+                    else if (g.Lair == null || g.IsGame || g.Lair.Totem != null || g.Lair.Raid != null || g.Lair.Lurk || g.Lair.Necro != null || g.Lair.Coven != null
                         || g.Lair.Barrow != null || g.Lair.Waylay != null || g.Lair.Rampage != null || g.Lair.Kraken != null || g.Lair.Pass)
                         o.Error($"\"guards\" is \"{guards}\", which cannot make a den of its own there (a monster with a \"lair\", no \"totem\", \"raid\" or \"lurk\")");
                     else def.Guards = g;
@@ -4984,6 +5015,21 @@ public static class ContentLoader
                         h.Add(waylayDef.Escort);
                         h.Add(waylayDef.Carry);
                         h.Add(waylayDef.Strike);
+                    }
+                    if (lair.Coven is { } covenHash)
+                    {
+                        h.Add(covenHash.FirstTicks);
+                        h.Add(covenHash.EveryTicks);
+                        h.Add(covenHash.Range);
+                        h.Add(covenHash.CastTicks);
+                        h.Add(covenHash.Break);
+                        h.Add(covenHash.HexTicks);
+                        h.Add(covenHash.Cut);
+                        h.Add(covenHash.Pace);
+                        h.Add(covenHash.Radius);
+                        h.Add(covenHash.Army);
+                        h.Add(covenHash.Rot);
+                        h.Add(covenHash.RotTicks);
                     }
                     if (lair.Necro is { } necroHash)
                     {

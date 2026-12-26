@@ -160,6 +160,7 @@ public sealed partial class UnitMovement
         if (u.Soft[i] > 0) full = full * _sim.Combat.MoltPace(i) / 100; // soft after molting
         if (u.Webbed[i] > 0) full = full * u.WebPace[i] / 100; // caught in a giant spider's silk
         if (u.Hobbled[i] > 0) full = full * u.HobblePace[i] / 100; // bitten in the leg by a raptor
+        if (u.HexUntil[i] > _sim.Tick) full = full * u.HexPace[i] / 100; // hexed by a witch coven (MonsterSystem.Covens.cs)
         if (u.Poisoned[i] > 0 && u.NumbPace[i] > 0) full = full * u.NumbPace[i] / 100; // numbed by the Reptilians' venom
         int dance = _sim.Combat.DanceOf(i); // caught in the Fey's Ring dance (CombatSystem.RingDance.cs)
         if (dance > 0) full = full * dance / 100;

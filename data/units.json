@@ -1302,5 +1302,22 @@
     "lair": { "lore": "The kraken's arms go slack and it sinks for the last time, turning slowly as it goes down into the dark. Where it lay the sea is strewn with what it pulled under: broken masts, casks of salt fish, timber, a sea chest that bobs up and bursts open, and among the wreckage a pearl as big as a fist, glowing faintly blue.",
       "pack": 1, "guard": 3, "leash": 30, "reward": { "gold": 500, "iron": 150, "planks": 200 }, "biome": "ocean", "count": 1,
       "kraken": { "first": 960, "range": 240, "rise": 25, "radius": 6, "grip": 10, "crush": 6, "break": 300, "open": 50, "thrash": 4,
-        "lash": 30, "lashEvery": 3, "lashReach": 7, "hunger": 2, "give": 240, "rest": 180, "heal": 4, "flee": 30, "relic": "kraken_pearl" } } }
+        "lash": 30, "lashEvery": 3, "lashReach": 7, "hunger": 2, "give": 240, "rest": 180, "heal": 4, "flee": 30, "relic": "kraken_pearl" } } },
+
+  // Witch covens: three witches round a cauldron in a ring of crooked huts deep in the forest ("coven"; see
+  // MonsterSystem.Covens.cs). From the seventh minute, and "every" seconds after each ritual, they brew a curse for
+  // "cast" seconds against the biggest knot of a player's soldiers within "range" ("army" or more within "radius"), or
+  // else the players' storage nearest them in range; the player it is for hears of it at once. Hurt by "break" hit points
+  // together, or with a witch down, the ritual is broken. A curse on an army hexes those within "radius" for "hex"
+  // seconds; one on a town lies over the storage that long, hexing that player's units within "radius" while they stand
+  // there and rotting "rot" percent of the food in it every "rotEvery" seconds. Hexed, blows deal "cut" percent less and
+  // they walk at "pace" percent. Killing all three lifts every curse. First guesses for playtesting.
+  { "id": "witch", "name": "Witch", "role": "monster",
+    "description": "A crooked forest witch in a patched violet shawl and a tall bent hat, with a gnarled staff hung with charms. Three of them keep a ring of crooked huts round a bubbling cauldron deep in the forest, and from time to time they gather round it and chant a curse on the nearest town, or on an army that comes too near: the hexed strike a quarter weaker and drag their feet, and the food in a cursed town's storehouse rots away. You hear when they start brewing: hurt them enough, or kill one, before the brew is done and the ritual breaks. Kill all three and every curse they laid lifts. They fight back with bolts of green witch-fire.",
+    "speed": 5, "hp": 150, "model": "witch", "damage": 11, "attackTime": 2, "range": 8, "sight": 12,
+    "attack": "crush", "armor": { "torso": 1 },
+    "lair": { "lore": "The last of the witches falls by the cauldron and its green glow sputters and goes out. All round the clearing the charms hung in the trees stop turning, and somewhere far off a cursed storehouse smells only of bread again. In the biggest hut, behind jars of things best left unnamed, lie the gifts the townsfolk left on the stump to be spared: coin, crystal and sacks of grain, and over the door hangs the eldest witch's charm of twigs and bone.",
+      "pack": 3, "guard": 12, "leash": 18, "reward": { "gold": 150, "crystal": 30, "food": 80 }, "biome": "forest", "count": 1,
+      "prizes": { "orcs": { "relic": "hag_charm" }, "settlers": { "relic": "hag_charm" } },
+      "coven": { "first": 420, "every": 200, "range": 150, "cast": 20, "break": 120, "hex": 120, "cut": 25, "pace": 75, "radius": 14, "army": 6, "rot": 3, "rotEvery": 10 } } }
 ]

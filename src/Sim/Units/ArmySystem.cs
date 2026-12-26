@@ -1115,7 +1115,7 @@ public sealed partial class ArmySystem
             if (best < 0) continue;
             (hall, hallD, raider, raiderD) = (b, hd, best, bestD);
         }
-        return hall == null ? null : (hall, raider);
+        return hall == null ? CovenThreat(a) : (hall, raider); // with every town clear, a coven cursing one (ArmySystem.Coven.cs)
     }
 
     /// <summary>
@@ -1206,9 +1206,12 @@ public sealed partial class ArmySystem
                 nearD = d;
             }
             if (!(left && !lair.Cleared) && standing == null) continue;
-            if (!kept && !seen && !vault && _sim.Vision.At(a.Owner, lair.X, lair.Z) == Sight.Unseen) continue;
+            // A witch coven brewing a curse on the player is known (they were told where it is) and goes first, to break the
+            // ritual (MonsterSystem.Covens.cs).
+            bool brewing = _sim.Monsters.BrewsAgainst(lair, a.Owner);
+            if (!kept && !seen && !vault && !brewing && _sim.Vision.At(a.Owner, lair.X, lair.Z) == Sight.Unseen) continue;
             if (!kept && def.Rampage != null && lair.Monster.Dragon != null && !CanBringDown(a, lair)) continue; // knows when not to try
-            long ld = kept ? -1 : Dist2(lair.X, lair.Z, a.PosX, a.PosZ);
+            long ld = brewing ? -2 : kept ? -1 : Dist2(lair.X, lair.Z, a.PosX, a.PosZ);
             if (best != null && (ld > bestD || ld == bestD && lair.Id > best.Id)) continue;
             (best, bestD, beast, totem) = standing != null ? (lair, ld, -1, standing) : (lair, ld, near, null);
         }
