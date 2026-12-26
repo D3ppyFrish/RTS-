@@ -745,6 +745,8 @@ public sealed partial class AiPlayer
                 int ia = u.IndexOf(a), ib = u.IndexOf(b);
                 // Catapults always go with the wave: they are no use at home, and the wave is what screens them.
                 int c = EngineAt(sim, ib).CompareTo(EngineAt(sim, ia));
+                // So do its heroes that fight hand to hand: they lead it, and meet the rival's heroes there (hero duels).
+                if (c == 0) c = LeadsWave(sim, ib).CompareTo(LeadsWave(sim, ia));
                 if (c == 0) c = Dist2(u.X[ia].FloorToInt(), u.Z[ia].FloorToInt(), ex, ez).CompareTo(Dist2(u.X[ib].FloorToInt(), u.Z[ib].FloorToInt(), ex, ez));
                 return c != 0 ? c : a.CompareTo(b);
             });
@@ -960,7 +962,7 @@ public sealed partial class AiPlayer
         {
             if (!seen) _scouted.Add((gx, gz)); // it cannot get there
             var (hx, hz) = Middle(hall);
-            var next = tick - _seekStart <= SeekTicks ? SearchGoal(sim, hx, hz, cx, cz) : null;
+            var next = tick - _seekStart <= SeekTicks || Pushing ? SearchGoal(sim, hx, hz, cx, cz) : null;
             if (next is not var (nx, nz))
             {
                 Note(sim, "its wave has looked for the enemy long enough and comes home");

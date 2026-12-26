@@ -78,6 +78,7 @@ public sealed partial class AiPlayer
     {
         if (_leaderSet) return;
         _leaderSet = true;
+        issue(new ComputerCommand(Player)); // a computer player: see LeaderSystem.IsComputer
         if (!Smart || _leaderWanted == null) return;
         Leader = _leaderWanted == AnyLeader ? PickLeader(sim.Content, _seed, Player) : sim.Content.Leader(_leaderWanted);
         if (Leader == null) return;
@@ -120,7 +121,7 @@ public sealed partial class AiPlayer
             _ => 0,
         };
         if (_lines[m] > 0 && sim.Tick - _lineAt[m] < gap) return;
-        if (when != LeaderMoment.Greeting && sim.Tick - _lastLine < LineGapTicks) return;
+        if (when is not (LeaderMoment.Greeting or LeaderMoment.Push) && sim.Tick - _lastLine < LineGapTicks) return; // a final push is always said
         var lines = Leader.LinesAt(when);
         if (lines.Count == 0) return;
         int line = lines[(_lines[m] + Player) % lines.Count];

@@ -13,6 +13,15 @@ namespace Rts.Game;
 /// the fog of war of the sea it carries on from. Beside the map it has the sea's waves; they die away over the
 /// blocks from <see cref="WavesTo"/> to <see cref="CalmAt"/>, and from there to the horizon it lies flat.
 ///
+/// Along the map's edge it has a point to every block, where the map's own water has its points, at the same
+/// height and moved by the same waves: the two surfaces are one, with no step, gap or wall between them (the
+/// map's water has no side there: <see cref="ChunkRenderer.SeaBeyond"/>).
+///
+/// The map's bed carries on under it (<see cref="BuildBed"/>), in the land's own material. A little of the sunlit
+/// bed shows through the map's water, so with nothing under the sheet the sea past the edge was a deeper blue than
+/// the sea beside it: seen from above, a straight line across the water. And whatever reads how far off the scene
+/// is (the mist, the clouds' shadows, the soft focus) now finds past the edge what it finds this side of it.
+///
 /// Look only: nothing sails on it and the rules know nothing of it. A map with no sea along its edge (a handmade
 /// one) gets none.
 /// </summary>
@@ -22,11 +31,23 @@ public partial class OuterSea : MeshInstance3D
     private const int WavesTo = 40, CalmAt = 168;
     /// <summary>Blocks along the edge to a facet (the map's own water has one a block; twice that does here).</summary>
     private const int Along = 2;
-    /// <summary>Blocks the sheet reaches in under the map's own water, and how far (blocks) it dips there: no gap shows where they meet.</summary>
-    private const float Under = 1f, Dip = 0.04f;
+    /// <summary>
+    /// Blocks the sheet's lip reaches in under the map's own water, so not a pixel of the bed shows between them
+    /// where the two are worked out a hair apart. A millimetre: where two sheets of water lie over each other none
+    /// of the sunlit bed shows through, and the sea there is a deeper blue (a row a block wide under the map's
+    /// water was a band along the edge, seen from above, and a twentieth of a block still a hairline close up).
+    /// </summary>
+    private const float Under = 0.002f;
+    /// <summary>
+    /// Blocks the bed reaches in under the map's own, and how far (blocks) it lies under it: the map's ground ends
+    /// rounded off most of a block short of its edge, which left a dark trench along it.
+    /// </summary>
+    private const float BedUnder = 3f, BedDrop = 0.3f;
 
     /// <summary>The block level of the sea's top water along the map's edge, or -1 with no sea there.</summary>
     public int Level { get; private set; } = -1;
+    /// <summary>The block level of the top of the sea's bed along the map's edge, or -1 with no sea there.</summary>
+    public int BedLevel { get; private set; } = -1;
 
     public void Init(VoxelWorld world, TerrainMaterials terrain)
     {
@@ -37,13 +58,90 @@ public partial class OuterSea : MeshInstance3D
         GIMode = GIModeEnum.Disabled;
         // The far background of everything see-through: drawn before the smoke, mist and spray in front of it.
         SortingOffset = -4000f;
+
+        var (bed, block) = BedAtEdge(world, Level);
+        BedLevel = bed;
+        AddChild(new MeshInstance3D
+        {
+            Mesh = BuildBed(world.SizeX, world.SizeZ, bed + 1 - BedDrop, block, terrain.Opaque),
+            CastShadow = ShadowCastingSetting.Off,
+            GIMode = GIModeEnum.Disabled,
+        });
+    }
+
+    /// <summary>
+    /// What the sea at <paramref name="sea"/> lies on along the map's edge: the level and the kind of block most of
+    /// its columns there come down to.
+    /// </summary>
+    private static (int Level, BlockType Block) BedAtEdge(VoxelWorld w, int sea)
+    {
+        var levels = new int[w.SizeY];
+        var kinds = new SortedDictionary<int, int>();
+        void Look(int x, int z)
+        {
+            if (w.Get(x, sea, z) != BlockType.Water) return;
+            int y = sea;
+            while (y > 0 && w.Get(x, y, z) == BlockType.Water) y--;
+            levels[y]++;
+            int kind = (int)w.Get(x, y, z);
+            kinds[kind] = kinds.GetValueOrDefault(kind) + 1;
+        }
+        for (int x = 0; x < w.SizeX; x += 4) { Look(x, 0); Look(x, w.SizeZ - 1); }
+        for (int z = 0; z < w.SizeZ; z += 4) { Look(0, z); Look(w.SizeX - 1, z); }
+        int best = 0;
+        for (int y = 1; y < levels.Length; y++)
+            if (levels[y] > levels[best]) best = y;
+        var block = BlockType.Sand;
+        int most = 0;
+        foreach (var (kind, count) in kinds)
+            if (count > most) { most = count; block = (BlockType)kind; }
+        return (best, block);
+    }
+
+    /// <summary>
+    /// The bed under the sheet: flat, a little under the level of the map's own bed along its edge and of its
+    /// ground, from just inside the edge out as far as the sheet goes. Eight great facets: nothing of it is seen but
+    /// its colour through the water.
+    /// </summary>
+    private static ArrayMesh BuildBed(int sizeX, int sizeZ, float level, BlockType block, Material land)
+    {
+        float s = ChunkMesher.BlockSize, far = Offsets()[^1];
+        float[] xs = { -far, BedUnder, sizeX - BedUnder, sizeX + far }, zs = { -far, BedUnder, sizeZ - BedUnder, sizeZ + far };
+        var vertices = new List<Vector3>();
+        var indices = new List<int>();
+        for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++)
+        {
+            if (i == 1 && j == 1) continue; // the map itself
+            int a = vertices.Count;
+            vertices.Add(new Vector3(xs[i], level, zs[j]) * s);
+            vertices.Add(new Vector3(xs[i + 1], level, zs[j]) * s);
+            vertices.Add(new Vector3(xs[i + 1], level, zs[j + 1]) * s);
+            vertices.Add(new Vector3(xs[i], level, zs[j + 1]) * s);
+            // Facing up.
+            indices.AddRange(new[] { a, a + 1, a + 2, a, a + 2, a + 3 });
+        }
+        var normals = new Vector3[vertices.Count];
+        var colours = new Color[vertices.Count];
+        Array.Fill(normals, Vector3.Up);
+        Array.Fill(colours, LowPolyMesher.GroundColour(block, 1f, 0u));
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
+        arrays[(int)Mesh.ArrayType.Color] = colours;
+        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.SurfaceSetMaterial(0, land);
+        return mesh;
     }
 
     /// <summary>
     /// The level most of the map's edge has open water at: every fourth column round the edge is looked at, and
     /// at least a quarter of them must agree.
     /// </summary>
-    private static int SeaLevelAtEdge(VoxelWorld w)
+    public static int SeaLevelAtEdge(VoxelWorld w)
     {
         var counts = new int[w.SizeY];
         int looked = 0;
@@ -134,23 +232,34 @@ public partial class OuterSea : MeshInstance3D
 
         float[] alongX = Lines(sizeX), alongZ = Lines(sizeZ);
         int n = offsets.Length;
-        // The four sides: a strip out from each edge, and one row in under the map's own water.
+        // The four sides: a strip out from each edge.
         for (int side = 0; side < 4; side++)
         {
             bool alongIsX = side < 2;       // north and south run along X; west and east along Z
             bool low = (side & 1) == 0;     // north and west lie before 0; south and east past the size
             var along = alongIsX ? alongX : alongZ;
+            int size = alongIsX ? sizeX : sizeZ;
             float edge = low ? 0f : alongIsX ? sizeZ : sizeX;
             float sign = low ? -1f : 1f;
-            Grid(n + 1, along.Length, (r, c) =>
+            (float, float, float, float) At(float a, float outward, float mark)
             {
-                // Row 0 is the row under the map's water; the rest are the lines out.
-                float outward = r == 0 ? -Under : offsets[r - 1];
-                float mark = r == 0 ? 0f : Waves(offsets[r - 1]);
-                float y = r == 0 ? level - Dip : level;
                 float across = edge + sign * outward;
-                return alongIsX ? (along[c], y, across, mark) : (across, y, along[c], mark);
-            });
+                return alongIsX ? (a, level, across, mark) : (across, level, a, mark);
+            }
+            // From the sheet's first line out from the edge to its last, in its own facets.
+            int sheet = vertices.Count;
+            Grid(n - 1, along.Length, (r, c) => At(along[c], offsets[r + 1], Waves(offsets[r + 1])));
+            // The lip under the map's water and the line along its edge: a point to each block, as the map's own
+            // water has, with all of the waves.
+            int line = vertices.Count + size + 1;
+            Grid(2, size + 1, (r, c) => At(c, r == 0 ? -Under : 0f, 1f));
+            // From the points along the edge to the sheet's own, fewer: a fan to each of its facets.
+            for (int c = 0; c + 1 < along.Length; c++)
+            {
+                int e0 = line + (int)along[c], e1 = line + (int)along[c + 1], s0 = sheet + c, s1 = s0 + 1;
+                for (int e = e0; e < e1; e++) Facet(e, e + 1, 2 * e < e0 + e1 ? s0 : s1);
+                Facet(s0, s1, (e0 + e1 + 1) / 2);
+            }
         }
         // The four corners: the lines out of two sides crossing.
         for (int corner = 0; corner < 4; corner++)
@@ -184,5 +293,5 @@ public partial class OuterSea : MeshInstance3D
     }
 
     /// <summary>For scripted input's <c>print</c>: the sea's level and how much of it is drawn.</summary>
-    public string Describe() => Level < 0 ? "outer_sea=none" : $"outer_sea={Level} outer_sea_facets={(Mesh as ArrayMesh)?.SurfaceGetArrayIndexLen(0) / 3}";
+    public string Describe() => Level < 0 ? "outer_sea=none" : $"outer_sea={Level} outer_sea_facets={(Mesh as ArrayMesh)?.SurfaceGetArrayIndexLen(0) / 3} outer_bed={BedLevel}";
 }

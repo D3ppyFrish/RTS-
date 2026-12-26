@@ -190,6 +190,7 @@ public sealed partial class AiPlayer
         Fleet(sim, hall, home, issue);
         ForayStep(sim, hall, home, issue); // a foray party out at a weakly guarded building (AiPlayer.Forays.cs)
         AllyStep(sim, hall, home, issue); // answering its allies' calls, helping them on its own (AiPlayer.Allies.cs)
+        PushStep(sim, home, issue); // its final push once far ahead (AiPlayer.FinalPush.cs)
 
         // Defence: enemies it sees by any of its buildings are met by everyone at home, and by the wave too
         // when those at home are not enough.
@@ -202,8 +203,9 @@ public sealed partial class AiPlayer
             Doing = "defend";
             if (threat > 0) _alarm = sim.Tick;
             // The wave comes back only for a force those at home cannot see off, and from far away only for a town hall.
-            if (_wave.Count > 0 && _waveLair == 0 && threat * 100 > PowerOf(sim, home) * RecallPercent
-                && (WaveNear(sim, hx, hz, RecallRadius) || ByHall(sim, tx, tz)) && !PressesOn(sim, hx, hz))
+            // Making its final push, only a rival's force at a town hall calls it back (AiPlayer.FinalPush.cs).
+            if (_wave.Count > 0 && _waveLair == 0 && (Pushing ? PushRecall(sim, home, tx, tz) : threat * 100 > PowerOf(sim, home) * RecallPercent
+                && (WaveNear(sim, hx, hz, RecallRadius) || ByHall(sim, tx, tz))) && !PressesOn(sim, hx, hz))
             {
                 Note(sim, $"calls its wave of {_wave.Count} home to help");
                 home.AddRange(_wave);
@@ -212,7 +214,7 @@ public sealed partial class AiPlayer
                 EndWave();
             }
             // A joint attack still near home comes back for the same (AiPlayer.Joint.cs).
-            RecallJoint(sim, hall, threat * 100 > PowerOf(sim, home) * RecallPercent || ByHall(sim, tx, tz), issue);
+            RecallJoint(sim, hall, Pushing ? PushRecall(sim, home, tx, tz) : threat * 100 > PowerOf(sim, home) * RecallPercent || ByHall(sim, tx, tz), issue);
             // Archers on its wall near the enemies stay up there and shoot; the rest go to meet them.
             var afoot = home.FindAll(id => !(u.IndexOf(id) is >= 0 and var p && Posted(sim, p)
                 && Dist2(u.X[p].FloorToInt(), u.Z[p].FloorToInt(), tx, tz) <= (long)KeepPostHold * KeepPostHold));
@@ -251,7 +253,7 @@ public sealed partial class AiPlayer
                     FallBack(sim, hall, issue);
                     return;
                 }
-                if (Outmatched(sim) || Losing(sim))
+                if (!Pushing && (Outmatched(sim) || Losing(sim))) // making its final push it fights on (AiPlayer.FinalPush.cs)
                 {
                     Note(sim, $"pulls its wave of {_wave.Count} back from a fight it is losing");
                     (_beaten, _beatenAt) = (_waveWorth, sim.Tick);
@@ -290,6 +292,8 @@ public sealed partial class AiPlayer
                 int ia = u.IndexOf(a), ib = u.IndexOf(b);
                 // Catapults always go with the wave: they are no use at home, and the wave is what screens them.
                 int c = EngineAt(sim, ib).CompareTo(EngineAt(sim, ia));
+                // So do its heroes that fight hand to hand: they lead it, and meet the rival's heroes there (hero duels).
+                if (c == 0) c = LeadsWave(sim, ib).CompareTo(LeadsWave(sim, ia));
                 if (c == 0) c = Dist2(u.X[ia].FloorToInt(), u.Z[ia].FloorToInt(), ex, ez).CompareTo(Dist2(u.X[ib].FloorToInt(), u.Z[ib].FloorToInt(), ex, ez));
                 return c != 0 ? c : a.CompareTo(b);
             });
@@ -428,9 +432,13 @@ public sealed partial class AiPlayer
     /// together, not one by one as each catches sight of them), or <see cref="HardDefendRadius"/> of any
     /// other building. Gives where the one nearest a building is, and the worth of the soldiers among them.
     /// </summary>
+    // Of what Threat found last, the worth of a rival's soldiers alone (not monsters raiding it).
+    private long _threatRivals;
+
     private bool Threat(Simulation sim, out int tx, out int tz, out long power)
     {
         (tx, tz, power) = (0, 0, 0);
+        _threatRivals = 0;
         var u = sim.Units;
         long best = long.MaxValue;
         var mine = new List<(int X, int Z, long R2)>();
@@ -456,7 +464,12 @@ public sealed partial class AiPlayer
             }
             if (near == long.MaxValue) continue;
             var def = sim.Content.Units[u.Def[i]];
-            if (def.CanAttack && def.Role is not (UnitRole.Worker or UnitRole.Trader)) power += Power(def, u.Hp[i]);
+            if (def.CanAttack && def.Role is not (UnitRole.Worker or UnitRole.Trader))
+            {
+                long p = Power(def, u.Hp[i]);
+                power += p;
+                if (Rival(u.Owner[i])) _threatRivals += p;
+            }
             if (near < best) (best, tx, tz) = (near, x, z);
         }
         return best != long.MaxValue;
@@ -523,6 +536,12 @@ public sealed partial class AiPlayer
         }
         var ready = new List<int>(home);
         ready.RemoveAll(_mending.Contains);
+        // Its heroes that fight hand to hand join first, so one trained after the wave set out still goes to lead it.
+        ready.Sort((a, b) =>
+        {
+            int c = LeadsWave(sim, u.IndexOf(b)).CompareTo(LeadsWave(sim, u.IndexOf(a)));
+            return c != 0 ? c : a.CompareTo(b);
+        });
         int guard = Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim) / 100);
         if (ready.Count - guard >= JoinSize) _joining.AddRange(ready.GetRange(0, ready.Count - guard));
         // Across the water from the wave, they go by ship (see Lift).

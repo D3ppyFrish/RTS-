@@ -844,6 +844,7 @@ public sealed class Simulation
             case ArmyGeneralCommand agc: Armies.Apply(agc); break;
             case ArmyPlanCommand apl: Armies.Apply(apl); break;
             case LeaderCommand ld: Leaders.Apply(ld); break;
+            case ComputerCommand cc: Leaders.Apply(cc); break;
             case LeaderSaysCommand ls: Leaders.Apply(ls); break;
             case ArmyCommand am: Armies.Apply(am); break;
             case ArmyGoalCommand ag: Armies.Apply(ag); break;

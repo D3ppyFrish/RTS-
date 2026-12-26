@@ -91,6 +91,11 @@ public sealed class RigDef
     /// skinned (see <see cref="Sculpted.SkinnedParts"/>), and it moves as <see cref="DetailedUnits.PlaceSkel"/> has it.
     /// </summary>
     public Skeleton? Bones;
+    /// <summary>
+    /// For a beast on four legs with a rig of its own, its bones: skinned parts as for <see cref="Bones"/>, moved as
+    /// <see cref="DetailedUnits.PlaceBeast"/> has it.
+    /// </summary>
+    public BeastSkeleton? Beast;
 }
 
 /// <summary>
@@ -182,6 +187,8 @@ public partial class DetailedUnits : Node3D
         public bool OnePiece;
         /// <summary>Its bones, if it is rigged: it then moves as <see cref="PlaceSkel"/> has it rather than <see cref="Place"/>.</summary>
         public Skel? Skel;
+        /// <summary>A beast's bones, if it has them: it then moves as <see cref="PlaceBeast"/> has it.</summary>
+        public Beast? Beast;
         /// <summary>What it shoots, loading as a crossbow is loaded, is a dart put in a pipe, not a bolt laid on a stock.</summary>
         public bool Pipe;
     }
@@ -288,7 +295,7 @@ public partial class DetailedUnits : Node3D
     /// <summary>A level of a sculpted rig at <paramref name="step"/>: its low-poly meshes if it has them, else its voxels.</summary>
     private Level MakeLevel(RigDef def, int step, float reach, bool near, List<int> tris) =>
         def.Meshes?.Invoke(step) is { } m
-            ? MakeLevel(m.Parts, m.Triangles, Sculpt.UnitSize * step, reach, near, tris, skinned: def.Bones != null)
+            ? MakeLevel(m.Parts, m.Triangles, Sculpt.UnitSize * step, reach, near, tris, skinned: def.Bones != null || def.Beast != null)
             : MakeLevel(def.Build(step), Sculpt.UnitSize * step, reach, near, tris);
 
     private Level MakeLevel(ArrayMesh[] meshes, int triangles, float voxelSize, float reach, bool near, List<int> tris, bool skinned = false)
@@ -337,6 +344,7 @@ public partial class DetailedUnits : Node3D
                 StrideMetres = def.StrideBlocks * ChunkMesher.BlockSize, LegSwing = def.LegSwing, ArmSwing = def.ArmSwing,
                 Lean = def.Lean, Bob = def.Bob * Sculpt.UnitSize, Blow = def.Blow, Fours = def.Fours,
                 Skel = def.Bones is { } bones ? MakeSkel(bones) : null,
+                Beast = def.Beast is { } beast ? MakeBeast(beast) : null,
             };
         }
         else if (Hand(model) is { } grids)
@@ -364,7 +372,8 @@ public partial class DetailedUnits : Node3D
             float tall = 0f;
             foreach (var mesh in rig.Levels[Math.Min(1, rig.Levels.Length - 1)].Meshes)
                 if (mesh.GetSurfaceCount() > 0) tall = Math.Max(tall, mesh.GetAabb().End.Y);
-            rig.Size = rig.Skel is { } sk ? sk.Waist.Y : rig.Pivots[rig.Body].Y > 0f ? rig.Pivots[rig.Body].Y : Math.Max(0.1f, tall / 3f);
+            rig.Size = rig.Skel is { } sk ? sk.Waist.Y : rig.Beast is { } four ? four.Waist.Y
+                : rig.Pivots[rig.Body].Y > 0f ? rig.Pivots[rig.Body].Y : Math.Max(0.1f, tall / 3f);
             // Imported models cut into limbs run with a stride in proportion to their legs: four and a half times the
             // hip's height a cycle, so at a run (four blocks a second) a person's legs go round about one and a half
             // times a second, not a frantic three.
@@ -407,6 +416,7 @@ public partial class DetailedUnits : Node3D
         _delta = Math.Clamp(delta, 0.0001f, 0.1f);
         _frameNo++;
         Shafts.Clear();
+        BeginBeasts();
         // Now and then, forget the units not drawn for a while.
         if (_frameNo % 600 == 0)
         {

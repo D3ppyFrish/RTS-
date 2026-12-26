@@ -526,7 +526,13 @@ A generated map is an island, and the sea does not stop at its edge: `OuterSea.c
 water in the same material from the edge out to the horizon (found from the water standing on the map's rim,
 `SeaLevelAtEdge`; a handmade map with land at its edge gets none; `outer_sea` in `print`). It has the map's
 waves for its first 40 blocks, fading to flat by 168 (the share of the waves a point has is its UV.x), and its
-facets grow with the distance.
+facets grow with the distance. The map's bed carries on under it in the land's material (`BuildBed`, at the level
+and of the block most of the rim's sea lies on, `BedAtEdge`; `outer_bed` in `print`): a little of the sunlit bed
+shows through the map's water, and without one the sea past the edge was a deeper blue than the sea beside it.
+Along the map's edge the sheet has a point to every block, where the map's water has its own, moved by the same
+waves, and the map's water has no side at the edge of the world while the sea goes on beyond it
+(`ChunkRenderer.SeaBeyond`, `LowPolyMesher.SeaBeyond` in `BuildWater`): one surface, with no line where the map
+ends.
 
 The last thing done to the picture is its grade (`WorldLighting.Grade.cs`, the full renderer only): a 32-cubed
 table of colours the tone mapper looks every pixel up in (`Environment.AdjustmentColorCorrection`), written from
@@ -538,7 +544,9 @@ A colour already of the hue the grade pushes toward is pushed less (`Pushed`), s
 the land without turning a sea that is blue already to ink. With the camera within 30 metres of what it looks
 at, the land far behind goes softly out of focus (`WorldLighting.Focus.cs`: the engine's depth of field on the
 camera, far side only, at its softest from 12 metres in; Lighting at High or Ultra and the Options panel's
-Soft focus up close, `GameSettings.SoftFocus`; `soft_focus` in `print`).
+Soft focus up close, `GameSettings.SoftFocus`; `soft_focus` in `print`). Water is see-through and leaves no
+depth, so while the soft focus is on a sheet that draws nothing lies on the sea and marks its surface for the
+focus (`SeaAt`, `sea_marked` in `print`): without it the sea was focused as its bed, and soft round a ship.
 By night the water is rougher to the light (`moonlit` in the water's shader, from `TerrainMaterials.SetNight`)
 and the moon's highlights are turned down (`WorldLighting.MoonGlint`), so the moon lays a broad path on the sea
 where a low camera saw a white pillar.
@@ -826,6 +834,27 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   (`--lab-speed=N` blocks a second), `strike`, `work`, `tend` (a healer's heal every two seconds), `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
   a rig through its joints with each part tinted, to see what goes with which bone; the scripted input's
   `lab YAW PITCH DISTANCE [SLOT [HEIGHT]]` aims the camera at the row.
+- **Beasts** (`Sculpted.Beasts`, `DetailedUnits.Beasts`): a four-legged beast with a beast rig beside its meshes
+  (`game/models/lowpoly/NAME.beast.gz`: the wolf, boar, deer (the elk too), shade stalker, blight hound and pack
+  pony) has bones of its own: hips, chest, neck, head and tail, and four legs of thigh, shin and foot, the skin
+  bending at each joint. `scripts/rig-beast.py NAME` makes the file from the model's shape alone (numpy and scipy;
+  `--all` for every beast in its `BEASTS` list, which also holds the few hints a shape needs, such as where a
+  bushy tail ends; `--map=OUT.png` to draw each part in its own colour); run it again whenever the model is made
+  again. A beast's legs go round as fast as the ground goes by, at the gait its speed and the length of its legs
+  call for (`PaceOf`): a walk with each foot down in turn, a trot on diagonal pairs, a canter, then a gallop with
+  the back arching and stretching and a moment in the air, each foot planted where it lands until it lifts, the
+  head and tail following on springs. Standing, it shifts its weight, looks about, and a grazer puts its head
+  down to the grass. It fights as its kind does (`BeastWays`): the wolf, shade stalker and blight hound lunge and
+  bite, shaking what they have hold of; the boar and the stag lower their heads and hook upward; the pony rears
+  and strikes with its forefeet. Struck, it shies from the blow; killed, its legs buckle under it and it goes
+  over onto its side, legs limp (`DyingBeast`). `--beasts=off` draws them in one stiff piece as before;
+  `--lab=paces:MODEL,...` takes beasts from a slow walk up to `--lab-speed` and back, a step up every two and a
+  half seconds, and `--lab-gap=COLUMNS` and `--lab-turn=DEGREES` space a lab row and turn it (`--lab-turn=90`
+  shows it side-on to a camera at yaw 0). `print` gives `beast_rigs` (rigs read), `beasts` (beasts drawn on their
+  bones in the last frame), `beast_walks`, `beast_trots`, `beast_canters`, `beast_gallops` (frames one was drawn
+  moving at each gait), `beast_blows` and `beast_falls` (frames one was drawn in a blow, and falling dead);
+  `scripts/ui-beasts-screenshots.sh` has a wolf, a boar and a blight hound fight a spearman each and then runs
+  all six through their paces, and checks those counts.
 - **Sculpted units** (`Sculpt`, `Sculpted`): the Orcs' spearman and worker, the wolf, the wolf rider, and a
   stone golem with an orc on its back are modelled in shapes (balls, tapered limbs, boxes with bevelled
   edges, armour plates with a raised rim and rivets, straps) in units of a thirty-second of a block
@@ -884,6 +913,10 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   scale guard itself made over by `scripts/restyle/swamp_king.py` (no Meshy model): mesh and voxel copy grown a quarter
   bigger, the scales darkened and mossy, the club's teeth black obsidian, and a round crown of bone spikes with a lit
   amber stone set on the skull; rigged after with `scripts/rig-lowpoly.py swamp_king`.
+  The six champions (orc warchief, dwarf thane, brood champion, elven blademaster, thorn knight, death knight) are made
+  the same way by `scripts/restyle/champions.py` from the orc spearman, the ironshield, the skitterling, the glade warden,
+  the sprite and the skeleton: grown 15 to 60%, repainted by a colour rule each and crowned (tusks, gold, crystal,
+  silver, thorns, black iron); the four that stand like people rigged after with `scripts/rig-lowpoly.py`.
   Clan Kage's worker, sapper, kunoichi, shinobi, shuriken thrower, shadow caster and master ninja are Sawyer's
   Settlers made ratfolk by `scripts/restyle/kage.py` (`ratify`: grey-brown fur with a pale muzzle, a pointed snout
   with a pink nose and whiskers, red eyes, big round ears and a long bare tail, dressed in dark ninja wrappings with a

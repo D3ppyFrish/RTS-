@@ -1283,6 +1283,12 @@ public sealed record ShipGoodsCommand(int PlayerId, int[] Units, int Dock) : Uni
 public sealed record LeaderCommand(int PlayerId, int Leader) : Command(PlayerId);
 
 /// <summary>
+/// Marks the player as a computer player (see <see cref="LeaderSystem.IsComputer"/>). A computer player gives it once, as
+/// it starts, so every machine and a replay know it.
+/// </summary>
+public sealed record ComputerCommand(int PlayerId) : Command(PlayerId);
+
+/// <summary>
 /// The player's leader says one of its lines (an index into <see cref="Content.LeaderDef.Lines"/>) to every other player in the
 /// match, as an alert (see <see cref="LeaderSystem"/>).
 /// </summary>

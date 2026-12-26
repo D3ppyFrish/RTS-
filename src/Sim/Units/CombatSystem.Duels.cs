@@ -41,8 +41,11 @@ public enum DuelOutcome : byte
 /// </summary>
 public sealed partial class CombatSystem
 {
-    /// <summary>Columns within which a hero calls out an enemy hero.</summary>
-    public const int ChallengeRadius = 10;
+    /// <summary>
+    /// Columns within which a hero calls out an enemy hero: across the fight, not only blade to blade (it was 10, and in long
+    /// computer matches rival heroes in the same battle were seldom that close), the two striding to meet in the ring.
+    /// </summary>
+    public const int ChallengeRadius = 18;
 
     /// <summary>Columns round the middle between the two that their duel's ring takes.</summary>
     public const int RingRadius = 4;

@@ -1801,6 +1801,14 @@ public static partial class UnitModels
         "erlking" => Make("stone_giant")!.Recolor(Rock, Leaf).Recolor(DarkRock, Leaf).Recolor(Fire, Bone)
             .Box(-9, 44, -1, 8, 46, 0, Bone)                                             // the antlers
             .Box(-3, 18, 6, 2, 19, 7, Team),                                             // the belt
+        // The champions (sculpted close up by scripts/restyle/champions.py): in the blocky look, their faction's soldier
+        // repainted, as the colossi are the stone giant's.
+        "orc_warchief" => Make("orcs/spearman")!.Recolor(Steel, Dark).Recolor(Iron, Dark),
+        "dwarf_thane" => Make("ironshield")!.Recolor(Steel, Gold),
+        "brood_champion" => Make("skitterling"),
+        "elf_blademaster" => Make("glade_warden"),
+        "thorn_knight" => Make("sprite"),
+        "death_knight" => Make("skeleton")!.Recolor(Bone, Dark),
         "wolf_rider" => new Builder().Wolf(DarkFur, Fur, big: true)
             .Box(-3, 6, -4, 2, 9, 1, TeamDark)                                           // saddle cloth down the flanks
             .Orc(lift: 4, legs: false)
