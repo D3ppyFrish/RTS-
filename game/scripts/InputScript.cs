@@ -303,6 +303,32 @@ public sealed class InputScript
                 _untilLeft = 3600;
                 return false;
             }
+            case "untilteam":
+            {
+                // untilteam KIND [N]: until N (1) combo moves of that kind (cover, check, charge, pincer, finisher) have been made
+                // (CombatSystem.Combos.cs); kill: until a finisher that killed its mark is among those just made.
+                string kind = parts.Length > 1 ? parts[1].ToLowerInvariant() : "finisher";
+                int most = parts.Length > 2 ? Int(parts, 2, 1) : 1;
+                static int Kills(Rts.Sim.Simulation sim)
+                {
+                    int n = 0;
+                    foreach (var c in sim.Combat.Combos)
+                        if (c.Kind == Rts.Sim.Units.ComboKind.Finisher && c.Killed) n++;
+                    return n;
+                }
+                _until = () => main.Sim is { } sim && kind switch
+                {
+                    "cover" => sim.Combat.ShieldCovers,
+                    "check" => sim.Combat.SpearChecks,
+                    "charge" => sim.Combat.CounterCharges,
+                    "pincer" => sim.Combat.Pincers,
+                    "kill" => Kills(sim),
+                    _ => sim.Combat.ComboFinishers,
+                } >= most;
+                _untilWhat = $"{most} combo move(s): {kind}";
+                _untilLeft = 3600;
+                return false;
+            }
             case "untilbuilt":
                 // How long a site takes goes by when its builders set out, which a script cannot time to the tick.
                 _until = () =>

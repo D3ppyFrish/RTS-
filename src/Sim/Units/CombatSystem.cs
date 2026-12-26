@@ -410,6 +410,7 @@ public sealed partial class CombatSystem
         StepDuels(); // heroes calling each other out, duels ending and their rings cleared (CombatSystem.Duels.cs)
         StepBosses(); // bosses' telegraphed moves, wounds, and soldiers stepping out of the rings (CombatSystem.Bosses.cs)
         StepColossi(); // colossi toppling onto whoever is under them (CombatSystem.Colossi.cs)
+        StepCombos(); // combo moves: reeling wearing off, archers aimed at and covered (CombatSystem.Combos.cs)
         MarkOpenings(); // who has left itself open this tick, for reading the fight (CombatSystem.Openings.cs)
         Scatter(tick); // soldiers stepping out of a big shot's splash (CombatSystem.Openings.cs)
         for (int i = 0; i < u.Count; i++) StepUnit(i);
@@ -493,6 +494,8 @@ public sealed partial class CombatSystem
             return;
         }
         var def = Def(i);
+        // A foot soldier standing cover for an archer of its side (CombatSystem.Combos.cs).
+        if (u.Covering[i] != 0 && Cover(i)) return;
         // A healer hanging back walks behind the most hurt ally it sees (CombatSystem.BackLine.cs).
         if (Tend(i, def)) return;
         // A badly wounded soldier pulls back to a healer to be patched up (CombatSystem.PatchUp.cs).
@@ -559,6 +562,11 @@ public sealed partial class CombatSystem
             // A healer keeps out of the fighting: it stops where it is, behind the line (CombatSystem.BackLine.cs).
             if (u.Order[i] != UnitOrder.Idle) Halt(i);
         }
+        else if (b == null && Braces(i, def, t))
+        {
+            // A spearman a rider is charging stands to take it on the point (CombatSystem.Combos.cs).
+            if (u.Order[i] == UnitOrder.Chase) Halt(i);
+        }
         else
         {
             Chase(i, t, b);
@@ -609,7 +617,8 @@ public sealed partial class CombatSystem
             // One in disguise is let be unless it was named in an order (MonsterSystem.Skinchangers.cs).
             if (t >= 0 && !u.Delving[t] && (u.Guise[t] == 0 || order == CombatOrder.Attack) && Foes(i, t) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
                 && (order == CombatOrder.Attack || (!u.Subdued[t] && !OutOfDepth(i, def, t) && (Within(i, t, hold ? Reach(i, def, t) : Sight(i, def, t) * Leash)
-                    || order == CombatOrder.Guard && !hold && TownGuard(i) && _sim.Vision.SeesUnit(u.Owner[i], t))))
+                    || order == CombatOrder.Guard && !hold && TownGuard(i) && _sim.Vision.SeesUnit(u.Owner[i], t)
+                    || !hold && SeeksDuel(i, t)))) // a hero going to meet a rival hero for a duel (CombatSystem.Duels.cs)
                 && (order != CombatOrder.Guard || NearCharge(i, t, LeashOf(i)))
                 && !Veiled(i, t) // lost in the smoke (CombatSystem.Smoke.cs)
                 && !BlindedFrom(i, t)) // out of sight in the dark (CombatSystem.Darkness.cs)
@@ -735,7 +744,7 @@ public sealed partial class CombatSystem
                     // Nobody goes after wild game on their own: hunters shoot it, and an explicit order still attacks it.
                     if (Def(j).IsGame) continue;
                     if (guard ? !_sim.Cities.Repels(i, j) : u.Town[j] != 0 && u.Owner[j] == Simulation.WildPlayer) continue;
-                    if (monster && _sim.Monsters.Spares(i, j)) continue;
+                    if (monster ? _sim.Monsters.Spares(i, j) : _sim.Monsters.LeavesBe(i, j)) continue;
                     int dy = u.Y[i] - u.Y[j];
                     // A flyer dives at what it goes after, however far below (UnitMovement.Flight.cs).
                     if (!def.IsRanged && !def.Flies && Math.Abs(dy) > MeleeSearchHeight) continue;
@@ -1183,6 +1192,8 @@ public sealed partial class CombatSystem
             u.ChargeLeft[i] = 0;
             return true;
         }
+        // A rider's first blow after not striking for a while is a charge's (a spear may check it, CombatSystem.Combos.cs).
+        _freshBlow = u.LastFight[i] == 0 || _sim.Tick - u.LastFight[i] >= FreshTicks;
         int gore = GoreBlow(i, def); // a tusker's charge (CombatSystem.Gore.cs): any blow ends the run
         if (b != null && def.Keg != null)
         {
@@ -1228,7 +1239,14 @@ public sealed partial class CombatSystem
             u.ChargeLeft[i] = 0;
             return true;
         }
-        var (part, dealt, blocked) = Wound(i, def, t, splash: false, gore);
+        // A soldier covering the archer shot at catches the shot on its shield (CombatSystem.Combos.cs).
+        int catcher = Catcher(i, def, t);
+        if (catcher >= 0)
+        {
+            Caught(i, catcher, t);
+            t = catcher;
+        }
+        var (part, dealt, blocked) = Wound(i, def, t, splash: false, gore, catcher >= 0 ? CoverPercent : 100);
         int drunk = dealt;
         if (def.Splash > Fix64.Zero)
         {
@@ -1298,6 +1316,7 @@ public sealed partial class CombatSystem
             if (!splash) damage = Rolled(i, t, damage); // dragged under by the Reptilians' Death roll (CombatSystem.DeathRoll.cs)
             if (!splash) damage = Shatter(i, def, t, damage); // a heavy blow on the frozen (CombatSystem.Elements.cs)
             if (ambush > 0) damage = damage * (100 + ambush) / 100;
+            if (!splash) damage = ComboBlow(i, def, t, damage); // combo moves: a finisher, a pincer, a spear's check (CombatSystem.Combos.cs)
             if (gore > 0)
             {
                 damage = damage * (100 + gore) / 100; // a tusker's charge gores (CombatSystem.Gore.cs)

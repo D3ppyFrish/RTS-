@@ -653,6 +653,62 @@ All the numbers are first guesses for playtesting.
   round that soldier, 4 columns out to the side of the way it does not stand on, then straight at its target once past.
   Riding at the back line it does not turn on the soldiers it passes (an enemy archer, caster or healer it can hit
   still turns it). The numbers are first guesses for playtesting.
+- **Combo moves** (`CombatSystem.Combos.cs`, `ComboTests`; no tech, every faction): a player's soldiers of different kinds
+  team up by themselves when the fight suits (a computer player's too; wild monsters do not, but can be set up), so a
+  mixed army does more than the sum of its parts:
+  - *Shield cover*: an archer (any unit of the ranged role, on the ground) that an enemy shooter is aiming at is covered by
+    the nearest free foot soldier of its side (line or heavy infantry within 6 columns, fighting on its own or on an
+    attack-move or patrol, not locked in a melee, not holding its ground). It walks to 1.5 columns from the archer towards
+    the shooter and stands there, shield up, facing it. A shot (not a splash, not a lob) from that side that passes it is
+    caught by it instead of the archer, and deals it half. The cover holds 3 seconds after the archer was last aimed at,
+    and ends at once if a foe comes within its reach (it fights), then it waits 2 seconds before covering again.
+  - *Spear check and counter-charge*: a rider's first blow in a charge (it had not struck for 2 seconds) on a standing
+    spearman (line infantry not walking or chasing, not in a shield wall, which repels as ever) deals half and leaves the
+    rider **reeling**. Up to 3 free soldiers of the spearman's side go for the rider: riders within 12 columns first, then
+    other melee within 6. A spearman left to itself **stands to the charge**: when the foe it is going for is a rider
+    coming at it (the rider's own target, its blow still a charge, able to be set up) within 5 columns, it stops and
+    lets the rider come, so the charge lands on a standing spear. One sent at that rider by name runs on, and a
+    horse archer, a wild beast or a rider going for somebody else is no charge to stand to.
+  - *Pincer*: a melee blow from behind on a foe locked in a fight with a soldier of the striker's side of another role
+    (a rider and a spearman, say; two of a kind make no pincer) deals 150% and leaves it reeling.
+  - *Finisher*: a reeling unit can neither walk nor strike for a second (battle sense counts it helpless, so soldiers in
+    reach turn on it), and the next blow or shot on it from another unit of the setter's side deals double and ends it.
+    A unit can be set up again only 6 seconds later. Heroes, colossi, bosses, duelists, machines, ships and illusions are
+    never set up.
+  - Each combo has a look, a word and a sound of its own (`CombatRenderer.Teamwork.cs`, looks only):
+    - a cover stands behind the bow of a shield of light drawn on the ground towards the shooter, a thread of light
+      back to its archer and a small shield over the archer's head; a shot it catches rings off a big shield of light
+      that swells and fades, with ripples, sparks and the arrow's splinters ("Covered!", a whistle and a clang);
+    - a spearman standing to a charge has a hedge of points of light set in the ground towards the rider behind a bow
+      of gold, tighter and brighter as the rider closes;
+    - a spear checking a charge bursts into an eight-pointed star, cracks run out through the ground and the rider is
+      thrown back off the point ("Checked!", the shaft's crack and a thump); a ring sight closes on whoever reels,
+      with gold stars going round its head;
+    - the counter-charge is a line of gold arrowheads flowing from each soldier who goes in to the reeling rider, the
+      wind streaming off them as they run ("Counter-charge!" once for each rider, and a short horn call);
+    - a pincer is two jaws of light snapping shut on the foe from the two soldiers' sides, and shoves it ("Pincer!",
+      two rings of steel);
+    - a finisher is drawn by who lands it: two crossed cuts from a foot soldier ("Finisher!"), a lance of light run
+      through the foe from a rider ("Run through!"), the ring sight snapping shut on an archer's shot ("Bullseye!"), a
+      star of arcane light from a caster. The struck is thrown back; one it kills ("Finished!", "Ridden down!",
+      "Blasted!") is thrown clear of the fight under a pillar of red-gold light. Finishers by one side close together
+      within 8 seconds count up ("Finisher x2!", "x3!"), the word growing and turning gold.
+
+    The unit panel says "reeling, wide open to a finisher", "standing cover for an archer" and "standing to take a
+    charge on its spear". Normal and
+    Hard computer players train the other half of a pair: foot soldiers count 150% at the barracks while they have fewer
+    than their archers, riders while they have fewer than a third of their spearmen. The numbers are first guesses.
+    `shield_covers`, `spear_checks`, `counter_charges`, `pincers`, `combo_finishers`, `reeling`, `standing_cover`,
+    `standing_to_charge`,
+    `team_drawn`, `finisher_run`, `team_knocks`, `team_flung` in `print`; `untilteam KIND [N]` in `InputScript.cs`
+    (cover, check, charge, pincer, finisher, kill); `scripts/ui-teamwork-screenshots.sh`; the match runner's
+    `--standings` ends with how often each was made in the match.
+
+    A match can be played without combo moves (`CombatSystem.Teamwork`, set before the first tick; the match runner's
+    `--no-combos` with `--ai`): nobody covers, stands to a charge, checks, pincers or finishes, computer players train
+    as they did without them, and the match plays as it did before there were any. Its log says so (`no-combos 1`,
+    `CommandLog.NoCombos`), so it replays the same anywhere. The game and every other script leave them on;
+    CI's five AI matches (`scripts/ai-matches.sh`) are played without them, see [Winning and computer players](#winning-and-computer-players).
 - **Patching up the wounded** (`CombatSystem.PatchUp.cs`, `PatchUpTests`): a player's melee soldier (not an archer,
   caster, healer, machine, ship or worker) fighting on its own, an attack-move or a patrol, down to a third of its hit
   points with a healer of its side in sight, pulls back: it walks to 2 columns behind the nearest such healer, on the
@@ -1314,7 +1370,9 @@ facing the enemy, so a line that digs in throws up a line of works. The numbers 
 - **Computer players** from Easy up (`AiPlayer.FieldWorks.cs`): when at least 3 rival soldiers are coming at a town hall
   (on the move or after a target) from 32 to 56 columns away and none is nearer, its idle soldiers at home dig in the work
   that suits them, facing them. Its defenders then hold their works while the rivals come: shooters stay in them, melee
-  until a rival is within 5 columns (`HoldsWork`).
+  until a rival is within 5 columns (`HoldsWork`). Hard's defence leaves them there too when the rivals it is meeting are
+  within 56 columns of the work (`HoldsWorkAgainst`); before, it called the diggers off at once and almost no work was
+  finished.
 
 ## Automation
 
@@ -2109,19 +2167,27 @@ leave clear, whose result moves both armies.
   | Thorn knight (`thorn_knight`) | Fey | The Wild Hunt | line infantry, 170 hit points, a quick lance; her enchanters' spells come round sooner |
   | Death knight (`death_knight`) | Gravebound | The reaping | heavy infantry (undead), 220 hit points, each blow takes 6 morale; raised for 40 souls too |
 
+  Each (and the swamp king) costs only food, wood and stone, never iron: iron needs Smelting, which computer Orcs, Elves and
+  Fey reached so late that they often never trained their champion (issue #613).
   Computer players research the tech that opens their champion early (after Lurkers' strike in their order) and train it
-  at once, as they do the swamp king (`AiPlayer.HonourHero`); it then marches with their waves, so rival champions meet.
+  at once, as they do the swamp king (`AiPlayer.HonourHero`), saving up for it first (training no soldier that would spend a
+  good it still lacks, `AiPlayer.SavingFor`, as for a colossus) once a barracks of theirs can train it; it then marches with their waves and stays out of their
+  hunting, foray, ruin and world-event parties (`AiPlayer.LeadsWave`), so rival champions meet rather than fall to a lair.
   Models: `scripts/restyle/champions.py`, each the faction's soldier grown bigger, repainted and crowned.
 - **Calling out** (twice a second): a hero fighting on its own (or on an attack order) weighs each enemy hero that could
   duel within 18 columns that it sees (`ChallengeRadius`: across the fight, the two striding to meet in the ring),
-  one-on-one (hit points times damage a second), and calls out the one it beats most if it beats it by its boldness's mark: Steady 110%, Cautious 150%, Bold 90% (`ChallengePercent`). One whose side round it
+  one-on-one (hit points times damage a second), and calls out the one it beats most if it has at least its boldness's mark of the other's might: Steady 90%, Cautious 130%, Bold 70% (`ChallengePercent`; Steady was 110% and the champions are near equals, so only the orc warchief, the strongest, ever called anyone out: issue #613). One whose side round it
   is losing (under two thirds of the enemy's might, as hero tactics weigh sides) gambles on 25 less (`DesperatePercent`).
 - **Answering**: the one called out takes it up if it has at least its own mark of the other's might: Steady 75%, Cautious
   100%, Bold 55% (`AcceptPercent`; lower than calling out, as a refusal costs), 25 less with its side losing, and at least
-  100% with its side over twice as strong (no need to risk itself when the fight is won). So two Steady heroes duel when one
-  is a tenth to a third stronger. A refusal costs the refuser's side within 16 columns 10 morale and gives the challenger's
+  100% with its side over twice as strong (no need to risk itself when the fight is won). So two Steady heroes duel when
+  neither is over a third stronger than the other: equals always. A refusal costs the refuser's side within 16 columns 10 morale and gives the challenger's
   as much (`RefuseMorale`); neither hero calls out or is called out for 20 seconds (`RestTicks`). A hero walking off on a
   plain move does not hear the call.
+- **Going to meet a rival** (`SeekRadius`): a hero fighting on its own (not on an attack order, a guard or holding its
+  ground) with no rival hero within the challenge radius, that sees one within 40 columns it would call out, makes for it,
+  fighting through whoever stands in its way, and calls it out once within 18 columns. It keeps after it out of its sight
+  while both can still duel; one already at a rival hero or a boss fights that one out first. Counted as `DuelSeeks`.
 - **The duel**: the two square off for a second and a half (`SquareTicks`), then fight only each other, whatever they were
   told: orders from their armies or hero tactics wait. Nobody else picks either as a target, the moves of bosses and
   colossi pass the two by (their rings, sweeps and stamps strike everyone else in reach), and the players' soldiers
@@ -2764,7 +2830,7 @@ areas, and Orcs who beat a wolf keep it.
     (`"radius"`, `KrakenRises`, drawn as a ring of reddened foam that fills in and pulses faster as it closes), and **2.5
     seconds later** (`"rise": 25`, in tenths) they close on the boat still in the ring nearest its middle, the prey first.
     A boat that sails out of the ring in time is **missed**: the kraken thrashes at the surface for 4 seconds
-    (`"thrash"`), then hunts on.
+    (`"thrash"`), then hunts on. Missed three times on one hunt (`"misses"`), it gives up and goes home to rest.
   - **The grip**: the boat is held fast (it does not sail), crushed for 6 a second (`"crush"`), and the kraken's free arms
     lash the nearest other enemy boat within 7 for 30 every 3 seconds (`"lash"`, `"lashEvery"`, `"lashReach"`). After
     **10 seconds** (`"grip"`) it **drags the boat under** with everyone aboard (`KrakenDragsDown`), and half of what the boat
@@ -2881,40 +2947,42 @@ areas, and Orcs who beat a wolf keep it.
 
 ### Befriending beasts
 
-`src/Sim/Units/MonsterSystem.Befriend.cs`, tests in `BefriendTests`. Every side, not only the Orcs, can win wild beasts
-over without a fight.
+`src/Sim/Units/MonsterSystem.Befriend.cs`, tests in `BefriendTests`. The Elves' way with beasts: where the Orcs beat a
+beast and keep it, the Elves win the beasts of the wood over without a fight. No other faction can.
 
-- **Beast handling** (`beast_handling` in `data/techs.json`, the `befriend` effect with `most` 4,
-  `EconomySystem.BefriendMost`): a shared tech after Beast lore (so after clearing a lair), 80 food and 40 wood, 40
-  seconds. Beast lore has the wild leave workers alone, so a worker can walk right up to a beast at its den.
-- **Which beasts**: a monster with `befriend` in `data/units.json` (`BefriendDef`): the wolf (50 food, 6 seconds), wild
-  boar (60, 7), giant spider (60, 7), cave crawler (40, 5), shade stalker (80, 8), elk (70, 8), harpy (80, 8), bog
-  horror (100, 9), giant crab (100, 9) and rockmaw (150, 12). People (gnolls, bandits, pirates, the warlord's band),
-  the undead, bosses and city-state guards cannot be befriended.
-- **Coaxing** (`BefriendCommand`): the nearest of the workers sent walks up to the beast (within `CoaxReach`, 3
-  columns, following it if it moves), sets out its food (paid from the storage nearest it when the coaxing starts; it
-  waits while the food is short) and coaxes it while the beast is calm: not fighting, not struck, not under the ground.
-  The beast stands still while it is fed. After the beast's seconds of calm coaxing it is the player's at the hit points
-  it had, a fighter, scout and guard as any recruited beast; its packmates stay wild, and the lair counts it as beaten
-  by the player when it comes to clearing. A worker that is struck runs off and the food set out is lost; another
-  order, or 60 seconds without winning it over (`CoaxGiveUp`), ends it too. One worker coaxes a beast at a time.
-- **At most four beasts** (`MonsterSystem.BefriendMost`, counted with the beasts beaten and recruited: `Tamed`), or the
-  faction's own taming limit where it is more (the Orcs' six). The Orcs' power charges for each as for a beast tamed.
+- **Friends of the wood** (`elf_wood_friends` in `data/techs.json`, the `befriend` effect with `unit` druid and `most`
+  4, `EconomySystem.BefriendMost`/`BefriendBy`): an Elves' tech after Basic magic, 80 food and 40 wood, 40 seconds. The
+  beasts of the wood leave the Elves' druids be (`MonsterSystem.Spares`, through `Calls`): they do not pick them, track
+  their blood or go after them at the den, so a druid can walk right up to a beast at its den; and the druids leave the
+  beasts be in turn, picking none of them on their own (`LeavesBe`, in `CombatSystem`'s target search). An order still
+  attacks one.
+- **Which beasts**: the beasts of the wood, a monster with `befriend` in `data/units.json` (`BefriendDef`): the wolf (50
+  food, 6 seconds), wild boar (60, 7), elk (70, 8) and shade stalker (80, 8). Spiders, crabs, harpies, rockmaws and the
+  rest, people, the undead, bosses and city-state guards cannot be befriended.
+- **Coaxing** (`BefriendCommand`): the nearest of the druids sent (`CanCoax`: not routing, aboard, an illusion or
+  beaten) walks up to the beast (within `CoaxReach`, 3 columns, following it if it moves), sets out its food (paid from
+  the storage nearest it when the coaxing starts; it waits while the food is short) and sings to it while the beast is
+  calm: not fighting, not struck, not under the ground. The beast stands still while it is fed, and while a druid is
+  winning it over it and the druid's side leave each other be (`Coaxed`). After the beast's seconds of calm coaxing it is
+  the player's at the hit points it had, a fighter, scout and guard as any recruited beast; its packmates stay wild, and
+  the lair counts it as beaten by the player when it comes to clearing. A druid that is struck gives up and the food set
+  out is lost; another order, or 60 seconds without winning it over (`CoaxGiveUp`), ends it too. One druid coaxes a
+  beast at a time.
+- **At most four beasts** (`MonsterSystem.BefriendMost`, counted with `Tamed`).
 - **Automatic** (`AutoBefriendCommand`, `PlayerEconomy.AutoBefriend`, off from the start): every 5 seconds
   (`AutoTicks`) a player with room for another beast, no coaxing under way and the beast's food and 100 more
-  (`AutoReserve`) sends their automatic worker nearest the calm beast they see nearest one of their town halls, within 40
-  columns of it (`AutoReach`, `BeastToBefriend`). Automation leaves a coaxing worker be.
-- **Computer players** (`AI/AiPlayer.Befriend.cs`, from Normal up): Beast handling is in their tech order with the later
-  shared techs (after Silk knives), once they have Beast lore; with it, every 5 seconds they send their nearest free
-  worker to the beast `BeastToBefriend` picks for them, keeping 200 food (`BeastReserve`) so the army is fed first. Their
-  other work leaves a coaxing worker be. (Researched straight after Beast lore it slowed a Normal Deepfolk player's
-  first six minutes too much.)
-- **In the game**: with Beast handling, right click a wild beast with workers selected (the rest of the selection holds
-  off). Its panel says what it costs, then how far the coaxing is; a warm ring lies under the beast, widening and turning
-  from rose to gold, motes float up over it, and a gold ring bursts out when it is won over, with an alert. The work
-  priorities panel (Ctrl+J) has the Befriend beasts switch for the automatic workers.
-- The numbers are first guesses for playtesting: four beasts is fewer than the Orcs keep, and paying food rather than
-  blood keeps it from replacing the Orcs' way.
+  (`AutoReserve`) sends their idle druid (`Idle`: no order, target or job, in no army) nearest the calm beast they see
+  nearest one of their town halls, within 40 columns of it (`AutoReach`, `BeastToBefriend`).
+- **Computer players** (`AI/AiPlayer.Befriend.cs`, `BeastStep` from the town steps, Elves from Normal up): Friends of
+  the wood is in their tech order after the Elves' other techs (after Heartwood); with it, every 5 seconds, while no
+  enemy soldier is near the town, they send the druid at home nearest the beast `BeastToBefriend` picks for them,
+  keeping 200 food (`BeastReserve`) so the army is fed first. That druid is kept out of the home guard until it is done.
+- **In the game**: with Friends of the wood, right click a wild beast of the wood with druids selected (the rest of the
+  selection holds off). Its panel says what it costs, then how far the coaxing is; the druid lifts its staff and sings
+  to the beast in slow beats (the healer's tend pose, `UnitRenderer`, `coax_poses` in `print`), a warm ring lies under
+  the beast, widening and turning from rose to gold, motes float up over it, and a gold ring bursts out when it is won
+  over, with an alert. The work priorities panel (Ctrl+J) has the Befriend beasts switch for the idle druids, shown to
+  the Elves only.
 
 ### Living wilds
 
@@ -6098,6 +6166,12 @@ CI runs `scripts/ai-matches.sh`, issue #15's check: on seeds 1 to 5 (512×512 ma
 won within 40 game minutes, and replaying its log must give the same hashes and winner. Since issue #47
 the matches are Hard against Classic with fog of war; Hard plays the Settlers there, and since
 it plays them balanced they are won in 23 to 34 minutes (20 to 27 before).
+The check's matches are played without [combo moves](#combat) (`--no-combos`; `COMBOS=1 scripts/ai-matches.sh` plays
+them with), as they are without day and night, weather and world events: with combo moves the fights go a little
+differently, and on two of the five maps (seeds 1 and 3) Hard's waves then stall on the wild (the warlord's warband,
+the hydra, the dragon) and on its own raiding parties until the 40 minutes run out. Over seeds 1 to 10 Hard won 10 of
+10 without combo moves and 8 of 10 with them (the other two undecided, not lost); no one combo is behind it, each
+turned off alone leaves a match undecided. Making Hard finish those wars with combo moves on is work of its own.
 All the numbers are first guesses for playtesting.
 
 ## Colossi

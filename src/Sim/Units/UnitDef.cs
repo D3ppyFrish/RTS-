@@ -328,9 +328,9 @@ public sealed class UnitDef
     /// </summary>
     public GoreDef? Gore { get; init; }
     /// <summary>
-    /// A wild beast any side can win over with food once it has Beast handling (<c>"befriend"</c>, see
-    /// <c>MonsterSystem.Befriend.cs</c>): the food it takes and how long a worker coaxes it. Null for a monster that
-    /// cannot be befriended (people, the undead, bosses) and every other unit.
+    /// A wild beast of the wood the Elves can win over with food once they have Friends of the wood (<c>"befriend"</c>, see
+    /// <c>MonsterSystem.Befriend.cs</c>): the food it takes and how long a druid coaxes it. Null for a monster that
+    /// cannot be befriended (beasts not of the wood, people, the undead, bosses) and every other unit.
     /// </summary>
     public BefriendDef? Befriend { get; init; }
     /// <summary>
@@ -1100,6 +1100,8 @@ public sealed class KrakenDef
     public int LashReach { get; init; }
     /// <summary>Boats it drags under on one hunt before it goes home (<c>hunger</c>).</summary>
     public int Hunger { get; init; }
+    /// <summary>Times its prey may slip out of the ring on one hunt before it gives up and goes home (<c>misses</c>).</summary>
+    public int Misses { get; init; }
     /// <summary>Ticks a hunt may last before it goes home (<c>give</c>, in seconds).</summary>
     public int GiveUpTicks { get; init; }
     /// <summary>Ticks it lies in its deep between hunts (<c>rest</c>, in seconds).</summary>

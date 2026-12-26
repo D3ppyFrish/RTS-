@@ -5732,6 +5732,9 @@ public partial class Hud : CanvasLayer
             if (!_sim.Combat.InWater(i) && _sim.Combat.MireOf(i) > 0 && !_sim.Combat.Chilled(i)) heals += " (in the swamp king's mire)"; // healing as if in the water
             if (_sim.Combat.Greening(i)) heals += " (the wood answers her: trees spring up round her)"; // the Elves' Wildwood queen standing still
             if (u.Staggered[i] > 0) heals += " (staggered by a hammer blow)"; // the Dwarves' Staggering blows
+            if (u.Reeling[i] > 0) heals += " (reeling, wide open to a finisher)"; // combo moves (CombatSystem.Combos.cs)
+            if (u.Covering[i] != 0) heals += " (standing cover for an archer)";
+            if (_sim.Combat.StandsToCharge(i)) heals += " (standing to take a charge on its spear)";
             if (u.Frozen[i] > 0) heals += " (frozen fast in the ice: a heavy blow shatters it)"; // elemental combos (CombatSystem.Elements.cs)
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.IsBraced(i)) heals += " (braced)"; // the Dwarves' Braced crossbows
             if (_sim.Combat.IsGiantTo(PlayerControl.LocalPlayer, i)) heals += $" (a giant to your axes, +{_sim.Economy.GiantSlayer(PlayerControl.LocalPlayer)?.Percent}% from your hits)"; // the Dwarves' Giant-slayers
@@ -6259,7 +6262,7 @@ public partial class Hud : CanvasLayer
                $"Mercenaries for its holder: {town.Ready} of {def.Pool} ready{refill}";
     }
 
-    /// <summary>A worker winning a beast over, or a beast being won over: what it is at and how far along.</summary>
+    /// <summary>A druid winning a beast over, or a beast being won over: what it is at and how far along.</summary>
     private string? CoaxText(UnitStore u, int i)
     {
         if (_sim.Monsters.CoaxingBy(u.Id[i]) is { } c)
@@ -6270,9 +6273,9 @@ public partial class Hud : CanvasLayer
             return $"winning over the {beast}: {c.Ticks * 100 / Math.Max(1, c.Total)}%";
         }
         if (_sim.Monsters.CoaxingOf(u.Id[i]) is { } w)
-            return w.Ticks > 0 ? $"being won over with food: {w.Ticks * 100 / Math.Max(1, w.Total)}%" : "a worker is coming with food for it";
+            return w.Ticks > 0 ? $"being won over with food: {w.Ticks * 100 / Math.Max(1, w.Total)}%" : "a druid is coming with food for it";
         if (u.Owner[i] == Simulation.WildPlayer && _sim.Monsters.CanBefriend(PlayerControl.LocalPlayer, i) && _sim.Content.Units[u.Def[i]].Befriend is { } f)
-            return $"wild: right click it with a worker to win it over for {f.Food} food";
+            return $"wild: right click it with a druid to win it over for {f.Food} food";
         return null;
     }
 

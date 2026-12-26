@@ -120,7 +120,7 @@ public partial class UnitRenderer
     private readonly Dictionary<int, (int Blow, long Tick)> _leads = new();
     private readonly List<(long, int, int)> _oldLanded = new();
     private readonly List<int> _oldIds = new();
-    private int _through, _parried, _shielded, _clashed, _steel, _knocks, _wards;
+    private int _through, _parried, _shielded, _clashed, _steel, _wood, _wards;
 
     /// <summary>
     /// For <c>print</c>: blows in close drawn getting through, warded off with a weapon, caught on a shield and met by
@@ -129,7 +129,7 @@ public partial class UnitRenderer
     /// </summary>
     public string DescribeMelee() =>
         $"blows_through={_through} blows_parried={_parried} blows_shielded={_shielded} blows_clashed={_clashed} " +
-        $"clash_sparks={_steel} clash_knocks={_knocks} warding={_wards}";
+        $"clash_sparks={_steel} clash_knocks={_wood} warding={_wards}";
 
     private static float Roll(int id, int blow, int salt)
     {
@@ -167,7 +167,7 @@ public partial class UnitRenderer
     private bool Able(int i)
     {
         var u = _sim.Units;
-        return u.Stunned[i] == 0 && u.Asleep[i] == 0 && u.Rout[i] == 0 && u.Frozen[i] == 0 && u.Staggered[i] == 0 && u.Molting[i] == 0
+        return u.Stunned[i] == 0 && u.Reeling[i] == 0 && u.Asleep[i] == 0 && u.Rout[i] == 0 && u.Frozen[i] == 0 && u.Staggered[i] == 0 && u.Molting[i] == 0
             && !u.Delving[i] && !u.Burrowed[i] && u.Aboard[i] == 0 && u.Illusion[i] == 0;
     }
 
@@ -503,6 +503,17 @@ public partial class UnitRenderer
             m.Sparks = SteelEdge(WeaponOf(da)) && (fd.Shield ? SteelShield(dd) : WeaponOf(dd) == Weapon.Blade);
             if (!fd.Shield) _warders[s.Target] = s.Attacker;
         }
+        // A combo move's blow (a finisher, a pincer's, a charge checked on a spear: CombatSystem.Combos.cs) is the
+        // combo's to draw (CombatRenderer.Teamwork.cs): it gets through, whatever was settled for it.
+        if (m.Stopped && !s.Blocked && ComboBlow(s))
+        {
+            if (m.Kind == MeetKind.Clashed && _meetings.TryGetValue(s.Target, out var twin) && twin.Kind == MeetKind.Clashed && twin.Target == s.Attacker && twin.Lands < 0)
+                _meetings.Remove(s.Target);
+            _leads.Remove(s.Attacker);
+            _leads.Remove(s.Target);
+            if (_warders.TryGetValue(s.Target, out int warding) && warding == s.Attacker) _warders.Remove(s.Target);
+            m.Kind = MeetKind.Through;
+        }
         // A parry the rules gave a duellist is the duel's to draw (CombatRenderer.Duels.cs), where these blades cross.
         if (s.Blocked && m.Stopped && i >= 0 && t >= 0 && _sim.Combat.DuelFoe(t) == i) m.Quiet = true;
         _meetings[s.Attacker] = m;
@@ -517,9 +528,18 @@ public partial class UnitRenderer
         if (m.Stopped && !m.Quiet)
         {
             if (m.Sparks) _steel++;
-            else _knocks++;
+            else _wood++;
         }
         return m;
+    }
+
+    /// <summary>Whether the blow the rules recorded was a combo move's: a finisher, a pincer's, or a charge a spearman checked.</summary>
+    private bool ComboBlow(in Shot s)
+    {
+        foreach (var c in _sim.Combat.Combos)
+            if (c.Tick == s.Tick && (c.Kind is ComboKind.Finisher or ComboKind.Pincer ? c.By == s.Attacker && c.Target == s.Target
+                : c.Kind == ComboKind.SpearCheck && c.By == s.Target && c.Target == s.Attacker)) return true;
+        return false;
     }
 
     /// <summary>

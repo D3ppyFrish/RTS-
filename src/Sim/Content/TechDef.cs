@@ -322,9 +322,10 @@ public enum TechEffectType : byte
     /// </summary>
     CutWebs,
     /// <summary>
-    /// The player's workers can win wild beasts over with food (Beast handling, see <c>MonsterSystem.Befriend.cs</c>):
-    /// a beast with <see cref="Units.BefriendDef"/> that one of them coaxes long enough joins the player's side. The
-    /// effect's <see cref="TechEffect.Most"/> is the most beasts the player keeps at once.
+    /// The player's units of the effect's <see cref="TechEffect.Unit"/> (the Elves' druids) can win wild beasts over with
+    /// food (Friends of the wood, see <c>MonsterSystem.Befriend.cs</c>): a beast with <see cref="Units.BefriendDef"/> that
+    /// one of them coaxes long enough joins the player's side, and such beasts leave those units be. The effect's
+    /// <see cref="TechEffect.Most"/> is the most beasts the player keeps at once.
     /// </summary>
     Befriend,
     /// <summary>

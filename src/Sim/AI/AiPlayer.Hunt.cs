@@ -112,6 +112,7 @@ public sealed partial class AiPlayer
         var ready = new List<int>(home);
         ready.RemoveAll(_mending.Contains);
         ready.RemoveAll(id => Hurt(sim, u.IndexOf(id), HealedPercent));
+        ready.RemoveAll(id => LeadsWave(sim, u.IndexOf(id))); // its champion is kept for the waves and the town's defence (hero duels)
         int guard = Math.Max(LeastGuard, home.Count * guardPercent / 100);
         int spare = ready.Count - guard;
         if (spare < LeastHunt) return;

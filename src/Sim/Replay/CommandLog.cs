@@ -111,7 +111,7 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// fog of war (see <see cref="Simulation.Fog"/>), and "daynight 1" (optional) with day, night and weather
 /// (see <see cref="Simulation.DayNight"/>), starting at minute M of the day with "daystart M" (optional, 480 if not given), and
 /// "test-mode 1" (optional) in test mode, "dominion 1" (optional) with dominion, the ancient sites' win (see
-/// <see cref="Simulation.Dominion"/>), "landfall 1" (optional) with the Landfall start (see <see cref="Simulation.Landfall"/>), "events 1" (optional) with world events (see <see cref="Simulation.WorldEvents"/>), "survival P" (optional) with player P holding out in Survival (see <see cref="Simulation.Survival"/>), "mission ID" (optional) played as that story mission (see <see cref="Simulation.Mission"/>), "conquest BATTLE" (optional) played as that conquest battle (see <see cref="Simulation.ConquestBattle"/>, <see cref="Rts.Sim.World.ConquestBattle.Encode"/>), and "trees N" for trees N times the first size (optional, 1 if not
+/// <see cref="Simulation.Dominion"/>), "landfall 1" (optional) with the Landfall start (see <see cref="Simulation.Landfall"/>), "events 1" (optional) with world events (see <see cref="Simulation.WorldEvents"/>), "no-combos 1" (optional) without combo moves (see <see cref="Rts.Sim.Units.CombatSystem.Teamwork"/>), "survival P" (optional) with player P holding out in Survival (see <see cref="Simulation.Survival"/>), "mission ID" (optional) played as that story mission (see <see cref="Simulation.Mission"/>), "conquest BATTLE" (optional) played as that conquest battle (see <see cref="Simulation.ConquestBattle"/>, <see cref="Rts.Sim.World.ConquestBattle.Encode"/>), and "trees N" for trees N times the first size (optional, 1 if not
 /// given, see <see cref="VoxelWorld.TreeScale"/>), and "faction P id" (optional, one line a player) has player P play the
 /// faction with that id (see <see cref="Simulation.SetFaction(int, string)"/>; players without one play the factions in data
 /// order), and "players N" (optional, 2 if not given) generates the map with a start for each of N players, a free-for-all
@@ -153,6 +153,8 @@ public sealed class CommandLog
     public bool Landfall { get; init; }
     /// <summary>The match is played with world events ("events 1" in the log; see <see cref="Simulation.WorldEvents"/>).</summary>
     public bool WorldEvents { get; init; }
+    /// <summary>The match is played without combo moves ("no-combos 1" in the log; see <see cref="Rts.Sim.Units.CombatSystem.Teamwork"/>).</summary>
+    public bool NoCombos { get; init; }
     /// <summary>The player holding out in Survival, or -1 for the usual match (see <see cref="Simulation.Survival"/>).</summary>
     public int Survival { get; init; } = -1;
     /// <summary>The story mission played ("mission ID" in the log), or null (see <see cref="Simulation.Mission"/>).</summary>
@@ -241,11 +243,12 @@ public sealed class CommandLog
         int dayStart = Conditions.StartMinute, bool testMode = false, int treeScale = Rts.Sim.World.RegionGenerator.DefaultTreeScale,
         bool dominion = false, bool awakening = false, IReadOnlyList<string?>? factions = null, int players = 2,
         string? mapName = null, ulong mapHash = 0, bool landfall = false, int survival = -1, string? mission = null, bool worldEvents = false, string? conquest = null,
-        IReadOnlyList<int>? teams = null)
+        IReadOnlyList<int>? teams = null, bool noCombos = false)
     {
         content ??= ContentDb.Default;
         return new CommandLog
         {
+            NoCombos = noCombos,
             Seed = seed, SizeX = sizeX, SizeY = sizeY, SizeZ = sizeZ, StartUnits = Simulation.UsualStartUnits(content),
             StartBuildings = true, StartLairs = true, StartCities = true, ContentHash = content.Hash, Fog = fog, DayNight = dayNight, DayStart = dayStart,
             TestMode = testMode, TreeScale = treeScale, Dominion = dominion, Awakening = awakening, Landfall = landfall, Survival = survival, Mission = mission, WorldEvents = worldEvents, Conquest = conquest,
@@ -283,6 +286,7 @@ public sealed class CommandLog
         sim.Awakening = Awakening;
         sim.Landfall = Landfall;
         sim.WorldEvents = WorldEvents;
+        sim.Combat.Teamwork = !NoCombos;
         sim.Survival = Survival;
         if (Mission != null)
             sim.Mission = content.Mission(Mission) ?? throw new InvalidOperationException($"This match was played as a story mission this game does not have: {Mission}");
@@ -321,6 +325,7 @@ public sealed class CommandLog
             DayStart = DayStart, TestMode = TestMode, Dominion = Dominion, Awakening = Awakening, Landfall = Landfall, WorldEvents = WorldEvents, Survival = Survival, Mission = Mission, Conquest = Conquest, TreeScale = TreeScale,
             Factions = Factions, Players = Players, ContentHash = ContentHash, You = You, StateHash = StateHash,
             MapName = MapName, MapHash = MapHash, Teams = Teams,
+            NoCombos = NoCombos,
         };
         copy.Computers.AddRange(Computers);
         foreach (var c in Commands)
@@ -355,6 +360,7 @@ public sealed class CommandLog
         if (Awakening) w.WriteLine("awakening 1");
         if (Landfall) w.WriteLine("landfall 1");
         if (WorldEvents) w.WriteLine("events 1");
+        if (NoCombos) w.WriteLine("no-combos 1");
         if (Survival >= 0) w.WriteLine(string.Create(ci, $"survival {Survival}"));
         if (Mission != null) w.WriteLine($"mission {Mission}");
         if (Conquest != null) w.WriteLine($"conquest {Conquest}");
@@ -565,7 +571,7 @@ public sealed class CommandLog
         int[]? world = null;
         long ticks = 0;
         int startUnits = 0;
-        bool startBuildings = false, startLairs = false, startCities = false, fog = false, dayNight = false, testMode = false, dominion = false, awakening = false, landfall = false, worldEvents = false;
+        bool startBuildings = false, startLairs = false, startCities = false, fog = false, dayNight = false, testMode = false, dominion = false, awakening = false, landfall = false, worldEvents = false, noCombos = false;
         int survival = -1;
         string? mission = null;
         string? conquest = null;
@@ -615,6 +621,7 @@ public sealed class CommandLog
                     case "awakening": awakening = Flag(f); break;
                     case "landfall": landfall = Flag(f); break;
                     case "events": worldEvents = Flag(f); break;
+                    case "no-combos": noCombos = Flag(f); break;
                     case "survival": survival = Int(f[1]); break;
                     case "mission":
                         if (!ContentLoader.IsId(f[1])) throw new FormatException($"mission: bad mission id {f[1]}");
@@ -878,6 +885,7 @@ public sealed class CommandLog
             Awakening = awakening,
             Landfall = landfall,
             WorldEvents = worldEvents,
+            NoCombos = noCombos,
             Survival = survival,
             Mission = mission,
             Conquest = conquest,

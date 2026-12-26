@@ -64,11 +64,22 @@ public class DuelTests
     }
 
     [Fact]
-    public void ASteadyHeroDoesNotCallOutAnEqual()
+    public void ACautiousHeroDoesNotCallOutAnEqual()
     {
-        var (sim, _, _) = Marshals(HeroBoldness.Steady);
+        var (sim, _, _) = Marshals(HeroBoldness.Cautious,
+            (sim, _, b) => sim.Schedule(sim.Tick, new HeroBoldnessCommand(Rival, new[] { b }, HeroBoldness.Cautious)));
         sim.Run(3 * Tps);
         Assert.Equal(0, sim.Combat.DuelsFought);
+        Assert.Equal(0, sim.Combat.DuelsRefused);
+    }
+
+    /// <summary>Two Steady heroes that are equals duel (issue #613: Steady needed a tenth more might, so near-equal champions never did).</summary>
+    [Fact]
+    public void TwoSteadyEqualsDuel()
+    {
+        var (sim, _, _) = Marshals(HeroBoldness.Steady);
+        RunUntil(sim, () => sim.Combat.Duels.Count > 0, 3 * Tps);
+        Assert.Single(sim.Combat.Duels);
         Assert.Equal(0, sim.Combat.DuelsRefused);
     }
 

@@ -183,6 +183,7 @@ public sealed partial class AiPlayer
         BandStep(sim, hall, home, issue);
         DuskTreeStep(sim, hall, home, HomeGuardPercent(sim), issue);
         Groves(sim, hall, home, issue);
+        BeastStep(sim, hall, home, issue); // druids winning beasts over with food (AiPlayer.Befriend.cs)
         SiteStep(sim, hall, home, HomeGuardPercent(sim), issue);
         HallGuardStep(sim, hall, home, HomeGuardPercent(sim), issue); // the guard at its own great work's hall (AiPlayer.Ascend.cs)
         GreatWorkStep(sim, hall, home, HomeGuardPercent(sim), issue);
@@ -219,6 +220,9 @@ public sealed partial class AiPlayer
             // Archers on its wall near the enemies stay up there and shoot; the rest go to meet them.
             var afoot = home.FindAll(id => !(u.IndexOf(id) is >= 0 and var p && Posted(sim, p)
                 && Dist2(u.X[p].FloorToInt(), u.Z[p].FloorToInt(), tx, tz) <= (long)KeepPostHold * KeepPostHold));
+            // Soldiers holding their field works let a force coming their way come on to them (AiPlayer.FieldWorks.cs):
+            // without this the defence called the diggers off at once, and almost no work was ever finished.
+            if (sim.Combat.Works.Count > 0) afoot.RemoveAll(id => HoldsWorkAgainst(sim, id, tx, tz));
             Defend(sim, hall, afoot, tx, tz, threat, issue);
             Micro(sim, home, issue);
             if (_wave.Count == 0 && !JointOut) return;

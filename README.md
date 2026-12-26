@@ -57,7 +57,7 @@ scripts/ui-siegetower-screenshots.sh  # scripted siege tower: rolled up to an en
 scripts/ui-dam-screenshots.sh         # scripted dam: a dam drawn across a channel, built, holding the water back, then its sluice opened
 scripts/determinism.sh              # 10-minute headless match, replayed twice, hashes compared
 scripts/net-match.sh [OUT] [PEERS]  # computer players across PEERS processes over localhost in lockstep; every PC must end on the same hash
-scripts/ai-matches.sh               # Hard computer against Classic, five matches with fog; each must have a winner within 40 minutes
+scripts/ai-matches.sh               # Hard computer against Classic, five matches with fog and no combo moves (COMBOS=1 for them); each must have a winner within 40 minutes
 scripts/ai-versus.sh [A] [B] [N]    # level A against level B over N seeds with fog (default hard, classic, 20), both sides of the map
 scripts/ai-leaders.sh [A] [B] [LEVEL] [N]  # computer leader A against leader B (ids in data/leaders.json) at one level over N seeds, sides swapped each seed
 scripts/ai-ffa.sh [N] [OUT]         # faction balance (#324): N 4-player Hard free-for-alls, one faction a seat, rotated; wins and outs per faction
@@ -761,7 +761,9 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   blow may be drawn up to 6 ticks early to meet one coming the other way. Where steel meets steel sparks fly
   and it rings; where either is wood (a spear's shaft, a staff, a hide shield) it knocks and throws splinters
   (`CombatRenderer.Clashes.cs`; which is which is a table by unit in `WeaponOf` and `SteelShield`). Riders
-  strike as they did, but a shield on foot catches their blows too. `--parries=off` draws every blow getting
+  strike as they did, but a shield on foot catches their blows too. A combo move's blow (a finisher, a
+  pincer's, a charge checked on a spear) always gets through here and is drawn by the combo's own effects
+  (`ComboBlow`; `CombatRenderer.Teamwork.cs`). `--parries=off` draws every blow getting
   through; `blows_through`, `blows_parried`, `blows_shielded`, `blows_clashed`, `clash_sparks`, `clash_knocks`
   and `warding` in `print` count them. Work throws things up the same way
   (`CombatRenderer.Work.cs`): a worker's strokes come on a steady beat of the match's own clock
@@ -854,7 +856,7 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
   digging and building close up and checks those counts, `scripts/ui-archery-screenshots.sh` has an archer
   and a crossbowman shoot at a knight each and checks that they held arrows and bolts,
-  `scripts/ui-melee-screenshots.sh` has three pairs of foot soldiers fight and checks that blows were warded
+  `scripts/ui-melee-screenshots.sh` has four pairs of foot soldiers fight and checks that blows were warded
   off, caught on shields and met each other, with sparks for steel and knocks for wood, and that none are with
   `--parries=off`, and
   `scripts/ui-heal-screenshots.sh` has a healer tend a knight under an archer's arrows and checks the heals drawn. To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`

@@ -1272,7 +1272,7 @@ public static class ContentLoader
                     r.Error("should be an object: { \"first\": 900, \"range\": 220, \"rise\": 25, \"radius\": 4, \"grip\": 9, \"break\": 300 }");
                 else
                 {
-                    r.Keys("first", "range", "rise", "radius", "grip", "crush", "break", "open", "thrash", "lash", "lashEvery", "lashReach", "hunger", "give", "rest", "heal", "flee", "relic");
+                    r.Keys("first", "range", "rise", "radius", "grip", "crush", "break", "open", "thrash", "lash", "lashEvery", "lashReach", "hunger", "misses", "give", "rest", "heal", "flee", "relic");
                     var kd = new KrakenDef
                     {
                         FirstTicks = r.Int("first", 0, 7200, 900) * Simulation.TicksPerSecond,
@@ -1288,6 +1288,7 @@ public static class ContentLoader
                         LashTicks = r.Int("lashEvery", 1, 60, 3) * Simulation.TicksPerSecond,
                         LashReach = r.Int("lashReach", 1, 32, 7),
                         Hunger = r.Int("hunger", 1, 50, 2),
+                        Misses = r.Int("misses", 1, 100, 3),
                         GiveUpTicks = r.Int("give", 10, 3600, 240) * Simulation.TicksPerSecond,
                         RestTicks = r.Int("rest", 5, 3600, 180) * Simulation.TicksPerSecond,
                         Heal = r.Int("heal", 0, 1000, 8),
@@ -3922,10 +3923,17 @@ public static class ContentLoader
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 1000, 0, required: true) });
                         break;
                     case TechEffectType.Befriend:
-                        // { "type": "befriend", "most": 4 }: the player's workers win beasts over with food, at most that many kept at once.
-                        o.Keys("type", "most");
-                        effects.Add(new TechEffect { Type = type, Most = o.Int("most", 1, 100, 0, required: true) });
+                    {
+                        // { "type": "befriend", "unit": "druid", "most": 4 }: the player's units of that type win beasts over
+                        // with food, at most that many kept at once.
+                        o.Keys("type", "unit", "most");
+                        var unitId = o.Str("unit", true);
+                        UnitDef? unit = null;
+                        if (unitId != null && !_db.TryGetUnit(unitId, out unit))
+                            o.Error($"\"unit\" is \"{unitId}\", which is not a unit");
+                        effects.Add(new TechEffect { Type = type, Unit = unit, Most = o.Int("most", 1, 100, 0, required: true) });
                         break;
+                    }
                     case TechEffectType.WildWoods:
                         // { "type": "wild_woods", "percent": 100 }: how many more trees the player's fairy rings count at most.
                         o.Keys("type", "percent");
@@ -5040,7 +5048,7 @@ public static class ContentLoader
                     {
                         h.Add(kr.FirstTicks); h.Add(kr.Range); h.Add(kr.RiseTicks); h.Add(kr.Radius); h.Add(kr.GripTicks); h.Add(kr.Crush);
                         h.Add(kr.Break); h.Add(kr.OpenPercent); h.Add(kr.ThrashTicks); h.Add(kr.Lash); h.Add(kr.LashTicks); h.Add(kr.LashReach);
-                        h.Add(kr.Hunger); h.Add(kr.GiveUpTicks); h.Add(kr.RestTicks); h.Add(kr.Heal); h.Add(kr.FleePercent); h.Add(kr.Relic?.Index ?? -1);
+                        h.Add(kr.Hunger); h.Add(kr.Misses); h.Add(kr.GiveUpTicks); h.Add(kr.RestTicks); h.Add(kr.Heal); h.Add(kr.FleePercent); h.Add(kr.Relic?.Index ?? -1);
                     }
                     h.Add(lair.Prizes.Count);
                     foreach (var p in lair.Prizes)
