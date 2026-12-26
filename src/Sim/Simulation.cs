@@ -912,6 +912,7 @@ public sealed class Simulation
             case SmokeCommand sm: Combat.Apply(sm); break;
             case ForcedMarchCommand fm: Combat.Apply(fm); break;
             case CaltropsCommand ct: Combat.Apply(ct); break;
+            case DigInCommand di: Combat.Apply(di); break;
             case ShadowStepCommand ss: Combat.Apply(ss); break;
             case GlamourCommand gl: Combat.Apply(gl); break;
             case DarknessCommand dk: Combat.Apply(dk); break;
