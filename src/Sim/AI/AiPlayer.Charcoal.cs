@@ -62,7 +62,7 @@ public sealed partial class AiPlayer
         {
             if (u.Owner[i] != Player || sim.Content.Units[u.Def[i]].Role != UnitRole.Worker || u.Rout[i] > 0) continue;
             if (_passMiners.Contains(u.Id[i]) || _woodSent.Contains(u.Id[i]) || AtHall(u.Id[i])) continue;
-            bool idle = u.Job[i] == UnitJob.None && u.Order[i] == UnitOrder.Idle && !u.Held[i];
+            bool idle = u.Job[i] == UnitJob.None && u.Order[i] == UnitOrder.Idle && !u.Held[i] && Free(sim, i);
             bool stone = u.Job[i] == UnitJob.Gather && u.JobBlock[i] == BlockType.Stone && u.CarryAmount[i] == 0;
             if (!idle && !stone) continue;
             near.Add((idle ? 0 : 1, Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), sx, sz), u.Id[i]));

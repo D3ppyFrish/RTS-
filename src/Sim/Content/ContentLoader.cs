@@ -654,6 +654,24 @@ public static class ContentLoader
             };
         }
 
+        /// <summary>A beast won over with food, from <c>"befriend": { "food": 50, "seconds": 6 }</c> on a monster.</summary>
+        private BefriendDef? Befriend(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("befriend", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "befriend", $"{owner.Where}, befriend", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"food\": 50, \"seconds\": 6 }");
+                return null;
+            }
+            o.Keys("food", "seconds");
+            return new BefriendDef
+            {
+                Food = o.Int("food", 0, 1000, 50),
+                Ticks = o.Int("seconds", 1, 120, 6) * Tps,
+            };
+        }
+
         /// <summary>A goring charge, from <c>"gore": { "run": 6, "blow": 100, "down": 1 }</c> on a unit.</summary>
         private GoreDef? Gore(Obj owner)
         {
@@ -1773,7 +1791,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies", "boss", "dragon", "colossus");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "befriend", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies", "boss", "dragon", "colossus");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -1875,6 +1893,7 @@ public static class ContentLoader
                 Hobble = Web(o, spits: false, key: "hobble"),
                 Bewitch = Bewitch(o),
                 Gore = Gore(o),
+                Befriend = Befriend(o),
                 Flight = Flight(o),
                 Dragon = Dragon(o),
                 Boss = Boss(o, o.Enum("attack", AttackKind.Slash, required: false)),
@@ -1893,6 +1912,8 @@ public static class ContentLoader
                 o.Error("only a unit that fights hand to hand can hobble (\"hobble\")");
             if (def.Bewitch != null && (!def.CanAttack || def.IsRanged))
                 o.Error("only a unit that fights hand to hand can bewitch (\"bewitch\")");
+            if (def.Befriend != null && (def.Role != UnitRole.Monster || def.Boss != null || def.Undead))
+                o.Error("only a wild beast that is no boss and not undead can be befriended (\"befriend\")");
             if (def.Boss != null && ((def.Role != UnitRole.Monster && def.Colossus == null) || !def.CanAttack))
                 o.Error("only a monster or a colossus that fights is a boss (\"boss\")");
             if (def.Colossus != null && (def.Boss == null || def.Hero || def.Machine || def.IsBoat || def.Flies || def.Role == UnitRole.Monster))
@@ -3871,6 +3892,11 @@ public static class ContentLoader
                         // { "type": "ambush", "percent": 100 }: how much more a lurking unit's first blow out of the water deals.
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 1000, 0, required: true) });
+                        break;
+                    case TechEffectType.Befriend:
+                        // { "type": "befriend", "most": 4 }: the player's workers win beasts over with food, at most that many kept at once.
+                        o.Keys("type", "most");
+                        effects.Add(new TechEffect { Type = type, Most = o.Int("most", 1, 100, 0, required: true) });
                         break;
                     case TechEffectType.WildWoods:
                         // { "type": "wild_woods", "percent": 100 }: how many more trees the player's fairy rings count at most.

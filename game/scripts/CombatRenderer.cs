@@ -188,6 +188,7 @@ public partial class CombatRenderer : Node3D
             Bar(top, Math.Max(2f, b.Def.SizeX * 0.8f) * bs, 0.22f * bs, (float)b.Health / b.MaxHealth, right, up, back);
         }
 
+        DrawCoaxing(alpha, bs); // beasts being won over with food (CombatRenderer.Befriend.cs)
         DrawEffects(alpha);
 
         _bars.Upload();

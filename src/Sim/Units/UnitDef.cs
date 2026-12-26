@@ -328,6 +328,12 @@ public sealed class UnitDef
     /// </summary>
     public GoreDef? Gore { get; init; }
     /// <summary>
+    /// A wild beast any side can win over with food once it has Beast handling (<c>"befriend"</c>, see
+    /// <c>MonsterSystem.Befriend.cs</c>): the food it takes and how long a worker coaxes it. Null for a monster that
+    /// cannot be befriended (people, the undead, bosses) and every other unit.
+    /// </summary>
+    public BefriendDef? Befriend { get; init; }
+    /// <summary>
     /// Flight (<c>"flies"</c>, the harpies; see <c>UnitMovement.Flight.cs</c>): it flies straight wherever it goes, over
     /// walls, water and cliffs, <see cref="FlightDef.Height"/> blocks over the ground, out of reach of blows struck
     /// hand to hand, and comes down to strike, staying low <see cref="FlightDef.LowTicks"/> after. Null for every other unit.
@@ -723,6 +729,14 @@ public sealed class BossDef
 }
 
 /// <summary>A charge that gores (<c>"gore"</c> on a unit): the run it needs, the blow it lands and how long it knocks down.</summary>
+public sealed class BefriendDef
+{
+    /// <summary>Food the coaxing worker sets out for the beast (<c>"food"</c>), paid when it starts.</summary>
+    public int Food { get; init; } = 50;
+    /// <summary>Ticks of calm coaxing in reach it takes (<c>"seconds"</c> in the data).</summary>
+    public int Ticks { get; init; } = 6 * Simulation.TicksPerSecond;
+}
+
 public sealed class GoreDef
 {
     /// <summary>Columns the unit runs without striking or resting before its next blow gores (<c>"run"</c>).</summary>
