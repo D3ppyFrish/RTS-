@@ -855,6 +855,31 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   moving at each gait), `beast_blows` and `beast_falls` (frames one was drawn in a blow, and falling dead);
   `scripts/ui-beasts-screenshots.sh` has a wolf, a boar and a blight hound fight a spearman each and then runs
   all six through their paces, and checks those counts.
+- **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
+  tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
+  rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is
+  the highest thick thing over the back, followed down to where it sits (`find_rider`); what it holds goes with
+  it (a spear a hair off its hand, a raised sword arm, a cloak), and what both touch (reins, a cloak lying on the
+  horse) is shared out along its length. The mount is then rigged as any beast, with its back bending behind
+  the saddle, and the rider gets two bones more: its body with all it holds, turning where it sits, and its
+  head (yellow and red on the map). Its legs stay part of the mount, which they grip. In the game the mount
+  moves as a beast does and the rider rides it: it keeps itself upright for the most part as the mount rocks,
+  lunges and rears under it (`RiderKeeps`), leans forward into a canter and a gallop, gives with each beat of
+  the gait, and looks about on its own when standing, while a horse with a rider up paws the ground instead of
+  putting its head down. It strikes with its whole body (`RiderBlow`): sat back as the mount gathers, then
+  thrown forward behind a lance (`Lance`) or down across the mount's neck with a cut, on one side and then the
+  other (`Slash`). A horse carries the blow in (`BeastBlow.Ridden`: collected, gathered onto its haunches, then
+  a surge with its neck stretched low, and half rearing for a finishing blow); a wolf still bites and a boar
+  or a stag still gores under its rider. A stopped blow rocks the rider back behind its shield, one that gets
+  through throws it about in the saddle further than its mount, and a kill slumps it over the neck or back in
+  the saddle as the mount's legs go, the two coming down together. Over a foe they have brought down a horse
+  rears with its rider sitting tall. A centaur (`torso` in `BEASTS`, `Beast.Upright`) has a beast's bones and no
+  more: its own body from the waist up is the neck, carried upright over its stride and leaning into a run;
+  the lancer draws back, turns and throws itself forward behind the point (`BeastBlow.Thrust`), the archer
+  turns side on and leans back to draw (`BeastBlow.Loose`). `print` adds `riders` and `centaurs` (those drawn on
+  their bones in the last frame) and `rider_blows` and `centaur_blows` (frames one was drawn in a blow); the
+  beasts script has a lancer, a wolf rider and a centaur lancer in its fight and its paces. The raptor rider
+  and the giant rider, on two legs, are still drawn in one piece.
 - **Sculpted units** (`Sculpt`, `Sculpted`): the Orcs' spearman and worker, the wolf, the wolf rider, and a
   stone golem with an orc on its back are modelled in shapes (balls, tapered limbs, boxes with bevelled
   edges, armour plates with a raised rim and rivets, straps) in units of a thirty-second of a block
