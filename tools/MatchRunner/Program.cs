@@ -268,6 +268,10 @@ void Standings(Simulation sim)
         Console.WriteLine(string.Create(ci,
             $"standing p{p} {sim.FactionOf(p).Id,-10} {when,-12} workers {w,3} soldiers {s,3} power {pw / 1000,5}k buildings {b,3}"));
     }
+    // How often soldiers teamed up on each combo move (CombatSystem.Combos.cs), all sides together.
+    var c = sim.Combat;
+    Console.WriteLine(string.Create(ci,
+        $"combos covers {c.ShieldCovers} checks {c.SpearChecks} charges {c.CounterCharges} pincers {c.Pincers} finishers {c.ComboFinishers}"));
 }
 void Profile(Simulation sim, IReadOnlyList<AiPlayer> players, bool end = false)
 {

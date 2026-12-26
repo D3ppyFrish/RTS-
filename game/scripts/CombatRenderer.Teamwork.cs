@@ -38,23 +38,33 @@ public partial class CombatRenderer
     /// <summary>How a finisher is drawn: by who struck it.</summary>
     private enum Finish { Cross, RunThrough, Bullseye, Blast }
 
+    /// <summary>Ticks after it is struck that a finisher lands, drawn: a shot's or a spell's time in flight.</summary>
+    private static float Lag(Finish how) => how == Finish.Bullseye ? Flight(true, false) : how == Finish.Blast ? Flight(true, true) : 0f;
+
     // The words over the fight: a pool of labels, and when each unit last had a word for each kind (so a cover catching
     // shot after shot says it once in a while, not every shot).
     private readonly List<Label3D> _teamWords = new();
-    private readonly Dictionary<(int Id, ComboKind Kind), long> _teamSaid = new();
+    private readonly Dictionary<(int Id, ComboKind Kind), (long Tick, int By)> _teamSaid = new();
     private const int MostWords = 12;
 
     // Finishers taken up as they happen: how each is drawn, and how many its side has landed close by in a row.
     private readonly List<(long Tick, int Owner, float X, float Z)> _teamRuns = new();
     private readonly Dictionary<(long Tick, int By), (int Run, Finish How)> _teamFinish = new();
+    // Where each word hangs: words close together are stacked, each keeping its place for as long as it shows.
+    private readonly Dictionary<(long Tick, int By, ComboKind Kind), int> _teamLane = new();
+    private readonly List<(float X, float Z, int Lane)> _teamPlaced = new();
+    private const int MostLanes = 5;
     private long _teamSeen = long.MinValue, _teamTick = long.MinValue;
     private int _teamDrawn, _teamBest;
     /// <summary>Finishers of one side no further apart than this in time (ticks) and place (blocks) count up as a run.</summary>
     private const int RunTicks = 8 * Simulation.TicksPerSecond;
     private const float RunReach = 18f;
 
-    /// <summary>For scripted checks: combos taken up to be drawn, and the longest run of finishers counted.</summary>
-    public string DescribeTeamwork() => $"team_drawn={_teamDrawn} finisher_run={_teamBest}";
+    /// <summary>
+    /// For scripted checks: combos taken up to be drawn, the longest run of finishers counted, units drawn thrown about
+    /// by a combo and bodies thrown clear by a finisher (UnitRenderer).
+    /// </summary>
+    public string DescribeTeamwork() => $"team_drawn={_teamDrawn} finisher_run={_teamBest} team_knocks={_units?.ComboKnocks ?? 0} team_thrown={_units?.ComboThrown ?? 0}";
 
     private Vector3 TeamAt(int k, float lift)
     {
@@ -95,6 +105,7 @@ public partial class CombatRenderer
             _teamRuns.Clear();
             _teamFinish.Clear();
             _teamSaid.Clear();
+            _teamLane.Clear();
         }
         _teamTick = _sim.Tick;
         foreach (var c in combos)
@@ -116,6 +127,7 @@ public partial class CombatRenderer
         if (combos.Count > 0) _teamSeen = Math.Max(_teamSeen, combos[^1].Tick);
         _teamRuns.RemoveAll(r => _sim.Tick - r.Tick > RunTicks);
         if (_teamFinish.Count > 256) _teamFinish.Clear();
+        if (_teamLane.Count > 256) _teamLane.Clear();
     }
 
     private void DrawTeamwork(double now)
@@ -137,6 +149,9 @@ public partial class CombatRenderer
         foreach (var c in combat.Combos)
         {
             float age = (float)(now - c.Tick);
+            // What a shot does (caught on a shield, or finishing its mark) waits for the shot to arrive.
+            if (c.Kind == ComboKind.ShieldCover) age -= Flight(true, false);
+            else if (c.Kind == ComboKind.Finisher) age -= Lag(_teamFinish.TryGetValue((c.Tick, c.By), out var kept) ? kept.How : Finish.Cross);
             if (age < 0 || age > CombatSystem.ComboShownTicks || !_fog.Sees(c.X.FloorToInt(), c.Z.FloorToInt())) continue;
             var at = new Vector3(c.X.ToFloat(), c.Y + 1.3f, c.Z.ToFloat()) * bs;
             int by = u.IndexOf(c.By), foe = u.IndexOf(c.Target), partner = c.Partner != 0 ? u.IndexOf(c.Partner) : -1;
@@ -154,6 +169,7 @@ public partial class CombatRenderer
             if (words < MostWords && Say(in c, at, age, words)) words++;
         }
         _fade = 1f;
+        _teamPlaced.Clear();
         for (int k = words; k < _teamWords.Count; k++) _teamWords[k].Visible = false;
     }
 
@@ -189,9 +205,9 @@ public partial class CombatRenderer
         var foot = TeamFoot(i);
         float pulse = 0.78f + 0.22f * Mathf.Sin(_time * 16f + u.Id[i]);
         var c = TeamCrimson.Lerp(TeamGold, 0.3f + 0.4f * shut);
-        Reticle(foot, Mathf.Lerp(1.7f, 0.9f, Ease(shut)) * bs, _time * 1.7f + u.Id[i], With(c, (0.75f + 0.25f * shut) * pulse * Mathf.Sqrt(Math.Min(1f, left * 5f))),
+        Reticle(foot, Mathf.Lerp(2.3f, 1.25f, Ease(shut)) * bs, _time * 1.7f + u.Id[i], With(c, (0.75f + 0.25f * shut) * pulse * Mathf.Sqrt(Math.Min(1f, left * 5f))),
             band: 0.17f, open: 0.3f, hot: 0.45f + 0.35f * shut);
-        Pool(foot, 1.05f * bs, With(TeamCrimson, (0.22f + 0.2f * shut) * Math.Min(1f, left * 5f)), hot: 0.15f);
+        Pool(foot, 1.3f * bs, With(TeamCrimson, (0.22f + 0.2f * shut) * Math.Min(1f, left * 5f)), hot: 0.15f);
         var head = TeamAt(i, 2.6f);
         for (int s = 0; s < 3; s++)
         {
@@ -275,8 +291,15 @@ public partial class CombatRenderer
             float len = (1.0f + 1.7f * Rand(seed, k + 20)) * bs * grown;
             var knee = under + way * (len * 0.5f) + side * ((Rand(seed, k + 40) - 0.5f) * 0.5f * bs * grown);
             var end = under + way * len;
-            StreakOn(_puffs, knee, under, 0.11f * bs, With(Soot, 0.85f * dark), 0f);
-            StreakOn(_puffs, end, knee, 0.07f * bs, With(Soot, 0.75f * dark), 0f);
+            StreakOn(_puffs, knee, under, 0.26f * bs, With(Soot, 0.9f * dark), 0f);
+            StreakOn(_puffs, end, knee, 0.17f * bs, With(Soot, 0.85f * dark), 0f);
+            // Hot at first, where the shock went through it.
+            if (age < 14f)
+            {
+                var glow = With(TeamGold.Lerp(TeamCrimson, age / 14f), 0.9f * (1f - age / 14f));
+                Streak(knee, under, 0.1f * bs, glow, hot: 0.8f);
+                Streak(end, knee, 0.07f * bs, glow, hot: 0.6f);
+            }
         }
         for (int k = 0; k < N(6); k++)
         {
@@ -327,7 +350,7 @@ public partial class CombatRenderer
             float ph = (k / (float)n + _time * 1.6f) % 1f;
             var p = foot + dir * (dist * ph);
             p.Y = Mathf.Lerp(foot.Y, to.Y, ph);
-            Arrowmark(p, dir, 0.45f * bs, With(gold, 0.9f * fade * Mathf.Sin(Mathf.Pi * ph)), thick: 0.24f, hot: 0.55f);
+            Arrowmark(p, dir, 0.62f * bs, With(gold, 0.95f * fade * Mathf.Sin(Mathf.Pi * ph)), thick: 0.26f, hot: 0.3f);
         }
     }
 
@@ -458,12 +481,30 @@ public partial class CombatRenderer
     /// <summary>The word over combo c, popping up, rising and fading; false if this one gets none (a cover said its word lately, or it is far off).</summary>
     private bool Say(in CombatSystem.ComboMove c, Vector3 at, float age, int slot)
     {
-        var key = (c.By, c.Kind);
+        // One word for all who go in for the same rider; a cover catching shot after shot says so once in a while.
+        var key = (c.Kind == ComboKind.CounterCharge ? c.Target : c.By, c.Kind);
         if (_teamSaid.Count > 512) _teamSaid.Clear();
-        if (!_teamSaid.TryGetValue(key, out long said) || c.Tick - said >= 3 * Simulation.TicksPerSecond || c.Tick < said)
-            _teamSaid[key] = said = c.Tick;
-        if (said != c.Tick) return false;
+        if (!_teamSaid.TryGetValue(key, out var said) || c.Tick - said.Tick >= 3 * Simulation.TicksPerSecond || c.Tick < said.Tick)
+            _teamSaid[key] = said = (c.Tick, c.By);
+        if (said != (c.Tick, c.By)) return false;
         if (_eye.DistanceSquaredTo(at) > 70f * 70f) return false;
+        // Its place among the words round it: the lowest that no word near it has.
+        var mine = (c.Tick, c.By, c.Kind);
+        float wx = c.X.ToFloat(), wz = c.Z.ToFloat();
+        if (!_teamLane.TryGetValue(mine, out int lane))
+        {
+            for (lane = 0; lane < MostLanes; lane++)
+            {
+                bool taken = false;
+                foreach (var w in _teamPlaced)
+                    taken |= w.Lane == lane && (w.X - wx) * (w.X - wx) + (w.Z - wz) * (w.Z - wz) < 5f * 5f;
+                if (!taken) break;
+            }
+            _teamLane[mine] = lane;
+        }
+        // A crowd of words: only a finisher still gets its own, over the rest.
+        if (lane >= MostLanes && c.Kind != ComboKind.Finisher) return false;
+        _teamPlaced.Add((wx, wz, lane));
         int run = 1;
         var how = Finish.Cross;
         if (c.Kind == ComboKind.Finisher && _teamFinish.TryGetValue((c.Tick, c.By), out var kept)) (run, how) = kept;
@@ -514,7 +555,7 @@ public partial class CombatRenderer
         label.Scale = Vector3.One * (pop * size);
         label.Modulate = With(colour, 1f - f * f);
         label.OutlineModulate = new Color(0.08f, 0.05f, 0.03f, 0.9f * (1f - f * f));
-        label.Position = at + Vector3.Up * ((1.9f + 1.4f * f) * ChunkMesher.BlockSize);
+        label.Position = at + Vector3.Up * ((1.7f + 0.9f * lane + 0.7f * f) * ChunkMesher.BlockSize);
         return true;
     }
 }

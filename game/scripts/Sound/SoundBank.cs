@@ -93,6 +93,15 @@ public enum Sfx
     Drain,
     /// <summary>A tree springing up: the earth breaking, wood creaking as it stretches, leaves opening with a rush.</summary>
     Grow,
+    // Soldiers teaming up on combo moves (CombatSystem.Combos.cs), each heard where it happens.
+    /// <summary>A shot caught on a cover's shield: it whistles in and rings off the boss.</summary>
+    ComboCover,
+    /// <summary>A rider's charge taken on a spear: the shaft's crack, the thump of the horse brought up short, a ring of steel.</summary>
+    ComboCheck,
+    /// <summary>The counter-charge: a short rising horn call.</summary>
+    ComboHorn,
+    /// <summary>A pincer snapping shut: two quick rings of steel, the second higher.</summary>
+    ComboPincer,
 }
 
 /// <summary>The weapons a hit on a unit is heard by (an arrow or bolt counts on its own).</summary>
@@ -206,6 +215,8 @@ public static class SoundBank
         Sfx.ArrowPlate or Sfx.ArrowMail or Sfx.ArrowFlesh => 0.65f,
         Sfx.SpellSleep or Sfx.Ward or Sfx.SmokePuff => 0.55f,
         Sfx.Finisher or Sfx.BossSlam => 0.95f,
+        Sfx.ComboHorn => 0.6f,
+        Sfx.ComboCover or Sfx.ComboPincer => 0.75f,
         _ => 0.85f,
     };
 
@@ -655,6 +666,53 @@ public static class SoundBank
             {
                 var b = Synth.LowPass(Synth.Noise(rng, 0.7f, 0, 0.01f, 0.18f), 1200 * v);
                 Synth.Tone(b, 0, 140 * v, 70 * v, 0.5f, 0.002f, 0.05f, 0.03f);
+                return b;
+            }
+            case Sfx.ComboCover:
+            {
+                // The shot whistling in for a moment, then a big round clang off the shield's boss, with a thud under it.
+                var b = Synth.Buffer(1.0f);
+                var whistle = Synth.BandPass(Synth.Noise(rng, 0.2f, 0, 0.16f, 0.02f), 2600 * v, 3f);
+                Synth.Mix(b, whistle, 0.5f);
+                const float hit = 0.17f;
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.25f, 0, 0.001f, 0.02f), 2200 * v, 1f), 0.8f, hit);
+                Synth.Bell(b, hit, 640 * v * (0.96f + 0.08f * (float)rng.NextDouble()), 0.5f, 0.22f, 1f, 1.59f, 2.14f, 2.83f, 3.9f);
+                Synth.Tone(b, hit, 150 * v, 80 * v, 0.8f, 0.002f, 0.06f, 0.04f);
+                return b;
+            }
+            case Sfx.ComboCheck:
+            {
+                // The spear's shaft cracking as it takes the charge, the weight of horse and rider stopped dead, steel ringing.
+                var b = Synth.Buffer(1.1f);
+                Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.1f, 0, 0.0005f, 0.012f), 1500), 1f);
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.3f, 0, 0.001f, 0.05f), 900 * v, 1.5f), 0.7f);
+                var thump = Synth.LowPass(Synth.Noise(rng, 0.6f, 0, 0.003f, 0.14f), 280);
+                Synth.Tone(thump, 0, 120 * v, 45 * v, 1.5f, 0.003f, 0.16f, 0.06f);
+                Synth.Mix(b, thump, 1f, 0.02f);
+                Synth.Bell(b, 0.02f, 980 * v, 0.3f, 0.16f, 1f, 1.48f, 2.31f, 3.17f);
+                Synth.Echo(b, 0.11f, 0.3f, 0.25f);
+                return b;
+            }
+            case Sfx.ComboHorn:
+            {
+                // Two quick notes of a horn going up a fifth: after them!
+                var b = Synth.Buffer(0.75f);
+                Synth.Saw(b, 0, 196f * v, 196f * v, 0.4f, 0.03f, 0.1f, 0.04f, 0.003f);
+                Synth.Saw(b, 0.15f, 293.7f * v, 293.7f * v, 0.45f, 0.03f, 0.3f, 0.2f, 0.004f);
+                Synth.Saw(b, 0.15f, 440.5f * v, 440.5f * v, 0.12f, 0.03f, 0.3f, 0.2f, 0.004f);
+                return Synth.LowPass(Synth.LowPass(b, 1700), 2300);
+            }
+            case Sfx.ComboPincer:
+            {
+                // Steel closing from both sides: two rings a moment apart, the second higher, and a short hiss between.
+                var b = Synth.Buffer(0.8f);
+                for (int k = 0; k < 2; k++)
+                {
+                    float at = k * 0.075f, hz = (k == 0 ? 1250 : 1700) * v * (0.97f + 0.06f * (float)rng.NextDouble());
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.2f, 0, 0.001f, 0.01f), 3600 * v, 1.2f), 0.8f, at);
+                    Synth.Bell(b, at, hz, 0.4f, 0.12f, 1f, 1.48f, 2.31f, 3.17f, 4.02f);
+                }
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.09f, 0, 0.05f, 0.02f), 5200, 2f), 0.3f);
                 return b;
             }
             case Sfx.Ward:
