@@ -794,10 +794,10 @@ public sealed partial class EventLog
         Add(player, GameEventKind.BandJoined, band.X, band.Y, band.Z, unitId, band.Index);
 
     /// <summary>The player's worker (an id) won beast b over.</summary>
-    internal void BeastBefriended(int player, int b, int worker)
+    internal void BeastBefriended(int player, int b, int druid)
     {
         var u = _sim.Units;
-        Add(player, GameEventKind.BeastBefriended, u.X[b].FloorToInt(), u.Y[b], u.Z[b].FloorToInt(), u.Id[b], u.Def[b], worker);
+        Add(player, GameEventKind.BeastBefriended, u.X[b].FloorToInt(), u.Y[b], u.Z[b].FloorToInt(), u.Id[b], u.Def[b], druid);
     }
 
     /// <summary>The lost band waits for the player to have room for it.</summary>

@@ -3954,10 +3954,17 @@ public static class ContentLoader
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 1000, 0, required: true) });
                         break;
                     case TechEffectType.Befriend:
-                        // { "type": "befriend", "most": 4 }: the player's workers win beasts over with food, at most that many kept at once.
-                        o.Keys("type", "most");
-                        effects.Add(new TechEffect { Type = type, Most = o.Int("most", 1, 100, 0, required: true) });
+                    {
+                        // { "type": "befriend", "unit": "druid", "most": 4 }: the player's units of that type win beasts over
+                        // with food, at most that many kept at once.
+                        o.Keys("type", "unit", "most");
+                        var unitId = o.Str("unit", true);
+                        UnitDef? unit = null;
+                        if (unitId != null && !_db.TryGetUnit(unitId, out unit))
+                            o.Error($"\"unit\" is \"{unitId}\", which is not a unit");
+                        effects.Add(new TechEffect { Type = type, Unit = unit, Most = o.Int("most", 1, 100, 0, required: true) });
                         break;
+                    }
                     case TechEffectType.WildWoods:
                         // { "type": "wild_woods", "percent": 100 }: how many more trees the player's fairy rings count at most.
                         o.Keys("type", "percent");

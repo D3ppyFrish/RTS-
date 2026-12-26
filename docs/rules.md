@@ -2167,19 +2167,27 @@ leave clear, whose result moves both armies.
   | Thorn knight (`thorn_knight`) | Fey | The Wild Hunt | line infantry, 170 hit points, a quick lance; her enchanters' spells come round sooner |
   | Death knight (`death_knight`) | Gravebound | The reaping | heavy infantry (undead), 220 hit points, each blow takes 6 morale; raised for 40 souls too |
 
+  Each (and the swamp king) costs only food, wood and stone, never iron: iron needs Smelting, which computer Orcs, Elves and
+  Fey reached so late that they often never trained their champion (issue #613).
   Computer players research the tech that opens their champion early (after Lurkers' strike in their order) and train it
-  at once, as they do the swamp king (`AiPlayer.HonourHero`); it then marches with their waves, so rival champions meet.
+  at once, as they do the swamp king (`AiPlayer.HonourHero`), saving up for it first (training no soldier that would spend a
+  good it still lacks, `AiPlayer.SavingFor`, as for a colossus) once a barracks of theirs can train it; it then marches with their waves and stays out of their
+  hunting, foray, ruin and world-event parties (`AiPlayer.LeadsWave`), so rival champions meet rather than fall to a lair.
   Models: `scripts/restyle/champions.py`, each the faction's soldier grown bigger, repainted and crowned.
 - **Calling out** (twice a second): a hero fighting on its own (or on an attack order) weighs each enemy hero that could
   duel within 18 columns that it sees (`ChallengeRadius`: across the fight, the two striding to meet in the ring),
-  one-on-one (hit points times damage a second), and calls out the one it beats most if it beats it by its boldness's mark: Steady 110%, Cautious 150%, Bold 90% (`ChallengePercent`). One whose side round it
+  one-on-one (hit points times damage a second), and calls out the one it beats most if it has at least its boldness's mark of the other's might: Steady 90%, Cautious 130%, Bold 70% (`ChallengePercent`; Steady was 110% and the champions are near equals, so only the orc warchief, the strongest, ever called anyone out: issue #613). One whose side round it
   is losing (under two thirds of the enemy's might, as hero tactics weigh sides) gambles on 25 less (`DesperatePercent`).
 - **Answering**: the one called out takes it up if it has at least its own mark of the other's might: Steady 75%, Cautious
   100%, Bold 55% (`AcceptPercent`; lower than calling out, as a refusal costs), 25 less with its side losing, and at least
-  100% with its side over twice as strong (no need to risk itself when the fight is won). So two Steady heroes duel when one
-  is a tenth to a third stronger. A refusal costs the refuser's side within 16 columns 10 morale and gives the challenger's
+  100% with its side over twice as strong (no need to risk itself when the fight is won). So two Steady heroes duel when
+  neither is over a third stronger than the other: equals always. A refusal costs the refuser's side within 16 columns 10 morale and gives the challenger's
   as much (`RefuseMorale`); neither hero calls out or is called out for 20 seconds (`RestTicks`). A hero walking off on a
   plain move does not hear the call.
+- **Going to meet a rival** (`SeekRadius`): a hero fighting on its own (not on an attack order, a guard or holding its
+  ground) with no rival hero within the challenge radius, that sees one within 40 columns it would call out, makes for it,
+  fighting through whoever stands in its way, and calls it out once within 18 columns. It keeps after it out of its sight
+  while both can still duel; one already at a rival hero or a boss fights that one out first. Counted as `DuelSeeks`.
 - **The duel**: the two square off for a second and a half (`SquareTicks`), then fight only each other, whatever they were
   told: orders from their armies or hero tactics wait. Nobody else picks either as a target, the moves of bosses and
   colossi pass the two by (their rings, sweeps and stamps strike everyone else in reach), and the players' soldiers
@@ -2968,35 +2976,39 @@ areas, and Orcs who beat a wolf keep it.
 `src/Sim/Units/MonsterSystem.Befriend.cs`, tests in `BefriendTests`. The Elves' way with beasts: where the Orcs beat a
 beast and keep it, the Elves win the beasts of the wood over without a fight. No other faction can.
 
-- **Friends of the wood** (`elf_wood_friends` in `data/techs.json`, the `befriend` effect with `most` 4,
-  `EconomySystem.BefriendMost`): an Elves' tech after Beast lore (so after clearing a lair), 80 food and 40 wood, 40
-  seconds. Beast lore has the wild leave workers alone, so a worker can walk right up to a beast at its den.
+- **Friends of the wood** (`elf_wood_friends` in `data/techs.json`, the `befriend` effect with `unit` druid and `most`
+  4, `EconomySystem.BefriendMost`/`BefriendBy`): an Elves' tech after Basic magic, 80 food and 40 wood, 40 seconds. The
+  beasts of the wood leave the Elves' druids be (`MonsterSystem.Spares`, through `Calls`): they do not pick them, track
+  their blood or go after them at the den, so a druid can walk right up to a beast at its den; and the druids leave the
+  beasts be in turn, picking none of them on their own (`LeavesBe`, in `CombatSystem`'s target search). An order still
+  attacks one.
 - **Which beasts**: the beasts of the wood, a monster with `befriend` in `data/units.json` (`BefriendDef`): the wolf (50
   food, 6 seconds), wild boar (60, 7), elk (70, 8) and shade stalker (80, 8). Spiders, crabs, harpies, rockmaws and the
   rest, people, the undead, bosses and city-state guards cannot be befriended.
-- **Coaxing** (`BefriendCommand`): the nearest of the workers sent walks up to the beast (within `CoaxReach`, 3
-  columns, following it if it moves), sets out its food (paid from the storage nearest it when the coaxing starts; it
-  waits while the food is short) and coaxes it while the beast is calm: not fighting, not struck, not under the ground.
-  The beast stands still while it is fed. After the beast's seconds of calm coaxing it is the player's at the hit points
-  it had, a fighter, scout and guard as any recruited beast; its packmates stay wild, and the lair counts it as beaten
-  by the player when it comes to clearing. A worker that is struck runs off and the food set out is lost; another
-  order, or 60 seconds without winning it over (`CoaxGiveUp`), ends it too. One worker coaxes a beast at a time.
+- **Coaxing** (`BefriendCommand`): the nearest of the druids sent (`CanCoax`: not routing, aboard, an illusion or
+  beaten) walks up to the beast (within `CoaxReach`, 3 columns, following it if it moves), sets out its food (paid from
+  the storage nearest it when the coaxing starts; it waits while the food is short) and sings to it while the beast is
+  calm: not fighting, not struck, not under the ground. The beast stands still while it is fed, and while a druid is
+  winning it over it and the druid's side leave each other be (`Coaxed`). After the beast's seconds of calm coaxing it is
+  the player's at the hit points it had, a fighter, scout and guard as any recruited beast; its packmates stay wild, and
+  the lair counts it as beaten by the player when it comes to clearing. A druid that is struck gives up and the food set
+  out is lost; another order, or 60 seconds without winning it over (`CoaxGiveUp`), ends it too. One druid coaxes a
+  beast at a time.
 - **At most four beasts** (`MonsterSystem.BefriendMost`, counted with `Tamed`).
 - **Automatic** (`AutoBefriendCommand`, `PlayerEconomy.AutoBefriend`, off from the start): every 5 seconds
   (`AutoTicks`) a player with room for another beast, no coaxing under way and the beast's food and 100 more
-  (`AutoReserve`) sends their automatic worker nearest the calm beast they see nearest one of their town halls, within 40
-  columns of it (`AutoReach`, `BeastToBefriend`). Automation leaves a coaxing worker be.
-- **Computer players** (`AI/AiPlayer.Befriend.cs`, Elves from Normal up): Friends of the wood is in their tech order
-  after the Elves' other techs (after Heartwood), once they have Beast lore; with it, every 5 seconds they send their
-  nearest free worker to the beast `BeastToBefriend` picks for them, keeping 200 food (`BeastReserve`) so the army is fed
-  first. Their other work leaves a coaxing worker be.
-- **In the game**: with Friends of the wood, right click a wild beast of the wood with workers selected (the rest of the
-  selection holds off). Its panel says what it costs, then how far the coaxing is; a warm ring lies under the beast,
-  widening and turning from rose to gold, motes float up over it, and a gold ring bursts out when it is won over, with
-  an alert. The work priorities panel (Ctrl+J) has the Befriend beasts switch for the automatic workers, shown to the
-  Elves only.
-- First made for every faction (PR 607); cut back to the Elves at Sawyer's word, the Orcs' beating and keeping beasts
-  being their own.
+  (`AutoReserve`) sends their idle druid (`Idle`: no order, target or job, in no army) nearest the calm beast they see
+  nearest one of their town halls, within 40 columns of it (`AutoReach`, `BeastToBefriend`).
+- **Computer players** (`AI/AiPlayer.Befriend.cs`, `BeastStep` from the town steps, Elves from Normal up): Friends of
+  the wood is in their tech order after the Elves' other techs (after Heartwood); with it, every 5 seconds, while no
+  enemy soldier is near the town, they send the druid at home nearest the beast `BeastToBefriend` picks for them,
+  keeping 200 food (`BeastReserve`) so the army is fed first. That druid is kept out of the home guard until it is done.
+- **In the game**: with Friends of the wood, right click a wild beast of the wood with druids selected (the rest of the
+  selection holds off). Its panel says what it costs, then how far the coaxing is; the druid lifts its staff and sings
+  to the beast in slow beats (the healer's tend pose, `UnitRenderer`, `coax_poses` in `print`), a warm ring lies under
+  the beast, widening and turning from rose to gold, motes float up over it, and a gold ring bursts out when it is won
+  over, with an alert. The work priorities panel (Ctrl+J) has the Befriend beasts switch for the idle druids, shown to
+  the Elves only.
 
 ### Living wilds
 

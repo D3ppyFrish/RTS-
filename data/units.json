@@ -64,7 +64,7 @@
 // (from the start of the charge) before the next. While it drums, rivals with anything within heard columns see it
 // through the fog of war.
 // befriend (optional, a wild beast that is no boss and not undead): { food, seconds }: the Elves with Friends of the wood can
-// win it over without a fight. One of its workers walks up to it, sets out food of food (paid when it starts) and
+// win it over without a fight. One of its druids walks up to it, sets out food of food (paid when it starts) and
 // coaxes it for seconds while the beast is calm; then the beast is that side's (see "Befriending beasts" in docs/rules.md).
 // pen (optional, a monster): a tamed beast its owner can keep in a beast pen and loose from it as a stampede (see the
 // pen in buildings.json).
@@ -763,7 +763,7 @@
     "speed": 4.5, "hp": 210, "model": "swamp_king", "damage": 15, "attackTime": 1.2, "range": 1.75, "sight": 10,
     "attack": "crush", "armor": { "head": 2, "torso": 3, "arms": 1 }, "regen": 1, "amphibious": true, "coldBlooded": true,
     "hero": true, "rally": 10, "steady": 30, "mire": 100,
-    "cost": { "food": 100, "wood": 40, "iron": 10 }, "trainTime": 30, "trainedAt": "barracks", "requires": "reptile_lurkers", "start": false },
+    "cost": { "food": 100, "wood": 60 }, "trainTime": 30, "trainedAt": "barracks", "requires": "reptile_lurkers", "start": false },
 
   // Clan Kage's own (see "replaces" in factions.json): ratfolk ninja, natives of the continent. Frail in open battle, they
   // hide while they stand still (shinobi and kunoichi), strike harder in the shadowed wilds and softer in the daylight.
@@ -1256,7 +1256,7 @@
     "speed": 4.5, "hp": 230, "model": "orc_warchief", "damage": 18, "attackTime": 1.2, "range": 1.75, "sight": 10,
     "attack": "slash", "armor": { "head": 2, "torso": 3, "arms": 1, "legs": 1 },
     "hero": true, "rally": 10, "steady": 30, "inspire": 3,
-    "cost": { "food": 110, "wood": 40, "iron": 10 }, "trainTime": 30, "trainedAt": "barracks", "requires": "orc_war_drums", "start": false },
+    "cost": { "food": 110, "wood": 60 }, "trainTime": 30, "trainedAt": "barracks", "requires": "orc_war_drums", "start": false },
   { "id": "brood_champion", "name": "Brood champion", "faction": "deepfolk", "role": "heavy_infantry", "body": "beast", "bleeds": false,
     "description": "A hero, one of a kind: the hive's chosen warrior, hatched alone, a skitterling grown huge in chitin plates gone dark and lit by crystal. Its scything forelegs strike fast, and twice as hard for a few seconds after it bursts up out of the ground. Never runs, and the swarm round it holds its nerve. Needs Molting.",
     "speed": 5, "hp": 200, "model": "brood_champion", "damage": 12, "attackTime": 0.8, "range": 1.5, "sight": 9,
@@ -1268,25 +1268,25 @@
     "speed": 5.5, "hp": 165, "model": "elf_blademaster", "damage": 11, "attackTime": 0.6, "range": 1.5, "sight": 11,
     "attack": "slash", "armor": { "head": 1, "torso": 2, "arms": 1 },
     "hero": true, "rally": 10, "steady": 30, "inspire": 2,
-    "cost": { "food": 100, "wood": 50, "iron": 10 }, "trainTime": 30, "trainedAt": "barracks", "requires": "elf_thornwood", "start": false },
+    "cost": { "food": 100, "wood": 70 }, "trainTime": 30, "trainedAt": "barracks", "requires": "elf_thornwood", "start": false },
   { "id": "dwarf_thane", "name": "Dwarf thane", "faction": "dwarves", "role": "heavy_infantry",
     "description": "A hero, one of a kind: a mountain lord in gilded plate with a rune-shield and a great war hammer, his braided beard tucked in his belt. Very hard to bring down, stops many blows on his shield, sees in the dark and never runs; the dwarves round him stand like the hill itself. Needs the Book of Grudges.",
     "speed": 3.5, "hp": 250, "model": "dwarf_thane", "damage": 14, "attackTime": 1.2, "range": 1.5, "sight": 9,
     "attack": "crush", "armor": { "head": 4, "torso": 5, "arms": 3, "legs": 3 }, "shield": 30, "darkSight": true,
     "hero": true, "rally": 10, "steady": 50, "inspire": 3,
-    "cost": { "food": 100, "stone": 40, "iron": 15 }, "trainTime": 30, "trainedAt": "barracks", "requires": "dwarf_grudges", "start": false },
+    "cost": { "food": 100, "stone": 60 }, "trainTime": 30, "trainedAt": "barracks", "requires": "dwarf_grudges", "start": false },
   { "id": "thorn_knight", "name": "Thorn knight", "faction": "fey", "role": "line_infantry",
     "description": "A hero, one of a kind: a knight of the old fey court in armour of living bark, wings folded, with a long thorn lance. Unlike the frail sprites she is a match for anyone in the melee; quick, never runs, and near her the Fey hold their nerve and their enchanters' spells come round sooner. Needs The Wild Hunt.",
     "speed": 6, "hp": 170, "model": "thorn_knight", "damage": 13, "attackTime": 0.9, "range": 1.75, "sight": 10,
     "attack": "pierce", "armor": { "head": 1, "torso": 3, "arms": 1, "legs": 1 },
     "hero": true, "rally": 10, "steady": 30, "quicken": 50,
-    "cost": { "food": 90, "wood": 50, "iron": 10 }, "trainTime": 30, "trainedAt": "barracks", "requires": "fey_wild_hunt", "start": false },
+    "cost": { "food": 90, "wood": 70 }, "trainTime": 30, "trainedAt": "barracks", "requires": "fey_wild_hunt", "start": false },
   { "id": "death_knight", "name": "Death knight", "faction": "gravebound", "role": "heavy_infantry",
     "description": "A hero, one of a kind: a fallen champion raised in his black armour, cold fire in the eye slits, with a notched greatsword and a torn grave-banner on his back. Each blow strikes dread into whoever it lands on, and the dead round him never waver. Raised for souls as well as goods. Needs The reaping.",
     "speed": 4, "hp": 220, "model": "death_knight", "damage": 16, "attackTime": 1.2, "range": 1.75, "sight": 10,
     "attack": "slash", "armor": { "head": 3, "torso": 4, "arms": 2, "legs": 2 }, "fear": 6, "bleeds": false, "undead": true,
     "hero": true, "rally": 10, "steady": 40, "inspire": 2,
-    "cost": { "wood": 40, "stone": 40, "iron": 10 }, "mana": 40, "trainTime": 30, "trainedAt": "barracks", "requires": "grave_reaping", "start": false },
+    "cost": { "wood": 60, "stone": 40 }, "mana": 40, "trainTime": 30, "trainedAt": "barracks", "requires": "grave_reaping", "start": false },
 
   // The kraken: the deep sea's monster, one on every map with open sea far enough from the starts, in a deep out in
   // the ocean (MonsterSystem.Kraken.cs). From the sixteenth minute it hunts the players' boats under the water (deep:
