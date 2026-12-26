@@ -477,6 +477,7 @@ public sealed partial class MonsterSystem
         MixCoves(Mix);
         HashBurrows(Mix);
         HashImpostors(Mix);
+        if (_comingKrakens.Count > 0) HashComingKrakens(Mix);
         if (_krakens.Count > 0) HashKrakens(Mix);
         Mix(_herds.Count);
         foreach (var herd in _herds)
@@ -1192,6 +1193,7 @@ public sealed partial class MonsterSystem
         if (_delves.Count > 0 || _churn.Count > 0 || _ups.Count > 0) StepBurrows(); // burrowers under the ground (MonsterSystem.Burrows.cs)
         if (_impostors.Count > 0) StepImpostors(); // skinchangers in disguise (MonsterSystem.Skinchangers.cs)
         if (_herds.Count > 0) StepHerds();
+        if (_comingKrakens.Count > 0) KrakensCome(_sim.Tick); // krakens coming into the world (MonsterSystem.Kraken.cs)
         if (_krakens.Count > 0) StepKrakens(); // the krakens out at sea (MonsterSystem.Kraken.cs)
         if (_lairs.Count == 0) return;
         long tick = _sim.Tick;

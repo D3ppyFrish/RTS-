@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using Rts.Sim.Economy;
@@ -128,6 +129,15 @@ public sealed partial class MonsterSystem
     /// <summary>Every kraken, in the order they were placed.</summary>
     public IReadOnlyList<Kraken> Krakens => _krakens;
 
+    // The deeps marked at match setup whose kraken is not in the world yet: the monster's index in ContentDb.WildMonsters,
+    // the deep's column and the tick it may come (a minute before its first hunt, with the warning; it comes once a boat is
+    // within its hunting range, see KrakensCome). Until then nothing of it is
+    // in the world, so a match is played as it would be without it (no unit to shift the others' ids), as the skin hollows are.
+    private readonly List<(int Monster, int X, int Z, long At)> _comingKrakens = new();
+
+    /// <summary>The krakens' deeps marked at match setup that are not in the world yet: column and the tick it comes.</summary>
+    public IEnumerable<(int X, int Z, long At)> ComingKrakens => _comingKrakens.Select(c => (c.X, c.Z, c.At));
+
     /// <summary>Boats krakens dragged under lately (the boat's unit id and the tick), oldest first, for the game to draw sinking.</summary>
     public IReadOnlyList<(int Boat, long Tick)> DraggedUnder => _draggedUnder;
 
@@ -167,9 +177,12 @@ public sealed partial class MonsterSystem
     /// <summary>
     /// Match setup, after everything else: the krakens' deeps, for each monster with <see cref="LairDef.Kraken"/> in data
     /// order, <see cref="LairDef.Count"/> of them for each 512 by 512 blocks of map (<see cref="WildCount"/>), each on a column
-    /// of open sea that <see cref="KrakenSite"/> takes. A map with no such sea has none. Returns the krakens placed.
+    /// of open sea that <see cref="KrakenSite"/> takes. A map with no such sea has none. Returns the krakens placed. With
+    /// <paramref name="later"/> (a match's setup) each deep is only marked, its kraken coming into the world no sooner than a
+    /// minute before its first hunt and only once a boat is within its hunting range (<see cref="ComingKrakens"/>), so a match
+    /// in which nobody sails its sea is the one it would be without it.
     /// </summary>
-    public List<Kraken> PlaceKrakens()
+    public List<Kraken> PlaceKrakens(bool later = false)
     {
         var placed = new List<Kraken>();
         var monsters = _sim.Content.WildMonsters;
@@ -185,7 +198,12 @@ public sealed partial class MonsterSystem
             {
                 int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
                 if (!KrakenSite(x, z)) continue;
-                if (PlaceKraken(monster, x, z) is { } kraken) placed.Add(kraken);
+                if (later)
+                {
+                    var def = monster.Lair.Kraken;
+                    _comingKrakens.Add((k, x, z, Math.Max(1, def.FirstTicks - KrakenWarnSeconds * Simulation.TicksPerSecond)));
+                }
+                else if (PlaceKraken(monster, x, z) is { } kraken) placed.Add(kraken);
                 break;
             }
         }
@@ -205,6 +223,8 @@ public sealed partial class MonsterSystem
             if (IntMath.Distance(x, z, s.X, s.Z) < KrakenStartGap) return false;
         foreach (var other in _krakens)
             if (IntMath.Distance(x, z, other.Lair.X, other.Lair.Z) < WildGap) return false;
+        foreach (var c in _comingKrakens)
+            if (IntMath.Distance(x, z, c.X, c.Z) < WildGap) return false;
         int y = boats.FloatLevel(x, z);
         for (int dz = -KrakenOpenWater; dz <= KrakenOpenWater; dz++)
         for (int dx = -KrakenOpenWater; dx <= KrakenOpenWater; dx++)
@@ -244,6 +264,23 @@ public sealed partial class MonsterSystem
         if (k.Done || k.State is not (KrakenState.Slumber or KrakenState.Resting)) return;
         k.NextHunt = Math.Min(k.NextHunt, _sim.Tick + KrakenRouseSeconds * Simulation.TicksPerSecond);
         k.Stirred = true;
+    }
+
+    // The krakens whose tick has come rise from their deeps into the world (marked at setup: PlaceKrakens), each once a
+    // boat sails within its hunting range: until then it sleeps on where nothing of it is in the world. One that comes
+    // late warns everyone a minute before its first hunt all the same.
+    private void KrakensCome(long tick)
+    {
+        if (tick % Simulation.TicksPerSecond != 0) return;
+        for (int n = 0; n < _comingKrakens.Count; n++)
+        {
+            var (k, x, z, at) = _comingKrakens[n];
+            var monster = _sim.Content.WildMonsters[k];
+            if (tick < at || PreyNear(x, z, x, z, monster.Lair!.Kraken!.Range) < 0) continue;
+            _comingKrakens.RemoveAt(n--);
+            if (PlaceKraken(monster, x, z) is { } kraken)
+                kraken.NextHunt = Math.Max(kraken.NextHunt, tick + KrakenWarnSeconds * Simulation.TicksPerSecond);
+        }
     }
 
     // Each tick, for each kraken: its hunt, rise, grip and dive.
@@ -340,20 +377,25 @@ public sealed partial class MonsterSystem
     /// The players' boat kraken k (unit i) goes after: a hostile player's boat within its deep's range, one a deep-draft
     /// swimmer reaches, nearest it by water (ties to the lowest id); -1 if none.
     /// </summary>
-    private int KrakenPrey(Kraken k, KrakenDef def, int i)
+    private int KrakenPrey(Kraken k, KrakenDef def, int i) =>
+        PreyNear(k.Lair.X, k.Lair.Z, U.X[i].FloorToInt(), U.Z[i].FloorToInt(), def.Range);
+
+    // The boat a kraken from (fx, fz) would go after: the player's boat within range columns of its deep at (lx, lz) it can
+    // reach soonest over the deep water (lowest id on a tie); -1 if none.
+    private int PreyNear(int lx, int lz, int fx, int fz, int range)
     {
         var u = U;
-        var ways = _sim.Boats.WaysTo(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), deep: true);
+        var ways = _sim.Boats.WaysTo(fx, fz, deep: true);
         if (ways == null) return -1;
         int best = -1, bestD = int.MaxValue, sx = World.SizeX;
-        long range2 = (long)def.Range * def.Range;
+        long range2 = (long)range * range;
         for (int j = 0; j < u.Count; j++)
         {
             int p = u.Owner[j];
             if (p < 0 || p >= Simulation.WildPlayer || u.Hp[j] <= 0 || !Def(j).IsBoat || !_sim.Truces.Hostile(Simulation.WildPlayer, p)) continue;
             int x = u.X[j].FloorToInt(), z = u.Z[j].FloorToInt();
             if (!World.InBounds(x, 0, z)) continue;
-            if ((long)(x - k.Lair.X) * (x - k.Lair.X) + (long)(z - k.Lair.Z) * (z - k.Lair.Z) > range2) continue;
+            if ((long)(x - lx) * (x - lx) + (long)(z - lz) * (z - lz) > range2) continue;
             int d = ways[z * sx + x];
             // A boat on the river or by the bank, one step off the deep water, is still in reach of its arms.
             if (d < 0) d = NearDeep(ways, x, z);
@@ -633,6 +675,12 @@ public sealed partial class MonsterSystem
     }
 
     // Hash of the krakens (the beasts themselves are units and hash with them).
+    private void HashComingKrakens(Action<long> mix)
+    {
+        mix(_comingKrakens.Count);
+        foreach (var (k, x, z, at) in _comingKrakens) { mix(k); mix(x); mix(z); mix(at); }
+    }
+
     private void HashKrakens(Action<long> mix)
     {
         mix(_krakens.Count);

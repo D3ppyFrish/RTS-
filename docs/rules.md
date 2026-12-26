@@ -2708,6 +2708,10 @@ areas, and Orcs who beat a wolf keep it.
   2,800 hit points and armour 2, swims at 7.5, and keeps to the sea: it is deep-draft (`deep`), so it never comes up the
   rivers. It bears the **kraken pearl** (a relic: +70 hit points, +6 damage). Its deep is not one of the lairs armies and
   hunting parties go after (`Monsters.Lairs`), and it cannot be tamed, not even by the Orcs.
+  - **It sleeps until ships sail its sea**: at the start of a match only its deep is marked (`PlaceKrakens(later: true)`,
+    `ComingKrakens`); the kraken comes into the world a minute before its first hunt, or later once a player's boat sails
+    within 240 columns of the deep, and warns everyone a minute before it hunts all the same (`KrakensCome`). A match in
+    which nobody sails its sea plays as it would without it.
   - **Under the water** (asleep, hunting, diving home, resting: `UnitStore.Delving`) **nothing reaches it**: it is not
     shot, struck or grappled, and fights nobody. It is drawn as a dark shape gliding under the surface with a wake.
   - **It hunts from the sixteenth minute** (`"first": 960`), everyone with a boat or a dock warned a minute before

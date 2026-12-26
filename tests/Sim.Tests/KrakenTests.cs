@@ -282,12 +282,38 @@ public class KrakenTests
             return sim;
         }
         var a = Match();
-        Assert.NotEmpty(a.Monsters.Krakens);
-        var k = a.Monsters.Krakens[0];
-        Assert.Equal(Biome.Ocean, a.Map.BiomeAt(k.Lair.X, k.Lair.Z));
-        Assert.All(a.Monsters.Krakens, kr => Assert.All(a.Map.Starts, s => Assert.True(IntMath.Distance(kr.Lair.X, kr.Lair.Z, s.X, s.Z) >= MonsterSystem.KrakenStartGap)));
+        Assert.Empty(a.Monsters.Krakens); // only its deep is marked: the kraken itself comes a minute before its first hunt
+        var k = Assert.Single(a.Monsters.ComingKrakens.Take(1));
+        Assert.Equal(Biome.Ocean, a.Map.BiomeAt(k.X, k.Z));
+        Assert.All(a.Monsters.ComingKrakens, kr => Assert.All(a.Map.Starts, s => Assert.True(IntMath.Distance(kr.X, kr.Z, s.X, s.Z) >= MonsterSystem.KrakenStartGap)));
         var b = Match();
-        Assert.Equal((k.Lair.X, k.Lair.Z), (b.Monsters.Krakens[0].Lair.X, b.Monsters.Krakens[0].Lair.Z));
+        Assert.Equal(k, b.Monsters.ComingKrakens.First());
         Assert.Equal(a.StateHash(), b.StateHash());
+    }
+
+    [Fact]
+    public void AMarkedDeepsKrakenComesOnceABoatSailsWithinReach()
+    {
+        var w = TestWorlds.Flat(512, 12, 512, Ground); // a whole map's worth of sea, the count of deeps being per 512 by 512
+        TestWorlds.Box(w, 20, 1, 0, 511, Ground, 511, BlockType.Water);
+        var sim = TestWorlds.Sim(w);
+        var def = sim.Content.Unit("kraken").Lair!.Kraken!;
+        sim.Monsters.PlaceKrakens(later: true);
+        var (x, z, at) = Assert.Single(sim.Monsters.ComingKrakens);
+        Assert.Equal(def.FirstTicks - MonsterSystem.KrakenWarnSeconds * Tps, at);
+        int units = sim.Units.Count;
+        while (sim.Tick < at + 2 * Tps) sim.Step();
+        // Nobody sails its sea: nothing of it is in the world.
+        Assert.Empty(sim.Monsters.Krakens);
+        Assert.Equal(units, sim.Units.Count);
+        int boat = sim.SpawnUnit(Settlers, "fishing_boat", Math.Clamp(x + 20, 25, 500), z);
+        Assert.True(boat > 0);
+        RunUntil(sim, () => sim.Monsters.Krakens.Count > 0, 2 * Tps, "a boat in reach brings the kraken");
+        var k = Assert.Single(sim.Monsters.Krakens);
+        Assert.Empty(sim.Monsters.ComingKrakens);
+        Assert.Equal((x, z), (k.Lair.X, k.Lair.Z));
+        Assert.True(sim.Units.Delving[Index(sim, k.Unit)]);
+        // Come late, it still warns everyone a minute before it hunts.
+        Assert.Equal(Math.Max(def.FirstTicks, sim.Tick - 1 + MonsterSystem.KrakenWarnSeconds * Tps), k.NextHunt);
     }
 }
