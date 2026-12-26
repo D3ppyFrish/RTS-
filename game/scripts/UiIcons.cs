@@ -984,6 +984,12 @@ public static class UiIcons
             "............", "..kkkkkkkk..", ".kRRRRRRRRk.", ".kRrrrrrrRk.", ".kRrRrrRrRk.", ".kRrroorrRk.",
             ".kRryooyrRk.", "..kRryyrRk..", "..kRrrrrRk..", "...kRRRRk...", "....kRRk....", ".....kk.....",
         },
+        // The kraken pearl: a great pale pearl glinting blue-white, held in the curl of a purple tentacle.
+        ["kraken_pearl"] = new[]
+        {
+            "............", "....kkkk....", "...kwwllk...", "..kwwwlllk..", "..kwtwlllk..", "..kllllisk..",
+            "...kllisk...", "kk..kkkk..kk", "kvk......kvk", ".kvkk..kkvk.", "..kvvvvvvk..", "...kkkkkk...",
+        },
         // The hydra scale: a broad green scale edged in gold, shaped like a shield.
         ["hydra_scale"] = new[]
         {

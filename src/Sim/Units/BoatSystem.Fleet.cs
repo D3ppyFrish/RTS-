@@ -148,7 +148,7 @@ public sealed partial class BoatSystem
     {
         var u = U;
         var td = Def(t);
-        if (def.Seats == 0 || !td.IsBoat || w.Boarded == u.Id[t] || Held(i)) return false;
+        if (def.Seats == 0 || !td.IsBoat || td.Lair?.Kraken != null || w.Boarded == u.Id[t] || Held(i)) return false;
         long ours = 0, theirs = 0;
         int id = u.Id[i], tid = u.Id[t];
         for (int j = 0; j < u.Count; j++)

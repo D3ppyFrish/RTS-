@@ -1283,6 +1283,7 @@ public sealed partial class CombatSystem
             damage = Opened(t, damage); // a boss cracked open after a move (CombatSystem.Bosses.cs)
             damage = Brittle(def, t, damage); // what a colossus is weak to (CombatSystem.Colossi.cs)
             damage = GroundedDamage(t, damage); // a flyer brought down out of the air (CombatSystem.Dragon.cs)
+            damage = _sim.Monsters.KrakenOpened(t, damage); // a kraken up at the surface (MonsterSystem.Kraken.cs)
             if (percent != 100) damage = Math.Max(1, damage * percent / 100); // a hero's strikes round the struck (CombatSystem.HeroSkills.cs)
             damage = Corroding(t, damage); // eaten by the Deepfolk's acid (CombatSystem.Acid.cs)
             if (!splash) damage = FarShot(i, t, damage); // the Elves' Far shot (CombatSystem.FarShot.cs)

@@ -197,6 +197,13 @@ public sealed class SandboxSystem
                 _sim.Monsters.CallRaid(_sim.Monsters.CoveOf(cove)!);
             return;
         }
+        // A kraken goes only out in deep water (see MonsterSystem.KrakenSite: in test mode any open sea will do), and hunts at once.
+        if (def.Lair.Kraken != null)
+        {
+            if (_sim.Boats.Navigable(c.X, c.Z) && !_sim.Boats.River(c.X, c.Z) && _sim.Monsters.PlaceKraken(def, c.X, c.Z) is { } kraken)
+                _sim.Monsters.RouseKraken(kraken);
+            return;
+        }
         // A roaming boss placed in test mode wakes at once (see MonsterSystem.Rouse), so its rampage can be watched.
         if (_sim.Monsters.Place(def, c.X, c.Z) is not { } lair) return;
         if (def.Lair.Rampage != null) _sim.Monsters.Rouse(lair);

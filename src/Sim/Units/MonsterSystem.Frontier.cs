@@ -143,13 +143,13 @@ public sealed partial class MonsterSystem
     }
 
     private static bool Plain(LairDef def) =>
-        def.Raid == null && def.Burrow == null && def.Guise == null && def.Rampage == null && def.Sea == null && def.Barrow == null
+        def.Raid == null && def.Burrow == null && def.Guise == null && def.Rampage == null && def.Sea == null && def.Kraken == null && def.Barrow == null
         && def.Waylay == null && def.Necro == null && def.Warlord == null && !def.Pass && !def.Cave && !def.Lurk && !def.Perch && def.Pack > 0;
 
     // Lairs whose packs work in their own ways (lurkers in pools, the necromancers' risen, warlords' warbands, hollows only
     // marked) stay as they are.
     private static bool CanBeElder(LairDef def) =>
-        def.Pack > 0 && !def.Lurk && def.Guise == null && def.Necro == null && def.Warlord == null && def.Sea == null && def.Barrow == null;
+        def.Pack > 0 && !def.Lurk && def.Guise == null && def.Necro == null && def.Warlord == null && def.Sea == null && def.Kraken == null && def.Barrow == null;
 
     // The den is out on the land, not in a cave or the deep caves under it (their packs keep to their chambers).
     private bool OnTheLand(Lair lair) => Math.Abs(Walk.GroundLevel(World, lair.X, lair.Z) - lair.Y) <= GuardHeight;

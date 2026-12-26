@@ -181,17 +181,17 @@ public class SwampKingTests
         var brood = new AiPlayer(0, 1, AiLevel.Hard);
         var dwarves = new AiPlayer(1, 1, AiLevel.Hard);
         var horses = sim.Content.Tech("horse_breeding");
-        Assert.True(brood.BroodHasNoUse(sim, horses));            // the scale guard stands in for the rider
-        Assert.False(dwarves.BroodHasNoUse(sim, horses));         // only the brood skips
-        Assert.False(brood.BroodHasNoUse(sim, sim.Content.Tech("archery")));
-        Assert.False(brood.BroodHasNoUse(sim, sim.Content.Tech("reptile_lurkers")));
-        Assert.False(brood.BroodHasNoUse(sim, sim.Content.Tech("reptile_raptors")));
-        Assert.True(brood.BroodHasNoUse(sim, sim.Content.Tech("reptile_sun_warmed")));  // no daylight with day and night off
-        Assert.True(brood.BroodHasNoUse(sim, sim.Content.Tech("reptile_basking")));     // never cold at home
+        Assert.True(brood.HasNoUse(sim, horses));            // the scale guard stands in for the rider
+        Assert.False(dwarves.HasNoUse(sim, horses));         // only the brood skips
+        Assert.False(brood.HasNoUse(sim, sim.Content.Tech("archery")));
+        Assert.False(brood.HasNoUse(sim, sim.Content.Tech("reptile_lurkers")));
+        Assert.False(brood.HasNoUse(sim, sim.Content.Tech("reptile_raptors")));
+        Assert.True(brood.HasNoUse(sim, sim.Content.Tech("reptile_sun_warmed")));  // no daylight with day and night off
+        Assert.True(brood.HasNoUse(sim, sim.Content.Tech("reptile_basking")));     // never cold at home
         sim.DayNight = true;
-        Assert.False(brood.BroodHasNoUse(sim, sim.Content.Tech("reptile_sun_warmed")));
-        Assert.False(brood.BroodHasNoUse(sim, sim.Content.Tech("reptile_basking")));
-        Assert.True(brood.BroodHasNoUse(sim, horses));
+        Assert.False(brood.HasNoUse(sim, sim.Content.Tech("reptile_sun_warmed")));
+        Assert.False(brood.HasNoUse(sim, sim.Content.Tech("reptile_basking")));
+        Assert.True(brood.HasNoUse(sim, horses));
         // Lurkers' strike, which opens the swamp king, comes right after Archery.
         int archery = Array.IndexOf(AiPlayer.HardTechOrder, "archery");
         Assert.Equal(archery + 1, Array.IndexOf(AiPlayer.HardTechOrder, "reptile_lurkers"));

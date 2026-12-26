@@ -71,6 +71,22 @@ public sealed partial class EconomySystem
         return false;
     }
 
+    /// <summary>
+    /// Every tick: each finished town hall of a player whose faction has a wellspring (the Fey,
+    /// <see cref="Content.FactionDef.Wellspring"/>) gives its mana when its time comes, from the start of the match.
+    /// </summary>
+    private void StepWellspring()
+    {
+        foreach (var b in Buildings.All)
+        {
+            if (b.Def.Kind != BuildingKind.TownHall || !b.Active || (uint)b.Owner >= Simulation.WildPlayer) continue;
+            if (Faction(b.Owner).Wellspring is not { Mana: > 0 } rules || _sim.Tick % rules.Ticks != 0) continue;
+            var p = Player(b.Owner);
+            p.Mana += rules.Mana;
+            p.ManaChannelled += rules.Mana;
+        }
+    }
+
     /// <summary>The player's fairy rings (finished, being built or planned), in id order: none for most players.</summary>
     public List<Building> NatureRings(int player)
     {

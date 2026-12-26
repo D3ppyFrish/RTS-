@@ -6,26 +6,31 @@ using Rts.Sim.Units;
 
 namespace Rts.Sim.AI;
 
-// The Reptilians' research, at every level (see Wanted). The brood leaves out what does nothing for it in this match, so
-// the goods and the time go into its army and its own swamp techs instead: Horse breeding (they ride no horses: the
-// scale guard stands in for the rider, and nothing of theirs needs it), Sun-warmed blood with day and night off (there is
-// no daylight to warm them), and Basking stones while its soldiers are never cold at home (day and night off and its
-// town hall not up in the hills, which is when it lays no stones anyway, see AiPlayer.Basking.cs). Its first swamp tech,
-// Lurkers' strike, comes in the order right after Archery (see HardTechOrder and TechOrder), as it opens their hero, the
-// swamp king, whom it trains at once (see AiPlayer.Honour.cs).
+// What the Reptilians, Clan Kage and the Fey leave out of their research, at every level (see Wanted): what does
+// nothing for them in this match, so the goods and the time go into their army and their own techs instead.
+// - Horse breeding, for all three: they ride no horses (the scale guard, the shinobi and the sprite stand in for the
+//   rider), and nothing of theirs needs it. Any other tech of everyone's that opens nothing they can use goes the same way.
+// - Techs that only work by night or by day, with day and night off: the brood's Sun-warmed blood, the Fey's Moonlit
+//   revels and Will-o'-the-wisp, unless something of theirs needs them (the Erlking, their colossus, needs Moonlit revels).
+// - The brood's Basking stones while its soldiers are never cold at home (day and night off and its town hall not up in
+//   the hills, which is when it lays no stones anyway, see AiPlayer.Basking.cs).
+// Each faction's first own tech comes early in the orders (see HardTechOrder and TechOrder): the brood's Lurkers' strike
+// right after Archery, as it opens their hero, the swamp king, whom it trains at once (see AiPlayer.Honour.cs); then Clan
+// Kage's Strike from the shadows, and the Fey's Glamour.
 public sealed partial class AiPlayer
 {
     /// <summary>
-    /// True for a tech the Reptilians have no use for in this match (see the top of this file); always false for
-    /// everyone else.
+    /// True for a tech the Reptilians, Clan Kage or the Fey have no use for in this match (see the top of this file);
+    /// always false for everyone else.
     /// </summary>
-    public bool BroodHasNoUse(Simulation sim, TechDef tech)
+    public bool HasNoUse(Simulation sim, TechDef tech)
     {
         var faction = sim.Economy.Faction(Player);
-        if (!Brood(faction)) return false;
-        foreach (var e in tech.Effects)
-            if (e.Type == TechEffectType.SunWarmed && !sim.DayNight) return true;
-        if (OpensBasking(sim, tech) && !ColdAtHome(sim)) return true;
+        bool brood = Brood(faction);
+        if (!brood && faction.Honour == null && faction.Wellspring == null) return false;
+        if (!sim.DayNight && tech.Effects.Count > 0 && tech.Effects.All(e => e.Type is TechEffectType.SunWarmed or TechEffectType.Moonlight or TechEffectType.WillOWisp))
+            return !OpensAnything(sim, tech, faction); // no day or night to work by, unless it opens more (the Erlking needs Moonlit revels)
+        if (brood && OpensBasking(sim, tech) && !ColdAtHome(sim)) return true;
         return tech.Effects.Count == 0 && tech.Faction == null && !OpensAnything(sim, tech, faction);
     }
 

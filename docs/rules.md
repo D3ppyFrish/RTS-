@@ -2700,6 +2700,50 @@ areas, and Orcs who beat a wolf keep it.
   forefeet with the elbows up like a bat's, stepping in diagonal pairs as it walks; it fights by rearing back with its
   wings flung open and throwing itself down claws and jaws first, and rears up roaring over a kill. Its lair as a scorched hollow round a heap of gold (`UnitModels.Dens.cs`, `LowPolyDens.Dragon`). All numbers are
   first guesses for playtesting.
+- **The kraken hunts the seas** (`KrakenTests`; `kraken` in `data/units.json`, `"kraken"` in its lair, `KrakenDef`,
+  `MonsterSystem.Kraken.cs`): a sea monster in a deep out in the open sea, one for each 512 by 512 blocks of map
+  (`PlaceKrakens`, after every other lair), on a column with 6 columns of water every way, joined to at least 3,000
+  columns of deep water and 110 or more columns from every start (`KrakenSite`). A map with no such sea has none. It has
+  2,800 hit points and armour 2, swims at 7.5, and keeps to the sea: it is deep-draft (`deep`), so it never comes up the
+  rivers. It bears the **kraken pearl** (a relic: +70 hit points, +6 damage). Its deep is not one of the lairs armies and
+  hunting parties go after (`Monsters.Lairs`), and it cannot be tamed, not even by the Orcs.
+  - **It sleeps until ships sail its sea**: at the start of a match only its deep is marked (`PlaceKrakens(later: true)`,
+    `ComingKrakens`); the kraken comes into the world a minute before its first hunt, or later once a player's boat sails
+    within 240 columns of the deep, and warns everyone a minute before it hunts all the same (`KrakensCome`). A match in
+    which nobody sails its sea plays as it would without it.
+  - **Under the water** (asleep, hunting, diving home, resting: `UnitStore.Delving`) **nothing reaches it**: it is not
+    shot, struck or grappled, and fights nobody. It is drawn as a dark shape gliding under the surface with a wake.
+  - **It hunts from the sixteenth minute** (`"first": 960`), everyone with a boat or a dock warned a minute before
+    (`GameEventKind.KrakenStirs`). It goes after the players' boat nearest it by deep water within 240 columns of its
+    deep (`"range"`), and the boat's owner is told (`KrakenHunts`).
+  - **The warning ring**: once within 5 columns of its prey its arms **break the surface in a ring of 6** round the boat
+    (`"radius"`, `KrakenRises`, drawn as a ring of reddened foam that fills in and pulses faster as it closes), and **2.5
+    seconds later** (`"rise": 25`, in tenths) they close on the boat still in the ring nearest its middle, the prey first.
+    A boat that sails out of the ring in time is **missed**: the kraken thrashes at the surface for 4 seconds
+    (`"thrash"`), then hunts on.
+  - **The grip**: the boat is held fast (it does not sail), crushed for 6 a second (`"crush"`), and the kraken's free arms
+    lash the nearest other enemy boat within 7 for 30 every 3 seconds (`"lash"`, `"lashEvery"`, `"lashReach"`). After
+    **10 seconds** (`"grip"`) it **drags the boat under** with everyone aboard (`KrakenDragsDown`), and half of what the boat
+    carried goes on its deep's hoard. It hunts on until it has dragged 2 boats under (`"hunger"`) or hunted 4 minutes
+    (`"give"`), then dives home and rests 3 minutes (`"rest"`), healing 4 a second (`"heal"`).
+  - **Fighting it**: up at the surface (rising, gripping, thrashing: `MonsterSystem.Surfaced`) it can be hit by anything in
+    reach, ships' guns, archers aboard and on the shore, towers and casters, and it **takes 50% more from every hit**
+    (`"open"`). Dealt **300 since it rose** (`"break"`) it **lets go** and thrashes at the surface, still open to blows,
+    before it hunts on (`KrakenBeatenOff`). The first time it is brought to 30% of its hit points (`"flee"`) it lets go and
+    sinks back to its deep to heal (`Kraken.Fled`); after that it fights to the death.
+  - **Whoever kills it** gets 500 gold, 150 iron and 200 planks and the hoard of the wrecks it sank in their storage
+    nearest its deep, and the kraken pearl floats where it died.
+  - **Warships on sea watch** (`BoatSystem.EvadeKrakens`) **steer out of a rising ring** on their own a quarter of a second after
+    the arms break the surface; boats fishing or shipping goods, their crews busy, only once three fifths of the rise has
+    gone, so they get out only from near its edge. Warships on watch treat a kraken holding a boat of their side's as a threat and come at it
+    (`BoatSystem.Watch.cs`). **Computer players** (`AiPlayer.Kraken.cs`) sail their other boats out of a rising ring and,
+    when it grips a boat of theirs or an ally's, send their warships within 40 and the archers, casters and siege engines
+    on the shore in reach at it (`KrakenStep`).
+  The game draws it whole (`KrakenRenderer.cs`): the shadow and wake under the water, the warning ring, eight arms rising
+  in a rippling wave round the ring, swaying and curling inward over it, the mantle heaving up with its great yellow
+  eyes on its prey, the arms sliding in to wrap the hull, over the rail and down onto the deck, squeezing as two free arms
+  rear up and lash about; the held boat shakes and is pulled lower (`KrakenRenderer.Hold`), and goes down fast in the arms
+  under a whirl of foam when it is dragged under. All numbers are first guesses for playtesting.
 - **The warlord hunts you** (`WarlordTests`; `warlord` in `data/units.json`, `warlord` in its lair, `LairDef.Warlord`,
   `WarlordDef`, `MonsterSystem.Warlord.cs`): a named raider chief with a war camp in the grassland, one on every map but in
   Survival (`MonsterSystem.PlaceWarlords`, after every other lair). Unlike the hydra he does not visit every town in turn: he picks
@@ -3965,13 +4009,17 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
     city-state's guard);
   - a **sabotage** done (see Saboteurs above), 10;
   - **scouting**: the first time a unit of theirs comes within 12 columns of a rival's finished town hall, 15, once a
-    hall (`EconomySystem.Scouted`; checked once a second, with fog of war or without).
+    hall (`EconomySystem.Scouted`; checked once a second, with fog of war or without);
+  - a **bounty**: each wild lair they clear (its pack beaten, its totem knocked down; whoever gets the reward gets the
+    bounty), 15 (`"bounty"`, `HonourRules.Bounty`, `EconomySystem.LairBounty` from `MonsterSystem.Clear`;
+    `EarlyFactionTests`). The clan's hunting parties earn honour from the first minutes, so the master ninja comes
+    early, as the other factions' heroes do.
 
   It loses honour by **dishonourable defeats**: 5 for each finished building of theirs destroyed (knocked down, burned,
   fallen into the ground) or captured, but walls, gates, towers and bridges, 20 for a town hall, and 20 when its hero is
   killed (`EconomySystem.BuildingLost`). Honour is never below 0. It is spent (`"honour"` on a unit or a tech, paid when
   it is queued or its research starts, as goods are):
-  - the **master ninja** (40 honour with 80 food, 40 wood and 10 iron, at the barracks): a hero, one of a kind, so no
+  - the **master ninja** (40 honour with 80 food, 40 wood and 20 stone, at the barracks; no iron, so it comes as soon as the clan has the honour): a hero, one of a kind, so no
     second can be queued while one lives or is queued (`EconomySystem.HeroTaken`), and a hero's death is a dishonour.
     Line infantry, 160 hit points, speed 6, 14 slashing damage every 0.7 seconds, sight 11, an assassin as the kunoichi
     (twice the damage to workers, casters and heroes), hiding while it stands still and shadowborn; it never runs, and
@@ -3989,7 +4037,9 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
 Computer players go by hidden villages as anyone does: they know only the buildings they have found. From Easy up,
 while a rival plays Clan Kage under fog of war, a scout looking for its town goes right up to each place it looks at
 (within 8 columns, half the scouting grid) instead of being done with it once it has seen it from afar, and every place
-it passes that near on the way is done too (`AiPlayer.RivalHides`, `HiddenLook`, `PassBy`). Computer players play Clan Kage as a waves faction and research Strike from the shadows, Smoke bombs and Shadow step
+it passes that near on the way is done too (`AiPlayer.RivalHides`, `HiddenLook`, `PassBy`). Computer players play Clan Kage as a waves faction. They leave out Horse breeding (the shinobi stands in for the rider;
+`AI/AiPlayer.Brood.cs`, `HasNoUse`), research Strike from the shadows early, right after Lurkers' strike in the order
+(after Archery), so the clan's soldiers waiting at home strike first out of hiding, and Smoke bombs and Shadow step
 after their other techs, then Saboteurs, Wall climbing and Plague (their shadow casters' bolts then carry it with no more said). From Easy up, a wave within siege reach of its target that
 knows of a rival wall, gate or tower near it sends up to 6 of its climbers that are free and not fighting up the face
 of it nearest the wave; each one up on top attack-moves on at the target (fighting the defenders up there, then
@@ -4023,10 +4073,10 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
     a spearman or a rider one to one.
     The Fey win by numbers and magic, not in the melee.
   - The **wisp** (ranged, 40 hit points, speed 5, 7 crushing damage every 1.2 seconds at 10 blocks) throws sparks of
-    witchfire a block further than an archer shoots. 35 food and 5 mana; it needs no Archery.
+    witchfire a block further than an archer shoots. 20 food and 15 mana, much of its price in magic; it needs no Archery.
   - The **enchanter** (caster, 40 hit points, 12 crushing damage every 2 seconds at 9 blocks, splashing 1.5 blocks)
-    knows every terrain spell, Earth Wall, Ice Bridge, Chasm and Grow Forest (see Terrain magic). 40 food, 10 wood
-    and 20 mana; needs Basic magic.
+    knows every terrain spell, Earth Wall, Ice Bridge, Chasm and Grow Forest (see Terrain magic). 25 food, 10 wood
+    and 35 mana; needs Basic magic. Their mana is the Fey's army: a wood full of fairy rings pays for most of it.
 - **Paid in mana** (`"mana"` on a unit in `data/units.json`, `UnitDef.Mana`): a unit that costs mana is queued only
   while its player has the mana as well as the goods, and the mana is taken from their pool then, as the goods are
   (`EconomySystem.Apply(TrainCommand)`). The train buttons show it.
@@ -4041,9 +4091,14 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
 - **The rings' trees are spared** (`EconomySystem.NatureRings`, `Spared`): the Fey's automatic workers do not fell a
   tree within a ring's reach (finished, being built or planned), nor do their computer players' woodcutters. A worker
   sent by hand still does.
+- **The wellspring** (`"wellspring"` in `data/factions.json`, `FactionDef.Wellspring`, `EconomySystem.StepWellspring`;
+  `EarlyFactionTests`): a trait of theirs from the start, not a tech. The old magic of the court wells up under their
+  halls: each finished town hall of theirs gives them 1 mana every 3 seconds (20 a minute), so they call up wisps and
+  enchanters from the first minutes, before their first fairy ring grows in the woods. A ring deep in the woods still
+  gives far more.
 - **Wild woods** (`fey_wild_woods`, the `wild_woods` tech effect with a `percent`; `EconomySystem.MostTrees`): each of
   their fairy rings counts up to twice as many trees, 24, so a ring deep in a forest channels twice the mana.
-- **Glamour** (`fey_glamour`, after Basic magic; the `glamour` tech effect, `Units/CombatSystem.Glamour.cs`; numbers in
+- **Glamour** (`fey_glamour`, no tech before it: the Fey's own magic, not a school's; the `glamour` tech effect, `Units/CombatSystem.Glamour.cs`; numbers in
   `glamour` in `data/roles.json`; `GlamourTests`): their enchanters weave illusions (`GlamourCommand`, Ctrl+L or the
   Glamour button). Each ready enchanter selected weaves 3 illusory sprites round itself, on the standing spots within 2
   columns of it (nearest first), for 15 mana a weaving; with too little mana left it weaves none. It then waits 40
@@ -4176,7 +4231,11 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
 Computer players play the Fey as a waves faction. At every level, with no crystal needed, they lay out a fairy ring in
 the woods near their town hall as soon as they can pay for one: of the spots every 4 columns out to 48 from the hall,
 the one whose ring would count the most trees, at least 4, the nearest of those (`AI/AiPlayer.Nature.cs`,
-`FairyRing`); a second in other woods once the first is finished. They research Glamour, then Wild woods, then Fairy paths, then the Wild Hunt, then Moonlit revels, then Enchanted sleep, then Faerie fire, then Mischief, then Ring dance, then Fairy tithe, then The quarry, then Will-o'-the-wisp, after their other techs; once
+`FairyRing`); on Hard before their dock and their research, so the goods are not spent first; a second in other woods
+once the first is finished. They leave out Horse breeding (the sprite stands in for the rider), and with day and night
+off Will-o'-the-wisp, which works only by night (`AI/AiPlayer.Brood.cs`, `HasNoUse`; Moonlit revels they keep, as the Erlking needs it). They research
+Glamour early, right after Lurkers' strike and Strike from the shadows in the order (after Archery), then
+the rest after their other techs: Wild woods, then Fairy paths, then the Wild Hunt, then Moonlit revels, then Enchanted sleep, then Faerie fire, then Mischief, then Ring dance, then Fairy tithe, then The quarry, then Will-o'-the-wisp; once
 they have it their barracks train wild huntsmen as any cavalry, with the mana for them. At every level, each of their enchanters that is
 ready to weave, with the mana for it, weaves its illusions as soon as it sees a rival soldier within 10 columns; their
 illusions standing idle with nothing to fight are sent on (an attack-move) at the nearest rival soldier they see within

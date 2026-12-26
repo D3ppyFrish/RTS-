@@ -83,7 +83,7 @@ public sealed partial class MonsterSystem
     /// </summary>
     public static bool Settles(UnitDef monster) =>
         !monster.IsGame && monster.Lair is { Biome: not null, Totem: null, Raid: null, Lurk: false, Pass: false, Cave: false, Perch: false, Rampage: null,
-            Necro: null, Warlord: null, Barrow: null, Waylay: null, Sea: null, Hunt: 0, Burrow: null, Guise: null, DuskTree: false, Vault: false } && monster.Dragon == null;
+            Necro: null, Warlord: null, Barrow: null, Waylay: null, Sea: null, Kraken: null, Hunt: 0, Burrow: null, Guise: null, DuskTree: false, Vault: false } && monster.Dragon == null;
 
     /// <summary>
     /// Each tick, for a lair with a pack: one of it struck by a player's unit riles the pack; one struck by a rival kind

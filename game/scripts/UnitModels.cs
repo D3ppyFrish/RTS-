@@ -138,6 +138,9 @@ public static partial class UnitModels
     private static readonly Color RisenFlesh = new(0.64f, 0.68f, 0.55f);
     private static readonly Color RisenRag = new(0.52f, 0.44f, 0.32f);
     private static readonly Color HydraScale = new(0.22f, 0.42f, 0.26f);
+    private static readonly Color KrakenSkin = new(0.42f, 0.13f, 0.30f);
+    private static readonly Color KrakenDark = new(0.26f, 0.07f, 0.19f);
+    private static readonly Color KrakenSucker = new(0.86f, 0.66f, 0.62f);
     private static readonly Color HydraDark = new(0.13f, 0.27f, 0.17f);
     private static readonly Color HydraBelly = new(0.78f, 0.7f, 0.38f);
     private static readonly Color HydraFin = new(0.62f, 0.5f, 0.18f);
@@ -1567,6 +1570,17 @@ public static partial class UnitModels
             .Box(-12, 18, 7, -7, 18, 8, Bone).Box(6, 18, 7, 11, 18, 8, Bone)                   // the bone along each
             .Box(-17, 20, 6, -13, 20, 7, Bone).Box(12, 20, 6, 16, 20, 7, Bone)
             .Box(-17, 19, -6, -13, 19, -5, DragonDark).Box(12, 19, -6, 16, 19, -5, DragonDark), // ragged trailing edge
+        // The kraken, as it lies dead on the water (alive it is drawn by KrakenRenderer.cs): a great mottled purple dome of a
+        // mantle, two yellow eyes low on its front, and eight arms splayed out round it, pale suckers along each.
+        "kraken" => new Builder()
+            .Box(-7, 0, -7, 6, 3, 6, KrakenSkin).Box(-5, 4, -6, 4, 7, 4, KrakenSkin).Box(-3, 8, -5, 2, 9, 2, KrakenDark)
+            .Box(-4, 4, 5, -2, 6, 5, HydraEye).Box(1, 4, 5, 3, 6, 5, HydraEye)
+            .Box(-3, 5, 6, -3, 5, 6, Dark).Box(2, 5, 6, 2, 5, 6, Dark)
+            .Box(-1, 0, 7, 0, 1, 20, KrakenSkin).Box(-1, 0, -20, 0, 1, -8, KrakenSkin)
+            .Box(7, 0, -1, 20, 1, 0, KrakenSkin).Box(-20, 0, -1, -8, 1, 0, KrakenDark)
+            .Box(6, 0, 6, 14, 1, 7, KrakenDark).Box(-14, 0, 6, -7, 1, 7, KrakenSkin)
+            .Box(6, 0, -8, 14, 1, -7, KrakenSkin).Box(-14, 0, -8, -7, 1, -7, KrakenDark)
+            .Box(-1, 2, 9, 0, 2, 18, KrakenSucker).Box(9, 2, -1, 18, 2, 0, KrakenSucker),
         "hydra" => new Builder()
             .Box(-10, 0, 3, -6, 6, 7, HydraDark).Box(5, 0, 3, 9, 6, 7, HydraDark)              // front legs
             .Box(-10, 0, -9, -6, 6, -5, HydraDark).Box(5, 0, -9, 9, 6, -5, HydraDark)          // hind legs
