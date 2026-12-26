@@ -167,7 +167,9 @@ public partial class CombatRenderer
                 case ComboKind.Pincer: DrawPincer(in c, at, age, seed, by, partner, foe, team); break;
                 case ComboKind.Finisher: DrawFinisher(in c, at, age, seed, by); break;
             }
-            if (words < MostWords && Say(in c, at, age, words)) words++;
+            // The counter-charge's word stands over the rider they go for, with the spear check's.
+            var wordAt = c.Kind == ComboKind.CounterCharge && foe >= 0 ? TeamAt(foe, 1.3f) : at;
+            if (words < MostWords && Say(in c, wordAt, age, words)) words++;
         }
         _fade = 1f;
         _teamPlaced.Clear();
@@ -520,7 +522,7 @@ public partial class CombatRenderer
         if (_eye.DistanceSquaredTo(at) > 70f * 70f) return false;
         // Its place among the words round it: the lowest that no word near it has.
         var mine = (c.Tick, c.By, c.Kind);
-        float wx = c.X.ToFloat(), wz = c.Z.ToFloat();
+        float wx = at.X / ChunkMesher.BlockSize, wz = at.Z / ChunkMesher.BlockSize;
         if (!_teamLane.TryGetValue(mine, out var place))
         {
             // The words of one fight stand in one column, over the first of them.
