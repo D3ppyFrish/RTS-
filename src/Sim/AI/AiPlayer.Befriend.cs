@@ -3,8 +3,8 @@ using Rts.Sim.Units;
 
 namespace Rts.Sim.AI;
 
-// Befriending beasts (Beast handling, see MonsterSystem.Befriend.cs), from Normal up. Beast handling is in its tech order
-// with the shared techs of the later game (after Silk knives); it can research it once it has Beast lore. Once it has the tech, every
+// Befriending beasts (Friends of the wood, the Elves' tech, see MonsterSystem.Befriend.cs), from Normal up. Friends of the
+// wood is in its tech order after the Elves' other techs (after Heartwood); it can research it once it has Beast lore. Once it has the tech, every
 // MonsterSystem.AutoTicks it looks for the beast it would befriend (MonsterSystem.BeastToBefriend: the calm beast it
 // sees nearest its town halls, with the food for it and BeastReserve more) and sends its nearest free worker to win it over. The beast then
 // joins its soldiers as any tamed beast does. Its other work leaves a coaxing worker be (see Free).

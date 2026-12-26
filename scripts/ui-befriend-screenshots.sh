@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Scripted-input screenshot test for befriending beasts (Beast handling), in test mode playing the Settlers: Beast lore
-# and Beast handling are given, a wild wolf is put down on open grass south-east of the town hall with a worker near it,
+# Scripted-input screenshot test for befriending beasts (Friends of the wood), in test mode playing the Elves: Beast lore
+# and Friends of the wood are given, a wild wolf is put down on open grass south-east of the town hall with a worker near it,
 # and a wild boar nearer the hall. The worker is box-selected and right-clicks the wolf: it walks up and coaxes it (a warm ring under
-# the wolf, motes floating up) until the wolf is the Settlers', with an alert and a gold burst. Then the workers are
+# the wolf, motes floating up) until the wolf is the Elves', with an alert and a gold burst. Then the workers are
 # made automatic, automatic befriending is switched on from the work priorities panel, and an automatic worker wins the
 # boar over on its own.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
@@ -21,7 +21,7 @@ field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 STEPS="
 wait 20
 grant beast_lore
-grant beast_handling
+grant elf_wood_friends
 goods 500
 spawn wolf 166,402 1 7
 spawn boar 150,400 1 7
@@ -58,7 +58,7 @@ shot $OUT/ui-befriend-auto.png
 "
 LOG="$OUT/ui-befriend.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
-  godot --path game --rendering-driver opengl3 -- --test-mode --factions=settlers,orcs --input="$STEPS" 2>&1 \
+  godot --path game --rendering-driver opengl3 -- --test-mode --factions=elves,orcs --input="$STEPS" 2>&1 \
   | grep -E "^(UI|Saved|Screenshot|Input script)" | tee "$LOG"
 
 ! grep -q '^Input script' "$LOG" || fail "a scripted step found nothing to click"

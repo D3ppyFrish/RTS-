@@ -63,7 +63,7 @@
 // walk speed percent faster and the first blow each strikes deals blow percent more; then it waits wait seconds
 // (from the start of the charge) before the next. While it drums, rivals with anything within heard columns see it
 // through the fog of war.
-// befriend (optional, a wild beast that is no boss and not undead): { food, seconds }: a side with Beast handling can
+// befriend (optional, a wild beast that is no boss and not undead): { food, seconds }: the Elves with Friends of the wood can
 // win it over without a fight. One of its workers walks up to it, sets out food of food (paid when it starts) and
 // coaxes it for seconds while the beast is calm; then the beast is that side's (see "Befriending beasts" in docs/rules.md).
 // pen (optional, a monster): a tamed beast its owner can keep in a beast pen and loose from it as a stampede (see the
@@ -311,21 +311,21 @@
         { "id": "slam", "name": "Ground slam", "at": "foe", "range": 3, "radius": 4, "windup": 16, "damage": 80, "attack": "crush", "every": 14, "first": 6, "exposed": 10, "down": 10 },
         { "id": "boulder", "name": "Hurled boulder", "at": "far", "range": 16, "radius": 2.5, "windup": 15, "damage": 60, "attack": "crush", "every": 7, "first": 2, "wounded": true } ],
       "wounded": { "at": 50, "armour": 1, "faster": 25, "say": "The stone giant's hide cracks open: softer now, it tears up boulders and hurls them at your archers" } } },
-  { "id": "bog_horror", "name": "Bog horror", "role": "monster", "befriend": { "food": 100, "seconds": 9 },
+  { "id": "bog_horror", "name": "Bog horror", "role": "monster",
     "description": "A hunched thing of mud and reeds that lurks under the swamp's pools in pairs, comes up out of the water at whoever wades too near, heals in the muck and follows the smell of blood. Whoever clears a pair takes up its bog lantern.",
     "speed": 4, "hp": 140, "model": "bog_horror", "damage": 12, "attackTime": 1.25, "range": 1.5, "sight": 9,
     "attack": "slash", "armor": { "torso": 1 }, "regen": 2, "tracksBlood": true,
     "lair": { "lore": "The things sink back into the pools they came from and do not rise again. On the bank where they dragged their kills, under the reeds, is a cold green lantern that never goes out, and the bog is only a bog again.",
       "pack": 2, "guard": 9, "leash": 14, "reward": { "food": 120 }, "biome": "swamp", "count": 2, "lurk": true, "ambush": 100, "rivals": [ "giant_crab" ],
       "prizes": { "orcs": { "relic": "bog_lantern" }, "settlers": { "relic": "bog_lantern" } } } },
-  { "id": "giant_crab", "name": "Giant crab", "role": "monster", "befriend": { "food": 100, "seconds": 9 },
+  { "id": "giant_crab", "name": "Giant crab", "role": "monster",
     "description": "A shore crab the size of a cart, in pairs on the beaches: slow, shelled hard all over, with claws that crush. Settlers make shields of its shell; Orcs set crab pots where it lived.",
     "speed": 3.5, "hp": 160, "model": "giant_crab", "damage": 10, "attackTime": 1.25, "range": 1.25, "sight": 7,
     "attack": "crush", "body": "beast", "armor": { "head": 3, "body": 5, "legs": 2 },
     "lair": { "lore": "The crabs lie on their backs at the tide line, claws still twitching. Their shells are as broad as a door and harder than oak, and under them is sweet white meat by the barrel.",
       "pack": 2, "guard": 8, "leash": 12, "reward": { "food": 150 }, "biome": "beach", "count": 2, "rivals": [ "bog_horror" ],
       "prizes": { "orcs": { "building": "crab_pots" }, "settlers": { "relic": "crab_shell" } } } },
-  { "id": "cave_crawler", "name": "Cave crawler", "role": "monster", "befriend": { "food": 40, "seconds": 5 },
+  { "id": "cave_crawler", "name": "Cave crawler", "role": "monster",
     "description": "A pale, many-legged thing the size of a dog that nests in the cavern in swarms. Each bite is small, but they come quickly and many at once.",
     "speed": 6.5, "hp": 40, "model": "cave_crawler", "damage": 5, "attackTime": 0.8, "range": 1.25, "sight": 8,
     "attack": "pierce", "body": "beast", "armor": { "body": 1 },
@@ -361,7 +361,7 @@
       "prizes": { "orcs": { "relic": "shade_pelt" }, "settlers": { "relic": "shade_pelt" } } } },
 
   // The giant spiders: nests of three in the hill caves, a totem at the bottom of each. They spit webs so nobody can run, and their bites poison.
-  { "id": "giant_spider", "name": "Giant spider", "role": "monster", "befriend": { "food": 60, "seconds": 7 },
+  { "id": "giant_spider", "name": "Giant spider", "role": "monster",
     "description": "A hairy spider as big as a pony, nesting in threes in the caves dug into the hills, round a silk-wrapped totem at the bottom. It spits a gob of web at whoever it fights from up to 8 blocks off, every 6 seconds: for 3 seconds they walk at less than half their pace, so whoever runs from a nest is run down. Its bite poisons, for 2 hit points a second over 6 seconds. Knock the totem down to clear the nest; whoever clears it takes up a skein of its silk.",
     "speed": 5.5, "hp": 70, "model": "giant_spider", "damage": 7, "attackTime": 1, "range": 1.25, "sight": 9,
     "attack": "pierce", "body": "beast", "armor": { "body": 1 }, "web": { "pace": 40, "time": 3, "range": 8, "every": 6 }, "poison": { "damage": 2, "time": 6 },
@@ -909,7 +909,7 @@
   // soldiers in company; a harpy that strikes a worker or cart carrying goods snatches them ("snatch") and flies them home.
   // From the twelfth minute an eyrie more than three strong sends three on a raid of the nearest storage every four
   // minutes, over the walls (see "raid" on a lair). First guesses for playtesting.
-  { "id": "harpy", "name": "Harpy", "role": "monster", "befriend": { "food": 80, "seconds": 8 },
+  { "id": "harpy", "name": "Harpy", "role": "monster",
     "description": "A shrieking bird-woman with storm-grey wings and hooked talons, nesting in eyries on the highest hilltops. Harpies fly over walls and water, out of reach of swords and spears: only archers, towers and spells reach them up there. They dive on workers and stragglers, rake them and climb away, and snatch whatever a worker carries to hoard at the eyrie. From the twelfth minute they raid the nearest storehouse over the walls. Shoot down a laden harpy to get its load back; knock the nest down to clear the eyrie.",
     "speed": 6, "hp": 70, "model": "harpy", "damage": 9, "attackTime": 2.2, "range": 1.5, "sight": 14,
     "attack": "slash", "body": "beast", "armor": { "body": 1 },
@@ -996,7 +996,7 @@
   // striking everyone within "radius" for "burst" and throwing them down for "knock" tenths of a second, those holding
   // their ground half and keeping their feet. The town feels the ground rumble "warn" columns out. A listening post that
   // hears one drives it up where it is, dazed "daze" seconds, and it walks the rest of the raid. First guesses for playtesting.
-  { "id": "rockmaw", "name": "Rockmaw", "role": "monster", "befriend": { "food": 150, "seconds": 12 },
+  { "id": "rockmaw", "name": "Rockmaw", "role": "monster",
     "description": "A burrowing grub as long as a cart, armoured in plates of grey shell, with a round mouth ringed in grinding teeth that chews through earth and stone. Rockmaws den in pits in the hills and raid the nearest storehouse from below: they tunnel straight under walls and burst up beside it, or under an army in their way, throwing everyone round them off their feet. Watch for the trail of churned earth coming at you, and for the ground rumbling under your town; brace in a shield wall or hold your ground where they will come up. A listening post drives a rockmaw up out of the ground dazed wherever it hears one, so it has to walk the rest of the way. Catch a laden one as it digs in to go home.",
     "speed": 3.5, "hp": 300, "model": "rockmaw", "damage": 16, "attackTime": 1.8, "range": 1.75, "sight": 9,
     "attack": "crush", "body": "beast", "bleeds": true, "armor": { "head": 2, "body": 3, "legs": 2 },

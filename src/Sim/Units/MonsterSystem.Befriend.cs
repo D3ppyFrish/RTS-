@@ -9,15 +9,15 @@ namespace Rts.Sim.Units;
 public readonly record struct Coaxing(int Worker, int Beast, int Player, int Ticks, int Total, bool Paid);
 
 /// <summary>
-/// Befriending beasts (Beast handling): any side, not only the Orcs who beat beasts and keep them, can win a wild beast
-/// over without a fight. Once the player has a <see cref="TechEffectType.Befriend"/> tech, one of their workers is sent
+/// Befriending beasts (Friends of the wood, the Elves' tech; the Orcs beat beasts and keep them instead): the Elves win a
+/// wild beast of the wood over without a fight. Once the player has a <see cref="TechEffectType.Befriend"/> tech, one of their workers is sent
 /// to a wild beast with <see cref="BefriendDef"/> in the data (<see cref="BefriendCommand"/>, or on its own with
 /// <see cref="AutoBefriendCommand"/>). It walks up to within <see cref="CoaxReach"/> of it, sets out the beast's food
 /// (paid from the storage nearest it when the coaxing starts) and coaxes it while the beast is calm: not fighting, not
 /// struck and not under the ground. A beast that is not calm makes the worker wait; a worker that is struck runs off and
 /// the food is lost. After <see cref="BefriendDef.Ticks"/> of calm coaxing the beast is the player's, at the hit points it
 /// has, as a recruited beast is: it fights, scouts and guards for them, and counts as one of their tamed beasts (at most
-/// <see cref="BefriendMost"/>). The packmates of a beast at its den would go for a worker, but Beast handling needs
+/// <see cref="BefriendMost"/>). The packmates of a beast at its den would go for a worker, but Friends of the wood needs
 /// Beast lore, which has the wild leave workers alone, so a worker can walk right up to a den.
 ///
 /// Automatic befriending (<see cref="AutoBefriendCommand"/>, off from the start; computer players from Normal up turn it
@@ -94,16 +94,10 @@ public sealed partial class MonsterSystem
     }
 
     /// <summary>
-    /// The most beasts the player keeps at once when befriending: their faction's taming limit if it has one and that is
-    /// more (the Orcs' six), else their Beast handling's. 0 if they cannot befriend beasts.
+    /// The most beasts the player keeps at once when befriending: their Friends of the wood's. 0 if they cannot befriend
+    /// beasts.
     /// </summary>
-    public int BefriendMost(int player)
-    {
-        int most = Economy.BefriendMost(player);
-        if (most <= 0) return 0;
-        var faction = Economy.Faction(player);
-        return faction.TamesMonsters && faction.TameMost > most ? faction.TameMost : most;
-    }
+    public int BefriendMost(int player) => Math.Max(0, Economy.BefriendMost(player));
 
     /// <summary>True if unit b is a wild beast that can be befriended at all (whoever tries).</summary>
     public bool Befriendable(int b)
@@ -114,7 +108,7 @@ public sealed partial class MonsterSystem
 
     /// <summary>
     /// True if the player can send a worker to befriend unit b now: it can be befriended, nobody else is winning it
-    /// over, the player has Beast handling and room for another beast (counting those being won over).
+    /// over, the player has Friends of the wood and room for another beast (counting those being won over).
     /// </summary>
     public bool CanBefriend(int player, int b)
     {

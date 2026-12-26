@@ -328,9 +328,9 @@ public sealed class UnitDef
     /// </summary>
     public GoreDef? Gore { get; init; }
     /// <summary>
-    /// A wild beast any side can win over with food once it has Beast handling (<c>"befriend"</c>, see
+    /// A wild beast of the wood the Elves can win over with food once they have Friends of the wood (<c>"befriend"</c>, see
     /// <c>MonsterSystem.Befriend.cs</c>): the food it takes and how long a worker coaxes it. Null for a monster that
-    /// cannot be befriended (people, the undead, bosses) and every other unit.
+    /// cannot be befriended (beasts not of the wood, people, the undead, bosses) and every other unit.
     /// </summary>
     public BefriendDef? Befriend { get; init; }
     /// <summary>
