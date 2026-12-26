@@ -366,10 +366,9 @@ All the numbers are first guesses for playtesting.
   next sent on. Workers and sappers in a hole too deep for that dig out (below).
 - **Going as near as it can**: sent somewhere it cannot get to (across deep water, up a cliff), a unit goes to the
   nearest place it can walk to, but never onto a ledge or into a hole it could not walk off again; it would rather
-  stop short on the bank above. A person's unit finds that place however far the way bends (#593): the search
-  for it heads for the goal first, round a ravine or a long ridge, rather than spreading out evenly round the
-  unit and running out of room on its own side. Computer players' units and the wild's still search the old way
-  (for now: their far marches go in hops, each order taking them about 110 columns on). A building's roof counts here too: a move order onto a building with no
+  stop short on the bank above. Every unit finds that place however far the way bends (#593; computer players' and
+  the wild's units too since #599): the search for it heads for the goal first, round a ravine or a long ridge,
+  rather than spreading out evenly round the unit and running out of room on its own side. A building's roof counts here too: a move order onto a building with no
   height given aims for its roof, which nobody can reach, so the unit goes to the ground beside it.
 - **Digging out** (#37): a worker or sapper sent somewhere from a pit, hole or cave it cannot walk out of
   (64 places to stand or fewer) digs a stair out instead (as a sapper tunnels, at its own digging pace),
@@ -5787,8 +5786,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   stands (the ground levelled for a house can leave a hole beside it) is left out of everything. It
   takes the enemy army to be worth what it has seen of it in the last 3 minutes, never less than the
   army a player starts with, and for 6 minutes after one of its own waves was beaten, what that wave
-  was worth. While its own army is worth less than 120% of that, soldiers come before everything but
-  houses. Its barracks weigh a unit as Easy's do, times what it is worth in a fight for its price, and keeps its army mixed: once it has 12 soldiers, a role
+  was worth. While its own army is worth less than 20 points more than the edge its waves need to set out
+  (below: 155% for a raider, 170% steady or a builder, 195% a schemer; never less than 120%), soldiers come
+  before everything but houses (#599: kept at 120%, a Hard player that never saw the enemy army stayed short of
+  the wave its own edge asked for and in some matches never attacked). Its barracks weigh a unit as Easy's do, times what it is worth in a fight for its price, and keeps its army mixed: once it has 12 soldiers, a role
   that is over half of them weighs half as much (`MixedArmyFrom`). It
   scouts the enemy town only when it means to attack (every look risks a rider, who comes home at 85%
   of its hit points): a wave of at least 12, leaving 15% at home (a quarter for a faction it plays
