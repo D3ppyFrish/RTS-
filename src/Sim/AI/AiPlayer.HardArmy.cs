@@ -290,6 +290,8 @@ public sealed partial class AiPlayer
                 int ia = u.IndexOf(a), ib = u.IndexOf(b);
                 // Catapults always go with the wave: they are no use at home, and the wave is what screens them.
                 int c = EngineAt(sim, ib).CompareTo(EngineAt(sim, ia));
+                // So do its heroes that fight hand to hand: they lead it, and meet the rival's heroes there (hero duels).
+                if (c == 0) c = LeadsWave(sim, ib).CompareTo(LeadsWave(sim, ia));
                 if (c == 0) c = Dist2(u.X[ia].FloorToInt(), u.Z[ia].FloorToInt(), ex, ez).CompareTo(Dist2(u.X[ib].FloorToInt(), u.Z[ib].FloorToInt(), ex, ez));
                 return c != 0 ? c : a.CompareTo(b);
             });
@@ -523,6 +525,12 @@ public sealed partial class AiPlayer
         }
         var ready = new List<int>(home);
         ready.RemoveAll(_mending.Contains);
+        // Its heroes that fight hand to hand join first, so one trained after the wave set out still goes to lead it.
+        ready.Sort((a, b) =>
+        {
+            int c = LeadsWave(sim, u.IndexOf(b)).CompareTo(LeadsWave(sim, u.IndexOf(a)));
+            return c != 0 ? c : a.CompareTo(b);
+        });
         int guard = Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim) / 100);
         if (ready.Count - guard >= JoinSize) _joining.AddRange(ready.GetRange(0, ready.Count - guard));
         // Across the water from the wave, they go by ship (see Lift).

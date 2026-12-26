@@ -97,7 +97,7 @@ public class DeepfolkTests
         Assert.True(econ.Unlocked(0, barracks));
         Assert.False(econ.Unlocked(0, brood)); // another faction's
         Assert.True(sim.FactionOf(1).Replaces(great)); // an upgrade of what they replace
-        Assert.Equal(new[] { "skitterling", "spitter", "burrower", "brood_mother" }, brood.Trains);
+        Assert.Equal(new[] { "skitterling", "spitter", "burrower", "brood_mother", "brood_champion" }, brood.Trains);
         foreach (var id in new[] { "spearman", "archer", "rider", "sapper", "mage" })
         {
             Assert.False(econ.Unlocked(1, sim.Content.Unit(id)), id);

@@ -307,7 +307,7 @@
     "effects": [ { "type": "combined_arms", "amount": 2, "radius": 6, "percent": 20 } ] },
   { "id": "settler_iron_colossus", "icon": "hammer", "name": "The iron colossus", "faction": "settlers", "description": "The guild masters and the siege engineers draw up a knight of iron five times a man's height, a furnace for a heart. Your siege workshop builds the iron colossus, one at a time: it sweeps the ground round it, brings its hammer down on whoever it fights and holds your line together. It vents after a sweep, standing open, and sappers at its joints bring it down fastest.",
     "cost": { "stone": 150, "iron": 30, "planks": 60 }, "researchTime": 90, "requires": [ "smelting", "settler_veterans" ] },
-  { "id": "orc_war_drums", "icon": "drum", "name": "War drums", "faction": "orcs", "description": "The barracks trains the war drummer. Broken orcs within earshot run to the drum instead of home and rally there. The drummer can beat the charge: for 6 seconds every orc in earshot runs 40% faster and its first blow lands half as hard again; then the drum needs a minute. While it drums, rivals within 40 columns see the drummer through the fog.",
+  { "id": "orc_war_drums", "icon": "drum", "name": "War drums", "faction": "orcs", "description": "The barracks trains the war drummer. Broken orcs within earshot run to the drum instead of home and rally there. The drummer can beat the charge: for 6 seconds every orc in earshot runs 40% faster and its first blow lands half as hard again; then the drum needs a minute. While it drums, rivals within 40 columns see the drummer through the fog. Your barracks can train the orc warchief, a hero.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40 },
   { "id": "orc_skyreavers", "icon": "skyreaver", "name": "Skyreavers", "faction": "orcs", "description": "The barracks trains the skyreaver: a big orc on hide wings with a cleaver, who flies over walls and falls on workers, casters and siege engines. Tougher than a glider but slower to climb away after a blow. Archers and towers are its bane.",
     "cost": { "food": 80, "wood": 60 }, "researchTime": 45, "requires": [ "gliding" ] },
@@ -339,7 +339,7 @@
     "effects": [ { "type": "horde", "amount": 4, "radius": 4, "percent": 20 } ] },
   { "id": "orc_war_mammoth", "icon": "paw", "name": "War mammoths", "faction": "orcs", "description": "The beast-masters bring a mammoth down from the far north and lash a war-tower on its back. Your barracks trains the war mammoth, one at a time: it charges, tramples and tosses, frightens those it strikes and the archers in its tower shoot at the enemy's back line. A line of spears is what it fears; when it falls its crew leap clear.",
     "cost": { "food": 150, "wood": 120 }, "researchTime": 90, "requires": [ "orc_beast_pens", "orc_blood_rage" ] },
-  { "id": "deep_chitin", "icon": "molt", "name": "Molting", "faction": "deepfolk", "description": "A badly hurt hive insect (a quarter of its life or less) can shed its shell: it stands still and heals back to full over 15 seconds, but while molting and for 30 seconds after it has no armour, takes half as much again from every hit and walks slower. One left idle out of the fight molts by itself. Pull a beaten swarm back, cover it, and send it in again.",
+  { "id": "deep_chitin", "icon": "molt", "name": "Molting", "faction": "deepfolk", "description": "A badly hurt hive insect (a quarter of its life or less) can shed its shell: it stands still and heals back to full over 15 seconds, but while molting and for 30 seconds after it has no armour, takes half as much again from every hit and walks slower. One left idle out of the fight molts by itself. Pull a beaten swarm back, cover it, and send it in again. Your brood chamber can hatch the brood champion, a hero.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40,
     "effects": [ { "type": "molt", "role": "line_infantry" }, { "type": "molt", "role": "ranged" }, { "type": "molt", "role": "sapper" } ] },
   { "id": "deep_warrens", "icon": "brood_chamber", "name": "Brood warrens", "faction": "deepfolk", "description": "Deeper nests under every brood chamber: each houses half as many again.",
@@ -370,7 +370,7 @@
     "cost": { "food": 60, "wood": 50 }, "researchTime": 40, "requires": [ "deep_swarm" ],
     "effects": [ { "type": "gnaw", "percent": 100 } ] },
 
-  { "id": "elf_thornwood", "icon": "grow_forest", "name": "Thornwood", "faction": "elves", "description": "The druids sing thorns into the living walls: every blow struck at one from close up costs the striker 4 hit points. Arrows and siege engines are not hurt, but sappers and soldiers who hack at the hedge bleed for it.",
+  { "id": "elf_thornwood", "icon": "grow_forest", "name": "Thornwood", "faction": "elves", "description": "The druids sing thorns into the living walls: every blow struck at one from close up costs the striker 4 hit points. Arrows and siege engines are not hurt, but sappers and soldiers who hack at the hedge bleed for it. Your barracks can train the elven blademaster, a hero.",
     "cost": { "wood": 60, "food": 40 }, "researchTime": 40,
     "effects": [ { "type": "thorns" } ] },
   { "id": "elf_treants", "icon": "treant", "name": "Wake the wood", "faction": "elves", "description": "The druids sing the old trees awake. Your barracks trains treants: slow, heavy fighters of living wood whose bark turns blades. A treant standing its ground takes root and heals even in a fight, and where one falls a tree springs up.",
@@ -478,7 +478,7 @@
     "cost": { "food": 60, "wood": 40, "iron": 15 }, "researchTime": 45, "requires": [ "kage_darkness" ],
     "effects": [ { "type": "curse", "unit": "shadow_caster" } ] },
 
-  { "id": "dwarf_grudges", "icon": "grudge", "name": "Book of Grudges", "faction": "dwarves", "description": "Every wrong is written down. An enemy that kills one of your units is marked with a grudge for the rest of its life, and your units deal it half as much damage again. A grudge is never forgotten: a marked enemy shows through the fog of war.",
+  { "id": "dwarf_grudges", "icon": "grudge", "name": "Book of Grudges", "faction": "dwarves", "description": "Every wrong is written down. An enemy that kills one of your units is marked with a grudge for the rest of its life, and your units deal it half as much damage again. A grudge is never forgotten: a marked enemy shows through the fog of war. Your barracks can train the dwarf thane, a hero.",
     "cost": { "food": 40, "stone": 40 }, "researchTime": 40,
     "effects": [ { "type": "grudges", "percent": 50 } ] },
   { "id": "dwarf_wards", "icon": "ward_rune", "name": "Runes of warding", "faction": "dwarves", "description": "Runesmiths learn the old warding runes. A runesmith carves a rune of warding on the ground up to 8 columns off: for 15 seconds, every blow and shot landing on your units (or an ally's) within 3 columns of it deals 35% less. Enemies standing on it are not warded, and two runes do not add up. 25 mana; each runesmith then needs 50 seconds.",
@@ -540,7 +540,7 @@
     "cost": { "food": 50, "wood": 50 }, "researchTime": 45,
     "effects": [ { "type": "fairy_paths" } ] },
 
-  { "id": "fey_wild_hunt", "icon": "wild_hunt", "name": "The Wild Hunt", "faction": "fey", "description": "The fey lords ride out again on their white stags. Your barracks trains wild huntsmen: quick cavalry, paid in mana as well as goods, whose elf-struck spears bewitch whoever they strike, so for 3 seconds its blows and shots deal 40% less. Ships and machines are not bewitched.",
+  { "id": "fey_wild_hunt", "icon": "wild_hunt", "name": "The Wild Hunt", "faction": "fey", "description": "The fey lords ride out again on their white stags. Your barracks trains wild huntsmen: quick cavalry, paid in mana as well as goods, whose elf-struck spears bewitch whoever they strike, so for 3 seconds its blows and shots deal 40% less. Ships and machines are not bewitched. Your barracks can train the thorn knight, a hero.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40 },
 
   { "id": "fey_moonlight", "icon": "moonlight", "name": "Moonlit revels", "faction": "fey", "description": "The Fey were made for the night. By night, a unit of yours under the open sky gets back 2% of its most hit points every second, even in a fight; at dawn and dusk, by day, underground or under a roof it heals as ever. A Fey army met at night keeps standing up again, so strike them by day.",
@@ -574,7 +574,7 @@
     "description": "The fey lords hold court again, under a hollow hill to be sung up in the deep caves, where the oldest magic sleeps.",
     "cost": { "food": 200, "stone": 150, "iron": 30 }, "researchTime": 90, "requires": [ "fey_wild_woods", "basic_magic", "smelting" ] },
 
-  { "id": "grave_reaping", "icon": "necro_staff", "name": "The reaping", "faction": "gravebound", "description": "The dead hear the dying from further off. Your harvest of souls reaches half again as far: every death within 15 columns of one of your units or buildings gives you its soul, instead of 10.",
+  { "id": "grave_reaping", "icon": "necro_staff", "name": "The reaping", "faction": "gravebound", "description": "The dead hear the dying from further off. Your harvest of souls reaches half again as far: every death within 15 columns of one of your units or buildings gives you its soul, instead of 10. Your barracks can raise the death knight, a hero.",
     "cost": { "wood": 60, "stone": 40 }, "researchTime": 35,
     "effects": [ { "type": "reaping", "percent": 50 } ] },
   { "id": "grave_soul_mending", "icon": "grave_shroud", "name": "Soul-mending", "faction": "gravebound", "description": "Gravecallers learn to bind bone back to bone. Every 3 seconds a gravecaller mends 8 hit points of the most hurt of your dead within 5 blocks, for 1 soul. The only mending your dead get away from home: keep gravecallers with the army, and souls in the pool.",
