@@ -851,6 +851,11 @@ void fragment() {
             }
             // Working (building, chopping, mining, farming, fishing) at its job: the same blend into the work's motion.
             var work = !fighting && u.Phase[i] == JobPhase.Working && dx * dx + dz * dz < 1e-5f ? WorkOf(i) : Strike.Jab;
+            // A soldier digging in (CombatSystem.FieldWorks.cs): a spade at a trench, a mallet at stakes, a barricade or a camp.
+            int digAt = -1;
+            if (work == Strike.Jab && !fighting && u.Job[i] == UnitJob.None && dx * dx + dz * dz < 1e-5f && _sim.Combat.Works.Count > 0
+                && (digAt = _sim.Combat.Digging(u.Id[i])) >= 0)
+                work = _sim.Combat.Works[digAt].Kind == FieldWorkKind.Trench ? Strike.Hoe : Strike.Hammer;
             // A healer with someone to tend (and no blows or work of its own): its staff comes up before each heal. Behind
             // the line with an enemy only in sight it is tending, not fighting; trading blows itself, it fights.
             float healIn = 0f;
@@ -877,7 +882,7 @@ void fragment() {
             float fight = Mathf.SmoothStep(0f, 1f, _fightById[id]);
             // It turns towards where it wants to face, easing in and never faster than a steady turning speed, so a
             // sudden new heading is a quick turn instead of a snap.
-            var (fx, fz) = work != Strike.Jab ? WorkFacing(i, x, z) : FaceTowards(u, i, x, z, dx, dz);
+            var (fx, fz) = digAt >= 0 ? DigFacing(digAt, x, z) : work != Strike.Jab ? WorkFacing(i, x, z) : FaceTowards(u, i, x, z, dx, dz);
             // Standing, it turns to the one it tends.
             if (tending && dx * dx + dz * dz < 1e-5f && u.IndexOf(_tendById[id]) is int tended and >= 0)
                 (fx, fz) = (u.X[tended].ToFloat() - x, u.Z[tended].ToFloat() - z);
@@ -1401,6 +1406,17 @@ void fragment() {
                 break;
         }
         return (0, 0);
+    }
+
+    /// <summary>
+    /// Which way a soldier at (x, z) digging in at work <paramref name="w"/> faces: at the middle of stakes, a barricade or a
+    /// camp it is putting up, and along the way a trench faces as it digs it (the bank going up in front of it).
+    /// </summary>
+    private (float X, float Z) DigFacing(int w, float x, float z)
+    {
+        var work = _sim.Combat.Works[w];
+        if (work.Kind is FieldWorkKind.Trench or FieldWorkKind.Camp) return (work.Dx, work.Dz);
+        return (work.X.ToFloat() - x, work.Z.ToFloat() - z);
     }
 
     /// <summary>Seconds since death <paramref name="d"/>'s killing hit landed as drawn (a shot lands once its arrow arrives).</summary>

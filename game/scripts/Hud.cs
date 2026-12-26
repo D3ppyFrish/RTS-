@@ -190,7 +190,7 @@ public partial class Hud : CanvasLayer
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
     private HBoxContainer _scoutRow = null!, _fireRow = null!;
-    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _autoCastButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
+    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _digInButton = null!, _digKindButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _autoCastButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Label _governorReportLabel = null!;
     private VBoxContainer _reserveBox = null!;
@@ -1521,6 +1521,29 @@ public partial class Hud : CanvasLayer
         _caltropsButton.Pressed += () => _control.ScatterCaltrops();
         _caltropsButton.Visible = false;
         abilities.AddChild(_caltropsButton);
+        var works = _sim.Content.Combat.FieldWorks;
+        int Sec(int ticks) => ticks / Simulation.TicksPerSecond;
+        _digInButton = MakeToolButton("Dig in  [Ctrl+Shift+D]");
+        _digInButton.Name = "dig_in";
+        _digInButton.ToggleMode = false;
+        _digInButton.Icon = UiIcons.Get("dig_in");
+        _digInButton.TooltipText = "The selected foot soldiers stop and each throws up a field work where it stands, facing the enemy in sight " +
+            $"(or the way you look): stakes ({Sec(works.StakesTicks)}s) stop riders and beasts that run onto them, hurting them and breaking their charge; " +
+            $"in a trench ({Sec(works.TrenchTicks)}s) your soldiers take {works.TrenchCover}% less from shots; behind a barricade ({Sec(works.BarricadeTicks)}s) " +
+            $"{works.BarricadeCover}% less from shots and {works.BarricadeGuard}% less from blows; enemies crossing them are slowed. " +
+            $"In a camp ({Sec(works.CampTicks)}s) your soldiers rest as at home. Works stand {Sec(works.LastTicks)} seconds. " +
+            "Set to Suited, they throw up what suits the enemy: stakes against riders, a trench against archers, a barricade otherwise. " +
+            "Armies holding their ground dig in on their own.";
+        _digInButton.Pressed += () => _control.DigIn();
+        _digInButton.Visible = false;
+        abilities.AddChild(_digInButton);
+        _digKindButton = MakeToolButton("Works: suited");
+        _digKindButton.Name = "dig_kind";
+        _digKindButton.ToggleMode = false;
+        _digKindButton.TooltipText = "What Dig in throws up: suited to the enemy, stakes, a trench, a barricade or a camp. Click for the next.";
+        _digKindButton.Pressed += () => _control.CycleDigKind();
+        _digKindButton.Visible = false;
+        abilities.AddChild(_digKindButton);
         var glamour = _sim.Content.Combat.Glamour;
         _glamourButton = MakeToolButton("Glamour  [Ctrl+L]");
         _glamourButton.Name = "glamour";
@@ -3042,6 +3065,7 @@ public partial class Hud : CanvasLayer
         if ((a.Tactics & ArmyTactic.Hunt) != 0) parts.Add("riders hunting casters and engines");
         if ((a.Tactics & ArmyTactic.Kite) != 0) parts.Add("archers keeping out of reach");
         if ((a.Tactics & ArmyTactic.Spread) != 0) parts.Add("spread out against area attacks");
+        if ((a.Tactics & ArmyTactic.DigIn) != 0) parts.Add(a.DigKind == FieldWorkKind.Camp ? "pitching camp for its hurt" : $"digging in ({WorkName(a.DigKind)})");
         return "\nTactics: " + string.Join(", ", parts);
     }
 
@@ -3637,6 +3661,31 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>
+    /// The Dig in button and the button for the kind of works: shown with foot soldiers that can dig in selected, the
+    /// first naming what they would throw up, greyed out while none of them is ready.
+    /// </summary>
+    private void RefreshDigIn()
+    {
+        var diggers = _control.OwnEntrenchers();
+        _digInButton.Visible = _digKindButton.Visible = diggers.Count > 0;
+        if (diggers.Count == 0) return;
+        var ready = diggers.FindAll(id => _sim.Combat.ReadyToDig(_sim.Units.IndexOf(id)));
+        _digInButton.Disabled = ready.Count == 0;
+        var (kind, _, _) = _control.DigPlan(ready.Count > 0 ? ready : diggers);
+        _digInButton.Text = KeyBindings.Keys($"Dig in: {WorkName(kind)}  [Ctrl+Shift+D]");
+        _digKindButton.Text = _control.DigKind is { } k ? $"Works: {WorkName(k)}" : "Works: suited";
+    }
+
+    /// <summary>A kind of field work as the panels name it.</summary>
+    public static string WorkName(FieldWorkKind kind) => kind switch
+    {
+        FieldWorkKind.Stakes => "stakes",
+        FieldWorkKind.Trench => "trench",
+        FieldWorkKind.Barricade => "barricade",
+        _ => "camp",
+    };
+
+    /// <summary>
     /// The Glamour button: shown with enchanters that can weave illusions selected, greyed out with the seconds left until
     /// one of them is ready, or while there is too little mana.
     /// </summary>
@@ -4047,6 +4096,7 @@ public partial class Hud : CanvasLayer
         RefreshSmoke();
         RefreshMarch();
         RefreshCaltrops();
+        RefreshDigIn();
         RefreshGlamour();
         RefreshShadowStep();
         RefreshDarkness();
@@ -5543,7 +5593,7 @@ public partial class Hud : CanvasLayer
                $"{KeyOf("ice_bridge")}: ice bridge   {KeyOf("ramp")}: ramp   {KeyOf("ladder")}: ladder   {KeyOf("dam")}: dam   {KeyOf("road")}: road   {KeyOf("train")}: train   {KeyOf("tech_tree")}: techs\n" +
                $"{KeyOf("auto")}: automatic workers and caravans ({KeyOf("auto_all")}: all)   {KeyOf("repeat")}: repeat training ({KeyOf("rebuild")}: rebuild)   {KeyOf("stance")}: stance   " +
                $"{KeyOf("shield_wall")}: shield wall   {KeyOf("beat_charge")}: beat the charge   {KeyOf("ring_bell")}: watch bell   {KeyOf("forced_march")}: forced march   " +
-               $"{KeyOf("smoke")}: smoke bomb   {KeyOf("caltrops")}: caltrops   {KeyOf("shadow_step")}: shadow step   {KeyOf("darkness")}: blinding dark   {KeyOf("curse")}: curse   " +
+               $"{KeyOf("smoke")}: smoke bomb   {KeyOf("caltrops")}: caltrops   {KeyOf("dig_in")}: dig in   {KeyOf("shadow_step")}: shadow step   {KeyOf("darkness")}: blinding dark   {KeyOf("curse")}: curse   " +
                $"{KeyOf("slumber")}: enchanted sleep   {KeyOf("sabotage")}: sabotage   {KeyOf("cut_road")}: cut road   {KeyOf("climb")}: climb   {KeyOf("fell")}: fell tree   " +
                $"{KeyOf("prospect")}: sound for ore   {KeyOf("grow_forest")}: grow forest";
     }
@@ -5599,6 +5649,10 @@ public partial class Hud : CanvasLayer
                 : u.PenFor[i] != 0 ? "    going into the beast pen"
                 : u.Tired[i] > 0 ? $"    tired after the stampede ({(u.Tired[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
                 : u.Webbed[i] > 0 ? $"    caught in a web ({(u.Webbed[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
+                : _sim.Combat.Works.Count > 0 && _sim.Combat.Digging(u.Id[i]) is var dw and >= 0
+                    ? $"    digging in: {WorkName(_sim.Combat.Works[dw].Kind)} {_sim.Combat.Works[dw].Progress / 10}%"
+                : _sim.Combat.CoverOf(i) is { } cover ? (cover == FieldWorkKind.Trench ? "    in a trench" : "    behind a barricade")
+                : _sim.Combat.InFieldCamp(i) ? "    resting in camp"
                 : _sim.Combat.Spiked(i) ? "    on caltrops: cut and limping"
                 : u.Hobbled[i] > 0 ? $"    hobbled ({(u.Hobbled[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
                 : u.Bewitched[i] > 0 ? $"    bewitched by the Wild Hunt, {u.BewitchCut[i]}% weaker ({(u.Bewitched[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
