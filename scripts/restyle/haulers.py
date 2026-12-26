@@ -66,6 +66,13 @@ def quadruped(m, P, cx, z0, back, length, girth, coat, legs=None, neck_rise=12, 
     return hb, hf, withers
 
 
+def tail(P, cx, root, turn, tip, r0, r1, *tones):
+    """A tail that grows out of the rump: its dock from `root` (y, z), inside the haunches, back to `turn`, where it
+    falls to `tip`. A tail begun behind the rump hangs in the air a few voxels off it, and swings there on its bone."""
+    P.limb((cx,) + root, (cx,) + turn, r0, r0, *tones)
+    P.limb((cx,) + turn, (cx,) + tip, r0, r1, *tones)
+
+
 def eyes(m, hb, half):
     cx, y, z = hb
     for sd in (-1, 1):
@@ -107,8 +114,8 @@ def caravan():
     # a short upright mane and the dark stripe down the back, a tufted tail
     P.limb((cx, w[1] + 2, w[2] + 2), (cx, hb[1] + 3, hb[2] - 2), 1.4, 1.2, MANE, MANE_D)
     P.paint((m.c > 0) & (abs(xs - cx) <= 1) & (ys >= 30) & (zs < w[2]), MANE, MANE_D)
-    P.limb((cx, 28, z0 - 23), (cx, 14, z0 - 26), 1.4, 1.0, MULE_D)
-    P.ellipsoid((cx, 12, z0 - 26), (1.8, 3, 1.8), MANE)
+    tail(P, cx, (28.5, z0 - 15.5), (27.5, z0 - 19.5), (14, z0 - 22.5), 1.4, 1.0, MULE_D)
+    P.ellipsoid((cx, 12, z0 - 22.5), (1.8, 3, 1.8), MANE)
     # the pack saddle: a leather pad, a wooden frame of two crossed trees, a girth strap
     for z in range(z0 - 14, z0 + 5):
         for x in range(cx - 8, cx + 9):
@@ -159,7 +166,7 @@ def pack_pony():
         z = w[2] + t * (hb[2] - 1 - w[2])
         P.ellipsoid((cx, y, z), (1.6, 2.2, 1.6), MANE, MANE_D)
     P.ellipsoid((cx, hb[1] + 2, hb[2] + 3), (1.6, 1.6, 1.4), MANE, MANE_D)
-    P.limb((cx, 25, z0 - 20), (cx, 8, z0 - 24), 2.4, 1.6, MANE, MANE_D)
+    tail(P, cx, (25, z0 - 13), (24, z0 - 17.5), (8, z0 - 21), 2.4, 1.6, MANE, MANE_D)
     # the saddle cloth in its owner's colour, a leather pad and girth
     for z in range(z0 - 10, z0 + 6):
         for x in range(cx - 10, cx + 11):
@@ -207,8 +214,8 @@ def cart():
         P.limb((cx + sd * 4, hb[1] + 3, hb[2]), (cx + sd * 10, hb[1] + 5, hb[2] + 1), 1.8, 1.4, HORN, HORN_D)
         P.limb((cx + sd * 10, hb[1] + 5, hb[2] + 1), (cx + sd * 12, hb[1] + 10, hb[2] + 3), 1.4, 0.8, HORN, HORN_D)
         P.limb((cx + sd * 4, hb[1] + 2, hb[2] - 2), (cx + sd * 8, hb[1] + 1, hb[2] - 4), 1.2, 0.8, OX, OX_D)  # ears
-    P.limb((cx, 26, oz - 22), (cx, 10, oz - 25), 1.3, 1.0, OX_D)                                   # tail
-    P.ellipsoid((cx, 9, oz - 25), (1.8, 2.6, 1.8), OX_DARK)
+    tail(P, cx, (27, oz - 16), (26, oz - 20), (10, oz - 23), 1.3, 1.0, OX_D)
+    P.ellipsoid((cx, 9, oz - 23), (1.8, 2.6, 1.8), OX_DARK)
     # the yoke across the neck, its bows down round the throat
     yz = int(w[2] + 4)
     timber(m, P, cx - 13, w[1] + 3, yz - 1, cx + 13, w[1] + 5, yz + 1, 0, BEAM, BEAM_D, BEAM_L)

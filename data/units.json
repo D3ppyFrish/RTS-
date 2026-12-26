@@ -1292,7 +1292,7 @@
   // the ocean (MonsterSystem.Kraken.cs). From the sixteenth minute it hunts the players' boats under the water (deep:
   // never up the rivers), rises round one in a ring of tentacles (2.5 seconds' warning), grips whatever is left in the
   // ring, crushes it and drags it under after 10 seconds, unless it is dealt 300 damage first (then it lets go, thrashes and
-  // comes again). Up at the surface it takes half again from every hit; under the water nothing reaches it. The first time
+  // comes again). A prey that slips out of the ring three times on one hunt makes it give up and go home. Up at the surface it takes half again from every hit; under the water nothing reaches it. The first time
   // it is brought to 30% it goes home to heal; after that it fights to the death. Whoever kills it takes the hoard of the wrecks and
   // the kraken pearl. First guesses for playtesting.
   { "id": "kraken", "name": "Kraken", "role": "monster",
@@ -1302,5 +1302,5 @@
     "lair": { "lore": "The kraken's arms go slack and it sinks for the last time, turning slowly as it goes down into the dark. Where it lay the sea is strewn with what it pulled under: broken masts, casks of salt fish, timber, a sea chest that bobs up and bursts open, and among the wreckage a pearl as big as a fist, glowing faintly blue.",
       "pack": 1, "guard": 3, "leash": 30, "reward": { "gold": 500, "iron": 150, "planks": 200 }, "biome": "ocean", "count": 1,
       "kraken": { "first": 960, "range": 240, "rise": 25, "radius": 6, "grip": 10, "crush": 6, "break": 300, "open": 50, "thrash": 4,
-        "lash": 30, "lashEvery": 3, "lashReach": 7, "hunger": 2, "give": 240, "rest": 180, "heal": 4, "flee": 30, "relic": "kraken_pearl" } } }
+        "lash": 30, "lashEvery": 3, "lashReach": 7, "hunger": 2, "misses": 3, "give": 240, "rest": 180, "heal": 4, "flee": 30, "relic": "kraken_pearl" } } }
 ]

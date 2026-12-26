@@ -1370,7 +1370,9 @@ facing the enemy, so a line that digs in throws up a line of works. The numbers 
 - **Computer players** from Easy up (`AiPlayer.FieldWorks.cs`): when at least 3 rival soldiers are coming at a town hall
   (on the move or after a target) from 32 to 56 columns away and none is nearer, its idle soldiers at home dig in the work
   that suits them, facing them. Its defenders then hold their works while the rivals come: shooters stay in them, melee
-  until a rival is within 5 columns (`HoldsWork`).
+  until a rival is within 5 columns (`HoldsWork`). Hard's defence leaves them there too when the rivals it is meeting are
+  within 56 columns of the work (`HoldsWorkAgainst`); before, it called the diggers off at once and almost no work was
+  finished.
 
 ## Automation
 
@@ -2820,7 +2822,7 @@ areas, and Orcs who beat a wolf keep it.
     (`"radius"`, `KrakenRises`, drawn as a ring of reddened foam that fills in and pulses faster as it closes), and **2.5
     seconds later** (`"rise": 25`, in tenths) they close on the boat still in the ring nearest its middle, the prey first.
     A boat that sails out of the ring in time is **missed**: the kraken thrashes at the surface for 4 seconds
-    (`"thrash"`), then hunts on.
+    (`"thrash"`), then hunts on. Missed three times on one hunt (`"misses"`), it gives up and goes home to rest.
   - **The grip**: the boat is held fast (it does not sail), crushed for 6 a second (`"crush"`), and the kraken's free arms
     lash the nearest other enemy boat within 7 for 30 every 3 seconds (`"lash"`, `"lashEvery"`, `"lashReach"`). After
     **10 seconds** (`"grip"`) it **drags the boat under** with everyone aboard (`KrakenDragsDown`), and half of what the boat
