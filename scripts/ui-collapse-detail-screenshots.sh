@@ -1,67 +1,110 @@
 #!/usr/bin/env bash
-# Screenshot test for buildings coming down at character scale: two armies face off (--battle) and yours is
-# sent at the enemy house. As it collapses its pieces fall with their fine detail (windows, frame, thatch),
-# throw out chips where they land, and leave lumpy heaps of rubble. Saves PNGs to OUT_DIR and fails if the
-# UI state is not as expected.
+# Scripted-input screenshot test for a building brought down in a fight, seen close up, in test mode: six of your
+# spearmen are sent at an Orc house on the open grass by the start. Hacked at from the west it loses blocks (its
+# model is drawn without them and smokes from the breaches), then caves in: the roof goes in from the side the
+# blows land on and the walls fold in after it, each piece a piece of the house as it stood, with dust and chips
+# where it lands, and a heap of broken timbers is left. Saves PNGs to OUT_DIR and fails if the UI state is not as
+# expected. scripts/ui-collapse-screenshots.sh checks every way a building comes down.
 # Usage: scripts/ui-collapse-detail-screenshots.sh [OUT_DIR]
-# CI: skip (close-up look checks, run by hand when the looks change)
 set -euo pipefail
-OUT="$(realpath -m "${1:-screenshots/collapse}")"
+OUT="$(realpath -m "${1:-screenshots/collapse-detail}")"
 mkdir -p "$OUT"
 cd "$(dirname "$0")/.."
 dotnet build game/Game.csproj -v q -nologo >/dev/null
 [ -d game/.godot ] || godot --headless --path game --import >/dev/null 2>&1 || true
 
-# Seed 1234, map centre: with --battle=16 your army stands at x 241..242, z 211..225 and the enemy house
-# at 248..251 x 204..207. Sent at it about tick 96, the army brings it down at about tick 288, which the
-# shots a tick apart catch.
+fail() { echo "UI collapse detail test failed: $1" >&2; exit 1; }
+field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
+
+# Seed 1234, west start: the meadow south-east of the town hall. The Orcs' house (player 1) at 166..169 x 402..405
+# and your spearmen west of it, seen from the south. They are selected and sent at it and the camera goes in close;
+# once it has lost 60% of what it can take it is looked at, and then followed down six ticks at a time, each shot
+# taken paused.
 STEPS="
 wait 20
-camera 248,218 0 55 22
+building house 166,402 1
+spawn spearman 160,404 6
+ticks 5
+key f1
+key f5
+camera 166,404 15 38 13
 wait 5
-dragworld 236,g,208 245,g,229
+dragworld 156,g,400 164,g,408
 wait 2
-clickworld 249,g,206 right
-key plus*2
-ticks 100
-key minus*2
-camera 249,207 340 40 12
+clickworld 167,g,403 right
+camera 167,404 15 38 9
+untilcollapse hurt 167,403 60
+key space
 wait 3
-print
 shot $OUT/ui-collapse-damaged.png
-ticks 64
 print
-ticks 1
+key space
+untilcollapse wreck
+key space
+wait 3
 shot $OUT/ui-collapse-1.png
-ticks 1
-shot $OUT/ui-collapse-2.png
-ticks 1
-shot $OUT/ui-collapse-3.png
-ticks 1
-shot $OUT/ui-collapse-4.png
-ticks 1
-shot $OUT/ui-collapse-5.png
-ticks 1
-shot $OUT/ui-collapse-6.png
-ticks 80
 print
+key space
+ticks 6
+key space
+wait 3
+shot $OUT/ui-collapse-2.png
+key space
+ticks 6
+key space
+wait 3
+shot $OUT/ui-collapse-3.png
+key space
+ticks 6
+key space
+wait 3
+shot $OUT/ui-collapse-4.png
+key space
+ticks 6
+key space
+wait 3
+shot $OUT/ui-collapse-5.png
+key space
+ticks 6
+key space
+wait 3
+shot $OUT/ui-collapse-6.png
+key space
+untilcollapse down
+ticks 40
 shot $OUT/ui-collapse-rubble.png
-camera 249,206 200 30 7
+print
+camera 167,404 200 30 7
 wait 5
 shot $OUT/ui-collapse-rubble-close.png
 "
-LOG="$OUT/ui-collapse.log"
+LOG="$OUT/ui-collapse-detail.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
-  godot --path game --rendering-driver opengl3 -- --world=512x64x512 --focus=248,218 --battle=16 --input="$STEPS" 2>&1 | grep -E "^(UI|Saved|Screenshot|Input script)" | tee "$LOG"
+  godot --path game --rendering-driver opengl3 -- --test-mode --input="$STEPS" 2>&1 | grep -E "^(UI|Saved|Screenshot|Input script)" | tee "$LOG"
 
-fail() { echo "UI collapse test failed: $1" >&2; exit 1; }
-field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
-! grep -q '^Input script' "$LOG" || fail "a scripted step found nothing to click"
+! grep -q '^Input script' "$LOG" || fail "a scripted step found nothing to click, or gave up waiting"
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 3 ] || fail "expected 3 UI lines, got ${#UI[@]}"
-[ "$(field "${UI[0]}" enemy_buildings)" -eq 2 ] || fail "the enemy house fell too soon: ${UI[0]}"
-[ "$(field "${UI[2]}" enemy_buildings)" -eq 1 ] || fail "the enemy house did not come down: ${UI[2]}"
+
+# Hacked at: still standing, with blocks gone, drawn as its model without them, smoking from the breaches.
+[ "$(field "${UI[0]}" selected)" -eq 6 ] || fail "the six spearmen are not selected: ${UI[0]}"
+[ "$(field "${UI[0]}" collapses)" = 0,0,0,0,0,0,0 ] || fail "the house fell too soon: ${UI[0]}"
+[ "$(field "${UI[0]}" wrecks)" -eq 0 ] || fail "the house is coming down already: ${UI[0]}"
+[ "$(field "${UI[0]}" broken_models)" -ge 1 ] || fail "the damaged house is not drawn as its model with blocks gone: ${UI[0]}"
+[ "$(field "${UI[0]}" building_smokes)" -ge 1 ] || fail "no smoke from the damaged house: ${UI[0]}"
+
+# Hacked down: it caves in (the second of the ways a building falls in collapses=), as a wreck coming down in pieces.
+[ "$(field "${UI[1]}" collapses)" = 0,1,0,0,0,0,0 ] || fail "the house did not cave in: ${UI[1]}"
+[ "$(field "${UI[1]}" wrecks)" -eq 1 ] || fail "the house is not coming down in pieces: ${UI[1]}"
+
+# Down: a heap, every landing drawn.
+[ "$(field "${UI[2]}" collapses)" = 0,1,0,0,0,0,0 ] || fail "something else fell: ${UI[2]}"
+[ "$(field "${UI[2]}" wrecks)" -eq 0 ] || fail "the house is still coming down: ${UI[2]}"
 [ "$(field "${UI[2]}" falling)" -eq 0 ] || fail "pieces are still falling: ${UI[2]}"
-[ "$(field "${UI[2]}" dust)" -ge 1 ] || fail "no dust or chips where the house came down: ${UI[2]}"
+[ "$(field "${UI[2]}" going_over)" -eq 0 ] || fail "a wall is still folding in: ${UI[2]}"
+[ "$(field "${UI[2]}" falls)" -eq 1 ] || fail "the fall was not drawn: ${UI[2]}"
+[ "$(field "${UI[2]}" thuds)" -ge 4 ] || fail "few landings drawn as the house came down: ${UI[2]}"
+[ "$(field "${UI[2]}" tips)" -ge 1 ] || fail "no wall drawn folding in: ${UI[2]}"
+[ "$(field "${UI[2]}" skin_pieces)" -ge 1 ] || fail "its pieces were not drawn as pieces of its model: ${UI[2]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 9 ] || fail "missing screenshots"
-echo "UI collapse screenshot test OK: $OUT"
+echo "UI collapse detail screenshot test OK: $OUT"

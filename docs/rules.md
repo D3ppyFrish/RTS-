@@ -865,8 +865,64 @@ All the numbers are first guesses for playtesting.
   one of their storage buildings, away from rival soldiers (`AI/AiPlayer.Herbs.cs`). All numbers are first guesses for playtesting.
 - **Buildings** are made of real blocks. Damage knocks out the top block of the column nearest the
   attacker (a sapper knocks out the bottom one, so the whole column falls), and a building that has lost
-  half of itself (by block toughness) collapses. Sappers and siege deal full damage to buildings, everyone
-  else a quarter (less again against thick walls, below).
+  half of itself (by block toughness) falls: all of it that still stands comes down (next). A blow that takes
+  it past that half is spent on bringing it down, not on knocking out more blocks; walls, gates and bridges
+  go block by block as before, and the rest of one goes once half of it has. Sappers and siege deal full
+  damage to buildings, everyone else a quarter (less again against thick walls, below).
+- **How a building comes down** (`PhysicsSystem.BringDown` in `World/PhysicsSystem.Collapse.cs`,
+  `CollapseTests`). A building that falls is gone as a building at once (its housing, its stores, its work),
+  but what stands of it stays where it is as a **wreck** (`Wreck`, `Physics.Wrecks`) and comes down over the
+  next second or three, the way it was brought down. Every building remembers what hurt it last
+  (`Building.LastHitKind`, a `HitKind`: a blow, a blast, fire, a crushing weight, undermining; for a unit's
+  blow `CombatSystem.KindOfBlow`: sappers and rams undermine; siege engineers, catapults, bombard ships,
+  ogre hurlers, battle mages and kegs blast; the dragon burns; bosses and colossi crush) and where it came
+  from (`LastFromX2`, `LastFromZ2`), and falls by that (`CollapseStyle`):
+  - **It caves in** (hacked, shot or undermined: any roofed building at least 3 columns each way). The roof
+    over the room falls in first, in chunks of three columns by three, in a wave from where the blow came
+    in (a tick for each half block further off). From 8 ticks on the walls fold inwards after it, in stretches
+    of at most 4 columns going over as one piece (`TopplingSection`), a side every 5 ticks: the one nearest the
+    blow first, then the two beside it, and the far side last. A chimney stands a moment longer and goes over
+    last. A house or a town hall takes 2 to 3 seconds.
+  - **It is blown apart** (a blast). Every chunk is thrown up and away from the blast, the nearest first and
+    hardest, a column a tick. Nothing holds the pieces to the building's ground: half of a house lands outside
+    where its walls stood, behind it.
+  - **It burns down** (fire: a forest fire beside it, lightning, the dragon, raiders burning a storehouse;
+    only a building at least half timber and thatch). The fire works down from the roof, a level every 8
+    ticks. Of what burns, two blocks in three are gone for good and the third falls charred, as charcoal
+    (`BlockType.CoalRubble`, dug as coal); stone in it falls as it is. A stone building that fire brings
+    down caves in instead.
+  - **It is flattened** (a great weight: a boss or a colossus, a felled tree, a stampede, a tower coming down
+    on it). Every chunk is driven straight down at once: it is a heap in under half a second.
+  - **It slumps** (a mound of hive earth, anything with no roof or less than 3 columns across, a well): it
+    lets go a level at a time from the top down, 3 ticks a level.
+  - **It goes over** (a tower, a totem's pole, anything at least twice as high as it is across; whatever
+    brought it down, but that a timber tower fire brings down burns). All of it from a quarter of the way up
+    (from the first level up, if it has a roof) goes over as one piece, away from the blow, slowly at first and
+    then fast (`PhysicsSystem.TurnAt`; 24 ticks and 2 more a level: 1.9 seconds for a stone tower), and breaks
+    up where it lands. If something stands in its way that way it goes to one side instead, or back toward the
+    blow; hemmed in on every side it slumps where it stands. It comes down in a **lane**: the columns it
+    stood on and the ones it lies down on (as far out as it was high), 4 more past where its top lands, and a
+    column wider on each side (`TopplingSection.LaneX0`). Its pieces are thrown on the way it fell, bounce,
+    and never leave the lane (`FallingSection.Lane`), so what stands beside the lane is safe; rubble may
+    slide off the heap past it, hurting no one. In the lane each piece crushes the units it lands on for 80
+    (`PhysicsSystem.ToppleCrush`; falling rubble is 30), and each block that lands on a building is spent on
+    it as damage of its own toughness (stone 25, timber 10), a crushing weight from whoever felled the tower:
+    a house under a stone tower is flattened, and a tower can bring down the next. Units standing on top of
+    the tower go over with it (40 each, `RideFall`). **Soldiers step out of its way**: 6 ticks after it
+    starts to go, units of any side in the lane that are free to (not holding their ground, fighting,
+    routing, sent somewhere or working a machine, as for a boss's ring) step out sideways to the first column
+    past its nearer side (`CombatSystem.ClearTheWay`); there is time to, from the middle of a stone tower's
+    lane. Those who stay are crushed. A pole too slight to count (under 8 blocks) goes over and hurts as
+    falling rubble does, and nobody steps out for it.
+
+  All but the blast and the tower come down on the building's own ground and nowhere else: the pieces, and
+  rubble of theirs that comes loose again as the rest goes, are held to it (`FallingSection.Penned`), so
+  units hacking at a building are not hurt by it coming down, and neither is what stands beside it. What is
+  left at the foot turns to rubble where it stands, last. Nothing is lost on the way: a house leaves its 56
+  blocks as rubble, a town hall 170 (less what burned), timber as wood rubble (`BlockType.WoodRubble`,
+  cleared for wood), stone and tiles as stone rubble, thatch and hive earth as plain rubble, so a ruin's heap
+  shows what stood there. The same blow brings the same building down the same way every time, and a replay
+  plays it again. A building site falls as what stands of it; one with nothing built yet is just gone.
 - **Thick walls topple** (issue #53; `"thick"` in `data/buildings.json`, `"blast"` in `data/units.json`,
   `"thick"` in `data/roles.json`, `CombatSystem.Topple`, `PhysicsSystem.Topple`): wooden and stone walls,
   gates, facings and towers are thick and solid (a barrier is not). Blows struck at them close up get little
@@ -885,11 +941,10 @@ All the numbers are first guesses for playtesting.
 - **Hollow buildings** (houses, halls, barracks and every other roofed building; walls, gates and towers
   stay solid): walls round the edge, a floor (`BlockType.Floor`, which nobody stands on, so no unit ends
   up shut inside) and a stepped roof over a room that goes up under it. Their blocks are tougher by what
-  is missing inside, so a hollow building takes as much to bring down as a solid one did. A building that
-  collapses **caves in**: its chunks are pulled toward its middle, and its rubble only slides inward off
-  the heap, so it all comes down on its own ground. Falling pieces crush whoever they land straight on;
-  rubble sliding off a heap only buries those beside it, and they climb out, so units hacking at a
-  building are not killed by it coming down.
+  is missing inside, so a hollow building takes as much to bring down as a solid one did. One that falls
+  comes down on its own ground unless it is blown apart (How a building comes down, above). Falling pieces
+  crush whoever they land straight on; rubble sliding off a heap only buries those beside it, and they
+  climb out, so units hacking at a building are not killed by it coming down.
 - **Tunnels** (`TunnelCommand`): sappers dig toward a block column by column, a level up or down each
   column, twice as fast as a worker digs, and walk in. They stop at bedrock, water, buildings and fields.
   Digging just under a building takes away what holds it up, and that part of it falls in.

@@ -70,8 +70,15 @@ public sealed class FallingSection
     public int PenZ0 { get; internal set; }
     public int PenX1 { get; internal set; } = -1;
     public int PenZ1 { get; internal set; } = -1;
-    /// <summary>True if the piece is held to its building's ground (see <see cref="PenX0"/>).</summary>
+    /// <summary>True if the piece is held to its building's ground (see <see cref="PenX0"/>), or to a fallen tower's lane (see <see cref="Lane"/>).</summary>
     public bool Penned => PenX1 >= PenX0;
+    /// <summary>
+    /// True for a piece of a tower that went over: the columns it is held to (see <see cref="PenX0"/>) are the lane
+    /// the tower comes down in (see <see cref="TopplingSection.LaneX0"/>), not its building's ground. It never flies
+    /// out of them, and is thrown on the way the tower fell more than to the sides, so whoever stepped out of the
+    /// lane is out of its way; its rubble still slides off the heap out of them, as any rubble does, harming no one.
+    /// </summary>
+    public bool Lane { get; internal set; }
     /// <summary>Burnt timber of a building that burned down: it lands as charcoal (<see cref="BlockType.CoalRubble"/>).</summary>
     public bool Charred { get; internal set; }
     /// <summary>
@@ -771,7 +778,7 @@ public sealed partial class PhysicsSystem
             }
             else if (BlockInfo.IsBush(above)) _w.Set(x, y, z, BlockType.Air);
         }
-        Start(0);
+        HoldToGround(Start(0)); // loose rubble of a wreck stays on the wreck's ground
     }
 
     // --- Moving pieces ----------------------------------------------------------------------------------
@@ -957,11 +964,14 @@ public sealed partial class PhysicsSystem
             }
             blocks.Sort((a, c) => Key(a.X, a.Y, a.Z).CompareTo(Key(c.X, c.Y, c.Z)));
             var f = new FallingSection(_nextSection++, _sim.Tick, s.Generation + 1, blocks) { Spreads = s.Spreads, Toppled = s.Toppled, InX = s.InX, InZ = s.InZ,
-                PenX0 = s.PenX0, PenZ0 = s.PenZ0, PenX1 = s.PenX1, PenZ1 = s.PenZ1, Charred = s.Charred, Wrecks = s.Wrecks, By = s.By,
+                PenX0 = s.PenX0, PenZ0 = s.PenZ0, PenX1 = s.PenX1, PenZ1 = s.PenZ1, Lane = s.Lane, Charred = s.Charred, Wrecks = s.Wrecks, By = s.By,
                 From = s.From, Tilt = s.Tilt + s.TiltRate * (int)(_sim.Tick - s.Started), TiltRate = s.TiltRate / 2, TiltX = s.TiltX, TiltZ = s.TiltZ };
             var (vx, vz) = Away((int)(gx * 2 / group.Count) - mx, (int)(gz * 2 / group.Count) - mz, spread);
-            f.VelX = Math.Clamp(vx + rng.Range(-spread / 3, spread / 3 + 1), -MaxSpeed, MaxSpeed);
-            f.VelZ = Math.Clamp(vz + rng.Range(-spread / 3, spread / 3 + 1), -MaxSpeed, MaxSpeed);
+            vx += rng.Range(-spread / 3, spread / 3 + 1);
+            vz += rng.Range(-spread / 3, spread / 3 + 1);
+            if (s.Lane) (vx, vz) = AlongLane(s, vx, vz, spread);
+            f.VelX = Math.Clamp(vx, -MaxSpeed, MaxSpeed);
+            f.VelZ = Math.Clamp(vz, -MaxSpeed, MaxSpeed);
             f.VelY = impact / 3 + rng.Range(0, impact / 6 + 1);
             f.Hit.AddRange(s.Hit);
             _started.Add(f);
@@ -969,11 +979,25 @@ public sealed partial class PhysicsSystem
     }
 
     /// <summary>
+    /// The speed of a fragment of a fallen tower's piece (see <see cref="FallingSection.Lane"/>), from the speed
+    /// (vx, vz) any fragment would fly out at: half of that along the way the tower fell and a quarter of
+    /// <paramref name="spread"/> more on that way, and a third of it across, so the tower's wreck lies along the
+    /// way it fell, thrown on past where its top came down, and little of it to the sides.
+    /// </summary>
+    private static (int X, int Z) AlongLane(FallingSection s, int vx, int vz, int spread)
+    {
+        int on = spread / 4;
+        return s.TiltX != 0 ? (vx / 2 + s.TiltX * on, vz / 3) : (vx / 3, vz / 2 + s.TiltZ * on);
+    }
+
+    /// <summary>
     /// The piece settles as rubble, lowest blocks first: each drops straight down its column onto whatever is
     /// there and slides off any step of two or more (up to <see cref="MaxSlides"/> columns), so it ends up as
     /// a heap. A piece that spreads (see <see cref="FallingSection.Spreads"/>) slides off any step at all, the
     /// way it was going where it has the choice, so it ends up as flat as there is room for. Units it settles
-    /// on are hurt.
+    /// on are hurt. Rubble of a building coming down on its own ground never slides off that ground (see
+    /// <see cref="FallingSection.PenX0"/>); a fallen tower's slides out of its lane like any other (see
+    /// <see cref="FallingSection.Lane"/>).
     /// </summary>
     private void Settle(FallingSection s, int impact = 0)
     {
@@ -1006,7 +1030,7 @@ public sealed partial class PhysicsSystem
                     if (s.InX != int.MinValue && (Math.Abs(nx * 2 + 1 - s.InX) > Math.Abs(x * 2 + 1 - s.InX)
                         || Math.Abs(nz * 2 + 1 - s.InZ) > Math.Abs(z * 2 + 1 - s.InZ))) continue; // caving in: only inwards
                     if (!_w.InBounds(nx, y, nz) || BlockInfo.IsSolid(_w.Get(nx, y, nz))) continue;
-                    if (s.Penned && (nx < s.PenX0 || nx > s.PenX1 || nz < s.PenZ0 || nz > s.PenZ1)) continue; // never off its building's ground
+                    if (s.Penned && !s.Lane && (nx < s.PenX0 || nx > s.PenX1 || nz < s.PenZ0 || nz > s.PenZ1)) continue; // never off its building's ground
                     int ny = Floor(nx, y, nz);
                     if (ny > y - step) continue;
                     bool onward = s.Spreads && Faces[f].X * s.VelX + Faces[f].Z * s.VelZ > 0;
@@ -1219,7 +1243,7 @@ public sealed partial class PhysicsSystem
         void MixSection(FallingSection s)
         {
             Mix(s.Id); Mix(s.Generation); Mix(s.Spreads ? 1 : 0); Mix(s.InX); Mix(s.InZ); Mix(s.PosX); Mix(s.PosY); Mix(s.PosZ);
-            if (s.Penned) { Mix(s.PenX0); Mix(s.PenZ0); Mix(s.PenX1); Mix(s.PenZ1); }
+            if (s.Penned) { Mix(s.PenX0); Mix(s.PenZ0); Mix(s.PenX1); Mix(s.PenZ1); Mix(s.Lane ? 1 : 0); }
             if (s.Charred || s.Wrecks) { Mix(s.Charred ? 1 : 2); Mix(s.Wrecks ? 1 : 2); Mix(s.By); }
             Mix(s.VelX); Mix(s.VelY); Mix(s.VelZ); Mix(s._blocks.Count);
             foreach (var b in s._blocks) Mix(Key(b.X, b.Y, b.Z) * 31 + (long)b.Block);

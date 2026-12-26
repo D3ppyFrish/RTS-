@@ -237,6 +237,34 @@ public sealed class InputScript
                 _untilLeft = 3600;
                 return false;
             }
+            case "untilcollapse":
+            {
+                // untilcollapse wreck [N] | over [N] | fallen N | down | hurt X,Z [PERCENT]: wait until N wrecks are coming
+                // down at once, N pieces are going over, N buildings have fallen in all, everything has come down, or the
+                // building on column X,Z has lost PERCENT (25) of what it can take (see PhysicsSystem.BringDown).
+                string what = parts.Length > 1 ? parts[1].ToLowerInvariant() : "wreck";
+                if (what == "hurt" && parts.Length > 2)
+                {
+                    var at = Point(parts[2]);
+                    int percent = parts.Length > 3 ? Int(parts, 3, 25) : 25;
+                    _until = () => main.Sim is { } sim && sim.Buildings.AtColumn((int)at.X, (int)at.Y) is { } b
+                        && (b.MaxHealth - b.Health) * 100 >= b.MaxHealth * percent;
+                }
+                else
+                {
+                    int n = parts.Length > 2 ? Int(parts, 2, 1) : 1;
+                    _until = () => main.Sim is { } sim && what switch
+                    {
+                        "over" => sim.Physics.Toppling.Count >= n,
+                        "fallen" => sim.Physics.Collapses.Sum() >= n,
+                        "down" => sim.Physics.Settled,
+                        _ => sim.Physics.Wrecks.Count >= n,
+                    };
+                }
+                _untilWhat = $"a collapse: {what}";
+                _untilLeft = 6000;
+                return false;
+            }
             case "untilmission" when parts.Length > 1:
             {
                 // untilmission stage N | force | won | over: a story mission's stage N started, one of the current stage's

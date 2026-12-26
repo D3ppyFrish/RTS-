@@ -188,6 +188,8 @@ public partial class CombatRenderer
     private readonly List<(Vector3 At, float Size, float Seed)> _flames = new();
     private readonly Dictionary<int, Scar> _scars = new();
     private readonly List<WreckBlock> _standing = new();
+    /// <summary>How many blocks of each kind of <see cref="Debris"/> a piece has, counted to find the commonest.</summary>
+    private readonly int[] _kinds = new int[7];
     private readonly Dictionary<(int, int), (int Y, BlockType Block)> _tops = new();
     private readonly List<int> _stale = new();
     private long _collapseTick = -1;
@@ -397,7 +399,8 @@ public partial class CombatRenderer
                 // What it is made of: the commonest of what stands, and two of its own colours for its chips.
                 _standing.Clear();
                 w.Standing(_standing);
-                Span<int> kinds = stackalloc int[7];
+                var kinds = _kinds;
+                Array.Clear(kinds);
                 foreach (var c in _standing) kinds[(int)DebrisOf(c.Block, false)]++;
                 int best = (int)Debris.Timber;
                 for (int k = 0; k < kinds.Length; k++)
@@ -452,7 +455,8 @@ public partial class CombatRenderer
             }
             // The line along its foot on the side it falls to, as wide as it is.
             int lo = int.MaxValue, hi = int.MinValue, sx = 0, sz = 0;
-            Span<int> kinds = stackalloc int[7];
+            var kinds = _kinds;
+            Array.Clear(kinds);
             foreach (var b in t.Blocks)
             {
                 int across = t.DirX != 0 ? b.Z : b.X;

@@ -294,7 +294,7 @@ public static partial class BuildingModels
 
     private static Parts Cut(Model m, BuildingDef shape)
     {
-        var blocks = shape.Blocks;
+        IReadOnlyList<TemplateBlock> blocks = shape.Blocks;
         int n = blocks.Count;
         var corners = new List<Vector3>(m.Corners.Length + m.Corners.Length / 3);
         var colours = new List<Color>(m.Corners.Length / 3 + m.Corners.Length / 9);

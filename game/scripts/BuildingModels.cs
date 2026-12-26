@@ -10,10 +10,11 @@ namespace Rts.Game;
 
 /// <summary>
 /// Sculpted building models (issue #481): a kind of building with a model in <c>game/models/buildings</c> (made in
-/// Blender by <c>scripts/restyle/buildings.py</c>) is drawn as that model once it is finished and whole, in place of
+/// Blender by <c>scripts/restyle/buildings.py</c>) is drawn as that model once it is finished, in place of
 /// its low-poly blocks: a fat thatch sagging along its ridge, bowed timbers, a leaning chimney, shutters in the
-/// owner's colour. The blocks come back while it is a site, once a block of it is knocked out (so the damage shows
-/// where it is) and while it is taken down.
+/// owner's colour. The blocks come back while it is a site and while it is taken down. One with blocks knocked out of
+/// it, and one coming down, keeps its model, cut up by its blocks and drawn without what has gone (see
+/// <c>BuildingModels.Parts.cs</c>), so the damage shows where it is and the building still looks like itself.
 ///
 /// A look only, as the dressing is (see <see cref="BuildingDressing"/>, which draws the model): the rules still see
 /// the blocks. <see cref="BuildingStyles"/> marks the modelled buildings so the chunk meshers leave out their blocks.

@@ -19,7 +19,7 @@ public enum CollapseStyle : byte
     Burnt,
     /// <summary>A mound of earth, or something squat and solid, slumping from the top down.</summary>
     Slumped,
-    /// <summary>A tower, or anything as tall: it goes over whole, away from the blow, and breaks up where it lands.</summary>
+    /// <summary>A tower, or anything as tall: it goes over whole, away from the blow, and breaks up where it lands, in a lane its pieces keep to.</summary>
     Toppled,
 }
 
@@ -169,6 +169,16 @@ public sealed class TopplingSection
     public int LandX1 { get; internal set; }
     public int LandZ1 { get; internal set; }
     public int LandY { get; internal set; }
+    /// <summary>
+    /// Its lane: the columns it stands on and those it comes down on, <see cref="PhysicsSystem.LaneAhead"/> further on
+    /// the way it falls and <see cref="PhysicsSystem.LaneMargin"/> wider on each side (inside the map). The pieces a
+    /// tower (<see cref="Heavy"/>) breaks into never fly out of it (see <see cref="FallingSection.Lane"/>), so it is
+    /// where the tower is a danger: soldiers in it step out of it, and what stands outside it is not hit.
+    /// </summary>
+    public int LaneX0 { get; internal set; }
+    public int LaneZ0 { get; internal set; }
+    public int LaneX1 { get; internal set; }
+    public int LaneZ1 { get; internal set; }
 
     internal readonly List<SectionBlock> _blocks;
     internal readonly int MinX, MaxX, MinY, MaxY, MinZ, MaxZ;
@@ -250,9 +260,17 @@ public sealed partial class PhysicsSystem
     public const int HeavyBlocks = 8;
     /// <summary>How far round (out of <see cref="FullTurn"/>) a tower must be able to go a way, unhindered, to go over that way at all.</summary>
     public const int ClearTurn = 256;
+    /// <summary>Ticks after the last of a wreck is down that rubble coming loose on its ground is still held to it (see <see cref="HoldToGround"/>).</summary>
+    public const int GroundTicks = 20;
+    /// <summary>Columns a falling tower's lane is wider than the tower on each side (see <see cref="TopplingSection.LaneX0"/>).</summary>
+    public const int LaneMargin = 1;
+    /// <summary>Columns a falling tower's lane goes on past where its top comes down: as far as its pieces are thrown on.</summary>
+    public const int LaneAhead = 4;
 
     private readonly List<Wreck> _wrecks = new();
     private readonly List<TopplingSection> _toppling = new();
+    // The ground of wrecks that came down on their own ground, until a little after the last of each is down.
+    private readonly List<(int X0, int Z0, int X1, int Z1, int Y, long Until)> _grounds = new();
     private int _nextWreck = 1, _nextTopple = 1;
     // Scratch: the cells of a piece (membership only, never iterated).
     private readonly HashSet<long> _own = new();
@@ -293,8 +311,10 @@ public sealed partial class PhysicsSystem
     /// <item>a tower, a totem's pole or anything as tall goes over whole, away from the blow where there is room
     /// (to one side of that, or back toward it, where there is not), from a hinge a quarter of the way up, and
     /// breaks up where it lands: on units, crushed (<see cref="ToppleCrush"/>), and on buildings, wrecked by the
-    /// weight of what lands on them (see <see cref="FallingSection.Wrecks"/>). Soldiers free to step out of its
-    /// way do (see <c>CombatSystem.ClearTheWay</c>); those standing on it fall with it (<see cref="RideFall"/>);</item>
+    /// weight of what lands on them (see <see cref="FallingSection.Wrecks"/>). It comes down in a lane (see
+    /// <see cref="TopplingSection.LaneX0"/>): its pieces are thrown on the way it fell and never out of the lane
+    /// to either side, so what stands beside the lane is safe. Soldiers in the lane who are free to step out of
+    /// it do (see <c>CombatSystem.ClearTheWay</c>); those standing on the tower fall with it (<see cref="RideFall"/>);</item>
     /// <item>a building that fire brought down, half or more of it timber or thatch, burns down from the roof: two
     /// blocks in three of what burns are gone, the third falls as charcoal;</item>
     /// <item>one blown up is thrown apart, up and away from the blast, onto whatever is behind it;</item>
@@ -305,7 +325,8 @@ public sealed partial class PhysicsSystem
     /// </list>
     ///
     /// All but the tower and the blast come down on the building's own ground and nowhere else (see
-    /// <see cref="FallingSection.Penned"/>). What is left at the foot turns to rubble where it stands, last. A wall, a
+    /// <see cref="FallingSection.Penned"/>), and so does rubble of theirs that comes loose again as the rest goes
+    /// (see <see cref="HoldToGround"/>). What is left at the foot turns to rubble where it stands, last. A wall, a
     /// gate, a bridge or a field goes as it always did (see <see cref="Crumble"/>). Returns the wreck, or null if
     /// there is none.
     /// </summary>
@@ -461,13 +482,15 @@ public sealed partial class PhysicsSystem
         var (ex2, ez2) = Entry(w);
         long last = t0;
 
-        // The four sides, north (z = 0), east, south, west: nearest the blow first.
+        // The four sides, north (z = 0), east, south, west: nearest the blow first, as the crow flies from where
+        // it came to the middle of each (so the far side is last, after the two beside the blow).
+        static long Far(int dx2, int dz2) => (long)dx2 * dx2 + (long)dz2 * dz2;
         var dist = new[]
         {
-            Math.Abs(mx2 - w.FromX2) + Math.Abs(s.Z * 2 + 1 - w.FromZ2),
-            Math.Abs((s.X + sx) * 2 - 1 - w.FromX2) + Math.Abs(mz2 - w.FromZ2),
-            Math.Abs(mx2 - w.FromX2) + Math.Abs((s.Z + sz) * 2 - 1 - w.FromZ2),
-            Math.Abs(s.X * 2 + 1 - w.FromX2) + Math.Abs(mz2 - w.FromZ2),
+            Far(mx2 - w.FromX2, s.Z * 2 + 1 - w.FromZ2),
+            Far((s.X + sx) * 2 - 1 - w.FromX2, mz2 - w.FromZ2),
+            Far(mx2 - w.FromX2, (s.Z + sz) * 2 - 1 - w.FromZ2),
+            Far(s.X * 2 + 1 - w.FromX2, mz2 - w.FromZ2),
         };
         var rank = new int[4];
         for (int a = 0; a < 4; a++)
@@ -692,12 +715,41 @@ public sealed partial class PhysicsSystem
     private void StepWrecks()
     {
         long tick = _sim.Tick;
+        for (int k = 0; k < _grounds.Count; k++)
+            if (tick > _grounds[k].Until) _grounds.RemoveAt(k--);
         for (int k = 0; k < _wrecks.Count; k++)
         {
             var w = _wrecks[k];
             while (w.Next < w.Moves.Count && w.Moves[w.Next].At <= tick) Do(w, w.Moves[w.Next++]);
-            if (w.Next >= w.Moves.Count) _wrecks.RemoveAt(k--);
+            if (w.Next < w.Moves.Count) continue;
+            if (KeepsToItsGround(w)) _grounds.Add((w.X, w.Z, w.MaxX, w.MaxZ, w.Y, tick + GroundTicks));
+            _wrecks.RemoveAt(k--);
         }
+    }
+
+    /// <summary>True if the wreck comes down on its own ground and nowhere else: all but one blown apart and one that goes over.</summary>
+    private static bool KeepsToItsGround(Wreck w) => w.Style is not (CollapseStyle.Blown or CollapseStyle.Toppled);
+
+    /// <summary>
+    /// Rubble that comes loose again on the ground of a wreck that is coming down there, or has just come down (what
+    /// it lay on has since gone: a wall that folded in under it, a beam that burned away), is held to that ground as
+    /// the rest of the wreck is (see <see cref="FallingSection.Penned"/>), so it never ends up outside the walls.
+    /// </summary>
+    private void HoldToGround(FallingSection s)
+    {
+        foreach (var w in _wrecks)
+            if (KeepsToItsGround(w) && Hold(s, w.X, w.Z, w.MaxX, w.MaxZ, w.Y)) return;
+        foreach (var g in _grounds)
+            if (Hold(s, g.X0, g.Z0, g.X1, g.Z1, g.Y)) return;
+    }
+
+    /// <summary>Holds the piece to those columns if every block of it is on them, at their level or above. True if it did.</summary>
+    private static bool Hold(FallingSection s, int x0, int z0, int x1, int z1, int y)
+    {
+        foreach (var b in s._blocks)
+            if (b.X < x0 || b.X > x1 || b.Z < z0 || b.Z > z1 || b.Y < y) return false;
+        (s.PenX0, s.PenZ0, s.PenX1, s.PenZ1) = (x0, z0, x1, z1);
+        return true;
     }
 
     /// <summary>The move happens to those of its blocks that still stand as they did.</summary>
@@ -815,6 +867,12 @@ public sealed partial class PhysicsSystem
         else if (dirZ > 0) (t.LandX0, t.LandX1, t.LandZ0, t.LandZ1) = (t.MinX, t.MaxX, t.Plane, t.Plane + reach - 1);
         else (t.LandX0, t.LandX1, t.LandZ0, t.LandZ1) = (t.MinX, t.MaxX, t.Plane - reach, t.Plane - 1);
         t.LandY = w.Y;
+        // Its lane: from where it stands to there and further on the way it falls, and a little wider.
+        int aheadX = dirX * LaneAhead, aheadZ = dirZ * LaneAhead, sideX = dirX != 0 ? 0 : LaneMargin, sideZ = dirX != 0 ? LaneMargin : 0;
+        t.LaneX0 = Math.Max(0, Math.Min(t.MinX, t.LandX0 + Math.Min(0, aheadX)) - sideX);
+        t.LaneX1 = Math.Min(_w.SizeX - 1, Math.Max(t.MaxX, t.LandX1 + Math.Max(0, aheadX)) + sideX);
+        t.LaneZ0 = Math.Max(0, Math.Min(t.MinZ, t.LandZ0 + Math.Min(0, aheadZ)) - sideZ);
+        t.LaneZ1 = Math.Min(_w.SizeZ - 1, Math.Max(t.MaxZ, t.LandZ1 + Math.Max(0, aheadZ)) + sideZ);
         return t;
     }
 
@@ -1067,6 +1125,8 @@ public sealed partial class PhysicsSystem
                 PenX0 = t.PenX0, PenZ0 = t.PenZ0, PenX1 = t.PenX1, PenZ1 = t.PenZ1,
                 From = t.From, Tilt = t.Turn, TiltRate = rate, TiltX = t.DirX, TiltZ = t.DirZ,
             };
+            // A tower's pieces keep to its lane (a wall folding in keeps to its building's ground).
+            if (t.Heavy && !t.Penned) (f.PenX0, f.PenZ0, f.PenX1, f.PenZ1, f.Lane) = (t.LaneX0, t.LaneZ0, t.LaneX1, t.LaneZ1, true);
             _started.Add(f);
         }
         Toppled++;
@@ -1110,6 +1170,10 @@ public sealed partial class PhysicsSystem
         foreach (var w in _wrecks)
         {
             mix(w.Id); mix(w.Started); mix(w.Ends); mix((int)w.Style); mix(w.Next); mix(w.Moves.Count);
+        }
+        foreach (var g in _grounds)
+        {
+            mix(g.X0); mix(g.Z0); mix(g.X1); mix(g.Z1); mix(g.Y); mix(g.Until);
         }
         foreach (var t in _toppling)
         {

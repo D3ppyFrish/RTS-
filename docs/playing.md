@@ -449,7 +449,9 @@ user://). The match goes on behind the panel.
 - **Camera:** pan speed and turn speed (25% to 300%), and edge scrolling: the camera pans when the mouse touches
   the edge of the window (on by default; it waits while a mouse button is held, so a box drag near the edge stays put).
   Soft focus up close (on by default): with the camera brought in close, the land far behind what you look at
-  goes softly out of focus; it needs the Lighting at High or Ultra.
+  goes softly out of focus; it needs the Lighting at High or Ultra. Camera shake (on by default): the camera
+  is jolted when something heavy comes down near where you look, such as a building falling or a tower going
+  over; the further off it is and the further out the camera, the less.
 - **Keys:** the **Hotkeys...** button opens the Hotkeys page (`KeyBindings.cs`, `KeyRemap.cs`): every
   rebindable action by kind (camera, game, panels and menus, selection and orders, control groups, building,
   tools, faction powers) with the key it is on. Click a key, then press the new one, with Ctrl, Shift or Alt if
