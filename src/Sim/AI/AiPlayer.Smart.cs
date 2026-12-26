@@ -960,7 +960,7 @@ public sealed partial class AiPlayer
         {
             if (!seen) _scouted.Add((gx, gz)); // it cannot get there
             var (hx, hz) = Middle(hall);
-            var next = tick - _seekStart <= SeekTicks ? SearchGoal(sim, hx, hz, cx, cz) : null;
+            var next = tick - _seekStart <= SeekTicks || Pushing ? SearchGoal(sim, hx, hz, cx, cz) : null;
             if (next is not var (nx, nz))
             {
                 Note(sim, "its wave has looked for the enemy long enough and comes home");
