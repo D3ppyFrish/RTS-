@@ -25,7 +25,7 @@ uniform float slice_y = 100000.0;
 varying float v_world_y;
 varying vec4 v_fx;
 void vertex() {
-    v_fx = INSTANCE_CUSTOM; // x: the shape (0 a soft disc, 1 a ring, 2 a streak, 3 a flare), y: how white hot its middle is, z: the shape's own number, w: a seed
+    v_fx = INSTANCE_CUSTOM; // x: the shape (0 a soft disc, 1 a ring, 2 a streak, 3 a flare, 4 an arc, 5 a blade's sweep, 6 an arrowhead, 7 a sight, 8 a shield), y: how white hot its middle is, z: the shape's own number, w: a seed
     v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 void fragment() {
@@ -54,13 +54,57 @@ void fragment() {
         float head = clamp(1.0 - max(0.0, along - 0.86) / 0.14, 0.0, 1.0);
         a = pow(across, 1.4) * along * along * sqrt(head);
         core = smoothstep(0.55, 1.0, across) * along;
-    } else {
+    } else if (v_fx.x < 3.5) {
         // A four-pointed flare.
         vec2 q = abs(p);
         float spikes = clamp(1.0 - (q.x * q.y * 60.0 + d), 0.0, 1.0);
         float f = clamp(1.0 - d, 0.0, 1.0);
         a = spikes * spikes + 0.5 * pow(f, 3.0);
         core = smoothstep(0.5, 0.95, f);
+    } else if (v_fx.x < 4.5) {
+        // An arc: the part of a ring about +x, z the band's share of its radius, w the share of a half turn it reaches
+        // to each side. It thins to a point at each end.
+        float w = max(0.02, v_fx.z);
+        float end = clamp(1.0 - abs(atan(p.y, p.x)) / (3.14159 * max(0.02, v_fx.w)), 0.0, 1.0);
+        float r = (d - (1.0 - w)) / w;
+        float f = clamp(1.0 - abs(r * 2.0 - 1.0) / max(0.08, sqrt(end)), 0.0, 1.0) * step(d, 1.0);
+        a = f * f * (3.0 - 2.0 * f) * smoothstep(0.0, 0.2, end);
+        core = a * a;
+    } else if (v_fx.x < 5.5) {
+        // The sweep of a blade: a crescent about +x with a hard outer edge that fades inwards, thinning to its tips.
+        // z is how wide it is at its middle (a share of the radius), w the share of a half turn it reaches to each side.
+        float end = clamp(1.0 - abs(atan(p.y, p.x)) / (3.14159 * max(0.02, v_fx.w)), 0.0, 1.0);
+        float wide = max(0.02, v_fx.z) * (0.12 + 0.88 * end);
+        float r = (1.0 - d) / wide;
+        float f = smoothstep(0.0, 0.14, r) * clamp(1.0 - r, 0.0, 1.0);
+        a = pow(f, 1.2) * smoothstep(0.0, 0.1, end) * 1.6;
+        core = smoothstep(0.45, 0.95, f);
+    } else if (v_fx.x < 6.5) {
+        // An arrowhead pointing along +x: two arms, z how thick they are.
+        float k = abs(p.y) + p.x;
+        float arm = clamp(1.0 - abs(k - 0.4) / max(0.05, v_fx.z), 0.0, 1.0);
+        a = smoothstep(0.0, 0.6, arm) * (1.0 - smoothstep(0.62, 0.86, abs(p.y)));
+        core = arm * arm;
+    } else if (v_fx.x < 7.5) {
+        // A sight: a ring broken at its four quarters, with a tick at each pointing in. z is the band's share of the
+        // radius, w how much of each quarter is left open.
+        float w = max(0.02, v_fx.z);
+        float r = (d - (1.0 - w)) / w;
+        float band = clamp(1.0 - abs(r * 2.0 - 1.0), 0.0, 1.0);
+        float seg = abs(fract(atan(p.y, p.x) / 1.5708 + 0.5) - 0.5) * 2.0;
+        float ring = band * band * (3.0 - 2.0 * band) * smoothstep(v_fx.w, v_fx.w + 0.14, seg);
+        float tick = (1.0 - smoothstep(0.035, 0.08, min(abs(p.x), abs(p.y)))) * smoothstep(0.42, 0.52, d) * (1.0 - smoothstep(0.86, 0.98, d));
+        a = max(ring, tick);
+        core = a * a;
+    } else {
+        // A shield: flat across the top, its sides drawn in to a point below; a bright rim, a faint field and a boss.
+        float hw = p.y > 0.0 ? 0.62 : 0.62 * (1.0 - pow(clamp(-p.y / 0.94, 0.0, 1.0), 1.7));
+        float e = max(abs(p.x) - hw, p.y - 0.74);
+        float inside = 1.0 - smoothstep(-0.03, 0.0, e);
+        float rim = smoothstep(-2.6 * max(0.03, v_fx.z), -0.6 * max(0.03, v_fx.z), e);
+        float boss = 1.0 - smoothstep(0.1, 0.17, length(p - vec2(0.0, 0.08)));
+        a = inside * max(0.22 + 0.78 * rim, boss);
+        core = inside * max(rim * rim, boss);
     }
     float hot = core * v_fx.y;
     ALBEDO = mix(COLOR.rgb, vec3(1.0), hot) * (1.0 + hot * GLARE);
@@ -272,7 +316,7 @@ void fragment() {
         }
     }
 
-    private const float Disc = 0f, Band = 1f, Line = 2f, Flare = 3f;
+    private const float Disc = 0f, Band = 1f, Line = 2f, Flare = 3f, Bow = 4f, Blade = 5f, Arrowhead = 6f, Sight = 7f, Shield = 8f;
     private const int FlashLights = 4;
 
     private readonly List<Fx> _fx = new();
@@ -305,7 +349,7 @@ void fragment() {
         $"work_strokes={_strokes} work_kinds={WorkKinds()} raised={_raised} heals={_heals} heal_gathered={_gathered} spell_effects={_spellFx} " +
         $"held_arrows={_held[(int)Detail.DetailedUnits.Shaft.Arrow]} held_bolts={_held[(int)Detail.DetailedUnits.Shaft.Bolt]} " +
         $"held_darts={_held[(int)Detail.DetailedUnits.Shaft.Dart]} bowstrings={_held[(int)Detail.DetailedUnits.Shaft.String]} " +
-        TreeCuts.Describe() + " " + DescribeCombos();
+        TreeCuts.Describe() + " " + DescribeCombos() + " " + DescribeTeamwork();
 
     /// <summary>Lets the effects ask where a unit's staff or blade is as drawn (see <see cref="UnitRenderer.WeaponTip"/>).</summary>
     public void Follow(UnitRenderer units) => _units = units;
@@ -547,6 +591,7 @@ void fragment() {
         DrawDuels(); // hero duels: challenges, the ring, parries, the finishing move (CombatRenderer.Duels.cs)
         DrawBossMoves(); // bosses' warning rings, their moves landing, and a boss cracked open (CombatRenderer.Bosses.cs)
         DrawRelicPowers(); // hero relics' quakes, wards, war horns and shrouds (CombatRenderer.Relics.cs)
+        DrawTeamwork(now); // soldiers teaming up on combo moves: cover, checks, pincers, finishers (CombatRenderer.Teamwork.cs)
         DrawCombos(now); // elemental combos: lightning in the water, the frozen, shattering, steam (CombatRenderer.Reactions.cs)
         _lights.Upload();
         _puffs.Upload();
@@ -621,6 +666,62 @@ void fragment() {
         if (c.A <= 0.004f || radius <= 0f) return;
         if (body > 0f) _puffs.Add(_right * (2 * radius), _up * (2 * radius), _back, p, With(c, c.A * body), Band, 0f, band, 0f);
         _lights.Add(_right * (2 * radius), _up * (2 * radius), _back, p, c, Band, hot, band, 0f);
+    }
+
+    /// <summary>
+    /// An arc of light flat on the ground: the part of a ring of that radius about p that lies towards
+    /// <paramref name="towards"/> (level, length 1), reaching <paramref name="half"/> of a half turn to each side and
+    /// thinning to a point at each end.
+    /// </summary>
+    private void GroundArc(Vector3 p, Vector3 towards, float radius, Color c, float half = 0.33f, float band = 0.2f, float hot = 0.5f, float body = 0.6f)
+    {
+        if (c.A <= 0.004f || radius <= 0f) return;
+        var side = towards.Cross(Vector3.Up) * (2 * radius);
+        if (body > 0f) _puffs.Add(towards * (2 * radius), side, Vector3.Up, p, With(c, c.A * body), Bow, 0f, band, half);
+        _lights.Add(towards * (2 * radius), side, Vector3.Up, p, c, Bow, hot, band, half);
+    }
+
+    /// <summary>
+    /// The sweep a blade leaves, facing the camera: a crescent of that radius about p, its middle <paramref name="turn"/>
+    /// radians round from the camera's right, reaching <paramref name="half"/> of a half turn to each side.
+    /// </summary>
+    private void Sweep(Vector3 p, float radius, float turn, Color c, float half = 0.3f, float wide = 0.34f, float hot = 0.8f, float body = 0.35f)
+    {
+        if (c.A <= 0.004f || radius <= 0f) return;
+        float cs = Mathf.Cos(turn), sn = Mathf.Sin(turn);
+        Vector3 bx = (_right * cs + _up * sn) * (2 * radius), by = (_up * cs - _right * sn) * (2 * radius);
+        if (body > 0f) _puffs.Add(bx, by, _back, p, With(c, c.A * body), Blade, 0f, wide, half);
+        _lights.Add(bx, by, _back, p, c, Blade, hot, wide, half);
+    }
+
+    /// <summary>An arrowhead of light flat on the ground at p, pointing along <paramref name="dir"/> (level, length 1).</summary>
+    private void Arrowmark(Vector3 p, Vector3 dir, float size, Color c, float thick = 0.22f, float hot = 0.5f, float body = 0.6f)
+    {
+        if (c.A <= 0.004f || size <= 0f) return;
+        var side = dir.Cross(Vector3.Up) * (2 * size);
+        if (body > 0f) _puffs.Add(dir * (2 * size), side, Vector3.Up, p, With(c, c.A * body), Arrowhead, 0f, thick, 0f);
+        _lights.Add(dir * (2 * size), side, Vector3.Up, p, c, Arrowhead, hot, thick, 0f);
+    }
+
+    /// <summary>
+    /// A sight flat on the ground: a ring broken at its quarters with a tick at each pointing in, turned by
+    /// <paramref name="turn"/> radians, <paramref name="open"/> of each quarter left open.
+    /// </summary>
+    private void Reticle(Vector3 p, float radius, float turn, Color c, float band = 0.16f, float open = 0.3f, float hot = 0.5f, float body = 0.65f)
+    {
+        if (c.A <= 0.004f || radius <= 0f) return;
+        float cs = Mathf.Cos(turn), sn = Mathf.Sin(turn);
+        Vector3 bx = new Vector3(cs, 0, sn) * (2 * radius), by = new Vector3(-sn, 0, cs) * (2 * radius);
+        if (body > 0f) _puffs.Add(bx, by, Vector3.Up, p, With(c, c.A * body), Sight, 0f, band, open);
+        _lights.Add(bx, by, Vector3.Up, p, c, Sight, hot, band, open);
+    }
+
+    /// <summary>A shield of light facing the camera, <paramref name="size"/> metres across its half.</summary>
+    private void Emblem(Vector3 p, float size, Color c, float rim = 0.07f, float hot = 0.6f, float body = 0.5f)
+    {
+        if (c.A <= 0.004f || size <= 0f) return;
+        if (body > 0f) _puffs.Add(_right * (2 * size), _up * (2 * size), _back, p, With(c, c.A * body), Shield, 0f, rim, 0f);
+        _lights.Add(_right * (2 * size), _up * (2 * size), _back, p, c, Shield, hot, rim, 0f);
     }
 
     /// <summary>A streak of light from <paramref name="tail"/> to <paramref name="head"/>, turned to face the camera as far as it can.</summary>

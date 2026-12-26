@@ -57,7 +57,7 @@ scripts/ui-siegetower-screenshots.sh  # scripted siege tower: rolled up to an en
 scripts/ui-dam-screenshots.sh         # scripted dam: a dam drawn across a channel, built, holding the water back, then its sluice opened
 scripts/determinism.sh              # 10-minute headless match, replayed twice, hashes compared
 scripts/net-match.sh [OUT] [PEERS]  # computer players across PEERS processes over localhost in lockstep; every PC must end on the same hash
-scripts/ai-matches.sh               # Hard computer against Classic, five matches with fog; each must have a winner within 40 minutes
+scripts/ai-matches.sh               # Hard computer against Classic, five matches with fog and no combo moves (COMBOS=1 for them); each must have a winner within 40 minutes
 scripts/ai-versus.sh [A] [B] [N]    # level A against level B over N seeds with fog (default hard, classic, 20), both sides of the map
 scripts/ai-leaders.sh [A] [B] [LEVEL] [N]  # computer leader A against leader B (ids in data/leaders.json) at one level over N seeds, sides swapped each seed
 scripts/ai-ffa.sh [N] [OUT]         # faction balance (#324): N 4-player Hard free-for-alls, one faction a seat, rotated; wins and outs per faction

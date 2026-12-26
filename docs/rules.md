@@ -653,6 +653,62 @@ All the numbers are first guesses for playtesting.
   round that soldier, 4 columns out to the side of the way it does not stand on, then straight at its target once past.
   Riding at the back line it does not turn on the soldiers it passes (an enemy archer, caster or healer it can hit
   still turns it). The numbers are first guesses for playtesting.
+- **Combo moves** (`CombatSystem.Combos.cs`, `ComboTests`; no tech, every faction): a player's soldiers of different kinds
+  team up by themselves when the fight suits (a computer player's too; wild monsters do not, but can be set up), so a
+  mixed army does more than the sum of its parts:
+  - *Shield cover*: an archer (any unit of the ranged role, on the ground) that an enemy shooter is aiming at is covered by
+    the nearest free foot soldier of its side (line or heavy infantry within 6 columns, fighting on its own or on an
+    attack-move or patrol, not locked in a melee, not holding its ground). It walks to 1.5 columns from the archer towards
+    the shooter and stands there, shield up, facing it. A shot (not a splash, not a lob) from that side that passes it is
+    caught by it instead of the archer, and deals it half. The cover holds 3 seconds after the archer was last aimed at,
+    and ends at once if a foe comes within its reach (it fights), then it waits 2 seconds before covering again.
+  - *Spear check and counter-charge*: a rider's first blow in a charge (it had not struck for 2 seconds) on a standing
+    spearman (line infantry not walking or chasing, not in a shield wall, which repels as ever) deals half and leaves the
+    rider **reeling**. Up to 3 free soldiers of the spearman's side go for the rider: riders within 12 columns first, then
+    other melee within 6. A spearman left to itself **stands to the charge**: when the foe it is going for is a rider
+    coming at it (the rider's own target, its blow still a charge, able to be set up) within 5 columns, it stops and
+    lets the rider come, so the charge lands on a standing spear. One sent at that rider by name runs on, and a
+    horse archer, a wild beast or a rider going for somebody else is no charge to stand to.
+  - *Pincer*: a melee blow from behind on a foe locked in a fight with a soldier of the striker's side of another role
+    (a rider and a spearman, say; two of a kind make no pincer) deals 150% and leaves it reeling.
+  - *Finisher*: a reeling unit can neither walk nor strike for a second (battle sense counts it helpless, so soldiers in
+    reach turn on it), and the next blow or shot on it from another unit of the setter's side deals double and ends it.
+    A unit can be set up again only 6 seconds later. Heroes, colossi, bosses, duelists, machines, ships and illusions are
+    never set up.
+  - Each combo has a look, a word and a sound of its own (`CombatRenderer.Teamwork.cs`, looks only):
+    - a cover stands behind the bow of a shield of light drawn on the ground towards the shooter, a thread of light
+      back to its archer and a small shield over the archer's head; a shot it catches rings off a big shield of light
+      that swells and fades, with ripples, sparks and the arrow's splinters ("Covered!", a whistle and a clang);
+    - a spearman standing to a charge has a hedge of points of light set in the ground towards the rider behind a bow
+      of gold, tighter and brighter as the rider closes;
+    - a spear checking a charge bursts into an eight-pointed star, cracks run out through the ground and the rider is
+      thrown back off the point ("Checked!", the shaft's crack and a thump); a ring sight closes on whoever reels,
+      with gold stars going round its head;
+    - the counter-charge is a line of gold arrowheads flowing from each soldier who goes in to the reeling rider, the
+      wind streaming off them as they run ("Counter-charge!" once for each rider, and a short horn call);
+    - a pincer is two jaws of light snapping shut on the foe from the two soldiers' sides, and shoves it ("Pincer!",
+      two rings of steel);
+    - a finisher is drawn by who lands it: two crossed cuts from a foot soldier ("Finisher!"), a lance of light run
+      through the foe from a rider ("Run through!"), the ring sight snapping shut on an archer's shot ("Bullseye!"), a
+      star of arcane light from a caster. The struck is thrown back; one it kills ("Finished!", "Ridden down!",
+      "Blasted!") is thrown clear of the fight under a pillar of red-gold light. Finishers by one side close together
+      within 8 seconds count up ("Finisher x2!", "x3!"), the word growing and turning gold.
+
+    The unit panel says "reeling, wide open to a finisher", "standing cover for an archer" and "standing to take a
+    charge on its spear". Normal and
+    Hard computer players train the other half of a pair: foot soldiers count 150% at the barracks while they have fewer
+    than their archers, riders while they have fewer than a third of their spearmen. The numbers are first guesses.
+    `shield_covers`, `spear_checks`, `counter_charges`, `pincers`, `combo_finishers`, `reeling`, `standing_cover`,
+    `standing_to_charge`,
+    `team_drawn`, `finisher_run`, `team_knocks`, `team_flung` in `print`; `untilteam KIND [N]` in `InputScript.cs`
+    (cover, check, charge, pincer, finisher, kill); `scripts/ui-teamwork-screenshots.sh`; the match runner's
+    `--standings` ends with how often each was made in the match.
+
+    A match can be played without combo moves (`CombatSystem.Teamwork`, set before the first tick; the match runner's
+    `--no-combos` with `--ai`): nobody covers, stands to a charge, checks, pincers or finishes, computer players train
+    as they did without them, and the match plays as it did before there were any. Its log says so (`no-combos 1`,
+    `CommandLog.NoCombos`), so it replays the same anywhere. The game and every other script leave them on;
+    CI's five AI matches (`scripts/ai-matches.sh`) are played without them, see [Winning and computer players](#winning-and-computer-players).
 - **Patching up the wounded** (`CombatSystem.PatchUp.cs`, `PatchUpTests`): a player's melee soldier (not an archer,
   caster, healer, machine, ship or worker) fighting on its own, an attack-move or a patrol, down to a third of its hit
   points with a healer of its side in sight, pulls back: it walks to 2 columns behind the nearest such healer, on the
@@ -6098,6 +6154,12 @@ CI runs `scripts/ai-matches.sh`, issue #15's check: on seeds 1 to 5 (512×512 ma
 won within 40 game minutes, and replaying its log must give the same hashes and winner. Since issue #47
 the matches are Hard against Classic with fog of war; Hard plays the Settlers there, and since
 it plays them balanced they are won in 23 to 34 minutes (20 to 27 before).
+The check's matches are played without [combo moves](#combat) (`--no-combos`; `COMBOS=1 scripts/ai-matches.sh` plays
+them with), as they are without day and night, weather and world events: with combo moves the fights go a little
+differently, and on two of the five maps (seeds 1 and 3) Hard's waves then stall on the wild (the warlord's warband,
+the hydra, the dragon) and on its own raiding parties until the 40 minutes run out. Over seeds 1 to 10 Hard won 10 of
+10 without combo moves and 8 of 10 with them (the other two undecided, not lost); no one combo is behind it, each
+turned off alone leaves a match undecided. Making Hard finish those wars with combo moves on is work of its own.
 All the numbers are first guesses for playtesting.
 
 ## Colossi
