@@ -667,8 +667,8 @@ All the numbers are first guesses for playtesting.
     spearman (line infantry not walking or chasing, not in a shield wall, which repels as ever) deals half and leaves the
     rider **reeling**. Up to 3 free soldiers of the spearman's side go for the rider: riders within 12 columns first, then
     other melee within 6.
-  - *Pincer*: a melee blow from behind on a foe locked in a fight with another soldier of the striker's side deals 150%
-    and leaves it reeling.
+  - *Pincer*: a melee blow from behind on a foe locked in a fight with a soldier of the striker's side of another role
+    (a rider and a spearman, say; two of a kind make no pincer) deals 150% and leaves it reeling.
   - *Finisher*: a reeling unit can neither walk nor strike for a second (battle sense counts it helpless, so soldiers in
     reach turn on it), and the next blow or shot on it from another unit of the setter's side deals double and ends it.
     A unit can be set up again only 6 seconds later. Heroes, colossi, bosses, duelists, machines, ships and illusions are
