@@ -547,6 +547,7 @@ void fragment() {
         DrawDuels(); // hero duels: challenges, the ring, parries, the finishing move (CombatRenderer.Duels.cs)
         DrawBossMoves(); // bosses' warning rings, their moves landing, and a boss cracked open (CombatRenderer.Bosses.cs)
         DrawRelicPowers(); // hero relics' quakes, wards, war horns and shrouds (CombatRenderer.Relics.cs)
+        DrawTeamwork(now); // soldiers teaming up on combo moves: cover, checks, pincers, finishers (CombatRenderer.Teamwork.cs)
         DrawCombos(now); // elemental combos: lightning in the water, the frozen, shattering, steam (CombatRenderer.Reactions.cs)
         _lights.Upload();
         _puffs.Upload();

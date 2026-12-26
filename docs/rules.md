@@ -654,6 +654,32 @@ All the numbers are first guesses for playtesting.
   round that soldier, 4 columns out to the side of the way it does not stand on, then straight at its target once past.
   Riding at the back line it does not turn on the soldiers it passes (an enemy archer, caster or healer it can hit
   still turns it). The numbers are first guesses for playtesting.
+- **Combo moves** (`CombatSystem.Combos.cs`, `ComboTests`; no tech, every faction): a player's soldiers of different kinds
+  team up by themselves when the fight suits (a computer player's too; wild monsters do not, but can be set up), so a
+  mixed army does more than the sum of its parts:
+  - *Shield cover*: an archer (any unit of the ranged role, on the ground) that an enemy shooter is aiming at is covered by
+    the nearest free foot soldier of its side (line or heavy infantry within 6 columns, fighting on its own or on an
+    attack-move or patrol, not locked in a melee, not holding its ground). It walks to 1.5 columns from the archer towards
+    the shooter and stands there, shield up, facing it. A shot (not a splash, not a lob) from that side that passes it is
+    caught by it instead of the archer, and deals it half. The cover holds 3 seconds after the archer was last aimed at,
+    and ends at once if a foe comes within its reach (it fights), then it waits 2 seconds before covering again.
+  - *Spear check and counter-charge*: a rider's first blow in a charge (it had not struck for 2 seconds) on a standing
+    spearman (line infantry not walking or chasing, not in a shield wall, which repels as ever) deals half and leaves the
+    rider **reeling**. Up to 3 free soldiers of the spearman's side go for the rider: riders within 12 columns first, then
+    other melee within 6.
+  - *Pincer*: a melee blow from behind on a foe locked in a fight with another soldier of the striker's side deals 150%
+    and leaves it reeling.
+  - *Finisher*: a reeling unit can neither walk nor strike for a second (battle sense counts it helpless, so soldiers in
+    reach turn on it), and the next blow or shot on it from another unit of the setter's side deals double and ends it.
+    A unit can be set up again only 6 seconds later. Heroes, colossi, bosses, duelists, machines, ships and illusions are
+    never set up.
+  - Each combo shows: a pool and a thread of light between a cover and its archer and sparks off the shield it catches a
+    shot on, a white flash and a shock ring where a spear checks a charge, gold streaks of the counter-charge, two streaks
+    driving into a pincered foe, gold stars over a reeling head and a crimson slash for the finisher (the striker's
+    heavier finishing stroke), each with a word over the fight ("Covered!", "Checked!", "Counter-charge!", "Pincer!",
+    "Finisher!"). The unit panel says "reeling, wide open to a finisher" and "standing cover for an archer". Normal and
+    Hard computer players train the other half of a pair: foot soldiers count 150% at the barracks while they have fewer
+    than their archers, riders while they have fewer than a third of their spearmen. The numbers are first guesses.
 - **Patching up the wounded** (`CombatSystem.PatchUp.cs`, `PatchUpTests`): a player's melee soldier (not an archer,
   caster, healer, machine, ship or worker) fighting on its own, an attack-move or a patrol, down to a third of its hit
   points with a healer of its side in sight, pulls back: it walks to 2 columns behind the nearest such healer, on the

@@ -384,6 +384,14 @@ public partial class UnitRenderer : Node3D
             if (id >= _threatById.Length) Array.Resize(ref _threatById, Math.Max(id + 1, _threatById.Length * 2));
             _threatById[id] = _frame;
         }
+        // A soldier standing cover for an archer (CombatSystem.Combos.cs) holds its shield up towards the shooter.
+        for (int i = 0; i < u.Count; i++)
+        {
+            if (u.Covering[i] == 0) continue;
+            int id = u.Id[i];
+            if (id >= _threatById.Length) Array.Resize(ref _threatById, Math.Max(id + 1, _threatById.Length * 2));
+            _threatById[id] = _frame;
+        }
         _jolts.Clear();
         _flinches.Clear();
         long now = _sim.Tick - 1;
@@ -482,6 +490,9 @@ public partial class UnitRenderer : Node3D
         // A siege tower faces the wall its bridge is let down onto.
         if (BridgeDown(i) is { } bridge) return (bridge.FaceX + 0.5f - x, bridge.FaceZ + 0.5f - z);
         bool moving = dx * dx + dz * dz > 1e-5f;
+        // Standing cover for an archer (CombatSystem.Combos.cs): it faces the shooter, its shield between them.
+        if (!moving && u.Covering[i] != 0 && u.IndexOf(u.CoverFrom[i]) is var shooter && shooter >= 0)
+            return (u.X[shooter].ToFloat() - x, u.Z[shooter].ToFloat() - z);
         if (!moving || u.Cooldown[i] > 0)
         {
             int t = u.Target[i] != 0 ? u.IndexOf(u.Target[i]) : -1;
@@ -918,6 +929,8 @@ void fragment() {
             if (asleep) y += 0.3f + 0.02f * Mathf.Sin(_time * 1.5f + id);
             // Staggered by a dwarf's hammer blow (the Dwarves' Staggering blows): it reels where it stands, swaying side to side.
             else if (u.Staggered[i] > 0) yaw += Mathf.Sin(_time * 14f + id) * 0.3f;
+            // Reeling from a combo's set-up (CombatSystem.Combos.cs): it sways off balance, wider and slower, wide open.
+            else if (u.Reeling[i] > 0) yaw += Mathf.Sin(_time * 9f + id) * 0.45f;
             // Held by the Elves' grasping roots: sunk to the ankles in the ground, twisting to tear free.
             else if (u.Entangled[i] > 0)
             {
@@ -1030,7 +1043,7 @@ void fragment() {
                     mo.Blow = _blowById[id];
                     // A blow in close that looks like it will kill is a finishing stroke: wound up heavier, brought down harder.
                     if (fighting && !def.IsRanged && mo.Until > 0f && mo.Until < 0.5f && u.Target[i] != 0 && u.IndexOf(u.Target[i]) is int prey and >= 0
-                        && u.Hp[prey] <= def.Damage)
+                        && (u.Hp[prey] <= def.Damage || u.Reeling[prey] > 0)) // a reeling foe gets the finishing stroke (CombatSystem.Combos.cs)
                         _finishById[id] = mo.Blow + 1;
                     mo.Finisher = _finishById[id] > 0 ? _finishById[id] : -1;
                     // A caster's staff: the light is gone with the spell, and gathers again for the next.
