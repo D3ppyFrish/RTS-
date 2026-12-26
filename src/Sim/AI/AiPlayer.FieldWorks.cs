@@ -72,6 +72,17 @@ public sealed partial class AiPlayer
         sim.Units.Order[t] != UnitOrder.Idle || sim.Units.Target[t] != 0 || sim.Units.TargetBuilding[t] != 0;
 
     /// <summary>
+    /// True if soldier <paramref name="id"/> holds its work (<see cref="HoldsWork"/>) against enemies at (tx, tz): ones
+    /// within <see cref="DigSee"/> of it, coming its way. Enemies elsewhere in the town are met as ever.
+    /// </summary>
+    private bool HoldsWorkAgainst(Simulation sim, int id, int tx, int tz)
+    {
+        int i = sim.Units.IndexOf(id);
+        if (i < 0 || Dist2(sim.Units.X[i].FloorToInt(), sim.Units.Z[i].FloorToInt(), tx, tz) > (long)DigSee * DigSee) return false;
+        return HoldsWork(sim, id);
+    }
+
+    /// <summary>
     /// True if soldier <paramref name="id"/> holds a work of its side's in the defence: at one going up, or by a finished
     /// one, a shooter always and a melee soldier until a rival is within <see cref="HoldNear"/>.
     /// </summary>
