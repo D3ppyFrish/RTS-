@@ -1100,6 +1100,8 @@ public sealed class KrakenDef
     public int LashReach { get; init; }
     /// <summary>Boats it drags under on one hunt before it goes home (<c>hunger</c>).</summary>
     public int Hunger { get; init; }
+    /// <summary>Times its prey may slip out of the ring on one hunt before it gives up and goes home (<c>misses</c>).</summary>
+    public int Misses { get; init; }
     /// <summary>Ticks a hunt may last before it goes home (<c>give</c>, in seconds).</summary>
     public int GiveUpTicks { get; init; }
     /// <summary>Ticks it lies in its deep between hunts (<c>rest</c>, in seconds).</summary>
