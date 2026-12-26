@@ -266,6 +266,7 @@ public partial class Main : Node3D
     private WaveBlastRenderer _waveBlastRenderer = null!;
     private WakeRenderer _wakeRenderer = null!;
     private GrappleRenderer _grappleRenderer = null!;
+    private KrakenRenderer _krakenRenderer = null!;
     private CorruptionRenderer _corruptionRenderer = null!;
     private IceRenderer _iceRenderer = null!;
     private SmokeRenderer _smokeRenderer = null!;
@@ -858,6 +859,9 @@ public partial class Main : Node3D
         _grappleRenderer = new GrappleRenderer();
         _match.AddChild(_grappleRenderer);
         _grappleRenderer.Init(_sim, _fog);
+        _krakenRenderer = new KrakenRenderer();
+        _match.AddChild(_krakenRenderer);
+        _krakenRenderer.Init(_sim, _fog);
         _corruptionRenderer = new CorruptionRenderer();
         _match.AddChild(_corruptionRenderer);
         _corruptionRenderer.Init(_sim, _fog);
@@ -1127,6 +1131,7 @@ public partial class Main : Node3D
         _waveBlastRenderer.UpdateFrame(alpha);
         _wakeRenderer.UpdateFrame(alpha, (float)delta);
         _grappleRenderer.UpdateFrame(alpha);
+        _krakenRenderer.UpdateFrame(alpha, (float)delta);
         _corruptionRenderer.UpdateFrame();
         _iceRenderer.UpdateFrame();
         _smokeRenderer.UpdateFrame();

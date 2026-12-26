@@ -108,7 +108,7 @@ void fragment() {
         for (int i = 0; i < u.Count; i++)
         {
             var def = defs[u.Def[i]];
-            if (!def.IsBoat || !_fog.Shows(i)) continue;
+            if (!def.IsBoat || def.Lair?.Kraken != null || !_fog.Shows(i)) continue; // a kraken draws its own wake (KrakenRenderer.cs)
             int id = u.Id[i];
             float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha) * bs;
             float z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha) * bs;

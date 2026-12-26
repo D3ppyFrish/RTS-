@@ -2684,6 +2684,46 @@ areas, and Orcs who beat a wolf keep it.
   forefeet with the elbows up like a bat's, stepping in diagonal pairs as it walks; it fights by rearing back with its
   wings flung open and throwing itself down claws and jaws first, and rears up roaring over a kill. Its lair as a scorched hollow round a heap of gold (`UnitModels.Dens.cs`, `LowPolyDens.Dragon`). All numbers are
   first guesses for playtesting.
+- **The kraken hunts the seas** (`KrakenTests`; `kraken` in `data/units.json`, `"kraken"` in its lair, `KrakenDef`,
+  `MonsterSystem.Kraken.cs`): a sea monster in a deep out in the open sea, one for each 512 by 512 blocks of map
+  (`PlaceKrakens`, after every other lair), on a column with 6 columns of water every way, joined to at least 3,000
+  columns of deep water and 110 or more columns from every start (`KrakenSite`). A map with no such sea has none. It has
+  2,800 hit points and armour 2, swims at 7.5, and keeps to the sea: it is deep-draft (`deep`), so it never comes up the
+  rivers. It bears the **kraken pearl** (a relic: +70 hit points, +6 damage). Its deep is not one of the lairs armies and
+  hunting parties go after (`Monsters.Lairs`), and it cannot be tamed, not even by the Orcs.
+  - **Under the water** (asleep, hunting, diving home, resting: `UnitStore.Delving`) **nothing reaches it**: it is not
+    shot, struck or grappled, and fights nobody. It is drawn as a dark shape gliding under the surface with a wake.
+  - **It hunts from the sixteenth minute** (`"first": 960`), everyone with a boat or a dock warned a minute before
+    (`GameEventKind.KrakenStirs`). It goes after the players' boat nearest it by deep water within 240 columns of its
+    deep (`"range"`), and the boat's owner is told (`KrakenHunts`).
+  - **The warning ring**: once within 5 columns of its prey its arms **break the surface in a ring of 6** round the boat
+    (`"radius"`, `KrakenRises`, drawn as a ring of reddened foam that fills in and pulses faster as it closes), and **2.5
+    seconds later** (`"rise": 25`, in tenths) they close on the boat still in the ring nearest its middle, the prey first.
+    A boat that sails out of the ring in time is **missed**: the kraken thrashes at the surface for 4 seconds
+    (`"thrash"`), then hunts on.
+  - **The grip**: the boat is held fast (it does not sail), crushed for 6 a second (`"crush"`), and the kraken's free arms
+    lash the nearest other enemy boat within 7 for 30 every 3 seconds (`"lash"`, `"lashEvery"`, `"lashReach"`). After
+    **10 seconds** (`"grip"`) it **drags the boat under** with everyone aboard (`KrakenDragsDown`), and half of what the boat
+    carried goes on its deep's hoard. It hunts on until it has dragged 2 boats under (`"hunger"`) or hunted 4 minutes
+    (`"give"`), then dives home and rests 3 minutes (`"rest"`), healing 4 a second (`"heal"`).
+  - **Fighting it**: up at the surface (rising, gripping, thrashing: `MonsterSystem.Surfaced`) it can be hit by anything in
+    reach, ships' guns, archers aboard and on the shore, towers and casters, and it **takes 50% more from every hit**
+    (`"open"`). Dealt **300 since it rose** (`"break"`) it **lets go** and thrashes at the surface, still open to blows,
+    before it hunts on (`KrakenBeatenOff`). The first time it is brought to 30% of its hit points (`"flee"`) it lets go and
+    sinks back to its deep to heal (`Kraken.Fled`); after that it fights to the death.
+  - **Whoever kills it** gets 500 gold, 150 iron and 200 planks and the hoard of the wrecks it sank in their storage
+    nearest its deep, and the kraken pearl floats where it died.
+  - **Warships on sea watch** (`BoatSystem.EvadeKrakens`) **steer out of a rising ring** on their own a quarter of a second after
+    the arms break the surface; boats fishing or shipping goods, their crews busy, only once three fifths of the rise has
+    gone, so they get out only from near its edge. Warships on watch treat a kraken holding a boat of their side's as a threat and come at it
+    (`BoatSystem.Watch.cs`). **Computer players** (`AiPlayer.Kraken.cs`) sail their other boats out of a rising ring and,
+    when it grips a boat of theirs or an ally's, send their warships within 40 and the archers, casters and siege engines
+    on the shore in reach at it (`KrakenStep`).
+  The game draws it whole (`KrakenRenderer.cs`): the shadow and wake under the water, the warning ring, eight arms rising
+  in a rippling wave round the ring, swaying and curling inward over it, the mantle heaving up with its great yellow
+  eyes on its prey, the arms sliding in to wrap the hull, over the rail and down onto the deck, squeezing as two free arms
+  rear up and lash about; the held boat shakes and is pulled lower (`KrakenRenderer.Hold`), and goes down fast in the arms
+  under a whirl of foam when it is dragged under. All numbers are first guesses for playtesting.
 - **The warlord hunts you** (`WarlordTests`; `warlord` in `data/units.json`, `warlord` in its lair, `LairDef.Warlord`,
   `WarlordDef`, `MonsterSystem.Warlord.cs`): a named raider chief with a war camp in the grassland, one on every map but in
   Survival (`MonsterSystem.PlaceWarlords`, after every other lair). Unlike the hydra he does not visit every town in turn: he picks

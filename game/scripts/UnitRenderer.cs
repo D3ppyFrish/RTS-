@@ -42,8 +42,9 @@ public partial class UnitRenderer : Node3D
     {
         var u = sim.Units;
         if (u.Aboard[i] != 0 && u.IndexOf(u.Aboard[i]) is int b and >= 0)
-            return UnitModels.DeckHeight(sim.Content.Units[u.Def[b]].Model) + Bob(u.Id[b]);
-        if (sim.Content.Units[u.Def[i]].IsBoat) return Bob(u.Id[i]);
+            return UnitModels.DeckHeight(sim.Content.Units[u.Def[b]].Model) + Bob(u.Id[b]) + KrakenRenderer.Hold(sim, b);
+        // A boat held in a kraken's arms shakes and is pulled lower and lower (KrakenRenderer.cs).
+        if (sim.Content.Units[u.Def[i]].IsBoat) return Bob(u.Id[i]) + KrakenRenderer.Hold(sim, i);
         return sim.Economy.WallUnder(i) is { Def.Walkway: true } ? -StructureDetail.DeckSink / (float)StructureDetail.Size : 0f;
     }
 
@@ -787,6 +788,8 @@ void fragment() {
         for (int i = 0; i < u.Count; i++)
         {
             if (!_fog.Shows(i)) continue;
+            // A kraken is drawn whole by KrakenRenderer.cs: its shadow under the water, its mantle and arms at the surface.
+            if (defs[u.Def[i]].Lair?.Kraken != null) continue;
             // A burrower under the ground is not drawn: the churned earth over it is (BurrowRenderer.cs). Coming up, it
             // rises out of the ground.
             if (u.Delving[i])
@@ -1521,7 +1524,8 @@ void fragment() {
             float y = c.Y + ChunkRenderer.GroundDrop(x, d.Y, z) - ChunkRenderer.GroundDrop(c.X, d.Y, c.Z);
             // Shot down out of the air, it plummets to the ground first.
             if (c.Drop > 0f) y -= Math.Min(c.Drop, t <= 0f ? 0f : 0.5f * 19.6f * t * t);
-            if (c.Boat) y += Bob(d.Id) - Math.Max(0f, t) * 0.5f;
+            // A boat dragged under by a kraken goes down fast in its arms; any other settles slowly.
+            if (c.Boat) y += Bob(d.Id) - (KrakenRenderer.DraggedDown(d.Id) ? 2.2f * Mathf.Pow(Math.Max(0f, t) / KrakenRenderer.DragSeconds, 2f) : Math.Max(0f, t) * 0.5f);
             else if (t > CorpseSeconds) y -= (t - CorpseSeconds) / SinkSeconds * 1.2f;
             var at = new Vector3(x * bs, y * bs, z * bs);
             var team = TeamColors[d.Owner & 7];

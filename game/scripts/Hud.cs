@@ -5647,6 +5647,16 @@ public partial class Hud : CanvasLayer
                     };
             if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Barrow is { } b && l.Rite > 0 && l.Pack.Contains(u.Id[i])) is { } rite)
                 heals += $" (its barrow being consecrated, {rite.Rite * 100 / rite.Monster.Lair!.Barrow!.RiteTicks}%)";
+            if (_sim.Monsters.KrakenOf(i) is { } kraken) // the kraken (MonsterSystem.Kraken.cs)
+                heals += kraken.State switch
+                {
+                    Rts.Sim.Units.KrakenState.Rising => " (its arms rising round its prey)",
+                    Rts.Sim.Units.KrakenState.Gripping => $" (crushing a boat in its arms: deal it {kraken.Lair.Monster.Lair!.Kraken!.Break} to beat it off, +{kraken.Lair.Monster.Lair!.Kraken!.OpenPercent}% from every hit)",
+                    Rts.Sim.Units.KrakenState.Thrashing => $" (thrashing at the surface: +{kraken.Lair.Monster.Lair!.Kraken!.OpenPercent}% from every hit)",
+                    Rts.Sim.Units.KrakenState.Hunting => " (hunting under the water, out of reach)",
+                    Rts.Sim.Units.KrakenState.Diving => " (diving back to its deep)",
+                    _ => " (deep under the water, out of reach)",
+                };
             if (_sim.Monsters.WarlordLair(i) is { } warCamp) heals += WarlordText(warCamp, i); // the warlord (MonsterSystem.Warlord.cs)
             if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Rampage != null && l.Pack.Contains(u.Id[i])) is { } boss)
                 heals += boss.Monster.Dragon != null && _sim.Combat.Grounded(i) // the dragon (CombatSystem.Dragon.cs)

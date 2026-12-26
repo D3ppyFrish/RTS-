@@ -409,9 +409,11 @@ public sealed partial class BoatSystem
     public const int EvadeTicks = 5;
 
     /// <summary>
-    /// Boats left to themselves (on sea watch, fishing, shipping goods) caught in the ring a kraken is rising in (see
-    /// MonsterSystem.Kraken.cs) sail straight out of it, <see cref="EvadeTicks"/> after the arms break the surface, to water
-    /// 3 columns past its edge; a boat a player is sailing is the player's to save.
+    /// Boats left to themselves caught in the ring a kraken is rising in (see MonsterSystem.Kraken.cs) sail straight out of
+    /// it to water 3 columns past its edge: warships on sea watch, keeping a lookout, <see cref="EvadeTicks"/> after the
+    /// arms break the surface; boats fishing or shipping goods, their crews busy, only once three fifths of the rise has
+    /// gone (<see cref="KrakenDef.RiseTicks"/>), so they get out only from near the edge. A boat a player is sailing is the
+    /// player's to save.
     /// </summary>
     private void EvadeKrakens()
     {
@@ -422,12 +424,13 @@ public sealed partial class BoatSystem
             int i = u.IndexOf(k.Unit);
             if (i < 0) continue;
             var def = Def(i).Lair!.Kraken!;
+            bool late = _sim.Tick - k.Since >= def.RiseTicks * 3 / 5;
             Fix64 r = Fix64.FromInt(def.Radius + 1);
             for (int j = 0; j < u.Count; j++)
             {
                 int p = u.Owner[j];
                 if (p < 0 || p >= Simulation.WildPlayer || u.Hp[j] <= 0 || !Def(j).IsBoat) continue;
-                if (DutyOf(j) == SeaDuty.None && u.Job[j] is not (UnitJob.Fish or UnitJob.Ship)) continue;
+                if (DutyOf(j) == SeaDuty.None && (!late || u.Job[j] is not (UnitJob.Fish or UnitJob.Ship))) continue;
                 Fix64 dx = u.X[j] - k.RiseX, dz = u.Z[j] - k.RiseZ;
                 if (Fix64.Abs(dx) > r || Fix64.Abs(dz) > r || dx * dx + dz * dz > r * r) continue;
                 if (!WayOut(k, def, j, out int bestX, out int bestZ)) continue;
