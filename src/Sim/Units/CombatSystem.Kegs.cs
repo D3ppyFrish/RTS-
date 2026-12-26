@@ -46,8 +46,8 @@ public sealed partial class CombatSystem
         {
             if (Buildings.Get(w.Id) != w) continue; // brought down with another already
             // The building it was set against takes the whole blast; the others round it half, as plain blows.
-            if (w == b) HitBuildingFrom(w, keg.Damage, x, z, owner, undermine: false, blast: true);
-            else HitBuildingFrom(w, keg.Damage / 2, x, z, owner, undermine: false);
+            if (w == b) HitBuildingFrom(w, keg.Damage, x, z, owner, undermine: false, blast: true, kind: HitKind.Blast);
+            else HitBuildingFrom(w, keg.Damage / 2, x, z, owner, undermine: false, kind: HitKind.Blast);
         }
 
         // Enemies standing round it.

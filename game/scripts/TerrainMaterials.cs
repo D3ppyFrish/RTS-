@@ -460,6 +460,35 @@ void fragment() {
 }
 ";
 
+    // A sculpted building that is no longer whole (BuildingModels.Parts): its skin with what has gone out of it,
+    // the faces that close it where it broke, and the pieces that have come off it. The look the building had whole
+    // (flat colours lit as they are, windows that glow at night, wet in the rain), but drawn from both sides: a model
+    // is only a skin, and through a hole in it the inside of the far wall shows, darker than its outside.
+    private const string BrokenCode = @"
+shader_type spatial;
+render_mode cull_disabled;
+uniform float slice_y = 100000.0;
+" + FogCode + LookCode + @"
+void vertex() {
+    v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    v_world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+    v_fog_xz = v_world.xz;
+    v_scale = 1.0;
+}
+void fragment() {
+    if (v_world.y > slice_y + 0.002) discard;
+    vec2 fog = fog_seen(v_fog_xz, PROJECTION_MATRIX);
+    if (!is_flat(COLOR.a)) LIGHT_VERTEX = voxel_light_vertex(VIEW_MATRIX);
+    float wet_top = FRONT_FACING ? wet * smoothstep(0.5, 0.9, v_world_normal.y) : 0.0;
+    vec3 base = block_look(COLOR.rgb, COLOR.a);
+    if (!FRONT_FACING) base *= 0.5;
+    ALBEDO = fogged(base, fog) * (1.0 - 0.3 * wet_top);
+    SPECULAR = (0.3 + 0.3 * wet_top) * fog.x;
+    ROUGHNESS = 0.9 - 0.55 * wet_top;
+    EMISSION = UNSEEN * (1.0 - fog.x) + (FRONT_FACING ? block_glow(COLOR.rgb, COLOR.a) * fog.x : vec3(0.0));
+}
+";
+
     // A chunk that has come off a falling piece (a particle): its colour, lit as the ground is, and a little
     // darker, as the ground's sides are (ChunkMesher.Shade), so it does not stand out from what it came off.
     private const string ChunkCode = @"
@@ -481,6 +510,8 @@ void fragment() {
     public ShaderMaterial Piece { get; }
     /// <summary>For the chunks that come off a falling piece.</summary>
     public ShaderMaterial Chunk { get; }
+    /// <summary>For a sculpted building that is no longer whole, and the pieces off it: the look of <see cref="Opaque"/>, drawn from both sides.</summary>
+    public ShaderMaterial Broken { get; }
 
     public TerrainMaterials()
     {
@@ -489,6 +520,8 @@ void fragment() {
         Water = new ShaderMaterial { Shader = new Shader { Code = WaterCodeFor(_mirrors) } };
         Piece = new ShaderMaterial { Shader = new Shader { Code = PieceCode } };
         Chunk = new ShaderMaterial { Shader = new Shader { Code = ChunkCode } };
+        Broken = new ShaderMaterial { Shader = new Shader { Code = BrokenCode } };
+        Track(Broken);
     }
 
     private bool _lowPoly;
@@ -509,6 +542,7 @@ void fragment() {
         Opaque.SetShaderParameter("wind", wind);
         Opaque.SetShaderParameter("wet", wet);
         Opaque.SetShaderParameter("mud", mud);
+        Broken.SetShaderParameter("wet", wet);
     }
 
     /// <summary>
@@ -555,6 +589,7 @@ void fragment() {
         _night = glow;
         Opaque.SetShaderParameter("night_glow", glow);
         Piece.SetShaderParameter("night_glow", glow);
+        Broken.SetShaderParameter("night_glow", glow);
         // Night proper: at dusk the low sun still glints as the sun does.
         Water.SetShaderParameter("moonlit", Mathf.SmoothStep(0.75f, 1f, glow));
     }
@@ -569,6 +604,7 @@ void fragment() {
         _glowGain = gain;
         Opaque.SetShaderParameter("glow_gain", gain);
         Piece.SetShaderParameter("glow_gain", gain);
+        Broken.SetShaderParameter("glow_gain", gain);
     }
 
     private float _night = -1f, _glowGain = 1f;
@@ -598,6 +634,7 @@ void fragment() {
         float y = sliceY ?? 100000f;
         if (sliceY != null) Opaque.SetShaderParameter("slice_y", y);
         Water.SetShaderParameter("slice_y", y);
+        Broken.SetShaderParameter("slice_y", y);
         SetFog(_fog, _fogSize); // the other shader has its own parameters
     }
 

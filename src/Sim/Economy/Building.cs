@@ -237,6 +237,16 @@ public sealed class Building
     public long LastHit { get; internal set; } = -1;
     /// <summary>The player who last hit it, if not its owner, or -1 (see the Orcs' Plunder, <c>Units/CombatSystem.Plunder.cs</c>).</summary>
     public int LastHitBy { get; internal set; } = -1;
+    /// <summary>
+    /// What last hurt it (see <see cref="HitKind"/>), and where that came from in half blocks (doubled coordinates:
+    /// the middle of column x is 2x + 1), or <see cref="int.MinValue"/> while nothing has. When it falls, this
+    /// decides how it comes down and which way (see <see cref="World.PhysicsSystem.BringDown"/>).
+    /// </summary>
+    public HitKind LastHitKind { get; internal set; }
+    public int LastFromX2 { get; internal set; } = int.MinValue;
+    public int LastFromZ2 { get; internal set; } = int.MinValue;
+    /// <summary>The tick it last took damage from anything, its owner's own side too, or -1 (for the look: fire and smoke).</summary>
+    public long LastHurt { get; internal set; } = -1;
     /// <summary>True if its owner has marked it to be salvaged (see <see cref="SalvageCommand"/>): workers take it down.</summary>
     public bool Salvaging { get; internal set; }
     /// <summary>Work (ticks times work percent) put into taking it down so far; it is gone at <see cref="Economy.EconomySystem.SalvageWork"/>.</summary>
@@ -328,6 +338,25 @@ public sealed class Building
         long dx = 2L * x - (X + MaxX), dz = 2L * z - (Z + MaxZ);
         return dx * dx + dz * dz;
     }
+}
+
+/// <summary>
+/// What a building was hurt by. The last of these decides how it comes down when it falls (see
+/// <see cref="World.PhysicsSystem.BringDown"/>): hacked or shot down it caves in on its own ground, a blast blows it
+/// apart away from the blast, fire burns it down, and what is crushed is flattened; a tower goes over.
+/// </summary>
+public enum HitKind : byte
+{
+    /// <summary>Hand weapons, arrows and anything else not named below.</summary>
+    Blow,
+    /// <summary>A blast: siege shots, powder kegs and strong magic (<c>"blast"</c> on a unit).</summary>
+    Blast,
+    /// <summary>Fire: a forest fire beside it, dragon fire, raiders burning it, lightning.</summary>
+    Fire,
+    /// <summary>A great weight: a colossus, a stampede, a felled tree, a tower coming down on it.</summary>
+    Crush,
+    /// <summary>Sappers and rams, at its foot.</summary>
+    Undermine,
 }
 
 /// <summary>All buildings, in ascending id order (the order every system visits them in).</summary>
@@ -485,6 +514,7 @@ public sealed class BuildingStore
             if (b.SearchUntil != 0) { Mix(b.SearchX); Mix(b.SearchZ); Mix(b.SearchUntil); }
             Mix(b.Planted); Mix(b.Grown ? 1 : 0);
             Mix(b.Mended); Mix(b.LastHit); Mix(b.LastHitBy);
+            if (b.LastHurt >= 0) { Mix((int)b.LastHitKind); Mix(b.LastFromX2); Mix(b.LastFromZ2); Mix(b.LastHurt); }
             Mix(b.Salvaging ? 1 : 0); Mix(b.Salvaged);
             Mix((int)b.Speciality); Mix(b.SpecialityRank); Mix(b.TownBonus); Mix(b.TownHall); Mix(b.TownWork);
             if (b.SpecialityTicks != null) foreach (int w in b.SpecialityTicks) Mix(w);

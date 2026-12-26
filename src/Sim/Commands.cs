@@ -1144,9 +1144,13 @@ public sealed record SandboxGoodsCommand(int PlayerId, int Owner, int Amount) : 
 
 /// <summary>
 /// Test mode: the building standing on column (X, Z) takes <paramref name="Damage"/> as from a blow there, knocking out
-/// blocks as a siege would (not counted as being under fire), for trying out repairs.
+/// blocks as a siege would (not counted as being under fire), for trying out repairs and collapses. The blow is of
+/// kind <paramref name="Kind"/> (see <see cref="Economy.HitKind"/>: what it is decides how a building it brings down
+/// falls) and comes from column (<paramref name="FromX"/>, <paramref name="FromZ"/>): left out, from the column to the
+/// west of (X, Z), so what is knocked out flies off east.
 /// </summary>
-public sealed record SandboxDamageCommand(int PlayerId, int X, int Z, int Damage) : Command(PlayerId);
+public sealed record SandboxDamageCommand(int PlayerId, int X, int Z, int Damage, Economy.HitKind Kind = Economy.HitKind.Blow,
+    int FromX = int.MinValue, int FromZ = int.MinValue) : Command(PlayerId);
 
 /// <summary>
 /// Test mode: a bolt of lightning aimed at column (X, Z) comes down now, whatever the weather, as one in a storm would

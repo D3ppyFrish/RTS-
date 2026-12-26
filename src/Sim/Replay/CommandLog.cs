@@ -535,7 +535,9 @@ public sealed class CommandLog
                 SandboxWeatherCommand x => string.Create(ci, $"{tick} sandbox-weather {x.PlayerId} {EnumName(x.Weather)} {x.Hours}"),
                 SandboxTimeCommand x => string.Create(ci, $"{tick} sandbox-time {x.PlayerId} {x.Minute}"),
                 SandboxGoodsCommand x => string.Create(ci, $"{tick} sandbox-goods {x.PlayerId} {x.Owner} {x.Amount}"),
-                SandboxDamageCommand x => string.Create(ci, $"{tick} sandbox-damage {x.PlayerId} {x.X} {x.Z} {x.Damage}"),
+                SandboxDamageCommand x => x.Kind == Economy.HitKind.Blow && x.FromX == int.MinValue && x.FromZ == int.MinValue
+                    ? string.Create(ci, $"{tick} sandbox-damage {x.PlayerId} {x.X} {x.Z} {x.Damage}")
+                    : string.Create(ci, $"{tick} sandbox-damage {x.PlayerId} {x.X} {x.Z} {x.Damage} {EnumName(x.Kind)} {x.FromX} {x.FromZ}"),
                 SandboxLightningCommand x => string.Create(ci, $"{tick} sandbox-lightning {x.PlayerId} {x.X} {x.Z}"),
                 SandboxOmenCommand x => string.Create(ci, $"{tick} sandbox-omen {x.PlayerId} {x.Omen}"),
                 SandboxTechCommand x => string.Create(ci, $"{tick} sandbox-tech {x.PlayerId} {x.Owner} {Name(x.Tech)}"),
@@ -839,7 +841,9 @@ public sealed class CommandLog
                             "sandbox-weather" => new SandboxWeatherCommand(Int(f[2]), ParseEnum<Weather>(f[3]), Int(f[4])),
                             "sandbox-time" => new SandboxTimeCommand(Int(f[2]), Int(f[3])),
                             "sandbox-goods" => new SandboxGoodsCommand(Int(f[2]), Int(f[3]), Int(f[4])),
-                            "sandbox-damage" => new SandboxDamageCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5])),
+                            "sandbox-damage" => f.Length > 8
+                                ? new SandboxDamageCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]), ParseEnum<Economy.HitKind>(f[6]), Int(f[7]), Int(f[8]))
+                                : new SandboxDamageCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5])),
                             "sandbox-lightning" => new SandboxLightningCommand(Int(f[2]), Int(f[3]), Int(f[4])),
                             "sandbox-omen" => new SandboxOmenCommand(Int(f[2]), Int(f[3])),
                             "sandbox-tech" => new SandboxTechCommand(Int(f[2]), Int(f[3]), Name(f[4])),

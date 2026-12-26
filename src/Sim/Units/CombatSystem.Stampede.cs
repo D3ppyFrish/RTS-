@@ -280,7 +280,7 @@ public sealed partial class CombatSystem
             if (!Struck(u.Id[i], -b.Id))
             {
                 Mark(u.Id[i], -b.Id);
-                HitBuildingFrom(b, def.Smash, u.X[i], u.Z[i], u.Owner[i], undermine: false);
+                HitBuildingFrom(b, def.Smash, u.X[i], u.Z[i], u.Owner[i], undermine: false, kind: HitKind.Crush);
             }
             if (!Walk.TryStep(World, x, z, y, cx, cz, out ny)) return false;
         }

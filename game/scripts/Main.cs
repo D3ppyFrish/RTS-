@@ -886,7 +886,7 @@ public partial class Main : Node3D
         _penRenderer.Init(_sim, _fog);
         _dressing = new BuildingDressing();
         _match.AddChild(_dressing);
-        _dressing.Init(_sim, _fog, _terrain.Opaque);
+        _dressing.Init(_sim, _fog, _terrain.Opaque, _terrain.Broken);
         _oreRenderer = new OreRenderer();
         _match.AddChild(_oreRenderer);
         _oreRenderer.Init(_sim);
@@ -1017,7 +1017,7 @@ public partial class Main : Node3D
                 $"keeps={_args.GetValueOrDefault("keeps", "0")} keep_tris={Detail.DetailedKeep.Triangles}/{Detail.DetailedKeep.FarTriangles} keep_lod={(Detail.DetailedKeep.Lod ? "on" : "off")} " +
                 $"unit_build_ms={Detail.DetailedUnits.BuildMs:F0} unit_tris={string.Join(",", Detail.DetailedUnits.Triangles.Select(t => $"{t.Key}:{t.Value}"))} " +
                 $"detail_fine={(Detail.DetailedUnits.Fine ? "on" : "off")} fine_units={_unitRenderer.FineCount} golems={_unitRenderer.Showpieces.Count} " +
-                $"dressed={BuildingDressing.Count} modelled={BuildingDressing.Modelled} dressing_tris={BuildingDressing.Triangles} model_meshes={BuildingModels.SharedMeshes} model_lod={(BuildingModels.Lod ? "on" : "off")} units_alive={_sim.Units.Count} {_townLife.Describe()} town_folk={_townLife.FolkOut}";
+                $"dressed={BuildingDressing.Count} modelled={BuildingDressing.Modelled} broken_models={BuildingDressing.BrokenCount} model_boxes={BuildingDressing.BoxesMade} model_parts={BuildingModels.PartsMade} dressing_tris={BuildingDressing.Triangles} model_meshes={BuildingModels.SharedMeshes} model_lod={(BuildingModels.Lod ? "on" : "off")} units_alive={_sim.Units.Count} {_townLife.Describe()} town_folk={_townLife.FolkOut}";
         }
     }
 
@@ -1142,7 +1142,7 @@ public partial class Main : Node3D
         _siegeRenderer.UpdateFrame((float)delta);
         _itemRenderer.UpdateFrame((float)delta);
         _penRenderer.UpdateFrame();
-        _dressing.UpdateFrame();
+        _dressing.UpdateFrame((float)delta);
         BuildingStyles.Update(_sim, _chunks.MarkDirty);
         _oreRenderer.UpdateFrame((float)delta);
         _townSiteRenderer.UpdateFrame(_control, (float)delta);
@@ -1798,7 +1798,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} " +
-               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} conjured={_unitRenderer.Conjured} {_unitRenderer.DescribeBeasts()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} skin_pieces={_fallingRenderer.SkinPieces} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} conjured={_unitRenderer.Conjured} {_unitRenderer.DescribeBeasts()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 

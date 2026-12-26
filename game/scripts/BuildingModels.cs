@@ -23,7 +23,7 @@ namespace Rts.Game;
 /// A 128 glass that lights up at night,
 /// A 160 fire that always glows (a furnace's mouth, a forge). Corners go counter-clockwise seen from outside.
 /// </summary>
-public static class BuildingModels
+public static partial class BuildingModels
 {
     /// <summary>Draw the models (--models=off keeps every building in blocks).</summary>
     public static bool On = true;
@@ -59,12 +59,20 @@ public static class BuildingModels
     private static readonly object _lock = new();
 
     /// <summary>
-    /// Whether <paramref name="b"/> is drawn as its model: finished, whole, in its own shape (not one of the Deepfolk's
-    /// hive mounds, unless it was a mound already, as a great work in the shape of a mound is), with a model.
+    /// Whether <paramref name="b"/> is drawn as its model: finished, in its own shape (not one of the Deepfolk's
+    /// hive mounds, unless it was a mound already, as a great work in the shape of a mound is), with a model. One
+    /// with blocks knocked out of it is drawn as the model with those blocks' share of it gone (see
+    /// <see cref="Broken"/>), so the damage shows where it is and the building still looks like itself.
     /// </summary>
     public static bool Shows(Simulation sim, Building b) =>
-        On && BuildingDressing.On && BuildingStyles.On && LowPolyBuildings.On && ChunkRenderer.LowPoly && b.Active && (b.Lost == 0 || b.Def.Kind == BuildingKind.GreatWork) && !b.Salvaging
+        On && BuildingDressing.On && BuildingStyles.On && LowPolyBuildings.On && ChunkRenderer.LowPoly && b.Active && !b.Salvaging
         && ReferenceEquals(b.Shape, b.Def) && ModelOf(sim, b) != null;
+
+    /// <summary>
+    /// Whether <paramref name="b"/>, drawn as its model (see <see cref="Shows"/>), is drawn cut up by its blocks (see
+    /// <see cref="Parts"/>) rather than as the model whole: once any block of it has gone.
+    /// </summary>
+    public static bool Broken(Building b) => b.Lost > 0;
 
     /// <summary>
     /// The model <paramref name="b"/> is drawn as: its owner's faction's own (<c>ID.FACTION.msh.gz</c>, the Elves'
@@ -73,11 +81,13 @@ public static class BuildingModels
     private static Model? ModelOf(Simulation sim, Building b) => NameOf(sim, b) is { } name ? Get(name) : null;
 
     /// <summary>The file name (without its extension) of the model <paramref name="b"/> is drawn as, or null if none.</summary>
-    private static string? NameOf(Simulation sim, Building b)
+    private static string? NameOf(Simulation sim, Building b) => NameOf(sim, b.Def, b.Owner);
+
+    private static string? NameOf(Simulation sim, BuildingDef def, int owner)
     {
-        string faction = b.Owner >= 0 ? sim.FactionOf(b.Owner).Id : "";
-        if (faction.Length > 0 && Get($"{b.Def.Id}.{faction}") != null) return $"{b.Def.Id}.{faction}";
-        return Get(b.Def.Id) != null ? b.Def.Id : null;
+        string faction = owner >= 0 ? sim.FactionOf(owner).Id : "";
+        if (faction.Length > 0 && Get($"{def.Id}.{faction}") != null) return $"{def.Id}.{faction}";
+        return Get(def.Id) != null ? def.Id : null;
     }
 
     /// <summary>
@@ -206,8 +216,7 @@ public static class BuildingModels
 
     private static void Draw(DressingKit kit, Model m, Color team)
     {
-        // The owner's colour a little toned down on the buildings, as the rest of their palette is (the converter's MUTE).
-        team = team.Lerp(new Color(team.Luminance, team.Luminance, team.Luminance), TeamMute) * 0.85f;
+        team = Muted(team);
         var c = m.Corners;
         for (int i = 0; i + 2 < c.Length; i += 3)
         {

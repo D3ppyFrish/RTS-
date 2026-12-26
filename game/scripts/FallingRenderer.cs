@@ -20,6 +20,12 @@ namespace Rts.Game;
 /// size crumble off it as it falls and fly from where it lands. The tipping, crumbling, dust, chips and
 /// splashes are only for show: where every block ends up is the core's call (the rules' pieces are whole
 /// blocks), and the rubble it leaves is drawn with the terrain.
+///
+/// A piece of a building is drawn as that piece of the building stood (see <see cref="PieceSource"/> and the
+/// homes of its blocks): of one drawn as its sculpted model, the model's own share of those blocks, with the
+/// broken ends and insides the break laid open (see <see cref="BuildingModels.Parts"/>). A tower, a stretch of
+/// wall or a chimney going over (see <see cref="TopplingSection"/>) turns whole about its foot, and the pieces it
+/// breaks into where it meets the ground go on turning the way it went.
 /// </summary>
 public partial class FallingRenderer : Node3D
 {
@@ -43,6 +49,8 @@ public partial class FallingRenderer : Node3D
     private FogOfWar _fog = null!;
     private Material _pieceMaterial = null!;
     private Material _treeMaterial = null!;
+    /// <summary>For pieces of a sculpted building: its skin, drawn from both sides (see <see cref="TerrainMaterials.Broken"/>).</summary>
+    private Material _skinMaterial = null!;
     private StandardMaterial3D _particleMaterial = null!;
     private StandardMaterial3D _chipMaterial = null!;
     private Material _crumbMaterial = null!;
@@ -97,10 +105,17 @@ public partial class FallingRenderer : Node3D
     private const float TearsAt = 0.7f;
 
     /// <summary>
-    /// A falling piece as drawn: its node, its centre (blocks), the way it tips, the colours of its chips (of
-    /// its building blocks) and of its ground, and the emitter of the chunks that crumble off it, if it has one.
+    /// A falling piece as drawn: its node, the middle of its blocks where they stood (blocks; it is drawn as they
+    /// stood) and where the rules had them when it started, the way it tips, the colours of its chips (of its
+    /// building blocks) and of its ground, and the emitter of the chunks that crumble off it, if it has one.
     /// </summary>
-    private sealed record Piece(MeshInstance3D Node, Vector3 Centre, Vector3 Axis, Color[] Chips, Color[] Ground, CpuParticles3D? Crumbs);
+    private sealed record Piece(MeshInstance3D Node, Vector3 Centre, Vector3 Now, Vector3 Axis, Color[] Chips, Color[] Ground, CpuParticles3D? Crumbs);
+    /// <summary>Pieces going over (see <see cref="TopplingSection"/>), by their id.</summary>
+    private readonly Dictionary<int, Piece> _toppling = new();
+    /// <summary>Pieces that broke up as they landed this frame's ticks: their fragments are drawn at once, so they are not kept a moment as the rest are.</summary>
+    private readonly HashSet<int> _broke = new();
+    /// <summary>Pieces that have landed, drawn a moment longer where they came down (as felled trees are: see <see cref="Lingers"/>).</summary>
+    private readonly List<(Node3D Node, float Left, int Frames)> _landedPieces = new();
     private readonly HashSet<int> _live = new();
     private readonly List<int> _gone = new();
     private readonly List<(Node3D Node, float Left)> _effects = new();
@@ -113,6 +128,7 @@ public partial class FallingRenderer : Node3D
         _sim = sim;
         _fog = fog;
         _treeMaterial = terrain.Opaque;
+        _skinMaterial = terrain.Broken;
         _pieceMaterial = terrain.Piece;
         _crumbMaterial = terrain.Chunk;
         _chipMaterial = new StandardMaterial3D
@@ -140,6 +156,7 @@ public partial class FallingRenderer : Node3D
     {
         foreach (var l in _sim.Physics.Landings)
         {
+            if (l.Broke) _broke.Add(l.Section);
             if (!_fog.Sees(l.X, l.Z)) continue;
             var at = new Vector3(l.X + 0.5f, l.Y + 0.5f, l.Z + 0.5f) * Bs;
             float spread = Mathf.Clamp(Mathf.Sqrt(l.Blocks) * 0.5f, 0.5f, 4f) * Bs;
@@ -169,13 +186,14 @@ public partial class FallingRenderer : Node3D
     public void UpdateFrame(float alpha, float delta, float pace = 1f)
     {
         UpdateTrees(alpha, delta);
+        UpdateToppling(alpha);
         _live.Clear();
         foreach (var s in _sim.Physics.Falling)
         {
             _live.Add(s.Id);
             if (!_pieces.TryGetValue(s.Id, out var piece))
             {
-                piece = Build(s);
+                piece = Build(s.Blocks, s.From, s.Id, s.Generation);
                 _pieces[s.Id] = piece;
             }
             const float sub = PhysicsSystem.SubSteps;
@@ -183,19 +201,35 @@ public partial class FallingRenderer : Node3D
                 Mathf.Lerp(s.PrevX, s.PosX, alpha) / sub,
                 Mathf.Lerp(s.PrevY, s.PosY, alpha) / sub,
                 Mathf.Lerp(s.PrevZ, s.PosZ, alpha) / sub);
-            // A whole piece tips a little as it drops; fragments flying apart tumble, faster the smaller they are.
             float age = _sim.Tick - s.Started + alpha;
-            float tip = s.Generation == 0
-                ? Mathf.Min(age * 0.04f, MaxTip)
-                : age * 0.25f * s.Generation / Mathf.Sqrt(s.Blocks.Count);
-            var axis = s.VelX != 0 || s.VelZ != 0 ? new Vector3(s.VelZ, 0, -s.VelX).Normalized() : piece.Axis;
-            if (s.Generation == 0) axis = piece.Axis;
-            var pivot = piece.Centre * Bs;
-            var basis = new Basis(axis, tip);
-            // Turn about the piece's centre, then move it.
-            var origin = pivot - basis * pivot + moved * Bs;
+            Basis basis;
+            if (s.TiltX != 0 || s.TiltZ != 0)
+            {
+                // A piece of something that went over: as far round as that had got, and on round the way it was
+                // going. What it broke from was drawn a tick behind the rules, as everything that moves is, so
+                // its pieces take up there: in their first tick they come from where it had them to where the
+                // rules start them, at the speed its turning gave them.
+                float turn = (s.Tilt + s.TiltRate * (age - 1f)) * (Mathf.Pi / 2 / PhysicsSystem.FullTurn);
+                basis = new Basis(new Vector3(s.TiltZ, 0, -s.TiltX), turn);
+                if (s.Generation == 1 && age < 1f) moved -= new Vector3(s.VelX, s.VelY, s.VelZ) * ((1f - age) / sub);
+                // And a spin of its own, each piece a little differently.
+                float spin = Mathf.Max(0f, age - 1f) * 0.045f * (Math.Abs(s.Id * 7) % 5 - 2);
+                if (spin != 0f) basis = new Basis(piece.Axis, spin) * basis;
+            }
+            else
+            {
+                // A whole piece tips a little as it drops; fragments flying apart tumble, faster the smaller they are.
+                float tip = s.Generation == 0
+                    ? Mathf.Min(age * 0.04f, MaxTip)
+                    : age * 0.25f * s.Generation / Mathf.Sqrt(s.Blocks.Count);
+                var axis = s.VelX != 0 || s.VelZ != 0 ? new Vector3(s.VelZ, 0, -s.VelX).Normalized() : piece.Axis;
+                if (s.Generation == 0) axis = piece.Axis;
+                basis = new Basis(axis, tip);
+            }
+            // Turned about its middle as it stood, and that middle put where the rules have the piece.
+            var origin = (piece.Now + moved) * Bs - basis * (piece.Centre * Bs);
             piece.Node.Transform = new Transform3D(basis, origin);
-            piece.Node.Visible = _fog.Sees((int)(piece.Centre.X + moved.X), (int)(piece.Centre.Z + moved.Z));
+            piece.Node.Visible = _fog.Sees((int)(piece.Now.X + moved.X), (int)(piece.Now.Z + moved.Z));
             if (piece.Crumbs is { } crumbs && !Mathf.IsEqualApprox((float)crumbs.SpeedScale, pace)) crumbs.SpeedScale = pace;
         }
         ChunkRenderer.ForgetTaken(); // what has started to fall is drawn now
@@ -206,8 +240,22 @@ public partial class FallingRenderer : Node3D
         {
             var gone = _pieces[id];
             if (gone.Crumbs != null) LetCrumblesFall(gone.Crumbs, gone.Node.Visible);
-            gone.Node.QueueFree();
+            // Landed: it lies where it came down until the rubble it left is drawn. One that broke up is its fragments now.
+            if (gone.Node.Visible && !_broke.Contains(id)) _landedPieces.Add((gone.Node, Lingers, LingerFrames));
+            else gone.Node.QueueFree();
             _pieces.Remove(id);
+        }
+        _broke.Clear();
+        for (int k = _landedPieces.Count - 1; k >= 0; k--)
+        {
+            var (node, left, frames) = _landedPieces[k];
+            if (left > 0 || frames > 0)
+            {
+                _landedPieces[k] = (node, left - delta, frames - 1);
+                continue;
+            }
+            node.QueueFree();
+            _landedPieces.RemoveAt(k);
         }
         for (int k = _effects.Count - 1; k >= 0; k--)
         {
@@ -223,6 +271,38 @@ public partial class FallingRenderer : Node3D
             _effects.RemoveAt(k);
         }
     }
+
+    /// <summary>
+    /// Pieces going over (a tower, a stretch of wall folding in, a chimney) turn about the line along their foot on
+    /// the side they fall to, as far round as the rules have them. When one meets the ground it is gone, and the
+    /// pieces it broke into are drawn from where it was (see <see cref="UpdateFrame"/>).
+    /// </summary>
+    private void UpdateToppling(float alpha)
+    {
+        _live.Clear();
+        foreach (var t in _sim.Physics.Toppling)
+        {
+            _live.Add(t.Id);
+            if (!_toppling.TryGetValue(t.Id, out var piece)) _toppling[t.Id] = piece = Build(t.Blocks, t.From, -t.Id, 0);
+            float turn = Mathf.Lerp(t.PrevTurn, t.Turn, alpha) * (Mathf.Pi / 2 / PhysicsSystem.FullTurn);
+            var basis = new Basis(new Vector3(t.DirZ, 0, -t.DirX), turn);
+            var hinge = new Vector3(t.DirX != 0 ? t.Plane : 0, t.Level, t.DirZ != 0 ? t.Plane : 0) * Bs;
+            piece.Node.Transform = new Transform3D(basis, hinge - basis * hinge);
+            piece.Node.Visible = _fog.Sees((int)piece.Centre.X, (int)piece.Centre.Z);
+        }
+        if (_toppling.Count == _live.Count) return;
+        _gone.Clear();
+        foreach (var id in _toppling.Keys)
+            if (!_live.Contains(id)) _gone.Add(id);
+        foreach (int id in _gone)
+        {
+            _toppling[id].Node.QueueFree();
+            _toppling.Remove(id);
+        }
+    }
+
+    /// <summary>Pieces going over drawn now (for the UI tests).</summary>
+    public int TopplingDrawn => _toppling.Count;
 
     /// <summary>
     /// Felled trees swing down away from whoever cut them, over <see cref="PhysicsSystem.TreeFallTicks"/> ticks:
@@ -402,29 +482,57 @@ public partial class FallingRenderer : Node3D
     }
 
     /// <summary>
-    /// A mesh of the section's blocks where they broke off, showing only faces not against another block of it:
-    /// ground as it was drawn standing (in half-size blocks with half-size ground, a lowered step still
+    /// A mesh of a piece's blocks where they stood (their homes), showing only faces not against another block of
+    /// it: ground as it was drawn standing (in half-size blocks with half-size ground, a lowered step still
     /// lowered), fine detail for building blocks and rubble, worked out from the piece alone, so where it broke
-    /// away its insides show. A piece also gets an emitter of the chunks that crumble off its surface as it
-    /// falls (with half-size ground).
+    /// away its insides show. Blocks of a building drawn as its sculpted model (<paramref name="from"/>) are the
+    /// model's own share of them instead. A piece also gets an emitter of the chunks that crumble off its
+    /// surface as it falls (with half-size ground).
     /// </summary>
-    private Piece Build(FallingSection s)
+    private Piece Build(IReadOnlyList<SectionBlock> all, PieceSource? from, int id, int generation)
     {
         var inPiece = new Dictionary<(int, int, int), BlockType>();
-        var centre = Vector3.Zero;
-        foreach (var b in s.Blocks)
+        Vector3 centre = Vector3.Zero, now = Vector3.Zero;
+        var parts = from != null ? BuildingModels.PartsOf(_sim, from) : null;
+        bool[]? has = null;
+        List<int>? skinned = null;
+        var blocks = new List<SectionBlock>(all.Count);
+        foreach (var b in all)
         {
-            inPiece[(b.X, b.Y, b.Z)] = b.Block;
-            centre += new Vector3(b.X + 0.5f, b.Y + 0.5f, b.Z + 0.5f);
+            centre += new Vector3(b.HomeX + 0.5f, b.HomeY + 0.5f, b.HomeZ + 0.5f);
+            now += new Vector3(b.X + 0.5f, b.Y + 0.5f, b.Z + 0.5f);
+            // Its share of the model, if it is the block the building had there.
+            if (parts != null && parts.At(b.HomeX - from!.X, b.HomeY - from.Y, b.HomeZ - from.Z) is var k and >= 0 && parts.Shape.Blocks[k].Block == b.Block)
+            {
+                (has ??= new bool[parts.Blocks])[k] = true;
+                (skinned ??= new List<int>()).Add(k);
+                continue;
+            }
+            inPiece[(b.HomeX, b.HomeY, b.HomeZ)] = b.Block;
+            blocks.Add(new SectionBlock(b.HomeX, b.HomeY, b.HomeZ, b.Block));
         }
-        centre /= s.Blocks.Count;
+        centre /= all.Count;
+        now /= all.Count;
+        MeshInstance3D? skin = null;
+        var skinChips = new List<Color>();
+        if (skinned != null)
+        {
+            var triangles = new LowPolyMesher.Triangles();
+            parts!.Add(triangles, from!.Owner >= 0 ? UnitRenderer.TeamColors[from.Owner & 7] : new Color(0.55f, 0.5f, 0.45f), has!, skinned);
+            if (LowPolyPieces.ToMesh(triangles, new LowPolyMesher.Triangles(), _skinMaterial) is { } skinMesh)
+                skin = new MeshInstance3D { Mesh = skinMesh, MaterialOverride = _skinMaterial, Position = new Vector3(from.X, from.Y, from.Z) * Bs };
+            // Its chips: what it is made of, a few of its blocks' own colours.
+            for (int i = 0; i < skinned.Count && skinChips.Count < 3; i += Math.Max(1, skinned.Count / 3))
+                if (!skinChips.Contains(parts.ToneOf(skinned[i]))) skinChips.Add(parts.ToneOf(skinned[i]));
+            SkinPieces++;
+        }
 
         bool half = ChunkRenderer.UseFineTerrain;
         bool low = LowPoly && !half;
         // In the low-poly look, ground, trees and low-poly building blocks are drawn as they stood, in a mesh of
         // their own with the terrain's material; only the rest keeps its fine voxels.
         MeshInstance3D? lowNode = null;
-        var voxelBlocks = s.Blocks;
+        IReadOnlyList<SectionBlock> voxelBlocks = blocks;
         var lowChips = new List<Color>();
         if (low)
         {
@@ -435,7 +543,7 @@ public partial class FallingRenderer : Node3D
             if (LowPolyPieces.ToMesh(plain, marked, _treeMaterial) is { } lowMesh)
                 lowNode = new MeshInstance3D { Mesh = lowMesh, MaterialOverride = _treeMaterial };
             var rest = new List<SectionBlock>();
-            foreach (var b in s.Blocks)
+            foreach (var b in blocks)
             {
                 if (!LowPolyPieces.Draws(b.Block)) rest.Add(b);
                 else if (StructureDetail.IsDetailed(b.Block) && lowChips.Count < 3 && !lowChips.Contains(ChunkMesher.ColorOf(b.Block)))
@@ -446,8 +554,8 @@ public partial class FallingRenderer : Node3D
         // The steps of its ground that were lowered as it broke off (a piece that broke from another in the
         // air is whole blocks: it has just been knocked about).
         Dictionary<(int, int, int), int>? cut = null;
-        if (half && s.Generation == 0)
-            foreach (var b in s.Blocks)
+        if (half && generation == 0)
+            foreach (var b in blocks)
                 if (ChunkRenderer.LoweredWhenTaken(b.X, b.Y, b.Z) is var c and not 0)
                     (cut ??= new())[(b.X, b.Y, b.Z)] = c;
         // Is half-size block (hx, hy, hz) part of the piece?
@@ -468,9 +576,10 @@ public partial class FallingRenderer : Node3D
         // Nothing left in fine voxels or blocks: the low-poly mesh is the whole piece.
         bool anyVoxels = !low || chips.Length > 0;
         if (chips.Length == 0 && lowChips.Count > 0) chips = lowChips.ToArray();
+        if (chips.Length == 0 && skinChips.Count > 0) chips = skinChips.ToArray();
         // The ground is in half-size blocks (see TerrainMaterials: marked in the UV), or in whole ones.
         st.SetUV(new Vector2(half ? 1f : 0f, 0f));
-        foreach (var b in s.Blocks)
+        foreach (var b in blocks)
         {
             var colour = ChunkMesher.ColorOf(b.Block);
             bool detailed = StructureDetail.IsDetailed(b.Block);
@@ -495,18 +604,22 @@ public partial class FallingRenderer : Node3D
                 }
             }
         }
-        var node = new MeshInstance3D { Mesh = anyVoxels ? st.Commit() : null, MaterialOverride = _pieceMaterial };
+        var node = new MeshInstance3D { Mesh = anyVoxels && blocks.Count > 0 ? st.Commit() : null, MaterialOverride = _pieceMaterial };
         AddChild(node);
         if (lowNode != null) node.AddChild(lowNode);
+        if (skin != null) node.AddChild(skin);
         // Tips over away from the side it broke from, or a way of its own for a piece with no lean.
-        float a = (s.Id * 2.3999632f) % Mathf.Tau;
+        float a = (id * 2.3999632f) % Mathf.Tau;
         var axis = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
         // The colours of its ground, the commonest first (three at most).
         var colours = new List<Color>(ground.Keys);
         colours.Sort((p, q) => ground[q] != ground[p] ? ground[q].CompareTo(ground[p]) : p.ToRgba32().CompareTo(q.ToRgba32()));
         if (colours.Count > 3) colours.RemoveRange(3, colours.Count - 3);
-        return new Piece(node, centre, axis, chips, colours.ToArray(), surface == null ? null : Crumble(node, surface, s.Id));
+        return new Piece(node, centre, now, axis, chips, colours.ToArray(), surface == null ? null : Crumble(node, surface, id));
     }
+
+    /// <summary>Falling pieces drawn as pieces of a sculpted model so far (for the UI tests).</summary>
+    public int SkinPieces { get; private set; }
 
     /// <summary>The colour of face <paramref name="f"/> of a block for <see cref="TerrainMaterials.Piece"/>: shaded by side and marked as the chunks mark it.</summary>
     private static Color Shaded(BlockType block, int f)

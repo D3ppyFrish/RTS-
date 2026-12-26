@@ -1252,10 +1252,10 @@ public sealed partial class EconomySystem
             b.Salvaged = 0;
             return false;
         }
-        // Burned: the goods are lost and what is left of it crumbles.
+        // Burned: the goods are lost and what is left of it burns down (stone, with nothing to burn, caves in).
         BuildingLost(b);
         _sim.Automation.Destroyed(b);
-        _sim.Physics.Crumble(b);
+        _sim.Physics.BringDown(b, Rts.Sim.Economy.HitKind.Fire, by: player);
         Buildings.Remove(b);
         return true;
     }

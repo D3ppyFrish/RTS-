@@ -34,6 +34,8 @@ public partial class BuildingDressing : Node3D
         /// <summary>The dressing's mesh, or for a building drawn as its model one mesh for each level of detail under it.</summary>
         public Node3D? Mesh;
         public int Triangles;
+        /// <summary>For a building drawn as its model that is no longer whole, and for a wreck: the model without what has gone (see BuildingDressing.Broken.cs).</summary>
+        public Broken? Cut;
     }
 
     private readonly Dictionary<int, Dressed> _dressed = new();
@@ -46,18 +48,23 @@ public partial class BuildingDressing : Node3D
     /// <summary>Buildings drawn as their sculpted model (see <see cref="BuildingModels"/>), for <c>print</c>.</summary>
     public static int Modelled { get; private set; }
 
-    public void Init(Simulation sim, FogOfWar fog, Material material)
+    public void Init(Simulation sim, FogOfWar fog, Material material, Material? broken = null)
     {
         _sim = sim;
         _fog = fog;
         _material = material;
+        _brokenMaterial = broken ?? material;
     }
 
-    public void UpdateFrame()
+    /// <summary>What a model that is no longer whole is drawn with: from both sides (see <see cref="TerrainMaterials.Broken"/>).</summary>
+    private Material _brokenMaterial = null!;
+
+    public void UpdateFrame(float delta = 0f)
     {
         if (!On || !LowPolyBuildings.On || !ChunkRenderer.LowPoly) return;
+        StepLingering(delta);
         _seen.Clear();
-        int count = 0, tris = 0, scaffolds = 0, modelledCount = 0;
+        int count = 0, tris = 0, scaffolds = 0, modelledCount = 0, broken = 0;
         foreach (var b in _sim.Buildings.All)
         {
             bool site = b.State == BuildingState.Site && b.Placed > 0;
@@ -66,21 +73,25 @@ public partial class BuildingDressing : Node3D
             if (!_fog.HasSeen(b.X + b.Def.SizeX / 2, b.Z + b.Def.SizeZ / 2) || _fog.Hidden(b)) continue;
             _seen.Add(b.Id);
             bool modelled = !site && BuildingModels.Shows(_sim, b);
-            long key = KeyOf(b, site) * 3 + (modelled ? 1 : 0);
+            bool cut = modelled && BuildingModels.Broken(b);
+            long key = KeyOf(b, site) * 3 + (cut ? 2 : modelled ? 1 : 0);
             if (!_dressed.TryGetValue(b.Id, out var d)) _dressed[b.Id] = d = new Dressed { Key = key - 1 };
             if (d.Key != key)
             {
                 d.Key = key;
-                Rebuild(b, site, modelled, d);
+                // No longer whole: the model without the blocks it has lost.
+                if (!cut || !Cut(b, d)) Rebuild(b, site, modelled, d);
             }
-            if (d.Mesh != null)
+            if (d.Mesh != null || d.Cut != null)
             {
                 count++;
                 tris += d.Triangles;
                 if (site) scaffolds++;
                 if (modelled) modelledCount++;
+                if (d.Cut != null) broken++;
             }
         }
+        DrawWrecks(ref count, ref tris, ref modelledCount, ref broken);
         // Buildings gone, hidden or no longer seen.
         List<int>? gone = null;
         foreach (var id in _dressed.Keys)
@@ -88,10 +99,10 @@ public partial class BuildingDressing : Node3D
         if (gone != null)
             foreach (var id in gone)
             {
-                _dressed[id].Mesh?.QueueFree();
+                Drop(_dressed[id], linger: id < 0);
                 _dressed.Remove(id);
             }
-        (Count, Triangles, Scaffolds, Modelled) = (count, tris, scaffolds, modelledCount);
+        (Count, Triangles, Scaffolds, Modelled, BrokenCount) = (count, tris, scaffolds, modelledCount, broken);
     }
 
     /// <summary>What a building's dressing depends on: when it changes, the dressing is made again.</summary>
@@ -110,8 +121,8 @@ public partial class BuildingDressing : Node3D
 
     private void Rebuild(Building b, bool site, bool modelled, Dressed d)
     {
-        d.Mesh?.QueueFree();
-        d.Mesh = null;
+        Drop(d);
+        d.Triangles = 0;
         var kit = new DressingKit();
         var at = new Place(_fog.World, b, kit);
         if (modelled)
@@ -136,6 +147,7 @@ public partial class BuildingDressing : Node3D
             if (holder.GetChildCount() == 0) { holder.Free(); return; }
             d.Mesh = holder;
             AddChild(holder);
+            BuildingModels.Warm(_sim, b); // cut up ahead of the first stone that hits it
             return;
         }
         if (site) Scaffold(at, b);

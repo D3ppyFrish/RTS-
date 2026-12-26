@@ -844,12 +844,21 @@ public sealed class InputScript
             }
             case "damage":
             {
-                // damage x,z amount: test mode knocks blocks out of the building on that column, as a siege would.
+                // damage x,z amount [kind [fromx,fromz]]: test mode knocks blocks out of the building on that column, as a
+                // siege would; a blow of that kind (blow, blast, fire, crush, undermine) from that column, to see how it falls.
                 var sim = main.Sim;
                 if (sim == null || parts.Length < 3) return true;
                 var xz = parts[1].Split(',');
+                var kind = Rts.Sim.Economy.HitKind.Blow;
+                if (parts.Length > 3 && !Enum.TryParse(parts[3], true, out kind)) return true;
+                int fromX = int.MinValue, fromZ = int.MinValue;
+                if (parts.Length > 4)
+                {
+                    var from = parts[4].Split(',');
+                    (fromX, fromZ) = (int.Parse(from[0], CultureInfo.InvariantCulture), int.Parse(from[1], CultureInfo.InvariantCulture));
+                }
                 sim.Schedule(sim.Tick, new SandboxDamageCommand(PlayerControl.LocalPlayer, int.Parse(xz[0], CultureInfo.InvariantCulture),
-                    int.Parse(xz[1], CultureInfo.InvariantCulture), int.Parse(parts[2], CultureInfo.InvariantCulture)));
+                    int.Parse(xz[1], CultureInfo.InvariantCulture), int.Parse(parts[2], CultureInfo.InvariantCulture), kind, fromX, fromZ));
                 return true;
             }
             case "lightning":
