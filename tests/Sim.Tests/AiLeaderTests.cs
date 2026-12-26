@@ -84,6 +84,21 @@ public class AiLeaderTests
     }
 
     [Fact]
+    public void HardKeepsItsArmyAboveTheEdgeItsWavesNeed()
+    {
+        // #599: Hard keeps its army worth more than a wave of it must be to set out, whatever its leader's temper,
+        // so a Hard player that never sees the enemy still gets a wave out of the army it keeps.
+        foreach (var leader in ContentDb.Default.Leaders.Select(l => l.Id).Append(null))
+        {
+            var sim = TwoTowns();
+            var ai = new AiPlayer(1, 7, AiLevel.Hard, leader);
+            Play(sim, new[] { ai }, () => false, 2, new List<Command>());
+            Assert.True(ai.ArmyKeepUpPercent >= ai.WaveEdgePercent + AiPlayer.HardKeepUpOverEdge, $"{leader ?? "no leader"} keeps its army at {ai.ArmyKeepUpPercent}% for waves of {ai.WaveEdgePercent}%");
+            Assert.True(ai.ArmyKeepUpPercent >= AiPlayer.HardKeepUpPercent);
+        }
+    }
+
+    [Fact]
     public void AComputerPlayerNamesItsLeaderAndGreetsItsRivals()
     {
         var sim = TwoTowns();

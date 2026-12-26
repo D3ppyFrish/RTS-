@@ -106,7 +106,8 @@ public sealed partial class AiPlayer
 
     /// <summary>
     /// Hard keeps its army worth at least this share (percent) of what it takes the enemy's to be worth
-    /// (what it has seen of it lately, and never less than what a player starts with): below that, soldiers
+    /// (what it has seen of it lately, and never less than what a player starts with), and at least
+    /// <see cref="HardKeepUpOverEdge"/> more than its wave edge (see <see cref="ArmyKeepUpPercent"/>): below that, soldiers
     /// come before more workers and everything else but houses; above it they get what the rest leaves over.
     /// </summary>
     public const int HardKeepUpPercent = 120;
@@ -118,10 +119,25 @@ public sealed partial class AiPlayer
     /// </summary>
     public const int HardLeastWorkers = 12;
 
-    /// <summary>True if its army is worth less than <see cref="HardKeepUpPercent"/> of what it takes the enemy's to be.</summary>
+    /// <summary>
+    /// Hard keeps its army worth at least this many points (percent of what it takes the enemy's to be worth) more
+    /// than the edge a wave needs to set out (#599). Kept at only <see cref="HardKeepUpPercent"/>, an army that never
+    /// saw the enemy (so reckoned with no more than a player starts with) stayed short of the wave its own edge asked
+    /// for (135% to 175%, and that after leaving a guard at home) and set out only on what the rest of its spending left
+    /// over: in a match where raids kept that low it never attacked at all.
+    /// </summary>
+    public const int HardKeepUpOverEdge = 20;
+
+    /// <summary>The share (percent) of the enemy's worth that Hard keeps its army at (see <see cref="ArmyShort"/>).</summary>
+    public int ArmyKeepUpPercent => Math.Max(HardKeepUpPercent, WaveEdgePercent + HardKeepUpOverEdge);
+
+    /// <summary>The share (percent) of the enemy army it reckons with that a wave of Hard's must be worth to set out, with no opening.</summary>
+    public int WaveEdgePercent => EdgePercent(false);
+
+    /// <summary>True if its army is worth less than <see cref="ArmyKeepUpPercent"/> of what it takes the enemy's to be.</summary>
     private bool ArmyShort(Simulation sim)
     {
-        return PowerOf(sim, Able(sim)) * 100 < Reckon(sim) * HardKeepUpPercent;
+        return PowerOf(sim, Able(sim)) * 100 < Reckon(sim) * ArmyKeepUpPercent;
     }
 
     /// <summary>The soldier a barracks of its can train now that costs the least (food and wood, stone double), or null.</summary>

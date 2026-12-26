@@ -568,11 +568,10 @@ public sealed partial class UnitMovement
     /// <summary>
     /// The node unit i can walk to that is nearest to the goal (across first, then in height; ties to the
     /// lowest node number), searching at most <see cref="NearestSearchLimit"/> nodes; -1 if it stands nowhere.
-    /// A player's unit searches nearest the goal first (#593): a breadth-first search spent its nodes all round the
+    /// Every unit searches nearest the goal first (#593): a breadth-first search spent its nodes all round the
     /// unit, so one far off whose way bent round a ravine stopped where the nodes ran out, well short of where it could
-    /// get to. For now only a person's units do (a design call, #593): computer players' and the wild's still search
-    /// breadth-first and so march on a far goal in hops, each order taking them about as far as the nodes reach. Their
-    /// marches and raids getting there whole in one go reshuffled how computer players' matches went.
+    /// get to. Computer players' and the wild's units do too since #599: their marches and raids now get there whole in
+    /// one go, not in hops.
     /// </summary>
     private int NearestReachable(UnitStore u, int i, int gx, int gy, int gz)
     {
@@ -589,13 +588,10 @@ public sealed partial class UnitMovement
         var taken = _taken;
         var queue = _nearQueue;
         queue.Clear();
-        int owner = u.Owner[i];
-        bool nearFirst = owner != Simulation.WildPlayer && !_sim.Leaders.IsComputer(owner);
-        long found = 0; // breadth-first: nodes in the order they were found
         int tail = 0;
         open[tail++] = start;
         seen[start >> 6] |= 1UL << start;
-        queue.Enqueue(start, ((nearFirst ? NearScore(g, start, gx, gy, gz) : found++) << NodeBits) | (uint)start);
+        queue.Enqueue(start, (NearScore(g, start, gx, gy, gz) << NodeBits) | (uint)start);
         int visited = 0;
         Span<int> offsets = stackalloc int[8];
         for (int d = 0; d < 8; d++) offsets[d] = g.StepOffset(d);
@@ -619,7 +615,7 @@ public sealed partial class UnitMovement
                 if ((seen[b >> 6] & bit) != 0) continue;
                 seen[b >> 6] |= bit;
                 open[tail++] = b;
-                queue.Enqueue(b, ((nearFirst ? NearScore(g, b, gx, gy, gz) : found++) << NodeBits) | (uint)b);
+                queue.Enqueue(b, (NearScore(g, b, gx, gy, gz) << NodeBits) | (uint)b);
             }
         }
         queue.Clear();
