@@ -178,9 +178,12 @@ public sealed class FallingTree
 
 /// <summary>
 /// Where a section came down this tick (for dust, and a splash if it came down in water). With
-/// <see cref="Broke"/> it hit hard and broke into pieces that fly on.
+/// <see cref="Broke"/> it hit hard and broke into pieces that fly on. For what flies up from it: <see cref="Of"/> is
+/// what most of it was made of, <see cref="Building"/> whether it came off a building, <see cref="Charred"/> whether
+/// it was burnt timber, and <see cref="Speed"/> how fast it came down (64ths of a block a tick).
 /// </summary>
-public readonly record struct Landing(int Section, int X, int Y, int Z, int Blocks, bool Splash, bool Broke);
+public readonly record struct Landing(int Section, int X, int Y, int Z, int Blocks, bool Splash, bool Broke,
+    BlockType Of = BlockType.Air, bool Building = false, bool Charred = false, int Speed = 0);
 
 /// <summary>
 /// Ground that falls, buildings that come apart and water that flows, worked out exactly (integers only),
@@ -871,6 +874,20 @@ public sealed partial class PhysicsSystem
     // --- Coming down ------------------------------------------------------------------------------------
 
     /// <summary>
+    /// What most of <paramref name="blocks"/> are (the block that comes first in <see cref="BlockType"/> where two
+    /// are as common): for the dust and chips a piece throws up where it lands, not for the rules.
+    /// </summary>
+    internal static BlockType MostOf(List<SectionBlock> blocks)
+    {
+        Span<int> counts = stackalloc int[256];
+        foreach (var b in blocks) counts[(byte)b.Block]++;
+        int best = 0;
+        for (int k = 1; k < 256; k++)
+            if (counts[k] > counts[best]) best = k;
+        return counts[best] == 0 ? BlockType.Air : (BlockType)best;
+    }
+
+    /// <summary>
     /// The piece comes down at <paramref name="impact"/> (64ths of a block per tick): a big enough piece
     /// coming down hard enough breaks into fragments that fly on; otherwise it settles as rubble.
     /// </summary>
@@ -881,7 +898,7 @@ public sealed partial class PhysicsSystem
             Break(s, impact);
             return;
         }
-        Settle(s);
+        Settle(s, impact);
     }
 
     /// <summary>
@@ -925,7 +942,7 @@ public sealed partial class PhysicsSystem
         }
         int bx = 0, by = 0, bz = 0;
         foreach (var b in s._blocks) { bx += b.X + s.OffX; by += b.Y + s.OffY; bz += b.Z + s.OffZ; }
-        Landings.Add(new Landing(s.Id, bx / n, by / n, bz / n, n, false, true));
+        Landings.Add(new Landing(s.Id, bx / n, by / n, bz / n, n, false, true, MostOf(s._blocks), s.From != null, s.Charred, impact));
         var rng = new DeterministicRandom(_sim.Seed ^ ((ulong)s.Id * 0x9E3779B97F4A7C15UL) ^ (ulong)_sim.Tick);
         int spread = Math.Max(4, impact / 3);
         foreach (var group in groups)
@@ -958,7 +975,7 @@ public sealed partial class PhysicsSystem
     /// way it was going where it has the choice, so it ends up as flat as there is room for. Units it settles
     /// on are hurt.
     /// </summary>
-    private void Settle(FallingSection s)
+    private void Settle(FallingSection s, int impact = 0)
     {
         var order = new List<SectionBlock>(s._blocks);
         order.Sort((a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : Key(a.X, 0, a.Z).CompareTo(Key(b.X, 0, b.Z)));
@@ -1006,7 +1023,7 @@ public sealed partial class PhysicsSystem
             sx += x; sy += y; sz += z;
         }
         int n = order.Count;
-        Landings.Add(new Landing(s.Id, (int)(sx / n), (int)(sy / n), (int)(sz / n), n, splash, false));
+        Landings.Add(new Landing(s.Id, (int)(sx / n), (int)(sy / n), (int)(sz / n), n, splash, false, MostOf(s._blocks), s.From != null, s.Charred, impact));
         CrushSettled(s);
     }
 

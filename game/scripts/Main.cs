@@ -902,6 +902,10 @@ public partial class Main : Node3D
         _fallingRenderer = new FallingRenderer();
         _match.AddChild(_fallingRenderer);
         _fallingRenderer.Init(_sim, _fog, _terrain);
+        // What comes down raises its dust, throws its chips and burns in the combat renderer's effects; the flames are the ambience's.
+        _fallingRenderer.Follow(_combatRenderer);
+        _ambience.BuildingFlames = _combatRenderer.BuildingFlames;
+        _combatRenderer.FlamesChanged += _ambience.RebuildSoon;
         _spellRenderer = new SpellRenderer();
         _match.AddChild(_spellRenderer);
         _spellRenderer.Init(_sim, _fog, _terrain);
@@ -1129,6 +1133,7 @@ public partial class Main : Node3D
         _selectionRenderer.UpdateRings(_control.Selected, _control.Preview, PlayerControl.LocalPlayer, alpha, delta);
         _selectionRenderer.UpdateTools(_control);
         _ghostRenderer.UpdateGhosts(_control);
+        _combatRenderer.SetAir(_lighting.Light, _lighting.Look.Wind, Ambience.WindTo);
         _combatRenderer.UpdateFrame(alpha, _control.Selected);
         _bloodRenderer.UpdateFrame(alpha);
         _burrowRenderer.UpdateFrame((float)delta, alpha);

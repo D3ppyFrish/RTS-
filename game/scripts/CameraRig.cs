@@ -36,6 +36,21 @@ public partial class CameraRig : Node3D
 
     public Camera3D Camera => _camera;
 
+    /// <summary>How hard the camera is being shaken (0 to 1), and the clock its shaking runs on (seconds).</summary>
+    private float _jolt, _joltClock;
+    /// <summary>The furthest the hardest jolt turns the camera off its aim (degrees): a few pixels, never the view.</summary>
+    private const float JoltDegrees = 0.55f;
+
+    /// <summary>
+    /// Shakes the camera for a moment: something heavy came down near where it looks. <paramref name="strength"/>
+    /// is 0 to 1; a harder jolt takes the place of one still dying away. Off with the Camera shake option.
+    /// </summary>
+    public void Jolt(float strength)
+    {
+        if (!GameSettings.CameraShake) return;
+        _jolt = Math.Max(_jolt, Math.Clamp(strength, 0f, 1f));
+    }
+
     /// <summary>
     /// The player moved the camera themselves: a camera key, the window's edge, the middle mouse button or the wheel.
     /// The action camera (<see cref="ActionCamera"/>) hands the camera back at once.
@@ -83,6 +98,9 @@ public partial class CameraRig : Node3D
             Moved?.Invoke();
 
         Distance = Mathf.Lerp(Distance, _targetDistance, Mathf.Min(1f, dt * 10f));
+        // A jolt dies away in half a second or so, the hard start of it fastest.
+        _joltClock += dt;
+        _jolt = Mathf.MoveToward(_jolt, 0f, dt * (1.1f + 2.4f * _jolt));
         UpdateTransform();
     }
 
@@ -173,5 +191,16 @@ public partial class CameraRig : Node3D
             Mathf.Cos(yaw) * Mathf.Cos(pitch)) * Distance;
         _camera.Position = offset;
         _camera.LookAt(GlobalPosition, Vector3.Up);
+        if (_jolt > 0.002f)
+        {
+            // Off its aim by a hair, up and down the most, to and fro at speeds that never fall in step.
+            float t = _joltClock, by = Mathf.DegToRad(JoltDegrees) * _jolt * Mathf.Sqrt(_jolt);
+            float tilt = (Mathf.Sin(t * 53f) + 0.6f * Mathf.Sin(t * 91f + 1.3f)) * 0.62f * by;
+            float turn = (Mathf.Sin(t * 47f + 2.1f) + 0.6f * Mathf.Sin(t * 79f)) * 0.42f * by;
+            float roll = Mathf.Sin(t * 39f + 0.7f) * 0.35f * by;
+            _camera.RotateObjectLocal(Vector3.Right, tilt);
+            _camera.RotateObjectLocal(Vector3.Up, turn);
+            _camera.RotateObjectLocal(Vector3.Back, roll);
+        }
     }
 }

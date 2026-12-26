@@ -151,7 +151,15 @@ public partial class FallingRenderer : Node3D
         };
     }
 
-    /// <summary>After each tick: dust and splashes where sections came down.</summary>
+    /// <summary>
+    /// The dust, the chips and the fire of what comes down are the combat renderer's (<c>CombatRenderer.Collapse.cs</c>):
+    /// it is told of each landing here, with the colours of the piece as it was drawn.
+    /// </summary>
+    public void Follow(CombatRenderer effects) => _collapse = effects;
+
+    private CombatRenderer? _collapse;
+
+    /// <summary>After each tick: dust, chips and splashes where sections came down.</summary>
     public void AfterTick()
     {
         foreach (var l in _sim.Physics.Landings)
@@ -160,17 +168,26 @@ public partial class FallingRenderer : Node3D
             if (!_fog.Sees(l.X, l.Z)) continue;
             var at = new Vector3(l.X + 0.5f, l.Y + 0.5f, l.Z + 0.5f) * Bs;
             float spread = Mathf.Clamp(Mathf.Sqrt(l.Blocks) * 0.5f, 0.5f, 4f) * Bs;
-            Burst(at, spread, Dust, Mathf.Clamp(l.Blocks * 6, 32, 200), 1.6f);
-            if (l.Broke) Burst(at, spread * 1.5f, Dust, Mathf.Clamp(l.Blocks * 4, 32, 160), 2.4f);
-            if (l.Splash) Burst(at, spread, Spray, Mathf.Clamp(l.Blocks * 4, 20, 100), 3f);
+            _pieces.TryGetValue(l.Section, out var piece);
+            if (_collapse != null)
+            {
+                _collapse.Landed(l, piece is { Chips.Length: > 0 } ? piece.Chips : null);
+                Effects++;
+            }
+            else
+            {
+                Burst(at, spread, Dust, Mathf.Clamp(l.Blocks * 6, 32, 200), 1.6f);
+                if (l.Broke) Burst(at, spread * 1.5f, Dust, Mathf.Clamp(l.Blocks * 4, 32, 160), 2.4f);
+                if (l.Splash) Burst(at, spread, Spray, Mathf.Clamp(l.Blocks * 4, 20, 100), 3f);
+                if (piece is { Chips.Length: > 0 })
+                    Chips(at, spread, piece.Chips, Mathf.Clamp(l.Blocks * (l.Broke ? 12 : 4), 16, 240), l.Broke ? 4.5f : 2.5f);
+            }
             if (l.Section == 0) // a felled tree: leaves and twigs fly
                 Chips(at, spread, TreeChips, Mathf.Clamp(l.Blocks * 10, 24, 80), 2.5f);
-            if (!_pieces.TryGetValue(l.Section, out var piece)) continue;
-            if (piece.Chips.Length > 0)
-                Chips(at, spread, piece.Chips, Mathf.Clamp(l.Blocks * (l.Broke ? 12 : 4), 16, 240), l.Broke ? 4.5f : 2.5f);
-            if (piece.Ground.Length > 0 && ChunkRenderer.UseFineTerrain)
+            if (piece is { Ground.Length: > 0 } && ChunkRenderer.UseFineTerrain)
                 Chunks(at, spread, piece.Ground, Mathf.Clamp(l.Blocks * (l.Broke ? 2 : 1), 4, 90), l.Broke ? 3.6f : 2.2f);
         }
+        _collapse?.CollapseTick();
     }
 
     private static readonly Color[] TreeChips =

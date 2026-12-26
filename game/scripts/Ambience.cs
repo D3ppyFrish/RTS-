@@ -30,7 +30,7 @@ public partial class Ambience : Node3D
     private const int Stars = 700;
     private const float StarDistance = 640f;
     /// <summary>Where the wind blows to (x, z).</summary>
-    private static readonly Vector2 WindTo = new Vector2(0.8f, 0.45f).Normalized();
+    internal static readonly Vector2 WindTo = new Vector2(0.8f, 0.45f).Normalized();
 
     private Simulation _sim = null!;
     private FogOfWar _fog = null!;
@@ -442,6 +442,9 @@ public partial class Ambience : Node3D
         DrawRods();
         DrawWells();
         AddForestFires();
+        // Buildings on fire: the breaches of those hit hard or by fire, the tops of those burning down, their heaps after.
+        if (BuildingFlames != null)
+            foreach (var flame in BuildingFlames) _fires.Add(flame);
         var mm = _flames.Multimesh;
         if (mm.InstanceCount != _fires.Count) mm.InstanceCount = _fires.Count;
         for (int i = 0; i < _fires.Count; i++)
@@ -462,6 +465,15 @@ public partial class Ambience : Node3D
             mm.SetInstanceCustomData(i, new Color((seed + k / (float)PuffsPerSource) % 1f, 0.12f + 0.03f * seed, amount, (k * 0.37f + seed) % 1f));
         }
     }
+
+    /// <summary>
+    /// The flames burning on buildings (see <see cref="CombatRenderer.BuildingFlames"/>): drawn, and lighting the
+    /// night, with the rest of the fires here.
+    /// </summary>
+    public IReadOnlyList<(Vector3 At, float Size, float Seed)>? BuildingFlames { get; set; }
+
+    /// <summary>The fires have changed: they are drawn anew this frame, not when the quarter second is up.</summary>
+    public void RebuildSoon() => _rebuild = 0;
 
     /// <summary>The most flames of forest fires shown at once, those nearest the camera.</summary>
     private const int MaxForestFlames = 1500;

@@ -194,9 +194,11 @@ public sealed class TopplingSection
 /// <summary>
 /// Where a toppling piece broke up this tick (for dust, the shake and the crash): its middle as it lay, how many
 /// blocks, whether it was the bulk of a tower, the way it went, and how far round it had gone (out of
-/// <see cref="PhysicsSystem.FullTurn"/>).
+/// <see cref="PhysicsSystem.FullTurn"/>); how long it was (its levels as it stood) and how wide, what most of it
+/// was made of, and where it turned about (<see cref="Plane"/>, <see cref="Level"/>: see <see cref="TopplingSection"/>).
 /// </summary>
-public readonly record struct Smash(int Piece, int X, int Y, int Z, int Blocks, bool Heavy, int DirX, int DirZ, int Turn);
+public readonly record struct Smash(int Piece, int X, int Y, int Z, int Blocks, bool Heavy, int DirX, int DirZ, int Turn,
+    int Length = 1, int Width = 1, BlockType Of = BlockType.Air, int Plane = 0, int Level = 0);
 
 /// <summary>A block of a burning wreck that burned away to nothing this tick (for the flames).</summary>
 public readonly record struct BurntBlock(int X, int Y, int Z, BlockType Block);
@@ -1068,7 +1070,9 @@ public sealed partial class PhysicsSystem
             _started.Add(f);
         }
         Toppled++;
-        if (placed > 0) Smashes.Add(new Smash(t.Id, (int)(sx / placed), (int)(sy / placed), (int)(sz / placed), n, t.Heavy, t.DirX, t.DirZ, t.Turn));
+        if (placed > 0)
+            Smashes.Add(new Smash(t.Id, (int)(sx / placed), (int)(sy / placed), (int)(sz / placed), n, t.Heavy, t.DirX, t.DirZ, t.Turn,
+                t.MaxY - t.MinY + 1, t.DirX != 0 ? t.MaxZ - t.MinZ + 1 : t.MaxX - t.MinX + 1, MostOf(t._blocks), t.Plane, t.Level));
     }
 
     // --- What a fallen tower lands on ---------------------------------------------------------------------
