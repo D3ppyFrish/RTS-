@@ -1,0 +1,209 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Rts.Game.Detail;
+
+/// <summary>
+/// The bones of a beast on four legs (see <see cref="BeastSkeleton"/>). A leg's side is where it is on the model:
+/// <c>L</c> towards -x, <c>R</c> towards +x (the model faces +z).
+/// </summary>
+public enum BeastBone
+{
+    /// <summary>The hindquarters: the root, carrying the hind legs and the tail.</summary>
+    Hind,
+    /// <summary>The forequarters, turning about the waist: the forelegs and the neck.</summary>
+    Fore,
+    Neck, Head, Tail,
+    ForeUpL, ForeLoL, ForeUpR, ForeLoR,
+    HindUpL, HindLoL, HindUpR, HindLoR,
+}
+
+/// <summary>How a beast strikes: what its blows look like (<see cref="DetailedUnits"/>).</summary>
+public enum BeastBlow
+{
+    /// <summary>Crouches and springs at its foe's throat: wolves and hounds.</summary>
+    Bite,
+    /// <summary>Lowers its head, drives in and throws it up: tusks and antlers.</summary>
+    Gore,
+    /// <summary>Rears and strikes with its forefeet.</summary>
+    Rear,
+}
+
+/// <summary>
+/// A beast's bones (<c>game/models/lowpoly/*.beast.gz</c>, made offline by <c>scripts/rig-beast.py</c> from its
+/// triangles): hindquarters and forequarters, which turn about the waist so the back bends, a neck, a head and a
+/// tail, and each leg as an upper and a lower bone with a joint between them, so a foot can be put where the
+/// ground is and the leg folds to reach it. As for a rigged person (<see cref="Skeleton"/>), the tool also says how
+/// far each corner of each triangle follows the bone above its own, so the skin bends at a joint.
+/// </summary>
+public sealed class BeastSkeleton
+{
+    public const int Bones = 13;
+
+    /// <summary>The part each bone is drawn from, -1 for none (a beast with no tail).</summary>
+    public int[] Part = new int[Bones];
+    /// <summary>The bone of each part.</summary>
+    public BeastBone[] BoneOf = Array.Empty<BeastBone>();
+    /// <summary>The joint each bone turns about and its far end, as the model stands (sculpt units, x and z from its middle, y from its feet).</summary>
+    public Vector3[] Joint = new Vector3[Bones], End = new Vector3[Bones];
+    /// <summary>Half the width of its trunk (sculpt units): how high its back lies when it is down on its side.</summary>
+    public float Flank;
+    public BeastBlow Blow;
+    /// <summary>It puts its head down to the ground now and then while it stands: grazing, rooting.</summary>
+    public bool Grazes;
+
+    public static BeastBone Parent(BeastBone b) => b switch
+    {
+        BeastBone.Hind or BeastBone.Fore or BeastBone.Tail or BeastBone.HindUpL or BeastBone.HindUpR => BeastBone.Hind,
+        BeastBone.Neck or BeastBone.ForeUpL or BeastBone.ForeUpR => BeastBone.Fore,
+        BeastBone.Head => BeastBone.Neck,
+        BeastBone.ForeLoL => BeastBone.ForeUpL, BeastBone.ForeLoR => BeastBone.ForeUpR,
+        BeastBone.HindLoL => BeastBone.HindUpL,
+        _ => BeastBone.HindUpR,
+    };
+}
+
+public static partial class Sculpted
+{
+    /// <summary>How each beast strikes (a bite without), and those that graze.</summary>
+    private static readonly Dictionary<string, (BeastBlow Blow, bool Grazes)> BeastWays = new()
+    {
+        ["boar"] = (BeastBlow.Gore, true),
+        ["deer"] = (BeastBlow.Gore, true),
+        ["pack_pony"] = (BeastBlow.Rear, true),
+    };
+
+    /// <summary>Low-poly beasts given bones as the rigs were made (see <see cref="Limbed"/>).</summary>
+    public static int BeastCount { get; private set; }
+
+    /// <summary>A beast's rig file as read (see <see cref="BeastSkeleton"/>): parts are numbered 1 to 13 in the order of <see cref="BeastBone"/>, 0 for none.</summary>
+    private sealed class BeastFile
+    {
+        public bool[] Has = new bool[BeastSkeleton.Bones];
+        public Vector3[] Joint = new Vector3[BeastSkeleton.Bones], End = new Vector3[BeastSkeleton.Bones];
+        public int X, Y, Z;
+        public byte[] Part = Array.Empty<byte>();
+        public byte[][] TrianglePart = new byte[2][], Weight = new byte[2][];
+    }
+
+    /// <summary>
+    /// The beast rig file at <paramref name="path"/>: "RIGB", version 1, the height and the length (file voxels), its
+    /// bones (a kind, the kind above it, its joint and its far end), a part for every voxel of the voxel copy, and
+    /// for the triangles close up and further out, in their files' order, a part each and a weight a corner. Null
+    /// if there is none.
+    /// </summary>
+    private static BeastFile? ReadBeast(string path)
+    {
+        if (!Godot.FileAccess.FileExists(path)) return null;
+        var d = Unzipped(path);
+        if (d == null || d.Length < 32 || d[0] != 'R' || d[1] != 'I' || d[2] != 'G' || d[3] != 'B' || BitConverter.ToInt32(d, 4) != 1)
+        {
+            GD.PrintErr($"Beast rig {path} is not a RIGB file of version 1");
+            return null;
+        }
+        int o = 16; // past the height and the length: the joints say as much
+        float F() { float v = BitConverter.ToSingle(d, o); o += 4; return v; }
+        int I() { int v = BitConverter.ToInt32(d, o); o += 4; return v; }
+        Vector3 V() => new(F(), F(), F());
+        var r = new BeastFile();
+        int bones = I();
+        if (bones < 0 || o + bones * 32 + 12 > d.Length) return null;
+        for (int k = 0; k < bones; k++)
+        {
+            int kind = I();
+            I(); // the bone above it: BeastSkeleton.Parent has it
+            var (joint, end) = (V(), V());
+            if (kind < 0 || kind >= BeastSkeleton.Bones) continue;
+            (r.Has[kind], r.Joint[kind], r.End[kind]) = (true, joint, end);
+        }
+        r.X = I(); r.Y = I(); r.Z = I();
+        int cells = r.X * r.Y * r.Z;
+        if (cells <= 0 || o + cells > d.Length) return null;
+        r.Part = d.AsSpan(o, cells).ToArray();
+        o += cells;
+        for (int m = 0; m < 2; m++)
+        {
+            if (o + 4 > d.Length) return null;
+            int n = I();
+            if (n < 0 || o + 4 * n > d.Length) return null;
+            r.TrianglePart[m] = d.AsSpan(o, n).ToArray();
+            r.Weight[m] = d.AsSpan(o + n, 3 * n).ToArray();
+            o += 4 * n;
+        }
+        return r;
+    }
+
+    /// <summary>
+    /// Low-poly beast <paramref name="def"/> (<paramref name="name"/>), whose voxel copy is <paramref name="g"/>, with
+    /// the bones of its beast rig file; null if it has none, or the file does not fit the model.
+    /// </summary>
+    private static RigDef? Beast(string name, RigDef def, ImportSource src, ImportedGrid g)
+    {
+        if (def.Mesh is not { } files || !src.Path.EndsWith(".vox.gz")) return null;
+        string path = src.Path[..^".vox.gz".Length] + ".beast.gz";
+        if (ReadBeast(path) is not { } file) return null;
+        if (file.X != g.X || file.Y != g.Y || file.Z != g.Z)
+        {
+            GD.PrintErr($"Beast rig {path} is for a model of another size: make it again with scripts/rig-beast.py");
+            return null;
+        }
+        // Everything but a tail it must have.
+        for (int b = 0; b < BeastSkeleton.Bones; b++)
+            if (!file.Has[b] && (BeastBone)b != BeastBone.Tail) return null;
+        var ways = BeastWays.GetValueOrDefault(name[(name.LastIndexOf('/') + 1)..]);
+        var sk = new BeastSkeleton { Blow = ways.Blow, Grazes = ways.Grazes };
+        float ox = g.X / 2f, oz = g.Z / 2f;
+        var bones = new List<BeastBone>();
+        for (int b = 0; b < BeastSkeleton.Bones; b++)
+        {
+            sk.Part[b] = file.Has[b] ? bones.Count : -1;
+            if (!file.Has[b]) continue;
+            bones.Add((BeastBone)b);
+            sk.Joint[b] = new Vector3(file.Joint[b].X - ox, file.Joint[b].Y - g.Lowest, file.Joint[b].Z - oz);
+            sk.End[b] = new Vector3(file.End[b].X - ox, file.End[b].Y - g.Lowest, file.End[b].Z - oz);
+        }
+        sk.BoneOf = bones.ToArray();
+        // The file's parts as ours: what is of a bone it does not have goes with the hindquarters.
+        var partOf = new sbyte[BeastSkeleton.Bones + 1];
+        var own = new bool[BeastSkeleton.Bones + 1];
+        partOf[0] = NoPart;
+        for (int b = 0; b < BeastSkeleton.Bones; b++)
+        {
+            partOf[b + 1] = (sbyte)(sk.Part[b] >= 0 ? sk.Part[b] : 0);
+            own[b + 1] = sk.Part[b] >= 0;
+        }
+        var part = new sbyte[file.Part.Length];
+        int lowX = g.X, highX = -1;
+        for (int k = 0; k < part.Length; k++)
+        {
+            part[k] = g.Cells[k] == 0 ? NoPart : partOf[Math.Min((int)file.Part[k], BeastSkeleton.Bones)] is var p && p >= 0 ? p : (sbyte)0;
+            if (part[k] != sk.Part[(int)BeastBone.Hind] && part[k] != sk.Part[(int)BeastBone.Fore]) continue;
+            int x = k % g.X;
+            (lowX, highX) = (Math.Min(lowX, x), Math.Max(highX, x));
+        }
+        sk.Flank = Math.Max(0f, (highX - lowX + 1) / 2f);
+        int parts = bones.Count;
+        var pivots = new Vector3[parts];
+        var roles = new Role[parts];
+        for (int p = 0; p < parts; p++)
+        {
+            pivots[p] = sk.Joint[(int)bones[p]];
+            roles[p] = bones[p] == BeastBone.Hind ? Role.Body : Role.Fixed;
+        }
+        var rig = new RigDef
+        {
+            Roles = roles, Pivots = pivots, Build = step => Fill(g, step, part, parts),
+            Scenery = def.Scenery, StrideBlocks = def.StrideBlocks, Bob = def.Bob, Far = def.Far, Source = src,
+            Mesh = files, Beast = sk,
+        };
+        rig.Meshes = step => step switch
+        {
+            1 => SkinnedParts(files.Near, g, file.TrianglePart[0], file.Weight[0], partOf, pivots, own),
+            2 => SkinnedParts(files.Middle, g, file.TrianglePart[1], file.Weight[1], partOf, pivots, own),
+            _ => null,
+        };
+        BeastCount++;
+        return rig;
+    }
+}

@@ -255,9 +255,11 @@ public static partial class Sculpted
     /// <paramref name="triPart"/>[t], and its corners follow the bone above that part's as far as
     /// <paramref name="weight"/> says (three a triangle, 255 the whole way). The corner's colour goes in CUSTOM0 (floats) and
     /// its weight, plus 1, in UV.y, for the skinned <see cref="DetailShader"/>; COLOR is left to the instance.
+    /// <paramref name="own"/> says which of the file's parts are drawn as parts of their own (a beast's, see
+    /// <see cref="Beast"/>); without it they are a person's bones.
     /// </summary>
     internal static (ArrayMesh[] Parts, int Triangles)? SkinnedParts(string path, ImportedGrid g, byte[] triPart, byte[] weight,
-        sbyte[] partOf, Vector3[] pivots)
+        sbyte[] partOf, Vector3[] pivots, bool[]? own = null)
     {
         var data = Unzipped(path);
         if (data == null || data.Length < 8 || data[0] != 'M' || data[1] != 'S' || data[2] != 'H' || data[3] != 'C') return null;
@@ -265,7 +267,7 @@ public static partial class Sculpted
         const int corner = 16;
         if (data.Length < 8 + n * 3 * corner || triPart.Length != n)
         {
-            GD.PrintErr($"Low-poly model {path} does not fit its rig: make the rig again with scripts/rig-lowpoly.py");
+            GD.PrintErr($"Low-poly model {path} does not fit its rig: make the rig again with scripts/{(own == null ? "rig-lowpoly.py" : "rig-beast.py")}");
             return null;
         }
         int parts = pivots.Length;
@@ -285,8 +287,11 @@ public static partial class Sculpted
                 at[k] = new Vector3(BitConverter.ToSingle(data, o), BitConverter.ToSingle(data, o + 4), BitConverter.ToSingle(data, o + 8));
                 rgba[k] = Color.Color8(data[o + 12], data[o + 13], data[o + 14], data[o + 15]);
             }
-            int p = partOf[Math.Min((int)triPart[t], Skeleton.Bones)];
+            int filePart = Math.Min((int)triPart[t], partOf.Length - 1);
+            int p = partOf[filePart];
             if (p < 0 || p >= parts) p = 0;
+            // A part that stands in for one the unit does not have (a hand with its forearm) is stiff where that one would bend.
+            bool bends = own != null ? own[filePart] : partOf[filePart] == p && filePart > 0 && SameBone((RigBone)(filePart - 1), partOf);
             var nrm = (at[1] - at[0]).Cross(at[2] - at[0]);
             if (nrm.LengthSquared() < 1e-12f) continue;
             nrm = nrm.Normalized();
@@ -298,8 +303,7 @@ public static partial class Sculpted
                 var c = rgba[k];
                 verts[p].Add((new Vector3(at[k].X - hx, at[k].Y - g.Lowest, at[k].Z - hz) - pivots[p]) * Sculpt.UnitSize);
                 normals[p].Add(nrm);
-                // A part that stands in for one the unit does not have (a hand with its forearm) is stiff where that one would bend.
-                float w = partOf[triPart[t]] == p && (RigBone)(triPart[t] - 1) is var b && SameBone(b, partOf) ? weight[t * 3 + k] / 255f : 0f;
+                float w = bends ? weight[t * 3 + k] / 255f : 0f;
                 uvs[p].Add(new Vector2(mat, 1f + w));
                 bool team = c.A < 0.5f;
                 colours[p].Add(c.R * s);
