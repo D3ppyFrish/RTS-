@@ -223,14 +223,15 @@ public partial class DetailedUnits
     /// <summary>
     /// The three poses of a beast's blow: ready between blows, wound up for it, and as it lands.
     /// <paramref name="stroke"/> picks one of its strokes; a <paramref name="finisher"/> is the heavy one that ends a fight;
-    /// its neck is <paramref name="lowered"/> that much further throughout.
+    /// its neck is <paramref name="lowered"/> that much further throughout, and half that as a finisher lands: a neck
+    /// long enough to be lowered is thrown up past where it is carried, which a boar's cannot be.
     /// </summary>
     private static void BeastBlows(BeastBlow blow, int stroke, bool finisher, float lowered, out BeastStance ready, out BeastStance wound, out BeastStance hit)
     {
         Blows(blow, stroke, finisher, out ready, out wound, out hit);
         ready.Neck += lowered;
         wound.Neck += lowered;
-        hit.Neck += lowered;
+        hit.Neck += finisher ? 0.5f * lowered : lowered;
     }
 
     /// <summary>How steeply a boar carries its neck (radians): what the blows with the head are made for.</summary>
@@ -247,7 +248,7 @@ public partial class DetailedUnits
                 ready = Bs(0f, -0.04f, 0.07f, 0.03f, 0.38f, 0.10f, tail: 0.2f);
                 wound = Bs(-0.16f, -0.08f, 0.13f, 0.12f, 0.62f, 0.22f, turn: -0.25f * side, tail: 0.35f);
                 hit = finisher
-                    ? Bs(0.48f, 0.07f, -0.26f, -0.12f, -0.75f, -0.35f, 0.42f, 0.3f * side, 0.25f * side, 0.6f)
+                    ? Bs(0.42f, 0.05f, -0.14f, -0.10f, -0.48f, -0.32f, 0.24f, 0.3f * side, 0.25f * side, 0.6f)
                     : Bs(0.38f, 0.04f, -0.15f, -0.08f, -0.42f, -0.28f, 0.16f, 0.45f * side, 0.3f * side, 0.45f);
                 return;
             case BeastBlow.Rear:
@@ -279,6 +280,8 @@ public partial class DetailedUnits
         BeastStance ready, wound, hit;
         // A blow with the head is made from a neck carried low, as a boar's: a stag's comes down that far to make it.
         float lowered = b.Blow == BeastBlow.Gore ? Math.Max(0f, b.NeckRise - BoarNeck) : 0f;
+        // Jaws snap; a head with tusks or antlers on it is heaved.
+        float swing = b.Blow == BeastBlow.Gore ? 22f : 34f;
         if (m.Since < follow && (m.Since < Hold || m.Until > wind))
         {
             // The blow has landed: held a moment in it, then back to the ready.
@@ -288,7 +291,7 @@ public partial class DetailedUnits
             if (b.Blow == BeastBlow.Bite) hit.Turn += (finisher ? 0.4f : 0.2f) * MathF.Sin(m.Since * 38f);
             if (m.Since < Hold)
             {
-                (feel.Body, feel.BodyDamp, feel.Head, feel.HeadDamp, feel.Root, feel.Legs) = (30f, 0.6f, 34f, 0.55f, 34f, 46f);
+                (feel.Body, feel.BodyDamp, feel.Head, feel.HeadDamp, feel.Root, feel.Legs) = (30f, 0.6f, swing, 0.55f, 34f, 46f);
                 return hit;
             }
             return BeastStance.Between(hit, ready, Ease(Seg(m.Since, Hold, follow)));
@@ -301,7 +304,7 @@ public partial class DetailedUnits
         if (m.Until <= 0f) return BeastStance.Between(ready, wound, 0.55f); // waiting with the blow half wound up
         if (m.Until <= Lead)
         {
-            (feel.Body, feel.BodyDamp, feel.Head, feel.HeadDamp, feel.Root, feel.Legs) = (30f, 0.6f, 34f, 0.55f, 34f, 46f);
+            (feel.Body, feel.BodyDamp, feel.Head, feel.HeadDamp, feel.Root, feel.Legs) = (30f, 0.6f, swing, 0.55f, 34f, 46f);
             return hit;
         }
         if (m.Until <= wind) return BeastStance.Between(ready, wound, Ease(Seg(wind - m.Until, 0f, (wind - Lead) * 0.85f)));
@@ -643,6 +646,9 @@ public partial class DetailedUnits
         PlaceBeast(rig, b, level, pos, yaw, team, in pose, in puppet.Beast, m.Death, id);
     }
 
+    /// <summary>The steepest a beast's back tips to keep the feet of one end on the ground (a slope: rise over run).</summary>
+    private const float MaxTip = 0.3f;
+
     /// <summary>The trunk of a beast in pose <paramref name="j"/> tipped a further <paramref name="tip"/>: its hindquarters and forequarters, each turned about the waist.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void Trunk(in BeastPose j, float tip, out M3 hind, out M3 fore)
@@ -707,8 +713,15 @@ public partial class DetailedUnits
                 if (k < 2) foreSink = Math.Max(foreSink, need); else hindSink = Math.Max(hindSink, need);
             }
             float most = 0.6f * b.LegLength;
-            foreSink = Math.Min(foreSink, most) * (1f - loose);
-            hindSink = Math.Min(hindSink, most) * (1f - loose);
+            foreSink = Math.Min(foreSink, most);
+            hindSink = Math.Min(hindSink, most);
+            // Neither end further down than a back tips (a long-legged stag lunging would stand up on its hind legs):
+            // past that its feet come along instead.
+            float lean = MaxTip * b.Spine;
+            foreSink = Math.Min(foreSink, hindSink + lean);
+            hindSink = Math.Min(hindSink, foreSink + lean);
+            foreSink *= 1f - loose;
+            hindSink *= 1f - loose;
             if (foreSink > 0f || hindSink > 0f)
             {
                 // Its middle by the mean of the two, tipped by their difference.
