@@ -480,6 +480,7 @@ public sealed partial class AiPlayer
             _scout = 0;
             _scoutGoal = null;
             _scoutLost++;
+            _scoutChasedAt = tick; // AiPlayer.Finish.cs
             _scoutAt = tick + ScoutWait;
         }
         if (_scoutGoal != null && ShutIn(sim, u.IndexOf(_scout)))
@@ -514,6 +515,7 @@ public sealed partial class AiPlayer
             }
             if (!there && !hurt) Note(sim, $"its scout cannot get to {gx},{gz} and gives the place up");
             if (!hurt) _scouted.Add((gx, gz));
+            if (there && !hurt && !_scoutSearch) LookedUnchased(sim); // late on, an unguarded town (AiPlayer.Finish.cs)
             // A look at a town it knows of, or chased off on the way. And Hard, looking before a wave sets out, takes a
             // place with no way there as all the look it will get: else ground it cannot reach (a lake, a ridge between
             // it and the guess) keeps the wave at home place after place.
@@ -526,6 +528,7 @@ public sealed partial class AiPlayer
                 if (!_mending.Contains(_scout)) _mending.Add(_scout);
                 _scout = 0;
                 _scoutLost++;
+                _scoutChasedAt = tick; // AiPlayer.Finish.cs
                 _scoutAt = tick + ScoutWait;
                 return;
             }

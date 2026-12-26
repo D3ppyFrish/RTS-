@@ -343,7 +343,7 @@ public sealed partial class AiPlayer
     /// <summary>Hard remembers what a beaten joint attack was worth, as it does a beaten wave (see <see cref="BeatenTicks"/>).</summary>
     private void JointBeaten(Simulation sim)
     {
-        if (Hard) (_beaten, _beatenAt) = (_jointWorth, sim.Tick);
+        if (Hard) (_beaten, _beatenAt) = (BeatenWorth(_jointWorth), sim.Tick); // only what the rival took (AiPlayer.Finish.cs)
     }
 
     /// <summary>
@@ -357,6 +357,8 @@ public sealed partial class AiPlayer
         ready.RemoveAll(_mending.Contains);
         int guard = Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim) / 100);
         if (ready.Count - guard < JoinSize) return;
+        var (jx, jz) = _jointAt;
+        if (ready.Count - guard < JoinSizeFor(sim, jx, jz)) return; // far off, they go as a body (AiPlayer.Finish.cs)
         Army? worst = null;
         long worstOurs = 1, worstTheirs = -1;
         foreach (int id in JointIds())
