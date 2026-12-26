@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for befriending beasts (Beast handling), in test mode playing the Settlers: Beast lore
-# and Beast handling are given, a wild wolf and a wild boar are put down on open grass south-east of the town hall with
-# a worker near them. The worker is box-selected and right-clicks the wolf: it walks up and coaxes it (a warm ring under
-# the wolf, motes floating up) until the wolf is the Settlers', with an alert and a gold burst. Then automatic
-# befriending is switched on from the work priorities panel and the town's automatic workers win the boar over on their own.
+# and Beast handling are given, a wild wolf is put down on open grass south-east of the town hall with a worker near it,
+# and a wild boar nearer the hall. The worker is box-selected and right-clicks the wolf: it walks up and coaxes it (a warm ring under
+# the wolf, motes floating up) until the wolf is the Settlers', with an alert and a gold burst. Then the workers are
+# made automatic, automatic befriending is switched on from the work priorities panel, and an automatic worker wins the
+# boar over on its own.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-befriend-screenshots.sh [OUT_DIR]
 set -euo pipefail
@@ -23,7 +24,7 @@ grant beast_lore
 grant beast_handling
 goods 500
 spawn wolf 166,402 1 7
-spawn boar 172,410 1 7
+spawn boar 150,400 1 7
 spawn worker 160,404
 ticks 5
 camera 163,404 0 55 26
@@ -42,13 +43,15 @@ ticks 90
 wait 2
 print
 shot $OUT/ui-befriend-won.png
+clickui auto_button
+wait 2
 key ctrl+j
 wait 3
 clickui prio_befriend
 wait 2
 key ctrl+j
 ticks 600
-camera 170,408 20 42 16
+camera 152,400 20 42 16
 wait 4
 print
 shot $OUT/ui-befriend-auto.png
