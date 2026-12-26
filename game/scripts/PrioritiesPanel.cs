@@ -61,9 +61,9 @@ public partial class PrioritiesPanel : PanelContainer
         _cover.Pressed += _control.ToggleTakeCover;
         header.AddChild(_cover);
         _befriend = new Button { Text = "Befriend beasts", ToggleMode = true, FocusMode = FocusModeEnum.None, Name = "prio_befriend" };
-        _befriend.TooltipText = "Befriend beasts (Elves, needs Friends of the wood): every few seconds, an automatic worker goes to the calm\n" +
+        _befriend.TooltipText = "Befriend beasts (Elves, needs Friends of the wood): every few seconds, an idle druid goes to the calm\n" +
                                 "wild beast you see nearest your town halls and wins it over with food, one at a time, while\n" +
-                                "you have room for another beast and food to spare. Right click a beast with workers to do it yourself.";
+                                "you have room for another beast and food to spare. Right click a beast with druids to do it yourself.";
         _befriend.Pressed += _control.ToggleAutoBefriend;
         header.AddChild(_befriend);
         var close = new Button { Text = "Close  [Ctrl+J]", FocusMode = FocusModeEnum.None, Name = "prio_close" };

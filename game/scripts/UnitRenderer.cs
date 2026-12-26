@@ -863,6 +863,17 @@ void fragment() {
                 && defs[u.Def[i]].Heal > 0 && detailed
                 && new Vector3(x * bs, y * bs, z * bs).DistanceSquaredTo(eye) < DetailedUnits.Distance * DetailedUnits.Distance
                 && Tends(i, defs[u.Def[i]], alpha, out healIn);
+            // A druid singing a beast over (Friends of the wood, see MonsterSystem.Befriend.cs): standing by the calm beast it
+            // lifts its staff to it again and again, light gathering at the staff each time, as a healer tends.
+            bool coaxing = !fighting && !closing && work == Strike.Jab && detailed && _sim.Monsters.CoaxingCount > 0
+                && _sim.Monsters.CoaxingBy(u.Id[i]) is { Ticks: > 0 }
+                && new Vector3(x * bs, y * bs, z * bs).DistanceSquaredTo(eye) < DetailedUnits.Distance * DetailedUnits.Distance;
+            if (coaxing)
+            {
+                Room(u.Id[i]);
+                _tendById[u.Id[i]] = _sim.Monsters.CoaxingBy(u.Id[i])!.Value.Beast;
+                tending = true;
+            }
             // A caster that has just moved the ground with a terrain spell (and has struck no blow since) works it with its
             // whole body while the ground moves. The spell is cast at a stroke, so it is in the pose at once.
             float castSince = 0f;
@@ -1016,6 +1027,22 @@ void fragment() {
                     float held = DetailedUnits.ConjurePlant + DetailedUnits.ConjureHeave;
                     _gatherById[id] = Math.Clamp(1f - (castSince - held) / DetailedUnits.ConjureHold, 0f, 1f) * Math.Min(1f, castSince / 0.06f);
                     _conjured++;
+                }
+                else if (coaxing)
+                {
+                    // Its song in a steady beat on the match's clock: the staff lifted to the beast, held, and let down.
+                    float beat = CoaxBeat;
+                    float t = ((_sim.Tick + id * 7) % (long)(beat * Simulation.TicksPerSecond) + alpha) / Simulation.TicksPerSecond;
+                    mo.Style = Strike.Tend;
+                    mo.Period = beat;
+                    mo.Since = t;
+                    mo.Until = Math.Max(0f, beat - t);
+                    mo.Blow = (int)((_sim.Tick + id * 7) / (long)(beat * Simulation.TicksPerSecond));
+                    mo.Finisher = -1;
+                    float gather = mo.Until > DetailedUnits.TendWind ? 0f : (1f - mo.Until / DetailedUnits.TendWind) * fight;
+                    _gatherById[id] = Mathf.MoveToward(_gatherById[id], gather, delta * 5f);
+                    _tendingById[id] = _frame;
+                    _coaxPoses++;
                 }
                 else if (tending)
                 {
@@ -1339,6 +1366,13 @@ void fragment() {
         }
         return best;
     }
+
+    /// <summary>Seconds between the lifts of a coaxing druid's staff (see <c>coaxing</c> in the pose).</summary>
+    private const float CoaxBeat = 1.6f;
+    // Druids drawn singing a beast over since the start (for the screenshot script's print).
+    private int _coaxPoses;
+    /// <summary>Druids drawn singing a beast over since the start.</summary>
+    public int CoaxPoses => _coaxPoses;
 
     /// <summary>Whether unit <paramref name="id"/> was drawn this frame as a healer tending someone (see <see cref="Strike.Tend"/>).</summary>
     public bool Tending(int id) => id > 0 && id < _tendingById.Length && _tendingById[id] == _frame;

@@ -64,7 +64,7 @@
 // (from the start of the charge) before the next. While it drums, rivals with anything within heard columns see it
 // through the fog of war.
 // befriend (optional, a wild beast that is no boss and not undead): { food, seconds }: the Elves with Friends of the wood can
-// win it over without a fight. One of its workers walks up to it, sets out food of food (paid when it starts) and
+// win it over without a fight. One of its druids walks up to it, sets out food of food (paid when it starts) and
 // coaxes it for seconds while the beast is calm; then the beast is that side's (see "Befriending beasts" in docs/rules.md).
 // pen (optional, a monster): a tamed beast its owner can keep in a beast pen and loose from it as a stampede (see the
 // pen in buildings.json).

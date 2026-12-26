@@ -889,9 +889,9 @@ public partial class PlayerControl : Node
         }
         if (target > 0 && _sim.Monsters.CanBefriend(LocalPlayer, _sim.Units.IndexOf(target)))
         {
-            // A wild beast, with Friends of the wood: the nearest selected worker goes to win it over with food, and the rest
+            // A wild beast, with Friends of the wood: the nearest selected druid goes to win it over with food, and the rest
             // of the selection holds off (blows would only rile it).
-            var coaxers = OwnWorkers(own);
+            var coaxers = own.FindAll(id => _sim.Monsters.CanCoax(_sim.Units.IndexOf(id)));
             if (coaxers.Count > 0)
             {
                 var u = _sim.Units;
