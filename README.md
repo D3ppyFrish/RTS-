@@ -131,7 +131,8 @@ enemy's east of it, as far off as A reaches less one (3 to 10 columns, or N; one
 fights close up), B holding its ground when A shoots; the pairs stand in lanes 4 columns apart going south
 from the camera focus (units that fight close up in neighbouring lanes go for each other, so give those a
 run each). Either of a pair can be given company, as `knight+healer:archer:7`: the second unit stands two columns
-behind the first and both hold their ground (a healer to tend the one shot at).
+behind the first and both hold their ground (a healer to tend the one shot at). With `--duels` the scripted
+input's `lab YAW PITCH DISTANCE [LANE [HEIGHT]]` looks at the middle of a lane from as close as the lab's camera goes.
 `--player=1` plays the Orcs at the east start instead of the Settlers at the west one, `--factions=orcs,orcs`
 sets each player's faction in player order (any faction for any player; the match runner takes it with `--ai`
 too), `--ai` has
@@ -745,7 +746,24 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   close up gather light at the head of the staff before a spell and the orb leaves from there
   (`UnitRenderer.Gathering`, `DetailedUnits.WeaponTip`), a bombard ship's ball leaves the mouth of its gun over
   the bow in a tongue of fire and powder smoke (`UnitModels.BombardMouth`, `UnitRenderer.Facing`), and the struck
-  flinch, block and fall as the thing arrives (`CombatRenderer.Flight`). Work throws things up the same way
+  flinch, block and fall as the thing arrives (`CombatRenderer.Flight`). Blows in close meet weapons and
+  shields (`UnitRenderer.Meetings.cs`; look only, the rules deal every blow as they always did, so a blow drawn
+  stopped still wounds): a blow between two fighters on their feet is drawn getting through, as before, or warded
+  off with the weapon, caught on the shield, or met in the air by the other's own blow. Which is settled a
+  quarter of a second before it lands, from what the rules already say (who strikes whom and when, who faces
+  whom, who is about to die: a killing blow always gets through, a blow the rules' shield stopped is always
+  stopped, one from behind is never met), by dice of the blow's own, so a replay looks the same. Then the point
+  where the two weapons meet is worked out from where the two stand, how tall they are, how far they reach and
+  which stroke it is (`Place`), both weapon hands are put where their blades cross at it and the blades turned
+  through it (`PlaceSkel`, `Motion.HandAt`/`MeetAt`), and the blow is thrown back off it (`DetailedUnits.Parry.cs`).
+  Two cuts cross between their bearers, two thrusts are beaten up into a cross, a thrust stops point first on a
+  shield where the shield arm really holds it, and a thrust warded with a sword is swept out past the flank; a
+  blow may be drawn up to 6 ticks early to meet one coming the other way. Where steel meets steel sparks fly
+  and it rings; where either is wood (a spear's shaft, a staff, a hide shield) it knocks and throws splinters
+  (`CombatRenderer.Clashes.cs`; which is which is a table by unit in `WeaponOf` and `SteelShield`). Riders
+  strike as they did, but a shield on foot catches their blows too. `--parries=off` draws every blow getting
+  through; `blows_through`, `blows_parried`, `blows_shielded`, `blows_clashed`, `clash_sparks`, `clash_knocks`
+  and `warding` in `print` count them. Work throws things up the same way
   (`CombatRenderer.Work.cs`): a worker's strokes come on a steady beat of the match's own clock
   (`UnitRenderer.StrokeAt`; the sound of each is played in the tick it lands, `Sounds.Work`), and each stroke of
   one drawn close up is noted a moment after it lands with where the head of its tool is (`UnitRenderer.Strokes`),
@@ -835,7 +853,10 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `scripts/ui-reptilians-screenshots.sh`);
   `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
   digging and building close up and checks those counts, `scripts/ui-archery-screenshots.sh` has an archer
-  and a crossbowman shoot at a knight each and checks that they held arrows and bolts, and
+  and a crossbowman shoot at a knight each and checks that they held arrows and bolts,
+  `scripts/ui-melee-screenshots.sh` has three pairs of foot soldiers fight and checks that blows were warded
+  off, caught on shields and met each other, with sparks for steel and knocks for wood, and that none are with
+  `--parries=off`, and
   `scripts/ui-heal-screenshots.sh` has a healer tend a knight under an archer's arrows and checks the heals drawn. To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
   (`--lab-speed=N` blocks a second), `strike`, `work`, `tend` (a healer's heal every two seconds), `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
   a rig through its joints with each part tinted, to see what goes with which bone; the scripted input's

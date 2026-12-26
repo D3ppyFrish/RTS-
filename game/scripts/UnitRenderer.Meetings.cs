@@ -25,7 +25,7 @@ public enum MeetKind : byte
 /// which blow of theirs, the tick it was worked out on, the tick it is due to land and the tick it did (-1 until
 /// then), where the weapons meet, where the striker's weapon hand is as they do and, for a blow warded off, where
 /// the warding hand goes (in the world, metres), whether steel meets steel there, and whether nothing more is to be
-/// seen or heard of it (the second of two blows that met each other, or a parry a duel draws itself).
+/// seen or heard of it (the second of two blows that met each other, or a parry the rules gave a duellist, which the duel draws).
 /// </summary>
 public struct Meeting
 {
@@ -91,13 +91,15 @@ public partial class UnitRenderer
 
     /// <summary>Ticks ahead of a blow that it is settled how it is met, so the one struck can be seen to move for it.</summary>
     private const int AheadTicks = 5;
+    /// <summary>Ticks a blow may be drawn early by, to meet a foe's blow that lands that much sooner.</summary>
+    private const int LeadTicks = 6;
     /// <summary>Ticks after which a blow that was settled and never struck is forgotten.</summary>
     private const int StaleTicks = 14;
     /// <summary>
     /// Of the blows that could be: how many two fighters' swings coming at once meet each other, how many a shield
     /// the rules count catches beyond those the rules stop, how many a shield only the model has, and how many a weapon wards off.
     /// </summary>
-    private const float ClashChance = 0.75f, ShieldChance = 0.45f, BareShieldChance = 0.6f, ParryChance = 0.6f;
+    private const float ClashChance = 0.66f, ShieldChance = 0.45f, BareShieldChance = 0.6f, ParryChance = 0.6f;
     /// <summary>A blow worth this share of the struck one's life or more is twice as hard to stop.</summary>
     private const float HeavyShare = 0.34f;
     /// <summary>Seconds a weapon stays knocked back by a blow it stops.</summary>
@@ -198,7 +200,7 @@ public partial class UnitRenderer
         bool striking = u.Target[t] != 0 && d > 0;
         // The other's own blow coming at the same moment: the two meet.
         bool mutual = !late && foot && fd.Rod && wd != Weapon.None && u.Target[t] == ida && !dd.IsRanged && dd.Splash <= Fix64.Zero && striking
-            && d - a >= -2 && d - a <= 4 && Able(i)
+            && d - a >= -2 && d - a <= LeadTicks && Able(i)
             && !(_meetings.TryGetValue(idd, out var theirs) && theirs.Lands < 0 && theirs.Blow == _blowById[idd] + 1)
             && !_leads.ContainsKey(ida) && !_leads.ContainsKey(idd);
         if (mutual && Roll(ida, blow, 1) < ClashChance * ease) m.Kind = MeetKind.Clashed;
@@ -217,8 +219,6 @@ public partial class UnitRenderer
             MeetKind.Parried => SteelEdge(wa) && wd == Weapon.Blade,
             _ => SteelEdge(wa) && wd == Weapon.Blade || SteelEdge(wd) && wa == Weapon.Blade,
         };
-        // A duel's parries are drawn by the duel (CombatRenderer.Duels.cs).
-        m.Quiet = _sim.Combat.DuelFoe(t) == i;
         return m;
     }
 
@@ -501,9 +501,10 @@ public partial class UnitRenderer
             m.Kind = fd.Shield ? MeetKind.Shielded : MeetKind.Parried;
             Place(ref m, i, t, in fa, in fd, out _);
             m.Sparks = SteelEdge(WeaponOf(da)) && (fd.Shield ? SteelShield(dd) : WeaponOf(dd) == Weapon.Blade);
-            m.Quiet = _sim.Combat.DuelFoe(t) == i;
             if (!fd.Shield) _warders[s.Target] = s.Attacker;
         }
+        // A parry the rules gave a duellist is the duel's to draw (CombatRenderer.Duels.cs), where these blades cross.
+        if (s.Blocked && m.Stopped && i >= 0 && t >= 0 && _sim.Combat.DuelFoe(t) == i) m.Quiet = true;
         _meetings[s.Attacker] = m;
         _landed[key] = m;
         switch (m.Kind)
