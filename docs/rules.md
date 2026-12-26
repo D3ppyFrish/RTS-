@@ -665,20 +665,44 @@ All the numbers are first guesses for playtesting.
   - *Spear check and counter-charge*: a rider's first blow in a charge (it had not struck for 2 seconds) on a standing
     spearman (line infantry not walking or chasing, not in a shield wall, which repels as ever) deals half and leaves the
     rider **reeling**. Up to 3 free soldiers of the spearman's side go for the rider: riders within 12 columns first, then
-    other melee within 6.
+    other melee within 6. A spearman left to itself **stands to the charge**: when the foe it is going for is a rider
+    coming at it (the rider's own target, its blow still a charge, able to be set up) within 5 columns, it stops and
+    lets the rider come, so the charge lands on a standing spear. One sent at that rider by name runs on, and a
+    horse archer, a wild beast or a rider going for somebody else is no charge to stand to.
   - *Pincer*: a melee blow from behind on a foe locked in a fight with a soldier of the striker's side of another role
     (a rider and a spearman, say; two of a kind make no pincer) deals 150% and leaves it reeling.
   - *Finisher*: a reeling unit can neither walk nor strike for a second (battle sense counts it helpless, so soldiers in
     reach turn on it), and the next blow or shot on it from another unit of the setter's side deals double and ends it.
     A unit can be set up again only 6 seconds later. Heroes, colossi, bosses, duelists, machines, ships and illusions are
     never set up.
-  - Each combo shows: a pool and a thread of light between a cover and its archer and sparks off the shield it catches a
-    shot on, a white flash and a shock ring where a spear checks a charge, gold streaks of the counter-charge, two streaks
-    driving into a pincered foe, gold stars over a reeling head and a crimson slash for the finisher (the striker's
-    heavier finishing stroke), each with a word over the fight ("Covered!", "Checked!", "Counter-charge!", "Pincer!",
-    "Finisher!"). The unit panel says "reeling, wide open to a finisher" and "standing cover for an archer". Normal and
+  - Each combo has a look, a word and a sound of its own (`CombatRenderer.Teamwork.cs`, looks only):
+    - a cover stands behind the bow of a shield of light drawn on the ground towards the shooter, a thread of light
+      back to its archer and a small shield over the archer's head; a shot it catches rings off a big shield of light
+      that swells and fades, with ripples, sparks and the arrow's splinters ("Covered!", a whistle and a clang);
+    - a spearman standing to a charge has a hedge of points of light set in the ground towards the rider behind a bow
+      of gold, tighter and brighter as the rider closes;
+    - a spear checking a charge bursts into an eight-pointed star, cracks run out through the ground and the rider is
+      thrown back off the point ("Checked!", the shaft's crack and a thump); a ring sight closes on whoever reels,
+      with gold stars going round its head;
+    - the counter-charge is a line of gold arrowheads flowing from each soldier who goes in to the reeling rider, the
+      wind streaming off them as they run ("Counter-charge!" once for each rider, and a short horn call);
+    - a pincer is two jaws of light snapping shut on the foe from the two soldiers' sides, and shoves it ("Pincer!",
+      two rings of steel);
+    - a finisher is drawn by who lands it: two crossed cuts from a foot soldier ("Finisher!"), a lance of light run
+      through the foe from a rider ("Run through!"), the ring sight snapping shut on an archer's shot ("Bullseye!"), a
+      star of arcane light from a caster. The struck is thrown back; one it kills ("Finished!", "Ridden down!",
+      "Blasted!") is thrown clear of the fight under a pillar of red-gold light. Finishers by one side close together
+      within 8 seconds count up ("Finisher x2!", "x3!"), the word growing and turning gold.
+
+    The unit panel says "reeling, wide open to a finisher", "standing cover for an archer" and "standing to take a
+    charge on its spear". Normal and
     Hard computer players train the other half of a pair: foot soldiers count 150% at the barracks while they have fewer
     than their archers, riders while they have fewer than a third of their spearmen. The numbers are first guesses.
+    `shield_covers`, `spear_checks`, `counter_charges`, `pincers`, `combo_finishers`, `reeling`, `covering`,
+    `standing_to_charge`,
+    `team_drawn`, `finisher_run`, `team_knocks`, `team_thrown` in `print`; `untilteam KIND [N]` in `InputScript.cs`
+    (cover, check, charge, pincer, finisher, kill); `scripts/ui-teamwork-screenshots.sh`; the match runner's
+    `--standings` ends with how often each was made in the match.
 - **Patching up the wounded** (`CombatSystem.PatchUp.cs`, `PatchUpTests`): a player's melee soldier (not an archer,
   caster, healer, machine, ship or worker) fighting on its own, an attack-move or a patrol, down to a third of its hit
   points with a healer of its side in sight, pulls back: it walks to 2 columns behind the nearest such healer, on the

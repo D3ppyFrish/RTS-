@@ -53,6 +53,8 @@ public sealed partial class CombatSystem
     public const int FreshTicks = 2 * Tps;
     public const int CheckPercent = 50;
     public const int ChargersMax = 3, ChargeRidersReach = 12, ChargeFootReach = 6;
+    /// <summary>Columns from a rider charging it within which a spearman stops and stands to take the charge on its spear.</summary>
+    public const int BraceReach = 5;
     public const int PincerPercent = 150;
     public const int FinisherPercent = 200;
     public const int ReelTicks = Tps, ReelFreeTicks = 6 * Tps;
@@ -331,6 +333,33 @@ public sealed partial class CombatSystem
             }
         }
         return damage;
+    }
+
+    /// <summary>
+    /// True if unit i, out of reach of its target t, stands and lets it come: a player's spearman (line infantry that
+    /// fights hand to hand, not in a shield wall, not sent at that unit by name) whose target is a rider of another
+    /// player charging it (the rider's own target, coming on, its blow still a charge, able to be set up) within
+    /// <see cref="BraceReach"/> columns. Standing, it checks the charge on its spear; walking to meet it, it would not.
+    /// </summary>
+    private bool Braces(int i, UnitDef def, int t)
+    {
+        var u = U;
+        if (u.Owner[i] >= Simulation.WildPlayer || def.Role != UnitRole.LineInfantry || def.IsRanged || u.ShieldWall[i] || u.Illusion[i] > 0) return false;
+        if (u.Combat[i] == CombatOrder.Attack || u.Owner[t] >= Simulation.WildPlayer || u.Owner[t] == u.Owner[i]) return false;
+        var foe = Def(t);
+        if (foe.Role != UnitRole.Cavalry || foe.IsRanged || foe.Machine || foe.IsBoat) return false;
+        if (u.Target[t] != u.Id[i] || u.Order[t] != UnitOrder.Chase || !Settable(t)) return false;
+        if (u.LastFight[t] != 0 && _sim.Tick - u.LastFight[t] < FreshTicks) return false;
+        return Within(i, t, Fix64.FromInt(BraceReach));
+    }
+
+    /// <summary>True if unit i is a spearman standing to take the charge of the rider coming at it (see <see cref="Braces"/>).</summary>
+    public bool StandsToCharge(int i)
+    {
+        var u = U;
+        if (u.Hp[i] <= 0 || u.Target[i] == 0 || u.Order[i] != UnitOrder.Idle) return false;
+        int t = u.IndexOf(u.Target[i]);
+        return t >= 0 && u.Hp[t] > 0 && Braces(i, Def(i), t);
     }
 
     /// <summary>Spearman s checked rider r: up to <see cref="ChargersMax"/> free soldiers of s's side go for r.</summary>

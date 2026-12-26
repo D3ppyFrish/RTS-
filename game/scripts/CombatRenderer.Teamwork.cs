@@ -51,8 +51,8 @@ public partial class CombatRenderer
     private readonly List<(long Tick, int Owner, float X, float Z)> _teamRuns = new();
     private readonly Dictionary<(long Tick, int By), (int Run, Finish How)> _teamFinish = new();
     // Where each word hangs: words close together are stacked, each keeping its place for as long as it shows.
-    private readonly Dictionary<(long Tick, int By, ComboKind Kind), int> _teamLane = new();
-    private readonly List<(float X, float Z, int Lane)> _teamPlaced = new();
+    private readonly Dictionary<(long Tick, int By, ComboKind Kind), (int Lane, Vector3 Anchor)> _teamLane = new();
+    private readonly List<(float X, float Z, int Lane, Vector3 Anchor)> _teamPlaced = new();
     private const int MostLanes = 5;
     private long _teamSeen = long.MinValue, _teamTick = long.MinValue;
     private int _teamDrawn, _teamBest;
@@ -144,6 +144,7 @@ public partial class CombatRenderer
             if (u.Hp[i] <= 0 || !_fog.Shows(i)) continue;
             if (u.Covering[i] != 0 && u.IndexOf(u.Covering[i]) is var a && a >= 0) DrawCover(i, a);
             if (u.Reeling[i] > 0) DrawReeling(i);
+            if (u.Target[i] != 0 && combat.StandsToCharge(i)) DrawBraced(i, u.IndexOf(u.Target[i]));
         }
         int words = 0;
         foreach (var c in combat.Combos)
@@ -194,6 +195,35 @@ public partial class CombatRenderer
         }
         Emblem(TeamAt(a, 3.3f) + Vector3.Up * (0.06f * bs * Mathf.Sin(_time * 3f + u.Id[a])), 0.3f * bs, With(c, 0.9f), rim: 0.09f, hot: 0.5f);
         Ring(archer, 0.75f * bs, With(c, 0.3f + 0.2f * beat), band: 0.14f, hot: 0.3f);
+    }
+
+    /// <summary>
+    /// A spearman standing to the charge of the rider coming at it: a hedge of points of light set in the ground
+    /// towards the rider, behind a bow of gold, tighter and brighter as the rider closes.
+    /// </summary>
+    private void DrawBraced(int i, int rider)
+    {
+        if (rider < 0) return;
+        var u = _sim.Units;
+        float bs = ChunkMesher.BlockSize;
+        var foot = TeamFoot(i);
+        var to = TeamFoot(rider) - foot;
+        to.Y = 0;
+        float dist = to.Length();
+        if (dist < 0.05f) return;
+        var dir = to / dist;
+        var side = dir.Cross(Vector3.Up);
+        // How near the rider is: 0 as it comes into the reach the spearman stands at, 1 on the point.
+        float near = 1f - Math.Clamp(dist / (CombatSystem.BraceReach * bs), 0f, 1f);
+        float pulse = 0.8f + 0.2f * Mathf.Sin(_time * (10f + 14f * near) + u.Id[i]);
+        var gold = TeamGold.Lerp(TeamSpark, 0.35f * near);
+        GroundArc(foot, dir, (1.15f - 0.2f * near) * bs, With(gold, (0.55f + 0.4f * near) * pulse), half: 0.2f, band: 0.2f, hot: 0.35f + 0.4f * near);
+        for (int k = -1; k <= 1; k++)
+        {
+            var from = foot + side * (0.42f * k * bs) + dir * (0.45f * bs) + Vector3.Up * (0.12f * bs);
+            var tip = from + (dir + side * (0.22f * k)).Normalized() * ((1.0f + 0.5f * near - 0.15f * Math.Abs(k)) * bs) + Vector3.Up * (0.55f * bs);
+            Streak(from, tip, 0.075f * bs, With(gold, (0.6f + 0.35f * near) * pulse), hot: 0.5f + 0.4f * near);
+        }
     }
 
     /// <summary>A foe set up and wide open: a sight on the ground closing on it as its time runs out, and stars round its head.</summary>
@@ -491,20 +521,28 @@ public partial class CombatRenderer
         // Its place among the words round it: the lowest that no word near it has.
         var mine = (c.Tick, c.By, c.Kind);
         float wx = c.X.ToFloat(), wz = c.Z.ToFloat();
-        if (!_teamLane.TryGetValue(mine, out int lane))
+        if (!_teamLane.TryGetValue(mine, out var place))
         {
-            for (lane = 0; lane < MostLanes; lane++)
+            // The words of one fight stand in one column, over the first of them.
+            var anchor = at;
+            bool found = false;
+            foreach (var w in _teamPlaced)
+                if (!found && (w.X - wx) * (w.X - wx) + (w.Z - wz) * (w.Z - wz) < 5f * 5f)
+                    (anchor, found) = (w.Anchor, true);
+            int free;
+            for (free = 0; free < MostLanes; free++)
             {
                 bool taken = false;
                 foreach (var w in _teamPlaced)
-                    taken |= w.Lane == lane && (w.X - wx) * (w.X - wx) + (w.Z - wz) * (w.Z - wz) < 5f * 5f;
+                    taken |= w.Lane == free && (w.X - wx) * (w.X - wx) + (w.Z - wz) * (w.Z - wz) < 5f * 5f;
                 if (!taken) break;
             }
-            _teamLane[mine] = lane;
+            _teamLane[mine] = place = (free, anchor);
         }
+        int lane = place.Lane;
         // A crowd of words: only a finisher still gets its own, over the rest.
         if (lane >= MostLanes && c.Kind != ComboKind.Finisher) return false;
-        _teamPlaced.Add((wx, wz, lane));
+        _teamPlaced.Add((wx, wz, lane, place.Anchor));
         int run = 1;
         var how = Finish.Cross;
         if (c.Kind == ComboKind.Finisher && _teamFinish.TryGetValue((c.Tick, c.By), out var kept)) (run, how) = kept;
@@ -555,7 +593,7 @@ public partial class CombatRenderer
         label.Scale = Vector3.One * (pop * size);
         label.Modulate = With(colour, 1f - f * f);
         label.OutlineModulate = new Color(0.08f, 0.05f, 0.03f, 0.9f * (1f - f * f));
-        label.Position = at + Vector3.Up * ((1.7f + 0.9f * lane + 0.7f * f) * ChunkMesher.BlockSize);
+        label.Position = place.Anchor + Vector3.Up * ((1.7f + 0.9f * lane + 0.7f * f) * ChunkMesher.BlockSize);
         return true;
     }
 }

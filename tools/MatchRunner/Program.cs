@@ -39,7 +39,8 @@ using Rts.Sim.Replay;
 //                         it (its journal; Hard's says the most)
 //     --standings         with --ai: print at the end each player's faction, when it went out (or that it
 //                         is still in), and its workers, soldiers, their power and its buildings (for
-//                         balancing several factions in a free-for-all, issue #324)
+//                         balancing several factions in a free-for-all, issue #324), then how often
+//                         soldiers teamed up on each combo move in the match
 //     --stats             print each player's match statistics at the end of the first run (units
 //                         trained, biggest army, kills, losses, goods gathered and spent, buildings
 //                         finished and lost, techs; issue #388)

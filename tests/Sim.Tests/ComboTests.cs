@@ -129,6 +129,66 @@ public class ComboTests
         Assert.Equal(foe, sim.Units.Target[Index(sim, ours)]);
     }
 
+    /// <summary>
+    /// A spearman left to itself does not run to meet the rider charging it: it stops when the rider is close, stands
+    /// to the charge and checks it. One sent at the rider by name runs on.
+    /// </summary>
+    [Fact]
+    public void ASpearmanStandsToTheChargeComingAtIt()
+    {
+        var sim = Flat();
+        int spear = sim.SpawnUnit(Us, "spearman", 40, 40);
+        int foe = sim.SpawnUnit(Them, "rider", 50, 40);
+        Tough(sim, spear);
+        Tough(sim, foe);
+        sim.Schedule(0, new AttackCommand(Them, new[] { foe }, spear));
+        RunUntil(sim, () => sim.Combat.StandsToCharge(Index(sim, spear)), 10 * Tps, "the spearman to stand to the charge");
+        var stood = sim.Units.X[Index(sim, spear)];
+        Assert.True(sim.Units.X[Index(sim, foe)] - stood <= Fix64.FromInt(CombatSystem.BraceReach));
+        RunUntil(sim, () => sim.Combat.SpearChecks > 0, 10 * Tps, "a spear check");
+        Assert.Equal(stood, sim.Units.X[Index(sim, spear)]); // it never took another step
+        Assert.True(sim.Combat.IsReeling(Index(sim, foe)));
+        Assert.False(sim.Combat.StandsToCharge(Index(sim, spear)));
+
+        // Sent at the rider by name, it goes: no standing.
+        sim = Flat();
+        spear = sim.SpawnUnit(Us, "spearman", 40, 40);
+        foe = sim.SpawnUnit(Them, "rider", 50, 40);
+        Tough(sim, spear);
+        Tough(sim, foe);
+        sim.Schedule(0, new AttackCommand(Them, new[] { foe }, spear));
+        sim.Schedule(0, new AttackCommand(Us, new[] { spear }, foe));
+        for (int k = 0; k < 6 * Tps; k++)
+        {
+            sim.Step();
+            Assert.False(sim.Combat.StandsToCharge(Index(sim, spear)));
+        }
+    }
+
+    /// <summary>A rider that is not coming at the spearman is no charge to stand to: the spearman goes for it.</summary>
+    [Fact]
+    public void ASpearmanStandsOnlyToARiderComingAtIt()
+    {
+        var sim = Flat();
+        int spear = sim.SpawnUnit(Us, "spearman", 40, 40);
+        int archer = sim.SpawnUnit(Us, "archer", 44, 52);
+        int foe = sim.SpawnUnit(Them, "rider", 47, 40);
+        Tough(sim, spear);
+        Tough(sim, foe);
+        Tough(sim, archer);
+        sim.Schedule(0, new AttackCommand(Them, new[] { foe }, archer));
+        bool chased = false;
+        for (int k = 0; k < 6 * Tps; k++)
+        {
+            sim.Step();
+            int si = Index(sim, spear);
+            Assert.False(sim.Combat.StandsToCharge(si));
+            chased |= sim.Units.Order[si] == UnitOrder.Chase && sim.Units.Target[si] == foe;
+        }
+        Assert.True(chased);
+        Assert.Equal(0, sim.Combat.SpearChecks);
+    }
+
     /// <summary>A spearman on the move is no wall of points: a rider catching it walking is not checked.</summary>
     [Fact]
     public void AWalkingSpearmanChecksNothing()

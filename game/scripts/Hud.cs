@@ -5680,6 +5680,7 @@ public partial class Hud : CanvasLayer
             if (u.Staggered[i] > 0) heals += " (staggered by a hammer blow)"; // the Dwarves' Staggering blows
             if (u.Reeling[i] > 0) heals += " (reeling, wide open to a finisher)"; // combo moves (CombatSystem.Combos.cs)
             if (u.Covering[i] != 0) heals += " (standing cover for an archer)";
+            if (_sim.Combat.StandsToCharge(i)) heals += " (standing to take a charge on its spear)";
             if (u.Frozen[i] > 0) heals += " (frozen fast in the ice: a heavy blow shatters it)"; // elemental combos (CombatSystem.Elements.cs)
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.IsBraced(i)) heals += " (braced)"; // the Dwarves' Braced crossbows
             if (_sim.Combat.IsGiantTo(PlayerControl.LocalPlayer, i)) heals += $" (a giant to your axes, +{_sim.Economy.GiantSlayer(PlayerControl.LocalPlayer)?.Percent}% from your hits)"; // the Dwarves' Giant-slayers

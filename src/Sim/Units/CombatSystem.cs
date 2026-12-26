@@ -560,6 +560,11 @@ public sealed partial class CombatSystem
             // A healer keeps out of the fighting: it stops where it is, behind the line (CombatSystem.BackLine.cs).
             if (u.Order[i] != UnitOrder.Idle) Halt(i);
         }
+        else if (b == null && Braces(i, def, t))
+        {
+            // A spearman a rider is charging stands to take it on the point (CombatSystem.Combos.cs).
+            if (u.Order[i] == UnitOrder.Chase) Halt(i);
+        }
         else
         {
             Chase(i, t, b);
