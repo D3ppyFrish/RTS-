@@ -106,5 +106,8 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[2]}" thuds)" -ge 4 ] || fail "few landings drawn as the house came down: ${UI[2]}"
 [ "$(field "${UI[2]}" tips)" -ge 1 ] || fail "no wall drawn folding in: ${UI[2]}"
 [ "$(field "${UI[2]}" skin_pieces)" -ge 1 ] || fail "its pieces were not drawn as pieces of its model: ${UI[2]}"
+# What stood of it was changed where it was drawn as each block went, its model not made again each time.
+[ "$(field "${UI[2]}" model_updates)" -ge 1 ] || fail "what stood of the house was not changed in place as it came down: ${UI[2]}"
+[ "$(field "${UI[2]}" model_boxes)" -le 8 ] || fail "the house's model was made again and again as it came down: ${UI[2]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 9 ] || fail "missing screenshots"
 echo "UI collapse detail screenshot test OK: $OUT"

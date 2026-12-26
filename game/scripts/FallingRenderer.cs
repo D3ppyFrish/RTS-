@@ -159,8 +159,18 @@ public partial class FallingRenderer : Node3D
 
     private CombatRenderer? _collapse;
 
+    /// <summary>What drawing the falling pieces costs a frame, for <c>print</c> (<c>falling_ms</c>, <c>falling_worst_ms</c>).</summary>
+    public FrameCost Cost { get; } = new();
+
     /// <summary>After each tick: dust, chips and splashes where sections came down.</summary>
     public void AfterTick()
+    {
+        Cost.Begin();
+        TakeLandings();
+        Cost.End(frameDone: false);
+    }
+
+    private void TakeLandings()
     {
         foreach (var l in _sim.Physics.Landings)
         {
@@ -201,6 +211,13 @@ public partial class FallingRenderer : Node3D
     /// fast the game runs (0 paused, 1 as normal): chunks come off a piece no faster than it falls.
     /// </summary>
     public void UpdateFrame(float alpha, float delta, float pace = 1f)
+    {
+        Cost.Begin();
+        DrawFrame(alpha, delta, pace);
+        Cost.End();
+    }
+
+    private void DrawFrame(float alpha, float delta, float pace)
     {
         UpdateTrees(alpha, delta);
         UpdateToppling(alpha);
@@ -416,12 +433,25 @@ public partial class FallingRenderer : Node3D
     /// A felled tree's trunk and crown as the low-poly chunks drew it standing, or null if it has none. One that
     /// broke at its cut (<paramref name="cut"/>) is drawn from there up: the rest is its stump.
     /// </summary>
+    // Triangles on their way to a mesh: the same lists every time (a new one is a fifth of a megabyte, and a
+    // building blown apart is hundreds of pieces in one frame).
+    private readonly LowPolyMesher.Triangles _plain = new(), _marked = new();
+    // Which blocks of a model a piece is made of, all false between one piece and the next.
+    private bool[] _has = System.Array.Empty<bool>();
+
+    /// <summary>The two lists a mesh is gathered in, emptied.</summary>
+    private (LowPolyMesher.Triangles Plain, LowPolyMesher.Triangles Marked) Scratch()
+    {
+        _plain.Clear();
+        _marked.Clear();
+        return (_plain, _marked);
+    }
+
     private ArrayMesh? LowPolyTree(IReadOnlyList<SectionBlock> blocks, TreeCuts.Notch? cut)
     {
         var inTree = new Dictionary<(int, int, int), BlockType>();
         foreach (var b in blocks) inTree[(b.X, b.Y, b.Z)] = b.Block;
-        var plain = new LowPolyMesher.Triangles();
-        var marked = new LowPolyMesher.Triangles();
+        var (plain, marked) = Scratch();
         LowPolyPieces.Build(inTree, plain, marked, part: LowPolyFoliage.CutPart.Fallen, broken: cut);
         return LowPolyPieces.ToMesh(plain, marked, _treeMaterial);
     }
@@ -446,8 +476,7 @@ public partial class FallingRenderer : Node3D
         }
         float reach = LowPolyFoliage.HalfWidth(cut, wood);
         if (inStump.Count == 0) return reach;
-        var plain = new LowPolyMesher.Triangles();
-        var marked = new LowPolyMesher.Triangles();
+        var (plain, marked) = Scratch();
         LowPolyPieces.Build(inStump, plain, marked, part: LowPolyFoliage.CutPart.Stump, broken: cut);
         if (LowPolyPieces.ToMesh(plain, marked, _treeMaterial) is not { } mesh) return reach;
         var node = new MeshInstance3D { Mesh = mesh, MaterialOverride = _treeMaterial };
@@ -521,7 +550,12 @@ public partial class FallingRenderer : Node3D
             // Its share of the model, if it is the block the building had there.
             if (parts != null && parts.At(b.HomeX - from!.X, b.HomeY - from.Y, b.HomeZ - from.Z) is var k and >= 0 && parts.Shape.Blocks[k].Block == b.Block)
             {
-                (has ??= new bool[parts.Blocks])[k] = true;
+                if (has == null)
+                {
+                    if (_has.Length < parts.Blocks) _has = new bool[parts.Blocks];
+                    has = _has;
+                }
+                has[k] = true;
                 (skinned ??= new List<int>()).Add(k);
                 continue;
             }
@@ -534,10 +568,15 @@ public partial class FallingRenderer : Node3D
         var skinChips = new List<Color>();
         if (skinned != null)
         {
-            var triangles = new LowPolyMesher.Triangles();
+            var (triangles, none) = Scratch();
             parts!.Add(triangles, from!.Owner >= 0 ? UnitRenderer.TeamColors[from.Owner & 7] : new Color(0.55f, 0.5f, 0.45f), has!, skinned);
-            if (LowPolyPieces.ToMesh(triangles, new LowPolyMesher.Triangles(), _skinMaterial) is { } skinMesh)
-                skin = new MeshInstance3D { Mesh = skinMesh, MaterialOverride = _skinMaterial, Position = new Vector3(from.X, from.Y, from.Z) * Bs };
+            foreach (int k in skinned) has![k] = false; // the list is kept for the next piece
+            // From the building's corner to the world's, as the rest of a piece is.
+            var corner = new Vector3(from.X, from.Y, from.Z) * Bs;
+            var placed = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(triangles.Vertices);
+            for (int i = 0; i < placed.Length; i++) placed[i] += corner;
+            if (LowPolyPieces.ToMesh(triangles, none, _skinMaterial) is { } skinMesh)
+                skin = new MeshInstance3D { Mesh = skinMesh, MaterialOverride = _skinMaterial };
             // Its chips: what it is made of, a few of its blocks' own colours.
             for (int i = 0; i < skinned.Count && skinChips.Count < 3; i += Math.Max(1, skinned.Count / 3))
                 if (!skinChips.Contains(parts.ToneOf(skinned[i]))) skinChips.Add(parts.ToneOf(skinned[i]));
@@ -551,10 +590,9 @@ public partial class FallingRenderer : Node3D
         MeshInstance3D? lowNode = null;
         IReadOnlyList<SectionBlock> voxelBlocks = blocks;
         var lowChips = new List<Color>();
-        if (low)
+        if (low && inPiece.Count > 0)
         {
-            var plain = new LowPolyMesher.Triangles();
-            var marked = new LowPolyMesher.Triangles();
+            var (plain, marked) = Scratch();
             LowPolyPieces.Rocks(inPiece, plain);
             LowPolyPieces.Build(inPiece, plain, marked);
             if (LowPolyPieces.ToMesh(plain, marked, _treeMaterial) is { } lowMesh)
@@ -586,16 +624,21 @@ public partial class FallingRenderer : Node3D
 
         var surface = half ? new List<(Vector3 At, Vector3 Out, Color Colour)>() : null;
         var ground = new Dictionary<Color, int>();
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        st.SetUV(Vector2.Zero); // fine voxels are an eighth of a block
-        var chips = AddDetail(st, voxelBlocks, terrain: true);
+        // A piece that is all a model's own share has nothing in fine voxels or blocks to make.
+        var st = blocks.Count > 0 ? new SurfaceTool() : null;
+        var chips = Array.Empty<Color>();
+        if (st != null)
+        {
+            st.Begin(Mesh.PrimitiveType.Triangles);
+            st.SetUV(Vector2.Zero); // fine voxels are an eighth of a block
+            chips = AddDetail(st, voxelBlocks, terrain: true);
+        }
         // Nothing left in fine voxels or blocks: the low-poly mesh is the whole piece.
         bool anyVoxels = !low || chips.Length > 0;
         if (chips.Length == 0 && lowChips.Count > 0) chips = lowChips.ToArray();
         if (chips.Length == 0 && skinChips.Count > 0) chips = skinChips.ToArray();
         // The ground is in half-size blocks (see TerrainMaterials: marked in the UV), or in whole ones.
-        st.SetUV(new Vector2(half ? 1f : 0f, 0f));
+        st?.SetUV(new Vector2(half ? 1f : 0f, 0f));
         foreach (var b in blocks)
         {
             var colour = ChunkMesher.ColorOf(b.Block);
@@ -606,7 +649,7 @@ public partial class FallingRenderer : Node3D
                 var n = Normals[f];
                 if (inPiece.ContainsKey((b.X + (int)n.X, b.Y + (int)n.Y, b.Z + (int)n.Z))) continue;
                 surface?.Add((new Vector3(b.X + 0.5f, b.Y + 0.5f, b.Z + 0.5f) + n * 0.5f, n, colour));
-                if (!detailed && !half && !low) AddFace(st, new Vector3(b.X, b.Y, b.Z), f, Shaded(b.Block, f));
+                if (!detailed && !half && !low) AddFace(st!, new Vector3(b.X, b.Y, b.Z), f, Shaded(b.Block, f));
             }
             if (detailed || !half) continue;
             for (int k = 0; k < 8; k++)
@@ -617,14 +660,20 @@ public partial class FallingRenderer : Node3D
                 {
                     var n = Normals[f];
                     if (!Has(hx + (int)n.X, hy + (int)n.Y, hz + (int)n.Z))
-                        AddFace(st, new Vector3(hx, hy, hz) * 0.5f, f, Shaded(b.Block, f), 0.5f);
+                        AddFace(st!, new Vector3(hx, hy, hz) * 0.5f, f, Shaded(b.Block, f), 0.5f);
                 }
             }
         }
-        var node = new MeshInstance3D { Mesh = anyVoxels && blocks.Count > 0 ? st.Commit() : null, MaterialOverride = _pieceMaterial };
+        // One node for a piece that is only its share of a model (most pieces of a building are): the node itself.
+        MeshInstance3D node;
+        if (skin != null && lowNode == null && st == null) node = skin;
+        else
+        {
+            node = new MeshInstance3D { Mesh = anyVoxels && st != null ? st.Commit() : null, MaterialOverride = _pieceMaterial };
+            if (lowNode != null) node.AddChild(lowNode);
+            if (skin != null) node.AddChild(skin);
+        }
         AddChild(node);
-        if (lowNode != null) node.AddChild(lowNode);
-        if (skin != null) node.AddChild(skin);
         // Tips over away from the side it broke from, or a way of its own for a piece with no lean.
         float a = (id * 2.3999632f) % Mathf.Tau;
         var axis = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));

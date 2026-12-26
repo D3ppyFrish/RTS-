@@ -241,11 +241,14 @@ public partial class CombatRenderer
     /// </summary>
     public IReadOnlyList<(Vector3 At, float Size, float Seed)> BuildingFlames => _flames;
 
-    /// <summary>For <c>print</c>: what of a collapse has been taken up as effects so far, and what burns and smokes now.</summary>
+    /// <summary>What drawing them costs a frame (<c>collapse_fx_ms</c>, <c>collapse_fx_worst_ms</c> in <c>print</c>).</summary>
+    private readonly FrameCost _collapseCost = new();
+
+    /// <summary>For <c>print</c>: what of a collapse has been taken up as effects so far, what burns and smokes now, and what drawing it costs.</summary>
     public string DescribeCollapses() =>
         $"thuds={_thudsTaken} crashes={_slamsTaken} falls={_fallsTaken} tips={_tipsTaken} cinders={_cindersTaken} " +
         $"collapse_fx={_thuds.Count + _slams.Count + _falls.Count + _tips.Count + _cinders.Count} " +
-        $"building_fires={_firesDrawn} building_smokes={_smokesDrawn} blazes={_blazes.Count} jolt={_jolted:F2}";
+        $"building_fires={_firesDrawn} building_smokes={_smokesDrawn} blazes={_blazes.Count} jolt={_jolted:F2} {_collapseCost.Take("collapse_fx")}";
 
     // ---- taking up what happened ----
 

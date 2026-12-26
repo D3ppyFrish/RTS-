@@ -36,6 +36,8 @@ public partial class BuildingDressing : Node3D
         public int Triangles;
         /// <summary>For a building drawn as its model that is no longer whole, and for a wreck: the model without what has gone (see BuildingDressing.Broken.cs).</summary>
         public Broken? Cut;
+        /// <summary>For a building drawn whole that has been hurt: the whole boxes made ahead for it (see <see cref="WarmBoxes"/>).</summary>
+        public WholeSet? Warm;
     }
 
     private readonly Dictionary<int, Dressed> _dressed = new();
@@ -59,7 +61,17 @@ public partial class BuildingDressing : Node3D
     /// <summary>What a model that is no longer whole is drawn with: from both sides (see <see cref="TerrainMaterials.Broken"/>).</summary>
     private Material _brokenMaterial = null!;
 
+    /// <summary>What keeping the buildings dressed costs a frame, cut models and wrecks with it, for <c>print</c> (<c>dressing_ms</c>, <c>dressing_worst_ms</c>).</summary>
+    public FrameCost Cost { get; } = new();
+
     public void UpdateFrame(float delta = 0f)
+    {
+        Cost.Begin();
+        DressFrame(delta);
+        Cost.End();
+    }
+
+    private void DressFrame(float delta)
     {
         if (!On || !LowPolyBuildings.On || !ChunkRenderer.LowPoly) return;
         StepLingering(delta);
@@ -79,9 +91,12 @@ public partial class BuildingDressing : Node3D
             if (d.Key != key)
             {
                 d.Key = key;
+                d.Warm = null;
                 // No longer whole: the model without the blocks it has lost.
                 if (!cut || !Cut(b, d)) Rebuild(b, site, modelled, d);
             }
+            // Hurt but whole yet: what it is drawn in once a block goes is made ahead.
+            if (modelled && !cut && b.Damage > 0) WarmBoxes(b, d);
             if (d.Mesh != null || d.Cut != null)
             {
                 count++;
@@ -92,6 +107,7 @@ public partial class BuildingDressing : Node3D
             }
         }
         DrawWrecks(ref count, ref tris, ref modelledCount, ref broken);
+        StepWarming(delta);
         // Buildings gone, hidden or no longer seen.
         List<int>? gone = null;
         foreach (var id in _dressed.Keys)

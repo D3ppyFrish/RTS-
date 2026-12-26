@@ -128,11 +128,46 @@ public static partial class BuildingModels
         /// <summary>The colour of block <paramref name="k"/>'s insides: of its skin, or of what it is made of where it has none.</summary>
         public Color ToneOf(int k) => _tone[k];
 
-        /// <summary>Adds the boxes of the blocks whose share of the model meets block <paramref name="k"/>'s: theirs to draw again when it comes or goes.</summary>
-        public void BoxesTouching(int k, HashSet<int> into)
+        private int[][]? _meets;
+
+        /// <summary>The blocks whose share of the model meets block <paramref name="k"/>'s: they are drawn differently when it comes or goes.</summary>
+        public int[] Meets(int k)
         {
-            for (int i = _faceStart[k]; i < _faceStart[k + 1]; i++)
-                if (_faces[i].Other >= 0) into.Add(BoxOf(_faces[i].Other));
+            if (_meets is not { } made)
+            {
+                var sets = new SortedSet<int>?[Blocks];
+                for (int a = 0; a < Blocks; a++)
+                    for (int i = _faceStart[a]; i < _faceStart[a + 1]; i++)
+                    {
+                        if (_faces[i].Other is not (var b and >= 0)) continue;
+                        (sets[a] ??= new()).Add(b);
+                        (sets[b] ??= new()).Add(a);
+                    }
+                made = new int[Blocks][];
+                for (int a = 0; a < Blocks; a++)
+                {
+                    made[a] = new int[sets[a]?.Count ?? 0];
+                    sets[a]?.CopyTo(made[a]);
+                }
+                _meets = made;
+            }
+            return made[k];
+        }
+
+        /// <summary>
+        /// True if every block of <paramref name="which"/> is part of what is drawn (<paramref name="has"/>) and so is
+        /// every block whose share of the model meets theirs: <see cref="Add"/> then gives what it gives for the model
+        /// with nothing gone, whatever else of it has.
+        /// </summary>
+        public bool Whole(bool[] has, IReadOnlyList<int> which)
+        {
+            foreach (int k in which)
+            {
+                if (!has[k]) return false;
+                for (int i = _faceStart[k]; i < _faceStart[k + 1]; i++)
+                    if (_faces[i].Other >= 0 && !has[_faces[i].Other]) return false;
+            }
+            return true;
         }
 
         internal Parts(BuildingDef shape, Vector3[] corners, Vector3[] normals, Color[] colours, int[] start, Color[] tone,
@@ -156,32 +191,149 @@ public static partial class BuildingModels
             team = Muted(team);
             float s = ChunkMesher.BlockSize;
             int before = to.Count;
-            var blocks = Shape.Blocks;
             foreach (int k in which)
             {
                 if (k < 0 || k >= has.Length || !has[k]) continue;
                 for (int i = _start[k]; i < _start[k + 1]; i++)
                     to.Add(_corners[i * 3] * s, _corners[i * 3 + 1] * s, _corners[i * 3 + 2] * s, _normals[i], Resolve(_colours[i], team));
-                var t = blocks[k];
                 for (int i = _faceStart[k]; i < _faceStart[k + 1]; i++)
-                {
-                    var f = _faces[i];
-                    bool room = f.Other < 0;
-                    if (!room && has[f.Other]) continue;
-                    var at = new Vector3(t.X + f.Dx, t.Y + f.Dy, t.Z + f.Dz);
-                    uint h = DressingKit.Hash((uint)i, 0x51ED270Bu);
-                    var tone = room ? Shaded(_tone[k], InsideShade) : _tone[k];
-                    for (int r = 0; r < f.Count; r++)
-                    {
-                        int o = (f.Rects + r) * 4;
-                        int u0 = _rects[o], v0 = _rects[o + 1], u1 = _rects[o + 2], v1 = _rects[o + 3];
-                        // A whole face where two blocks broke apart is rough; the rest is flat, each stretch its own shade.
-                        if (!room && u0 == 0 && v0 == 0 && u1 == Fine && v1 == Fine) Break(to, at, f.Way, tone, h);
-                        else Flat(to, at, f.Way, u0, v0, u1, v1, DressingKit.Vary(tone, DressingKit.Hash(h, (uint)r), room ? 0.04f : 0.11f));
-                    }
-                }
+                    if (_faces[i].Other < 0 || !has[_faces[i].Other]) Close(to, k, i);
             }
             return (to.Count - before) / 3;
+        }
+
+        /// <summary>Face <paramref name="i"/> of block <paramref name="k"/>: what closes its share of the model against the room, or against a block that is not there.</summary>
+        private void Close(LowPolyMesher.Triangles to, int k, int i)
+        {
+            var f = _faces[i];
+            var t = Shape.Blocks[k];
+            bool room = f.Other < 0;
+            var at = new Vector3(t.X + f.Dx, t.Y + f.Dy, t.Z + f.Dz);
+            uint h = DressingKit.Hash((uint)i, 0x51ED270Bu);
+            var tone = room ? Shaded(_tone[k], InsideShade) : _tone[k];
+            for (int r = 0; r < f.Count; r++)
+            {
+                int o = (f.Rects + r) * 4;
+                int u0 = _rects[o], v0 = _rects[o + 1], u1 = _rects[o + 2], v1 = _rects[o + 3];
+                // A whole face where two blocks broke apart is rough; the rest is flat, each stretch its own shade.
+                if (!room && u0 == 0 && v0 == 0 && u1 == Fine && v1 == Fine) Break(to, at, f.Way, tone, h);
+                else Flat(to, at, f.Way, u0, v0, u1, v1, DressingKit.Vary(tone, DressingKit.Hash(h, (uint)r), room ? 0.04f : 0.11f));
+            }
+        }
+
+        /// <summary>
+        /// A stretch of a box's corners (see <see cref="BoxLayout"/>) that is drawn or not as one: block
+        /// <see cref="Block"/>'s skin and what closes it against the room (<see cref="Other"/> is -1: drawn while the
+        /// block stands), or what closes it against block <see cref="Other"/> (drawn while it stands and that one
+        /// does not).
+        /// </summary>
+        public readonly record struct Run(int First, int Count, int Block, int Other)
+        {
+            /// <summary>Whether it is drawn when the blocks <paramref name="has"/> says stand.</summary>
+            public bool Shown(bool[] has) => has[Block] && (Other < 0 || !has[Other]);
+        }
+
+        /// <summary>
+        /// Where everything a box of the model can ever show lies when it is all laid out in a fixed order (see
+        /// <see cref="AddBox"/>): for each of its blocks the skin, then each of its faces, those against other
+        /// blocks too. A mesh made of all of it, with the corners of the stretches that do not show now all in one
+        /// place (so they draw nothing), need not be made again when a block comes or goes: only the corners of the
+        /// blocks drawn differently are sent to it again (see <see cref="BuildingDressing"/>).
+        /// </summary>
+        public sealed class BoxLayout
+        {
+            public required Run[] Runs;
+            /// <summary>For each block of the box, in the order of <see cref="Parts.Boxes"/>: its runs and its corners.</summary>
+            public required (int FirstRun, int Runs, int First, int Count)[] Blocks;
+            /// <summary>What holds every corner (metres from the building's corner).</summary>
+            public required Aabb Bounds;
+
+            /// <summary>Triangles drawn when the blocks <paramref name="has"/> says stand.</summary>
+            public int Shown(bool[] has)
+            {
+                int corners = 0;
+                foreach (var r in Runs)
+                    if (r.Shown(has)) corners += r.Count;
+                return corners / 3;
+            }
+        }
+
+        private readonly Dictionary<int, BoxLayout> _layouts = new();
+        private int[]? _inBox;
+
+        /// <summary>The layout of box <paramref name="box"/>, once <see cref="AddBox"/> has worked it out.</summary>
+        public BoxLayout? LayoutOf(int box) => _layouts.GetValueOrDefault(box);
+
+        /// <summary>Where block <paramref name="k"/> is among the blocks of its box (see <see cref="Boxes"/>).</summary>
+        public int InBox(int k)
+        {
+            if (_inBox is not { } made)
+            {
+                made = new int[Blocks];
+                foreach (var which in Boxes.Values)
+                    for (int j = 0; j < which.Length; j++) made[which[j]] = j;
+                _inBox = made;
+            }
+            return made[k];
+        }
+
+        /// <summary>
+        /// Adds everything block <paramref name="k"/> can ever show to <paramref name="to"/> (metres from the
+        /// building's corner), in the owner's colour <paramref name="team"/>: its skin, then each of its faces,
+        /// against the room and against other blocks alike. Always the same triangles in the same order. The
+        /// stretches that show together are noted in <paramref name="runs"/>, if given.
+        /// </summary>
+        public void AddBlock(LowPolyMesher.Triangles to, Color team, int k, List<Run>? runs = null) => All(to, Muted(team), k, runs);
+
+        private void All(LowPolyMesher.Triangles to, Color muted, int k, List<Run>? runs)
+        {
+            float s = ChunkMesher.BlockSize;
+            int first = to.Count;
+            for (int i = _start[k]; i < _start[k + 1]; i++)
+                to.Add(_corners[i * 3] * s, _corners[i * 3 + 1] * s, _corners[i * 3 + 2] * s, _normals[i], Resolve(_colours[i], muted));
+            if (runs != null && to.Count > first) runs.Add(new Run(first, to.Count - first, k, -1));
+            for (int i = _faceStart[k]; i < _faceStart[k + 1]; i++)
+            {
+                int from = to.Count, other = _faces[i].Other;
+                Close(to, k, i);
+                if (runs == null || to.Count == from) continue;
+                // One run with the stretch before it when both show together.
+                if (runs.Count > 0 && runs[^1] is var last && last.Block == k && last.Other == other && last.First + last.Count == from)
+                    runs[^1] = last with { Count = to.Count - last.First };
+                else runs.Add(new Run(from, to.Count - from, k, other));
+            }
+        }
+
+        /// <summary>
+        /// Adds everything box <paramref name="box"/> can ever show to <paramref name="to"/>, which must be empty
+        /// (see <see cref="AddBlock"/>), and returns where each stretch of it lies: worked out the first time, and
+        /// the same ever after (on the main thread).
+        /// </summary>
+        public BoxLayout AddBox(LowPolyMesher.Triangles to, Color team, int box)
+        {
+            var which = Boxes[box];
+            var muted = Muted(team);
+            if (_layouts.TryGetValue(box, out var made))
+            {
+                foreach (int k in which) All(to, muted, k, null);
+                return made;
+            }
+            var runs = new List<Run>();
+            var spans = new (int FirstRun, int Runs, int First, int Count)[which.Length];
+            for (int j = 0; j < which.Length; j++)
+            {
+                int firstRun = runs.Count, first = to.Count;
+                All(to, muted, which[j], runs);
+                spans[j] = (firstRun, runs.Count - firstRun, first, to.Count - first);
+            }
+            Vector3 low = Vector3.Zero, high = Vector3.Zero;
+            for (int i = 0; i < to.Count; i++)
+            {
+                var c = to.Vertices[i];
+                low = i == 0 ? c : low.Min(c);
+                high = i == 0 ? c : high.Max(c);
+            }
+            return _layouts[box] = new BoxLayout { Runs = runs.ToArray(), Blocks = spans, Bounds = new Aabb(low, high - low) };
         }
 
         /// <summary>A flat stretch of face <paramref name="f"/> of the cell at <paramref name="at"/> (in fine voxels across it).</summary>

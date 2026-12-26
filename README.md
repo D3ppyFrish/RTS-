@@ -728,13 +728,25 @@ is those pieces and nothing else.
 - **It keeps its look while it breaks.** A sculpted model is cut up by the blocks of the building it stands for
   (`BuildingModels.Parts.cs`: every triangle goes with one block, the big ones cut along the blocks' faces first, and
   where a block's share meets a block that has gone the break is closed with a rough face, the inside of a wall or the
-  underside of a roof darker). A building with blocks knocked out is its model without those blocks' share, a box of
-  blocks made again at a time (`BuildingDressing.Broken.cs`); what still stands of one that has fallen is drawn the
+  underside of a roof darker). A building with blocks knocked out is its model without those blocks' share, drawn a
+  box of blocks at a time (`BuildingDressing.Broken.cs`); what still stands of one that has fallen is drawn the
   same way until the last of it is down (`PhysicsSystem.Wrecks`, `BuildingStyles` keeps its columns marked); and every
   piece that falls off either is the model's own share of its blocks (`FallingRenderer`, `PieceSource`), drawn from
   both sides (`TerrainMaterials.Broken`). A tower, a wall folding in or a chimney going over (`TopplingSection`) turns
   whole about its foot, and the pieces it breaks into where it lands go on turning the way it went. The models are cut
   up ahead of the first blow (`BuildingModels.Warm`).
+- **What it costs to draw.** The models are dense (a town hall is some 36,000 triangles, a castle keep 77,000), and
+  what a mesh costs to make goes by its triangles, so a building coming down makes each part of itself once. A box
+  with nothing gone from it or round it is one mesh for every building of that model and owner (`WholeBox`), made a
+  box a frame from when a building is first hurt (`WarmBoxes`) and let go a minute after the last use. A box at a
+  break has a mesh of its own (`OwnBox`) holding everything the box can ever show in a fixed order
+  (`BuildingModels.Parts.BoxLayout`, `AddBox`), what does not show now drawn as nothing; when a block comes or goes,
+  only the corners of that block and of the blocks whose share meets its (`Parts.Meets`) are sent to the mesh again
+  (`Send`, the engine's `mesh_surface_update_vertex_region`; `CanSend` checks once that the engine keeps corners
+  where that needs them, and where it does not a box is made again instead). A box with most of it gone at a stroke
+  is made light, as it is. A building drawn broken hands what it is drawn as to its wreck. Rubble pieces fill their
+  boxes of blocks from the piece's own blocks and call only the meshers their blocks need (`LowPolyPieces.Build`),
+  and a piece that is all model is one node (`FallingRenderer.Build`).
 - **What it throws up** (`CombatRenderer.Collapse.cs`, nothing of it part of the state, its dice each event's own so
   a replay looks the same): dust of what a piece was made of rolling out low where it lands, a ring under a heavy one,
   and chips that tumble, hop once and lie (splinters and boards, straw, shards of tile, lumps of stone, clods); dust
@@ -756,7 +768,12 @@ is those pieces and nothing else.
 `print` gives the rules' side (`falling`, `going_over`, `wrecks`, `collapses` (the buildings that have fallen by how:
 crumbled, caved in, blown apart, flattened, burnt, slumped, gone over), `toppled`, `tower_riders`, `tower_dodges`,
 `debris_hits`) and what was drawn (`broken_models`, `model_parts`, `skin_pieces`, `dust`, `thuds`, `crashes`, `falls`,
-`tips`, `cinders`, `collapse_fx`, `building_fires`, `building_smokes`, `blazes`, `jolt`).
+`tips`, `cinders`, `collapse_fx`, `building_fires`, `building_smokes`, `blazes`, `jolt`), and what drawing it took:
+`model_boxes` (box meshes made), `model_boxes_shared` (boxes drawn with a mesh made already) and `model_updates`
+(blocks sent again to a mesh in place), and the milliseconds a frame spent since the last `print`, on average and
+at worst, on falling pieces (`falling_ms`, `falling_worst_ms`), on buildings' dressing, cut models and wrecks
+(`dressing_ms`, `dressing_worst_ms`) and on dust, chips and fire (`collapse_fx_ms`, `collapse_fx_worst_ms`;
+`FrameCost.cs`).
 `scripts/ui-collapse-screenshots.sh` brings a building down each way in test mode and checks them, and
 `scripts/ui-collapse-detail-screenshots.sh` follows one house close up as spearmen hack it down. To film one, run
 the game with Godot's `--fixed-fps 60` and take a `shot` every few `ticks`: the frames then come at even steps of the
