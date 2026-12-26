@@ -93,6 +93,17 @@ public enum Sfx
     Drain,
     /// <summary>A tree springing up: the earth breaking, wood creaking as it stretches, leaves opening with a rush.</summary>
     Grow,
+    // Buildings coming down (see CombatRenderer.Collapse.cs for what is seen of it).
+    /// <summary>Timber coming down: beams cracking through, boards clattering onto one another, a low thump under it.</summary>
+    TimberCrash,
+    /// <summary>Stonework coming down: a deep knock, and stones tumbling over one another after it.</summary>
+    MasonryCrash,
+    /// <summary>A building giving way: its timbers creaking under the strain and cracking one after another, faster and faster.</summary>
+    Groan,
+    /// <summary>A tower hitting the ground whole, or a building flattened: a huge boom that rolls on, and stones spilling long after.</summary>
+    TowerFall,
+    /// <summary>Fire taking hold of a whole building: a rush of flame with a crackle in it.</summary>
+    Whoosh,
 }
 
 /// <summary>The weapons a hit on a unit is heard by (an arrow or bolt counts on its own).</summary>
@@ -205,7 +216,8 @@ public static class SoundBank
         Sfx.Alarm or Sfx.Doom or Sfx.Fanfare or Sfx.Ambush or Sfx.Promoted => 0.6f,
         Sfx.ArrowPlate or Sfx.ArrowMail or Sfx.ArrowFlesh => 0.65f,
         Sfx.SpellSleep or Sfx.Ward or Sfx.SmokePuff => 0.55f,
-        Sfx.Finisher or Sfx.BossSlam => 0.95f,
+        Sfx.Finisher or Sfx.BossSlam or Sfx.TowerFall => 0.95f,
+        Sfx.Groan or Sfx.Whoosh => 0.6f,
         _ => 0.85f,
     };
 
@@ -459,6 +471,79 @@ public static class SoundBank
                     Synth.Tone(b, at, f, f * 1.35f, 0.16f, 0.01f, 0.09f, 0.08f);
                 }
                 Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 1.3f, 0, 0.45f, 0.6f), 3200), 0.3f, 0.5f);
+                return b;
+            }
+            case Sfx.TimberCrash:
+            {
+                var b = Synth.LowPass(Synth.Noise(rng, 1.1f, 0, 0.004f, 0.22f), 900 * v);
+                Synth.Tone(b, 0.01f, 85 * v, 48 * v, 1.0f, 0.004f, 0.16f, 0.07f);
+                for (int k = 0; k < 4; k++) // beams cracking through
+                {
+                    float at = 0.02f + 0.25f * (float)rng.NextDouble();
+                    var crack = Synth.BandPass(Synth.Noise(rng, 0.09f, 0, 0.0005f, 0.012f), 900 + 900 * (float)rng.NextDouble(), 1.5f);
+                    Synth.Mix(b, crack, 0.9f, at);
+                }
+                for (int k = 0; k < 22; k++) // boards clattering down
+                {
+                    float at = 0.06f + 0.75f * (float)rng.NextDouble();
+                    var knock = Synth.BandPass(Synth.Noise(rng, 0.07f, 0, 0.0005f, 0.014f), (260 + 700 * (float)rng.NextDouble()) * v, 5f);
+                    Synth.Mix(b, knock, 0.55f * (1.1f - at), at);
+                }
+                return b;
+            }
+            case Sfx.MasonryCrash:
+            {
+                var b = Synth.LowPass(Synth.Noise(rng, 1.3f, 0, 0.003f, 0.3f), 520 * v);
+                Synth.Tone(b, 0, 72 * v, 36 * v, 1.3f, 0.003f, 0.24f, 0.09f);
+                Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.08f, 0, 0.001f, 0.014f), 1400), 0.5f);
+                for (int k = 0; k < 20; k++) // stones tumbling
+                {
+                    float at = 0.08f + 0.95f * (float)rng.NextDouble();
+                    var stone = Synth.BandPass(Synth.Noise(rng, 0.05f, 0, 0.0005f, 0.009f), 600 + 2000 * (float)rng.NextDouble(), 2.5f);
+                    Synth.Mix(b, stone, 0.4f * (1.25f - at), at);
+                }
+                return b;
+            }
+            case Sfx.Groan:
+            {
+                var b = Synth.Buffer(1.0f);
+                float f = (150 + 50 * (float)rng.NextDouble()) * v;
+                Synth.Saw(b, 0, f, f * 0.7f, 0.5f, 0.08f, 0.45f, 0.3f, 0.08f);
+                Synth.BandPass(b, 520 * v, 3f);
+                for (int k = 0; k < 9; k++) // cracks, closer together toward the end
+                {
+                    float u = k / 8f, at = 0.05f + 0.85f * (1f - (1f - u) * (1f - u));
+                    var crack = Synth.BandPass(Synth.Noise(rng, 0.06f, 0, 0.0005f, 0.01f), 800 + 1400 * (float)rng.NextDouble(), 2f);
+                    Synth.Mix(b, crack, 0.35f + 0.5f * u, at);
+                }
+                Synth.Mix(b, Synth.LowPass(Synth.Brown(rng, 1.0f), 160), 0.5f); // the weight of it shifting
+                return b;
+            }
+            case Sfx.TowerFall:
+            {
+                var b = Synth.LowPass(Synth.Noise(rng, 2.6f, 0, 0.002f, 0.55f), 420 * v);
+                Synth.Tone(b, 0, 62 * v, 24 * v, 2.0f, 0.003f, 0.6f, 0.15f);
+                Synth.Tone(b, 0.06f, 45 * v, 30 * v, 1.0f, 0.02f, 0.7f, 0.2f);
+                Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.14f, 0, 0.001f, 0.025f), 1100), 0.8f);
+                Synth.Mix(b, Synth.Shape(Synth.LowPass(Synth.Brown(rng, 2.4f), 200 * v), 0.05f, 0.8f), 0.9f, 0.05f);
+                for (int k = 0; k < 34; k++) // its stones spilling, fewer and fewer
+                {
+                    float at = 0.12f + 2.1f * (float)(rng.NextDouble() * rng.NextDouble());
+                    var stone = Synth.BandPass(Synth.Noise(rng, 0.06f, 0, 0.0005f, 0.011f), 500 + 2000 * (float)rng.NextDouble(), 2f);
+                    Synth.Mix(b, stone, 0.4f * MathF.Max(0.15f, 1.2f - at * 0.5f), at);
+                }
+                return b;
+            }
+            case Sfx.Whoosh:
+            {
+                var b = Synth.BandPass(Synth.Noise(rng, 1.5f, 0, 0.25f, 0.5f), 420 * v, 0.7f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 1.5f, 0, 0.3f, 0.6f), 180), 0.8f);
+                for (int k = 0; k < 26; k++) // the crackle in it
+                {
+                    float at = 0.1f + 1.2f * (float)rng.NextDouble();
+                    var snap = Synth.HighPass(Synth.Noise(rng, 0.02f, 0, 0.0003f, 0.004f), 2000 + 2000 * (float)rng.NextDouble());
+                    Synth.Mix(b, snap, 0.5f, at);
+                }
                 return b;
             }
             case Sfx.EarthCrumble:

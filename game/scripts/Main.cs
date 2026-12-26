@@ -905,6 +905,7 @@ public partial class Main : Node3D
         // What comes down raises its dust, throws its chips and burns in the combat renderer's effects; the flames are the ambience's.
         _fallingRenderer.Follow(_combatRenderer);
         _ambience.BuildingFlames = _combatRenderer.BuildingFlames;
+        _sounds.BuildingFlames = _combatRenderer.BuildingFlames;
         _combatRenderer.FlamesChanged += _ambience.RebuildSoon;
         _spellRenderer = new SpellRenderer();
         _match.AddChild(_spellRenderer);

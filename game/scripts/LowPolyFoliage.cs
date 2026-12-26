@@ -911,8 +911,15 @@ public static class LowPolyFoliage
                 else Herb(output, x, y, z, ref r);
                 continue;
             }
-            if (!cover || !LowPolyMesher.IsSmooth(b) || padded[Pad(x, y + 1, z)] != BlockType.Air) continue;
+            if (!LowPolyMesher.IsSmooth(b) || padded[Pad(x, y + 1, z)] != BlockType.Air) continue;
             var rng = new Rng(LowPolyMesher.Hash(wx, wy, wz) ^ 0x6A55u);
+            if (BlockInfo.IsRubble(b))
+            {
+                // What is left of something built is seen from afar too: a ruin is a landmark.
+                Wreckage(padded, output, b, x, y, z, ref rng, cover);
+                continue;
+            }
+            if (!cover) continue;
             switch (b)
             {
                 case BlockType.Grass:
@@ -939,28 +946,276 @@ public static class LowPolyFoliage
                 case BlockType.Soil:
                     if (rng.Next() < 0.2f) Tuft(output, x, y, z, ref rng, GrassShades[1], 3, 0.6f);
                     break;
-                // Rubble (smoothed into a heap, see LowPolyMesher.SmoothedToo): broken stones on a heap of stone,
-                // splintered beams on a heap of a wooden building.
-                case BlockType.StoneRubble or BlockType.OreRubble or BlockType.CoalRubble:
-                    Rock(output, x, y, z, ref rng, rng.Range(0.16f, 0.3f), false);
-                    if (rng.Next() < 0.5f) Rock(output, x, y, z, ref rng, rng.Range(0.1f, 0.2f), false);
-                    break;
-                case BlockType.WoodRubble or BlockType.Rubble:
-                    if (rng.Next() < 0.75f) Beam(output, x, y, z, ref rng);
-                    if (rng.Next() < 0.3f) Rock(output, x, y, z, ref rng, rng.Range(0.1f, 0.18f), false);
-                    break;
             }
         }
     }
 
-    /// <summary>A splintered beam lying half on a heap of rubble, one end up.</summary>
-    private static void Beam(LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r)
+    // ---------------------------------------------------------------------------------------------- wreckage
+
+    private static readonly Color[] BeamShades = { new(0.31f, 0.22f, 0.15f), new(0.39f, 0.28f, 0.18f), new(0.45f, 0.34f, 0.23f), new(0.27f, 0.2f, 0.15f) };
+    private static readonly Color[] BoardShades = { new(0.55f, 0.41f, 0.26f), new(0.49f, 0.36f, 0.23f), new(0.61f, 0.47f, 0.3f), new(0.43f, 0.32f, 0.21f) };
+    private static readonly Color SplitWood = new(0.74f, 0.6f, 0.4f);
+    private static readonly Color[] StrawShades = { new(0.74f, 0.62f, 0.32f), new(0.65f, 0.53f, 0.27f), new(0.8f, 0.7f, 0.4f) };
+    private static readonly Color[] AshlarShades = { new(0.62f, 0.6f, 0.56f), new(0.55f, 0.54f, 0.52f), new(0.68f, 0.66f, 0.61f) };
+
+    /// <summary>
+    /// What lies on a heap of rubble (the heap itself is smoothed into a mound with the ground, see
+    /// <see cref="LowPolyMesher.SmoothedToo"/>), so that it reads as what is left of something built and not as a
+    /// hill of earth. On timber: broken beams and boards lying every way down its sides, some standing out of it
+    /// on end, their broken ends pale and jagged. On stone: rough stones and, in a building's heap, squared ones
+    /// thrown about. On the earth and thatch between a building's timbers: straw, and a board or two; on earth out
+    /// in the open only clods. <paramref name="near"/> the camera there is more of it, and the small things too.
+    /// </summary>
+    private static void Wreckage(ReadOnlySpan<BlockType> padded, LowPolyMesher.Triangles o, BlockType b, int x, int y, int z, ref Rng r, bool near)
     {
-        float fx = r.Range(0.3f, 0.7f), fz = r.Range(0.3f, 0.7f);
-        var foot = new Vector3(x + fx, LowPolyMesher.TopAt(x, y, z, fx, fz) + 0.02f, z + fz);
+        // Whether this is part of what a building left: timber beside it, or under the next block.
+        bool timber = b == BlockType.WoodRubble, built = timber;
+        for (int dy = -1; dy <= 1 && !built; dy++)
+        for (int dz = -1; dz <= 1 && !built; dz++)
+        for (int dx = -1; dx <= 1 && !built; dx++)
+            built = padded[Pad(x + dx, y + dy, z + dz)] == BlockType.WoodRubble;
+        switch (b)
+        {
+            case BlockType.WoodRubble:
+            {
+                int n = near ? 2 + (int)(r.Next() * 2.5f) : 1 + (int)(r.Next() * 1.5f);
+                for (int i = 0; i < n; i++)
+                {
+                    float pick = r.Next();
+                    if (pick < 0.4f) Beam(o, x, y, z, ref r, pick < 0.1f);
+                    else if (pick < 0.86f) Board(o, x, y, z, ref r);
+                    else Beam(o, x, y, z, ref r, true, 0.55f);
+                }
+                if (near && r.Next() < 0.2f) Rock(o, x, y, z, ref r, r.Range(0.1f, 0.18f), false);
+                Spill(padded, o, x, y, z, ref r, 0.6f);
+                break;
+            }
+            case BlockType.StoneRubble or BlockType.OreRubble or BlockType.CoalRubble:
+                Rock(o, x, y, z, ref r, r.Range(0.16f, 0.3f), false);
+                if (near && r.Next() < 0.5f) Rock(o, x, y, z, ref r, r.Range(0.1f, 0.2f), false);
+                if (b != BlockType.StoneRubble) break;
+                // Squared stones of a wall among the rough ones, and now and then a piece of the wall itself.
+                if (r.Next() < 0.8f) Ashlar(o, x, y, z, ref r, 1f);
+                if (near && r.Next() < 0.5f) Ashlar(o, x, y, z, ref r, 1f);
+                if (r.Next() < 0.22f) Ashlar(o, x, y, z, ref r, 2.1f);
+                if (built && r.Next() < 0.45f) Board(o, x, y, z, ref r);
+                if (built) Spill(padded, o, x, y, z, ref r, 0.3f);
+                break;
+            case BlockType.Rubble:
+                if (built)
+                {
+                    if (r.Next() < 0.6f) Board(o, x, y, z, ref r);
+                    if (r.Next() < 0.3f) Beam(o, x, y, z, ref r, false);
+                    Spill(padded, o, x, y, z, ref r, 0.4f);
+                    if (near)
+                    {
+                        int tufts = 1 + (int)(r.Next() * 2.2f);
+                        for (int i = 0; i < tufts; i++) Straw(o, x, y, z, ref r);
+                    }
+                }
+                else if (near)
+                {
+                    // Clods of the earth that fell.
+                    if (r.Next() < 0.6f) Rock(o, x, y, z, ref r, r.Range(0.1f, 0.2f), false, 0.36f, 0.82f);
+                    if (r.Next() < 0.3f) Rock(o, x, y, z, ref r, r.Range(0.08f, 0.14f), false);
+                }
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Timbers spilling down the sides of a heap: over each edge of block (x, y, z) where the heap drops away, as
+    /// often as <paramref name="chance"/>, a beam or a board leaning from the top of the block down its side.
+    /// </summary>
+    private static void Spill(ReadOnlySpan<BlockType> padded, LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r, float chance)
+    {
+        for (int side = 0; side < 4; side++)
+        {
+            int dx = side == 0 ? 1 : side == 1 ? -1 : 0, dz = side == 2 ? 1 : side == 3 ? -1 : 0;
+            float dice = r.Next(), along = r.Range(-0.35f, 0.35f), reach = r.Range(0.5f, 0.95f), drop = r.Range(0.55f, 1.05f), turn = r.Range(-0.5f, 0.5f);
+            if (dice >= chance || BlockInfo.IsSolid(padded[Pad(x + dx, y, z + dz)])) continue;
+            float fx = Mathf.Clamp(0.5f + dx * 0.32f + dz * along, 0.05f, 0.95f), fz = Mathf.Clamp(0.5f + dz * 0.32f + dx * along, 0.05f, 0.95f);
+            var top = new Vector3(x + fx, LowPolyMesher.TopAt(x, y, z, fx, fz) + 0.06f, z + fz);
+            var way = new Vector3(dx + dz * turn, 0, dz + dx * turn).Normalized();
+            var foot = top + way * reach - Vector3.Up * drop;
+            bool board = r.Next() < 0.55f;
+            var shades = board ? BoardShades : BeamShades;
+            var colour = shades[(int)(r.Next() * shades.Length) % shades.Length] * r.Range(0.9f, 1.1f);
+            float wide = board ? r.Range(0.1f, 0.16f) : r.Range(0.08f, 0.12f), thick = board ? r.Range(0.025f, 0.04f) : wide * r.Range(0.75f, 1f);
+            Timber(o, top - (foot - top).Normalized() * r.Range(0.1f, 0.35f), foot, wide, thick, r.Range(-0.4f, 0.4f), colour, ref r, r.Next() < 0.6f, false);
+        }
+    }
+
+    /// <summary>The height of the top of ground block (x, y, z) at a point on it, and how steeply it climbs the way <paramref name="dir"/> goes there.</summary>
+    private static (float Height, float Slope) Seat(int x, int y, int z, float fx, float fz, Vector3 dir)
+    {
+        float h = LowPolyMesher.TopAt(x, y, z, fx, fz);
+        const float e = 0.2f;
+        float ax = Mathf.Clamp(fx - dir.X * e, 0f, 1f), az = Mathf.Clamp(fz - dir.Z * e, 0f, 1f);
+        float bx = Mathf.Clamp(fx + dir.X * e, 0f, 1f), bz = Mathf.Clamp(fz + dir.Z * e, 0f, 1f);
+        float run = new Vector2(bx - ax, bz - az).Length();
+        float slope = run < 0.05f ? 0f : (LowPolyMesher.TopAt(x, y, z, bx, bz) - LowPolyMesher.TopAt(x, y, z, ax, az)) / run;
+        return (h, Mathf.Clamp(slope, -1.2f, 1.2f));
+    }
+
+    /// <summary>
+    /// A broken beam on a heap of rubble: lying down its side, one end lifted a little, or (<paramref name="up"/>)
+    /// standing out of it on end; a thin one (<paramref name="girth"/> under 1) is a splintered stake.
+    /// </summary>
+    private static void Beam(LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r, bool up, float girth = 1f)
+    {
+        float fx = r.Range(0.15f, 0.85f), fz = r.Range(0.15f, 0.85f);
         float ang = r.Next() * Mathf.Tau;
-        var tip = foot + new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * r.Range(0.5f, 0.8f) + Vector3.Up * r.Range(0.1f, 0.3f);
-        Log(o, foot, tip, r.Range(0.06f, 0.09f), (uint)(r.Next() * 65535f) << 8, true, true);
+        var dir = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang));
+        var (h, slope) = Seat(x, y, z, fx, fz, dir);
+        float half = r.Range(0.08f, 0.12f) * girth;
+        var colour = BeamShades[(int)(r.Next() * BeamShades.Length) % BeamShades.Length] * r.Range(0.9f, 1.1f);
+        float roll = r.Range(-0.5f, 0.5f);
+        if (up)
+        {
+            // Its foot in the heap, leaning out of it.
+            float len = r.Range(0.8f, 1.5f) * (girth < 1f ? 0.75f : 1f), lean = r.Range(0.15f, 0.7f);
+            var foot = new Vector3(x + fx, h - 0.15f, z + fz);
+            var tip = foot + (dir * lean + Vector3.Up).Normalized() * len;
+            Timber(o, foot, tip, half, half * r.Range(0.75f, 1f), roll, colour, ref r, false, true);
+            return;
+        }
+        float length = r.Range(0.9f, 1.7f);
+        var mid = new Vector3(x + fx, h + half * 0.55f, z + fz);
+        var along = (dir + Vector3.Up * (slope * 0.85f + r.Range(-0.04f, 0.14f))).Normalized();
+        Timber(o, mid - along * (length * 0.5f), mid + along * (length * 0.5f), half, half * r.Range(0.75f, 1f), roll, colour, ref r, r.Next() < 0.5f, true);
+    }
+
+    /// <summary>A board torn off a wall or a floor, lying on a heap of rubble the way its side slopes: thin, flat, one end split.</summary>
+    private static void Board(LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r)
+    {
+        float fx = r.Range(0.1f, 0.9f), fz = r.Range(0.1f, 0.9f);
+        float ang = r.Next() * Mathf.Tau;
+        var dir = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang));
+        var (h, slope) = Seat(x, y, z, fx, fz, dir);
+        float length = r.Range(0.7f, 1.35f), wide = r.Range(0.1f, 0.16f), thick = r.Range(0.025f, 0.04f);
+        var colour = BoardShades[(int)(r.Next() * BoardShades.Length) % BoardShades.Length] * r.Range(0.9f, 1.1f);
+        var mid = new Vector3(x + fx, h + thick + 0.03f + r.Range(0f, 0.08f), z + fz);
+        var along = (dir + Vector3.Up * (slope * 0.9f + r.Range(-0.05f, 0.2f))).Normalized();
+        Timber(o, mid - along * (length * 0.5f), mid + along * (length * 0.5f), wide, thick, r.Range(-0.35f, 0.35f), colour, ref r, r.Next() < 0.35f, true);
+    }
+
+    /// <summary>
+    /// A squared timber from <paramref name="a"/> to <paramref name="b"/>, <paramref name="wide"/> and
+    /// <paramref name="thick"/> either side of its middle and rolled <paramref name="roll"/> about its length. A
+    /// broken end is jagged and shows the pale wood inside: the far end if <paramref name="farBroken"/>, the near
+    /// one if <paramref name="nearBroken"/>.
+    /// </summary>
+    private static void Timber(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, float wide, float thick, float roll, Color colour, ref Rng r,
+        bool nearBroken, bool farBroken)
+    {
+        var axis = b - a;
+        float length = axis.Length();
+        if (length < 0.01f) return;
+        axis /= length;
+        var side = axis.Cross(Vector3.Up);
+        side = side.LengthSquared() < 1e-4f ? Vector3.Right : side.Normalized();
+        var over = side.Cross(axis);
+        var u = side * Mathf.Cos(roll) + over * Mathf.Sin(roll);
+        var v = axis.Cross(u);
+        Span<Vector3> pa = stackalloc Vector3[4];
+        Span<Vector3> pb = stackalloc Vector3[4];
+        float jag = Math.Min(0.3f, length * 0.22f);
+        for (int k = 0; k < 4; k++)
+        {
+            var d = u * ((k is 1 or 2 ? 1f : -1f) * wide) + v * ((k >= 2 ? 1f : -1f) * thick);
+            pa[k] = a + d + (nearBroken ? axis * (r.Next() * jag) : Vector3.Zero);
+            pb[k] = b + d - (farBroken ? axis * (r.Next() * jag) : Vector3.Zero);
+        }
+        var mid = (a + b) * 0.5f;
+        colour.A = LowPolyMesher.SmoothMark;
+        var pale = SplitWood * r.Range(0.85f, 1.05f);
+        pale.A = LowPolyMesher.SmoothMark;
+        var end = Tint(colour, 0.8f);
+        for (int k = 0; k < 4; k++)
+        {
+            int j = (k + 1) % 4;
+            var c = Tint(colour, k % 2 == 0 ? 1f : 0.88f);
+            Tri(o, pa[k], pa[j], pb[j], Out(mid, pa[k], pa[j], pb[j]), c, 0, 0, 0);
+            Tri(o, pa[k], pb[j], pb[k], Out(mid, pa[k], pb[j], pb[k]), c, 0, 0, 0);
+        }
+        Tri(o, pa[0], pa[1], pa[2], -axis, nearBroken ? pale : end, 0, 0, 0);
+        Tri(o, pa[0], pa[2], pa[3], -axis, nearBroken ? pale : end, 0, 0, 0);
+        Tri(o, pb[0], pb[1], pb[2], axis, farBroken ? pale : end, 0, 0, 0);
+        Tri(o, pb[0], pb[2], pb[3], axis, farBroken ? pale : end, 0, 0, 0);
+    }
+
+    /// <summary>
+    /// A squared stone of a wall thrown down on a heap, lying any way up; <paramref name="size"/> over 1 is a piece
+    /// of the wall, several stones still together.
+    /// </summary>
+    private static void Ashlar(LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r, float size)
+    {
+        float fx = r.Range(0.15f, 0.85f), fz = r.Range(0.15f, 0.85f);
+        float ang = r.Next() * Mathf.Tau;
+        var dir = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang));
+        var (h, slope) = Seat(x, y, z, fx, fz, dir);
+        float length = r.Range(0.3f, 0.5f) * size, wide = r.Range(0.13f, 0.2f) * size, thick = r.Range(0.11f, 0.17f) * size;
+        var colour = AshlarShades[(int)(r.Next() * AshlarShades.Length) % AshlarShades.Length] * r.Range(0.92f, 1.06f);
+        var mid = new Vector3(x + fx, h + thick * 0.45f, z + fz);
+        var along = (dir + Vector3.Up * (slope * 0.8f + r.Range(-0.15f, 0.3f))).Normalized();
+        Slab(o, mid - along * (length * 0.5f), mid + along * (length * 0.5f), wide, thick, r.Range(-0.6f, 0.6f), colour);
+    }
+
+    /// <summary>A plain box from <paramref name="a"/> to <paramref name="b"/>, each side its own shade.</summary>
+    private static void Slab(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, float wide, float thick, float roll, Color colour)
+    {
+        var axis = (b - a).Normalized();
+        var side = axis.Cross(Vector3.Up);
+        side = side.LengthSquared() < 1e-4f ? Vector3.Right : side.Normalized();
+        var over = side.Cross(axis);
+        var u = side * Mathf.Cos(roll) + over * Mathf.Sin(roll);
+        var v = axis.Cross(u);
+        Span<Vector3> pa = stackalloc Vector3[4];
+        Span<Vector3> pb = stackalloc Vector3[4];
+        for (int k = 0; k < 4; k++)
+        {
+            var d = u * ((k is 1 or 2 ? 1f : -1f) * wide) + v * ((k >= 2 ? 1f : -1f) * thick);
+            pa[k] = a + d;
+            pb[k] = b + d;
+        }
+        var mid = (a + b) * 0.5f;
+        colour.A = LowPolyMesher.SmoothMark;
+        for (int k = 0; k < 4; k++)
+        {
+            int j = (k + 1) % 4;
+            var c = Tint(colour, k % 2 == 0 ? 1f : 0.9f);
+            Tri(o, pa[k], pa[j], pb[j], Out(mid, pa[k], pa[j], pb[j]), c, 0, 0, 0);
+            Tri(o, pa[k], pb[j], pb[k], Out(mid, pa[k], pb[j], pb[k]), c, 0, 0, 0);
+        }
+        var end = Tint(colour, 0.94f);
+        Tri(o, pa[0], pa[1], pa[2], -axis, end, 0, 0, 0);
+        Tri(o, pa[0], pa[2], pa[3], -axis, end, 0, 0, 0);
+        Tri(o, pb[0], pb[1], pb[2], axis, end, 0, 0, 0);
+        Tri(o, pb[0], pb[2], pb[3], axis, end, 0, 0, 0);
+    }
+
+    /// <summary>Straw of a fallen thatch: a flattened tuft of pale stalks lying every way, still.</summary>
+    private static void Straw(LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r)
+    {
+        float fx = r.Range(0.1f, 0.9f), fz = r.Range(0.1f, 0.9f);
+        var foot = new Vector3(x + fx, LowPolyMesher.TopAt(x, y, z, fx, fz) + 0.01f, z + fz);
+        var colour = StrawShades[(int)(r.Next() * StrawShades.Length) % StrawShades.Length];
+        int n = 4 + (int)(r.Next() * 3);
+        float spin = r.Next() * Mathf.Tau;
+        for (int i = 0; i < n; i++)
+        {
+            float ang = spin + i * Mathf.Tau / n + r.Range(-0.4f, 0.4f);
+            var dir = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang));
+            var b = foot + dir * r.Range(0f, 0.06f);
+            var tip = b + dir * r.Range(0.25f, 0.5f) + Vector3.Up * r.Range(0.03f, 0.16f);
+            var c = colour * r.Range(0.88f, 1.1f);
+            c.A = LowPolyMesher.SmoothMark;
+            var across = new Vector3(-Mathf.Sin(ang), 0, Mathf.Cos(ang)) * r.Range(0.03f, 0.05f);
+            var face = (across * 2f).Cross(tip - b);
+            Tri(o, b - across, b + across, tip, face, c, 0f, 0f, 0f, lift: 3f);
+            Tri(o, b - across, b + across, tip, -face, c, 0f, 0f, 0f, lift: 3f);
+        }
     }
 
     /// <summary>Whether a block of ground has water beside it, level with its top.</summary>
@@ -1059,13 +1314,14 @@ public static class LowPolyFoliage
     }
 
     /// <summary>A stone: a few rough facets on the ground; a boulder has a second ring, so it stands higher and rounder.</summary>
-    private static void Rock(LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r, float size, bool boulder)
+    private static void Rock(LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r, float size, bool boulder, float tone = 0.52f, float earth = 0.98f)
     {
         float fx = r.Range(0.25f, 0.75f), fz = r.Range(0.25f, 0.75f);
         float gy = LowPolyMesher.TopAt(x, y, z, fx, fz) - size * 0.2f;
         var foot = new Vector3(x + fx, gy, z + fz);
-        float grey = r.Range(0.44f, 0.6f);
-        var colour = new Color(grey, grey * 0.98f, grey * 0.95f, LowPolyMesher.SmoothMark);
+        // Grey stone, or (earth under 0.98) a clod: browner the lower that is.
+        float grey = tone + r.Range(-0.08f, 0.08f);
+        var colour = new Color(grey, grey * earth, grey * earth * (earth - 0.01f), LowPolyMesher.SmoothMark);
         const int n = 5;
         float spin = r.Next() * Mathf.Tau;
         Span<Vector3> low = stackalloc Vector3[n];

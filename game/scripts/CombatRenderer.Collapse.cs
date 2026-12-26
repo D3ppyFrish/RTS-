@@ -962,8 +962,9 @@ public partial class CombatRenderer
         float hx = (f.X1 - f.X0) * 0.5f, hz = (f.Z1 - f.Z0) * 0.5f, r = Math.Max(hx, hz), high = f.Top - f.Base;
         var ground = new Vector3(mid.X, GroundAt(mid.X, mid.Z, f.Level), mid.Z);
 
-        // It shudders: dust jolted out from under its eaves and out of its walls all round, sifting down them.
-        if (t < 1.5f)
+        // It shudders: dust jolted out from under its eaves and out of its walls all round, sifting down them
+        // (not one that goes over whole: that tears at its foot, see DrawTip).
+        if (t < 1.5f && f.Style != CollapseStyle.Toppled)
         {
             float eaves = f.Eaves - f.Base;
             int n = N(Math.Clamp((int)((hx + hz) * 6f), 8, 28));
@@ -975,8 +976,10 @@ public partial class CombatRenderer
                 float u = own / lasts;
                 var (p, away) = Edge(f, (k + q0) / n);
                 p.Y = f.Base + eaves * (0.45f + 0.55f * q1) - 0.8f * own * (0.4f + 0.6f * q3);
-                p += away * (0.05f + 0.7f * (1f - Mathf.Exp(-4f * own)) * (0.5f + 0.5f * q2)) + _wind * (0.25f * own * u);
-                Puff(p, (0.15f + 0.5f * Mathf.Sqrt(u)) * (0.7f + 0.6f * q3), Lit(shade.Lerp(light, 0.4f + 0.6f * q1), 0.5f * Math.Min(1f, own / 0.05f) * (1f - u)), q0 * 8f, 1.1f);
+                // Clear of the wall, or the wall cuts each puff in half and it reads as a pane of glass on it.
+                float rad = (0.15f + 0.5f * Mathf.Sqrt(u)) * (0.7f + 0.6f * q3);
+                p += away * (rad * 0.8f + 0.7f * (1f - Mathf.Exp(-4f * own)) * (0.5f + 0.5f * q2)) + _wind * (0.25f * own * u);
+                Puff(p, rad, Lit(shade.Lerp(light, 0.4f + 0.6f * q1), 0.4f * Math.Min(1f, own / 0.05f) * (1f - u)), q0 * 8f, 1.3f);
             }
             // And the first bits of it shaken loose.
             Scatter(new Vector3(mid.X, f.Eaves, mid.Z), ground.Y, t, f.Seed ^ 0x5dU, N(Math.Clamp((int)((hx + hz) * 2.5f), 4, 12)), 2.6f + r * 0.5f,

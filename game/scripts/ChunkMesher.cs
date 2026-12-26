@@ -514,7 +514,7 @@ public static class ChunkMesher
         BlockType.StoneRubble => new Color(0.4f, 0.39f, 0.38f),
         BlockType.OreRubble => new Color(0.52f, 0.36f, 0.28f),
         BlockType.CoalRubble => new Color(0.22f, 0.21f, 0.22f),
-        BlockType.WoodRubble => new Color(0.5f, 0.37f, 0.22f),
+        BlockType.WoodRubble => new Color(0.37f, 0.29f, 0.21f),
         BlockType.TreeRubble => new Color(0.4f, 0.27f, 0.16f),
         BlockType.PineWood => new Color(0.33f, 0.22f, 0.14f),
         BlockType.BirchWood => new Color(0.86f, 0.84f, 0.78f),

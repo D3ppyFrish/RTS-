@@ -4,6 +4,7 @@ using Godot;
 using Rts.Sim;
 using Rts.Sim.Economy;
 using Rts.Sim.Units;
+using Rts.Sim.World;
 
 namespace Rts.Game.Sound;
 
@@ -284,15 +285,19 @@ public partial class Sounds : Node3D
             if (seen.Hurt && !_aliveNext.ContainsKey(id) && u.IndexOf(id) < 0) Want(Sfx.Death, seen.At);
         (_alive, _aliveNext) = (_aliveNext, _alive);
 
-        // Ground and trees coming down.
+        // Ground and trees coming down, and pieces of buildings: timber cracks and clatters, stone booms and
+        // tumbles, the bigger the piece the deeper.
         foreach (var l in _sim.Physics.Landings)
         {
             if (!_fog.Sees(l.X, l.Z)) continue;
             var at = new Vector3(l.X + 0.5f, l.Y + 0.5f, l.Z + 0.5f) * bs;
             if (l.Section == 0) Want(Sfx.TreeFall, at);
             else if (l.Splash) Want(Sfx.Splash, at);
+            else if (l.Building && l.Blocks >= 3)
+                Want(Timber(l.Of) ? Sfx.TimberCrash : Sfx.MasonryCrash, at, Mathf.Clamp(l.Blocks / 10f - 3f, -3f, 3f), Mathf.Clamp(1.2f - l.Blocks / 70f, 0.8f, 1.2f));
             else Want(l.Broke || l.Blocks >= 12 ? Sfx.Rumble : Sfx.StoneDrop, at);
         }
+        Collapses(tick, bs);
 
         // Lightning: thunder wherever it fell in sight, loud near and rolling far off.
         foreach (var s in _sim.Lightning.Recent)
@@ -436,7 +441,8 @@ public partial class Sounds : Node3D
     /// <summary>How much a kind of sound matters when there are more than can be played.</summary>
     private static float Weight(Sfx s) => s switch
     {
-        Sfx.BossSlam or Sfx.BossWindup or Sfx.Finisher => 4f,
+        Sfx.BossSlam or Sfx.BossWindup or Sfx.Finisher or Sfx.TowerFall => 4f,
+        Sfx.Groan or Sfx.Whoosh or Sfx.TimberCrash or Sfx.MasonryCrash => 2.2f,
         Sfx.Blast or Sfx.Conduct or Sfx.Shatter or Sfx.Freeze or Sfx.SpellEarth or Sfx.SpellWater or Sfx.SpellDark or Sfx.SpellSleep => 2.5f,
         Sfx.IceBreak or Sfx.Drain or Sfx.Grow => 2f,
         Sfx.Death or Sfx.TreeFall or Sfx.Rumble or Sfx.HeavyImpact => 1.8f,
@@ -532,7 +538,9 @@ public partial class Sounds : Node3D
         Sfx.HeavyImpact or Sfx.SmokePuff or Sfx.Melt => -11f,
         Sfx.Blast or Sfx.Rumble or Sfx.TreeFall or Sfx.SpellEarth or Sfx.SpellWater or Sfx.SpellDark or Sfx.Shatter or Sfx.Conduct => -8f,
         Sfx.Finisher or Sfx.BossWindup => -6f,
-        Sfx.BossSlam => -4f,
+        Sfx.BossSlam or Sfx.TowerFall => -4f,
+        Sfx.TimberCrash or Sfx.MasonryCrash => -7f,
+        Sfx.Groan or Sfx.Whoosh => -9f,
         Sfx.EarthHeave or Sfx.EarthCrumble => -8f,
         Sfx.IceBreak or Sfx.Drain or Sfx.Grow => -10f,
         _ => -10f,
@@ -732,10 +740,9 @@ public partial class Sounds : Node3D
         _loops[l].VolumeDb = v < 0.001f ? -80f : Mathf.LinearToDb(v);
     }
 
-    /// <summary>How loud fire is round the camera's ground point (0..1): burning blocks seen near it, the nearer and more the louder.</summary>
+    /// <summary>How loud fire is round the camera's ground point (0..1): burning blocks and buildings alight seen near it, the nearer and more the louder.</summary>
     private float FireNear()
     {
-        if (_sim.Fire.Count == 0) return 0;
         float bs = ChunkMesher.BlockSize, range = HearRange, sum = 0;
         foreach (var (x, y, z) in _sim.Fire.All())
         {
@@ -743,7 +750,65 @@ public partial class Sounds : Node3D
             float d = new Vector2(x * bs - Focus.X, z * bs - Focus.Z).Length();
             if (d < range) sum += 1 - d / range;
         }
+        // The flames on buildings are found only where the player sees (see CombatRenderer.FindBlazes).
+        if (BuildingFlames != null)
+            foreach (var (at, size, _) in BuildingFlames)
+            {
+                float d = new Vector2(at.X - Focus.X, at.Z - Focus.Z).Length();
+                if (d < range) sum += (1 - d / range) * size;
+            }
         return Mathf.Clamp(sum / 12f, 0, 1);
+    }
+
+    /// <summary>The flames burning on buildings now (see <see cref="CombatRenderer.BuildingFlames"/>), heard in the fire's crackle.</summary>
+    public IReadOnlyList<(Vector3 At, float Size, float Seed)>? BuildingFlames { get; set; }
+
+    private static bool Timber(BlockType t) => FireSystem.Flammable(t) || t is BlockType.WoodRubble or BlockType.TreeRubble or BlockType.CharredWood;
+
+    private readonly HashSet<int> _wrecksHeard = new();
+    private readonly List<int> _wrecksGone = new();
+
+    /// <summary>
+    /// Buildings coming down: one that gives way groans first (a flattened one has no time to: it booms; fire
+    /// takes one with a rush), and a piece that went over whole crashes where it lands, a tower's with a boom.
+    /// </summary>
+    private void Collapses(long tick, float bs)
+    {
+        var physics = _sim.Physics;
+        foreach (var w in physics.Wrecks)
+        {
+            if (!_wrecksHeard.Add(w.Id) || w.Started < tick - 1) continue;
+            int mx = (w.X + w.MaxX) / 2, mz = (w.Z + w.MaxZ) / 2;
+            if (!_fog.Sees(mx, mz)) continue;
+            var at = new Vector3(mx + 0.5f, w.Y + w.Height * 0.5f, mz + 0.5f) * bs;
+            // The bigger the building, the deeper its voice.
+            float pitch = Mathf.Clamp(1.25f - w.Blocks / 500f, 0.7f, 1.25f);
+            switch (w.Style)
+            {
+                case CollapseStyle.Flattened: Want(Sfx.TowerFall, at, 0f, Math.Min(1.3f, pitch + 0.25f)); break;
+                case CollapseStyle.Burnt: Want(Sfx.Whoosh, at, 2f, pitch); break;
+                case CollapseStyle.Blown: Want(Sfx.TimberCrash, at, 3f, pitch * 0.9f); break;
+                default: Want(Sfx.Groan, at, 3f, pitch); break;
+            }
+        }
+        if (_wrecksHeard.Count > 64)
+        {
+            _wrecksGone.Clear();
+            foreach (int id in _wrecksHeard)
+            {
+                bool live = false;
+                foreach (var w in physics.Wrecks) live |= w.Id == id;
+                if (!live) _wrecksGone.Add(id);
+            }
+            foreach (int id in _wrecksGone) _wrecksHeard.Remove(id);
+        }
+        foreach (var s in physics.Smashes)
+        {
+            if (!_fog.Sees(s.X, s.Z)) continue;
+            var at = new Vector3(s.X + 0.5f, s.Y + 0.5f, s.Z + 0.5f) * bs;
+            if (s.Heavy) Want(Sfx.TowerFall, at, 2f, Mathf.Clamp(1.15f - s.Blocks / 600f, 0.75f, 1.15f));
+            else Want(Timber(s.Of) ? Sfx.TimberCrash : Sfx.MasonryCrash, at, 2f, Mathf.Clamp(1.1f - s.Blocks / 120f, 0.75f, 1.1f));
+        }
     }
 
     /// <summary>The loops' levels and what has played, for scripted checks.</summary>
