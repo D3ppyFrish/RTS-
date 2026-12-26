@@ -58,6 +58,8 @@ public sealed class Kraken
     /// <summary>Times it was beaten off a boat it held, and times its prey got out of the ring.</summary>
     public int BeatenOff { get; internal set; }
     public int Missed { get; internal set; }
+    /// <summary>Times its prey got out of the ring on the hunt out now: at <see cref="KrakenDef.Misses"/> it gives up.</summary>
+    public int HuntMissed { get; internal set; }
     /// <summary>Times its free arms lashed a boat coming to the rescue.</summary>
     public int Lashes { get; internal set; }
     /// <summary>It has been killed: nothing more happens here.</summary>
@@ -347,6 +349,7 @@ public sealed partial class MonsterSystem
         }
         k.HuntEnds = tick + def.GiveUpTicks;
         k.Dragged = 0;
+        k.HuntMissed = 0;
         Become(k, KrakenState.Hunting);
         Hunt(k, prey);
     }
@@ -511,6 +514,7 @@ public sealed partial class MonsterSystem
         {
             // Its prey got out of the ring in time: it thrashes at the surface, then hunts on.
             k.Missed++;
+            k.HuntMissed++;
             Become(k, KrakenState.Thrashing);
             Tell(k, i, 1);
             return;
@@ -641,7 +645,9 @@ public sealed partial class MonsterSystem
     {
         if (Spent(k, def, i)) return;
         if (_sim.Tick - k.Since < def.ThrashTicks) return;
-        if (_sim.Tick >= k.HuntEnds) Dive(k);
+        // Missed too often, it gives up: boats that keep slipping its arms are not worth the hunt (it used to rise
+        // round the same fishing boat every few seconds for the whole hunt).
+        if (_sim.Tick >= k.HuntEnds || k.HuntMissed >= def.Misses) Dive(k);
         else Become(k, KrakenState.Hunting);
     }
 
@@ -689,7 +695,7 @@ public sealed partial class MonsterSystem
             mix(k.Lair.Id); mix(k.Lair.X); mix(k.Lair.Z); mix(k.Lair.Cleared ? 1 : 0); mix(k.Lair.ClearedBy); mix(k.Lair.LastBeatenBy);
             foreach (int n in k.Lair.Hoard) mix(n);
             mix(k.Unit); mix((int)k.State); mix(k.Since); mix(k.NextHunt); mix(k.HuntEnds); mix(k.Prey); mix(k.Gripped);
-            mix(k.RiseX.Raw); mix(k.RiseZ.Raw); mix(k.Dragged); mix(k.Sunk); mix(k.BeatenOff); mix(k.Missed); mix(k.Done ? 1 : 0);
+            mix(k.RiseX.Raw); mix(k.RiseZ.Raw); mix(k.Dragged); mix(k.Sunk); mix(k.BeatenOff); mix(k.Missed); mix(k.HuntMissed); mix(k.Done ? 1 : 0);
             mix(k.Stirred ? 1 : 0); mix(k.Fled ? 1 : 0); mix(k.HpAtRise); mix(k.NextLash); mix(k.ChaseX); mix(k.ChaseZ); mix(k.Lashes);
         }
         mix(_draggedUnder.Count);

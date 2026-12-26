@@ -211,6 +211,24 @@ public class FieldWorkTests
     }
 
     [Fact]
+    public void HardComputerPlayersHoldTheirWorksWhileTheRivalsComeOn()
+    {
+        // Hard's defence used to send everyone at home at the rivals as soon as it saw them by its town, calling the
+        // diggers off their half-dug works: almost none was ever finished in its matches.
+        var sim = AiTests.WithStarts(128, (30, 64));
+        var hall = sim.Economy.TownHall(0)!;
+        for (int k = 0; k < 3; k++) sim.SpawnUnit(0, "archer", hall.X + 8 + k * 2, hall.Z + 6);
+        var theirs = new int[4];
+        for (int k = 0; k < 4; k++) theirs[k] = sim.SpawnUnit(1, "archer", hall.X + 48 + k % 2 * 2, hall.Z + k / 2 * 2);
+        sim.Schedule(sim.Tick, new MoveCommand(1, theirs, hall.X, hall.Z)); // coming on
+        var ai = new AiPlayer(0, 1, AiLevel.Hard);
+        var log = new List<Command>();
+        AiTests.PlayLogged(sim, new[] { ai }, log, () => sim.Combat.Works.Any(w => w.Owner == 0 && w.Finished), 20 * Tps);
+        Assert.Contains(log, c => c is DigInCommand);
+        Assert.Contains(sim.Combat.Works, w => w.Owner == 0 && w.Kind == FieldWorkKind.Trench && w.Finished);
+    }
+
+    [Fact]
     public void TheCommandIsLoggedAndReadBack()
     {
         var log = new CommandLog();

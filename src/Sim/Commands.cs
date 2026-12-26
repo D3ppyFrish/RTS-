@@ -946,7 +946,7 @@ public enum TameChoice : byte
 
 /// <summary>
 /// The nearest of the player's workers among the units walks up to a wild beast (a unit id) and wins it over with food
-/// (Beast handling, see <see cref="Units.MonsterSystem"/>, befriending); the others are left be.
+/// (Friends of the wood, see <see cref="Units.MonsterSystem"/>, befriending); the others are left be.
 /// </summary>
 public sealed record BefriendCommand(int PlayerId, int[] Units, int Beast) : UnitsCommand(PlayerId, Units)
 {

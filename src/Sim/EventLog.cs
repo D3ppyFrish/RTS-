@@ -493,7 +493,7 @@ public enum GameEventKind : byte
     /// </summary>
     KrakenBeatenOff,
     /// <summary>
-    /// One of the player's workers won a wild beast over with food (Beast handling): <see cref="GameEvent.Subject"/> is
+    /// One of the player's workers won a wild beast over with food (Friends of the wood): <see cref="GameEvent.Subject"/> is
     /// the beast, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> the worker (an id).
     /// </summary>
     BeastBefriended,

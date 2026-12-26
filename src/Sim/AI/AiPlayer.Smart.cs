@@ -1270,6 +1270,7 @@ public sealed partial class AiPlayer
         if (def.SiegeTower) return KnowsWalls(sim) && SiegeTowers(sim) < SiegeTowersWanted ? 3 : 0;
         if (def.Role == UnitRole.Siege) return mine[(int)UnitRole.Siege] - Rams(sim) - SiegeTowers(sim) < 2 ? 2 : 0;
         long w = Weight(sim, def.Role, seen, mine);
+        if (Skilled && sim.Combat.Teamwork) w = PairUp(def.Role, mine, w); // the other half of a combo pair (CombatSystem.Combos.cs)
         if (!Hard || w == 0 || def.Role is UnitRole.Sapper or UnitRole.Siege) return w;
         var line = CheapSoldier(sim);
         if (line == null) return w;
@@ -1282,6 +1283,23 @@ public sealed partial class AiPlayer
         if (soldiers >= MixedArmyFrom && mine[(int)def.Role] * 2 > soldiers) w /= 2;
         return Math.Max(1, w);
     }
+
+    /// <summary>
+    /// Normal and Hard train for combo moves (see "Combo moves" in docs/rules.md): with archers and fewer foot soldiers
+    /// than archers to stand cover for them, line and heavy infantry weigh <see cref="PairPercent"/>; with spearmen and
+    /// fewer riders than a third of them to counter-charge what the spears check, riders do.
+    /// </summary>
+    private static long PairUp(UnitRole role, int[] mine, long w)
+    {
+        int ranged = mine[(int)UnitRole.Ranged], line = mine[(int)UnitRole.LineInfantry];
+        int foot = line + mine[(int)UnitRole.HeavyInfantry];
+        bool pairs = role is UnitRole.LineInfantry or UnitRole.HeavyInfantry ? ranged >= 2 && foot < ranged
+            : role == UnitRole.Cavalry && line >= 3 && mine[(int)UnitRole.Cavalry] * 3 < line;
+        return pairs ? w * PairPercent / 100 : w;
+    }
+
+    /// <summary>The weight a unit that completes a combo pair gets at the barracks (percent).</summary>
+    public const int PairPercent = 150;
 
     /// <summary>Soldiers Hard has before it weighs the share of each role in its army (see <see cref="Weight(Simulation, UnitDef, int[], int[])"/>).</summary>
     public const int MixedArmyFrom = 12;

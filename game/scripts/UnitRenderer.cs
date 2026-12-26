@@ -307,6 +307,15 @@ public partial class UnitRenderer : Node3D
     private const float FlinchSeconds = 0.34f;
     /// <summary>Unit ids that just cut a foe down in close, and how high they hold their weapon over it (0..1).</summary>
     private readonly Dictionary<int, float> _flourishes = new();
+    /// <summary>
+    /// Unit ids a combo move threw about a moment ago (CombatSystem.Combos.cs): how far off its place it is drawn
+    /// (blocks) and how high off the ground. A look only: the rules never move it.
+    /// </summary>
+    private readonly Dictionary<int, (float X, float Z, float Up)> _knocks = new();
+    /// <summary>Units drawn thrown about by a combo move, and bodies thrown by a finisher, so far (for scripted checks).</summary>
+    public int ComboKnocks { get; private set; }
+    public int ComboThrown { get; private set; }
+    private long _knockSeen = -1;
 
     /// <summary>A unit that died, drawn falling and lying where it fell for a while (see <see cref="CorpseSeconds"/>).</summary>
     private sealed class Corpse
@@ -321,6 +330,8 @@ public partial class UnitRenderer : Node3D
         public DetailedUnits.Motion Was;
         /// <summary>How far (blocks) it is knocked back as it falls, and which way.</summary>
         public float PushX, PushZ;
+        /// <summary>How high (blocks) it is thrown as it goes: a combo move's finisher throws its mark clear.</summary>
+        public float Hop;
         /// <summary>How high (blocks) over the ground a flyer was when it was shot down: it plummets that far first.</summary>
         public float Drop;
         /// <summary>How much slower than a man it goes over: a colossus takes its whole fall (see CombatSystem.Colossi.cs).</summary>
@@ -388,6 +399,14 @@ public partial class UnitRenderer : Node3D
             if (id >= _threatById.Length) Array.Resize(ref _threatById, Math.Max(id + 1, _threatById.Length * 2));
             _threatById[id] = _frame;
         }
+        // A soldier standing cover for an archer (CombatSystem.Combos.cs) holds its shield up towards the shooter.
+        for (int i = 0; i < u.Count; i++)
+        {
+            if (u.Covering[i] == 0) continue;
+            int id = u.Id[i];
+            if (id >= _threatById.Length) Array.Resize(ref _threatById, Math.Max(id + 1, _threatById.Length * 2));
+            _threatById[id] = _frame;
+        }
         _jolts.Clear();
         _flinches.Clear();
         long now = _sim.Tick - 1;
@@ -442,6 +461,65 @@ public partial class UnitRenderer : Node3D
             float jolt = Envelope(since, JoltSeconds);
             if (!_jolts.TryGetValue(shot.Target, out float had) || had < jolt) _jolts[shot.Target] = jolt;
         }
+        // Combo moves throw their mark about: a rider checked on a spear is thrown back off it, rearing; a foe caught
+        // in a pincer is jolted on towards the soldier before it; one that lives through a finisher is knocked back.
+        // A cover's shield is knocked by the shot it catches, and a counter-charger goes in with its weapon high.
+        _knocks.Clear();
+        var combos = _sim.Combat.Combos;
+        if (now < _knockSeen) _knockSeen = -1;
+        foreach (var c in combos)
+        {
+            float since = (now - c.Tick + alpha) / Simulation.TicksPerSecond;
+            bool fresh = c.Tick > _knockSeen;
+            switch (c.Kind)
+            {
+                case ComboKind.ShieldCover:
+                    since -= CombatRenderer.Flight(true, false) / Simulation.TicksPerSecond;
+                    if (since > 0f && since < JoltSeconds && Envelope(since, JoltSeconds) is var caught && (!_jolts.TryGetValue(c.By, out float was) || was < caught))
+                        _jolts[c.By] = caught;
+                    break;
+                case ComboKind.CounterCharge:
+                    if (since > 0f && since < 0.9f)
+                    {
+                        float high = since < 0.15f ? since / 0.15f : 1f - Mathf.SmoothStep(0.5f, 0.9f, since);
+                        if (!_flourishes.TryGetValue(c.By, out float held) || held < high) _flourishes[c.By] = high;
+                    }
+                    break;
+                case ComboKind.SpearCheck:
+                    Knock(c.Target, c.By, 0.9f, 0.4f, since, 0.6f, fresh);
+                    break;
+                case ComboKind.Pincer:
+                    Knock(c.Target, c.By, 0.3f, 0f, since, 0.3f, fresh);
+                    break;
+                case ComboKind.Finisher when !c.Killed:
+                {
+                    int by = u.IndexOf(c.By);
+                    if (by >= 0 && defs[u.Def[by]].IsRanged) since -= CombatRenderer.Flight(true, defs[u.Def[by]].Splash > Fix64.Zero) / Simulation.TicksPerSecond;
+                    Knock(c.Target, c.By, 0.6f, 0.15f, since, 0.45f, fresh);
+                    break;
+                }
+            }
+        }
+        if (combos.Count > 0) _knockSeen = Math.Max(_knockSeen, combos[^1].Tick);
+    }
+
+    /// <summary>
+    /// Unit <paramref name="target"/> thrown <paramref name="far"/> blocks on away from unit <paramref name="from"/> and
+    /// <paramref name="up"/> off the ground by a combo move <paramref name="since"/> seconds ago, back in its place
+    /// <paramref name="length"/> seconds on.
+    /// </summary>
+    private void Knock(int target, int from, float far, float up, float since, float length, bool fresh)
+    {
+        var u = _sim.Units;
+        int t = u.IndexOf(target), f = u.IndexOf(from);
+        if (fresh && t >= 0) ComboKnocks++;
+        if (t < 0 || f < 0 || since <= 0f || since >= length) return;
+        float kx = (u.X[t] - u.X[f]).ToFloat(), kz = (u.Z[t] - u.Z[f]).ToFloat();
+        float k = Mathf.Sqrt(kx * kx + kz * kz);
+        if (k < 1e-4f) return;
+        float e = Envelope(since, length), hop = since / length;
+        _knocks.TryGetValue(target, out var had);
+        _knocks[target] = (had.X + kx / k * far * e, had.Z + kz / k * far * e, Math.Max(had.Up, up * 4f * hop * (1f - hop)));
     }
     /// <summary>
     /// How hard a knock <paramref name="t"/> seconds old still moves a unit, lasting <paramref name="length"/> seconds:
@@ -486,6 +564,9 @@ public partial class UnitRenderer : Node3D
         // A siege tower faces the wall its bridge is let down onto.
         if (BridgeDown(i) is { } bridge) return (bridge.FaceX + 0.5f - x, bridge.FaceZ + 0.5f - z);
         bool moving = dx * dx + dz * dz > 1e-5f;
+        // Standing cover for an archer (CombatSystem.Combos.cs): it faces the shooter, its shield between them.
+        if (!moving && u.Covering[i] != 0 && u.IndexOf(u.CoverFrom[i]) is var shooter && shooter >= 0)
+            return (u.X[shooter].ToFloat() - x, u.Z[shooter].ToFloat() - z);
         if (!moving || u.Cooldown[i] > 0)
         {
             int t = u.Target[i] != 0 ? u.IndexOf(u.Target[i]) : -1;
@@ -807,11 +888,14 @@ void fragment() {
             float cx = u.X[i].ToFloat(), cz = u.Z[i].ToFloat();
             float x = Mathf.Lerp(px, cx, alpha), z = Mathf.Lerp(pz, cz, alpha);
             (x, z) = DrawnAt(_sim, i, x, z, alpha);
+            int id = u.Id[i];
+            // Thrown about by a combo move (see FindBlocks): drawn off its place for a moment, and off the ground.
+            bool knocked = _knocks.TryGetValue(id, out var thrown);
+            if (knocked) (x, z) = (x + thrown.X, z + thrown.Z);
             float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + DeckOffset(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i], z);
             // Over a chasm opening or closing, it rides the ground down or up.
             y = SpellRenderer.Carried(x, z, u.Y[i], y);
 
-            int id = u.Id[i];
             if (id >= _yawById.Length) Array.Resize(ref _yawById, Math.Max(id + 1, _yawById.Length * 2));
             if (id >= _drawnById.Length) Array.Resize(ref _drawnById, _yawById.Length);
             // Stepping up or down a block takes a tick; drawn, it rises or drops over a few frames instead of popping.
@@ -836,6 +920,7 @@ void fragment() {
             float sinkRate = _sinkById[id] > sinkTo && sinkTo == 0f && _sinkById[id] > SubmergedSink ? 4.5f : 3f;
             _sinkById[id] = Mathf.MoveToward(_sinkById[id], sinkTo, delta * sinkRate);
             y -= _sinkById[id];
+            if (knocked) y += thrown.Up;
             float dx = cx - px, dz = cz - pz;
             // Fighting: the blend from walking to fighting eases in and out, so the weapon arm never jumps between the
             // two poses. It fights while it has a target and is striking or standing at it; chasing, it walks.
@@ -929,6 +1014,8 @@ void fragment() {
             if (asleep) y += 0.3f + 0.02f * Mathf.Sin(_time * 1.5f + id);
             // Staggered by a dwarf's hammer blow (the Dwarves' Staggering blows): it reels where it stands, swaying side to side.
             else if (u.Staggered[i] > 0) yaw += Mathf.Sin(_time * 14f + id) * 0.3f;
+            // Reeling from a combo's set-up (CombatSystem.Combos.cs): it sways off balance, wider and slower, wide open.
+            else if (u.Reeling[i] > 0) yaw += Mathf.Sin(_time * 9f + id) * 0.45f;
             // Held by the Elves' grasping roots: sunk to the ankles in the ground, twisting to tear free.
             else if (u.Entangled[i] > 0)
             {
@@ -1041,7 +1128,7 @@ void fragment() {
                     mo.Blow = _blowById[id];
                     // A blow in close that looks like it will kill is a finishing stroke: wound up heavier, brought down harder.
                     if (fighting && !def.IsRanged && mo.Until > 0f && mo.Until < 0.5f && u.Target[i] != 0 && u.IndexOf(u.Target[i]) is int prey and >= 0
-                        && u.Hp[prey] <= def.Damage)
+                        && (u.Hp[prey] <= def.Damage || u.Reeling[prey] > 0)) // a reeling foe gets the finishing stroke (CombatSystem.Combos.cs)
                         _finishById[id] = mo.Blow + 1;
                     mo.Finisher = _finishById[id] > 0 ? _finishById[id] : -1;
                     // A caster's staff: the light is gone with the spell, and gathers again for the next.
@@ -1462,6 +1549,16 @@ void fragment() {
             int killer = d.Killer != 0 ? u.IndexOf(d.Killer) : -1;
             var style = killer >= 0 ? _strikeOfDef[u.Def[killer]] : Strike.Jab;
             float push = d.Bled ? 0f : d.Ranged ? 0.15f : 0.45f;
+            // Killed by a combo move's finisher (CombatSystem.Combos.cs): thrown clear, off the ground as it goes.
+            float hop = 0f;
+            if (!d.Bled && !def.Machine && !def.IsBoat && !def.SiegeTower)
+                foreach (var m in _sim.Combat.Combos)
+                    if (m.Kind == ComboKind.Finisher && m.Killed && m.Target == d.Id && Math.Abs(m.Tick - d.Tick) <= 1)
+                    {
+                        (push, hop) = d.Ranged ? (0.9f, 0.3f) : (1.9f, 0.55f);
+                        ComboThrown++;
+                        break;
+                    }
             float turn = 0f;
             if (away > 0.05f && !d.Bled)
                 turn = Math.Clamp(Mathf.Wrap((forward ? Mathf.Atan2(ax, az) : Mathf.Atan2(-ax, -az)) - yaw, -Mathf.Pi, Mathf.Pi), -1.1f, 1.1f);
@@ -1487,6 +1584,7 @@ void fragment() {
                 Boat = def.IsBoat,
                 PushX = away > 0.05f ? ax / away * push : 0f,
                 PushZ = away > 0.05f ? az / away * push : 0f,
+                Hop = away > 0.05f ? hop : 0f,
                 Drop = def.Flies ? Math.Max(0f, (was.Seen ? was.Y : d.Y) - _sim.Movement.GroundUnder((int)MathF.Floor(x), (int)MathF.Floor(z))) : 0f,
             });
         }
@@ -1552,6 +1650,8 @@ void fragment() {
             z += c.PushZ * knock;
             // Thrown back over sloping ground, it follows the ground.
             float y = c.Y + ChunkRenderer.GroundDrop(x, d.Y, z) - ChunkRenderer.GroundDrop(c.X, d.Y, c.Z);
+            // Thrown clear by a finisher, it leaves the ground on the way.
+            if (c.Hop > 0f && t > 0f && t < 0.45f) y += c.Hop * 4f * (t / 0.45f) * (1f - t / 0.45f);
             // Shot down out of the air, it plummets to the ground first.
             if (c.Drop > 0f) y -= Math.Min(c.Drop, t <= 0f ? 0f : 0.5f * 19.6f * t * t);
             // A boat dragged under by a kraken goes down fast in its arms; any other settles slowly.
