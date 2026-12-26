@@ -21,7 +21,7 @@ camera 140,404 -25 35 12
 ticks 14
 print
 shot $OUT/ui-duel-square-off.png
-ticks 60
+ticks 30
 print
 shot $OUT/ui-duel-fight.png
 untilduelend 1200

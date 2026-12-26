@@ -44,6 +44,9 @@ public sealed partial class MonsterSystem
     /// <summary>Columns from the cauldron within which the witches stand while they brew.</summary>
     public const int CauldronReach = 3;
 
+    /// <summary>How near (columns) a coven's cauldron may be to a start: deep in the forest, a march from every town.</summary>
+    public const int StartGap = 140;
+
     /// <summary>
     /// Match setup, last of the lairs (after the mercenary camps, so every other lair is where it was without covens): the
     /// witch covens (<see cref="LairDef.Coven"/>), <see cref="LairDef.Count"/> for each 512 by 512 blocks of map
@@ -67,6 +70,7 @@ public sealed partial class MonsterSystem
             {
                 int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
                 if (_sim.Map.BiomeAt(x, z) != def.Biome || !WildSiteFits(x, z) || NearHerd(x, z)) continue;
+                if (NearestStart(x, z) < StartGap) continue; // deep in the forest, not on a town's doorstep
                 if (!FrontierOnly(n, def.Count, x, z)) continue;
                 if (Place(monster, x, z) is { } lair) placed.Add(lair);
                 break;

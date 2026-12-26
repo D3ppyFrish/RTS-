@@ -1305,7 +1305,7 @@
         "lash": 30, "lashEvery": 3, "lashReach": 7, "hunger": 2, "give": 240, "rest": 180, "heal": 4, "flee": 30, "relic": "kraken_pearl" } } },
 
   // Witch covens: three witches round a cauldron in a ring of crooked huts deep in the forest ("coven"; see
-  // MonsterSystem.Covens.cs). From the seventh minute, and "every" seconds after each ritual, they brew a curse for
+  // MonsterSystem.Covens.cs). From the tenth minute, and "every" seconds after each ritual, they brew a curse for
   // "cast" seconds against the biggest knot of a player's soldiers within "range" ("army" or more within "radius"), or
   // else the players' storage nearest them in range; the player it is for hears of it at once. Hurt by "break" hit points
   // together, or with a witch down, the ritual is broken. A curse on an army hexes those within "radius" for "hex"
@@ -1319,5 +1319,5 @@
     "lair": { "lore": "The last of the witches falls by the cauldron and its green glow sputters and goes out. All round the clearing the charms hung in the trees stop turning, and somewhere far off a cursed storehouse smells only of bread again. In the biggest hut, behind jars of things best left unnamed, lie the gifts the townsfolk left on the stump to be spared: coin, crystal and sacks of grain, and over the door hangs the eldest witch's charm of twigs and bone.",
       "pack": 3, "guard": 12, "leash": 18, "reward": { "gold": 150, "crystal": 30, "food": 80 }, "biome": "forest", "count": 1,
       "prizes": { "orcs": { "relic": "hag_charm" }, "settlers": { "relic": "hag_charm" } },
-      "coven": { "first": 420, "every": 200, "range": 150, "cast": 20, "break": 120, "hex": 120, "cut": 25, "pace": 75, "radius": 14, "army": 6, "rot": 3, "rotEvery": 10 } } }
+      "coven": { "first": 600, "every": 300, "range": 160, "cast": 20, "break": 120, "hex": 120, "cut": 25, "pace": 75, "radius": 14, "army": 6, "rot": 3, "rotEvery": 10 } } }
 ]

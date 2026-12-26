@@ -2682,18 +2682,18 @@ areas, and Orcs who beat a wolf keep it.
   are first guesses for playtesting.
 - **Witch covens curse towns and armies** (`CovenTests`; `witch` in `data/units.json`, `coven` in its lair, `LairDef.Coven`,
   `CovenDef`, `MonsterSystem.Covens.cs`): one coven for each 512 by 512 blocks of map keeps a cauldron among thatched huts
-  in the forest (`MonsterSystem.PlaceCovens`, placed last of all, after the krakens, so every other lair lies where it did;
+  deep in the forest, at least 140 columns from every start (`MonsterSystem.PlaceCovens`, `StartGap`; placed last of all, after the krakens, so every other lair lies where it did;
   none in a story mission or in Survival). Three **witches** (150 hit points, speed 5, bolts of green witch-fire of 11
   every 2 seconds at range 8, armour 1, sight 12) guard it like any lair (guard 12, leash 18).
-  - **The ritual** (`"coven": { "first": 420, "every": 200, "range": 150, "cast": 20, "break": 120, "hex": 120, "cut": 25,
-    "pace": 75, "radius": 14, "army": 6, "rot": 3, "rotEvery": 10 }`, `CovenState`): from the seventh minute, and 200
-    seconds after each ritual ends, the coven picks a target within 150 columns of its cauldron: the biggest knot of a
+  - **The ritual** (`"coven": { "first": 600, "every": 300, "range": 160, "cast": 20, "break": 120, "hex": 120, "cut": 25,
+    "pace": 75, "radius": 14, "army": 6, "rot": 3, "rotEvery": 10 }`, `CovenState`): from the tenth minute, and 300
+    seconds after each ritual ends, the coven picks a target within 160 columns of its cauldron: the biggest knot of a
     player's soldiers (6 or more within 14 columns of each other) first, else that player's storage nearest the cauldron.
     The witches gather round the cauldron and brew for 20 seconds, a column of green light rising over it. The target's
     player hears of it at once ("A witch coven is brewing a curse against your army/town", `GameEventKind.CurseBrewing`),
     wherever the coven is.
   - **Breaking the ritual**: 120 damage dealt to the witches in all while they brew, or one of them killed, breaks it
-    (`GameEventKind.CurseBroken`): nothing lands, and the coven waits 200 seconds again.
+    (`GameEventKind.CurseBroken`): nothing lands, and the coven waits 300 seconds again.
   - **The hex**: a ritual that ends lands on its target (`GameEventKind.CurseLanded`). Every unit of the army within 14 of
     where it now stands is **hexed for 120 seconds**: its blows 25% weaker (`HexedBlow`, at the end of `AttackOf`) and its
     pace 75% (`UnitMovement.Steer`). A curse on a town lies on the storage for 120 seconds: the player's units within 14

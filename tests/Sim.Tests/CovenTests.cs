@@ -63,7 +63,7 @@ public class CovenTests
         Assert.Equal(Biome.Forest, lair.Biome);
         Assert.Equal(3, lair.Pack);
         var def = lair.Coven!;
-        Assert.Equal((420 * Tps, 200 * Tps, 150, 20 * Tps, 120), (def.FirstTicks, def.EveryTicks, def.Range, def.CastTicks, def.Break));
+        Assert.Equal((600 * Tps, 300 * Tps, 160, 20 * Tps, 120), (def.FirstTicks, def.EveryTicks, def.Range, def.CastTicks, def.Break));
         Assert.Equal((120 * Tps, 25, 75, 14, 6), (def.HexTicks, def.Cut, def.Pace, def.Radius, def.Army));
         Assert.Equal((3, 10 * Tps), (def.Rot, def.RotTicks));
         // Its den's prize, for either faction: the hag's charm.
@@ -99,7 +99,7 @@ public class CovenTests
             Assert.Equal(CovenState.Home, l.Coven);
             Assert.Equal(Def(l).FirstTicks, l.CovenTick);
             foreach (var s in sim.Map.Starts)
-                Assert.True(IntMath.Distance(l.X, l.Z, s.X, s.Z) >= MonsterSystem.WildStartGap);
+                Assert.True(IntMath.Distance(l.X, l.Z, s.X, s.Z) >= MonsterSystem.StartGap); // deep in the forest
         });
     }
 
