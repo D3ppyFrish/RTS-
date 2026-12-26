@@ -5519,6 +5519,17 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   with, when every army has been falling back for 90 seconds, when it has taken nothing for 6 minutes, when nothing
   of theirs it knows of is left, or when it is called home: by enemies at home while any of its armies is within 48
   columns (Hard: as it calls a wave home). Easy and Classic never attack this way.
+- **The final push** (Hard, issue #597; `AI/AiPlayer.FinalPush.cs`, tests in `AiFinalPushTests`): from the 20th
+  minute on, with 40 soldiers or more (at home, in its wave, joining it, in its joint attack or being formed into
+  one) worth two and a half times what it reckons the enemy has (the most of their soldiers it has seen in the last
+  10 minutes, or more if it reckons with more), Hard makes its final push to finish the match, and its leader says so
+  (a `push` line, said even right after another). While it pushes: a wave or joint attack is called home only by a
+  rival's force at one of its town halls, worth more than 80% of what it has at home (not by wild monsters, nor by a
+  rival at its outlying buildings); a wave no longer turns back for being outmatched or losing; a joint attack no
+  longer gives up for taking nothing for 6 minutes, and each of its armies within 40 columns of the town it attacks is
+  given the charge once (committed: no more falling back); when every building of theirs it knew of is razed, the
+  soldiers go on together as a wave looking for the rest, and look for as long as it takes. The push ends once what it
+  has falls below 110% of what it reckons they have.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog
   horrors, crabs, wolves; not the cavern's, nor the dusk tree's warden unless it wants the tree: see "The dusk

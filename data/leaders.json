@@ -12,7 +12,7 @@
 // (a wave of its is beaten), defend (its town is attacked), triumph (it brought down a rival's town hall), losing (it
 // lost a town hall and fights on), learned (it has learned one of a rival's habits: an ambush
 // met twice, the side raids come from, the troops that keep killing its soldiers); and to its allies (see "Allies" in docs/rules.md):
-// agree (it says yes to an ally's call), refuse (it says no, the game adding why), plea (it calls its allies to help its town). Every moment needs at least one line. The leaders are listed with the temperaments
+// agree (it says yes to an ally's call), refuse (it says no, the game adding why), plea (it calls its allies to help its town); and push (Hard, far ahead, makes its final push to finish the match). Every moment needs at least one line. The leaders are listed with the temperaments
 // taking turns, so that rivals left to chance in the same match are of different temperaments.
 [
   {
@@ -29,7 +29,8 @@
       "learned": [ "Same trick twice? I learn faster than that.", "Try something new, neighbour. That one is worn out." ],
       "agree": [ "Ha! A raid with friends? Count me in.", "Riders are saddled. Point me at it." ],
       "refuse": [ "Not now, friend. My riders are spoken for.", "Can't. I'd be riding to my own funeral." ],
-      "plea": [ "They're burning my fences! Ride, friend, ride!", "Help! I can't hold them alone." ]
+      "plea": [ "They're burning my fences! Ride, friend, ride!", "Help! I can't hold them alone." ],
+      "push": [ "Every rider, every torch. Tonight it all burns.", "No more little visits, neighbour. This time we stay." ]
     }
   },
   {
@@ -46,7 +47,8 @@
       "learned": [ "I have seen how you come. The stone has too.", "Once is chance. Twice is a habit. I mark habits." ],
       "agree": [ "The stone gate opens for a friend. We come.", "Steady. We will be there, and we will hold." ],
       "refuse": [ "My walls need every hand I have. Forgive me.", "No. An old man knows what he cannot spare." ],
-      "plea": [ "They are at my gate. Come, if you are coming.", "The walls shake, friend. I need you now." ]
+      "plea": [ "They are at my gate. Come, if you are coming.", "The walls shake, friend. I need you now." ],
+      "push": [ "The gate opens outward now. Every stone of it marches.", "I built for years. Now I come to tear yours down." ]
     }
   },
   {
@@ -63,7 +65,8 @@
       "learned": [ "You repeat yourself. How careless.", "I know your favourite move now. Try another." ],
       "agree": [ "Agreed. We strike when their eyes are on you.", "A fine plan. I will be the knife in the dark." ],
       "refuse": [ "Not this time. The odds are poor, and I do not gamble.", "No. That is a fool's errand, and I am no fool." ],
-      "plea": [ "They found my door. Come quietly, and quickly.", "A little help, friend. They are many." ]
+      "plea": [ "They found my door. Come quietly, and quickly.", "A little help, friend. They are many." ],
+      "push": [ "The waiting is over. Every knife at once.", "You never saw me coming. You will see me now." ]
     }
   },
   {
@@ -80,7 +83,8 @@
       "learned": [ "We have learned from that. It won't work again.", "Noted. We will be ready next time." ],
       "agree": [ "You have my word. We march.", "Of course. Friends stand together." ],
       "refuse": [ "I'm sorry, I can't. I'd leave my own folk bare.", "Not this time, friend. Here's why." ],
-      "plea": [ "We're under attack! Please, come quickly.", "My town needs you, friend. Hurry." ]
+      "plea": [ "We're under attack! Please, come quickly.", "My town needs you, friend. Hurry." ],
+      "push": [ "You fought well. Now it ends, fairly and for good.", "Every banner forward. Let us finish this." ]
     }
   },
   {
@@ -97,7 +101,8 @@
       "learned": [ "Hah! That old trick again? I have seen it.", "I know your tricks now, little chief." ],
       "agree": [ "Blood and ash! We go together!", "Ha! Now that is a fight worth having." ],
       "refuse": [ "Grr. No. Not even Korrak can be in two fights.", "Bah! Ask me again when I have more axes." ],
-      "plea": [ "They dare come at my camp! Bring your blades!", "Come, little chief! There's killing to share!" ]
+      "plea": [ "They dare come at my camp! Bring your blades!", "Come, little chief! There's killing to share!" ],
+      "push": [ "The whole horde rides! Your hall falls tonight!", "No more raids, little chief. Now the slaughter." ]
     }
   },
   {
@@ -114,7 +119,8 @@
       "learned": [ "Patience teaches. I have learned your ways.", "Every blow you strike shows me the next." ],
       "agree": [ "Patience is done. We come.", "Yes. Hold on; we are on our way." ],
       "refuse": [ "I cannot. A wall half manned is no wall at all.", "Not yet. Wait, and ask me again." ],
-      "plea": [ "The walls hold for now, but not for long. Come.", "I need you at my walls, friend." ]
+      "plea": [ "The walls hold for now, but not for long. Come.", "I need you at my walls, friend." ],
+      "push": [ "Patience has paid. Now I spend it all on you.", "My walls are empty. Everyone is coming for yours." ]
     }
   },
   {
@@ -131,7 +137,8 @@
       "learned": [ "I wear a mask for each of your tricks now.", "Predictable. I had hoped for better." ],
       "agree": [ "Delightful. I'll wear my war mask.", "Yes, yes. Let's make them regret it together." ],
       "refuse": [ "Darling, no. I have my reasons.", "I'm afraid that won't do. Not today." ],
-      "plea": [ "How rude: they're at my door. Do come.", "Help me, and I'll owe you a favour. A real one." ]
+      "plea": [ "How rude: they're at my door. Do come.", "Help me, and I'll owe you a favour. A real one." ],
+      "push": [ "The last mask comes off. Here is my true face.", "Every thread pulled at once. Watch it all unravel." ]
     }
   },
   {
@@ -148,7 +155,8 @@
       "learned": [ "A lesson learned. We adjust.", "Fairly done, once. Not twice." ],
       "agree": [ "Agreed. We go as one.", "A fair call. We answer it." ],
       "refuse": [ "I must refuse, and I'll tell you why.", "No. It would not be fair to my own." ],
-      "plea": [ "We are attacked. I ask for your help.", "Our town is under attack. Come if you can." ]
+      "plea": [ "We are attacked. I ask for your help.", "Our town is under attack. Come if you can." ],
+      "push": [ "The scales are tipped. Every spear marches.", "It is time this war had an ending. I will give it one." ]
     }
   }
 ]

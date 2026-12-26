@@ -45,6 +45,8 @@ public enum LeaderMoment : byte
     Refuse,
     /// <summary>It calls its allies to help its town; shown to them with the call.</summary>
     Plea,
+    /// <summary>It is far ahead and makes its final push to finish the match (Hard, see <c>AI/AiPlayer.FinalPush.cs</c>).</summary>
+    Push,
 }
 
 /// <summary>A thing a leader says, and when.</summary>
