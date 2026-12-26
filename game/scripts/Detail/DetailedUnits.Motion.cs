@@ -51,6 +51,25 @@ public partial class DetailedUnits
         /// <summary>How far into raising its weapon over a foe it has just cut down it is (0..1).</summary>
         public float Flourish;
         /// <summary>
+        /// The blow (as counted by <see cref="Blow"/>, plus one; 0 for none) that is stopped before it gets through: on
+        /// its foe's weapon or shield, or on the foe's own blow coming the other way. It lands on
+        /// <see cref="MeetAt"/> and bounces back off it (see <c>DetailedUnits.Parry.cs</c>).
+        /// </summary>
+        public int Stopped;
+        /// <summary>
+        /// How far the thing in its weapon hand is turned to pass through <see cref="MeetAt"/> (0..1), the point where
+        /// its weapon and a foe's meet (in the world, metres).
+        /// </summary>
+        public float Meet;
+        public Vector3 MeetAt;
+        /// <summary>
+        /// How far its weapon hand is brought to <see cref="HandAt"/> (in the world, metres; 0..1): where it holds its
+        /// weapon to ward a blow off, or where its own blow is stopped. <see cref="Ward"/>: how far it stands to ward
+        /// one off (0..1), and <see cref="Knock"/> how hard the blow it stops there knocks it back (0..1).
+        /// </summary>
+        public float HandTo, Ward, Knock;
+        public Vector3 HandAt;
+        /// <summary>
         /// A flyer (the harpies): how far it is up in the air on its wings rather than standing (0..1), and how far into a
         /// dive or a strike from the air it is (0..1), wings swept back and talons thrown forward (see <c>Flap</c>).
         /// </summary>
@@ -155,6 +174,17 @@ public partial class DetailedUnits
         /// hand), and how far it has come round from there onto the string or the stock (0..1).
         /// </summary>
         public float ShaftOut, ShaftSet;
+        /// <summary>
+        /// Where its weapon hand goes to ward a blow off and where its weapon meets a foe's (in the world, metres), as
+        /// followed from frame to frame (see <see cref="Motion.HandAt"/>, <see cref="Motion.MeetAt"/>).
+        /// </summary>
+        public Vector3 HandAt, MeetAt;
+        /// <summary>
+        /// Where its weapon hand, the thing in it (the way it points) and its other fist were when it was last drawn
+        /// rigged, in the world, and the frame that was.
+        /// </summary>
+        public Vector3 Grip, Blade, Free;
+        public int HandsFrame = -10;
     }
 
     private readonly Dictionary<int, Puppet> _puppets = new();

@@ -232,6 +232,13 @@ void fragment() {
         public Color Leafy;
         /// <summary>A stroke on something hard enough to strike a spark from. A building finished: half its size (metres) along x and z, in <see cref="Way"/>.</summary>
         public bool Sparks;
+        /// <summary>
+        /// A blow in close stopped on the way (see <c>UnitRenderer.Meetings.cs</c>): how, where the weapons met (metres),
+        /// and whether nothing is to be seen of it. <see cref="Sparks"/> says whether steel met steel there.
+        /// </summary>
+        public MeetKind Met;
+        public Vector3 MeetAt;
+        public bool Quiet;
         /// <summary>A heal that left the healed whole again.</summary>
         public bool Whole;
         /// <summary>Ground that magic moves: the shift it is the dust and the light of.</summary>
@@ -435,6 +442,12 @@ void fragment() {
                 }
         fx.Hit = s.Target > 0 && s.Part != null && s.Damage > 0 && !s.Blocked;
         fx.Bleeds = struck?.Bleeds ?? true;
+        // Stopped on a weapon or a shield: it draws no blood, and what is seen is where the two met.
+        if (_units != null && _units.MeetingOf(s) is { Stopped: true } met)
+        {
+            (fx.Met, fx.MeetAt, fx.Sparks, fx.Quiet) = (met.Kind, met.Point, met.Sparks, met.Quiet);
+            fx.Hit = false;
+        }
 
         float tx = s.ToX.ToFloat(), tz = s.ToZ.ToFloat();
         float part = s.Part switch { BodyPart.Head => 1.65f, BodyPart.Legs => 0.55f, BodyPart.Arms => 1.2f, _ => 1.1f };
@@ -471,7 +484,7 @@ void fragment() {
         fx.Radius = (by != null && by.Splash > Fix64.Zero ? by.Splash.ToFloat() : 1.5f) * bs;
         fx.Life = fx.Flight + kind switch
         {
-            Missile.Blow => fx.Hit ? 30f : 8f,
+            Missile.Blow => fx.Hit ? 30f : fx.Met != MeetKind.Through ? 16f : 8f,
             Missile.Slam => 34f,
             Missile.Boom or Missile.Ball => 50f,
             Missile.Orb => 26f,

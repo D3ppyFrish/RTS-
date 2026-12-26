@@ -221,7 +221,16 @@ public partial class Sounds : Node3D
             if (!shot.Ranged)
             {
                 blows++;
-                if (shot.Blocked) Want(Sfx.ShieldBlock, to);
+                // Stopped on a weapon or a shield (UnitRenderer.Meetings.cs): steel rings on steel, anything else knocks.
+                if (UnitRenderer.Live?.MeetingOf(shot) is { Stopped: true } met)
+                {
+                    if (met.Quiet) continue;
+                    bool two = met.Kind == MeetKind.Clashed;
+                    float tone = 0.94f + 0.12f * ((shot.Attacker * 7 + shot.Tick) % 5) / 4f;
+                    if (met.Sparks) Want(Sfx.SwordClash, met.Point, gainDb: two ? 1f : -1f, pitch: tone * (two ? 0.96f : 1.05f));
+                    else Want(Sfx.ShieldBlock, met.Point, gainDb: -2f, pitch: tone * (met.Kind == MeetKind.Shielded ? 1f : 1.25f));
+                }
+                else if (shot.Blocked) Want(Sfx.ShieldBlock, to);
                 else Landed(shot, def, to, false);
                 continue;
             }
