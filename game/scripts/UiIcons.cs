@@ -1020,6 +1020,12 @@ public static class UiIcons
             "......kkkk..", ".....kwwwwk.", ".....kgwgwk.", ".....kwwwwk.", "......kwwk..", "......kBk...",
             ".....kBk....", "....kBk.....", "...kBk......", "..kBk.......", ".kBk........", "kBk.........",
         },
+        // The hag's charm: bound twigs hung from a cord, a bird's skull and a green glass bead.
+        ["hag_charm"] = new[]
+        {
+            ".....kk.....", "....k..k....", ".....kk.....", "....kwwk....", "...kwkwkk...", "....kwwk....",
+            "...kBkkBk...", "..kBkggkBk..", ".kBk.kgk.kBk", "kBk...k...kB", ".k.........k", "............",
+        },
         // The war-crown: a warlord's crown of black iron spikes, a red stone set in it, on a red band.
         ["warlord_crown"] = new[]
         {

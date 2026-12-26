@@ -1460,7 +1460,7 @@ public sealed partial class CombatSystem
         attack = Belled(i, attack); // a worker called to arms by its watch bell (CombatSystem.Bell.cs)
         attack = WindedBlow(i, attack); // winded after a forced march (CombatSystem.March.cs)
         attack = RankedAttack(i, attack); // a veteran's rank (CombatSystem.Veterancy.cs)
-        return Bewitched(i, attack); // struck by a wild huntsman (CombatSystem.Bewitch.cs)
+        return _sim.Monsters.HexedBlow(i, Bewitched(i, attack)); // struck by a wild huntsman (CombatSystem.Bewitch.cs), hexed by a witch coven (MonsterSystem.Covens.cs)
     }
 
     /// <summary>How long (seconds) a unit's blows deal more (<see cref="UnitDef.Burst"/>) after it comes up out of the ground.</summary>

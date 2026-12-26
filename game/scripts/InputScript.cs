@@ -511,6 +511,21 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "untilcoven" when parts.Length > 1:
+            {
+                // untilcoven STATE: until a witch coven is brewing (brewing), has laid a curse (cursed) or had its ritual broken (broken; MonsterSystem.Covens.cs).
+                string state = parts[1].ToLowerInvariant();
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var l in sim.Monsters.Lairs)
+                        if (l.Monster.Lair!.Coven != null && (state == "cursed" ? l.Curses > 0 : state == "broken" ? l.Broken > 0 : !l.Cleared && l.Coven.ToString().ToLowerInvariant() == state)) return true;
+                    return false;
+                };
+                _untilWhat = $"a witch coven to be '{state}'";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "untilnecro" when parts.Length > 1:
             {
                 // untilnecro STATE: until a necromancer is doing that (home, going, raising, returning; MonsterSystem.Necromancers.cs).
@@ -1170,6 +1185,19 @@ public sealed class InputScript
                     (x, z) = (main.Sim.Units.X[i].FloorToInt(), main.Sim.Units.Z[i].FloorToInt());
                 if (x < 0) return true;
                 main.FocusCamera(x, z, parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookcurse":
+            {
+                // lookcurse [YAW PITCH DISTANCE]: the camera on where the newest witch coven's curse lies or is aimed (MonsterSystem.Covens.cs).
+                if (main.Sim is not { } sim) return true;
+                Rts.Sim.Units.Lair? last = null;
+                foreach (var l in sim.Monsters.Lairs)
+                    if (l.Monster.Lair!.Coven != null && !l.Cleared && l.HexPlayer >= 0) last = l;
+                if (last == null) return true;
+                main.FocusCamera(last.HexX, last.HexZ, parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
                 _waitFrames = 2;
                 return false;

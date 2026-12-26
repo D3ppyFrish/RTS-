@@ -58,8 +58,8 @@ wait 2
 clickworld 166,g,399 right
 ticks 120
 print
-spawn spearman 163,399 3 1
-spawn spearman 163,401 2 1
+spawn spearman 163,399 6 1
+spawn spearman 163,401 6 1
 key f1
 camera 164,400 90 35 14
 untilstones 1

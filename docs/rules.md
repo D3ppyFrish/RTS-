@@ -2746,6 +2746,32 @@ areas, and Orcs who beat a wolf keep it.
   hit points, +4 damage, blows taking 3 morale). So clean up after a battle near the swamps, or fight it far from them, and
   hunt him down before the dead pile up. A necromancer placed in test mode looks for a battlefield at once. All numbers
   are first guesses for playtesting.
+- **Witch covens curse towns and armies** (`CovenTests`; `witch` in `data/units.json`, `coven` in its lair, `LairDef.Coven`,
+  `CovenDef`, `MonsterSystem.Covens.cs`): one coven for each 512 by 512 blocks of map keeps a cauldron among thatched huts
+  deep in the forest, at least 140 columns from every start (`MonsterSystem.PlaceCovens`, `StartGap`; placed last of all, after the krakens, so every other lair lies where it did;
+  none in a story mission or in Survival). Three **witches** (150 hit points, speed 5, bolts of green witch-fire of 11
+  every 2 seconds at range 8, armour 1, sight 12) guard it like any lair (guard 12, leash 18).
+  - **The ritual** (`"coven": { "first": 600, "every": 300, "range": 160, "cast": 20, "break": 120, "hex": 120, "cut": 25,
+    "pace": 75, "radius": 14, "army": 6, "rot": 3, "rotEvery": 10 }`, `CovenState`): from the tenth minute, and 300
+    seconds after each ritual ends, the coven picks a target within 160 columns of its cauldron: the biggest knot of a
+    player's soldiers (6 or more within 14 columns of each other) first, else that player's storage nearest the cauldron.
+    The witches gather round the cauldron and brew for 20 seconds, a column of green light rising over it. The target's
+    player hears of it at once ("A witch coven is brewing a curse against your army/town", `GameEventKind.CurseBrewing`),
+    wherever the coven is.
+  - **Breaking the ritual**: 120 damage dealt to the witches in all while they brew, or one of them killed, breaks it
+    (`GameEventKind.CurseBroken`): nothing lands, and the coven waits 300 seconds again.
+  - **The hex**: a ritual that ends lands on its target (`GameEventKind.CurseLanded`). Every unit of the army within 14 of
+    where it now stands is **hexed for 120 seconds**: its blows 25% weaker (`HexedBlow`, at the end of `AttackOf`) and its
+    pace 75% (`UnitMovement.Steer`). A curse on a town lies on the storage for 120 seconds: the player's units within 14
+    of it are hexed while it lasts, and **3% of the food there rots every 10 seconds** (at least 1). Machines and boats
+    are never hexed.
+  - **Killing all three witches clears the lair and lifts every curse it laid** (`LiftCurses`, `GameEventKind.CurseLifted`).
+    Their killer gets 150 gold, 30 crystal and 80 food, and either faction takes up the **hag's charm** from the
+    cauldron (a relic: +20 hit points, +3 damage, armour 1). Armies clearing the lairs go for a coven brewing against them
+    first, even unseen; armies defending the towns march on one brewing against their side within 80 columns of their
+    post while no raid is on (`ArmySystem.Coven.cs`, `CovenThreat`); computer players hunt a coven brewing against them or
+    cursing them at once and first (`AiPlayer.Raided.cs`, `Brewed`). A coven placed in test mode looks for a target at
+    once. All numbers are first guesses for playtesting.
 - **The hydra roams the map** (`HydraTests`; `hydra` in `data/units.json`, `rampage` in its lair, `LairDef.Rampage`,
   `RampageDef`, `MonsterSystem.Rampage.cs`): the map's roaming boss. **One hydra lives on every map** big enough for a
   swamp lair (`MonsterSystem.PlaceRoamers`, placed after every other lair so the rest lie where they did), in a wallow in
