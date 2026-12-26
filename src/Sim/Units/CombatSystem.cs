@@ -285,6 +285,7 @@ public sealed partial class CombatSystem
         HashSmoke(Mix);
         Mix(ForcedMarches);
         HashCaltrops(Mix);
+        HashWorks(Mix);
         HashShadowSteps(Mix);
         HashGlamour(Mix);
         HashFairyPaths(Mix);
@@ -391,6 +392,7 @@ public sealed partial class CombatSystem
         StepScent(); // the Reptilians' Blood in the water (CombatSystem.Scent.cs)
         StepPlague();
         StepCaltrops(); // Clan Kage's caltrops cutting the enemy on them (CombatSystem.Caltrops.cs)
+        StepWorks(); // soldiers' field works going up, and stopping and slowing the enemy (CombatSystem.FieldWorks.cs)
         Rally();
         Greenings(); // the wood answering the Elves' Wildwood queen (CombatSystem.Greening.cs)
         StepTerror(); // the Deepfolk's Terror from below (CombatSystem.Terror.cs)
@@ -1306,6 +1308,7 @@ public sealed partial class CombatSystem
             if (repelled) Repel(i, t, damage);
             damage = through;
             damage = Warded(t, damage); // standing on a rune of warding (CombatSystem.Wards.cs)
+            damage = Entrenched(def, t, damage, splash); // in a trench or behind a barricade (CombatSystem.FieldWorks.cs)
             damage = Barkskin(t, damage); // the Elves' Barkskin, by the trees (CombatSystem.Barkskin.cs)
             damage = Hearth(t, damage); // the Settlers' Hearth and home, by their homes (CombatSystem.Hearth.cs)
             damage = LowWater(def, t, damage); // the Reptilians' Low in the water, against shots (CombatSystem.LowWater.cs)
@@ -2009,6 +2012,7 @@ public sealed partial class CombatSystem
         foreach (var b in _homes)
             if (b.Owner == owner && b.ColumnDistance(x, z) <= range) return true;
         if (_camps.Count > 0 && InCampGathered(i)) return true;
+        if (_works.Count > 0 && InFieldCamp(i)) return true; // a camp its soldiers pitched (CombatSystem.FieldWorks.cs)
         return _sim.Cities.HealingTown(owner, x, u.Y[i], z) != null;
     }
 

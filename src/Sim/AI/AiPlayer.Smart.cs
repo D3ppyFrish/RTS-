@@ -688,6 +688,7 @@ public sealed partial class AiPlayer
             RecallJoint(sim, hall, true, issue); // a joint attack still near home comes back too (AiPlayer.Joint.cs)
             if (u.Owner[threat] < Simulation.WildPlayer) Say(sim, LeaderMoment.Defend, issue);
             var free = Unordered(sim, home, tx, tz);
+            if (Coming(sim, threat)) free.RemoveAll(id => HoldsWork(sim, id)); // holding their field works, letting the enemy come (AiPlayer.FieldWorks.cs)
             if (free.Count > 0) issue(new AttackMoveCommand(Player, free.ToArray(), tx, tz));
             if (Skilled) Micro(sim, home, issue);
             return;

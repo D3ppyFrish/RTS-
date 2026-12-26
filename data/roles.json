@@ -40,6 +40,15 @@
 // for "hobble" seconds. With fog of war on, the enemy does not see them. Each scatterer then waits "wait" seconds (from
 // the scattering) before the next. First guesses for playtesting.
 //
+// fieldWorks: every faction's foot soldiers throw up works where they stand (see "Field works" in docs/rules.md),
+// taking "stakes", "trench", "barricade" or "camp" seconds. Stakes stop riders and beasts that run onto them, which
+// lose "stakeDamage" hit points and move at "stakePace" percent for "stakeHobble" seconds (the stakes losing
+// "stakeWear" hit points), and slow foot to "stakeFootPace". A unit in its side's trench takes "trenchCover" percent
+// less from shots; behind its barricade "barricadeCover" less from shots and "barricadeGuard" less from blows. Enemies
+// crossing a trench or barricade move at "trenchPace" or "barricadePace" percent. A camp's side rests as at home within
+// "campRadius" columns. Works have "hp" hit points, stand "last" seconds, and a player has at most "most" at once.
+// First guesses for playtesting.
+//
 // glamour: units that can weave illusions (a tech's glamour effect, the Fey's Glamour, their enchanters) weave "count"
 // illusions of the unit "unit" round them, within "spread" columns, for "mana" mana. An illusion looks like the real
 // thing to everyone and is ordered like one, but deals no damage, fades at the first blow that lands on it (leaving no
@@ -130,6 +139,9 @@
   "smoke": { "radius": 3, "height": 2, "time": 8, "wait": 45 },
   "boilingOil": { "reach": 2, "radius": 1, "least": 2, "wood": 4, "windup": 1, "scald": 12, "burn": 4, "time": 6, "machines": 200, "wait": 20 },
   "caltrops": { "radius": 2, "height": 1, "time": 60, "damage": 3, "pace": 50, "hobble": 4, "wait": 40 },
+  "fieldWorks": { "stakes": 6, "trench": 10, "barricade": 8, "camp": 12, "last": 240, "most": 32, "hp": 30,
+    "stakeDamage": 12, "stakePace": 20, "stakeHobble": 2, "stakeFootPace": 60, "stakeWear": 8,
+    "trenchCover": 40, "trenchPace": 55, "barricadeCover": 30, "barricadeGuard": 15, "barricadePace": 45, "campRadius": 4 },
   "shadowStep": { "range": 80, "gather": 5, "carry": 8, "spread": 3, "mana": 30, "wait": 90 },
   "glamour": { "count": 3, "unit": "sprite", "spread": 2, "time": 20, "mana": 15, "wait": 40 },
   "fairyPaths": { "gather": 3, "carry": 12, "spread": 3, "mana": 2, "wait": 30 },

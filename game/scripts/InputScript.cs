@@ -936,6 +936,27 @@ public sealed class InputScript
                 else sim.Schedule(sim.Tick, new BoardCommand(owner, crew.ToArray(), boat));
                 return true;
             }
+            case "charge":
+            {
+                // charge OWNER X,Z TOX,TOZ: that player's fighting units within 8 columns of X,Z attack-move to TOX,TOZ
+                // (another side's soldiers sent at yours, for field works and other battle scenes).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 4) return true;
+                int owner = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                var from = parts[2].Split(',');
+                var to = parts[3].Split(',');
+                int fx = int.Parse(from[0], CultureInfo.InvariantCulture), fz = int.Parse(from[1], CultureInfo.InvariantCulture);
+                var u = sim.Units;
+                var ids = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < u.Count; i++)
+                    if (u.Owner[i] == owner && u.Hp[i] > 0 && sim.Content.Units[u.Def[i]].CanAttack
+                        && Math.Abs(u.X[i].FloorToInt() - fx) <= 8 && Math.Abs(u.Z[i].FloorToInt() - fz) <= 8)
+                        ids.Add(u.Id[i]);
+                if (ids.Count == 0) GD.PrintErr($"Input script: no units of player {owner} near {parts[2]} to charge");
+                else sim.Schedule(sim.Tick, new AttackMoveCommand(owner, ids.ToArray(),
+                    int.Parse(to[0], CultureInfo.InvariantCulture), int.Parse(to[1], CultureInfo.InvariantCulture)));
+                return true;
+            }
             case "tree":
             {
                 var sim = main.Sim;

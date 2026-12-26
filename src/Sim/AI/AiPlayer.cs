@@ -312,6 +312,7 @@ public sealed partial class AiPlayer
             Bloom(sim, issue);
             if (Smart) Powers(sim, raw); // its faction's power, and getting out from under a rival's (AiPlayer.Powers.cs)
             Lap("faction skills", ref t);
+            if (Smart) DigIn(sim, hall, issue); // soldiers at home digging in before a rival force coming (AiPlayer.FieldWorks.cs)
             if (Hard) HardArmy(sim, hall, issue);
             else if (Smart) SmartArmy(sim, hall, issue);
             else Army(sim, hall, issue);

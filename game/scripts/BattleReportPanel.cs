@@ -335,6 +335,7 @@ public partial class BattleReportPanel : PanelContainer
             ArmyTactic.GangUp => "A great foe: everyone went at it from all sides.",
             ArmyTactic.Topple => "Their colossus: what hurts it most went at it, and everyone piled in when it was cracked open.",
             ArmyTactic.Escort => "Its colossus was beset: the soldiers by it turned on those at it.",
+            ArmyTactic.DigIn => "Holding its ground with the enemy in sight: it dug in with works to suit them.",
             _ => "It changed how it fights.",
         },
         ArmyNoteKind.Counter => (uint)n.Def < (uint)_sim.Content.Units.Count

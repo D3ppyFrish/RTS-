@@ -274,6 +274,7 @@ public partial class Main : Node3D
     private SiegeRenderer _siegeRenderer = null!;
     private ItemRenderer _itemRenderer = null!;
     private PenRenderer _penRenderer = null!;
+    private FieldWorksRenderer _worksRenderer = null!;
     private BuildingDressing _dressing = null!;
     private TownLife _townLife = null!;
     private bool _lifeCheck;
@@ -880,6 +881,9 @@ public partial class Main : Node3D
         _penRenderer = new PenRenderer();
         _match.AddChild(_penRenderer);
         _penRenderer.Init(_sim, _fog);
+        _worksRenderer = new FieldWorksRenderer();
+        _match.AddChild(_worksRenderer);
+        _worksRenderer.Init(_sim, _fog);
         _dressing = new BuildingDressing();
         _match.AddChild(_dressing);
         _dressing.Init(_sim, _fog, _terrain.Opaque);
@@ -1137,6 +1141,7 @@ public partial class Main : Node3D
         _siegeRenderer.UpdateFrame((float)delta);
         _itemRenderer.UpdateFrame((float)delta);
         _penRenderer.UpdateFrame();
+        _worksRenderer.UpdateFrame((float)delta, alpha);
         _dressing.UpdateFrame();
         BuildingStyles.Update(_sim, _chunks.MarkDirty);
         _oreRenderer.UpdateFrame((float)delta);
@@ -1857,6 +1862,7 @@ public partial class Main : Node3D
         _siegeRenderer.SetSlice(y);
         _itemRenderer.SetSlice(y);
         _penRenderer.SetSlice(y);
+        _worksRenderer.SetSlice(y);
         _oreRenderer.SetSlice(y);
         _unitIcons.Material.SetShaderParameter("slice_y", y);
     }
