@@ -5737,6 +5737,19 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   given the charge once (committed: no more falling back); when every building of theirs it knew of is razed, the
   soldiers go on together as a wave looking for the rest, and look for as long as it takes. The push ends once what it
   has falls below 110% of what it reckons they have.
+- **Finishing a beaten rival** (Hard, issue #614; `AI/AiPlayer.Finish.cs`, tests in `AiFinishTests`):
+  - In a free-for-all with two or more rivals left, a wave (and the final push) weighs only the army of the rival
+    whose town it would hit, the least guarded one it knows of: what it has seen of that rival, and at least a
+    starting army. Its home guard keeps the others off. With one rival left nothing changes.
+  - Under the fog it takes a rival it has not seen lately to have at least a starting army. From the 20th minute,
+    when that is all that keeps its wave at home, it sends its scout for a look at their town (not within 6 minutes
+    of a scout being lost or chased off). A scout that gets there unchased sets the starting army aside for 3
+    minutes: it reckons with what it saw, and the wave sets out.
+  - A wave or joint attack that is beaten counts for 6 minutes as what the rival has (see "Hard's army") only by the
+    share of its losses the rival made: soldiers last fighting wild monsters count as lost to the wild.
+  - It makes its final push with as few as 24 soldiers when they are worth five times what it reckons the rival has.
+  - Soldiers it sends after an attack fighting more than 620 columns from its town hall (on the large map) go at least
+    24 at a time, not 8, so the wild on the way does not pick them off party by party.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog
   horrors, crabs, wolves; not the cavern's, nor the dusk tree's warden unless it wants the tree: see "The dusk

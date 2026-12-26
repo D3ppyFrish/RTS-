@@ -122,12 +122,7 @@ public sealed partial class AiPlayer
     }
 
     /// <summary>What Hard takes the enemy army to be worth (see <see cref="BeatenTicks"/>).</summary>
-    private long Reckon(Simulation sim)
-    {
-        long theirs = Math.Max(EnemyPower(-1), _startPower);
-        if (sim.Tick - _beatenAt <= BeatenTicks) theirs = Math.Max(theirs, _beaten);
-        return theirs;
-    }
+    private long Reckon(Simulation sim) => Reckon(sim, -1); // AiPlayer.Finish.cs
     private readonly List<(long Tick, string Text)> _journal = new();
 
     /// <summary>
@@ -157,6 +152,7 @@ public sealed partial class AiPlayer
         var (hx, hz) = Middle(hall);
         _wave.RemoveAll(id => !u.Exists(id));
         _joining.RemoveAll(id => !u.Exists(id));
+        CountLosses(sim); // who its wave's losses fell to (AiPlayer.Finish.cs)
         var home = Able(sim);
         home.RemoveAll(_wave.Contains);
         home.RemoveAll(_joining.Contains);
@@ -246,7 +242,7 @@ public sealed partial class AiPlayer
                 {
                     Note(sim, "its wave is beaten: the last of it are dead or gone home hurt");
                     Say(sim, LeaderMoment.Beaten, issue);
-                    (_beaten, _beatenAt) = (_waveWorth, sim.Tick);
+                    (_beaten, _beatenAt) = (BeatenWorth(_waveWorth), sim.Tick);
                     EndWave();
                     return;
                 }
@@ -254,14 +250,14 @@ public sealed partial class AiPlayer
                 {
                     Note(sim, $"its wave is beaten: the {_wave.Count} left of {_waveSize} come home");
                     Say(sim, LeaderMoment.Beaten, issue);
-                    (_beaten, _beatenAt) = (_waveWorth, sim.Tick);
+                    (_beaten, _beatenAt) = (BeatenWorth(_waveWorth), sim.Tick);
                     FallBack(sim, hall, issue);
                     return;
                 }
                 if (!Pushing && (Outmatched(sim) || Losing(sim))) // making its final push it fights on (AiPlayer.FinalPush.cs)
                 {
                     Note(sim, $"pulls its wave of {_wave.Count} back from a fight it is losing");
-                    (_beaten, _beatenAt) = (_waveWorth, sim.Tick);
+                    (_beaten, _beatenAt) = (BeatenWorth(_waveWorth), sim.Tick);
                     FallBack(sim, hall, issue);
                     return;
                 }
@@ -303,8 +299,12 @@ public sealed partial class AiPlayer
                 return c != 0 ? c : a.CompareTo(b);
             });
             var wave = home.GetRange(0, ready);
-            long mine = PowerOf(sim, wave), seen = EnemyPower(-1), theirs = Reckon(sim);
+            // In a free-for-all it weighs the army of the rival it would hit, not every rival's (AiPlayer.Finish.cs).
+            int against = ReckonOwner(sim, target?.Owner ?? -1);
+            long mine = PowerOf(sim, wave), seen = EnemyPower(against), theirs = Reckon(sim, against);
             bool tired = OutOfPatience(sim, opening, mine * 100 >= theirs * HardEdgePercent); // a schemer done waiting
+            // Held at home only by the starting army it takes an unseen rival to have: late on, a look at their town first.
+            if (mine * 100 < theirs * EdgePercent(opening, tired) && WantsFinishLook(sim, mine, against, EdgePercent(opening, tired))) _wantLook = true;
             if (mine * 100 >= theirs * EdgePercent(opening, tired) && !MudHolds(sim, mine, theirs) && !MoonHolds(sim, mine, theirs))
             {
                 // A look at their town first, unless it has just had one: a scout that has got to where their
@@ -321,6 +321,7 @@ public sealed partial class AiPlayer
                     // A big wave on a town it can walk to is split into a joint attack (AiPlayer.Joint.cs).
                     if (!LaunchJoint(sim, wave, target?.Id ?? 0, issue)) Launch(sim, wave, (ex, ez), target?.Id ?? 0, issue);
                     WaveSent();
+                    ResetLosses();
                     _waveWorth = mine;
                     return;
                 }
@@ -548,7 +549,7 @@ public sealed partial class AiPlayer
             return c != 0 ? c : a.CompareTo(b);
         });
         int guard = Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim) / 100);
-        if (ready.Count - guard >= JoinSize) _joining.AddRange(ready.GetRange(0, ready.Count - guard));
+        if (ready.Count - guard >= JoinSizeFor(sim, cx, cz)) _joining.AddRange(ready.GetRange(0, ready.Count - guard));
         // Across the water from the wave, they go by ship (see Lift).
         Lift(sim, issue);
         if (_joining.Count == 0 || sim.Tick % (5 * ArmyTicks) >= ArmyTicks) return;
