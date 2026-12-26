@@ -302,7 +302,12 @@ public class PhysicsTests
             return sim.Buildings.Get(house.Id) == null;
         }, 120 * Simulation.TicksPerSecond, "the house to fall");
         Assert.True(debrisBefore > 0);
-        RunUntil(sim, () => sim.Physics.Falling.Count == 0, 400, "the house to come down");
+        // What is left of it comes down in stages over the next seconds: the roof, then the walls.
+        RunUntil(sim, () =>
+        {
+            most = Math.Max(most, sim.Physics.Falling.Count + sim.Physics.Toppling.Count);
+            return sim.Physics.Settled;
+        }, 400, "the house to come down");
         Assert.True(most >= 3, $"only {most} pieces at once");
 
         // Nothing of it stands, and its heaps of rubble give back its timber and stone.
