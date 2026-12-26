@@ -389,10 +389,27 @@ public sealed partial class MonsterSystem
     /// <summary>
     /// True if wild monster i leaves unit j alone: j is a worker whose player has a tech that spares workers (Beast
     /// lore, see <see cref="Content.TechEffectType.SpareWorkers"/>), or it knows the deep caves and is in them (the delver,
-    /// see <see cref="UnitDef.CaveWise"/>). The monster does not pick it, track its blood or
+    /// see <see cref="UnitDef.CaveWise"/>), or a beast of the wood and j a druid of the Elves with Friends of the wood or of the
+    /// side whose druid is winning the beast over (see <see cref="Calls(int, int)"/>). The monster does not pick it, track its blood or
     /// go after it at the den, though it still answers a worker that hits it. A city-state's guards are not monsters.
     /// </summary>
-    public bool Spares(int i, int j) => IsWild(i) && U.Town[i] == 0 && Spared(j);
+    public bool Spares(int i, int j) => IsWild(i) && U.Town[i] == 0 && (Spared(j) || Calls(i, j));
+
+    /// <summary>
+    /// True if unit j leaves wild beast i be as the beast leaves it (see <see cref="Calls(int, int)"/>): the Elves' druids do not go
+    /// after the beasts of the wood on their own, nor anyone of theirs after a beast a druid of theirs is winning over. An explicit order still attacks one.
+    /// </summary>
+    public bool LeavesBe(int j, int i) => IsWild(i) && U.Town[i] == 0 && Calls(i, j);
+
+    /// <summary>
+    /// True if wild beast i is a beast of the wood and unit j one of those its side sends to befriend such beasts (the
+    /// Elves' druids with Friends of the wood), or any unit of the side whose druid is winning the beast over now: the beast
+    /// leaves it be (see <c>MonsterSystem.Befriend.cs</c>).
+    /// </summary>
+    private bool Calls(int i, int j) => Calls(Def(i), j) || Coaxed(i, j);
+
+    /// <summary>True if a beast of this kind leaves unit j be (see <see cref="Calls(int, int)"/>), at its den too.</summary>
+    private bool Calls(UnitDef beast, int j) => beast.Befriend != null && Def(j) == Economy.BefriendBy(U.Owner[j]);
 
     /// <summary>
     /// True if the wild monsters leave unit j alone (see <see cref="Spares"/>): a worker of a player with Beast lore, or a
@@ -1688,7 +1705,7 @@ public sealed partial class MonsterSystem
         for (int cx = x0; cx <= x1; cx++)
         for (int j = grid.First(cx, cz); j >= 0; j = grid.Next(j))
         {
-            if (u.Subdued[j] || Spared(j) || Math.Abs(u.Y[j] - lair.HomeY) > GuardHeight) continue;
+            if (u.Subdued[j] || Spared(j) || Calls(lair.Monster, j) || Math.Abs(u.Y[j] - lair.HomeY) > GuardHeight) continue;
             Fix64 d = Distance2(j, lair);
             if (d > r2) continue;
             if (d < bestD || (d == bestD && u.Id[j] < u.Id[best]))

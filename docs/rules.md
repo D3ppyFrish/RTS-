@@ -2942,35 +2942,39 @@ areas, and Orcs who beat a wolf keep it.
 `src/Sim/Units/MonsterSystem.Befriend.cs`, tests in `BefriendTests`. The Elves' way with beasts: where the Orcs beat a
 beast and keep it, the Elves win the beasts of the wood over without a fight. No other faction can.
 
-- **Friends of the wood** (`elf_wood_friends` in `data/techs.json`, the `befriend` effect with `most` 4,
-  `EconomySystem.BefriendMost`): an Elves' tech after Beast lore (so after clearing a lair), 80 food and 40 wood, 40
-  seconds. Beast lore has the wild leave workers alone, so a worker can walk right up to a beast at its den.
+- **Friends of the wood** (`elf_wood_friends` in `data/techs.json`, the `befriend` effect with `unit` druid and `most`
+  4, `EconomySystem.BefriendMost`/`BefriendBy`): an Elves' tech after Basic magic, 80 food and 40 wood, 40 seconds. The
+  beasts of the wood leave the Elves' druids be (`MonsterSystem.Spares`, through `Calls`): they do not pick them, track
+  their blood or go after them at the den, so a druid can walk right up to a beast at its den; and the druids leave the
+  beasts be in turn, picking none of them on their own (`LeavesBe`, in `CombatSystem`'s target search). An order still
+  attacks one.
 - **Which beasts**: the beasts of the wood, a monster with `befriend` in `data/units.json` (`BefriendDef`): the wolf (50
   food, 6 seconds), wild boar (60, 7), elk (70, 8) and shade stalker (80, 8). Spiders, crabs, harpies, rockmaws and the
   rest, people, the undead, bosses and city-state guards cannot be befriended.
-- **Coaxing** (`BefriendCommand`): the nearest of the workers sent walks up to the beast (within `CoaxReach`, 3
-  columns, following it if it moves), sets out its food (paid from the storage nearest it when the coaxing starts; it
-  waits while the food is short) and coaxes it while the beast is calm: not fighting, not struck, not under the ground.
-  The beast stands still while it is fed. After the beast's seconds of calm coaxing it is the player's at the hit points
-  it had, a fighter, scout and guard as any recruited beast; its packmates stay wild, and the lair counts it as beaten
-  by the player when it comes to clearing. A worker that is struck runs off and the food set out is lost; another
-  order, or 60 seconds without winning it over (`CoaxGiveUp`), ends it too. One worker coaxes a beast at a time.
+- **Coaxing** (`BefriendCommand`): the nearest of the druids sent (`CanCoax`: not routing, aboard, an illusion or
+  beaten) walks up to the beast (within `CoaxReach`, 3 columns, following it if it moves), sets out its food (paid from
+  the storage nearest it when the coaxing starts; it waits while the food is short) and sings to it while the beast is
+  calm: not fighting, not struck, not under the ground. The beast stands still while it is fed, and while a druid is
+  winning it over it and the druid's side leave each other be (`Coaxed`). After the beast's seconds of calm coaxing it is
+  the player's at the hit points it had, a fighter, scout and guard as any recruited beast; its packmates stay wild, and
+  the lair counts it as beaten by the player when it comes to clearing. A druid that is struck gives up and the food set
+  out is lost; another order, or 60 seconds without winning it over (`CoaxGiveUp`), ends it too. One druid coaxes a
+  beast at a time.
 - **At most four beasts** (`MonsterSystem.BefriendMost`, counted with `Tamed`).
 - **Automatic** (`AutoBefriendCommand`, `PlayerEconomy.AutoBefriend`, off from the start): every 5 seconds
   (`AutoTicks`) a player with room for another beast, no coaxing under way and the beast's food and 100 more
-  (`AutoReserve`) sends their automatic worker nearest the calm beast they see nearest one of their town halls, within 40
-  columns of it (`AutoReach`, `BeastToBefriend`). Automation leaves a coaxing worker be.
-- **Computer players** (`AI/AiPlayer.Befriend.cs`, Elves from Normal up): Friends of the wood is in their tech order
-  after the Elves' other techs (after Heartwood), once they have Beast lore; with it, every 5 seconds they send their
-  nearest free worker to the beast `BeastToBefriend` picks for them, keeping 200 food (`BeastReserve`) so the army is fed
-  first. Their other work leaves a coaxing worker be.
-- **In the game**: with Friends of the wood, right click a wild beast of the wood with workers selected (the rest of the
-  selection holds off). Its panel says what it costs, then how far the coaxing is; a warm ring lies under the beast,
-  widening and turning from rose to gold, motes float up over it, and a gold ring bursts out when it is won over, with
-  an alert. The work priorities panel (Ctrl+J) has the Befriend beasts switch for the automatic workers, shown to the
-  Elves only.
-- First made for every faction (PR 607); cut back to the Elves at Sawyer's word, the Orcs' beating and keeping beasts
-  being their own.
+  (`AutoReserve`) sends their idle druid (`Idle`: no order, target or job, in no army) nearest the calm beast they see
+  nearest one of their town halls, within 40 columns of it (`AutoReach`, `BeastToBefriend`).
+- **Computer players** (`AI/AiPlayer.Befriend.cs`, `BeastStep` from the town steps, Elves from Normal up): Friends of
+  the wood is in their tech order after the Elves' other techs (after Heartwood); with it, every 5 seconds, while no
+  enemy soldier is near the town, they send the druid at home nearest the beast `BeastToBefriend` picks for them,
+  keeping 200 food (`BeastReserve`) so the army is fed first. That druid is kept out of the home guard until it is done.
+- **In the game**: with Friends of the wood, right click a wild beast of the wood with druids selected (the rest of the
+  selection holds off). Its panel says what it costs, then how far the coaxing is; the druid lifts its staff and sings
+  to the beast in slow beats (the healer's tend pose, `UnitRenderer`, `coax_poses` in `print`), a warm ring lies under
+  the beast, widening and turning from rose to gold, motes float up over it, and a gold ring bursts out when it is won
+  over, with an alert. The work priorities panel (Ctrl+J) has the Befriend beasts switch for the idle druids, shown to
+  the Elves only.
 
 ### Living wilds
 

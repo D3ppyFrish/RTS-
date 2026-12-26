@@ -586,7 +586,7 @@ public sealed partial class AiPlayer
             }
             bool digging = u.Job[i] == UnitJob.Gather && u.CarryAmount[i] == 0 && (u.JobBlock[i] != BlockType.BerryBush || foodRich);
             if (foodRich && u.Job[i] == UnitJob.Farm && u.CarryAmount[i] == 0) digging = true;
-            bool idle = u.Job[i] == UnitJob.None && u.Order[i] == UnitOrder.Idle && !u.Held[i] && Free(sim, i);
+            bool idle = u.Job[i] == UnitJob.None && u.Order[i] == UnitOrder.Idle && !u.Held[i];
             if (Smart && idle) _scratch.Insert(idlers++, u.Id[i]); // the idle first
             else if (digging || idle) _scratch.Add(u.Id[i]);
         }
@@ -1178,7 +1178,6 @@ public sealed partial class AiPlayer
     /// <summary>Beaten monsters: first try to have a unit ride each, and recruit the ones nobody could ride.</summary>
     private void Tame(Simulation sim, Action<Command> issue)
     {
-        BeastStep(sim, issue); // workers winning beasts over with food (AiPlayer.Befriend.cs)
         var u = sim.Units;
         List<int>? ride = null, recruit = null;
         for (int i = 0; i < u.Count; i++)

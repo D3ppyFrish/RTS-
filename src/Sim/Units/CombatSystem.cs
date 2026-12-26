@@ -743,7 +743,7 @@ public sealed partial class CombatSystem
                     // Nobody goes after wild game on their own: hunters shoot it, and an explicit order still attacks it.
                     if (Def(j).IsGame) continue;
                     if (guard ? !_sim.Cities.Repels(i, j) : u.Town[j] != 0 && u.Owner[j] == Simulation.WildPlayer) continue;
-                    if (monster && _sim.Monsters.Spares(i, j)) continue;
+                    if (monster ? _sim.Monsters.Spares(i, j) : _sim.Monsters.LeavesBe(i, j)) continue;
                     int dy = u.Y[i] - u.Y[j];
                     // A flyer dives at what it goes after, however far below (UnitMovement.Flight.cs).
                     if (!def.IsRanged && !def.Flies && Math.Abs(dy) > MeleeSearchHeight) continue;
