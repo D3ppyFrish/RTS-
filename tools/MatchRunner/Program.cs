@@ -185,7 +185,7 @@ void Trace(Simulation sim, IReadOnlyList<AiPlayer> players)
         var g = sim.Economy.Player(p).Gathered;
         string Join(SortedDictionary<string, int> d) { var l = new List<string>(); foreach (var (k, v) in d) l.Add($"{k}:{v}"); return string.Join(" ", l); }
         Console.WriteLine(string.Create(ci,
-            $"{sim.Tick / (60 * Simulation.TicksPerSecond),2}m p{p} {ai.Level,-7} workers {workers,2} soldiers {soldiers,2} power {power / 1000,4}k pop {sim.Economy.Population(p)}/{sim.Economy.Housing(p)} food {stock[0]} wood {stock[1]} stone {stock[2]} (got {g[0]} {g[1]} {g[2]}) | wave {ai.Wave.Count} waves {ai.Waves} {ai.Doing} | {Join(jobs)} | {Join(roles)} | {Join(kinds)}"));
+            $"{sim.Tick / (60 * Simulation.TicksPerSecond),2}m p{p} {ai.Level,-7} workers {workers,2} soldiers {soldiers,2} power {power / 1000,4}k pop {sim.Economy.Population(p)}/{sim.Economy.Housing(p)} food {stock[0]} wood {stock[1]} stone {stock[2]} mana {sim.Economy.Player(p).Mana} honour {sim.Economy.Player(p).Honour} (got {g[0]} {g[1]} {g[2]}) | wave {ai.Wave.Count} waves {ai.Waves} {ai.Doing} | {Join(jobs)} | {Join(roles)} | {Join(kinds)}"));
     }
 }
 

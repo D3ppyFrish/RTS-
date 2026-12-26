@@ -268,6 +268,7 @@ public sealed partial class BoatSystem
         }
         StepGrapples(); // boarding actions: grapples, boarders crossing and boats taken (BoatSystem.Grapple.cs)
         StepWatches(); // warships on sea watch: station, patrol, escort, pulling back to a dock (BoatSystem.Watch.cs)
+        if (_sim.Monsters.Krakens.Count > 0) EvadeKrakens(); // boats on their own sailing out of a kraken's ring
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Job[i] == UnitJob.Board) { StepBoarding(i); continue; }
@@ -275,7 +276,8 @@ public sealed partial class BoatSystem
             any = true;
             Float(i);
             // A boat held fast by an enemy's grapples does not sail.
-            if (u.Order[i] != UnitOrder.Idle && !_held[i]) StepSailing(i);
+            // So does one held in a kraken's arms (MonsterSystem.Kraken.cs).
+            if (u.Order[i] != UnitOrder.Idle && !_held[i] && !_sim.Monsters.Gripped(i)) StepSailing(i);
         }
         if (!any) return;
         // Passengers ride: each in its seat, along the boat from its bow.
@@ -402,6 +404,85 @@ public sealed partial class BoatSystem
 
     /// <summary>True if a boat of this kind can float on column (x, z): water, and for a deep-draft ship no river.</summary>
     public bool Floats(UnitDef def, int x, int z) => Navigable(x, z) && (!def.Deep || !River(x, z));
+
+    /// <summary>Ticks after a kraken's arms break the surface that a boat out on its own sees them and turns away.</summary>
+    public const int EvadeTicks = 5;
+
+    /// <summary>
+    /// Boats left to themselves caught in the ring a kraken is rising in (see MonsterSystem.Kraken.cs) sail straight out of
+    /// it to water 3 columns past its edge: warships on sea watch, keeping a lookout, <see cref="EvadeTicks"/> after the
+    /// arms break the surface; boats fishing or shipping goods, their crews busy, only once three fifths of the rise has
+    /// gone (<see cref="KrakenDef.RiseTicks"/>), so they get out only from near the edge. A boat a player is sailing is the
+    /// player's to save.
+    /// </summary>
+    private void EvadeKrakens()
+    {
+        var u = U;
+        foreach (var k in _sim.Monsters.Krakens)
+        {
+            if (k.Done || k.State != KrakenState.Rising || _sim.Tick - k.Since < EvadeTicks) continue;
+            int i = u.IndexOf(k.Unit);
+            if (i < 0) continue;
+            var def = Def(i).Lair!.Kraken!;
+            bool late = _sim.Tick - k.Since >= def.RiseTicks * 3 / 5;
+            Fix64 r = Fix64.FromInt(def.Radius + 1);
+            for (int j = 0; j < u.Count; j++)
+            {
+                int p = u.Owner[j];
+                if (p < 0 || p >= Simulation.WildPlayer || u.Hp[j] <= 0 || !Def(j).IsBoat) continue;
+                if (DutyOf(j) == SeaDuty.None && (!late || u.Job[j] is not (UnitJob.Fish or UnitJob.Ship))) continue;
+                Fix64 dx = u.X[j] - k.RiseX, dz = u.Z[j] - k.RiseZ;
+                if (Fix64.Abs(dx) > r || Fix64.Abs(dz) > r || dx * dx + dz * dz > r * r) continue;
+                if (!WayOut(k, def, j, out int bestX, out int bestZ)) continue;
+                if (u.Order[j] == UnitOrder.Move && u.OrderX[j] == bestX && u.OrderZ[j] == bestZ) continue;
+                Steer(j, bestX, bestZ);
+                Evasions++;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The water boat j sails to out of the ring kraken k is rising in: straight away from the ring's middle, else round it,
+    /// at the same level 3 columns past the ring's edge. False if there is none.
+    /// </summary>
+    public bool WayOut(Kraken k, KrakenDef def, int j, out int x, out int z)
+    {
+        var u = U;
+        x = z = -1;
+        Fix64 dx = u.X[j] - k.RiseX, dz = u.Z[j] - k.RiseZ;
+        if (dx == Fix64.Zero && dz == Fix64.Zero) dx = Fix64.One;
+        int far = def.Radius + 3, near2 = (def.Radius + 2) * (def.Radius + 2);
+        for (int turn = 0; turn < 8; turn++)
+        {
+            var (ax, az) = Turned(dx, dz, turn);
+            Fix64 len = Fix64.Sqrt(ax * ax + az * az);
+            if (len == Fix64.Zero) continue;
+            int tx = (k.RiseX + ax / len * Fix64.FromInt(far)).FloorToInt();
+            int tz = (k.RiseZ + az / len * Fix64.FromInt(far)).FloorToInt();
+            if (!_sim.World.InBounds(tx, 0, tz) || !Navigable(tx, tz) || FloatLevel(tx, tz) != u.Y[j]) continue;
+            int ox = tx - k.RiseX.FloorToInt(), oz = tz - k.RiseZ.FloorToInt();
+            if (ox * ox + oz * oz < near2) continue;
+            (x, z) = (tx, tz);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Boats on their own that turned out of a kraken's ring.</summary>
+    public int Evasions { get; private set; }
+
+    // (dx, dz) turned by 0, +45, -45, +90, -90, +135, -135 then 180 degrees (roughly: the eighths of a turn).
+    private static (Fix64 X, Fix64 Z) Turned(Fix64 dx, Fix64 dz, int turn) => turn switch
+    {
+        0 => (dx, dz),
+        1 => (dx - dz, dz + dx),
+        2 => (dx + dz, dz - dx),
+        3 => (-dz, dx),
+        4 => (dz, -dx),
+        5 => (-dx - dz, dx - dz),
+        6 => (dz - dx, -dz - dx),
+        _ => (-dx, -dz),
+    };
 
     private void Stop(int i)
     {

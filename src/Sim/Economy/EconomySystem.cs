@@ -653,6 +653,7 @@ public sealed partial class EconomySystem
         StepCutWaits();
         StepHonour();
         StepSouls();
+        StepWellspring();
         StepLenses();
         StepDeepFinds();
         SettlePrices();

@@ -684,7 +684,7 @@ public partial class Hud : CanvasLayer
         }
         _manaLabel = Stat(row, UiIcons.Get("mana"), "Mana: channelled from crystal at your shrines (the Fey: from the woods round their fairy rings), and spent on spells (and the Fey's wisps and enchanters)");
         _honourLabel = Stat(row, UiIcons.Get("honour"), "Clan honour: earned by contracts (assassinating rival workers, casters and heroes, " +
-            "sabotage, scouting rival town halls), lost when a building of yours falls or is taken or your hero dies, " +
+            "sabotage, scouting rival town halls, clearing wild lairs), lost when a building of yours falls or is taken or your hero dies, " +
             "and spent on the master ninja and the Moonless Night");
         _honourLabel.GetParent().Name = "honour_stat";
         _popLabel = Stat(row, UiIcons.Get("people"), "People over housing");
@@ -5647,6 +5647,16 @@ public partial class Hud : CanvasLayer
                     };
             if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Barrow is { } b && l.Rite > 0 && l.Pack.Contains(u.Id[i])) is { } rite)
                 heals += $" (its barrow being consecrated, {rite.Rite * 100 / rite.Monster.Lair!.Barrow!.RiteTicks}%)";
+            if (_sim.Monsters.KrakenOf(i) is { } kraken) // the kraken (MonsterSystem.Kraken.cs)
+                heals += kraken.State switch
+                {
+                    Rts.Sim.Units.KrakenState.Rising => " (its arms rising round its prey)",
+                    Rts.Sim.Units.KrakenState.Gripping => $" (crushing a boat in its arms: deal it {kraken.Lair.Monster.Lair!.Kraken!.Break} to beat it off, +{kraken.Lair.Monster.Lair!.Kraken!.OpenPercent}% from every hit)",
+                    Rts.Sim.Units.KrakenState.Thrashing => $" (thrashing at the surface: +{kraken.Lair.Monster.Lair!.Kraken!.OpenPercent}% from every hit)",
+                    Rts.Sim.Units.KrakenState.Hunting => " (hunting under the water, out of reach)",
+                    Rts.Sim.Units.KrakenState.Diving => " (diving back to its deep)",
+                    _ => " (deep under the water, out of reach)",
+                };
             if (_sim.Monsters.WarlordLair(i) is { } warCamp) heals += WarlordText(warCamp, i); // the warlord (MonsterSystem.Warlord.cs)
             if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Rampage != null && l.Pack.Contains(u.Id[i])) is { } boss)
                 heals += boss.Monster.Dragon != null && _sim.Combat.Grounded(i) // the dragon (CombatSystem.Dragon.cs)
@@ -6397,6 +6407,9 @@ public partial class Hud : CanvasLayer
         // The Gravebound's mana is souls, harvested from the dying near them (EconomySystem.Souls.cs).
         if (econ.SoulsOf(player) is { } souls)
             _manaLabel.GetParent<Control>().TooltipText = $"Souls (your mana): every living unit that dies within {souls.Reach} columns of your units or buildings gives you {souls.PerDeath} (a hero {souls.Hero}), whoever killed it, and each town hall {souls.Hall} every {souls.HallTicks / Simulation.TicksPerSecond} seconds. Spent on your soldiers and spells. Souls harvested this match: {econ.SoulsHarvested}";
+        // The Fey's wellspring: mana from their town halls (EconomySystem.Nature.cs).
+        else if (econ.Faction(player).Wellspring is { } spring)
+            _manaLabel.GetParent<Control>().TooltipText = $"Mana: each of your town halls wells up {spring.Mana} every {spring.Ticks / Simulation.TicksPerSecond} seconds, and your fairy rings channel it from the trees round them. Spent on wisps, enchanters and spells.";
         // Clan honour, for a faction that keeps it (Clan Kage).
         _honourLabel.GetParent<Control>().Visible = econ.HonourOf(player) != null;
         _honourLabel.Text = econ.Honour(player).ToString(CultureInfo.InvariantCulture);

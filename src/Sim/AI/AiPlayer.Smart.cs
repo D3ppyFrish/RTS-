@@ -254,7 +254,7 @@ public sealed partial class AiPlayer
         {
             int owner = u.Owner[i];
             // A wild burrower tunnelling at it is heard as a digger is (MonsterSystem.Burrows.cs): it wants listening posts.
-            if (owner == Simulation.WildPlayer && u.Delving[i])
+            if (owner == Simulation.WildPlayer && u.Delving[i] && sim.Content.Units[u.Def[i]].Lair?.Kraken == null)
             {
                 if (vision.SeesUnit(Player, i)) Listen(sim, i, sim.Content.Units[u.Def[i]]);
                 continue;
@@ -659,6 +659,7 @@ public sealed partial class AiPlayer
         if (_waveLair == 0) ScoutStep(sim, hall, home, issue);
         else home.Remove(_scout);
         DragonStep(sim, hall, home, issue); // a dragon over the town (AiPlayer.Dragon.cs)
+        KrakenStep(sim, home, issue); // a kraken holding one of its ships (AiPlayer.Kraken.cs)
         HuntStep(sim, hall, home, GuardPercent, issue);
         DelveStep(sim, hall, home, GuardPercent, issue);
         EventStep(sim, hall, home, GuardPercent, issue); // world events (AiPlayer.WorldEvents.cs)

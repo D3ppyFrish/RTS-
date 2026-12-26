@@ -60,6 +60,12 @@ public sealed class FactionDef
     /// </summary>
     public SoulRules? Souls { get; init; }
     /// <summary>
+    /// The Fey's wellspring (<c>"wellspring"</c> in the data; null for none): each finished town hall of its players
+    /// gives them mana every so often, the old magic of the court welling up under it, so their wisps and enchanters
+    /// can be called up before the first fairy ring grows (see <c>Economy/EconomySystem.Nature.cs</c>).
+    /// </summary>
+    public WellspringRules? Wellspring { get; init; }
+    /// <summary>
     /// Still being made (<c>"preview": true</c> in the data): the start screen, the conquest and the campaign do not offer
     /// it, but a match set up with it (the match runner's --factions, test mode, a saved match) plays it as any other.
     /// </summary>
@@ -180,10 +186,27 @@ public sealed class HonourRules
     public int ScoutRange { get; init; } = 12;
     /// <summary>Lost for each finished building of the player's destroyed or captured (but walls, gates, towers and bridges).</summary>
     public int BuildingLost { get; init; } = 5;
+    /// <summary>
+    /// For each wild lair the player clears (a bounty: the contract on a den of beasts or raiders; see
+    /// <c>MonsterSystem.Clear</c>). 0 for none.
+    /// </summary>
+    public int Bounty { get; init; }
     /// <summary>Lost for a town hall of the player's destroyed or captured.</summary>
     public int HallLost { get; init; } = 20;
     /// <summary>Lost when a hero of the player's is killed.</summary>
     public int HeroLost { get; init; } = 20;
+}
+
+/// <summary>
+/// The Fey's wellspring (see "The Fey" in docs/rules.md and <c>Economy/EconomySystem.Nature.cs</c>): the mana each
+/// finished town hall of theirs gives, and how often.
+/// </summary>
+public sealed class WellspringRules
+{
+    /// <summary>Mana each finished town hall gives every <see cref="Ticks"/>.</summary>
+    public int Mana { get; init; } = 1;
+    /// <summary>Ticks between a town hall's mana.</summary>
+    public int Ticks { get; init; } = 3 * Simulation.TicksPerSecond;
 }
 
 /// <summary>

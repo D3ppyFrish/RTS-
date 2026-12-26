@@ -89,7 +89,7 @@ public sealed partial class BoatSystem
     {
         var u = U;
         int t = u.IndexOf(c.Boat);
-        if (t < 0 || !Def(t).IsBoat || !_sim.Truces.Hostile(c.PlayerId, u.Owner[t])) return;
+        if (t < 0 || !Def(t).IsBoat || Def(t).Lair?.Kraken != null || !_sim.Truces.Hostile(c.PlayerId, u.Owner[t])) return; // nobody boards a kraken
         foreach (int i in _sim.OwnedUnits(c))
         {
             if (!Def(i).IsBoat || Def(i).Seats == 0 || i == t) continue;
@@ -142,7 +142,7 @@ public sealed partial class BoatSystem
     {
         var u = U;
         int t = u.IndexOf(u.JobTarget[i]);
-        if (t < 0 || t == i || !Def(t).IsBoat || !_sim.Truces.Hostile(u.Owner[i], u.Owner[t]))
+        if (t < 0 || t == i || !Def(t).IsBoat || Def(t).Lair?.Kraken != null || !_sim.Truces.Hostile(u.Owner[i], u.Owner[t]))
         {
             // Sunk, taken, or at peace now: the grapples are cast off.
             u.ClearJob(i);
