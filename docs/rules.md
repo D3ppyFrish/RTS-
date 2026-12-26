@@ -2111,19 +2111,27 @@ leave clear, whose result moves both armies.
   | Thorn knight (`thorn_knight`) | Fey | The Wild Hunt | line infantry, 170 hit points, a quick lance; her enchanters' spells come round sooner |
   | Death knight (`death_knight`) | Gravebound | The reaping | heavy infantry (undead), 220 hit points, each blow takes 6 morale; raised for 40 souls too |
 
+  Each (and the swamp king) costs only food, wood and stone, never iron: iron needs Smelting, which computer Orcs, Elves and
+  Fey reached so late that they often never trained their champion (issue #613).
   Computer players research the tech that opens their champion early (after Lurkers' strike in their order) and train it
-  at once, as they do the swamp king (`AiPlayer.HonourHero`); it then marches with their waves, so rival champions meet.
+  at once, as they do the swamp king (`AiPlayer.HonourHero`), saving up for it first (training no soldier that would spend a
+  good it still lacks, `AiPlayer.SavingFor`, as for a colossus) once a barracks of theirs can train it; it then marches with their waves and stays out of their
+  hunting, foray, ruin and world-event parties (`AiPlayer.LeadsWave`), so rival champions meet rather than fall to a lair.
   Models: `scripts/restyle/champions.py`, each the faction's soldier grown bigger, repainted and crowned.
 - **Calling out** (twice a second): a hero fighting on its own (or on an attack order) weighs each enemy hero that could
   duel within 18 columns that it sees (`ChallengeRadius`: across the fight, the two striding to meet in the ring),
-  one-on-one (hit points times damage a second), and calls out the one it beats most if it beats it by its boldness's mark: Steady 110%, Cautious 150%, Bold 90% (`ChallengePercent`). One whose side round it
+  one-on-one (hit points times damage a second), and calls out the one it beats most if it has at least its boldness's mark of the other's might: Steady 90%, Cautious 130%, Bold 70% (`ChallengePercent`; Steady was 110% and the champions are near equals, so only the orc warchief, the strongest, ever called anyone out: issue #613). One whose side round it
   is losing (under two thirds of the enemy's might, as hero tactics weigh sides) gambles on 25 less (`DesperatePercent`).
 - **Answering**: the one called out takes it up if it has at least its own mark of the other's might: Steady 75%, Cautious
   100%, Bold 55% (`AcceptPercent`; lower than calling out, as a refusal costs), 25 less with its side losing, and at least
-  100% with its side over twice as strong (no need to risk itself when the fight is won). So two Steady heroes duel when one
-  is a tenth to a third stronger. A refusal costs the refuser's side within 16 columns 10 morale and gives the challenger's
+  100% with its side over twice as strong (no need to risk itself when the fight is won). So two Steady heroes duel when
+  neither is over a third stronger than the other: equals always. A refusal costs the refuser's side within 16 columns 10 morale and gives the challenger's
   as much (`RefuseMorale`); neither hero calls out or is called out for 20 seconds (`RestTicks`). A hero walking off on a
   plain move does not hear the call.
+- **Going to meet a rival** (`SeekRadius`): a hero fighting on its own (not on an attack order, a guard or holding its
+  ground) with no rival hero within the challenge radius, that sees one within 40 columns it would call out, makes for it,
+  fighting through whoever stands in its way, and calls it out once within 18 columns. It keeps after it out of its sight
+  while both can still duel; one already at a rival hero or a boss fights that one out first. Counted as `DuelSeeks`.
 - **The duel**: the two square off for a second and a half (`SquareTicks`), then fight only each other, whatever they were
   told: orders from their armies or hero tactics wait. Nobody else picks either as a target, the moves of bosses and
   colossi pass the two by (their rings, sweeps and stamps strike everyone else in reach), and the players' soldiers

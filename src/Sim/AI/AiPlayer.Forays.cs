@@ -135,6 +135,7 @@ public sealed partial class AiPlayer
         ready.RemoveAll(id => id == _scout || id == _explorer);
         ready.RemoveAll(id => u.IndexOf(id) is var i && (i < 0 || EngineAt(sim, i) || Hurt(sim, i, HealedPercent)
             || sim.Content.Units[u.Def[i]] is var d && (d.Heal > 0 && !d.CanAttack || d.Role == UnitRole.Siege)));
+        ready.RemoveAll(id => LeadsWave(sim, u.IndexOf(id))); // its champion is kept for the waves and the town's defence (hero duels)
         int guard = Math.Max(LeastGuard, home.Count * HomeGuardPercent(sim) / 100);
         int spare = Math.Min(ForayMost, ready.Count - guard);
         if (spare < ForayParty) return;

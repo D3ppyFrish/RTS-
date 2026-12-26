@@ -55,15 +55,29 @@ public sealed partial class AiPlayer
     private UnitDef? _saving;
 
     /// <summary>
-    /// Its faction's colossus once it is unlocked, it has none (living or queued) and an army of <see cref="ColossusSaving"/>
-    /// soldiers, while it cannot yet pay for it: it saves up for it (see <see cref="HeldBack"/>). Null otherwise.
+    /// Its champion (a melee hero, one of a kind) once it is unlocked, it has none and a barracks of its own trains it; else its
+    /// faction's colossus once it is unlocked, it has none (living or queued) and an army of <see cref="ColossusSaving"/>
+    /// soldiers; while it cannot yet pay for it: it saves up for it (see <see cref="HeldBack"/>). Null otherwise.
     /// </summary>
+    public UnitDef? SavingUpFor(Simulation sim) => SavingFor(sim);
+
+    /// <summary>See <see cref="SavingUpFor"/>.</summary>
     private UnitDef? SavingFor(Simulation sim)
     {
         if (_savingTick == sim.Tick) return _saving;
         _savingTick = sim.Tick;
         _saving = null;
         var econ = sim.Economy;
+        // Its champion first (a hero that fights hand to hand), once a barracks of its own can train it: soldiers and the
+        // rest spent every log and sack as it came in, so many never had its goods in hand at once (issue #613).
+        foreach (var d in sim.Content.Units)
+        {
+            if (!d.Hero || !d.OneOfAKind || d.Colossus != null || d.Honour > 0 || !LeadsWaveDef(d) || !econ.Unlocked(Player, d)
+                || econ.HeroTaken(Player, d) || !CanTrainAt(sim, d)) continue;
+            if (Affordable(sim, d.Cost) && d.Mana <= econ.Player(Player).Mana) continue; // it can pay: trained when the barracks next looks
+            _saving = d;
+            return _saving;
+        }
         foreach (var d in sim.Content.Units)
         {
             if (d.Colossus == null || !econ.Unlocked(Player, d) || econ.HeroTaken(Player, d)) continue;
@@ -72,6 +86,14 @@ public sealed partial class AiPlayer
             break;
         }
         return _saving;
+    }
+
+    /// <summary>True if a finished barracks (or other building) of its own trains unit type d.</summary>
+    private bool CanTrainAt(Simulation sim, UnitDef d)
+    {
+        foreach (var b in sim.Buildings.All)
+            if (b.Owner == Player && b.Active && Array.IndexOf(b.Def.Trains, d.Id) >= 0) return true;
+        return false;
     }
 
     /// <summary>
