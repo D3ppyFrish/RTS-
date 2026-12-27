@@ -1516,6 +1516,7 @@ public sealed partial class CombatSystem
             attack = attack * (100 + moon) / 100; // a blood moon (World/WorldEventSystem.cs)
         attack = Belled(i, attack); // a worker called to arms by its watch bell (CombatSystem.Bell.cs)
         attack = WindedBlow(i, attack); // winded after a forced march (CombatSystem.March.cs)
+        attack = RoughBlow(i, def, attack); // a rider on rough ground: water, mud, bog (CombatSystem.RoughGround.cs)
         attack = RankedAttack(i, attack); // a veteran's rank (CombatSystem.Veterancy.cs)
         return _sim.Monsters.HexedBlow(i, Bewitched(i, attack)); // struck by a wild huntsman (CombatSystem.Bewitch.cs), hexed by a witch coven (MonsterSystem.Covens.cs)
     }

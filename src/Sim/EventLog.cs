@@ -581,6 +581,12 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Def"/> its unit type.
     /// </summary>
     BountyWithdrawn,
+    /// <summary>
+    /// One of the player's armies, a stronger enemy coming at it, drew back onto good ground to meet them there (see
+    /// <c>Units/ArmySystem.Terrain.cs</c>): (x, z) is the ground, <see cref="GameEvent.Subject"/> the army's id,
+    /// <see cref="GameEvent.Def"/> what makes it good (<see cref="Units.GroundWhy"/>).
+    /// </summary>
+    ArmyGround,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -1010,6 +1016,9 @@ public sealed partial class EventLog
 
     internal void ArmySiegeChange(int player, int army, int x, int z, Units.SiegeApproach way, Units.SiegeApproach was, Units.SiegeWhy why) =>
         Add(player, GameEventKind.ArmySiegeChange, x, _sim.World.SurfaceHeight(x, z), z, army, (int)way, (int)was * 256 + (int)why);
+
+    internal void ArmyGround(int player, int army, int x, int z, Units.GroundWhy why) =>
+        Add(player, GameEventKind.ArmyGround, x, _sim.World.SurfaceHeight(x, z), z, army, (int)why);
 
     internal void ArmyCounters(int player, int army, int x, int z, int def, Units.UnitRole foe, int foes) =>
         Add(player, GameEventKind.ArmyCounters, x, _sim.World.SurfaceHeight(x, z), z, army, def, (int)foe * 1000 + Math.Min(foes, 999));
