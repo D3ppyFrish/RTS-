@@ -33,8 +33,8 @@ public enum Held
 /// each leg as thigh and shin, with the joints they turn about. With joints in the right places the arms and legs
 /// bend, so a hand or a foot can be put where a motion wants it (<see cref="DetailedUnits"/>), and the tool also
 /// says how far each corner of each triangle follows the bone above its own, so the skin bends at a joint rather
-/// than opening. One with wings on its back (the Fey's sprite, wisp and thorn knight) has a bone for each side's too,
-/// which the chest carries (<see cref="WingRoot"/>).
+/// than opening. One with wings on its back (the Fey's) has a bone for each side's too, which the chest carries
+/// (<see cref="WingRoot"/>).
 /// </summary>
 public sealed class Skeleton
 {
