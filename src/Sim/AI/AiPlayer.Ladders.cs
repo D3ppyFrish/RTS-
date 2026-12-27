@@ -280,6 +280,8 @@ public sealed partial class AiPlayer
             if (ng < 0) return false;
             int rise = ng - g;
             if (rise > Walk.MaxLadder) return false;
+            // A heap of rubble (a building's wreck, one on fire) is no cliff: the wave walks it, it needs no ladder.
+            if (rise >= 2 && BlockInfo.IsRubble(w.Get(nx, ng - 1, nz))) return false;
             if (rise >= 2)
             {
                 if (sim.Economy.PlanLadder(x, z, nx, nz, out int foot) < 0 || Tunnelled(sim, nx, nz, foot)) return false;

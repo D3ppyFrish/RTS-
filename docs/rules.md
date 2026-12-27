@@ -435,7 +435,23 @@ All the numbers are first guesses for playtesting.
   seats (a fishing boat, a bombard ship) has no deck to fight on: it **strikes its colours** as soon as the grapples
   hold, if the grappler has a melee fighter aboard; an empty grappler only holds it fast. Enemy boarders are never put
   ashore by the boat's owner, a grappling schooner does not shoot its crossbow while it hauls on the lines, and any
-  order to the grappler casts the grapples off. Computer players do not board yet. All numbers are first guesses.
+  order to the grappler casts the grapples off. In the game boarders **leap from rail to rail** on a high arc
+  (`UnitRenderer.Leap`, a look only). All numbers are first guesses.
+  - **Pirates board too** (`PirateTests`, `MonsterSystem.Pirates.cs`): a pirate sloop going after a boat with a deck (a
+    ship, a schooner) grapples it instead of shooting it when boarding wins (`BoatSystem.BoardingWins`: its raiders aboard
+    have half again the crew's hit points, so an empty deck always), once a boat; a fishing boat it still sinks with its
+    gun. Once its raiders have taken the prize they strip it (its goods into the sloop's hold as far as they fit, only more
+    of the same good if the hold has some; the rest lost), come back aboard the sloop if it lies within 10 blocks, and
+    scuttle it: whoever is still aboard goes down with it. A grapple that comes to nothing falls back on the gun.
+  - **Repelling boarders** (`SeaWatchTests`, `BoatSystem.Grappling`): a warship on sea watch counts an enemy boat
+    grappling (or closing to grapple) a boat of its side's as one hitting its charge: it goes for it first, even past an
+    enemy fleet that outguns its side.
+  - **Marines** (`AiShipTests`, `AI/AiPlayer.Marines.cs`): computer players from Normal up man their warships that are not
+    bombard ships with **2 melee soldiers** each, so their sea watch boards what it can take and their decks are fought
+    for: every 30 seconds while no ferry is under way, the empty cruiser nearest home in good repair (at least 65% of its
+    hit points) and not fighting puts in by the dock, the 2 home soldiers nearest the dock (not heroes, colossi, riders or
+    monsters, and only while 4 more stay home) walk aboard, and after up to 25 seconds it goes back on watch. Marines are
+    left out of the home soldiers that waves and parties take.
 - **The bombard ship** (`BombardShipTests`; `"sails": true` in `data/units.json`, `UnitDef.Sails`,
   `BoatSystem.Chase`): the dock also builds the **bombard ship** (60 planks, 60 wood, 20 iron, 40 food, 45
   seconds, needs Smelting), a siege engine of the siege role that sails like a ship, but only on the sea (deep-draft: see the two-tier navy below), and carries nobody (no seats:
@@ -2046,6 +2062,30 @@ give, right after automation each tick, so a replay gives the same orders again.
   - Lessons only change the orders armies are given through the commands a player could give, so a replay learns the same
     again. `--no-lessons` in the match runner turns learning off for a whole run, and `--lessons` prints what each side
     learned. All numbers are first guesses.
+- **Learning from past battles** (`ArmySystem.Learning.cs`, `ArmyLearningTests`): an army that learns (`Army.Learns`, on for a
+  new army; the Learns button beside Adapts, `ArmyLearnCommand`) fights each rival the way its side's losses to that rival
+  taught, every side's armies alike (computer players' too). The lesson is the rival's bane (see *Banes* above): the kind
+  of their troops that did most of the killing among the side's soldiers, as remembered and fading.
+  - *The rival it faces* (`Army.Facing`): once a second, as it adapts, the player whose soldiers weigh most among the enemy
+    it sees, or with none in sight the owner of the town it attacks.
+  - *What it does* (through adapting, so not with Fixed tactics; `Army.Learned` holds what only the lesson brought on):
+    their archers its bane, it rushes them once they are 35% of the enemy weight (`LessonRushPercent`, not 60%); their
+    riders, it braces for a charge once they are 15% (`LessonBracePercent`, not 30%); their spear lines or heavy infantry,
+    its archers keep away from slow foot once it is 40% (`LessonKitePercent`, not 60%); their mages or siege engines, it
+    goes spread out from the moment it faces them, before any is in sight, and spreads at 10% (`LessonSpreadPercent`).
+    Other banes (sappers, monsters, flyers) teach it nothing yet.
+  - *Counters*: a counter army that learns counts the soldiers lost to each hostile rival's bane as enemies met
+    (`CounterSeen`), so it trains against the bane when none is in sight, and the counter alert and panel say "met".
+  - *The player's word wins*: a battle plan's rules come first (a rule that forces a tactic or keeps one off decides it,
+    and what a rule forces is the plan's, not the lesson's), Fixed tactics turn lessons off with the rest of adapting, and
+    Ignores lessons turns them off for that army alone.
+  - *Telling*: the army panel's Learned line says what it remembers of each rival and what it does about it ("Learned: the
+    Orcs' riders killed 9 of yours, so it braces for their riders' charge sooner (doing so now)"). The first time an army
+    acts on a lesson about a rival it says so (`GameEventKind.ArmyUsesLesson`, a quiet alert: "Army 2 remembers the Orcs'
+    archers (they killed 8 of yours): it closes on their archers sooner"), and a new bane is told too ("Your armies
+    learned: the Orcs' riders did most of the killing").
+  - `ArmySystem.Teach` (test mode, tests and scripted screenshots) gives a side losses to remember. All numbers are first
+    guesses.
 
 Armies are part of the game state. The Army rows of the selection panel (F8, issue #344) form armies and give
 goals, setups and calls; see [Playing](playing.md). All the numbers
@@ -5246,6 +5286,34 @@ fire runs through a forest. All the numbers are first guesses for playtesting.
 - Whether a block catches or goes out is a hash of the tick, the block and the seed; the burning blocks are part of the
   state hash, and the order is in the command log (`kindle`), so replays burn the same.
 
+## Sacking a town
+
+`src/Sim/Units/CombatSystem.Torches.cs`, `src/Sim/Units/ArmySystem.Sack.cs` and the stalled host in
+`src/Sim/AI/AiPlayer.Joint.cs` (`Unstick`); tests in `SackTests`. Once a town's defence is broken, a big army gets through
+what is left of it quickly. All the numbers are first guesses for playtesting.
+
+- **Torches.** A player's soldier (melee, not a machine or an illusion) whose blow lands on a rival's finished timber or
+  thatch building with **no fighter of that side or an ally within 10 columns** puts a torch to it (`Building.Ablaze`,
+  `AblazeBy`). Walls, gates, towers, bridges, posts, fields, pens, quarries and hive mounds never take one: breaching
+  is for rams, sappers and ladders. Nothing burns in rain or a storm, or within a well's reach.
+- **Burning.** A building burns for **40 seconds**, losing 3% of its hit points a second (at least 8, at most 25, so a
+  house burns down and a town hall loses about a third of its strength), through `CombatSystem.Scorch`, so it is
+  damage like a forest fire's and the attacker is credited. Rain or a storm can put it out, and so can a well in reach,
+  with the same chances as a forest fire. A burning building is lit afresh by the next blow once the fire is out.
+- **Spreading.** Each second a burning building has a **12% chance** to set alight each undefended timber neighbour
+  within 2 columns of it. Defenders coming back stop the spread but not the fire.
+- **A big army spreads out.** An army attacking a town with more than **12** soldiers and no enemy fighters left
+  within the town's 24 columns no longer queues at one building: at most half of it (at least 12) and all its machines
+  keep hitting the target, and the rest go **4 to a building** at the nearest other buildings of the town they have
+  seen (`ArmySystem.Sack`, `SackSent`). Smaller armies keep to one building as before.
+- **A stalled host.** A computer player's joint attack in its final push that has made no ground (8 columns or more)
+  toward its target for **3 minutes** while still more than 40 columns from it is broken up into an ordinary wave
+  attacking the same town (`AiPlayer.Unstick`), which finds its own way in.
+- Tests of other rules about blows on buildings turn torches off (`CombatSystem.Torching`).
+- In the game burning buildings show flames over the roof and thick smoke (`Ambience.AddBuildingFire`), catching for
+  the first 4 seconds and dying down over the last 8; `torches_lit`, `fires_spread`, `ablaze` and `sack_sent` in
+  `print`; `scripts/ui-sack-screenshots.sh`.
+
 ## Lightning
 
 `src/Sim/World/LightningSystem.cs` (stepped with the hazards; tests in `LightningTests`): in a storm, bolts of lightning
@@ -7268,7 +7336,7 @@ full, so it never pushes an attack or a warning off the column; news that comes 
 `src/Sim/Units/PrisonerSystem.cs`: a soldier of a rival player (spearmen, archers, riders, sappers, casters and
 the like: not heroes, the undead, machines, boats or flyers) who is already routing and is struck a blow that would
 kill it throws down its weapons and gives up instead: it lives on at most 10% of its hit points, stops bleeding,
-and becomes its captor's prisoner. A unit gives up only once a match (taken again, it dies), only to a side with a
+and becomes its captor's prisoner. Giving up counts as a death does for morale and for its striker: those of its side near it lose heart and its captors take heart, and the blow counts for the striker as a kill (valour, hero renown and warcries, faction power charge, the Settlers' evolution; `CombatSystem.Surrendered`). A unit gives up only once a match (taken again, it dies), only to a side with a
 town hall, and no side holds more than 12 prisoners at once; past that, or between allies or under a truce, the blow
 kills as before. So beaten armies still melt away and matches do not drag on. Town guard, mercenaries, illusions,
 units aboard a ship, disguised skinchangers and relic bearers never give up, and the Gravebound take no prisoners:
@@ -7290,5 +7358,5 @@ the spot; it runs home broken. Every few seconds its own side's idle automatic s
 holding ground, not on a job) go to free it. A captor left with no town hall lets all its prisoners go.
 Computer players choose at once: win over while they have housing to spare, else ask a ransom of a side that can pay
 and has at most half their soldiers (so ransoms do not keep a war going), otherwise put to work; from Easy up they also buy back their own veterans, or anyone when they
-can pay twice over (`AI/AiPlayer.Prisoners.cs`). Captures count as the fallen in battle reports. Alerts tell
+can pay twice over, but never from a captor down to half their soldiers or fewer (the ransom would pay for its next army) (`AI/AiPlayer.Prisoners.cs`). Captures count as the fallen in battle reports. Alerts tell
 both sides of a capture, a rescue, a ransom, a release and a soldier won over. `PrisonerTests` checks it.

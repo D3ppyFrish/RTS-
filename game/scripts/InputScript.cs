@@ -482,6 +482,16 @@ public sealed class InputScript
                 _waitFrames = 2;
                 return false;
             }
+            case "untilcross":
+            {
+                // untilcross [N] [TICKS]: until N (1) boarders have crossed onto an enemy deck (BoatSystem.Grapple.cs), to catch
+                // them in mid-leap (UnitRenderer.Leap).
+                int most = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Boats.BoardersCrossed >= most;
+                _untilWhat = $"{most} boarder(s) to cross";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "untilduelend":
             {
                 // untilduelend [TICKS]: until a hero duel has ended (CombatSystem.Duels.cs).
@@ -911,6 +921,17 @@ public sealed class InputScript
                 if (sim == null || parts.Length < 2 || !sim.Content.TryGetRelic(parts[1], out var relic)) return true;
                 for (int i = 0; i < sim.Units.Count; i++)
                     if (sim.Units.Owner[i] == PlayerControl.LocalPlayer && sim.Heroes.IsHero(i) && sim.GiveRelic(i, relic)) break;
+                return true;
+            }
+            case "teach":
+            {
+                // teach RIVAL ROLE N: your side remembers N of its soldiers killed by that rival's troops of ROLE (ranged,
+                // cavalry, caster, siege, line_infantry, heavy_infantry), as if seen (ArmySystem.Learning.cs; scripted runs only).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 4) return true;
+                var role = Enum.Parse<Rts.Sim.Units.UnitRole>(parts[2].Replace("_", ""), ignoreCase: true);
+                sim.Armies.Teach(PlayerControl.LocalPlayer, int.Parse(parts[1], CultureInfo.InvariantCulture), role,
+                    int.Parse(parts[3], CultureInfo.InvariantCulture));
                 return true;
             }
             case "renown":

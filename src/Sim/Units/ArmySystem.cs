@@ -185,6 +185,19 @@ public sealed class Army
     public bool Adapts { get; internal set; } = true;
     /// <summary>The tactics it fights with now, as of its last look at the enemy.</summary>
     public ArmyTactic Tactics { get; internal set; }
+    /// <summary>
+    /// Learns from past battles (see <c>ArmySystem.Learning.cs</c>): against a rival whose troops of one kind did most of the
+    /// killing among its player's soldiers, it meets that kind sooner. On unless the player turns it off (<see cref="ArmyLearnCommand"/>).
+    /// </summary>
+    public bool Learns { get; internal set; } = true;
+    /// <summary>The rival it faces now as of its last look (the one with most weight in sight, or the owner of the town it attacks), or -1.</summary>
+    public int Facing { get; internal set; } = -1;
+    /// <summary>The kind of that rival's troops its lesson is about (the rival's bane), while a lesson changes how it fights; Worker for none.</summary>
+    public UnitRole LessonFoe { get; internal set; }
+    /// <summary>The tactics among <see cref="Tactics"/> it fights with only because of what it learned.</summary>
+    public ArmyTactic Learned { get; internal set; }
+    /// <summary>The lesson (rival &lt;&lt; 8 | role) it last told its player it acts on, or -1.</summary>
+    internal int ToldLesson = -1;
     /// <summary>The kind of field works it dug in with last (see <c>ArmySystem.DigIn.cs</c>).</summary>
     public FieldWorkKind DigKind { get; internal set; }
     /// <summary>The great foe it is ganging up on (unit id), or 0.</summary>
@@ -853,7 +866,8 @@ public sealed partial class ArmySystem
                 var march = new List<int>();
                 foreach (int i in body)
                     (target.ColumnDistance(u.X[i].FloorToInt(), u.Z[i].FloorToInt()) <= StageDistance + HoldRadius && !_sim.Content.Units[u.Def[i]].SiegeTower ? attack : march).Add(i);
-                if (attack.Count > 0) Issue(new AttackBuildingCommand(a.Owner, Ids(attack), target.Id));
+                // The town's defence broken: the soldiers there spread out over its buildings (ArmySystem.Sack.cs).
+                if (attack.Count > 0 && !Sack(a, target, attack)) Issue(new AttackBuildingCommand(a.Owner, Ids(attack), target.Id));
                 if (march.Count > 0) March(a, march, sx, sz, tx, tz);
                 break;
             }
@@ -1386,6 +1400,7 @@ public sealed partial class ArmySystem
         void Mix(long v) { h = (h ^ (ulong)v) * 0x100000001B3UL; }
         Mix(_nextId);
         Mix(_armies.Count);
+        Mix(SackSent);
         foreach (var (p, l) in _lessons) // what the sides have learned (ArmySystem.Lessons.cs)
             foreach (var t in l.Traps) { Mix(p); Mix(t.Rival); Mix(t.X); Mix(t.Z); Mix(t.Times); Mix(t.Last); }
         foreach (var a in _armies)
@@ -1396,6 +1411,7 @@ public sealed partial class ArmySystem
             Mix(a.ReadsBattle ? 1 : 0); Mix(a.RallyX); Mix(a.RallyZ); Mix((int)a.Rally); Mix(a.Threat); Mix(a.FledX); Mix(a.FledZ);
             Mix(a.StockOurs); Mix(a.StockTheirs); Mix(a.StockTick);
             Mix(a.Siege ? 1 : 0); Mix((int)a.Step); Mix(a.Breach); Mix(a.Tower); Mix(a.LadderX); Mix(a.LadderZ); Mix(a.LadderAt); Mix(a.LaddersRaised); Mix(a.PourUntil);
+            Mix(a.Learns ? 1 : 0); Mix(a.Facing); Mix((int)a.LessonFoe); Mix((int)a.Learned); Mix(a.ToldLesson);
             Mix(a.Adapts ? 1 : 0); Mix((int)a.Tactics); Mix((int)a.DigKind); Mix(a.BigFoe); Mix(a.BraceX); Mix(a.BraceZ); Mix(a.WallsUp ? 1 : 0);
             Mix(a.Host); Mix((int)a.Joint); Mix(a.SideX); Mix(a.SideZ); Mix(a.HelpFor);
             Mix((int)a.Plan); Mix(a.Acting); Mix(a.FaceX); Mix(a.FaceZ); Mix(a.Rules.Count);

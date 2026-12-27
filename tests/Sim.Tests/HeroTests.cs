@@ -486,6 +486,7 @@ public class HeroTests
         int TicksToRaze(bool withMaster)
         {
             var sim = Flat();
+            sim.Combat.Torching = false; // no torches: the blows alone are measured
             var house = sim.Economy.PlaceFinished(Orcs, sim.Content.Building("house"), 30, 30)!;
             Assert.NotNull(house);
             var sappers = new[] { sim.SpawnUnit(Settlers, "sapper", 29, 31), sim.SpawnUnit(Settlers, "sapper", 29, 32) };
