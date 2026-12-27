@@ -471,6 +471,15 @@ public partial class Alerts : VBoxContainer
                 ? "The writing in the ruin tells of a sealed vault in the deep caves: click to look"
                 : "Your units found a sealed vault in the deep caves, its sentinels standing guard: click to look", ResearchColour),
             GameEventKind.BandJoined => (BandJoined(e), GoodColour),
+            GameEventKind.SoldierCaptured => ($"Your {Lower(content.Units[e.Def].Name)} threw down its weapon: the {Faction(e.Detail)} march it off. Free it before it reaches their town hall, or buy it back", AttackColour),
+            GameEventKind.PrisonerTaken => ($"A {Faction(e.Detail)} {Lower(content.Units[e.Def].Name)} gave up: your prisoner is marched to your town hall", GoodColour),
+            GameEventKind.PrisonerRescued => _sim.Units.IndexOf(e.Subject) is int freed and >= 0 && _sim.Units.Owner[freed] != e.Player
+                ? ($"The {Faction(e.Detail)} freed one of your prisoners", AttackColour)
+                : ($"Your soldiers freed your {Lower(content.Units[e.Def].Name)} from the {Faction(e.Detail)}", GoodColour),
+            GameEventKind.PrisonerRansomed => ($"A {Lower(content.Units[e.Def].Name)} was ransomed home", Hud.PlainColour),
+            GameEventKind.PrisonerReleased => ($"A {Lower(content.Units[e.Def].Name)} held prisoner was let go", Hud.PlainColour),
+            GameEventKind.PrisonerWonOver => ($"Your prisoner, a {Faction(e.Detail)} {Lower(content.Units[e.Def].Name)}, fights for you now", GoodColour),
+            GameEventKind.PrisonerTurned => ($"Your {Lower(content.Units[e.Def].Name)} held by the {Faction(e.Detail)} was won over to their side", AttackColour),
             GameEventKind.BeastBefriended => ($"Your druid won over a {Lower(content.Units[e.Def].Name)}: it fights for you now", GoodColour),
             GameEventKind.CompanyHired => (CompanyText(e, d => e.Detail == 1
                 ? $"You paid {d.Name} on: they fight for you a while longer"
@@ -596,6 +605,14 @@ public partial class Alerts : VBoxContainer
             GameEventKind.DeadRaised => (e.Detail == 0
                 ? "A necromancer is raising the dead of an old battlefield near your town"
                 : $"{e.Detail} {Lower(content.Units[e.Def].Name)} raised by a necromancer are marching on your town: hunt him down in the swamp", AttackColour),
+            GameEventKind.CurseBrewing => (e.Detail == 1
+                ? "A witch coven is brewing a curse on your army: strike the witches at their cauldron to break the ritual"
+                : "A witch coven is brewing a curse on your town: strike the witches at their cauldron to break the ritual", AttackColour),
+            GameEventKind.CurseLanded => (e.Detail < 0
+                ? "A witch's curse has fallen on your town: your folk there are hexed and its food is rotting. Kill the coven to lift it"
+                : $"A witch's curse has fallen on your army: {e.Detail} of your units are hexed, weaker and slower. Kill the coven to lift it", AttackColour),
+            GameEventKind.CurseBroken => ("You broke the witches' ritual: their curse came to nothing", GoodColour),
+            GameEventKind.CurseLifted => ("The witch coven is slain and its curses lift", GoodColour),
             GameEventKind.AmbushSpotted => ($"Your scouts spotted {e.Detail} {Lower(content.Units[e.Def].Name)}s lying in wait by the road", ScoutColour),
             GameEventKind.WaveComing => (WaveComingText(e), OmenColour),
             GameEventKind.WaveCame => ($"Wave {e.Def}{(e.Subject >= 0 ? $" comes out of the wild from the {Rts.Sim.World.SurvivalSystem.BearingNames[e.Subject]}" : " comes")}: {e.Detail} of them, making for your town hall", AttackColour),

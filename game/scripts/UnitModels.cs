@@ -132,6 +132,12 @@ public static partial class UnitModels
     private static readonly Color NecroRobeLight = new(0.32f, 0.24f, 0.4f);
     private static readonly Color NecroSkin = new(0.66f, 0.68f, 0.6f);
     private static readonly Color NecroGreen = new(0.45f, 1f, 0.5f);
+    private static readonly Color WitchDress = new(0.16f, 0.22f, 0.17f);
+    private static readonly Color WitchShawl = new(0.42f, 0.22f, 0.5f);
+    private static readonly Color WitchShawlLight = new(0.6f, 0.36f, 0.68f);
+    private static readonly Color WitchSkin = new(0.66f, 0.72f, 0.58f);
+    private static readonly Color WitchHat = new(0.12f, 0.1f, 0.14f);
+    private static readonly Color WitchFire = new(0.55f, 1f, 0.35f);
     private static readonly Color BoneDark = new(0.72f, 0.68f, 0.55f);
     /// <summary>The violet soul-fire that holds the Gravebound's dead together.</summary>
     private static readonly Color SoulFire = new(0.72f, 0.45f, 1f);
@@ -1480,6 +1486,30 @@ public static partial class UnitModels
             .Box(4, 0, 1, 4, 16, 1, Dark)                                                      // the blackened staff
             .Box(3, 17, 0, 5, 19, 2, Bone).Box(3, 18, 2, 3, 18, 2, NecroGreen).Box(5, 18, 2, 5, 18, 2, NecroGreen) // its skull
             .Box(-3, 9, -1, 2, 9, 0, TeamDark),                                                // a band, once it is someone's
+        // A witch of the forest covens: a dark green dress to the ground under a patched violet shawl, a grey-green face with a
+        // long crooked nose and green witch-fire for eyes, grey hair straggling out from under a tall black hat with a wide brim
+        // and a bent tip, and a gnarled staff hung with charms, a green flame burning in its crook.
+        "witch" => new Builder()
+            .Box(-3, 0, -2, 2, 7, 1, WitchDress).Box(-2, 0, 2, 1, 1, 2, WitchDress)            // the dress to the ground
+            .Box(-3, 0, 2, -3, 0, 2, Dark).Box(2, 0, 2, 2, 0, 2, Dark)                         // pointed shoes peeping out
+            .Box(-3, 7, -2, 2, 11, 1, WitchShawl).Box(-2, 6, 2, 1, 10, 2, WitchShawl)          // the shawl over her shoulders
+            .Box(-2, 8, 2, -2, 8, 2, WitchShawlLight).Box(1, 10, 2, 1, 10, 2, WitchShawlLight) // its patches
+            .Box(-3, 9, -2, -3, 9, -2, WitchShawlLight)
+            .Box(-4, 6, -1, -4, 10, 0, WitchShawl).Box(3, 6, -1, 3, 10, 0, WitchShawl)         // sleeves
+            .Box(-4, 5, 0, -4, 5, 0, WitchSkin).Box(3, 5, 1, 3, 5, 1, WitchSkin)               // knobbly hands
+            .Box(-2, 12, -1, 1, 14, 1, WitchSkin)                                              // the face
+            .Box(-1, 13, 2, 0, 13, 2, WitchSkin).Box(0, 12, 3, 0, 12, 3, WitchSkin)            // the long crooked nose
+            .Box(-2, 14, 2, -2, 14, 2, WitchFire).Box(1, 14, 2, 1, 14, 2, WitchFire)           // green eyes
+            .Box(-3, 11, -2, -3, 14, 0, Bone).Box(2, 11, -2, 2, 14, 0, Bone)                   // grey hair straggling down
+            .Box(-2, 11, -2, 1, 14, -2, Bone)
+            .Box(-5, 15, -3, 4, 15, 2, WitchHat)                                               // the hat's wide brim
+            .Box(-3, 16, -2, 2, 18, 1, WitchHat).Box(-3, 16, 2, 2, 16, 2, WitchShawl)          // its crown and band
+            .Box(-2, 19, -2, 1, 21, 0, WitchHat).Box(-1, 22, -3, 0, 23, -2, WitchHat)          // tapering, bent back at the tip
+            .Box(-1, 24, -4, -1, 24, -4, WitchHat)
+            .Box(4, 0, 1, 4, 15, 1, BarkDark).Box(5, 15, 1, 5, 17, 1, BarkDark)                // the gnarled staff and its crook
+            .Box(4, 17, 1, 4, 17, 1, BarkDark).Box(4, 16, 1, 4, 16, 1, WitchFire)              // a green flame in the crook
+            .Box(5, 12, 1, 5, 12, 1, Bone).Box(5, 10, 2, 5, 10, 2, WitchShawlLight)            // charms hung on it
+            .Box(-3, 7, -1, 2, 7, 0, TeamDark),                                                // a band, once it is someone's
         // The risen dead: a shambling corpse off an old battlefield, grey flesh and bare bone in rags and a rusted helm, one
         // arm reaching out ahead of it, the other trailing a broken blade, faint green in its eye sockets.
         "risen_dead" => new Builder()

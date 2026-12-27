@@ -87,7 +87,8 @@ public class WarStoryTests
         var battle = Assert.Single(story.Battles);
         Assert.Equal(0, battle.Winner);
         Assert.Equal(new[] { 0, 1 }, battle.Sides);
-        Assert.True(battle.Fallen >= 6);
+        // Every loser fell there or gave up (Units/PrisonerSystem.cs), some of them later, run down in the chase far off.
+        Assert.True(battle.Fallen + sim.Prisoners.Taken >= 6);
         Assert.Equal("the battle " + WarStory.Place(sim, battle.X, battle.Z), battle.Name);
         Assert.Contains(story.Beats, b => b.Kind == StoryBeatKind.Battle && b.Text.StartsWith(WarStory.Cap(battle.Name) + ": the "));
         Assert.NotEmpty(story.Standouts);

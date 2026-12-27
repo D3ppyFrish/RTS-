@@ -302,6 +302,7 @@ public class HeroTacticsTests
         var sim = TestWorlds.Sim(TestWorlds.Flat(96, 16, 96, Ground));
         sim.Fog = false;
         sim.DayNight = false;
+        sim.Prisoners.Enabled = false; // the heroes' tactics alone: broken rivals giving up by the town hall and freed by the next wave would muddy the count
         sim.SetFaction(Me, "settlers");
         sim.SetFaction(Rival, "settlers");
         sim.Economy.PlaceFinished(Me, sim.Content.Building("town_hall"), 14, 40);
