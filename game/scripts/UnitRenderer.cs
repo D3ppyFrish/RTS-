@@ -329,11 +329,12 @@ public partial class UnitRenderer : Node3D
     /// <summary>
     /// Where unit <paramref name="id"/>, aboard <paramref name="boat"/> and drawn at (x, y, z), is drawn while it leaps: one
     /// that was on another boat's deck a moment ago (crossing in a boarding action) springs from where it stood there to its
-    /// new place on a high arc over <see cref="LeapTime"/> seconds. Elsewhere where it is.
+    /// new place on a high arc over <see cref="LeapTime"/> seconds of game time. Elsewhere where it is.
     /// </summary>
-    private (float X, float Y, float Z) Leap(int id, int boat, float x, float y, float z)
+    private (float X, float Y, float Z) Leap(int id, int boat, float x, float y, float z, float alpha)
     {
-        float now = Time.GetTicksMsec() / 1000f;
+        // Game time, so a paused game holds the leap where it is and fast play speeds it up.
+        float now = (_sim.Tick + alpha) / Simulation.TicksPerSecond;
         if (!_decks.TryGetValue(id, out var d))
         {
             _decks[id] = (boat, x, y, z, 0f, 0f, 0f, -1f);
@@ -964,7 +965,7 @@ void fragment() {
             y = drawn.Y;
             drawn.Seen = true;
             // Boarders crossing onto an enemy deck (or pirates coming back off a prize) leap from rail to rail.
-            if (u.Aboard[i] != 0) (x, y, z) = Leap(id, u.Aboard[i], x, y, z);
+            if (u.Aboard[i] != 0) (x, y, z) = Leap(id, u.Aboard[i], x, y, z, alpha);
             else if (_decks.Count > 0) _decks.Remove(id);
             // A lurking monster lying in the water sinks to its eyes, and rises as it comes out at someone.
             if (id >= _sinkById.Length) Array.Resize(ref _sinkById, Math.Max(id + 1, _sinkById.Length * 2));

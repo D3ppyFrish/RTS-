@@ -46,8 +46,10 @@ camera 418,272 100 35 18
 wait 3
 print
 shot $OUT/ui-boarding-grapples.png
-camera 418,272 60 40 14
 untilcross 1
+ticks 4
+camera 418,271 110 38 8
+wait 3
 shot $OUT/ui-boarding-leap.png
 ticks 20
 camera 418,272 80 40 14
