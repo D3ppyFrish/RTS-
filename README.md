@@ -947,7 +947,7 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   off, caught on shields and met each other, with sparks for steel and knocks for wood, and that none are with
   `--parries=off`, and
   `scripts/ui-heal-screenshots.sh` has a healer tend a knight under an archer's arrows and checks the heals drawn. To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
-  (`--lab-speed=N` blocks a second), `strike`, `work`, `tend` (a healer's heal every two seconds), `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
+  (`--lab-speed=N` blocks a second), `strike`, `work`, `tend` (a healer's heal every two seconds), `moves` (a boss's three kinds of telegraphed move, each wound up and landed), `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
   a rig through its joints with each part tinted, to see what goes with which bone; the scripted input's
   `lab YAW PITCH DISTANCE [SLOT [HEIGHT]]` aims the camera at the row.
 - **Wings on the back** (`DetailedUnits.Wings`): the Fey's sprite, wisp, thorn knight, enchanter, worker, healer and
@@ -1053,6 +1053,36 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   adds `beast_heads` (heads on necks of their own drawn), `head_bites`, `head_turns` (frames some of its heads
   were in their bite and others not), `head_quarrels` and `head_falls`; `scripts/ui-hydra-heads-screenshots.sh`
   puts a hydra through everything, lets one stand idle until two heads fall out, and checks those counts.
+- **The cave wyrm**, the one model with no legs at all, is a serpent, on bones of a third kind
+  (`game/models/lowpoly/NAME.serpent.gz`, the crawler's layout under its own name; `Detail/Sculpted.Serpents.cs`,
+  `SerpentSkeleton`). `scripts/rig-serpent.py NAME` makes the file from the model's shape (run it again whenever
+  the model is made again; `--all`; `--map=OUT.png` shows which bone has what; a new one is listed in its
+  `SERPENTS`): it follows the body from the tip of the tail (the spines along its back taken off first), finds
+  its chest where the spine first climbs off the ground and its head past the throat, where the neck is thinnest,
+  cuts what lies on the ground into a chest and six pieces back to the tail and the neck into three, and gives
+  the head a jaw: what there is under the mouth (the deepest groove across its front) in front of the notch
+  where the neck's front drops away. Twelve bones. In the game (`Detail/DetailedUnits.Serpents.cs`) it winds: a
+  wave runs back along its body as fast as the ground goes by under it, wider towards the tail, so each piece
+  follows the one before it round the same bends (`Winding`), and however it is bent it stays where its weight is
+  and on the ground. Its neck is told only where to carry its head, and the lean and curl of its pieces that
+  put the head there are worked out (`SolveNeck`), so it arches like a swan's as the head is drawn back and
+  straightens as it is thrown forward. Standing, it sways its neck, cocks its blind head to listen, curls the tip
+  of its tail and gapes now and then. It fights coiled: drawn back with its head high, further back with its
+  jaws wide, then thrown down and forward as its coils straighten, its jaws shut on what it hits
+  (`SerpentStriking`). Struck, it is shoved, its neck whipped the other way; over a kill it rears as tall as it
+  goes and roars at the sky. Killed, it shrieks with its head thrown back, lashes its whole length, and comes
+  down with its neck laid out along the ground and its body over on its side (`DyingSerpent`).
+  **A boss's telegraphed moves now show in its body**, not only in the ring on the ground: `UnitRenderer.BossMove`
+  reads the core's `CombatSystem.Windups` and `Landings` into `Motion.Move`/`Wind`/`LandedMove`/`Landed` (1 a
+  move round itself, 2 on a foe, 3 thrown far). For its tail sweep the wyrm draws its whole length round to one
+  side, held taut, and whips it across to the other; for its crystal shards it rears with its crowned head
+  thrown back and throws it forward. Every boss is given those fields; the wyrm is the first to use them.
+  `--lab=moves:MODELS` puts models through the three kinds in turn, every four seconds. `--serpents=off` draws
+  it in one piece as before. All of it is look only. `print` adds `serpent_rigs`, `serpents`, `serpent_bones`,
+  `serpent_winds`, `serpent_blows`, `serpent_gapes`, `serpent_moves` and `serpent_falls`;
+  `scripts/ui-wyrm-screenshots.sh` puts a wyrm through everything and through a boss's moves, sets a wild one
+  on knights until it winds up its tail sweep, and checks those counts, and that there are none with
+  `--serpents=off`.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
   rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is

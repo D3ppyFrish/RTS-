@@ -292,14 +292,13 @@ def segment(name, hints, say):
     return F, P, bones, info, cells
 
 
-def export(name, out):
-    notes = []
-    F, P, bones, info, cells = segment(name, CRAWLERS.get(name, {}), notes.append)
+def write(name, out, magic, P, bones, info, cells, kinds, soft, notes):
+    """Writes a rig of bones in a list (this tool's, or rig-serpent.py's with its own magic, kinds and softness): see the file's layout above."""
     X, Y, Z = cells.shape
     n = len(bones)
-    names = [f'{KINDS[b["kind"]]}{k}' for k, b in enumerate(bones)]
+    names = [f'{kinds[b["kind"]]}{k}' for k, b in enumerate(bones)]
     J = {k: (b['joint'], b['end']) for k, b in enumerate(bones)}
-    above = {k: (b['above'], SOFT[b['kind']]) for k, b in enumerate(bones) if b['above'] >= 0}
+    above = {k: (b['above'], soft[b['kind']]) for k, b in enumerate(bones) if b['above'] >= 0}
     near = ndi.distance_transform_edt(P == 0, return_indices=True)[1]
     meshes = []
     for suffix in ('', '_lite'):
@@ -308,7 +307,7 @@ def export(name, out):
         W, radius = beast.weights(T, part, inv, J, notes.append, above, names)
         meshes.append((part, W))
     f = lambda p: tuple((np.array(p, float) + 0.5) / S)
-    b = bytearray(b'RIGL')
+    b = bytearray(magic)
     b += struct.pack('<i', 1)
     b += struct.pack('<ff', info['height'] / S, info['length'] / S)
     b += struct.pack('<i', n)
@@ -332,7 +331,13 @@ def export(name, out):
     with gzip.GzipFile(out, 'wb', mtime=0) as fh: fh.write(bytes(b))
     counts = np.bincount(meshes[0][0], minlength=n + 1)[1:]
     print(f'{name}: {n} bones, near {len(meshes[0][0])} lite {len(meshes[1][0])} tris ({" ".join(str(int(c)) for c in counts)}), {len(b)} bytes; {"; ".join(notes)}', flush=True)
-    return P, bones, meshes
+    return meshes
+
+
+def export(name, out):
+    notes = []
+    F, P, bones, info, cells = segment(name, CRAWLERS.get(name, {}), notes.append)
+    return P, bones, write(name, out, b'RIGL', P, bones, info, cells, KINDS, SOFT, notes)
 
 
 # ---- A picture of the rig ---------------------------------------------------------------------------------
@@ -349,8 +354,8 @@ def tint(bones, k):
     return (90, 210, 255) if blue else (190, 240, 90)
 
 
-def picture(name, P, bones, part, px=4):
-    """The model from its side, the front and above, every triangle in its part's colour, its joints and bones drawn over it."""
+def picture(name, P, bones, part, px=4, tint=tint):
+    """The model from its side, the front and above, every triangle in its part's colour (tint: a bone's colour), its joints and bones drawn over it."""
     from PIL import Image, ImageDraw
     T, C = low.loadmesh(f'{LOW}/{name}.msh.gz')
     X, Y, Z = [d / S for d in P.shape]

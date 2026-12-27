@@ -78,6 +78,14 @@ public partial class DetailedUnits
         public float Kneel, Bound;
         /// <summary>How far through a dive out of harm it is (0..1; 0 for none): a forward roll (see <c>DetailedUnits.Dodge.cs</c>).</summary>
         public float Tumble;
+        /// <summary>
+        /// A boss winding up one of its telegraphed moves (the core's <c>CombatSystem.Windups</c>): which kind
+        /// (<see cref="Move"/>: 0 for none, 1 round itself, 2 on a foe, 3 thrown far) and how far through winding it
+        /// up it is (0..1, landing at 1); and the last one it landed (<see cref="LandedMove"/>, 0 for none) with the
+        /// seconds since.
+        /// </summary>
+        public int Move, LandedMove;
+        public float Wind, Landed;
         /// <summary>Dead: how it falls.</summary>
         public Death? Death;
     }
@@ -167,6 +175,8 @@ public partial class DetailedUnits
         public BeastPose Beast, BeastVel;
         /// <summary>For a model on many legs: its pose and how fast each number of it is moving.</summary>
         public CrawlerPose Crawler, CrawlerVel;
+        /// <summary>For a model on no legs: its pose and how fast each number of it is moving.</summary>
+        public SerpentPose Serpent, SerpentVel;
         public float Phase;
         public int Frame;
         public Rig? Rig;
@@ -260,6 +270,12 @@ public partial class DetailedUnits
         if (rig.Crawler is { } crawler)
         {
             AddCrawler(rig, crawler, level, pos, yaw, team, in m, time, id);
+            PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            return true;
+        }
+        if (rig.Serpent is { } serpent)
+        {
+            AddSerpent(rig, serpent, level, pos, yaw, team, in m, time, id);
             PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             return true;
         }
