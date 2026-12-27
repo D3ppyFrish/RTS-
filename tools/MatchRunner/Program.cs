@@ -48,7 +48,8 @@ using Rts.Sim.Replay;
 //                         trained, biggest army, kills, losses, goods gathered and spent, buildings
 //                         finished and lost, techs; issue #388)
 //     --trace             with --ai: print every minute what each player has (workers, soldiers and their
-//                         worth, goods, buildings, housing) and what its army is doing
+//                         worth, goods, buildings, housing) and what its army is doing (where its wave is, and
+//                         whose soldiers and buildings its soldiers hit: pN, outN for a side already out, wild)
 //     --seed=N            seed for a generated match (default 1234)
 //     --world=XxYxZ       world size for a generated match (default 512x64x512; with --ai, the game's
 //                         default map, 768x64x768)
@@ -188,8 +189,28 @@ void Trace(Simulation sim, IReadOnlyList<AiPlayer> players)
         var stock = sim.Economy.Stockpile(p);
         var g = sim.Economy.Player(p).Gathered;
         string Join(SortedDictionary<string, int> d) { var l = new List<string>(); foreach (var (k, v) in d) l.Add($"{k}:{v}"); return string.Join(" ", l); }
+        // Where its wave is and whose buildings and soldiers its soldiers are hitting (pN, "out" for a player who is out).
+        string wave = "";
+        if (ai.Wave.Count > 0)
+        {
+            long wx = 0, wz = 0;
+            int n = 0;
+            var hits = new SortedDictionary<string, int>();
+            foreach (int id in ai.Wave)
+            {
+                int i = u.IndexOf(id);
+                if (i < 0) continue;
+                wx += u.X[i].FloorToInt(); wz += u.Z[i].FloorToInt(); n++;
+                int owner = u.TargetBuilding[i] != 0 && sim.Buildings.Get(u.TargetBuilding[i]) is { } tb ? tb.Owner
+                    : u.Target[i] != 0 && u.IndexOf(u.Target[i]) is var t && t >= 0 ? u.Owner[t] : int.MinValue;
+                if (owner == int.MinValue) continue;
+                string key = (u.TargetBuilding[i] != 0 ? "b" : "u") + (owner == Simulation.WildPlayer ? "wild" : sim.Match.InPlay(owner) ? $"p{owner}" : $"out{owner}");
+                hits[key] = hits.GetValueOrDefault(key) + 1;
+            }
+            if (n > 0) wave = $" at {wx / n},{wz / n} hitting [{Join(hits)}]";
+        }
         Console.WriteLine(string.Create(ci,
-            $"{sim.Tick / (60 * Simulation.TicksPerSecond),2}m p{p} {ai.Level,-7} workers {workers,2} soldiers {soldiers,2} power {power / 1000,4}k pop {sim.Economy.Population(p)}/{sim.Economy.Housing(p)} food {stock[0]} wood {stock[1]} stone {stock[2]} mana {sim.Economy.Player(p).Mana} honour {sim.Economy.Player(p).Honour} (got {g[0]} {g[1]} {g[2]}) | wave {ai.Wave.Count} waves {ai.Waves} {ai.Doing} | {Join(jobs)} | {Join(roles)} | {Join(kinds)}"));
+            $"{sim.Tick / (60 * Simulation.TicksPerSecond),2}m p{p} {ai.Level,-7} workers {workers,2} soldiers {soldiers,2} power {power / 1000,4}k pop {sim.Economy.Population(p)}/{sim.Economy.Housing(p)} food {stock[0]} wood {stock[1]} stone {stock[2]} mana {sim.Economy.Player(p).Mana} honour {sim.Economy.Player(p).Honour} (got {g[0]} {g[1]} {g[2]}) | wave {ai.Wave.Count} waves {ai.Waves} {ai.Doing}{wave} | {Join(jobs)} | {Join(roles)} | {Join(kinds)}"));
     }
 }
 

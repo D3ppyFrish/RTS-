@@ -91,6 +91,14 @@ public sealed partial class AiPlayer
     private (int X, int Z)? _defendPoint;
     private long _defendTick;
     // What the wave out was worth when it set out, and the worth of the last wave that was beaten and when.
+    /// <summary>
+    /// How many soldiers its last wave (or joint attack) left at home as its guard. Soldiers trained while it is out go
+    /// after it only from beyond this many at home (<see cref="StayHome"/>): the guard was a share of those at home when
+    /// the wave left, and reckoned again as a share of those few it went too, so that a joint attack's reinforcements
+    /// took all but two of the guard as soon as one more soldier was trained, and a counter-raid found the town empty.
+    /// </summary>
+    private int _guardLeft;
+
     private long _waveWorth, _beaten, _beatenAt = long.MinValue / 2;
     // It would attack, but for a look at their town first: the scout goes (see ScoutStep). When the last look ended.
     private bool _wantLook;
@@ -224,7 +232,10 @@ public sealed partial class AiPlayer
             if (sim.Combat.Works.Count > 0) afoot.RemoveAll(id => HoldsWorkAgainst(sim, id, tx, tz));
             Defend(sim, hall, afoot, tx, tz, threat, issue);
             Micro(sim, home, issue);
-            if (_wave.Count == 0 && !JointOut) return;
+            // Only soldiers keep it from gathering a wave: a rival's worker, scout or trading caravan by its buildings (a
+            // trade partner's caravans call at its town hall for good, and are spared) held back every wave for 20
+            // minutes of a free-for-all (issue #614).
+            if (_wave.Count == 0 && !JointOut && threat > 0) return;
         }
         else _defendPoint = null;
 
@@ -328,6 +339,7 @@ public sealed partial class AiPlayer
                     WaveSent();
                     ResetLosses();
                     _waveWorth = mine;
+                    _guardLeft = guard;
                     return;
                 }
             }
@@ -534,6 +546,14 @@ public sealed partial class AiPlayer
     }
 
     /// <summary>
+    /// While a wave or a joint attack is out: how many of the soldiers at home (<paramref name="ready"/>, the hurt left
+    /// out) stay there, the rest free to go after it. Never fewer than the guard the wave left (<see cref="_guardLeft"/>),
+    /// but while making its final push.
+    /// </summary>
+    private int StayHome(Simulation sim, List<int> ready) =>
+        Math.Max(Pushing ? 0 : _guardLeft, Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim, ready) / 100)); // making its final push it holds nothing back (AiPlayer.FinalPush.cs)
+
+    /// <summary>
     /// While a wave is out, the soldiers trained since follow it in groups of <see cref="JoinSize"/>: they
     /// walk to where the wave is, fighting what they meet, and are part of it once they get there. With the wave
     /// across the water, ships lift them over to it first (see <see cref="Lift"/>).
@@ -561,7 +581,7 @@ public sealed partial class AiPlayer
             int c = LeadsWave(sim, u.IndexOf(b)).CompareTo(LeadsWave(sim, u.IndexOf(a)));
             return c != 0 ? c : a.CompareTo(b);
         });
-        int guard = Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim, ready) / 100);
+        int guard = StayHome(sim, ready);
         if (ready.Count - guard >= JoinSizeFor(sim, cx, cz)) _joining.AddRange(ready.GetRange(0, ready.Count - guard));
         // Across the water from the wave, they go by ship (see Lift).
         Lift(sim, issue);

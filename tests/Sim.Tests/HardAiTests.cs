@@ -361,6 +361,27 @@ public class HardAiTests
         return (sim, ai, players);
     }
 
+    /// <summary>
+    /// Leaves only <paramref name="keep"/> of player 0's soldiers at home (those not in its wave), as if the rest had
+    /// fallen: these tests are about a raid on a town with a handful at home. (The guard a wave leaves is not sent after
+    /// it any more, AiJointTests.JointReinforcementsLeaveTheGuardTheWaveLeftAtHome.)
+    /// </summary>
+    private static void ThinHome(Simulation sim, AiPlayer ai, int keep)
+    {
+        var u = sim.Units;
+        var gone = new List<int>();
+        for (int i = 0; i < u.Count; i++)
+        {
+            if (u.Owner[i] != 0 || ai.Wave.Contains(u.Id[i])) continue;
+            var def = sim.Content.Units[u.Def[i]];
+            if (!def.CanAttack || def.Role is UnitRole.Worker or UnitRole.Trader) continue;
+            if (keep > 0) keep--;
+            else gone.Add(u.Id[i]);
+        }
+        sim.Schedule(sim.Tick, new SandboxUnitsCommand(0, gone.ToArray(), SandboxAction.Remove));
+        sim.Step();
+    }
+
     [Fact]
     public void HardCallsItsWaveHomeOnlyForAForceThoseAtHomeCannotSeeOff()
     {
@@ -369,6 +390,7 @@ public class HardAiTests
         {
             var (sim, ai, players) = WithAWaveOut();
             Play(sim, players, () => false, 3 * Tps);
+            ThinHome(sim, ai, 3);
             int wave = ai.Wave.Count;
             var hall = sim.Economy.TownHall(0)!;
             for (int k = 0; k < enemies; k++) sim.SpawnUnit(1, "spearman", hall.X + k, hall.MaxZ + 6); // in sight of the town hall

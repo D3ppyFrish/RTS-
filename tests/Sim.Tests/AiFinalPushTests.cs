@@ -4,6 +4,7 @@ using System.Linq;
 using Rts.Sim.AI;
 using Rts.Sim.Content;
 using Rts.Sim.Economy;
+using Rts.Sim.Units;
 using Rts.Sim.World;
 using Xunit;
 
@@ -59,6 +60,27 @@ public class AiFinalPushTests
         return (sim, ai, players);
     }
 
+    /// <summary>
+    /// Leaves only <paramref name="keep"/> of player 0's soldiers at home (those not in its wave), as if the rest had
+    /// fallen: these tests are about a raid on a town with a handful at home. (The guard a wave leaves is not sent after
+    /// it any more, AiJointTests.JointReinforcementsLeaveTheGuardTheWaveLeftAtHome.)
+    /// </summary>
+    private static void ThinHome(Simulation sim, AiPlayer ai, int keep)
+    {
+        var u = sim.Units;
+        var gone = new List<int>();
+        for (int i = 0; i < u.Count; i++)
+        {
+            if (u.Owner[i] != 0 || ai.Wave.Contains(u.Id[i])) continue;
+            var def = sim.Content.Units[u.Def[i]];
+            if (!def.CanAttack || def.Role is UnitRole.Worker or UnitRole.Trader) continue;
+            if (keep > 0) keep--;
+            else gone.Add(u.Id[i]);
+        }
+        sim.Schedule(sim.Tick, new SandboxUnitsCommand(0, gone.ToArray(), SandboxAction.Remove));
+        sim.Step();
+    }
+
     [Fact]
     public void FarAheadHardMakesItsFinalPushAndItsLeaderSaysSo()
     {
@@ -97,6 +119,7 @@ public class AiFinalPushTests
             Assert.True(Play(sim, players, () => ai.Waves == 1, 3 * 60 * Tps), "the wave to set out");
             Assert.True(pushing == ai.Pushing, string.Join("\n", ai.Journal.Select(j => $"{j.Tick} {j.Text}")));
             Play(sim, players, () => false, 2 * Tps);
+            ThinHome(sim, ai, 3);
             var store = sim.Economy.PlaceFinished(0, sim.Content.Building("storehouse"), 30, 140)!;
             for (int k = 0; k < 8; k++) sim.SpawnUnit(1, "spearman", store.X + k, store.MaxZ + 3);
             Play(sim, players, () => false, 3 * Tps);
@@ -109,6 +132,7 @@ public class AiFinalPushTests
             var (sim, ai, players) = FarAhead(AiPlayer.PushLeast + 10);
             Assert.True(Play(sim, players, () => ai.Waves == 1, 3 * 60 * Tps), "the wave to set out");
             Play(sim, players, () => false, 2 * Tps);
+            ThinHome(sim, ai, 3);
             var hall = sim.Economy.TownHall(0)!;
             for (int k = 0; k < 16; k++) sim.SpawnUnit(1, "spearman", hall.X + k % 8, hall.MaxZ + 6 + k / 8);
             Play(sim, players, () => false, 3 * Tps);

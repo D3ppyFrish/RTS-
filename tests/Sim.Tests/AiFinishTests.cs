@@ -70,6 +70,39 @@ public class AiFinishTests
     }
 
     [Fact]
+    public void AFinalPushOnOneRivalIsNotEndedByAnotherRivalsTownDrawingLevelInGuard()
+    {
+        // Player 1's town stands empty; player 2's army, bigger than Hard's, waits away from its town, which a tower
+        // guards. Without the fog Hard sees it all, and pushes on player 1.
+        var sim = WithStarts(192, (20, 96), (170, 96), (96, 176));
+        for (int k = 0; k < 70; k++) sim.SpawnUnit(2, "spearman", 86 + k % 20, 120 + k / 20);
+        sim.Economy.PlaceFinished(2, sim.Content.Building("watchtower"), 104, 176);
+        var (ai, players) = Hard(sim, 60);
+        Assert.True(Play(sim, players, () => ai.Pushing, 5 * Tps), Story(ai));
+        // Two towers by player 1's town now make player 2's the least guarded: the push still weighs player 1.
+        sim.Economy.PlaceFinished(1, sim.Content.Building("watchtower"), 162, 88);
+        sim.Economy.PlaceFinished(1, sim.Content.Building("watchtower"), 178, 88);
+        Play(sim, players, () => false, 3 * Tps);
+        Assert.True(ai.Pushing, Story(ai));
+        Assert.DoesNotContain(ai.Journal, j => j.Text.StartsWith("has lost its edge"));
+    }
+
+    [Fact]
+    public void ARivalsWorkerByItsTownDoesNotHoldBackItsWaves()
+    {
+        // A worker of player 1's always by Hard's town hall (another in its place as each falls): no soldier, no threat.
+        var sim = WithStarts(192, (20, 96), (170, 96));
+        var (ai, players) = Hard(sim, 40);
+        int worker = 0;
+        bool Sent()
+        {
+            if (!sim.Units.Exists(worker)) worker = sim.SpawnUnit(1, "worker", 30, 90);
+            return ai.Waves == 1;
+        }
+        Assert.True(Play(sim, players, Sent, 60 * Tps), Story(ai));
+    }
+
+    [Fact]
     public void LateOnALookAtAnUnguardedTownSetsTheStartingArmyAside()
     {
         foreach (bool late in new[] { false, true })
