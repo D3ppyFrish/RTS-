@@ -15,7 +15,8 @@ using Rts.Sim.Replay;
 //     --log=FILE          replay this command log instead of generating a match (a replay the game saved,
 //                         say); prints who won
 //     --ai                computer players (AiPlayer) play each other from the usual start until one of
-//                         them wins or time runs out; the replays must end with the same winner
+//                         them wins or time runs out; the replays must end with the same winner; after the result it says how
+//                         many armies were walled out of a town and laid siege to it, and how many of them got in
 //     --levels=A,B        with --ai: each player's level, in player order (classic, easy, normal or hard;
 //                         default classic for all; the last one given goes for the rest)
 //     --factions=A,B      with --ai: each player's faction id, in player order (default: the factions in data
@@ -453,8 +454,21 @@ void ReplayProfile(Simulation sim, bool before)
     replaySlowest = 0;
     replayTimings = (long[])t.Clone();
 }
+// With --ai: the armies that were walled out of a town they attacked and laid siege to it (issue #651), and of those the
+// ones that got in (the breach fell, or they went over the wall), by army id.
+var besieging = new SortedSet<int>();
+var gotIn = new SortedSet<int>();
+void CountSieges(Simulation sim, IReadOnlyList<AiPlayer> _)
+{
+    foreach (var a in sim.Armies.All)
+    {
+        if (a.Step is Rts.Sim.Units.SiegeStep.Breaching or Rts.Sim.Units.SiegeStep.Escalade) besieging.Add(a.Id);
+        else if (a.Step == Rts.Sim.Units.SiegeStep.Pouring && besieging.Contains(a.Id)) gotIn.Add(a.Id);
+    }
+}
 void Watch(Simulation sim, IReadOnlyList<AiPlayer> players)
 {
+    CountSieges(sim, players);
     watched = sim;
     if (opts.ContainsKey("standings")) CountCombos(sim);
     if (opts.ContainsKey("profile")) Profile(sim, players);
@@ -540,7 +554,7 @@ try
         int[]? teams = opts.TryGetValue("teams", out var ts) ? Array.ConvertAll(ts.Split(','), t => int.Parse(t.Trim(), ci)) : null;
         var result = AiMatch.Play(ulong.Parse(Opt("seed", "1234"), ci),
             int.Parse(size[0], ci), int.Parse(size[1], ci), int.Parse(size[2], ci), ticks, levels: levels, fog: opts.ContainsKey("fog"),
-            watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") || opts.ContainsKey("standings") || opts.ContainsKey("survival") || opts.ContainsKey("armies") || opts.ContainsKey("lessons") ? Watch : null,
+            watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") || opts.ContainsKey("standings") || opts.ContainsKey("survival") || opts.ContainsKey("armies") || opts.ContainsKey("lessons") ? Watch : CountSieges,
             dayNight: opts.ContainsKey("daynight"), dominion: opts.ContainsKey("dominion"),
             awakening: opts.ContainsKey("awakening"), factions: factions, players: players,
             landfall: opts.ContainsKey("landfall"), leaders: leaders, survival: opts.ContainsKey("survival") ? 0 : -1,
@@ -572,6 +586,7 @@ try
             : result.EndTick >= 0 ? $"a draw at {Clock(result.EndTick)}" : $"nobody had won after {Clock(log.Ticks)}";
         Console.WriteLine(string.Create(ci,
             $"AI match: seed {log.Seed}, world {log.SizeX}x{log.SizeY}x{log.SizeZ}: {outcome}; {log.Commands.Count} commands in {sw.ElapsedMilliseconds} ms"));
+        Console.WriteLine($"Sieges: {besieging.Count} armies walled out of a town laid siege to it, {gotIn.Count} of them got in");
     }
     else if (opts.ContainsKey("battle"))
     {

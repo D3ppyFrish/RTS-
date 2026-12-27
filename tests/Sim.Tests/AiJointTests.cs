@@ -103,6 +103,40 @@ public class AiJointTests
     }
 
     [Fact]
+    public void AWaveAtAWalledTownGoesAsOneArmyThatLaysItsOwnSiege()
+    {
+        // Player 1's town hall walled round with barriers, a gap of 4 columns.
+        (Simulation Sim, AiPlayer Ai) Walled(bool siegeArmies)
+        {
+            var (sim, ai) = Scene(AiLevel.Hard, 36);
+            ai.SiegeArmies = siegeArmies;
+            var hall = sim.Economy.TownHall(1)!;
+            int x0 = hall.X - 5, z0 = hall.Z - 5, x1 = hall.MaxX + 5, z1 = hall.MaxZ + 5;
+            for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++)
+                if ((x == x0 || x == x1 || z == z0 || z == z1) && sim.Buildings.AtColumn(x, z) == null)
+                    sim.Economy.PlaceFinished(1, sim.Content.Building("barrier"), x, z);
+            return (sim, ai);
+        }
+        var (s1, a1) = Walled(true);
+        Assert.True(Play(s1, a1, () => a1.JointArmies.Count > 0, 4 * 60 * Tps), Story(a1));
+        Play(s1, a1, () => false, 2 * Tps);
+        // One army, no feint and no host: the whole wave goes at one way in.
+        var army = s1.Armies.Get(Assert.Single(a1.JointArmies))!;
+        Assert.Equal(0, a1.FeintArmy);
+        Assert.Null(s1.Armies.HostOf(army));
+        Assert.Equal(ArmyGoal.AttackTown, army.Goal);
+        Assert.True(army.Count >= AiPlayer.HardJointFrom, $"{army.Count} in the army");
+        Assert.Contains(a1.Journal, j => j.Text.StartsWith("sends its wave of") && j.Text.Contains("one army to lay siege"));
+
+        // Off, the wave goes as one wave of the classic kind, as it did before.
+        var (s2, a2) = Walled(false);
+        Assert.True(Play(s2, a2, () => a2.Waves > 0, 4 * 60 * Tps), Story(a2));
+        Assert.False(a2.JointOut);
+        Assert.Empty(s2.Armies.All);
+    }
+
+    [Fact]
     public void EasyNeverSplitsItsWave()
     {
         var (sim, ai) = Scene(AiLevel.Easy, 40);

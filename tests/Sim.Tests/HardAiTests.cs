@@ -736,7 +736,10 @@ public class HardAiTests
     /// Puts a finished wall of the tier (wooden or stone) on the line Hard marks out round the town hall (see
     /// <see cref="AiPlayer.KeepGap"/>), gates and all, before it has had its first look at its town.
     /// </summary>
-    private static void FinishWall(Simulation sim, Building hall, string tier)
+    private static void FinishWall(Simulation sim, Building hall, string tier) => FinishWall(sim, hall, tier + "_wall", tier + "_gate");
+
+    /// <summary>As <see cref="FinishWall(Simulation, Building, string)"/>, with these walls and gates.</summary>
+    private static void FinishWall(Simulation sim, Building hall, string wall, string gate)
     {
         int x0 = hall.X - AiPlayer.KeepGap, z0 = hall.Z - AiPlayer.KeepGap, x1 = hall.MaxX + AiPlayer.KeepGap, z1 = hall.MaxZ + AiPlayer.KeepYard;
         var (hx, hz) = Middle(hall);
@@ -745,7 +748,7 @@ public class HardAiTests
         for (int x = x0; x <= x1; x++)
         for (int z = z0; z <= z1; z++)
             if (x == x0 || x == x1 || z == z0 || z == z1)
-                Assert.NotNull(sim.Economy.PlaceFinished(hall.Owner, sim.Content.Building(tier + (InGate(x, z) ? "_gate" : "_wall")), x, z));
+                Assert.NotNull(sim.Economy.PlaceFinished(hall.Owner, sim.Content.Building(InGate(x, z) ? gate : wall), x, z));
     }
 
     /// <summary>The wall <see cref="FinishWall"/> put up is on the line Hard marked out, its gates where Hard wants them.</summary>
@@ -755,6 +758,44 @@ public class HardAiTests
         Assert.All(new[] { (x0, z0), (x1, z1), (x0, z1), (x1, z0) }, c => Assert.Equal(BuildingKind.Wall, sim.Buildings.AtColumn(c.Item1, c.Item2)?.Def.Kind));
         Assert.All(ai.TownGates, g => Assert.Equal(BuildingKind.Gate, sim.Buildings.AtColumn(g.X, g.Z)?.Def.Kind));
         Assert.Equal(6 * AiPlayer.KeepGate, sim.Buildings.All.Count(b => b.Owner == ai.Player && b.Def.Kind == BuildingKind.Gate));
+    }
+
+    [Fact]
+    public void HardRaisesTheColumnsOfItsWallThatABankOutsideLetsEnemiesClimbOntoAndIntoItsTown()
+    {
+        var (sim, hall) = ATownToWall(0);
+        // A whole ring of barriers (2 high) on the line it marks out, and barrier gates where it wants its gates.
+        FinishWall(sim, hall, "barrier", "barrier_gate");
+        var ai = new AiPlayer(0, 1, AiLevel.Hard);
+        var players = new[] { ai };
+        Play(sim, players, () => false, 1);
+        AssertWalled(sim, ai);
+        var (x0, z0, x1, z1) = ai.TownWall!.Value;
+        sim.Step();
+        // On flat ground nobody gets in but through its gates.
+        Assert.Empty(ai.RingLeaks(sim, x0, z0, x1, z1));
+
+        // A bank of earth a block high against the east side, away from the gates: from it an enemy steps up onto the
+        // stakes, and down inside.
+        int bz = z0 + 3;
+        Assert.DoesNotContain(ai.TownGates, g => !g.AlongX && Math.Abs(g.Z - bz) <= 4);
+        sim.World.Set(x1 + 1, Ground + 1, bz, BlockType.Soil);
+        sim.Step();
+        var leaks = ai.RingLeaks(sim, x0, z0, x1, z1);
+        Assert.Contains(leaks, b => b.X == x1 && b.Z == bz);
+        // Only where it can step up from outside (straight on or across the corner), not the whole stretch of stakes it could walk along.
+        Assert.All(leaks, b => Assert.True(b.X == x1 && Math.Abs(b.Z - bz) <= 1, $"a leak at {b.X},{b.Z}"));
+
+        // It raises those columns to wooden walls (4 high: no step up from the bank) and its town is shut again.
+        Assert.True(Play(sim, players, () => ai.RingLeaks(sim, x0, z0, x1, z1).Count == 0 && sim.Buildings.AtColumn(x1, bz)!.Upgrade == null, 3 * 60 * Tps),
+            string.Join("; ", ai.Journal.TakeLast(6).Select(j => $"{j.Tick / Tps}s {j.Text}")));
+        Assert.Equal("wooden_wall", sim.Buildings.AtColumn(x1, bz)!.Def.Id);
+        Assert.Contains(ai.Journal, j => j.Text.StartsWith("raises") && j.Text.Contains("enemies could climb onto"));
+        // The rest of the wall is still barriers: the sealing comes first, out of turn, and touches nothing else.
+        Assert.Equal("barrier", sim.Buildings.AtColumn(x0, bz)!.Def.Id);
+        // Its next look at its wall finds it shut.
+        Assert.True(ai.WallLeaks > 0);
+        Assert.True(Play(sim, players, () => ai.WallLeaks == 0, AiPlayer.KeepLookTicks + Tps));
     }
 
     [Fact]
