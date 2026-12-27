@@ -405,6 +405,8 @@ public sealed partial class AiPlayer
         bool hidden = RivalHides(sim);
         foreach (var g in guesses)
             if (!_scouted.Contains(g) && (hidden || sim.Vision.At(Player, g.X, g.Z) == Sight.Unseen)) return g;
+        // In a free-for-all, the ground round each guess first (AiPlayer.Finish.cs).
+        if (AroundGuesses(sim, guesses, x, z) is { } round) return round;
         var near = _lastFoe ?? (guesses.Count > 0 ? guesses[0] : (hx, hz));
         (int X, int Z)? best = null;
         long bestD = long.MaxValue;

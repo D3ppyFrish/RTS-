@@ -122,14 +122,16 @@ public sealed partial class AiPlayer
         // The nearest lair it can beat with what it can spare; a camp that has raided it before any other within reach.
         Lair? best = null;
         bool bestRaider = false;
-        long bestD = (long)HuntReach * HuntReach + 1;
+        long bestD = long.MaxValue;
         foreach (var lair in sim.Monsters.Lairs)
         {
             if (!Huntable(sim, lair)) continue;
             bool raider = Raider(lair);
             if (bestRaider && !raider) continue;
             long d = Dist2(hx, hz, lair.X, lair.Z);
-            if (d > (long)HuntReach * HuntReach || (d >= bestD && !(raider && !bestRaider))) continue;
+            // Beyond its reach only a lair on its way to a far rival (AiPlayer.ClearWay.cs).
+            bool far = d > (long)HuntReach * HuntReach;
+            if (far && !OnTheWay(sim, hx, hz, lair.X, lair.Z) || (d >= bestD && !(raider && !bestRaider))) continue;
             // What it can spare: all but the guard, those nearest the den first.
             SortNearest(sim, ready, lair.X, lair.Z);
             if (lair.Monster.Dragon != null) RangedFirst(sim, ready); // a dragon is brought down by shots (AiPlayer.Dragon.cs)
