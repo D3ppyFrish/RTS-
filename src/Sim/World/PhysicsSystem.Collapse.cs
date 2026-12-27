@@ -316,7 +316,8 @@ public sealed partial class PhysicsSystem
     /// to either side, so what stands beside the lane is safe. Soldiers in the lane who are free to step out of
     /// it do (see <c>CombatSystem.ClearTheWay</c>); those standing on the tower fall with it (<see cref="RideFall"/>);</item>
     /// <item>a building that fire brought down, half or more of it timber or thatch, burns down from the roof: two
-    /// blocks in three of what burns are gone, the third falls as charcoal;</item>
+    /// blocks in three of what burns are gone, the third falls as charcoal; so does one that was ablaze (see
+    /// <see cref="Building.Ablaze"/>) when blows or digging brought it down;</item>
     /// <item>one blown up is thrown apart, up and away from the blast, onto whatever is behind it;</item>
     /// <item>one a great weight came down on is driven flat onto its own ground;</item>
     /// <item>a mound of earth slumps from the top down;</item>
@@ -373,6 +374,10 @@ public sealed partial class PhysicsSystem
         }
         bool tall = b.Def.IsTower || b.Def.Kind == BuildingKind.Totem || shape.WallHeight >= 2 * Math.Min(sx, sz);
         bool earth = shape.Mound || !shape.IsBase;
+        // A building ablaze (a torch was put to it, CombatSystem.Torches.cs) that falls to a blow or to digging burns
+        // down: the fire has it, whichever of the fire and the blows came last. One blown up or crushed while it burns
+        // still goes that way.
+        if (b.Ablaze > 0 && cause is HitKind.Blow or HitKind.Undermine) cause = HitKind.Fire;
         var style = above == 0 ? CollapseStyle.Slumped
             : cause == HitKind.Fire && burns * 2 >= above ? CollapseStyle.Burnt
             : tall ? CollapseStyle.Toppled

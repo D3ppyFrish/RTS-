@@ -946,9 +946,11 @@ All the numbers are first guesses for playtesting.
   - **It is blown apart** (a blast). Every chunk is thrown up and away from the blast, the nearest first and
     hardest, a column a tick. Nothing holds the pieces to the building's ground: half of a house lands outside
     where its walls stood, behind it.
-  - **It burns down** (fire: a forest fire beside it, lightning, the dragon, raiders burning a storehouse;
-    only a building at least half timber and thatch). The fire works down from the roof, a level every 8
-    ticks. Of what burns, two blocks in three are gone for good and the third falls charred, as charcoal
+  - **It burns down** (fire: a forest fire beside it, lightning, the dragon, raiders burning a storehouse, a
+    soldier's torch; only a building at least half timber and thatch). A building that is ablaze from a torch
+    (see [Sacking a town](#sacking-a-town)) burns down too when blows or digging bring it down, whichever of the
+    fire and the blows has the last of it; blown up or crushed while it burns, it still goes that way. The fire
+    works down from the roof, a level every 8 ticks. Of what burns, two blocks in three are gone for good and the third falls charred, as charcoal
     (`BlockType.CoalRubble`, dug as coal); stone in it falls as it is. A stone building that fire brings
     down caves in instead.
   - **It is flattened** (a great weight: a boss or a colossus, a felled tree, a stampede, a tower coming down
@@ -5319,6 +5321,9 @@ what is left of it quickly. All the numbers are first guesses for playtesting.
   house burns down and a town hall loses about a third of its strength), through `CombatSystem.Scorch`, so it is
   damage like a forest fire's and the attacker is credited. Rain or a storm can put it out, and so can a well in reach,
   with the same chances as a forest fire. A burning building is lit afresh by the next blow once the fire is out.
+  While it burns, flames stand at the holes the fire and the blows have made in it as well as on its roof, and when it
+  falls it burns down as a wreck, from the roof, leaving charcoal (see "It burns down", under Buildings in
+  [Combat](#combat)).
 - **Spreading.** Each second a burning building has a **12% chance** to set alight each undefended timber neighbour
   within 2 columns of it. Defenders coming back stop the spread but not the fire.
 - **A big army spreads out.** An army attacking a town with more than **12** soldiers and no enemy fighters left

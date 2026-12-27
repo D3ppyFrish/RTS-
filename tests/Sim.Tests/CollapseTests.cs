@@ -1058,6 +1058,7 @@ public class CollapseTests
     public void SoldiersHackingAHouseDownCaveItInFromTheirSideUnhurt()
     {
         var sim = Flat();
+        sim.Combat.Torching = false; // no torches: the blows alone bring it down (see the next test for a house ablaze)
         var house = Place(sim, "house", 30, 30);
         var spears = Enumerable.Range(0, 6).Select(k => sim.SpawnUnit(1, "spearman", 28 - k / 4, 30 + k % 4)).ToArray(); // to its west
         sim.Schedule(sim.Tick, new AttackBuildingCommand(1, spears, house.Id));
@@ -1083,6 +1084,57 @@ public class CollapseTests
         Assert.Equal(hp, spears.Sum(id => Hp(sim, id)));
     }
 
+    /// <summary>
+    /// Soldiers hacking at a timber house nobody defends put a torch to it with their first blow (CombatSystem.Torches.cs):
+    /// it burns down under their spears, whichever of the fire and the spears has the last of it, and it is theirs to
+    /// have brought down. Ablaze, a blast still throws it apart and a great weight still flattens it.
+    /// </summary>
+    [Fact]
+    public void AHouseAblazeBurnsDownWhicheverBlowComesLast()
+    {
+        var sim = Flat();
+        var house = Place(sim, "house", 30, 30);
+        var spears = Enumerable.Range(0, 6).Select(k => sim.SpawnUnit(1, "spearman", 28 - k / 4, 30 + k % 4)).ToArray();
+        sim.Schedule(sim.Tick, new AttackBuildingCommand(1, spears, house.Id));
+        bool ablaze = false, struck = false;
+        for (int t = 0; t < 200 * Tps && sim.Buildings.Get(house.Id) != null; t++)
+        {
+            sim.Step();
+            struck |= house.Damaged && house.LastHitKind == HitKind.Blow;
+            ablaze |= house.Ablaze > 0;
+            Assert.Equal(ablaze, struck); // from the first blow that lands
+        }
+        Assert.True(ablaze);
+        Assert.Null(sim.Buildings.Get(house.Id));
+        var w = Assert.Single(sim.Physics.Wrecks);
+        Assert.Equal(CollapseStyle.Burnt, w.Style);
+        Assert.Equal(HitKind.Fire, w.Cause);
+        Assert.Equal(1, w.By);
+        ComeDown(sim);
+        Assert.Equal(0, Standing(sim));
+        Assert.True(On(sim, house, b => b == BlockType.CoalRubble) > 0); // charcoal left on its ground
+
+        foreach (var (kind, style) in new[]
+        {
+            (HitKind.Blow, CollapseStyle.Burnt), (HitKind.Undermine, CollapseStyle.Burnt), (HitKind.Fire, CollapseStyle.Burnt),
+            (HitKind.Blast, CollapseStyle.Blown), (HitKind.Crush, CollapseStyle.Flattened),
+        })
+        {
+            sim = Flat();
+            house = Place(sim, "house", 30, 30);
+            int torch = sim.SpawnUnit(1, "spearman", 28, 31);
+            sim.Schedule(sim.Tick, new AttackBuildingCommand(1, new[] { torch }, house.Id));
+            for (int t = 0; t < 30 * Tps && house.Ablaze == 0; t++) sim.Step();
+            sim.Schedule(sim.Tick, new SandboxUnitsCommand(0, new[] { torch }, SandboxAction.Remove));
+            sim.Step();
+            Assert.True(house.Ablaze > 0);
+            Assert.Equal(style, Fell(sim, house, kind, 26, 32).Style);
+            // And one not ablaze goes by the blow alone.
+            var other = Place(sim, "house", 50, 30);
+            Assert.Equal(kind == HitKind.Fire, Fell(sim, other, kind, 46, 32).Style == CollapseStyle.Burnt);
+        }
+    }
+
     [Theory]
     [InlineData("siege_engineer", 2, CollapseStyle.Blown, HitKind.Blast)]
     [InlineData("sapper", 4, CollapseStyle.CavedIn, HitKind.Undermine)]
@@ -1090,6 +1142,7 @@ public class CollapseTests
     public void WhatBringsAHouseDownDecidesHowItFalls(string unit, int count, CollapseStyle style, HitKind cause)
     {
         var sim = Flat();
+        sim.Combat.Torching = false; // no torches: what each of them does to it alone
         var house = Place(sim, "house", 30, 30);
         var ids = Enumerable.Range(0, count).Select(k => sim.SpawnUnit(1, unit, 22, 30 + k)).ToArray();
         Assert.All(ids, id => Assert.True(id > 0));
