@@ -42,8 +42,9 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 ! grep -q '^Input script' "$LOG" || fail "a scripted step failed: $(grep '^Input script' "$LOG")"
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 1 ] || fail "expected 1 UI line, got ${#UI[@]}"
-# Six beasts, eleven with a rider (the Sandwolves' three ride the Settlers' models again) and two centaurs.
-[ "$(field "${UI[0]}" beast_rigs)" = "19" ] || fail "expected 19 beast rigs read: ${UI[0]}"
+# Eight beasts (the blight brute and the blight horror, which walk on four legs, among them: ui-wings-screenshots.sh
+# sees those two move), eleven with a rider (the Sandwolves' three ride the Settlers' models again) and two centaurs.
+[ "$(field "${UI[0]}" beast_rigs)" = "21" ] || fail "expected 21 beast rigs read: ${UI[0]}"
 [ "$(field "${UI[0]}" beast_blows)" -gt 0 ] || fail "no beast was drawn striking on its bones: ${UI[0]}"
 [ "$(field "${UI[0]}" rider_blows)" -gt 0 ] || fail "no rider was drawn striking from its mount: ${UI[0]}"
 [ "$(field "${UI[0]}" centaur_blows)" -gt 0 ] || fail "no centaur was drawn striking on its bones: ${UI[0]}"
