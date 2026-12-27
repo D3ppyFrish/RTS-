@@ -132,6 +132,8 @@ public sealed partial class AutomationSystem
 
         AutomateIdleWorkers(p, cx, cz);
 
+        CallBuilder(p, cx, cz); // a site of the town's nobody is building calls a worker off its gathering (AutomationSystem.SiteCalls.cs)
+
         Refresh();
         if (p >= _stats.Count) return;
         var s = _stats[p];

@@ -1614,6 +1614,20 @@ its commands played back ends the same. An order of the player's always comes fi
   a wall or tower). It never builds over a road, anyone's. And it keeps the town open: once everything has grown,
   every door that could be walked to from the town's other doors still can be, and so can the new building's own
   (units step a block up or down at most), so nothing it puts up shuts in a door, blocks a gate or closes a pass.
+  **A site nobody is building** (`AutomationSystem.SiteCalls.cs`, `SiteCallTests`): an automatic worker only looks
+  for work when it has none, and one cutting a wood that never runs out always has some, so a house laid while
+  every worker gathered could stand untouched for minutes, and for good in a town whose housing was full, which
+  trains nobody new who would build it; the governor, laying one building at a time, then laid nothing more. So on
+  each look, when a site or an upgrade of yours in its town (within 48 columns of the hall) wants a builder and has
+  none, none of your units is building anything, and none of your automatic workers that build is idle (it would
+  take the site at its next turn), the governor sends the nearest of your automatic workers that is gathering with
+  empty hands to build it, if its priority list puts building before that gathering (the standard list does). One
+  worker, and only while nobody builds: a builder goes on from one site to the next by itself, so a wall laid in
+  forty stretches calls one worker, not forty, and the rest of the work is left to whoever comes free. Left at
+  their work: workers you hold, workers you sent to their work yourself (they keep at it until it is done) and
+  workers with a load, which would stay out of your stock for as long as they built. A site workers gave up on for
+  now, and one in danger with take cover on, calls nobody. A town with no governor is yours to run: its sites wait
+  for a worker to come free, as before.
   **Walls** (issue #317, `AutomationSystem.GovernorWalls.cs`): once a Defence governor wants nothing else
   (its barracks and watchtowers are up) and you have 12 workers, it walls the town: a square 28 columns out
   from the hall's middle, just outside the town, so nothing it builds stands in the way. It lays a side at a
