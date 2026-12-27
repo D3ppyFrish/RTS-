@@ -884,6 +884,30 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   moving at each gait), `beast_blows` and `beast_falls` (frames one was drawn in a blow, and falling dead);
   `scripts/ui-beasts-screenshots.sh` has a wolf, a boar and a blight hound fight a spearman each and then runs
   all six through their paces, and checks those counts.
+- **Those on many legs** (`Sculpted.Crawlers`, `DetailedUnits.Crawlers`): the Deepfolk's skitterling, spitter,
+  burrower and brood champion, the giant spider and the giant crab have a crawler rig beside their meshes
+  (`game/models/lowpoly/NAME.crawler.gz`): a body, an abdomen and a head where the shape has them, the crab's two
+  claws, and every leg as two bones with a joint between. `scripts/rig-crawler.py NAME` makes the file from the
+  model's shape alone, however many legs it has (numpy and scipy; `--all` for every model in its `CRAWLERS` list,
+  which also holds the few hints a shape needs, such as where a head with no neck is cut; `--map=OUT.png` to draw
+  each part in its own colour): each foot on the ground is followed up its leg until the leg widens into the body,
+  and the body is cut at its waist and its neck. Run it again whenever the model is made again. In the game one
+  walks as an insect does: every other leg of a side steps with the legs between them on the other side, each foot
+  planted where it lands until it lifts, the legs going round as fast as the ground goes by (`ScuttleOf`: short
+  legs faster, up to about five steps a second, past which each step is longer), the body riding low at a run and
+  rocking from one set of legs to the other, the abdomen trailing on a looser spring. Standing, it breathes with
+  its abdomen, looks about and drums its front feet now and then. It fights as its kind does (`CrawlerWays`): the
+  ants draw back low and dart in behind their jaws, the spitter rears and throws its head forward, the burrower
+  heaves its head up and hammers it down (as it does to dig), the spider rears with its front legs high and brings
+  them down, the crab lifts its claws wide and snaps them shut one after the other; a lunge takes its feet half
+  the way with it. Struck, it is shoved and tipped the way of the blow, legs braced wide; killed, it goes over
+  onto its back, its legs folding in over its belly and twitching a while (`DyingCrawler`). `--crawlers=off` draws
+  them in one stiff piece as before. `print` gives `crawler_rigs` (rigs read), `crawlers` and `crawler_legs`
+  (those drawn on their bones in the last frame, and their legs), `crawler_steps` (frames one was drawn walking),
+  `crawler_feet_planted` and `crawler_feet_lifted` (feet drawn on the ground and swinging forward in those frames),
+  `crawler_blows` and `crawler_falls` (frames one was drawn in a blow, and going over dead);
+  `scripts/ui-crawlers-screenshots.sh` has one of each fight a spearman, puts the six through everything in turn,
+  and checks those counts, and that there are none with `--crawlers=off`.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
   rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is

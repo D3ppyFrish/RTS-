@@ -39,8 +39,9 @@ public static partial class Sculpted
 
     /// <summary>
     /// Models not cut into a person's limbs: beasts, riders on their mounts, fliers, machines; the treant, a tree. A
-    /// beast with a rig of its own (<c>NAME.beast.gz</c>, see <see cref="Beast"/>) moves on its four legs; the rest are
-    /// drawn as one piece.
+    /// beast with a rig of its own (<c>NAME.beast.gz</c>, see <see cref="Beast"/>) moves on its four legs, and one on
+    /// many legs with one (<c>NAME.crawler.gz</c>, see <see cref="Crawler"/>) on all of them; the rest are drawn as
+    /// one piece.
     /// </summary>
     private static readonly HashSet<string> Unlimbed = new()
     {
@@ -97,6 +98,12 @@ public static partial class Sculpted
                 if (Beasts && Prepared(src.Path, src.Glows, src.Lit, lift: src.Lift) is { } body && Beast(name, def, src, body) is { } beast)
                 {
                     rigs[name] = beast;
+                    continue;
+                }
+                // One on many legs with bones of its own (scripts/rig-crawler.py): every leg steps, its head and abdomen move.
+                if (Crawlers && Prepared(src.Path, src.Glows, src.Lit, lift: src.Lift) is { } trunk && Crawler(name, def, src, trunk) is { } crawler)
+                {
+                    rigs[name] = crawler;
                     continue;
                 }
                 // A low-poly beast or rider drawn as one piece.
