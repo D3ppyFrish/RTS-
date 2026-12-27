@@ -503,6 +503,7 @@ public class CombatTests
     public void HitsWearDownTheColumnNearestTheAttackerFromTheTop()
     {
         var sim = Flat();
+        sim.Combat.Torching = false; // no torches: the blows alone are measured
         var house = Place(sim, 0, "house", 20, 20);
         int y = house.Y;
         int spear = sim.SpawnUnit(1, "spearman", 19, 21); // beside the west wall, level with z = 21
@@ -523,6 +524,7 @@ public class CombatTests
     public void ASappersBlowBringsDownTheWholeColumn()
     {
         var sim = Flat();
+        sim.Combat.Torching = false; // no torches: the blows alone are measured
         var house = Place(sim, 0, "house", 20, 20);
         int y = house.Y;
         int sapper = sim.SpawnUnit(1, "sapper", 19, 21);
