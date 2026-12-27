@@ -68,8 +68,12 @@ SOFT = {ABDOMEN: 1.0, HEAD: 0.7, CLAW: 0.9, UPPER: 0.9, LOWER: 1.0}
 #   waist       how much narrower than what is behind it the body must be at its waist (0.7 without)
 #   neck        the same in front, for the head (0.8 without)
 #   claws       how thick (a share of the height) what counts as a claw is: thick things joined to the body by thin ones
+#   bunch       feet standing nearer each other than this share of the height are the toes of one leg (a limb that
+#               ends in several): it is followed up from all of them at once, past where they meet, to the body
+#   least       the fewest legs it may have (4 without)
 CRAWLERS = {'skitterling': {}, 'spitter': {'abdomen': False, 'head': 0.72}, 'burrower': {'abdomen': False, 'head': 0.6}, 'brood_champion': {},
-            'giant_spider': {'head': False}, 'giant_crab': {'claws': 0.07, 'abdomen': False, 'head': False}}
+            'giant_spider': {'head': False}, 'giant_crab': {'claws': 0.07, 'abdomen': False, 'head': False},
+            'cave_crawler': {'abdomen': False, 'head': 0.84}, 'brood_mother': {'bunch': 0.3, 'least': 2, 'join': 4}}
 
 
 def centre(m):
@@ -97,7 +101,24 @@ def segment(name, hints, say):
     fl, fn = ndi.label(slab, structure=ALL)
     sizes = np.array(ndi.sum(slab, fl, range(1, fn + 1)))
     if fn < 5: raise ValueError(f'{fn} things on the ground: not enough feet')
-    feet = [i + 1 for i in np.argsort(-sizes) if sizes[i] >= 0.2 * np.median(np.sort(sizes)[-4:])]
+    feet = [fl == i + 1 for i in np.argsort(-sizes) if sizes[i] >= 0.2 * np.median(np.sort(sizes)[-4:])]
+    if hints.get('bunch'):
+        # toes of one leg: each foot with every other that stands by it, or by one that does
+        at = np.array([centre(m)[[0, 2]] for m in feet])
+        group = list(range(len(feet)))
+        for a in range(len(feet)):
+            for b in range(a):
+                if np.linalg.norm(at[a] - at[b]) <= hints['bunch'] * h:
+                    ga, gb = group[a], group[b]
+                    group = [gb if g == ga else g for g in group]
+        bunches = []
+        for g in dict.fromkeys(group):
+            m = np.zeros(F.shape, bool)
+            for k in range(len(feet)):
+                if group[k] == g: m |= feet[k]
+            bunches.append(m)
+        say(f'{len(feet)} feet in {len(bunches)} bunches')
+        feet = bunches
 
     # --- Each leg, followed from its foot until it joins the body.
     legs = []
@@ -105,8 +126,7 @@ def segment(name, hints, say):
     join = hints.get('join', 2.2)
     least = max(6, int(0.15 * h))
     look = max(4, int(0.08 * h))
-    for i in feet:
-        seeds = fl == i
+    for seeds in feet:
         G = beast.geodesic(F, seeds)
         a = np.bincount(G[G >= 0]).astype(float)
         # steps go through faces and through corners in turn, one kind finding more than the other
@@ -122,6 +142,8 @@ def segment(name, hints, say):
         # back to where it began to widen
         while root > least and a[root - 1] > 1.1 * most: root -= 1
         own = (G >= 0) & (G < root) & ~taken
+        # a second foot of a leg that is another's already (a claw with two toes on the ground)
+        if not own.any(): say(f'a foot at x{centre(seeds)[0]:.0f} z{centre(seeds)[2]:.0f} of a leg found already'); continue
         # the leg's middle, a step at a time from its foot
         pts = np.argwhere(own)
         g = G[own]
@@ -150,7 +172,7 @@ def segment(name, hints, say):
         legs = sorted(legs, key=lambda l: l['usual'])[:most]
         taken = np.zeros(F.shape, bool)
         for l in legs: taken |= l['all']
-    if len(legs) < 4: raise ValueError(f'{len(legs)} legs found')
+    if len(legs) < hints.get('least', 4): raise ValueError(f'{len(legs)} legs found')
     B = F & ~taken
     # scraps of leg left behind go with the body they touch; what is cut off altogether goes with the leg next to it
     bl, bn = ndi.label(B, structure=ALL)

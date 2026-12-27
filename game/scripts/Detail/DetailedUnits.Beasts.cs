@@ -67,6 +67,11 @@ public partial class DetailedUnits
         /// that far a fallen rider rolls onto its back, so what it held lies on the ground and does not point at the sky.
         /// </summary>
         public float Sprawl;
+        /// <summary>
+        /// How much it goes as a lizard does, 0 to 1: its feet stand far out to its sides (a crocodile's), so its back
+        /// bends from side to side as it walks and its tail swings after it.
+        /// </summary>
+        public float Waddle;
     }
 
     private static Beast MakeBeast(BeastSkeleton s)
@@ -110,7 +115,11 @@ public partial class DetailedUnits
             b.Leg[k] = leg;
             b.LegLength += (leg.L1 + leg.L2) / 4f;
             b.HalfWidth += MathF.Abs(leg.End.X) / 4f;
+            // How far out from its top each foot stands for the leg's length: under a fifth for all that stand on
+            // their legs, twice that for the swamp leviathan.
+            b.Waddle += MathF.Abs(leg.End.X - leg.Root.X) / Math.Max(1e-4f, leg.L1 + leg.L2) / 4f;
         }
+        b.Waddle = Math.Clamp((b.Waddle - 0.25f) / 0.1f, 0f, 1f);
         for (int pair = 0; pair < 4; pair += 2)
         {
             ref var l = ref b.Leg[pair];
@@ -443,7 +452,7 @@ public partial class DetailedUnits
             float sway = (onRight - onLeft) * (1f - 0.7f * trotting) * (1f - bounding);
             g.X = leg * 0.035f * sway * s;
             g.Roll = 0.035f * sway * s;
-            g.Bend = 0.07f * MathF.Sin(MathF.Tau * (u - (mirror ? 0.5f : 0f))) * (1f - bounding) * s;
+            g.Bend = (0.07f + 0.13f * b.Waddle) * MathF.Sin(MathF.Tau * (u - (mirror ? 0.5f : 0f))) * (1f - bounding) * s;
             // In a canter and a gallop its back humps as its feet gather under it in the air, and stretches out hollow
             // as it flies from its hind feet to its forefeet.
             g.Arch = At(gait, 0f, 0.02f, 0.2f, 0.34f) * MathF.Cos(MathF.Tau * (u - At(gait, 0.9f, 0.9f, 0.97f, 0.92f))) * s;
@@ -467,8 +476,11 @@ public partial class DetailedUnits
             }
             // Its tail out behind it at a run, waving with its stride (on a spring, so it trails).
             float streams = Mathf.SmoothStep(0.5f, 2.5f, gait) * s;
-            j.TailPitch += Math.Clamp(0.15f - b.TailRise, -0.25f, 0.45f) * streams + 0.16f * MathF.Sin(2f * MathF.Tau * u - 0.6f) * s;
-            j.TailYaw += 0.26f * MathF.Sin(MathF.Tau * u - 1f) * s;
+            // A lizard's heavy tail does not bob: it swings from side to side after its hips, the way they have just turned.
+            float light = 1f - 0.75f * b.Waddle;
+            j.TailPitch += Math.Clamp(0.15f - b.TailRise, -0.25f, 0.45f) * streams + 0.16f * light * MathF.Sin(2f * MathF.Tau * u - 0.6f) * s;
+            j.TailYaw += 0.26f * light * MathF.Sin(MathF.Tau * u - 1f) * s
+                - 0.4f * b.Waddle * MathF.Sin(MathF.Tau * (u - (mirror ? 0.5f : 0f)) - 1.2f) * (1f - bounding) * s;
         }
         // Standing: its sides rising and falling, its weight shifting, looking about, its tail swishing, each in its own time.
         float calm = still * (1f - m.Fight) * (1f - m.Flourish);
