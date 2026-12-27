@@ -113,6 +113,7 @@ public partial class UnitRenderer : Node3D
     /// <see cref="Mode"/>: "strike" strikes over and over, a blow every <see cref="Period"/> seconds, one with a
     /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot;
     /// "fly" flies, diving now and then; "land" comes down, walks and takes off again (a flyer: <see cref="DetailedUnits.Motion.Fly"/>);
+    /// "moves" winds up and lands a boss's three kinds of telegraphed move in turn (<see cref="MoveLoopSeconds"/> each);
     /// "die" dies over and over (rocked by a blow, then falling, lying, and standing again every
     /// <see cref="FallLoopSeconds"/>; <see cref="Kind"/> 0 falls back, 1 forwards, 2 onto its side, 3 with its head
     /// struck off); "reel" does all of it in turn every <see cref="ReelSeconds"/>. Positions in metres.
@@ -156,6 +157,9 @@ public partial class UnitRenderer : Node3D
     public float StrideBlocks(string model) => _detail.StrideBlocks(model);
     /// <summary>Seconds from one fall of a dying poser to the next, and from one round of a reel to the next.</summary>
     public const float FallLoopSeconds = 3.6f, ReelSeconds = 12f;
+
+    /// <summary>Seconds a poser takes over each of a boss's moves ("moves").</summary>
+    public const float MoveLoopSeconds = 4f;
 
     /// <summary>Seconds from one blow to the next of a poser.</summary>
     public const float PoseSeconds = 1.6f;
@@ -271,6 +275,9 @@ public partial class UnitRenderer : Node3D
 
     /// <summary>For scripted tests: those on many legs drawn on their bones and what they were drawn doing (see <see cref="DetailedUnits.DescribeCrawlers"/>).</summary>
     public string DescribeCrawlers() => _detail.DescribeCrawlers();
+
+    /// <summary>For scripted tests: those on no legs drawn on their bones and what they were drawn doing (see <see cref="DetailedUnits.DescribeSerpents"/>).</summary>
+    public string DescribeSerpents() => _detail.DescribeSerpents();
 
     /// <summary>For scripted tests: models with wings on their backs drawn with them on bones, and their wing beats (see <see cref="DetailedUnits.DescribeWings"/>).</summary>
     public string DescribeWings() => _detail.DescribeWings();
@@ -1328,6 +1335,7 @@ void fragment() {
                     (mo.Flinch, mo.FlinchX, mo.FlinchZ) = (knock.F, knock.X * c - knock.Z * s, knock.X * s + knock.Z * c);
                 else mo.Flinch = 0f;
                 mo.Flourish = Math.Max(_flourishes.GetValueOrDefault(id), cheer);
+                if (def.Boss != null) BossMove(id, alpha, ref mo);
                 (mo.Kneel, mo.Bound) = _captiveById.TryGetValue(id, out var cap) ? (cap.Kneel, cap.Bound) : (0f, 0f);
                 if (mo.Kneel > 0f) at.Y += 0.35f * mo.Kneel * bs; // the detailed rig kneels on its own legs
                 mo.Tumble = tumble;
@@ -1413,6 +1421,26 @@ void fragment() {
         return true;
     }
 
+    /// <summary>
+    /// The telegraphed move boss <paramref name="id"/> is winding up, and the last it landed, for its body to show
+    /// (<see cref="DetailedUnits.Motion.Move"/>): 1 round itself, 2 on a foe, 3 thrown far.
+    /// </summary>
+    private void BossMove(int id, float alpha, ref DetailedUnits.Motion mo)
+    {
+        static int Kind(BossAim at) => at switch { BossAim.Self => 1, BossAim.Foe => 2, _ => 3 };
+        float now = _sim.Tick - 1 + alpha;
+        foreach (var w in _sim.Combat.Windups)
+        {
+            if (w.Boss != id) continue;
+            (mo.Move, mo.Wind) = (Kind(w.Move.At), Math.Clamp((now - w.Began) / Math.Max(1f, w.Lands - w.Began), 0.001f, 1f));
+        }
+        foreach (var l in _sim.Combat.Landings)
+        {
+            if (l.Boss != id) continue;
+            (mo.LandedMove, mo.Landed) = (Kind(l.Move.At), Math.Max(0f, (now - l.Tick) / Simulation.TicksPerSecond));
+        }
+    }
+
     /// <summary>What poser <paramref name="k"/> is doing now (see <see cref="Poser"/>), and which round of its loop it is on.</summary>
     private (DetailedUnits.Motion Motion, int Round) PoseOf(in Poser p, int k)
     {
@@ -1453,6 +1481,20 @@ void fragment() {
                 float gone = 0.2f * u + 0.25f * Math.Max(0f, u - 2.75f) + 0.25f * Math.Max(0f, u - 5.25f) + 0.3f * Math.Max(0f, u - 7.75f);
                 mo.Walk = Mathf.PosMod(gone * pace * LabSpeed / (4f * ChunkMesher.BlockSize), Mathf.Tau);
                 return (mo, 0);
+            }
+            case "moves":
+            {
+                // A boss's telegraphed moves in turn, each wound up for most of a second, as long as they are in a
+                // match, and landed: round itself, on a foe, thrown far; every four seconds, in its fighting stance
+                // between them.
+                float u = Mathf.PosMod(t, 3f * MoveLoopSeconds);
+                int n = (int)(u / MoveLoopSeconds);
+                float v = u - n * MoveLoopSeconds;
+                mo.Fight = 1f;
+                (mo.Since, mo.Until) = (9f, 9f);
+                if (v >= 0.8f && v < 1.7f) (mo.Move, mo.Wind) = (n + 1, (v - 0.8f) / 0.9f);
+                else if (v >= 1.7f) (mo.LandedMove, mo.Landed) = (n + 1, v - 1.7f);
+                return (mo, (int)MathF.Floor(t / (3f * MoveLoopSeconds)));
             }
             case "die":
             {
