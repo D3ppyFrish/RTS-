@@ -5655,6 +5655,7 @@ public partial class Hud : CanvasLayer
                 : _sim.Combat.InFieldCamp(i) ? "    resting in camp"
                 : _sim.Combat.Spiked(i) ? "    on caltrops: cut and limping"
                 : u.Hobbled[i] > 0 ? $"    hobbled ({(u.Hobbled[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
+                : _sim.Monsters.IsHexed(i) ? $"    hexed by a witch coven, {u.HexCut[i]}% weaker and slower ({(u.HexUntil[i] - _sim.Tick + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
                 : u.Bewitched[i] > 0 ? $"    bewitched by the Wild Hunt, {u.BewitchCut[i]}% weaker ({(u.Bewitched[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
                 : _sim.Combat.Charging(i) ? "    charging: its next blow gores"
                 : def.SiegeTower ? TowerState(i)
@@ -5688,6 +5689,11 @@ public partial class Hud : CanvasLayer
                 };
             else if (_sim.Monsters.RaisedDead(i, out bool marching))
                 heals += marching ? " (marching on a town)" : " (guarding the necromancer)";
+            // A witch coven's witches (MonsterSystem.Covens.cs).
+            if (_sim.Monsters.CovenOf(i) is { } coven)
+                heals += coven.Coven == Rts.Sim.Units.CovenState.Brewing
+                    ? $" (brewing a curse on {(coven.HexArmy ? "an army" : "a town")}, {Math.Clamp(100 - (int)((coven.CovenTick - _sim.Tick) * 100 / Math.Max(1, coven.Monster.Lair!.Coven!.CastTicks)), 0, 100)}%: hurt them to break it)"
+                    : coven.CurseUntil > _sim.Tick ? " (her coven's curse lies on a town: kill all three to lift it)" : " (tending the cauldron)";
             if (_sim.Monsters.LyingInWait(i)) heals += " (lying in wait by the road)"; // bandits (MonsterSystem.Bandits.cs)
             else if (_sim.Armies.Hidden(i)) heals += " (lying in ambush, hidden)"; // an army's ambush (ArmySystem.Ambush.cs)
             else if (_sim.Armies.HoldsFire(i)) heals += " (lying in ambush, in plain sight)";

@@ -144,7 +144,7 @@ public sealed partial class MonsterSystem
 
     private static bool Plain(LairDef def) =>
         def.Raid == null && def.Burrow == null && def.Guise == null && def.Rampage == null && def.Sea == null && def.Kraken == null && def.Barrow == null
-        && def.Waylay == null && def.Necro == null && def.Warlord == null && !def.Pass && !def.Cave && !def.Lurk && !def.Perch && def.Pack > 0;
+        && def.Waylay == null && def.Necro == null && def.Coven == null && def.Warlord == null && !def.Pass && !def.Cave && !def.Lurk && !def.Perch && def.Pack > 0;
 
     // Lairs whose packs work in their own ways (lurkers in pools, the necromancers' risen, warlords' warbands, hollows only
     // marked) stay as they are.

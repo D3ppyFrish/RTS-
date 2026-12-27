@@ -219,6 +219,30 @@ public sealed class Lair
     public int Raisings { get; internal set; }
     /// <summary>For a necromancer's lair: how many of the dead he has raised, in all.</summary>
     public int Raised { get; internal set; }
+    /// <summary>For a witch coven: what the witches are doing now (see <see cref="LairDef.Coven"/>).</summary>
+    public CovenState Coven { get; internal set; }
+    /// <summary>For a witch coven: the tick it next brews a curse (at home), or the curse it brews lands (brewing).</summary>
+    public long CovenTick { get; internal set; }
+    /// <summary>For a witch coven: the witches' hit points, all told, as the ritual began.</summary>
+    public int BrewHp { get; internal set; }
+    /// <summary>For a witch coven: how many witches stood round the cauldron as the ritual began.</summary>
+    public int BrewWitches { get; internal set; }
+    /// <summary>For a witch coven: the player the curse it brews now is for, or its last was; -1 before its first.</summary>
+    public int HexPlayer { get; internal set; } = -1;
+    /// <summary>For a witch coven: true if the curse it brews now (or its last) is on an army, false if on a town.</summary>
+    public bool HexArmy { get; internal set; }
+    /// <summary>For a witch coven: the cursed storage (an id) while a curse lies on a town, the one it brews against while brewing; else 0.</summary>
+    public int HexTarget { get; internal set; }
+    /// <summary>For a witch coven: where its curse lies or is aimed (the army's middle, or the storage's).</summary>
+    public int HexX { get; internal set; }
+    public int HexZ { get; internal set; }
+    /// <summary>For a witch coven: the tick the curse lying on a town lifts; 0 with none.</summary>
+    public long CurseUntil { get; internal set; }
+    /// <summary>For a witch coven: curses it has laid, rituals of its broken, food its curses rotted, and units they hexed.</summary>
+    public int Curses { get; internal set; }
+    public int Broken { get; internal set; }
+    public int Rotted { get; internal set; }
+    public int Hexed { get; internal set; }
     /// <summary>For a warlord's camp: what the warlord is doing now (see <see cref="LairDef.Warlord"/>).</summary>
     public WarlordState Warlord { get; internal set; }
     /// <summary>For a warlord's camp: the tick he next sets out (at his camp), or his hunt ends (out on one).</summary>
@@ -476,6 +500,11 @@ public sealed partial class MonsterSystem
                 foreach (int id in lair.MarchIds) Mix(id);
                 Mix(lair.MarchTarget); Mix(lair.MarchPlayer); Mix(lair.Raisings); Mix(lair.Raised); Mix(lair.Unrisen ? 1 : 0);
             }
+            if (lair.Monster.Lair!.Coven != null)
+            {
+                Mix((int)lair.Coven); Mix(lair.CovenTick); Mix(lair.BrewHp); Mix(lair.BrewWitches); Mix(lair.HexPlayer); Mix(lair.HexArmy ? 1 : 0);
+                Mix(lair.HexTarget); Mix(lair.HexX); Mix(lair.HexZ); Mix(lair.CurseUntil); Mix(lair.Curses); Mix(lair.Broken); Mix(lair.Rotted); Mix(lair.Hexed);
+            }
             if (lair.Monster.Lair!.Warlord != null)
             {
                 Mix((int)lair.Warlord); Mix(lair.WarlordTick); Mix(lair.Chief); Mix(lair.Rival); Mix(lair.BandIds.Count);
@@ -610,7 +639,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || (def.Guise != null) != guisers || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Warlord != null || def.Kraken != null) continue;
+            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || (def.Guise != null) != guisers || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Coven != null || def.Warlord != null || def.Kraken != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
@@ -1102,6 +1131,7 @@ public sealed partial class MonsterSystem
             if (pack) RaiseGuards(lair, necro);
         }
         if (def.Warlord is { } warlord && pack) StartWarlord(lair, warlord);
+        if (def.Coven is { } coven) lair.CovenTick = Math.Max(_sim.Tick + coven.EveryTicks, coven.FirstTicks);
         (monster.IsGame ? _herds : _lairs).Add(lair);
         return lair;
     }
@@ -1263,6 +1293,7 @@ public sealed partial class MonsterSystem
                 }
                 if (!lair.Cleared && lair.Monster.Lair!.Necro is { } necro && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Necromance(lair, necro);
                 if (!lair.Cleared && lair.Monster.Lair!.Warlord is { } war && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Hunt(lair, war);
+                if (!lair.Cleared && lair.Monster.Lair!.Coven is { } coven && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Brew(lair, coven);
                 if ((tick + lair.Id) % GuardInterval == 0) Guard(lair);
             }
         }
@@ -1510,6 +1541,8 @@ public sealed partial class MonsterSystem
         lair.WaylayPrey = 0;
         // The necromancer is dead: the dead he raised fall where they stand (see MonsterSystem.Necromancers.cs).
         if (lair.Monster.Lair!.Necro != null) Unraise(lair);
+        // The coven is dead: its curses lift (see MonsterSystem.Covens.cs).
+        if (lair.Monster.Lair!.Coven != null) LiftCurses(lair);
         int p = lair.ClearedBy;
         Economy.Discover(p, Rts.Sim.Content.Discovery.Lair);
         if (lair.Monster.Lair!.Pass) Economy.Discover(p, Rts.Sim.Content.Discovery.Giant);
