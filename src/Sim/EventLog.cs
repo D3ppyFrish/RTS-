@@ -549,6 +549,12 @@ public enum GameEventKind : byte
     /// </summary>
     WardfireLit,
     /// <summary>
+    /// One of the player's armies gave up its way into a walled town and took up another (see <c>Units/ArmySystem.Approach.cs</c>):
+    /// (x, z) is where the army stands, <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> the new way
+    /// (<see cref="Units.SiegeApproach"/>), <see cref="GameEvent.Detail"/> the way given up times 256 plus why (<see cref="Units.SiegeWhy"/>).
+    /// </summary>
+    ArmySiegeChange,
+    /// <summary>
     /// An ooze swallowed one of the player's units (see <c>Units/CombatSystem.Oozes.cs</c>): (x, y, z) is where,
     /// <see cref="GameEvent.Subject"/> the swallowed unit's id, <see cref="GameEvent.Def"/> its unit type and
     /// <see cref="GameEvent.Detail"/> the ooze's unit type.
@@ -985,6 +991,9 @@ public sealed partial class EventLog
 
     internal void ArmyUsesLesson(int player, int army, int x, int z, int rival, Units.UnitRole foe, int losses) =>
         Add(player, GameEventKind.ArmyUsesLesson, x, _sim.World.SurfaceHeight(x, z), z, army, rival, (int)foe * 1000 + Math.Min(losses, 999));
+
+    internal void ArmySiegeChange(int player, int army, int x, int z, Units.SiegeApproach way, Units.SiegeApproach was, Units.SiegeWhy why) =>
+        Add(player, GameEventKind.ArmySiegeChange, x, _sim.World.SurfaceHeight(x, z), z, army, (int)way, (int)was * 256 + (int)why);
 
     internal void ArmyCounters(int player, int army, int x, int z, int def, Units.UnitRole foe, int foes) =>
         Add(player, GameEventKind.ArmyCounters, x, _sim.World.SurfaceHeight(x, z), z, army, def, (int)foe * 1000 + Math.Min(foes, 999));

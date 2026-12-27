@@ -337,6 +337,9 @@ public sealed partial class AiPlayer
             }
             // In formation, aggressive; they read the battle and fall back from a fight they are losing (the army system's own call).
             issue(new ArmySetupCommand(Player, a.Id, true, UnitStance.Aggressive, 0));
+            // Into a walled town it breaks through, as its siege plan always did: the other ways in (ArmySystem.Approach.cs)
+            // are the player's for now.
+            issue(new ArmySiegeApproachCommand(Player, a.Id, SiegeApproach.Breach));
             // Its battle plan, by its leader and the enemy it has seen (AiPlayer.Leader.cs).
             var (plan, rules) = PlanFor(sim, PowerOf(sim, _forming[k]));
             if (plan != BattlePlan.None) issue(new ArmyPlanCommand(Player, a.Id, plan, rules));

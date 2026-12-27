@@ -8,8 +8,9 @@ Settlers cut at the waist with a scaled fish tail coiled under them, sea-green s
 centaurs are Sawyer's horse rider grown into one beast: the horse's neck and head gone, the rider's upper body rising
 from its chest. Props and colours follow the old blocky models. Run through build.py.
 
-The low-poly goblins, ogres and kobolds the game draws are no longer made from these voxels: reshape.py makes them
-from the rigged Meshy Orcs and Reptilians, so they have bones.
+The low-poly goblins, ogres, kobolds, troll and merfolk the game draws are no longer made from these voxels:
+reshape.py makes them from the rigged Meshy Orcs, Reptilians and Elves, so they have bones. Of these only the
+centaurs' low-poly models still come from here (voxel-lowpoly.py).
 """
 import os
 import sys
