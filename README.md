@@ -921,6 +921,13 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   start (for FRAMES frames at most, 1800 unless given), for a picture of it on its way (`scripts/ui-spell-screenshots.sh`,
   `scripts/ui-chasm-screenshots.sh`, `scripts/ui-ice-screenshots.sh`, `scripts/ui-grove-screenshots.sh`,
   `scripts/ui-reptilians-screenshots.sh`);
+  the mana spells cast at a stroke (enchanted sleep, glamour, blinding dark, curse of ruin, shadow step, runes of
+  warding) are drawn from the first gesture to the last spark: `CastWatch.cs` finds each caster after the tick by
+  its wait going up (the rules keep none), the caster throws the spell (`DetailedUnits.ConjureHurl`), drives its staff
+  down or lifts it (`Strike.Conjure`), and `CombatRenderer.Casts.cs` draws the gathering light, the bolt, the flash
+  and shock ring where it lands and each spell's own aftermath, `SmokeRenderer.cs` swelling what lies on the ground
+  as it lands (`CastWatch.LandsAfter`); `print` gives `mana_casts` (casts found) and `casts_drawn` (frames with one
+  in view), and `scripts/ui-casting-screenshots.sh` casts each and checks them;
   `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
   digging and building close up and checks those counts, `scripts/ui-archery-screenshots.sh` has an archer
   and a crossbowman shoot at a knight each and checks that they held arrows and bolts,

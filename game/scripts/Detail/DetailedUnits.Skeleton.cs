@@ -404,7 +404,15 @@ public partial class DetailedUnits
             case Strike.Cast:
                 // The staff held upright.
                 ready = G(0.05f, 0.02f, A(-0.9f, 0.30f, 0.15f, 0.55f, -3.05f), A(-0.9f, 0.30f, 0.15f, 0.55f), 0.14f);
-                if (stroke % 2 == 0)
+                if (stroke == ConjureHurl)
+                {
+                    // Throwing a spell at its mark: the staff swung back over the shoulder, the body turned away and
+                    // the free hand out before it to aim; then the whole body thrown round into it, the staff's head
+                    // driven out at the mark and the free hand flung back.
+                    wound = G(0.55f, -0.16f, A(-2.7f, 0.40f, 0.35f, 0.8f, -3.8f), A(-1.35f, -0.20f, -0.30f, 0.9f), 0.18f, -0.06f, 0.03f, -0.22f);
+                    hit = G(-0.45f, 0.26f, A(-1.5f, 0.05f, -0.15f, 1.0f, -1.55f), A(-0.55f, 0.65f, 0.35f, 0.75f), 0.34f, 0.08f, -0.03f, 0.28f);
+                }
+                else if (stroke % 2 == 0)
                 {
                     // Both arms flung up and wide, then thrust out together.
                     wound = G(0.0f, -0.20f, A(-2.6f, 0.55f, 0.20f, 0.9f, -3.4f), A(-2.6f, 0.55f, 0.20f, 0.9f), 0.12f, -0.04f, 0.045f, -0.3f);
@@ -437,7 +445,15 @@ public partial class DetailedUnits
             case Strike.Conjure:
                 // At rest: the staff upright at its side, as a caster stands.
                 ready = G(0.05f, 0.02f, A(-0.9f, 0.30f, 0.15f, 0.55f, -3.05f), A(-0.9f, 0.30f, 0.15f, 0.55f), 0.14f);
-                if (stroke % 2 == 0)
+                if (stroke == ConjureHurl)
+                {
+                    // Throwing a spell at its mark: the staff swung back over the shoulder, the body turned away and
+                    // the free hand out before it to aim; then the whole body thrown round into it, the staff's head
+                    // driven out at the mark and the free hand flung back.
+                    wound = G(0.55f, -0.16f, A(-2.7f, 0.40f, 0.35f, 0.8f, -3.8f), A(-1.35f, -0.20f, -0.30f, 0.9f), 0.18f, -0.06f, 0.03f, -0.22f);
+                    hit = G(-0.45f, 0.26f, A(-1.5f, 0.05f, -0.15f, 1.0f, -1.55f), A(-0.55f, 0.65f, 0.35f, 0.75f), 0.34f, 0.08f, -0.03f, 0.28f);
+                }
+                else if (stroke % 2 == 0)
                 {
                     // Raising the ground: bowed over the staff driven down before it, both hands low on it; then the
                     // whole body hauling upwards, the staff's head to the sky and the open hand lifting beside it.
@@ -492,6 +508,12 @@ public partial class DetailedUnits
 
     /// <summary>Seconds a terrain spell's caster is taken up with it, from the cast.</summary>
     public const float ConjureTime = ConjurePlant + ConjureHeave + ConjureHold + ConjureBack;
+
+    /// <summary>The <see cref="Strike.Conjure"/> stroke of a spell thrown at its mark (a mana spell; see <c>CastWatch</c>).</summary>
+    public const int ConjureHurl = 2;
+
+    /// <summary>A thrown spell: seconds from the cast that the staff is drawn back (the throw's light gathering), that the throw takes, and that the caster holds it after.</summary>
+    public const float HurlDraw = 0.14f, HurlThrow = 0.08f, HurlHold = 0.45f;
 
     /// <summary>
     /// A bowman's shot of <paramref name="period"/> seconds: the seconds before the shot that it draws the string
@@ -616,6 +638,22 @@ public partial class DetailedUnits
                 Strokes(Strike.Conjure, m.Blow, false, out var rest, out var plant, out var heave);
                 rest.Y += 0.006f * beat;
                 rest.W = rest.W with { Blade = rest.W.Blade + 0.03f * beat };
+                if (m.Blow == ConjureHurl)
+                {
+                    // Drawn back, thrown hard, held out after it, and back to rest.
+                    if (m.Since < HurlDraw)
+                    {
+                        (feel.Arms, feel.ArmsDamp, feel.Body, feel.BodyDamp) = (26f, 0.75f, 18f, 0.8f);
+                        return Guard2.Between(rest, plant, Ease(Seg(m.Since, 0f, HurlDraw * 0.8f)));
+                    }
+                    if (m.Since < HurlDraw + HurlThrow + HurlHold)
+                    {
+                        (feel.Arms, feel.ArmsDamp, feel.Body, feel.BodyDamp, feel.Root) = (40f, 0.6f, 28f, 0.65f, 30f);
+                        return Guard2.Between(plant, heave, Ease(Seg(m.Since, HurlDraw, HurlDraw + HurlThrow)));
+                    }
+                    (feel.Arms, feel.ArmsDamp, feel.Body, feel.BodyDamp, feel.Head, feel.HeadDamp) = (10f, 0.85f, 9f, 0.9f, 9f, 0.8f);
+                    return Guard2.Between(heave, rest, Ease(Seg(m.Since, HurlDraw + HurlThrow + HurlHold, ConjureTime)));
+                }
                 if (m.Since < ConjurePlant)
                 {
                     (feel.Arms, feel.ArmsDamp, feel.Body, feel.BodyDamp, feel.Root) = (34f, 0.7f, 24f, 0.7f, 26f);

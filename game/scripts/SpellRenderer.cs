@@ -227,6 +227,7 @@ public partial class SpellRenderer : Node3D
         _sim = sim;
         _fog = fog;
         _current = this;
+        Casts.Init(sim);
         _material = terrain.Opaque;
         _waterMaterial = terrain.Water;
         // What stands when the match is taken up (a saved game) is not new.
@@ -242,6 +243,9 @@ public partial class SpellRenderer : Node3D
         }
         _lastCasts = (sim.Spells.LastCast, sim.Spells.LastChasm, sim.Spells.LastFreeze, sim.Spells.LastFlood, sim.Spells.LastGrove);
     }
+
+    /// <summary>The casters of the mana spells cast at a stroke, found after each tick (see <see cref="CastWatch"/>).</summary>
+    public CastWatch Casts { get; } = new();
 
     /// <summary>
     /// The unit's last terrain spell, if it cast one: the tick, what it did to the ground, and the middle of where
@@ -266,6 +270,7 @@ public partial class SpellRenderer : Node3D
     /// <summary>After each tick: the walls and chasms that came and went in it start to move.</summary>
     public void AfterTick()
     {
+        Casts.AfterTick();
         var spells = _sim.Spells;
         var w = _sim.World;
         long tick = _sim.Tick - 1;
