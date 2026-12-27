@@ -5759,6 +5759,9 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   - With the rival town it would attack more than 620 columns off (the large map), a lair within 64 columns of the
     straight way there, short of that town, is in its hunting parties' reach however far from home (see "Hunting
     parties"): it clears the shade stalkers' dens in the wilds between the towns before they grow.
+  - In a free-for-all with two or more rivals left, a wave that has razed every rival building it knew of and goes
+    looking for the rest searches the ground within 96 columns of each of its guesses at a rival's town (the places
+    across the map from its own) before anywhere else, not the ground round the last town it razed.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog
   horrors, crabs, wolves; not the cavern's, nor the dusk tree's warden unless it wants the tree: see "The dusk
