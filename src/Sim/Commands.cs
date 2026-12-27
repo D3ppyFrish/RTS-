@@ -613,6 +613,12 @@ public sealed record ArmySenseCommand(int PlayerId, int Army, bool On) : Command
 public sealed record ArmySiegeCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
 /// <summary>
+/// How the player's army gets into a walled town under its siege plan (see <c>Units/ArmySystem.Approach.cs</c>): break
+/// through, over the wall, under it, or silence the towers first; <see cref="Units.SiegeApproach.Auto"/> leaves it to the army.
+/// </summary>
+public sealed record ArmySiegeApproachCommand(int PlayerId, int Army, Units.SiegeApproach Approach) : Command(PlayerId);
+
+/// <summary>
 /// Turns adapting to the enemy on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Tactics.cs): on,
 /// it reads the enemy in front of it and changes how it fights to suit; off, it fights the same way whatever it faces.
 /// </summary>
