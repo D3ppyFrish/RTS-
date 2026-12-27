@@ -682,9 +682,70 @@ def kobold_spear():
     return b
 
 
+# ---- the witch covens' witch (MonsterSystem.Covens.cs) ---------------------------------------------------------
+
+WITCH_DRESS, WITCH_DRESS_D = (54, 78, 50), (40, 58, 38)
+WITCH_SHAWL, WITCH_SHAWL_D, WITCH_PATCH = (107, 56, 128), (84, 42, 100), (153, 92, 173)
+WITCH_SKIN, WITCH_SKIN_D = (168, 184, 148), (140, 156, 120)
+WITCH_HAT, WITCH_HAT_D = (31, 26, 36), (20, 17, 24)
+WITCH_FIRE = (140, 255, 90)                  # lit (Sculpted: the witch's eyes and the flame in her lantern)
+HEALER_WITCH = {(230, 161, 125): WITCH_SKIN, (205, 204, 193): (98, 86, 72), (173, 172, 154): (80, 70, 58)}
+
+
+def witch():
+    """The Settlers' healer made a witch of the forest covens: bent, thin and grey-green, her red robe a dark green
+    dress under a violet shawl and hood with patches, a tall black hat with a wide brim and a crooked tip over the
+    hood, a long hooked nose, green witch-fire for eyes, the staff's lantern burning green. The owner's colour is
+    left only on the robe's hem."""
+    d = Donor('healer')
+    b = Build(d, Shape(head=1.12, sx=0.88, sz=0.92, legs=0.94, arms=1.06, neck_drop=0.03))
+    b.paint(HEALER_WITCH)
+    for k in b.mesh:
+        T, C, part = b.mesh[k]
+        team = C[:, 3] == 0
+        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+        lit = (n[:, 1] + n[:, 2]) > 0
+        shawl = team & np.isin(part, (CHEST, HEAD) + ARMS)
+        dress = team & ~shawl & (part != 12)
+        C[shawl & lit] = (*WITCH_SHAWL, 255); C[shawl & ~lit] = (*WITCH_SHAWL_D, 255)
+        patch = shawl & (np.arange(len(C)) % 23 == 0)
+        C[patch] = (*WITCH_PATCH, 255)
+        C[dress & lit] = (*WITCH_DRESS, 255); C[dress & ~lit] = (*WITCH_DRESS_D, 255)
+        # the lantern's green glass burning with witch-fire
+        rgb = C[:, :3].astype(int)
+        glass = (part == (HAND_R if d.weapon_hand() == 'R' else HAND_L)) & (
+            np.all(rgb == (150, 164, 105), 1) | np.all(rgb == (113, 139, 80), 1))
+        C[glass] = (*WITCH_FIRE, 128)
+    b.warp()
+    c, h, lo, hi = b.head
+    H = d.H
+    # the hat: a wide brim sat low on the hood, a tall crown tapering and bent back at the tip
+    brim_y = hi[1] - 0.3 * h[1]
+    bc = np.array([c[0], brim_y, c[2] - 0.05 * h[2]])
+    brim = cone(bc, bc + np.array([0, 0.035 * H, 0]), 2.0 * h[0], 1.85 * h[2], sides=9)
+    crown = horn(bc + np.array([0, 0.01 * H, 0]),
+                 [bc + np.array([0, 0.1 * H, -0.01 * H]), bc + np.array([0.005 * H, 0.18 * H, -0.04 * H]),
+                  bc + np.array([0.01 * H, 0.23 * H, -0.1 * H])], 0.85 * h[0], sides=7)
+    b.add(shaded(brim, WITCH_HAT, WITCH_HAT_D))
+    b.add(shaded(crown, WITCH_HAT, WITCH_HAT_D))
+    band = horn(bc + np.array([0, 0.012 * H, 0]), [bc + np.array([0, 0.03 * H, -0.002 * H])], 0.84 * h[0], sides=7)
+    b.add(paint(band[:len(band) - 7], WITCH_SHAWL))
+    # the long hooked nose and the green eyes, on the face under the hood
+    T, _, part = b.mesh['near']
+    pts = T[part == HEAD].reshape(-1, 3)
+    ny = lo[1] + 0.42 * 2 * h[1]
+    near = pts[(np.abs(pts[:, 1] - ny) < 0.15 * h[1]) & (np.abs(pts[:, 0] - c[0]) < 0.2 * h[0])]
+    fz = near[:, 2].max() if len(near) else hi[2]
+    base = np.array([c[0], ny, fz - 0.1 * h[2]])
+    b.add(shaded(horn(base, [base + np.array([0, -0.015 * H, 0.05 * H]), base + np.array([0, -0.045 * H, 0.08 * H])],
+                      0.03 * H, sides=4), WITCH_SKIN, WITCH_SKIN_D))
+    eyes(b, WITCH_FIRE, y=0.56, x=0.28, size=0.1)
+    return b
+
+
 MODELS = {'goblin_cutthroat': (goblin_cutthroat, 42), 'goblin_slinger': (goblin_slinger, 42), 'goblin_bomber': (goblin_bomber, 42),
           'ogre_brute': (ogre_brute, 80), 'ogre_hurler': (ogre_hurler, 80), 'kobold_digger': (kobold_digger, 46),
-          'kobold_spear': (kobold_spear, 46)}
+          'kobold_spear': (kobold_spear, 46), 'witch': (witch, 74)}
 
 
 def main(names):

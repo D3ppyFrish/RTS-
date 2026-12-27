@@ -132,12 +132,14 @@ LEG_L, LEG_R, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6
 # high the cut is at the body's middle (a share of the height), nod how much lower it gets for each step forward (and
 # higher for each step back, so the hump of the back stays with the body), headw half the head's width where it is wider
 # than the shoulders (a ruff, ears). wings: sheets behind the arms are wings the arms carry (the glider's canvas, the
-# skyreaver's hide), not a cloak of the back's, however far behind the back they reach. backwings: thin sheets that grow
-# from the back and stand out behind and beside the body are wings of their own (a fairy's), a part each side, not
-# the chest's or the head's (see backwings).
+# skyreaver's hide), not a cloak of the back's, however far behind the back they reach. hat: that share of the model's
+# height is a tall hat over the head (the witch's), left out of the height the body's parts are measured by. backwings:
+# thin sheets that grow from the back and stand out behind and beside the body are wings of their own (a fairy's), a
+# part each side, not the chest's or the head's (see backwings).
 HINTS = {'sprite': {'backwings': True}, 'wisp': {'backwings': True}, 'thorn_knight': {'backwings': True},
          'glider': {'wings': True, 'thick': 0.03}, 'dragon': {'wings': True, 'thick': 0.02}, 'skyreaver': {'wings': True, 'thick': 0.035}, 'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
-         'gnoll': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}, 'werewolf': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}}
+         'gnoll': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}, 'werewolf': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16},
+         'witch': {'hat': 0.17}}
 
 def unlimbed():
     """The models the game draws in one piece (Unlimbed in Sculpted.Limbs.cs): --all leaves them alone."""
@@ -188,6 +190,7 @@ def rig(name, hints=None, debug=False):
     R = Rig(); R.name = name; R.F = F; R.P = P; R.cells = cells; R.pal = pal
     X, Y, Z = F.shape
     lo, h, cx, cz = frame(F)
+    if 'hat' in hints: h = int(round(h * (1 - hints['hat'])))
     R.lo, R.h, R.cx, R.cz = lo, h, cx, cz
     r = max(2, int(round(hints.get('thick', 0.016) * h)))
     T = opened(F, r)
@@ -598,8 +601,8 @@ def rig(name, hints=None, debug=False):
                     k = int(L[tuple(ix[me][at] for ix in idx)])
                     if k != TORSO: R.notes.append(f'{int(vol[i])} hanging free goes with the {("leg", "leg", "body", "head", "L arm", "R arm")[k - 1]}')
             L[me] = k
-    if nod:
-        # what stands on that head (ears, a mane) goes with it, cut on the same slope
+    if nod or hints.get('hat'):
+        # what stands on that head (ears, a mane, a hat and the hood under it) goes with it, cut on the same slope
         up = np.arange(Y)[None, :, None] > ny - nod * (np.arange(Z)[None, None, :] - cz)
         worn = (L == TORSO) & up & (np.abs(np.arange(X)[:, None, None] - cx) <= wc)
         L[worn] = HEAD

@@ -16,9 +16,10 @@ dotnet build game/Game.csproj -v q -nologo >/dev/null
 
 # Seed 1234, west start: town hall at 128..134 x 381..387, starting units in rows just south of it. --goods=1000
 # pays for the barracks, the towers and the soldiers without waiting on the gatherers, and feeds the town while they
-# are built (with 600 the food ran out by the third tower and the fourth could miss its time). The towers get 6000 ticks
-# in two steps: one step gives up after 600 frames (about 4800 ticks at 4x), and the fourth tower can finish just
-# after that (it did once the map had lairs spread across it).
+# are built (with 600 the food ran out by the third tower and the fourth could miss its time). The towers get 8000 ticks
+# in three steps: one step gives up after 600 frames (about 4800 ticks at 4x), and the fourth tower can finish just
+# after 6000 (it did once the map had lairs spread across it, and again once the governor put up a storehouse by the
+# starting workers' far woodcutting first: work camps, #51).
 STEPS="
 wait 20
 camera 131,384 46 55 34
@@ -48,6 +49,7 @@ print
 shot $OUT/ui-governor-building.png
 ticks 3000
 ticks 3000
+ticks 2000
 print
 shot $OUT/ui-governor-towers.png
 key f2
