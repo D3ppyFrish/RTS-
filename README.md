@@ -1077,6 +1077,33 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `scripts/ui-wyrm-screenshots.sh` puts a wyrm through everything and through a boss's moves, sets a wild one
   on knights until it winds up its tail sweep, and checks those counts, and that there are none with
   `--serpents=off`.
+- **The giant hornet**, the one model that hangs in the air, is a hoverer, on bones of a fourth kind
+  (`game/models/lowpoly/NAME.hoverer.gz`, the crawler's layout under its own name; `Detail/Sculpted.Hoverers.cs`,
+  `HovererSkeleton`). `scripts/rig-hoverer.py NAME` makes the file from the model's shape (run it again whenever
+  the model is made again; `--all`; `--map=OUT.png` shows which bone has what; a new one is listed in its
+  `HOVERERS`): what is left when everything thin is worn away is its trunk, which is cut at its waist (the
+  narrowest place along it) into body and abdomen and, in front of that, at its neck; the abdomen is cut again
+  half way so that it can curl. Every thin thing growing from the trunk is then a wing if it rises from where it
+  joins and a leg if it hangs, with a knee half way along it; its feelers and jaws go with its head and its sting
+  with the end of its abdomen. Eighteen bones: body, abdomen and sting, head, four wings and five legs of two
+  (the five the model holds clear of its body). In the game (`Detail/DetailedUnits.Hoverers.cs`) it is never still. Its wings beat
+  seventeen times a second (`Buzz`), the hind pair a little after the fore, each about the line it grows from
+  the back along. It rides up and down on them, holds a place in the air a moment and leaves it at once for
+  another a hand's breadth off (`Dart`), leaning the way it goes, its head turning in jerks; its legs hang under
+  it and swing after it, each in its own time, and its abdomen, which the model hangs to one side, sways out
+  from behind it and back. Flying along it tips its nose down, its abdomen streams out behind and its legs
+  trail. It fights with its sting (`HovererStriking`): back and up with its abdomen cocked, then thrown down on
+  its foe reared, its abdomen curled right under it so the sting goes in forward and its forelegs reaching to
+  take hold, the sting driven in again and again while it holds on. A blow that gets through knocks it across
+  the air, tipped over, its wings faltering; over a foe brought down it climbs and weaves, pumping its abdomen;
+  diving out of harm's way it rolls right over in the air. Killed (`DyingHoverer`), its wings stop: it is
+  knocked back, drops spinning, ever faster, onto its back, bounces, and lies with its wings flat on the ground,
+  its legs curling up over it and a last buzz or two in its wings. `--wings=off` holds its wings still, and
+  `--hoverers=off` draws it in one piece as before. All of it is look only: the rules know nothing of wings and
+  count it as walking. `print` adds `hoverer_rigs`, `hoverers`, `hoverer_bones`, `hoverer_beats` (wing beats
+  begun), `hoverer_flights`, `hoverer_stabs`, `hoverer_falls` and `hoverer_down`;
+  `scripts/ui-hornet-screenshots.sh` puts a hornet through everything, sets three on spearmen, and checks those
+  counts, that no beat begins with `--wings=off` and that there are none on bones with `--hoverers=off`.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
   rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is

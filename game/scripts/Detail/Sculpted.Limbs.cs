@@ -41,7 +41,8 @@ public static partial class Sculpted
     /// Models not cut into a person's limbs: beasts, riders on their mounts, fliers, machines; the treant, a tree. A
     /// beast with a rig of its own (<c>NAME.beast.gz</c>, see <see cref="Beast"/>) moves on its four legs, and one on
     /// many legs with one (<c>NAME.crawler.gz</c>, see <see cref="Crawler"/>) on all of them, and one on no legs with
-    /// one (<c>NAME.serpent.gz</c>, see <see cref="Serpent"/>) winds along; the rest are drawn as one piece.
+    /// one (<c>NAME.serpent.gz</c>, see <see cref="Serpent"/>) winds along, and one that hangs in the air with one
+    /// (<c>NAME.hoverer.gz</c>, see <see cref="Hoverer"/>) beats its wings; the rest are drawn as one piece.
     /// </summary>
     private static readonly HashSet<string> Unlimbed = new()
     {
@@ -110,6 +111,12 @@ public static partial class Sculpted
                 if (Serpents && Prepared(src.Path, src.Glows, src.Lit, lift: src.Lift) is { } length && Serpent(name, def, src, length) is { } serpent)
                 {
                     rigs[name] = serpent;
+                    continue;
+                }
+                // One that hangs in the air with bones of its own (scripts/rig-hoverer.py): its wings beat, its legs hang, its sting curls under.
+                if (Hoverers && Prepared(src.Path, src.Glows, src.Lit, lift: src.Lift) is { } aloft && Hoverer(name, def, src, aloft) is { } hoverer)
+                {
+                    rigs[name] = hoverer;
                     continue;
                 }
                 // A low-poly beast or rider drawn as one piece.
