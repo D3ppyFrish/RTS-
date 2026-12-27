@@ -20,7 +20,9 @@ To move like a person it needs bones: this finds them from the shape alone, with
 
 The file ("RIGC" version 1, gzipped, little endian) is read by game/scripts/Detail/Sculpted.Rigged.cs (ReadRig), which
 describes it. Parts: 1 pelvis, 2 chest, 3 head, 4-6 upper arm, forearm and hand on the -x side, 7-9 on the +x side,
-10-11 thigh and shin on the -x side, 12-13 on the +x side.
+10-11 thigh and shin on the -x side, 12-13 on the +x side. A model with wings on its back (the backwings hint: the
+Fey's) has two parts more, 14 the wings on the -x side and 15 those on the +x side, each turning about where it grows
+from the back: its file is version 2, which has those two joints after the other 16.
 
 Usage: scripts/rig-lowpoly.py NAME [NAME ...]     (needs numpy and scipy; a few seconds a model)
        scripts/rig-lowpoly.py --all               every model in game/models/lowpoly without a rig file yet, but those
@@ -30,7 +32,7 @@ Usage: scripts/rig-lowpoly.py NAME [NAME ...]     (needs numpy and scipy; a few 
                                                   (needs Pillow), every part in its own colour with its joints
 
 Look at the map of every new rig: the upper arms are green, the forearms yellow, the hands and what they hold orange
-(the +x side's darker), the thighs and shins blue, the head pink, the chest grey and the hips white. A thing in a hand
+(the +x side's darker), the thighs and shins blue, the head pink, the chest grey, the hips white and wings violet. A thing in a hand
 should be one colour from end to end; a quiver, a pack, a cloak and what is carried on a shoulder should be the
 chest's; each arm's line should run from the shoulder down the arm to the hand. Then see it move: the game's
 --lab=bend:NAME puts every joint through its range in the same colours. Each line this prints says what was found
@@ -130,8 +132,11 @@ LEG_L, LEG_R, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6
 # high the cut is at the body's middle (a share of the height), nod how much lower it gets for each step forward (and
 # higher for each step back, so the hump of the back stays with the body), headw half the head's width where it is wider
 # than the shoulders (a ruff, ears). wings: sheets behind the arms are wings the arms carry (the glider's canvas, the
-# skyreaver's hide), not a cloak of the back's, however far behind the back they reach.
-HINTS = {'glider': {'wings': True, 'thick': 0.03}, 'dragon': {'wings': True, 'thick': 0.02}, 'skyreaver': {'wings': True, 'thick': 0.035}, 'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
+# skyreaver's hide), not a cloak of the back's, however far behind the back they reach. backwings: thin sheets that grow
+# from the back and stand out behind and beside the body are wings of their own (a fairy's), a part each side, not
+# the chest's or the head's (see backwings).
+HINTS = {'sprite': {'backwings': True}, 'wisp': {'backwings': True}, 'thorn_knight': {'backwings': True},
+         'glider': {'wings': True, 'thick': 0.03}, 'dragon': {'wings': True, 'thick': 0.02}, 'skyreaver': {'wings': True, 'thick': 0.035}, 'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
          'gnoll': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}, 'werewolf': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}}
 
 def unlimbed():
@@ -608,7 +613,10 @@ def rig(name, hints=None, debug=False):
 
 # final parts
 PELVIS, CHEST, HEADP, UARM_L, FARM_L, HAND_L, UARM_R, FARM_R, HAND_R, THIGH_L, SHIN_L, THIGH_R, SHIN_R = range(1, 14)
-NAMES = ['-', 'pelvis', 'chest', 'head', 'uarmL', 'farmL', 'handL', 'uarmR', 'farmR', 'handR', 'thighL', 'shinL', 'thighR', 'shinR']
+NAMES = ['-', 'pelvis', 'chest', 'head', 'uarmL', 'farmL', 'handL', 'uarmR', 'farmR', 'handR', 'thighL', 'shinL', 'thighR', 'shinR', 'wingL', 'wingR']
+# wings on the back (the backwings hint), each side's a part of the chest's
+WING_L, WING_R = 14, 15
+PARTS = 16
 SIX = ndi.generate_binary_structure(3, 1)
 DEBUG = False
 
@@ -1111,6 +1119,69 @@ def stage2(R, L):
     return P, J, info
 
 
+# ---- Wings on the back ------------------------------------------------------------------------------------
+
+def backwings(R, P, J, notes):
+    """Fairy wings (the backwings hint): the thin sheets that grow from the back and stand out behind and beside the
+    body become a part each side (WING_L, WING_R), with the joint each turns about where it grows from the back.
+    A sheet is taken where it is behind the body or well clear of it, whichever of the chest and the head stage one
+    gave it to; what of it lies close against the body stays the body's and bends with the wing as skin does. Hair
+    and a crown are thin too, but do not reach out to the side: they stay the head's."""
+    h = R.h
+    X, Y, Z = P.shape
+    cx = J['waist'][0]
+    thick = R.Lthick > 0
+    body = thick & (R.Lthick != ARM_L) & (R.Lthick != ARM_R)
+    rear = np.full(Y, np.nan)
+    for y in range(Y):
+        zs = np.nonzero(body[:, y, :].any(0))[0]
+        if len(zs): rear[y] = zs[0]
+    ok = ~np.isnan(rear)
+    rear = np.interp(np.arange(Y), np.nonzero(ok)[0], rear[ok])
+    thin = ~thick & ((P == CHEST) | (P == HEADP))
+    clear = ndi.distance_transform_edt(~thick) > 0.05 * h
+    sheet = thin & (clear | (np.arange(Z)[None, None, :] < rear[None, :, None]))
+    lab, n = ndi.label(sheet, structure=ALL26)
+    big = 0.0004 * h ** 3
+    took = {WING_L: 0, WING_R: 0}
+    for i, box in enumerate(ndi.find_objects(lab), 1):
+        if box is None: continue
+        me = lab[box] == i
+        if me.sum() < 0.05 * big: continue
+        xs = np.nonzero(me.any((1, 2)))[0] + box[0].start
+        left, right = cx - xs[0], xs[-1] - cx
+        if max(left, right) < 0.2 * h: continue
+        view = P[box]
+        if min(left, right) >= 0.2 * h:
+            # one sheet across the back: each side of the middle is that side's wing
+            side = (np.arange(box[0].start, box[0].stop) >= cx)[:, None, None] & me
+            view[me & ~side] = WING_L; view[side] = WING_R
+            took[WING_L] += int((me & ~side).sum()); took[WING_R] += int(side.sum())
+        else:
+            k = WING_L if left > right else WING_R
+            view[me] = k; took[k] += int(me.sum())
+    # what is left of the chest's thin things up by the head (the points of a crown, a lock of hair) is the head's:
+    # it was the wing's neighbour, not the back's
+    hy = np.nonzero((R.Lthick == HEAD).any((0, 2)))[0]
+    if len(hy):
+        near = ndi.distance_transform_edt(~thick, return_indices=True)[1]
+        owner = R.Lthick[near[0], near[1], near[2]]
+        crown = ~thick & (P == CHEST) & (owner == HEAD) & (np.arange(Y)[None, :, None] >= hy[0])
+        P[crown] = HEADP
+    # and what the head was given below the neck is where a wing grows from the back: it is the chest's, or it would
+    # turn with the head and tear the wing's root
+    if 'neck' in J: P[~thick & (P == HEADP) & (np.arange(Y)[None, :, None] < J['neck'][1])] = CHEST
+    # each turns about where it grows from the back: its voxels nearest the trunk
+    trunk = ndi.distance_transform_edt(R.Lthick != TORSO)
+    for k, joint in ((WING_L, 'wingL'), (WING_R, 'wingR')):
+        q = np.stack(np.nonzero(P == k), 1)
+        if not len(q): continue
+        d = trunk[q[:, 0], q[:, 1], q[:, 2]]
+        root = q[d <= d.min() + 0.02 * h]
+        J[joint] = tuple(root.mean(0))
+    notes.append('wings: ' + (', '.join(f'{NAMES[k][-1]} {v}' for k, v in took.items() if v) or 'none found'))
+
+
 # ---- The rig file ----------------------------------------------------------------------------------------
 
 JOINTS = ['waist', 'neck', 'shoulderL', 'elbowL', 'wristL', 'handL', 'shoulderR', 'elbowR', 'wristR', 'handR',
@@ -1120,7 +1191,9 @@ PARENT = {CHEST: (PELVIS, 'waist', 0.8), HEADP: (CHEST, 'neck', 0.5),
           UARM_L: (CHEST, 'shoulderL', 1.0), FARM_L: (UARM_L, 'elbowL', 1.0), HAND_L: (FARM_L, 'wristL', 0.5),
           UARM_R: (CHEST, 'shoulderR', 1.0), FARM_R: (UARM_R, 'elbowR', 1.0), HAND_R: (FARM_R, 'wristR', 0.5),
           THIGH_L: (PELVIS, 'hipL', 0.9), SHIN_L: (THIGH_L, 'kneeL', 0.9),
-          THIGH_R: (PELVIS, 'hipR', 0.9), SHIN_R: (THIGH_R, 'kneeR', 0.9)}
+          THIGH_R: (PELVIS, 'hipR', 0.9), SHIN_R: (THIGH_R, 'kneeR', 0.9),
+          WING_L: (CHEST, 'wingL', 1.0), WING_R: (CHEST, 'wingR', 1.0)}
+WING_JOINTS = ['wingL', 'wingR']
 
 def tri_parts(T, P, near):
     """The part of each triangle: of the labelled fine voxel nearest a point just inside its middle; lone ones go with their neighbours."""
@@ -1166,7 +1239,7 @@ def tri_parts(T, P, near):
         nc, comp = connected_components(coo_matrix((np.ones(len(ea)), (ea, eb)), shape=(n, n)), directed=False)
         carea = np.bincount(comp, weights=area, minlength=nc)
         cpart = np.zeros(nc, np.int16); cpart[comp] = part
-        most = np.zeros(15)
+        most = np.zeros(PARTS + 1)
         np.maximum.at(most, cpart, carea)
         border = {}
         for (a, b), ts in edges.items():
@@ -1194,7 +1267,7 @@ def weights(T, part, inv, J, robe, rep):
     pos = np.zeros((nv, 3)); pos[inv.reshape(-1)] = T.reshape(-1, 3)
     W = np.zeros((n, 3))
     used = {}
-    for p in range(1, 14):
+    for p in range(1, PARTS):
         used[p] = np.zeros(nv, bool); used[p][inv[part == p].reshape(-1)] = True
     def geo(tris, seeds):
         e = np.concatenate([inv[tris][:, [0, 1]], inv[tris][:, [1, 2]], inv[tris][:, [2, 0]]])
@@ -1244,9 +1317,10 @@ def export(name, out):
     X, Y, Z = cells.shape
     assert P.shape == (X * S, Y * S, Z * S), (P.shape, cells.shape)
     rep = []
+    if HINTS.get(name, {}).get('backwings'): backwings(R, P, J, rep)
     # coarse voxels: the part most of each one's fine voxels have, else the nearest labelled voxel's
     blocks = P.reshape(X, S, Y, S, Z, S).transpose(0, 2, 4, 1, 3, 5).reshape(X, Y, Z, S ** 3)
-    counts = np.stack([(blocks == p).sum(-1) for p in range(14)], -1)
+    counts = np.stack([(blocks == p).sum(-1) for p in range(PARTS)], -1)
     counts[..., 0] = 0
     coarse = counts.argmax(-1).astype(np.uint8)
     coarse[counts.max(-1) == 0] = 0
@@ -1276,10 +1350,11 @@ def export(name, out):
     elif shield('L') != shield('R'): weapon = 1 if shield('L') else -1
     else: weapon = 1 if 'shoulderR' in J else -1
     f = lambda p: tuple((np.array(p, float) + 0.5) / S)
+    winged = any(j in J for j in WING_JOINTS)
     b = bytearray(b'RIGC')
-    b += struct.pack('<i', 1)
+    b += struct.pack('<i', 2 if winged else 1)
     b += struct.pack('<ffi', R.h / S, R.lo / S, weapon)
-    for j in JOINTS:
+    for j in JOINTS + (WING_JOINTS if winged else []):
         b += struct.pack('<3f', *(f(J[j]) if j in J else (float('nan'),) * 3))
     for s in 'LR':
         it, sh = info.get("item" + s), info.get("shield" + s)
@@ -1304,7 +1379,7 @@ def export(name, out):
 
 TINTS = {PELVIS: (235, 235, 235), CHEST: (150, 150, 160), HEADP: (255, 140, 200), UARM_L: (70, 210, 70), FARM_L: (255, 240, 70),
          HAND_L: (255, 120, 30), UARM_R: (20, 150, 20), FARM_R: (200, 180, 0), HAND_R: (200, 60, 0), THIGH_L: (70, 110, 255),
-         SHIN_L: (70, 210, 255), THIGH_R: (30, 60, 200), SHIN_R: (0, 150, 200)}
+         SHIN_L: (70, 210, 255), THIGH_R: (30, 60, 200), SHIN_R: (0, 150, 200), WING_L: (200, 130, 255), WING_R: (140, 70, 210)}
 BONES = (('shoulderL', 'elbowL'), ('elbowL', 'wristL'), ('wristL', 'handL'), ('shoulderR', 'elbowR'), ('elbowR', 'wristR'),
          ('wristR', 'handR'), ('hipL', 'kneeL'), ('kneeL', 'ankleL'), ('hipR', 'kneeR'), ('kneeR', 'ankleR'), ('waist', 'neck'))
 

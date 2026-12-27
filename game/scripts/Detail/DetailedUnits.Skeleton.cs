@@ -64,6 +64,10 @@ public partial class DetailedUnits
         /// </summary>
         public bool BowSought, HasBow;
         public Vector3 BowTop, BowBottom;
+        /// <summary>Wings on its back (a fairy's): each side's part (-1 for none) and where it grows from the back.</summary>
+        public int[] Wing = { -1, -1 };
+        public Vector3[] WingRoot = new Vector3[2];
+        public bool Winged;
     }
 
     private static float SideOf(int side) => side == 0 ? -1f : 1f;
@@ -93,6 +97,8 @@ public partial class DetailedUnits
             sk.ItemReach[side] = s.ItemReach[side] * u;
             // A shield's face is the side of it away from the body.
             if (s.Item[side] == Held.Shield && sk.ItemAxis[side].Dot(new Vector3(x, 0f, 0.5f)) < 0f) sk.ItemAxis[side] = -sk.ItemAxis[side];
+            if (s.HasWing[side] && s.Part[(int)RigBone.WingL + side] is >= 0 and var wing)
+                (sk.Wing[side], sk.WingRoot[side], sk.Winged) = (wing, s.WingRoot[side] * u, true);
             if (s.HasArm[side])
             {
                 int b = (int)RigBone.UpperArmL + 3 * side;
@@ -248,7 +254,12 @@ public partial class DetailedUnits
         /// rather than where the arm numbers above put them, and each forefoot up and forward from where it is planted.
         /// </summary>
         public float Plant, HandAY, HandAZ, HandBY, HandBZ;
-        public const int Count = 48;
+        /// <summary>
+        /// Wings on its back (see <c>DetailedUnits.Wings.cs</c>): how far they are swept back from where the model holds
+        /// them (radians; negative, spread forward) and how wide they beat about that (radians).
+        /// </summary>
+        public float WingFold, WingBeat;
+        public const int Count = 50;
         public const int Body = 12, Head = 18, Arms = 21, Root = 39;
     }
 
@@ -873,6 +884,7 @@ public partial class DetailedUnits
         if (fours) OnAllFours(sk, rig, in m, time, id, phase, in gait, ref j, ref g, ref feel);
         if (m.Fly > 0f) Flap(sk, rig, in m, time, id, ref j, ref feel);
         if ((m.Kneel > 0f || m.Bound > 0f) && !fours) CaptiveSkel(sk, rig, in m, time, id, ref j, ref feel);
+        if (sk.Winged) AimWings(sk, in m, time, id, gait.Run, ref j);
         if (m.Death is { } death) DyingSkel(sk, death, id, ref j, ref feel);
         if (Bend) Exercise(sk, time, ref j);
         if (Splay > 0f)
@@ -968,6 +980,8 @@ public partial class DetailedUnits
         j.ArmA = Mix(j.ArmA, -1.5f, lunge);
         j.ArmB = Mix(j.ArmB, -1.5f, lunge);
         (j.AimA, j.AimB) = (0f, 0f);
+        // Wings swept back and forward as far as they ever go, twice, while the arms are up.
+        (j.WingFold, j.WingBeat) = (0.7f * up * MathF.Sin(MathF.Tau * t), 0f);
     }
 
     /// <summary>A dead rigged unit's pose as it falls (see <see cref="Dying"/>): its legs off the ground and hanging from the hips, knees buckling.</summary>
@@ -1381,6 +1395,7 @@ public partial class DetailedUnits
             puppet.HandAt = pose.Parry < 0.03f ? hand : hand.Lerp(puppet.HandAt, keep);
             puppet.MeetAt = pose.Meet < 0.03f ? meet : meet.Lerp(puppet.MeetAt, keep);
         }
+        if (sk.Winged) Beat(sk, puppet, ref pose, again, fresh, id);
         PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, puppet.HandAt, puppet.MeetAt, out var grip, out var blade, out var hands);
         if (!again && blade != Vector3.Zero && sk.Item[sk.Weapon] == Held.Rod)
             (puppet.Tip, puppet.TipFrame) = (grip + blade * sk.ItemReach[sk.Weapon], _frameNo);
@@ -1526,6 +1541,15 @@ public partial class DetailedUnits
             turn[sk.Head] = head;
             joint[sk.Head] = waist + chest.Of(sk.Neck - sk.Waist);
             headOff = headSeconds >= 0f;
+        }
+        // Wings on its back: each side's swept back (or forward) about where it grows from the chest.
+        for (int side = 0; sk.Winged && side < 2; side++)
+        {
+            if (sk.Wing[side] < 0) continue;
+            var wing = chest;
+            wing.TurnY(SideOf(side) * j.WingFold);
+            turn[sk.Wing[side]] = wing;
+            joint[sk.Wing[side]] = waist + chest.Of(sk.WingRoot[side] - sk.Waist);
         }
         // The arms: the hand where the pose puts it from the shoulder, the elbow where it must be, the thing in the hand
         // turned at the wrist to point as the pose says.
@@ -1684,6 +1708,7 @@ public partial class DetailedUnits
         new(0.3f, 0.85f, 0.3f), new(1f, 0.95f, 0.3f), new(1f, 0.5f, 0.15f),
         new(0.3f, 0.85f, 0.3f), new(1f, 0.95f, 0.3f), new(1f, 0.5f, 0.15f),
         new(0.3f, 0.45f, 1f), new(0.3f, 0.85f, 1f), new(0.3f, 0.45f, 1f), new(0.3f, 0.85f, 1f),
+        new(0.75f, 0.5f, 1f), new(0.75f, 0.5f, 1f),
     };
 
     /// <summary>

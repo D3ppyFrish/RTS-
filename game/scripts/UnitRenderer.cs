@@ -268,6 +268,9 @@ public partial class UnitRenderer : Node3D
     /// <summary>For scripted tests: those on many legs drawn on their bones and what they were drawn doing (see <see cref="DetailedUnits.DescribeCrawlers"/>).</summary>
     public string DescribeCrawlers() => _detail.DescribeCrawlers();
 
+    /// <summary>For scripted tests: models with wings on their backs drawn with them on bones, and their wing beats (see <see cref="DetailedUnits.DescribeWings"/>).</summary>
+    public string DescribeWings() => _detail.DescribeWings();
+
     /// <summary>The way unit <paramref name="id"/> faces as drawn (level, length 1); false for one never drawn.</summary>
     public static bool Facing(int id, out Vector3 dir)
     {
