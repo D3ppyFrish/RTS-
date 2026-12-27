@@ -285,6 +285,9 @@ public partial class UnitRenderer : Node3D
     /// <summary>For scripted tests: models with wings on their backs drawn with them on bones, and their wing beats (see <see cref="DetailedUnits.DescribeWings"/>).</summary>
     public string DescribeWings() => _detail.DescribeWings();
 
+    /// <summary>For scripted tests: riders astride a neck drawn on their bones and what they were drawn doing (see <see cref="DetailedUnits.DescribeAstride"/>).</summary>
+    public string DescribeAstride() => _detail.DescribeAstride();
+
     /// <summary>The way unit <paramref name="id"/> faces as drawn (level, length 1); false for one never drawn.</summary>
     public static bool Facing(int id, out Vector3 dir)
     {
@@ -1504,7 +1507,7 @@ void fragment() {
                 // Struck at 0.5 s into the loop (rocked first by a blow that does not kill), dying at 0.8 s.
                 float u = Mathf.PosMod(t, FallLoopSeconds) - 0.8f;
                 if (u > -0.3f && u < 0f) (mo.Flinch, mo.FlinchZ) = (Envelope(u + 0.3f, 0.3f), -1f);
-                if (u > 0f) mo.Death = new DetailedUnits.Death(u, p.Kind == 1, p.Kind == 2 || Mounted(p.Model) || OnATail(p.Model), p.Kind == 3);
+                if (u > 0f) mo.Death = new DetailedUnits.Death(u * FallPace(p.Model), p.Kind == 1, p.Kind == 2 || Mounted(p.Model) || OnATail(p.Model), p.Kind == 3);
                 return (mo, (int)MathF.Floor(t / FallLoopSeconds));
             }
             case "reel":
@@ -1537,7 +1540,7 @@ void fragment() {
                 if (front > 0f) (mo.Flinch, mo.FlinchZ) = (front, -1f);
                 else if (flank > 0f) (mo.Flinch, mo.FlinchX) = (flank, 1f);
                 mo.Flourish = Flourishing(u - Last);
-                if (u > 9.3f) mo.Death = new DetailedUnits.Death(u - 9.3f, p.Kind == 1, p.Kind == 2 || Mounted(p.Model) || OnATail(p.Model), p.Kind == 3);
+                if (u > 9.3f) mo.Death = new DetailedUnits.Death((u - 9.3f) * FallPace(p.Model), p.Kind == 1, p.Kind == 2 || Mounted(p.Model) || OnATail(p.Model), p.Kind == 3);
                 return (mo, (int)MathF.Floor(t / ReelSeconds));
             }
             default:
@@ -1820,6 +1823,7 @@ void fragment() {
                 HeadOff = !d.Ranged && d.Part == BodyPart.Head && style == Strike.Swing && def.Bleeds && !def.Machine,
                 Wreck = def.Machine || def.SiegeTower,
                 Boat = def.IsBoat,
+                Slow = FallPace(def.Model),
                 PushX = away > 0.05f ? ax / away * push : 0f,
                 PushZ = away > 0.05f ? az / away * push : 0f,
                 Hop = away > 0.05f ? hop : 0f,
@@ -1861,9 +1865,16 @@ void fragment() {
     /// <summary>The models of riders on their mounts (and centaurs), who go over sideways rather than backwards.</summary>
     private static readonly HashSet<string> MountedModels = new()
     {
-        "rider", "lancer", "outrider", "horselord", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "raptor_rider", "giant_rider", "centaur_archer", "centaur_lancer", "pack_pony",
+        "rider", "lancer", "outrider", "horselord", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "raptor_rider", "centaur_archer", "centaur_lancer", "pack_pony",
     };
     private static bool Mounted(string model) => MountedModels.Contains(model[(model.LastIndexOf('/') + 1)..]);
+
+    /// <summary>
+    /// How fast a model goes over when it dies, against a man (1). The giant rider, a giant three men high with an orc
+    /// on its shoulders, comes down like a felled tree; and onto its face or its back as a man does, not its side: its
+    /// rider is on its shoulders, not its back (see <c>Detail/DetailedUnits.Astride.cs</c>).
+    /// </summary>
+    private static float FallPace(string model) => model.EndsWith("giant_rider", StringComparison.Ordinal) ? 0.5f : 1f;
 
     /// <summary>
     /// Whether a model has a fish's tail for legs (<see cref="RigDef.Tail"/>): struck down it goes over onto its side,

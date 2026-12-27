@@ -6112,7 +6112,13 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   of theirs it knows of is left, or when it is called home: by enemies at home while half its soldiers or more are in
   armies within 48 columns of the town hall, or while its armies are still being formed (Hard: as it calls a wave
   home). One soldier of it back at the town hall, the last of an army that fell back there to heal, is not the attack
-  being near home: the rest, across the map, fight on. Easy and Classic never attack this way.
+  being near home: the rest, across the map, fight on. A town with walls, gates or towers it knows of within 40
+  columns of the building it goes for (issue #651) is not split up: the wave goes as **one army**, with no feint and
+  no host, and lays its own siege as a player's army does (see "Siege plan" under Armies: it finds a way in, or picks one
+  breach and brings rams, catapults, ladders, siege towers and sappers to it). Before this such a wave went as one
+  wave with the computer player's own siege orders, and the army siege plan never ran in matches between computer
+  players. With a bombard ship of its own it still goes as one wave, which its bombard ships sail out with (see
+  "Bombard ships"). Easy and Classic never attack this way.
 - **The final push** (Hard, issue #597; `AI/AiPlayer.FinalPush.cs`, tests in `AiFinalPushTests`): from the 20th
   minute on, with 40 soldiers or more (at home, in its wave, joining it, in its joint attack or being formed into
   one) worth two and a half times what it reckons the enemy has (the most of their soldiers it has seen in the last
@@ -6479,7 +6485,15 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   makes the wall three columns thick; a column that will be faced counts as three of the 6 waiting, as its
   two facings are sites too). While the wall is all it is
   short of stone for it keeps at most 3 workers at the quarry. Every 10 seconds it looks the wall over
-  and lays again what has been knocked out (as a barrier, to be upgraded again). Its archers and mages at
+  and lays again what has been knocked out (as a barrier, to be upgraded again). With the ring laid whole it also
+  looks whether a soldier from up to 8 columns outside could walk in without a gate of its own (issue #651;
+  `AI/AiPlayer.SealWall.cs`, `RingLeaks`; test in `HardAiTests`): a barrier is only 2 high, so where the ground
+  outside is a block higher (on a slope, or by a bank) a soldier steps up onto the stakes, walks along their tops and
+  drops down inside, and rivals' armies never found the town walled. It raises the columns where they step up from
+  outside (not the whole stretch they could walk along from there) a tier, barriers to wooden walls (4 high) and
+  those to stone, ahead of anything else on the wall and saving for them, 6 waiting at a time as before. Over the
+  five CI seeds and three Hard against Hard matches the rings came up shut once raised; the only way in left was a
+  natural cave running under a wall, which a wall cannot close. Its archers and mages at
   home are posted on the wall by the gate nearest the enemy, as many as there are free columns of walk
   along that side within 12 columns of the gate (on a stone wall, both edges of its deck), and stay up there when the enemy comes within 20 columns
   of them (the rest of its soldiers meet the enemy as before). A town too near the edge of the map for the line to fit gets no wall. Its waves
