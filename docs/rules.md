@@ -6099,7 +6099,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   with their time counted afresh; with nobody of theirs round them, to the nearest such building however far, timed
   afresh too, which is how a beaten enemy's town gets found), and come home when there is none, when what they see round them (within 18
   columns) is worth more than they are, or after 4 minutes unless they hit their building in the last 10 seconds; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
-  minutes, and the next foray sets out 90 seconds after one ends.
+  minutes, and the next foray sets out 90 seconds after one ends. No foray leaves while a wave waits only for a look
+  at their town (its scout on the way there, or its crystal lens just turned on it): the party used to go the moment
+  the scout caught sight of their first building, seconds before the wave it was taken from set out, and crossed the
+  map alone while a weakened wave followed (tests in `AiFinishTests`).
 - **Styles**: how the computer plays a faction is in the game data (`aiStyle` in `data/factions.json`).
   The Orcs are played in **waves**: no walls, and nearly every soldier goes with the wave. The Settlers
   are played **balanced**: a walled town, and attacks that leave a good part of the army at home behind

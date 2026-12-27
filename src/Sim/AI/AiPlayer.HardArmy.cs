@@ -286,6 +286,7 @@ public sealed partial class AiPlayer
         _wantLook = false;
         // A schemer's opening: their army seen away from the town it would hit (AiPlayer.Leader.cs).
         bool opening = target is { } ot && Opening(sim, ot.X, ot.Z, ot.Owner);
+        bool gazed = false; // its crystal lens has just given its wave the look it waited for
         if (goal is var (ex, ez) && ready >= LeastHardWave)
         {
             home.Sort((a, b) =>
@@ -312,7 +313,7 @@ public sealed partial class AiPlayer
                 // just caught sight of the town.
                 bool looked = !sim.Fog || sim.Tick - _lookDone <= LookTicks;
                 // Its crystal lens gives it that look at once: the wave sets out when it next thinks, with their town in sight.
-                if (!looked && GazeAt(sim, ex, ez, issue)) _lookDone = sim.Tick;
+                if (!looked && GazeAt(sim, ex, ez, issue)) (_lookDone, gazed) = (sim.Tick, true);
                 else if (!looked) _wantLook = true;
                 else
                 {
@@ -327,8 +328,11 @@ public sealed partial class AiPlayer
                 }
             }
         }
-        // Not strong enough for their town: a foray party at a building of theirs away from their army.
-        SendForay(sim, hall, home, issue);
+        // Not strong enough for their town: a foray party at a building of theirs away from their army. A wave that waits
+        // only for a look at their town keeps its soldiers until it has had it: a party of its fastest used to leave the
+        // moment the scout caught sight of their town, seconds before the wave it was taken from set out, and crossed the
+        // map alone.
+        if (!_wantLook && !gazed) SendForay(sim, hall, home, issue);
         if (sim.Tick % (5 * ArmyTicks) < ArmyTicks)
         {
             PostGuard(sim, home, goal ?? (sim.World.SizeX / 2, sim.World.SizeZ / 2), issue);
