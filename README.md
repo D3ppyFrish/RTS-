@@ -1027,6 +1027,26 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   most bones a crawler has (42; a crawler may have 48). `print` adds `beast_waddles` (frames a beast was drawn
   walking as a lizard does); `scripts/ui-bigbeasts-screenshots.sh` puts the four through everything in turn and
   checks which bones each is on, their legs, and those counts.
+- **The hydra's three heads.** `heads` in `BEASTS` has `scripts/rig-beast.py` look for as many necks standing on
+  the beast's back (`find_necks`): going up from where it is thickest, they are what there is from the first
+  level at which it is in three pieces of about a size (a spike on its back is no neck). Each is followed up from
+  its foot; its head is what there is past where it is last as thin as a neck, and the neck under that is cut in
+  two half way along. So each neck has two bones and a head (`BeastBone.NeckUp` to `Head3`, 20 bones in all, the
+  neck in the middle first), and the rest of it is rigged as any beast is. In the game each head has a mind of
+  its own (`AimNecks` in `Detail/DetailedUnits.Beasts.cs`; `NeckPose`, `Beast.Necks`): standing, each neck weaves
+  and each head looks where it likes, and every eleven to seventeen seconds one of the heads at its sides turns
+  on the one in the middle and snaps at it twice while the third looks on (`Quarrel`). On the march they are
+  carried forward, each nodding in its own time. In a fight the body stands its ground (`BeastBlow.Heads`) and the
+  heads do the striking, each drawn back in a coil and thrown down nose first, one after the other a ninth of a
+  second apart, a different one leading each blow and going for what the hydra faces while the others go for
+  what stands to either side (`NeckBlow`); a finishing blow they strike all but together. Struck, they are all
+  thrown the way of the blow; over a kill they rear, spread and roar at the sky. Killed, they are thrown back and
+  go slack one at a time, a quarter of a second apart, and once the body lies on its side each sinks as far as
+  lays its head in the grass: the lowest out along the ground behind its back, the next forward of that, the
+  highest hanging forward over its chest. All of it is look only: the rules deal its blows as before. `print`
+  adds `beast_heads` (heads on necks of their own drawn), `head_bites`, `head_turns` (frames some of its heads
+  were in their bite and others not), `head_quarrels` and `head_falls`; `scripts/ui-hydra-heads-screenshots.sh`
+  puts a hydra through everything, lets one stand idle until two heads fall out, and checks those counts.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
   rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is

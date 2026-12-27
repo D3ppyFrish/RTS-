@@ -21,6 +21,15 @@ public enum BeastBone
     Rider,
     /// <summary>The rider's head, on its body.</summary>
     RiderHead,
+    /// <summary>
+    /// A beast with more heads than one (the hydra): each neck is two bones, so it bends in the middle as a snake's
+    /// does. This is the upper half of <see cref="Neck"/>, which <see cref="Head"/> is then on.
+    /// </summary>
+    NeckUp,
+    /// <summary>Its neck on the -x side, lower and upper, and the head on it.</summary>
+    Neck2, Neck2Up, Head2,
+    /// <summary>Its neck on the +x side, lower and upper, and the head on it.</summary>
+    Neck3, Neck3Up, Head3,
 }
 
 /// <summary>How a beast strikes: what its blows look like (<see cref="DetailedUnits"/>).</summary>
@@ -38,6 +47,11 @@ public enum BeastBlow
     Thrust,
     /// <summary>A centaur with a bow: turned side on and leaning back as it draws, rocked as it looses.</summary>
     Loose,
+    /// <summary>
+    /// One with more heads than one (the hydra): it stands its ground and its heads do the striking, each drawn back
+    /// on its neck and thrown down at its own foe, one after the other.
+    /// </summary>
+    Heads,
 }
 
 /// <summary>How the rider on a beast strikes (<see cref="DetailedUnits"/>): it is in one piece from the saddle up, so it strikes with its whole body.</summary>
@@ -61,10 +75,20 @@ public enum RiderBlow
 /// A beast that is ridden (a horse and its lancer, a wolf and its orc) is one model: the tool tells the rider from
 /// its mount, and the rider is two more bones, its body and its head. A centaur has the bones of a beast and no
 /// more: its own body from the waist up is its neck, and its head its head.
+///
+/// A beast with three heads (the hydra) has three necks on its forequarters, each of two bones
+/// (<see cref="BeastBone.Neck"/> and <see cref="BeastBone.NeckUp"/>, and so on) with its head on the upper one.
 /// </summary>
 public sealed class BeastSkeleton
 {
-    public const int Bones = 15;
+    public const int Bones = 22;
+
+    /// <summary>The bones of each neck of a beast with more heads than one: lower, upper, head. The one in the middle first.</summary>
+    public static readonly (BeastBone Lower, BeastBone Upper, BeastBone Head)[] Necks =
+    {
+        (BeastBone.Neck, BeastBone.NeckUp, BeastBone.Head), (BeastBone.Neck2, BeastBone.Neck2Up, BeastBone.Head2),
+        (BeastBone.Neck3, BeastBone.Neck3Up, BeastBone.Head3),
+    };
 
     /// <summary>The part each bone is drawn from, -1 for none (a beast with no tail).</summary>
     public int[] Part = new int[Bones];
@@ -84,11 +108,18 @@ public sealed class BeastSkeleton
     /// <summary>Its neck is a body that stands upright on its shoulders: a centaur.</summary>
     public bool Upright;
 
-    public static BeastBone Parent(BeastBone b) => b switch
+    /// <summary>Whether it has more heads than one, each on a neck of two bones.</summary>
+    public bool ManyHeaded => Part[(int)BeastBone.NeckUp] >= 0;
+
+    /// <summary>The bone above <paramref name="b"/> in this beast (its head is on the upper half of its neck where the neck has two).</summary>
+    public BeastBone Parent(BeastBone b) => b switch
     {
         BeastBone.Hind or BeastBone.Fore or BeastBone.Tail or BeastBone.HindUpL or BeastBone.HindUpR => BeastBone.Hind,
-        BeastBone.Neck or BeastBone.ForeUpL or BeastBone.ForeUpR or BeastBone.Rider => BeastBone.Fore,
-        BeastBone.Head => BeastBone.Neck,
+        BeastBone.Neck or BeastBone.Neck2 or BeastBone.Neck3 or BeastBone.ForeUpL or BeastBone.ForeUpR or BeastBone.Rider => BeastBone.Fore,
+        BeastBone.Head => ManyHeaded ? BeastBone.NeckUp : BeastBone.Neck,
+        BeastBone.NeckUp => BeastBone.Neck,
+        BeastBone.Neck2Up => BeastBone.Neck2, BeastBone.Head2 => BeastBone.Neck2Up,
+        BeastBone.Neck3Up => BeastBone.Neck3, BeastBone.Head3 => BeastBone.Neck3Up,
         BeastBone.RiderHead => BeastBone.Rider,
         BeastBone.ForeLoL => BeastBone.ForeUpL, BeastBone.ForeLoR => BeastBone.ForeUpR,
         BeastBone.HindLoL => BeastBone.HindUpL,
@@ -122,6 +153,8 @@ public static partial class Sculpted
         ["centaur_archer"] = (BeastBlow.Loose, false, RiderBlow.None),
         // The war mammoth throws its tusks up under what is in front of it; the swamp leviathan bites, as most do.
         ["war_mammoth"] = (BeastBlow.Gore, false, RiderBlow.None),
+        // The hydra's three heads bite one after the other.
+        ["hydra"] = (BeastBlow.Heads, false, RiderBlow.None),
     };
 
     /// <summary>Low-poly beasts given bones as the rigs were made (see <see cref="Limbed"/>).</summary>
@@ -204,10 +237,13 @@ public static partial class Sculpted
             GD.PrintErr($"Beast rig {path} is for a model of another size: make it again with scripts/rig-beast.py");
             return null;
         }
-        // Everything but a tail and a rider it must have, and a rider's head with its body.
-        for (int b = 0; b < BeastSkeleton.Bones; b++)
-            if (!file.Has[b] && (BeastBone)b is not (BeastBone.Tail or BeastBone.Rider or BeastBone.RiderHead)) return null;
+        // Everything but a tail, a rider and more heads than one it must have; a rider's head with its body, and
+        // more heads all together, every neck of them whole.
+        for (int b = 0; b <= (int)BeastBone.HindLoR; b++)
+            if (!file.Has[b] && (BeastBone)b != BeastBone.Tail) return null;
         if (file.Has[(int)BeastBone.Rider] != file.Has[(int)BeastBone.RiderHead]) return null;
+        for (int b = (int)BeastBone.Neck2; b <= (int)BeastBone.Head3; b++)
+            if (file.Has[b] != file.Has[(int)BeastBone.NeckUp]) return null;
         var ways = BeastWays.GetValueOrDefault(name[(name.LastIndexOf('/') + 1)..]);
         var sk = new BeastSkeleton
         {
