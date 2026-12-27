@@ -531,6 +531,13 @@ public enum GameEventKind : byte
     PrisonerWonOver,
     /// <summary>One of the player's soldiers held prisoner was won over by its captor.</summary>
     PrisonerTurned,
+    /// <summary>
+    /// One of the player's armies fights a rival the way an earlier lesson taught (see Units/ArmySystem.Learning.cs), told
+    /// once for each rival and lesson. (x, z) is where the army stands, <see cref="GameEvent.Subject"/> the army's id,
+    /// <see cref="GameEvent.Def"/> the rival, <see cref="GameEvent.Detail"/> the kind of the rival's troops it is about
+    /// (<see cref="Units.UnitRole"/>) times 1000 plus how many of the player's soldiers that kind killed (remembered, fading).
+    /// </summary>
+    ArmyUsesLesson,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -940,6 +947,9 @@ public sealed partial class EventLog
 
     internal void ArmyLearned(int player, int rival, Units.ArmyLesson lesson, int x, int z, int detail) =>
         Add(player, GameEventKind.ArmyLearned, x, _sim.World.SurfaceHeight(x, z), z, rival, (int)lesson, detail);
+
+    internal void ArmyUsesLesson(int player, int army, int x, int z, int rival, Units.UnitRole foe, int losses) =>
+        Add(player, GameEventKind.ArmyUsesLesson, x, _sim.World.SurfaceHeight(x, z), z, army, rival, (int)foe * 1000 + Math.Min(losses, 999));
 
     internal void ArmyCounters(int player, int army, int x, int z, int def, Units.UnitRole foe, int foes) =>
         Add(player, GameEventKind.ArmyCounters, x, _sim.World.SurfaceHeight(x, z), z, army, def, (int)foe * 1000 + Math.Min(foes, 999));
