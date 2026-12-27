@@ -93,7 +93,7 @@ public sealed partial class AiPlayer
     // What the wave out was worth when it set out, and the worth of the last wave that was beaten and when.
     /// <summary>
     /// How many soldiers its last wave (or joint attack) left at home as its guard. Soldiers trained while it is out go
-    /// after it only from beyond this many at home (<see cref="StayHome"/>): the guard was a share of those at home when
+    /// after it only from beyond this many at home while two or more rivals are in (<see cref="StayHome"/>): the guard was a share of those at home when
     /// the wave left, and reckoned again as a share of those few it went too, so that a joint attack's reinforcements
     /// took all but two of the guard as soon as one more soldier was trained, and a counter-raid found the town empty.
     /// </summary>
@@ -547,11 +547,19 @@ public sealed partial class AiPlayer
 
     /// <summary>
     /// While a wave or a joint attack is out: how many of the soldiers at home (<paramref name="ready"/>, the hurt left
-    /// out) stay there, the rest free to go after it. Never fewer than the guard the wave left (<see cref="_guardLeft"/>),
-    /// but while making its final push.
+    /// out) stay there, the rest free to go after it. With two or more rivals still in, never fewer than the guard the
+    /// wave left (<see cref="_guardLeft"/>): another rival can fall on the town while the wave is away. Against one
+    /// rival the guard is reckoned again as a share of those at home, so the soldiers trained since go to the wave:
+    /// kept whole there, a guard left by a big wave held every soldier trained after it at home while the wave was
+    /// worn away, and Hard lost to Classic or never finished it off (the AI matches of seeds 4 and 5). Making its
+    /// final push it holds nothing back (AiPlayer.FinalPush.cs).
     /// </summary>
-    private int StayHome(Simulation sim, List<int> ready) =>
-        Math.Max(Pushing ? 0 : _guardLeft, Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim, ready) / 100)); // making its final push it holds nothing back (AiPlayer.FinalPush.cs)
+    private int StayHome(Simulation sim, List<int> ready)
+    {
+        int percent = HomeGuardPercent(sim, ready);
+        int kept = Pushing || RivalsInPlay(sim) < 2 ? 0 : _guardLeft;
+        return Math.Max(kept, Math.Max(LeastGuard, ready.Count * percent / 100));
+    }
 
     /// <summary>
     /// While a wave is out, the soldiers trained since follow it in groups of <see cref="JoinSize"/>: they
