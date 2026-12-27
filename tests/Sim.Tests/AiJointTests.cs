@@ -170,6 +170,35 @@ public class AiJointTests
         Assert.DoesNotContain(ai.Journal, j => j.Text == "calls its joint attack home to help");
     }
 
+    /// <summary>
+    /// Hard: soldiers trained while a joint attack is out go after it only from beyond the guard the wave left at home.
+    /// The guard used to be reckoned again as a share of those at home, so one more soldier trained took all but two of
+    /// it out to the attack, and a counter-raid found the town empty.
+    /// </summary>
+    [Fact]
+    public void JointReinforcementsLeaveTheGuardTheWaveLeftAtHome()
+    {
+        var (sim, ai) = Scene(AiLevel.Hard, 36);
+        Assert.True(Play(sim, ai, () => ai.JointArmies.Count >= 2, 4 * 60 * Tps), Story(ai));
+        Play(sim, ai, () => false, 2 * Tps); // the armies formed
+        var u = sim.Units;
+        List<int> Home() => Enumerable.Range(0, u.Count).Where(i => u.Owner[i] == 0 && sim.Content.Units[u.Def[i]].Id == "spearman")
+            .Select(i => u.Id[i]).Where(id => sim.Armies.Of(id) == null).ToList();
+        int guard = Home().Count;
+        Assert.True(guard > AiPlayer.LeastGuard, $"{guard} left at home");
+
+        // One more trained: it stays with the guard, and none of the guard goes.
+        sim.SpawnUnit(0, "spearman", 14, 112);
+        Play(sim, ai, () => false, 20 * Tps);
+        Assert.True(Home().Count >= guard + 1, $"{Home().Count} at home of a guard of {guard} and one more\n" + Story(ai));
+        Assert.DoesNotContain(ai.Journal, j => j.Text.Contains("from home to army"));
+
+        // Enough more for a group: they go, and the guard stays.
+        for (int k = 0; k < AiPlayer.JoinSize; k++) sim.SpawnUnit(0, "spearman", 10 + k, 114);
+        Assert.True(Play(sim, ai, () => ai.Journal.Any(j => j.Text.Contains("from home to army")), 20 * Tps), Story(ai));
+        Assert.True(Home().Count >= guard, $"{Home().Count} at home of a guard of {guard}\n" + Story(ai));
+    }
+
     [Fact]
     public void JointAttacksReplayTheSame()
     {
