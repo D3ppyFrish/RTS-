@@ -3,14 +3,16 @@
 beside NAME.msh.gz, NAME_lite.msh.gz and NAME.vox.gz.
 
 scripts/rig-lowpoly.py rigs what stands like a person and scripts/rig-beast.py what stands on four legs; this rigs
-whatever stands on five legs or more, however many it turns out to have, from its shape alone:
+whatever stands on five legs or more, however many it turns out to have (the cave crawler has twenty), from its shape
+alone; and, told so (`least`), what drags itself along on fewer, as the brood mother does on her two great arms:
 
   1. The triangles are filled in as voxels three times finer than the voxel copy (rig-lowpoly.py's voxelise).
   2. The feet are the things standing on the ground. Each leg is followed from its foot through the solid, a step at
      a time in every direction at once, for as long as each step finds about as much as the one before: a leg is as
      thick all the way along, and where it joins the body the next step is suddenly several times bigger. That is
      its top joint. Its middle joint is where it is furthest from the line between its top and its foot (a spider's
-     leg goes up before it comes down), or half way along a straight one.
+     leg goes up before it comes down), or half way along a straight one. A limb that ends in several toes, each
+     standing on the ground by itself, is one leg (`bunch`): it is followed up from all of them at once.
   3. What is left is the body. Along its length it is cut where it is narrowest behind the legs (what is behind the
      waist is the abdomen, which hangs from it) and in front of them (the head, with its feelers and jaws). A model
      with no waist is in one piece. With `claws`, the thick things joined to the body by something thin (a crab's

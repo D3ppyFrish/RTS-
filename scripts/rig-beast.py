@@ -30,6 +30,11 @@ The rider gets two bones of its own: its body, arms and weapon, turning where it
 the beast's, as they grip it, and the beast's back bends behind the saddle rather than under it. A centaur (`torso`)
 is found the same way, but its body from the waist up is the beast's own neck and its head the beast's head.
 
+A beast that carries a howdah or a cabin with its crew (the war mammoth, the swamp leviathan: `load` in BEASTS) has
+that taken off it first (find_load): what is thin is not the beast's own body, and of that the load is what stands
+highest over its back, with everything in it and on it. It gets no bone: it goes with the forequarters in one piece,
+and none of it bends.
+
 The file ("RIGB" version 1, gzipped, little endian): the height and the length (file voxels); the number of bones,
 and for each its kind (the order of BeastBone in game/scripts/Detail/Sculpted.Beasts.cs: hind 0, fore 1, neck 2,
 head 3, tail 4, then upper and lower of the foreleg on the -x side 5 6, on the +x side 7 8, of the hind leg on the -x
