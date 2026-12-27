@@ -156,15 +156,15 @@ public class BountyTests
     }
 
     [Fact]
-    public void AGnollRaidPostsItsLeaderAsItSetsOut()
+    public void AGnollRaidIsNotPostedAsItSetsOut()
     {
+        // Raids come often; a bounty on every one paid a steady trickle of gold. A raider is posted only once it has
+        // done real harm, as any other wild monster is.
         var (sim, hall) = Town();
         hall.Stock[(int)Good.Food] = 500;
         var lair = sim.Monsters.Place(sim.Content.Unit("gnoll"), 100, 48)!;
         RunUntil(sim, () => lair.Raiders.Count > 0, 20 * 60 * Tps, "the camp sends a raid");
-        sim.Run(Tps);
-        var b = Assert.Single(sim.Bounties.Posted);
-        Assert.Contains(b.Target, lair.Raiders);
-        Assert.Equal(sim.Content.Unit("gnoll").Index, b.Def);
+        sim.Run(2 * Tps);
+        Assert.Empty(sim.Bounties.Posted);
     }
 }

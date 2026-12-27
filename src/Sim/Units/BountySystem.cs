@@ -37,10 +37,11 @@ public readonly record struct BountyClaim(long Tick, int Player, int Def, int Go
 /// same prize.
 /// <list type="bullet">
 /// <item><b>Posted</b> (checked once a second): the leader (the one with the most hit points, ties to the lower id) of a
-/// lair's pack as it goes out against a player: on a raid (gnolls, harpies, the rockmaw, skinchangers, oozes), on a
-/// rampage (the dragon, the hydra), marching its risen dead (a necromancer) or brewing a curse (a witch coven). And any
-/// wild monster at all once it has struck <see cref="PostAtHarm"/> hit points off the players' units (the kraken, a
-/// pirate crew's captain, a bandit). It is posted at <see cref="BaseGold"/> gold and a share of its hit points
+/// lair's pack as it goes out against a player: on a rampage (the dragon, the hydra), marching its risen dead (a
+/// necromancer) or brewing a curse (a witch coven). And any wild monster at all once it has struck
+/// <see cref="PostAtHarm"/> hit points off the players' units (a raider out of a gnoll camp or a harpy eyrie, the kraken,
+/// a pirate crew's captain, a bandit). Raids are not posted as they set out: they come often, and a bounty on each paid
+/// a steady trickle of gold that was enough to change who won the computer players' matches. It is posted at <see cref="BaseGold"/> gold and a share of its hit points
 /// (<see cref="GoldPerHp"/>). A city-state's guards are never posted.</item>
 /// <item><b>It grows</b> with the harm the monster does to the players' units, posted or not yet: a gold for every
 /// <see cref="HarmPerGold"/> hit points it strikes off and <see cref="GoldPerKill"/> for each unit it kills, up to
@@ -197,8 +198,7 @@ public sealed class BountySystem
         foreach (var lair in _sim.Monsters.Lairs)
         {
             if (lair.Cleared) continue;
-            if (lair.Raiders.Count > 0) Post(Leader(lair.Raiders));
-            else if (lair.Rampage is RampageState.Marching or RampageState.Ravaging) Post(Leader(lair.Pack));
+            if (lair.Rampage is RampageState.Marching or RampageState.Ravaging) Post(Leader(lair.Pack));
             else if (lair.Coven == CovenState.Brewing) Post(Leader(lair.Pack));
             else if (lair.Marching.Count > 0) Post(Leader(lair.Pack));
         }

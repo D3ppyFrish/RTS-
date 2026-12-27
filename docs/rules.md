@@ -3571,9 +3571,10 @@ large bare tree in the hills about halfway between the starts, and a monster gua
 The wild monsters that menace the players get a price on their heads that everyone sees, and whoever lands the kill
 takes it, so rivals race for the same prize (`Units/BountySystem.cs`, `BountyTests`).
 - **Posted** (checked once a second): the leader of a lair's pack (the one with the most hit points) as it goes out
-  against a player: on a raid (gnolls, harpies, the rockmaw, skinchangers, oozes), on a rampage (the dragon, the hydra),
-  marching its risen dead (a necromancer) or brewing a curse (a witch coven). And any wild monster at all once it has
-  struck 120 hit points off the players' units (`PostAtHarm`; the kraken, a pirate captain, a bandit). It is posted at
+  against a player: on a rampage (the dragon, the hydra), marching its risen dead (a necromancer) or brewing a curse (a
+  witch coven). And any wild monster at all once it has struck 120 hit points off the players' units (`PostAtHarm`; a
+  raider that has done real harm, the kraken, a pirate captain, a bandit). Raids are not posted as they set out: they
+  come often, and a bounty on every one paid too steady a trickle of gold. It is posted at
   20 gold and a gold for every 15 of its hit points (`BaseGold`, `GoldPerHp`): 366 for the dragon, 180 for the hydra, 28
   for a gnoll. A city-state's guards are never posted. Every player is told (`GameEventKind.BountyPosted`).
 - **It grows** with the harm the monster does to the players' units, before it was posted too: a gold for every 4 hit
