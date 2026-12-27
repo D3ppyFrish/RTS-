@@ -256,7 +256,7 @@ public sealed partial class AiPlayer
         if (hall == null) return;
         long t = Clock(); // for Timings (AiPlayer.Timings.cs)
         var raw = issue;
-        if (Smart) issue = c => { if (SpareRaiders(c) is { } kept) raw(kept); }; // raiders left to it (AiPlayer.Raids.cs)
+        if (Smart) issue = c => { if (SpareRaiders(c) is { } kept && SpareResting(kept) is { } fresh) raw(fresh); }; // raiders left to it (AiPlayer.Raids.cs), the resting to their rest (AiPlayer.Rotation.cs)
         for (int p = 0; p < Simulation.WildPlayer; p++) _peace[p] = sim.Truces.AtPeace(Player, p) || sim.Allies.Allied(Player, p);
         SeeRaiders(sim); // monsters out raiding its storehouses (AiPlayer.Raided.cs)
         PickBoon(sim, issue); // Survival's boons (AiPlayer.Boons.cs)

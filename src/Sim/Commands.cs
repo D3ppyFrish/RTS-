@@ -626,6 +626,13 @@ public sealed record ArmyTacticsCommand(int PlayerId, int Army, bool On) : Comma
 public sealed record ArmyLearnCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
 /// <summary>
+/// Turns swapping out the wounded on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Rotation.cs):
+/// on, a hurt soldier at the front changes places with a fresh one and rests behind the line until it is fit; off, each fights
+/// where it stands until it is badly hurt.
+/// </summary>
+public sealed record ArmyRotateCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
+/// <summary>
 /// Gives the player's army a battle plan (see <see cref="Units.ArmySystem"/>, ArmySystem.Plans.cs): its rules, "when this
 /// happens, do that", looked at in order once a second; with no rules, the rules of the ready-made <paramref name="Plan"/>,
 /// or with <see cref="Units.BattlePlan.None"/> no plan at all. A plan named with rules marks which ready-made plan they are.

@@ -729,6 +729,7 @@ public sealed partial class AiPlayer
                     EndWave();
                     return;
                 }
+                RotateWave(sim, issue); // swapping out the wounded at the front (AiPlayer.Rotation.cs)
                 if (Skilled) Micro(sim, _wave, issue);
                 MarchToStage(sim, issue); // the Settlers' forced march on the long road to the staging point (AiPlayer.March.cs)
                 if (IceCross(sim, issue) || Ferry(sim, issue) || ShadowStepWave(sim, issue) || Marching(sim, issue) || Seeking(sim, hall, issue)) return;
