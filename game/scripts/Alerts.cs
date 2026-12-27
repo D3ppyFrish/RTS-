@@ -334,7 +334,7 @@ public partial class Alerts : VBoxContainer
     public static bool IsMinor(GameEventKind kind) => kind is GameEventKind.BuildingFinished or GameEventKind.UnitTrained
         or GameEventKind.UnitPromoted or GameEventKind.ResearchDone or GameEventKind.HeroLevelled or GameEventKind.LeaderSays
         or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.BeastBefriended or GameEventKind.CompanyLeft or GameEventKind.TributeSent or GameEventKind.OrderPosted
-        or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded or GameEventKind.ArmyLearned;
+        or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded or GameEventKind.ArmyLearned or GameEventKind.ArmyUsesLesson;
 
     /// <summary>How a duel of the player's hero ended (see GameEventKind.DuelEnded).</summary>
     private string DuelText(GameEvent e)
@@ -637,8 +637,14 @@ public partial class Alerts : VBoxContainer
             GameEventKind.ArmyAmbushFound => ($"Your scouts found {e.Detail} enemy soldiers lying in wait", ScoutColour),
             GameEventKind.ArmyLearned when (ArmyLesson)e.Def == ArmyLesson.Trap =>
                 ($"Your armies learned: {Possessive(_sim.FactionOf(e.Subject).Name)} soldiers lie in wait here (met twice). They march round it now", ScoutColour),
+            GameEventKind.ArmyLearned when (ArmyLesson)e.Def == ArmyLesson.Bane && ArmySystem.Teaches((UnitRole)e.Detail) =>
+                ($"Your armies learned: {Possessive(_sim.FactionOf(e.Subject).Name).Replace("The ", "the ")} {ArmySystem.FoeWord((UnitRole)e.Detail)} did most of the killing. " +
+                 $"Armies that learn meet them sooner now", ScoutColour),
+            GameEventKind.ArmyUsesLesson => ($"Army {e.Subject} remembers {Possessive(_sim.FactionOf(e.Def).Name).Replace("The ", "the ")} " +
+                $"{ArmySystem.FoeWord((UnitRole)(e.Detail / 1000))} (they killed {e.Detail % 1000} of yours): " +
+                $"{ArmySystem.LessonDoes((UnitRole)(e.Detail / 1000))}", ScoutColour),
             GameEventKind.ArmyCounters => ($"Army {e.Subject} now trains {ArmySystem.Many(content.Units[e.Def])} to replace its losses: " +
-                $"they beat the {e.Detail % 1000} {ArmySystem.FoeWord((UnitRole)(e.Detail / 1000))} you have seen", ScoutColour),
+                $"they beat the {e.Detail % 1000} {ArmySystem.FoeWord((UnitRole)(e.Detail / 1000))} you have met", ScoutColour),
             GameEventKind.PowerComing when e.Subject != e.Player =>
                 ($"{Possessive(_sim.FactionOf(e.Subject).Name)} {_sim.FactionOf(e.Subject).Power?.Name ?? "power"} is coming down in " +
                  $"{(e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond} seconds: get clear of the ring", AttackColour),

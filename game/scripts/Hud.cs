@@ -82,7 +82,7 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _armyBox = null!, _armyOrders = null!;
     private Label _armyLabel = null!;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyTacticsButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyTacticsButton = null!, _armyLearnButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     // The general (ArmySystem.General.cs): the selected army under it or not, and the war it runs.
     private Button _armyGeneralButton = null!, _generalOffButton = null!;
@@ -2582,6 +2582,15 @@ public partial class Hud : CanvasLayer
                                          "their arrows; its archers step back from slow, heavy foes and shoot again; and against one great monster or " +
                                          "boss everyone fights it at once. Off: it fights the same way whatever it faces.";
         _armyTacticsButton.Toggled += on => _control.SetArmyTactics(on);
+        _armyLearnButton = MakeToolButton("Learns");
+        _armyLearnButton.Name = "army_learn";
+        _armyLearnButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
+        _armyLearnButton.TooltipText = "On: the army remembers which of a rival's troops did most of the killing among your soldiers, and meets them " +
+                                       "sooner the next time it faces that rival: it closes on their archers sooner, braces for their riders sooner, " +
+                                       "goes spread out against their mages and engines before any is in sight, and keeps its archers away from their " +
+                                       "foot sooner. With Counter on, it also trains against them when none is in sight. It works through Adapts, and " +
+                                       "your battle plan's rules come first. Off: it fights every rival alike.";
+        _armyLearnButton.Toggled += on => _control.SetArmyLearns(on);
         // How it fights: formation, stance, fall back, kept strength and reading the battle, wrapped to the panel's width.
         var setupTitle = MakeLabel("How it fights:", 13);
         setupTitle.ThemeTypeVariation = UiStyle.Dim;
@@ -2629,6 +2638,7 @@ public partial class Hud : CanvasLayer
         _armyCounterButton.Toggled += on => _control.SetArmyCounters(on);
         goalFlow.AddChild(_armySiegeButton);
         goalFlow.AddChild(_armyTacticsButton);
+        goalFlow.AddChild(_armyLearnButton);
         goalFlow.AddChild(_armyCounterButton);
         // Battle calls and plans: the heading on the row itself, so each takes one row, not two.
         var calls = Row(_armyOrders);
@@ -3011,7 +3021,8 @@ public partial class Hud : CanvasLayer
                           $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
                           KeepText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + PlanText(army) + GeneralText(army)
-                          + (_sim.Armies.LessonText(army) is { } lesson ? "\n" + lesson : "");
+                          + (_sim.Armies.LessonText(army) is { } lesson ? "\n" + lesson : "")
+                          + (_sim.Armies.LearningText(army) is { } learned ? "\n" + learned : "");
         var general = _sim.Armies.GeneralOf(PlayerControl.LocalPlayer);
         _armyGeneralButton.SetPressedNoSignal(army.UnderGeneral);
         foreach (var (button, st) in _strategyButtons)
@@ -3038,6 +3049,8 @@ public partial class Hud : CanvasLayer
         _armySiegeButton.Text = army.Siege ? "Siege plan" : "No siege plan";
         _armyTacticsButton.SetPressedNoSignal(army.Adapts);
         _armyTacticsButton.Text = army.Adapts ? "Adapts" : "Fixed tactics";
+        _armyLearnButton.SetPressedNoSignal(army.Learns);
+        _armyLearnButton.Text = army.Learns ? "Learns" : "Ignores lessons";
         _armySenseButton.SetPressedNoSignal(army.ReadsBattle);
         _armySenseButton.Text = army.ReadsBattle ? "Reads battle" : "Fights on";
         // With a plan, its rules say when it falls back: reading the battle on its own waits.
@@ -3133,7 +3146,7 @@ public partial class Hud : CanvasLayer
         if (!a.Counters) return "";
         if (!_sim.Buildings.All.Any(b => b.Owner == a.Owner && b.RallyArmy == a.Id)) return "";
         var (unit, foe, foes) = _sim.Armies.CounterPlan(a);
-        if (unit != null) return $"\nCountering: losses trained as {ArmySystem.Many(unit)}, who beat the {foes} {ArmySystem.FoeWord(foe)} you have seen";
+        if (unit != null) return $"\nCountering: losses trained as {ArmySystem.Many(unit)}, who beat the {foes} {ArmySystem.FoeWord(foe)} you have met";
         return _sim.Armies.Seen(a.Owner).Any(n => n > 0)
             ? "\nCountering: nothing it trains beats the enemy seen, so losses are trained in kind"
             : "\nCountering: no enemy seen yet, so losses are trained in kind";

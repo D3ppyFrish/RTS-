@@ -619,6 +619,13 @@ public sealed record ArmySiegeCommand(int PlayerId, int Army, bool On) : Command
 public sealed record ArmyTacticsCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
 /// <summary>
+/// Turns learning from past battles on or off for the player's army (see <see cref="Units.ArmySystem"/>,
+/// ArmySystem.Learning.cs): on, it fights a rival the way its player's lost battles against that rival taught; off, it fights
+/// every rival alike.
+/// </summary>
+public sealed record ArmyLearnCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
+/// <summary>
 /// Gives the player's army a battle plan (see <see cref="Units.ArmySystem"/>, ArmySystem.Plans.cs): its rules, "when this
 /// happens, do that", looked at in order once a second; with no rules, the rules of the ready-made <paramref name="Plan"/>,
 /// or with <see cref="Units.BattlePlan.None"/> no plan at all. A plan named with rules marks which ready-made plan they are.

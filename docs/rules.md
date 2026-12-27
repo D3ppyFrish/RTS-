@@ -2107,6 +2107,30 @@ give, right after automation each tick, so a replay gives the same orders again.
   - Lessons only change the orders armies are given through the commands a player could give, so a replay learns the same
     again. `--no-lessons` in the match runner turns learning off for a whole run, and `--lessons` prints what each side
     learned. All numbers are first guesses.
+- **Learning from past battles** (`ArmySystem.Learning.cs`, `ArmyLearningTests`): an army that learns (`Army.Learns`, on for a
+  new army; the Learns button beside Adapts, `ArmyLearnCommand`) fights each rival the way its side's losses to that rival
+  taught, every side's armies alike (computer players' too). The lesson is the rival's bane (see *Banes* above): the kind
+  of their troops that did most of the killing among the side's soldiers, as remembered and fading.
+  - *The rival it faces* (`Army.Facing`): once a second, as it adapts, the player whose soldiers weigh most among the enemy
+    it sees, or with none in sight the owner of the town it attacks.
+  - *What it does* (through adapting, so not with Fixed tactics; `Army.Learned` holds what only the lesson brought on):
+    their archers its bane, it rushes them once they are 35% of the enemy weight (`LessonRushPercent`, not 60%); their
+    riders, it braces for a charge once they are 15% (`LessonBracePercent`, not 30%); their spear lines or heavy infantry,
+    its archers keep away from slow foot once it is 40% (`LessonKitePercent`, not 60%); their mages or siege engines, it
+    goes spread out from the moment it faces them, before any is in sight, and spreads at 10% (`LessonSpreadPercent`).
+    Other banes (sappers, monsters, flyers) teach it nothing yet.
+  - *Counters*: a counter army that learns counts the soldiers lost to each hostile rival's bane as enemies met
+    (`CounterSeen`), so it trains against the bane when none is in sight, and the counter alert and panel say "met".
+  - *The player's word wins*: a battle plan's rules come first (a rule that forces a tactic or keeps one off decides it,
+    and what a rule forces is the plan's, not the lesson's), Fixed tactics turn lessons off with the rest of adapting, and
+    Ignores lessons turns them off for that army alone.
+  - *Telling*: the army panel's Learned line says what it remembers of each rival and what it does about it ("Learned: the
+    Orcs' riders killed 9 of yours, so it braces for their riders' charge sooner (doing so now)"). The first time an army
+    acts on a lesson about a rival it says so (`GameEventKind.ArmyUsesLesson`, a quiet alert: "Army 2 remembers the Orcs'
+    archers (they killed 8 of yours): it closes on their archers sooner"), and a new bane is told too ("Your armies
+    learned: the Orcs' riders did most of the killing").
+  - `ArmySystem.Teach` (test mode, tests and scripted screenshots) gives a side losses to remember. All numbers are first
+    guesses.
 
 Armies are part of the game state. The Army rows of the selection panel (F8, issue #344) form armies and give
 goals, setups and calls; see [Playing](playing.md). All the numbers
@@ -7376,7 +7400,7 @@ full, so it never pushes an attack or a warning off the column; news that comes 
 `src/Sim/Units/PrisonerSystem.cs`: a soldier of a rival player (spearmen, archers, riders, sappers, casters and
 the like: not heroes, the undead, machines, boats or flyers) who is already routing and is struck a blow that would
 kill it throws down its weapons and gives up instead: it lives on at most 10% of its hit points, stops bleeding,
-and becomes its captor's prisoner. A unit gives up only once a match (taken again, it dies), only to a side with a
+and becomes its captor's prisoner. Giving up counts as a death does for morale and for its striker: those of its side near it lose heart and its captors take heart, and the blow counts for the striker as a kill (valour, hero renown and warcries, faction power charge, the Settlers' evolution; `CombatSystem.Surrendered`). A unit gives up only once a match (taken again, it dies), only to a side with a
 town hall, and no side holds more than 12 prisoners at once; past that, or between allies or under a truce, the blow
 kills as before. So beaten armies still melt away and matches do not drag on. Town guard, mercenaries, illusions,
 units aboard a ship, disguised skinchangers and relic bearers never give up, and the Gravebound take no prisoners:
@@ -7398,5 +7422,5 @@ the spot; it runs home broken. Every few seconds its own side's idle automatic s
 holding ground, not on a job) go to free it. A captor left with no town hall lets all its prisoners go.
 Computer players choose at once: win over while they have housing to spare, else ask a ransom of a side that can pay
 and has at most half their soldiers (so ransoms do not keep a war going), otherwise put to work; from Easy up they also buy back their own veterans, or anyone when they
-can pay twice over (`AI/AiPlayer.Prisoners.cs`). Captures count as the fallen in battle reports. Alerts tell
+can pay twice over, but never from a captor down to half their soldiers or fewer (the ransom would pay for its next army) (`AI/AiPlayer.Prisoners.cs`). Captures count as the fallen in battle reports. Alerts tell
 both sides of a capture, a rescue, a ransom, a release and a soldier won over. `PrisonerTests` checks it.

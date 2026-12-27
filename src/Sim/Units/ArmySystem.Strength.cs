@@ -93,7 +93,7 @@ public sealed partial class ArmySystem
         }
         var economy = _sim.Economy;
         int room = economy.Housing(p) - economy.Population(p) - waiting;
-        var seen = a.Counters ? Seen(p) : null;
+        var seen = a.Counters ? CounterSeen(a) : null;
 
         for (int k = 0; k < all.Count && missing > 0 && room > 0; k++)
         {

@@ -147,7 +147,7 @@ public sealed partial class ArmySystem
     public (UnitDef? Unit, UnitRole Foe, int Foes) CounterPlan(Army a)
     {
         if (!a.Counters) return (null, UnitRole.Worker, 0);
-        var seen = Seen(a.Owner);
+        var seen = CounterSeen(a);
         UnitDef? pick = null;
         int best = 0;
         foreach (var b in _sim.Buildings.All)
