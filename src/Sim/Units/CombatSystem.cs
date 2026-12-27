@@ -1664,13 +1664,18 @@ public sealed partial class CombatSystem
             else if (u.Learned[i] != 0) CatchBreath(i); // a hero's second wind (CombatSystem.HeroSkills.cs)
         }
         LandFear();
+        Array.Clear(_cheer, 0, u.Count);
         if (YieldedThisTick)
         {
+            Surrendered();
             _sim.Prisoners.TakeYielded();
             YieldedThisTick = false;
         }
-        if (_dead.Count == 0) return false;
-        Array.Clear(_cheer, 0, u.Count);
+        if (_dead.Count == 0)
+        {
+            CheerAndMourn();
+            return false;
+        }
         _tamed.Clear();
         var monsters = _sim.Monsters;
         foreach (int d in _dead)
@@ -1723,16 +1728,7 @@ public sealed partial class CombatSystem
             }
             else _sim.Items.Felled(d);
         }
-        for (int j = 0; j < u.Count; j++)
-        {
-            int change = _cheer[j];
-            if (change == 0 || u.Hp[j] <= 0) continue;
-            int m = u.Morale[j];
-            // A gain lifts morale no higher than the cap, and never lowers morale that is over it.
-            // A hero near it takes some of the sting out of a loss (see Rally).
-            if (change < 0 && _anyRally) change = change * (100 - _steady[j]) / 100;
-            u.Morale[j] = change < 0 ? Math.Max(0, m + change) : Math.Max(m, Math.Min(MaxMorale, m + change));
-        }
+        CheerAndMourn();
         // The dead drop the relics and the staff they bore where they fell; a tamed monster keeps its own.
         for (int k = _dead.Count - 1; k >= 0; k--)
             if (!Tamed(u.Id[_dead[k]]))
@@ -2054,6 +2050,47 @@ public sealed partial class CombatSystem
     }
 
     // --- Morale ------------------------------------------------------------------------------------
+
+    /// <summary>The tick's cheer and grief (<see cref="Mourn"/>, warcries) land on each living unit's morale.</summary>
+    private void CheerAndMourn()
+    {
+        var u = U;
+        for (int j = 0; j < u.Count; j++)
+        {
+            int change = _cheer[j];
+            if (change == 0 || u.Hp[j] <= 0) continue;
+            int m = u.Morale[j];
+            // A gain lifts morale no higher than the cap, and never lowers morale that is over it.
+            // A hero near it takes some of the sting out of a loss (see Rally).
+            if (change < 0 && _anyRally) change = change * (100 - _steady[j]) / 100;
+            u.Morale[j] = change < 0 ? Math.Max(0, m + change) : Math.Max(m, Math.Min(MaxMorale, m + change));
+        }
+    }
+
+    /// <summary>
+    /// The soldiers who threw down their weapons this tick (Units/PrisonerSystem.cs), before they change hands: a comrade
+    /// giving up disheartens those round it and heartens its captors as a death does, and the blow that took it counts
+    /// for its striker as a kill would (valor, hero renown and warcries, faction powers, the Settlers' evolution). Without
+    /// this a broken army that gave up lost no heart over it and its captors gained nothing, so beaten sides held
+    /// together longer and matches dragged.
+    /// </summary>
+    private void Surrendered()
+    {
+        var u = U;
+        foreach (var (id, _, byId) in _sim.Prisoners.Yielding)
+        {
+            int y = u.IndexOf(id);
+            if (y < 0 || u.Hp[y] <= 0) continue;
+            Mourn(y);
+            int by = u.IndexOf(byId);
+            if (by < 0) continue;
+            _sim.Powers.Killed(y, by);
+            _sim.Evolution.Killed(by);
+            ValorForKill(by);
+            _sim.Heroes.Killed(by);
+            RaiseWarcry(by);
+        }
+    }
 
     /// <summary>
     /// Unit d dies: allies near it are to lose morale, enemies near it to gain some. The changes from all of
