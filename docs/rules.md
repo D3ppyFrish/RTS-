@@ -1548,6 +1548,13 @@ its commands played back ends the same. An order of the player's always comes fi
   most dry land (16 columns beyond). A side that is mostly water, or off the map, is left open. It lays a side
   only when it can pay for all of it, and the next once no wall site on the ring is still going up; a column
   that loses its wall is laid again the same way.
+  **Work camps** (issue #51, `AutomationSystem.GovernorCamps.cs`, `GovernorCampTests`): any governor watches where its
+  town's workers gather. When at least 3 of them (`CampWorkers`) cut, dig or pick within 12 columns of each other
+  (`CampGroup`), at least 18 columns from the nearest storage (`CampFar`) and within 48 columns of the hall, it puts a
+  storehouse by them (within 8 columns of the middle of their work, `CampSlack`), so they stop walking every load back
+  to the hall. In Zones mode it goes only where an industry zone has room there; in On mode anywhere but a keep-clear
+  zone. It comes after a house, a farm and a quarry, before what the focus wants, and a town has at most 4 storehouses
+  (`CampMost`). Its goods are carried out to it like any far site's. The numbers are first guesses for playtesting.
   **Strengthening the wall** (issue #423, `AutomationSystem.GovernorStrengthen.cs`): a governor that walls its
   town also upgrades that wall, the ring of a Defence governor, the side toward the enemy of another governor in
   On mode, or the wall zones in Zones mode; walls you laid anywhere else are left as they are. Once nothing else is
@@ -1573,7 +1580,8 @@ its commands played back ends the same. An order of the player's always comes fi
   wood, and 60 stone when it takes stone, stay in hand after paying. The automatic workers build it like any
   upgrade. All numbers are first guesses for playtesting.
   **Roads** (`AutomationSystem.GovernorRoads.cs`, `GovernorRoadTests`): once you have the Roads tech, a governor (Zones
-  or On) paves its town, every 20 seconds (`RoadTicks`) when nothing else was ordered that turn and you have 8 workers,
+  or On) paves its town, every 20 seconds (`RoadTicks`) when no building, blueprint or wall was ordered that turn and you have 8 workers
+  (ahead of upgrading the town and strengthening the wall, which would otherwise spend the stone down first),
   one road at a time, as your road tool would (1 stone a block). First a road from the hall to each finished storehouse
   of the town, then from the town's nearest storage to each quarry, mine and smelter, nearest the hall first; then a
   **link road** to your nearest other finished town hall within 192 columns (`LinkFar`), straight from hall to hall in
@@ -5297,6 +5305,34 @@ fire runs through a forest. All the numbers are first guesses for playtesting.
 - Whether a block catches or goes out is a hash of the tick, the block and the seed; the burning blocks are part of the
   state hash, and the order is in the command log (`kindle`), so replays burn the same.
 
+## Sacking a town
+
+`src/Sim/Units/CombatSystem.Torches.cs`, `src/Sim/Units/ArmySystem.Sack.cs` and the stalled host in
+`src/Sim/AI/AiPlayer.Joint.cs` (`Unstick`); tests in `SackTests`. Once a town's defence is broken, a big army gets through
+what is left of it quickly. All the numbers are first guesses for playtesting.
+
+- **Torches.** A player's soldier (melee, not a machine or an illusion) whose blow lands on a rival's finished timber or
+  thatch building with **no fighter of that side or an ally within 10 columns** puts a torch to it (`Building.Ablaze`,
+  `AblazeBy`). Walls, gates, towers, bridges, posts, fields, pens, quarries and hive mounds never take one: breaching
+  is for rams, sappers and ladders. Nothing burns in rain or a storm, or within a well's reach.
+- **Burning.** A building burns for **40 seconds**, losing 3% of its hit points a second (at least 8, at most 25, so a
+  house burns down and a town hall loses about a third of its strength), through `CombatSystem.Scorch`, so it is
+  damage like a forest fire's and the attacker is credited. Rain or a storm can put it out, and so can a well in reach,
+  with the same chances as a forest fire. A burning building is lit afresh by the next blow once the fire is out.
+- **Spreading.** Each second a burning building has a **12% chance** to set alight each undefended timber neighbour
+  within 2 columns of it. Defenders coming back stop the spread but not the fire.
+- **A big army spreads out.** An army attacking a town with more than **12** soldiers and no enemy fighters left
+  within the town's 24 columns no longer queues at one building: at most half of it (at least 12) and all its machines
+  keep hitting the target, and the rest go **4 to a building** at the nearest other buildings of the town they have
+  seen (`ArmySystem.Sack`, `SackSent`). Smaller armies keep to one building as before.
+- **A stalled host.** A computer player's joint attack in its final push that has made no ground (8 columns or more)
+  toward its target for **3 minutes** while still more than 40 columns from it is broken up into an ordinary wave
+  attacking the same town (`AiPlayer.Unstick`), which finds its own way in.
+- Tests of other rules about blows on buildings turn torches off (`CombatSystem.Torching`).
+- In the game burning buildings show flames over the roof and thick smoke (`Ambience.AddBuildingFire`), catching for
+  the first 4 seconds and dying down over the last 8; `torches_lit`, `fires_spread`, `ablaze` and `sack_sent` in
+  `print`; `scripts/ui-sack-screenshots.sh`.
+
 ## Lightning
 
 `src/Sim/World/LightningSystem.cs` (stepped with the hazards; tests in `LightningTests`): in a storm, bolts of lightning
@@ -5840,13 +5876,26 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   - It makes its final push with as few as 24 soldiers when they are worth five times what it reckons the rival has.
   - Soldiers it sends after an attack fighting more than 620 columns from its town hall (on the large map) go at least
     24 at a time, not 8, so the wild on the way does not pick them off party by party.
+- **Two fronts** (Hard, issue #614; `AI/AiPlayer.HomeParty.cs`, `AI/AiPlayer.ClearWay.cs`, tests in `AiTwoFrontsTests`):
+  - When a raid at home would call its wave back (see "Hard's army"), it sends back a home party out of the wave
+    instead: first the soldiers still on their way to join it, then the wave's own nearest the raid, until with those
+    at home they are worth twice the raid. The rest of the wave goes on. The whole wave still comes home when the
+    party would take more than half of it, or leave it fewer than 12. A home party's soldiers stay at home, and are
+    not sent after the wave, until the town has seen no enemy for 30 seconds.
+  - With the rival town it would attack more than 620 columns off (the large map), a lair within 64 columns of the
+    straight way there, short of that town, is in its hunting parties' reach however far from home (see "Hunting
+    parties"): it clears the shade stalkers' dens in the wilds between the towns before they grow.
+  - In a free-for-all with two or more rivals left, a wave that has razed every rival building it knew of and goes
+    looking for the rest searches the ground within 96 columns of each of its guesses at a rival's town (the places
+    across the map from its own) before anywhere else, not the ground round the last town it razed.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog
   horrors, crabs, wolves; not the cavern's, nor the dusk tree's warden unless it wants the tree: see "The dusk
   tree") for their rewards and prizes, but weighs each
   pack first. A pack is worth its monsters' hit points times their damage a second, as the computer weighs
   soldiers. It goes for the nearest lair it has seen within 200 columns of its town hall that the soldiers it
-  can spare (all at home but the guard and the hurt) outweigh two to one, and sends just enough of them,
+  can spare (all at home but the guard and the hurt) outweigh two to one (Hard: or one on its way to a far rival,
+  see "Two fronts"), and sends just enough of them,
   nearest the den first (at least 2). A lair too strong for what it can spare is left alone, however near.
   The party goes for the pack where it sees one of them (packs roam), else the den. When what is left of the
   party is worth less than what is left of the pack it breaks off and comes home, and that lair is left

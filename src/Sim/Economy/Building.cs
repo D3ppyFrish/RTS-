@@ -132,6 +132,14 @@ public sealed class Building
     public int CursePlayer { get; internal set; } = -1;
 
     /// <summary>
+    /// Ticks it still burns, set alight by a torch (see <c>CombatSystem.Torches.cs</c>): once a second it loses a share of
+    /// its health to the fire. 0 when it is not burning.
+    /// </summary>
+    public int Ablaze { get; internal set; }
+    /// <summary>The player whose torch set it alight, or -1.</summary>
+    public int AblazeBy { get; internal set; } = -1;
+
+    /// <summary>
     /// Fairy paths (the Fey's, see <see cref="FairyPathCommand"/>): ticks a fairy ring still rests, after units went
     /// through it, before it takes more. 0 when it is ready.
     /// </summary>
@@ -500,7 +508,7 @@ public sealed class BuildingStore
             foreach (int s in b.Supply) Mix(s);
             foreach (int s in b.Due) Mix(s);
             Mix(b.RaidPlayer); Mix((int)b.Raid); Mix(b.RaidTicks); Mix(b.SmeltTicks);
-            Mix(b.Sabotaged); Mix(b.SabotageWork); Mix(b.SabotagePlayer); Mix(b.Cursed); Mix(b.CursePlayer); Mix(b.PathWait); Mix(b.BellWait);
+            Mix(b.Sabotaged); Mix(b.SabotageWork); Mix(b.SabotagePlayer); Mix(b.Cursed); Mix(b.CursePlayer); Mix(b.Ablaze); Mix(b.AblazeBy); Mix(b.PathWait); Mix(b.BellWait);
             Mix(b.Queue.Count);
             foreach (int q in b.Queue) Mix(q);
             Mix(b.TrainTicks);

@@ -163,6 +163,8 @@ public partial class DetailedUnits
         public Pose Pose, PoseVel;
         /// <summary>For a beast on four legs: its pose and how fast each number of it is moving.</summary>
         public BeastPose Beast, BeastVel;
+        /// <summary>For a model on many legs: its pose and how fast each number of it is moving.</summary>
+        public CrawlerPose Crawler, CrawlerVel;
         public float Phase;
         public int Frame;
         public Rig? Rig;
@@ -247,6 +249,12 @@ public partial class DetailedUnits
         if (rig.Beast is { } beast)
         {
             AddBeast(rig, beast, level, pos, yaw, team, in m, time, id);
+            PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            return true;
+        }
+        if (rig.Crawler is { } crawler)
+        {
+            AddCrawler(rig, crawler, level, pos, yaw, team, in m, time, id);
             PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             return true;
         }

@@ -139,6 +139,39 @@ public sealed partial class AiPlayer
         return mine * 100 >= Math.Max(1, seen) * edge;
     }
 
+    /// <summary>In a free-for-all, the ground this far (columns) round each guess at a rival's town is searched before any other.</summary>
+    public const int GuessArea = 96;
+
+    /// <summary>
+    /// Where to look next for the rivals' towns in a free-for-all, knowing of none of their buildings (see SearchGoal):
+    /// the point of the scout grid it has never seen (or given up on) within <see cref="GuessArea"/> of a guess at a
+    /// rival's town, round the guesses in turn, nearest the guess and (x, z). Null with one rival left, or with all that
+    /// ground seen. A town hall stands some way off the point across the map from its own, out of sight of a wave that
+    /// only looked at that point; before, the wave went on to search the ground round the last town it razed, near its
+    /// own, and in one free-for-all walked about there for fifteen minutes with two hundred soldiers.
+    /// </summary>
+    private (int X, int Z)? AroundGuesses(Simulation sim, List<(int X, int Z)> guesses, int x, int z)
+    {
+        if (!Hard || !SeveralRivals(sim)) return null;
+        var w = sim.World;
+        long r2 = (long)GuessArea * GuessArea;
+        foreach (var g in guesses)
+        {
+            (int X, int Z)? best = null;
+            long bestD = long.MaxValue;
+            for (int gz = ScoutGrid / 2; gz < w.SizeZ; gz += ScoutGrid)
+            for (int gx = ScoutGrid / 2; gx < w.SizeX; gx += ScoutGrid)
+            {
+                long dg = Dist2(g.X, g.Z, gx, gz);
+                if (dg > r2 || _scouted.Contains((gx, gz)) || sim.Vision.At(Player, gx, gz) != Sight.Unseen) continue;
+                long d = 2 * dg + Dist2(x, z, gx, gz);
+                if (d < bestD) (bestD, best) = (d, (gx, gz));
+            }
+            if (best != null) return best;
+        }
+        return null;
+    }
+
     /// <summary>The most of a rival's army (-1: of all of them) it has seen at once lately (see <see cref="PeakTicks"/>).</summary>
     private long SeenPeak(Simulation sim, int owner)
     {

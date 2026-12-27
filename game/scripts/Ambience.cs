@@ -418,6 +418,7 @@ public partial class Ambience : Node3D
             if (b.State != BuildingState.Active || !_fog.Shows(b)) continue;
             float seed = (b.Id * 0.618034f) % 1f;
             var def = b.Shape;
+            if (b.Ablaze > 0) AddBuildingFire(b, def, seed); // set alight by a torch (CombatSystem.Torches.cs)
             if (def.Rod > 0)
             {
                 _rods.Add(new Vector3(b.X + 0.5f, b.Y + def.WallHeight, b.Z + 0.5f) * Bs);
@@ -474,6 +475,37 @@ public partial class Ambience : Node3D
 
     /// <summary>The fires have changed: they are drawn anew this frame, not when the quarter second is up.</summary>
     public void RebuildSoon() => _rebuild = 0;
+
+    /// <summary>
+    /// A building set alight by a torch (see <c>CombatSystem.Torches.cs</c>): flames over its roof every other column and
+    /// licking out at the eaves, taller as the fire takes hold and lower as it burns out, and thick smoke leaning off it.
+    /// </summary>
+    private void AddBuildingFire(Building b, BuildingDef def, float seed)
+    {
+        int left = b.Ablaze, whole = Rts.Sim.Units.CombatSystem.BurnSeconds * Rts.Sim.Simulation.TicksPerSecond;
+        // Catching (the first 4 seconds), roaring, then dying down over the last 8.
+        float age = (whole - left) / (float)Rts.Sim.Simulation.TicksPerSecond, rest = left / (float)Rts.Sim.Simulation.TicksPerSecond;
+        float strength = Mathf.Clamp(Mathf.Min(0.35f + age / 4f, rest / 8f), 0.25f, 1f);
+        float roof = b.Y + def.Height - 0.4f, eaves = b.Y + def.WallHeight;
+        for (int dz = 0; dz < def.SizeZ; dz += 2)
+        for (int dx = 0; dx < def.SizeX; dx += 2)
+        {
+            uint h = (uint)((b.X + dx) * 73856093 ^ (b.Z + dz) * 83492791 ^ b.Id * 19349663);
+            float s = (h % 1000) / 1000f;
+            bool edge = dx == 0 || dz == 0 || dx + 2 >= def.SizeX || dz + 2 >= def.SizeZ;
+            // The ridge burns highest; the edges flare at the eaves.
+            float y = edge ? eaves + 0.3f + s * 0.6f : roof + s * 0.4f;
+            if (edge && s > 0.55f) continue;
+            var at = new Vector3(b.X + dx + 0.5f + s * 0.8f, y, b.Z + dz + 0.5f + (1f - s) * 0.8f) * Bs;
+            _fires.Add((at, (1.05f + 0.6f * s) * strength, (seed + s) % 1f));
+        }
+        if (_chimneys.Count < 300)
+        {
+            var top = new Vector3(b.X + def.SizeX / 2f, b.Y + def.Height + 0.6f, b.Z + def.SizeZ / 2f) * Bs;
+            _chimneys.Add((top, 1.8f * strength + 0.4f, seed));
+            if (def.SizeX * def.SizeZ >= 30) _chimneys.Add((top + new Vector3(def.SizeX * 0.25f, 0, -def.SizeZ * 0.2f) * Bs, 1.4f * strength + 0.3f, (seed + 0.5f) % 1f));
+        }
+    }
 
     /// <summary>The most flames of forest fires shown at once, those nearest the camera.</summary>
     private const int MaxForestFlames = 1500;

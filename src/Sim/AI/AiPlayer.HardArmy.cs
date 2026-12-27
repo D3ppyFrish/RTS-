@@ -153,6 +153,7 @@ public sealed partial class AiPlayer
         _wave.RemoveAll(id => !u.Exists(id));
         _joining.RemoveAll(id => !u.Exists(id));
         CountLosses(sim); // who its wave's losses fell to (AiPlayer.Finish.cs)
+        KeepHomeParty(sim); // soldiers sent back from the wave to fight a raid stay home while it lasts (AiPlayer.HomeParty.cs)
         var home = Able(sim);
         home.RemoveAll(_wave.Contains);
         home.RemoveAll(_joining.Contains);
@@ -203,7 +204,8 @@ public sealed partial class AiPlayer
             // The wave comes back only for a force those at home cannot see off, and from far away only for a town hall.
             // Making its final push, only a rival's force at a town hall calls it back (AiPlayer.FinalPush.cs).
             if (_wave.Count > 0 && _waveLair == 0 && (Pushing ? PushRecall(sim, home, tx, tz) : threat * 100 > PowerOf(sim, home) * RecallPercent
-                && (WaveNear(sim, hx, hz, RecallRadius) || ByHall(sim, tx, tz))) && !PressesOn(sim, hx, hz))
+                && (WaveNear(sim, hx, hz, RecallRadius) || ByHall(sim, tx, tz))) && !PressesOn(sim, hx, hz)
+                && !SendHomeParty(sim, home, tx, tz, threat, issue)) // a party out of the wave may be enough (AiPlayer.HomeParty.cs)
             {
                 Note(sim, $"calls its wave of {_wave.Count} home to help");
                 home.AddRange(_wave);
@@ -550,6 +552,7 @@ public sealed partial class AiPlayer
         }
         var ready = new List<int>(home);
         ready.RemoveAll(_mending.Contains);
+        ready.RemoveAll(_homeParty.Contains); // sent back to fight a raid (AiPlayer.HomeParty.cs)
         // Its heroes that fight hand to hand join first, so one trained after the wave set out still goes to lead it.
         ready.Sort((a, b) =>
         {

@@ -506,8 +506,9 @@ def segment(name, hints, say):
     return F, P, J, info, cells
 
 
-def tri_parts(T, P, near):
-    """The bone (plus 1) of each triangle: of the labelled fine voxel nearest a point just inside its middle; scraps go with what is round them."""
+def tri_parts(T, P, near, count=len(NAMES)):
+    """The bone (plus 1) of each triangle: of the labelled fine voxel nearest a point just inside its middle; scraps go with what is round them.
+    (count: how many bones there are, for a tool with bones of its own: rig-crawler.py.)"""
     n = len(T)
     mid = T.mean(1)
     nrm = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
@@ -533,7 +534,7 @@ def tri_parts(T, P, near):
         nc, comp = connected_components(coo_matrix((np.ones(len(ea)), (ea, eb)), shape=(n, n)), directed=False)
         carea = np.bincount(comp, weights=area, minlength=nc)
         cpart = np.zeros(nc, np.int16); cpart[comp] = part
-        most = np.zeros(len(NAMES) + 2)
+        most = np.zeros(count + 2)
         np.maximum.at(most, cpart, carea)
         border = {}
         for (a, b), ts in edges.items():
@@ -552,14 +553,15 @@ def tri_parts(T, P, near):
     return part.astype(np.uint8), inv
 
 
-def weights(T, part, inv, J, say):
-    """How far each corner follows its part's parent (0..1): 1 where the two meet at their joint, falling away along the surface."""
+def weights(T, part, inv, J, say, above=PARENT, names=NAMES):
+    """How far each corner follows its part's parent (0..1): 1 where the two meet at their joint, falling away along the surface.
+    (above, names: the bones and what is above each, for a tool with bones of its own: rig-crawler.py.)"""
     n = len(T)
     nv = int(inv.max()) + 1
     pos = np.zeros((nv, 3)); pos[inv.reshape(-1)] = T.reshape(-1, 3)
     W = np.zeros((n, 3))
     used = {}
-    for p in range(len(NAMES)):
+    for p in range(len(names)):
         used[p] = np.zeros(nv, bool); used[p][inv[part == p + 1].reshape(-1)] = True
     def geo(tris, seeds):
         e = np.concatenate([inv[tris][:, [0, 1]], inv[tris][:, [1, 2]], inv[tris][:, [2, 0]]])
@@ -567,19 +569,19 @@ def weights(T, part, inv, J, say):
         g = coo_matrix((np.concatenate([l, l]) + 1e-9, (np.concatenate([e[:, 0], e[:, 1]]), np.concatenate([e[:, 1], e[:, 0]]))), shape=(nv, nv)).tocsr()
         return dijkstra(g, directed=False, indices=np.nonzero(seeds)[0], min_only=True)
     radius, pins = {}, {}
-    for child, (parent, soft) in PARENT.items():
+    for child, (parent, soft) in above.items():
         if child not in J or not used[child].any(): continue
         shared = used[child] & used[parent]
-        if child == RIDER:
+        if above is PARENT and child == RIDER:
             # wherever it meets its mount, not its forequarters alone: a coat's hem on the croup goes with the mount too
-            for p in range(len(NAMES)):
+            for p in range(len(names)):
                 if p not in (RIDER, RHEAD): shared |= used[child] & used[p]
-        if shared.sum() < 3: say(f'{NAMES[child]}: no seam'); continue
+        if shared.sum() < 3: say(f'{names[child]}: no seam'); continue
         pj = (np.array(J[child][0]) + 0.5) / S
         d = np.linalg.norm(pos - pj, axis=1)
         radius[child] = float(np.median(d[shared])); pins[child] = shared
     for child, pin in pins.items():
-        parent, soft = PARENT[child]
+        parent, soft = above[child]
         tris = part == child + 1
         g = geo(tris, pin)
         # not past the middle of the bone, or a short one would never be all its own
@@ -588,7 +590,7 @@ def weights(T, part, inv, J, say):
         w = w * w * (3 - 2 * w)
         # none where its own children are fixed to it: they follow it as it stands
         kids = np.zeros(nv, bool)
-        for c2, (p2, s2) in PARENT.items():
+        for c2, (p2, s2) in above.items():
             if p2 == child and c2 in pins: kids |= pins[c2]
         if kids.any():
             g2 = geo(tris, kids)

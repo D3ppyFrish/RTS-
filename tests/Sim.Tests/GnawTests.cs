@@ -83,6 +83,7 @@ public class GnawTests
     private static (long Ticks, CombatSystem Combat) KnockDown(bool learn, string unit = "skitterling")
     {
         var sim = Flat(learn);
+        sim.Combat.Torching = false; // no torches: the blows alone are measured
         var barracks = Place(sim, Foes, "barracks", 40, 40);
         var band = Band(sim, Hive, unit, 4, 38, 50);
         foreach (int id in band) sim.Units.Hp[sim.Units.IndexOf(id)] = 100000;

@@ -374,8 +374,9 @@ public class HardAiTests
             for (int k = 0; k < enemies; k++) sim.SpawnUnit(1, "spearman", hall.X + k, hall.MaxZ + 6); // in sight of the town hall
             Play(sim, players, () => false, 3 * Tps);
             if (enemies == 1) Assert.True(ai.Wave.Count >= wave, "the wave to stay out");
-            else Assert.Empty(ai.Wave);
-            Assert.Equal(enemies > 1, ai.Journal.Any(j => j.Text.StartsWith("calls its wave")));
+            // Eight call it back: all of it, or a home party out of it when that is enough (AiTwoFrontsTests).
+            else Assert.True(ai.Wave.Count == 0 || ai.HomeParties == 1 && ai.Wave.Count < wave, $"{ai.Wave.Count} of {wave} out, {ai.HomeParties} home parties");
+            Assert.Equal(enemies > 1, ai.Journal.Any(j => j.Text.StartsWith("calls its wave") || j.Text.Contains("of its wave home")));
         }
     }
 

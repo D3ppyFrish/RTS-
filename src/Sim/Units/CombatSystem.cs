@@ -291,6 +291,7 @@ public sealed partial class CombatSystem
         HashFairyPaths(Mix);
         HashDarkness(Mix);
         HashCurses(Mix);
+        HashTorches(Mix);
         HashSlumber(Mix);
         HashWards(Mix);
         HashCaveIns(Mix);
@@ -385,6 +386,7 @@ public sealed partial class CombatSystem
         StepFairyPaths();
         StepDarkness();
         StepCurses();
+        StepTorches(); // buildings set alight by torches burn (CombatSystem.Torches.cs)
         StepSlumber();
         StepWards();
         StepCaveIns();
@@ -1212,6 +1214,7 @@ public sealed partial class CombatSystem
             _sim.Evolution.Damaged(i, damage);
             HitBuilding(b, damage, i, def.Role == UnitRole.Sapper || def.Ram, def.Blast);
             Thorns(i, def, b);
+            Torch(i, def, b); // a torch put to an undefended timber building (CombatSystem.Torches.cs)
             if (def.Crater > 0) CraterBeside(i, def, b);
             if (def.Ignites) Kindle(Clamp(u.X[i], b.X, b.MaxX + 1).FloorToInt(), b.Y + 1, Clamp(u.Z[i], b.Z, b.MaxZ + 1).FloorToInt(), u.Owner[i]);
             u.ChargeLeft[i] = 0; // the charge's first blow is struck
