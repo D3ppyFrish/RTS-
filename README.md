@@ -757,7 +757,12 @@ is those pieces and nothing else.
   smoke, with sparks where its timbers burn through (`PhysicsSystem.BurntOut`), and its heap smoulders after. A
   standing building that has been hit smokes from its breaches, more and blacker the worse off it is, and one of timber
   burns there once it has lost half of what it can take, or as soon as fire is what hit it (`Blazes`, the flames
-  themselves `Ambience`'s).
+  themselves `Ambience`'s). One that falls with that on it takes it into its wreck (`CarryFires`, from what its
+  `Scar` showed last): each flame stays under the rubble it burned under and rides down on what its column still
+  holds up (`FireLevel`), lower as the building lands on it, with a spit of sparks out of whatever lands on it
+  (`Spit`); once the last of it is down it licks out of the top of the heap and gutters out within a few seconds,
+  and the smoke thins away where it hangs over 8 seconds (a `Blaze`'s `Fade`). A tower going over whole takes its
+  fire with it and leaves only its smoke to drift off.
 - **The heap** is smoothed into a mound with the ground and strewn with what it was (`LowPolyFoliage.cs`): broken
   beams and boards lying down its sides and standing out of it, squared stones thrown about, straw.
 - **The camera** is jolted by a heavy landing near where it looks, less the further off and the further out it is
@@ -769,7 +774,8 @@ is those pieces and nothing else.
 `print` gives the rules' side (`falling`, `going_over`, `wrecks`, `collapses` (the buildings that have fallen by how:
 crumbled, caved in, blown apart, flattened, burnt, slumped, gone over), `toppled`, `tower_riders`, `tower_dodges`,
 `debris_hits`) and what was drawn (`broken_models`, `model_parts`, `skin_pieces`, `dust`, `thuds`, `crashes`, `falls`,
-`tips`, `cinders`, `collapse_fx`, `building_fires`, `building_smokes`, `blazes`, `jolt`), and what drawing it took:
+`tips`, `cinders`, `collapse_fx`, `building_fires`, `building_smokes`, `blazes`, `fires_carried` (buildings that
+fell with fire or smoke on them, which went on in their wrecks), `jolt`), and what drawing it took:
 `model_boxes` (box meshes made), `model_boxes_shared` (boxes drawn with a mesh made already) and `model_updates`
 (blocks sent again to a mesh in place), and the milliseconds a frame spent since the last `print`, on average and
 at worst, on falling pieces (`falling_ms`, `falling_worst_ms`), on buildings' dressing, cut models and wrecks

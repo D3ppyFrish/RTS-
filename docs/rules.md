@@ -439,8 +439,8 @@ All the numbers are first guesses for playtesting.
   seats (a fishing boat, a bombard ship) has no deck to fight on: it **strikes its colours** as soon as the grapples
   hold, if the grappler has a melee fighter aboard; an empty grappler only holds it fast. Enemy boarders are never put
   ashore by the boat's owner, a grappling schooner does not shoot its crossbow while it hauls on the lines, and any
-  order to the grappler casts the grapples off. In the game boarders **leap from rail to rail** on a high arc
-  (`UnitRenderer.Leap`, a look only). All numbers are first guesses.
+  order to the grappler casts the grapples off. In the game boarders **leap from rail to rail** on a high arc,
+  one after another in a ragged rush rather than as one row (`UnitRenderer.Leap`, a look only). All numbers are first guesses.
   - **Pirates board too** (`PirateTests`, `MonsterSystem.Pirates.cs`): a pirate sloop going after a boat with a deck (a
     ship, a schooner) grapples it instead of shooting it when boarding wins (`BoatSystem.BoardingWins`: its raiders aboard
     have half again the crew's hit points, so an empty deck always), once a boat; a fishing boat it still sinks with its
@@ -4850,7 +4850,8 @@ that rewards thinking about light and fire more than numbers.
   walk floats a pale shade instead of the stone tablet. The shades are drawn pale as mist and drifting off the ground, and
   thicken and sink in a wardfire's glow, where they can be cut down. With units selected near one, the ruin button says
   "Light the wardfires (1 of 3 lit)" and sends the selected unit nearest each dark wardfire to light it; once the dead are
-  gone it searches the ruin. Alerts say when the dead rise, when each wardfire is lit and what was found. All numbers are
+  gone it searches the ruin. A right click on a haunted ruin whose dead still walk does the same, and sends the rest of
+  the selection in to fight, so the first thing a player tries is the right one. Alerts say when the dead rise, when each wardfire is lit and what was found. All numbers are
   first guesses for playtesting.
 
 ## Lost bands

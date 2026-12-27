@@ -962,6 +962,13 @@ public partial class PlayerControl : Node
                 if (own.Count == 0) return;
             }
         }
+        if (RuinUnder(screen) is { } haunt && haunt.Haunted && _sim.Ruins.Guarded(haunt) && !haunt.Laid)
+        {
+            // A haunted ruin whose dead still walk: the selected unit nearest each dark wardfire goes to light it (the
+            // shades can hardly be hurt until they burn), and the rest go on to fight at the ruin as a plain order does.
+            own.RemoveAll(SendToWardfires(haunt, own).Contains);
+            if (own.Count == 0) return;
+        }
         if (RuinUnder(screen) is { } ruin && !_sim.Ruins.Guarded(ruin)) // a guarded vault: a plain order, at its guardians
         {
             // An old ruin nobody has searched yet: the selected units walk in and search it.
@@ -3198,8 +3205,19 @@ public partial class PlayerControl : Node
     /// </summary>
     public void LightWardfires(AncientRuin ruin)
     {
+        SendToWardfires(ruin, OwnSelected());
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Of <paramref name="units"/>, the one (that can search) nearest each of the haunted ruin's dark wardfires walks to stand
+    /// by it; returns the ones sent.
+    /// </summary>
+    private List<int> SendToWardfires(AncientRuin ruin, List<int> units)
+    {
         var u = _sim.Units;
-        var free = OwnSelected().FindAll(id => _sim.Ruins.CanSearch(u.IndexOf(id)));
+        var free = units.FindAll(id => _sim.Ruins.CanSearch(u.IndexOf(id)));
+        var sent = new List<int>();
         float bs = ChunkMesher.BlockSize;
         foreach (var f in ruin.Wardfires)
         {
@@ -3214,9 +3232,10 @@ public partial class PlayerControl : Node
             }
             _sim.Schedule(_sim.Tick, new MoveCommand(LocalPlayer, [free[best]], f.X, f.Z, f.Y));
             _rings.ShowMarker(new Vector3(f.X + 0.5f, f.Y, f.Z + 0.5f) * bs, SelectionRenderer.Work);
+            sent.Add(free[best]);
             free.RemoveAt(best);
         }
-        Changed?.Invoke();
+        return sent;
     }
 
     /// <summary>
