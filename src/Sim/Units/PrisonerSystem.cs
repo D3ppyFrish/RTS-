@@ -213,6 +213,7 @@ public sealed class PrisonerSystem
         if (from < 0 || from >= Simulation.WildPlayer || captor < 0 || captor >= Simulation.WildPlayer || !_sim.Truces.Hostile(from, captor)) return false;
         if (u.Town[i] != 0 || u.Company[i] != 0 || u.Illusion[i] != 0 || u.Aboard[i] != 0 || u.Guise[i] != 0 || u.BearsAnyRelic(i)) return false;
         if (u.Subdued[by] || u.Illusion[by] != 0) return false;
+        if (_sim.FactionOf(captor).Souls != null) return false; // the Gravebound take no prisoners: they reap the dead
         if (_gaveUp.BinarySearch(u.Id[i]) >= 0) return false; // a soldier gives up only once: the next time it fights to the death
         int pending = 0;
         foreach (var y in _yielding)

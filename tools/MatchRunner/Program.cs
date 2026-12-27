@@ -288,6 +288,10 @@ void Standings(Simulation sim)
         Console.WriteLine(string.Create(ci,
             $"standing p{p} {sim.FactionOf(p).Id,-10} {when,-12} workers {w,3} soldiers {s,3} power {pw / 1000,5}k buildings {b,3}"));
     }
+    // Prisoners taken and what became of them (Units/PrisonerSystem.cs).
+    var pr = sim.Prisoners;
+    Console.WriteLine(string.Create(ci,
+        $"prisoners taken {pr.Taken} held {pr.All.Count} rescued {pr.Rescued} ransomed {pr.Ransomed} worked {pr.Worked} won over {pr.WonOver} released {pr.Released}"));
     // How often soldiers teamed up on each combo move (CombatSystem.Combos.cs): all sides together, then each side's own.
     var c = sim.Combat;
     Console.WriteLine(string.Create(ci,

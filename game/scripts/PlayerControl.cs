@@ -236,6 +236,8 @@ public partial class PlayerControl : Node
     /// <summary>The world as you know it (under fog of war, as you last saw it): what clicks hit.</summary>
     private VoxelWorld World => Fog.World;
 
+    private readonly Dictionary<int, int> _selectedOwner = new(); // each selected unit's owner when last looked at
+
     /// <summary>
     /// Drops units and buildings that no longer exist, refreshes the units inside a box being dragged, and
     /// works out what the build or road tool would place under the cursor.
@@ -245,6 +247,11 @@ public partial class PlayerControl : Node
         int before = _selected.Count;
         // Units that are gone, and other players' units that have gone out of sight.
         _selected.RemoveAll(id => _sim.Units.IndexOf(id) is var i && (i < 0 || !Fog.Shows(i)));
+        // Units that changed hands while selected: taken prisoner (Units/PrisonerSystem.cs), won over or captured.
+        // They are no longer the unit picked; one picked as it now stands stays.
+        _selected.RemoveAll(id => _selectedOwner.TryGetValue(id, out int was) && _sim.Units.Owner[_sim.Units.IndexOf(id)] != was);
+        _selectedOwner.Clear();
+        foreach (int id in _selected) _selectedOwner[id] = _sim.Units.Owner[_sim.Units.IndexOf(id)];
         if (_selected.Count != before)
         {
             _selectedSet.Clear();

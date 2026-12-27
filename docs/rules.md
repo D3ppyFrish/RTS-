@@ -7211,7 +7211,8 @@ kill it throws down its weapons and gives up instead: it lives on at most 10% of
 and becomes its captor's prisoner. A unit gives up only once a match (taken again, it dies), only to a side with a
 town hall, and no side holds more than 12 prisoners at once; past that, or between allies or under a truce, the blow
 kills as before. So beaten armies still melt away and matches do not drag on. Town guard, mercenaries, illusions,
-units aboard a ship, disguised skinchangers and relic bearers never give up.
+units aboard a ship, disguised skinchangers and relic bearers never give up, and the Gravebound take no prisoners:
+they reap the dead.
 A prisoner kneels with its hands up for 2 seconds, then is marched, hands bound, at 60% pace to its captor's
 nearest town hall, and held there. It takes no orders, does not fight, is not attacked on its own, and does not
 count against housing. Its captor picks, from the prisoner buttons in the unit panel (a choice made on the march
@@ -7227,7 +7228,7 @@ is carried out at the hall), or after 30 seconds held puts it to work by default
 A prisoner with a soldier of its own side within 3 columns and none of the captor's fighters within 6 is freed on
 the spot; it runs home broken. Every few seconds its own side's idle automatic soldiers within 14 columns (not
 holding ground, not on a job) go to free it. A captor left with no town hall lets all its prisoners go.
-Computer players choose at once: ransom when the other side can pay, win over a costly soldier while they have
-housing to spare, otherwise put to work; from Easy up they also buy back their own veterans, or anyone when they
+Computer players choose at once: win over while they have housing to spare, else ask a ransom of a side that can pay
+and has at most half their soldiers (so ransoms do not keep a war going), otherwise put to work; from Easy up they also buy back their own veterans, or anyone when they
 can pay twice over (`AI/AiPlayer.Prisoners.cs`). Captures count as the fallen in battle reports. Alerts tell
 both sides of a capture, a rescue, a ransom, a release and a soldier won over. `PrisonerTests` checks it.

@@ -270,7 +270,10 @@ public sealed partial class AiPlayer
         foreach (var (id, s) in _spotted)
         {
             // Forgotten after a while, or at once when it saw it fall: in sight at the last look, gone now.
-            if (tick - s.Tick > SpotMemoryTicks || (s.Tick == before && u.IndexOf(id) < 0)) _forget.Add(id);
+            // Or once it is a prisoner or has changed sides (Units/PrisonerSystem.cs): it is no longer in their army.
+            int at = u.IndexOf(id);
+            if (tick - s.Tick > SpotMemoryTicks || (s.Tick == before && at < 0) || (at >= 0 && (u.Subdued[at] || u.Owner[at] != s.Owner)))
+                _forget.Add(id);
         }
         foreach (int id in _forget) _spotted.Remove(id);
     }
