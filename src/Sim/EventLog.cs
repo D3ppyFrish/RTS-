@@ -565,6 +565,12 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Subject"/> its id and <see cref="GameEvent.Def"/> its unit type.
     /// </summary>
     SwallowedFreed,
+    /// <summary>
+    /// One of the player's armies that fell back to regroup goes back in (see <c>Units/ArmySystem.Sense.cs</c>, issue #650):
+    /// (x, z) is where it stands, <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> why
+    /// (<see cref="Units.BackInWhy"/>) and <see cref="GameEvent.Detail"/> its weight in percent of the enemy it fled.
+    /// </summary>
+    ArmyBackIn,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -994,6 +1000,9 @@ public sealed partial class EventLog
 
     internal void ArmySiegeChange(int player, int army, int x, int z, Units.SiegeApproach way, Units.SiegeApproach was, Units.SiegeWhy why) =>
         Add(player, GameEventKind.ArmySiegeChange, x, _sim.World.SurfaceHeight(x, z), z, army, (int)way, (int)was * 256 + (int)why);
+
+    internal void ArmyBackIn(int player, int army, int x, int z, Units.BackInWhy why, int percent) =>
+        Add(player, GameEventKind.ArmyBackIn, x, _sim.World.SurfaceHeight(x, z), z, army, (int)why, percent);
 
     internal void ArmyCounters(int player, int army, int x, int z, int def, Units.UnitRole foe, int foes) =>
         Add(player, GameEventKind.ArmyCounters, x, _sim.World.SurfaceHeight(x, z), z, army, def, (int)foe * 1000 + Math.Min(foes, 999));

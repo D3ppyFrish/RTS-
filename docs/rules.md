@@ -1881,16 +1881,26 @@ give, right after automation each tick, so a replay gives the same orders again.
     straight away from the enemy (`BackOff`). Its soldiers walk there without fighting, in formation if it marches in
     one (keeping its shape, at the pace of the slowest), and those that have caltrops or smoke bombs ready drop them as
     they go.
-  - **Regrouping**: it remembers the enemy weight it fled from (`Army.Threat`) and where (`FledX`/`FledZ`), and looks again
-    whenever the player sees that place. It goes out again once it has waited 30 seconds (`RegroupSeconds`) and the
-    weight of all its soldiers not off healing (healed soldiers and reinforcements walking out to it count) is at least
-    150% of that (`ReengagePercent`); an enemy that has gone counts as nothing. Until then it waits at the rally point,
-    and its hurt soldiers heal as usual.
+  - **Regrouping** (issue #650): it remembers the enemy weight it fled from (`Army.Threat`) and where that enemy stood
+    (their middle, `FledX`/`FledZ`), and looks again whenever the player sees that place. Out of sight, it reckons them a
+    tenth weaker for every 30 seconds unseen (`ThreatFadeSeconds`, `ThreatFadePercent`), down to half (`ThreatFadeMost`):
+    they have moved on, spread out or been hurt, and if it goes back and finds them still strong, reading the battle sends
+    it back again. It waits at least 30 seconds (`RegroupSeconds`), then goes out again (`Regrouping`) once the weight of
+    all its soldiers not off healing (healed soldiers and reinforcements walking out to it count, and the armies of its
+    host by it or fighting there) is 150% of that (`ReengagePercent`), or even odds, 100% (`EvenPercent`), once it is
+    healed (none off healing, its soldiers at 85% of their hit points, `RestedPercent`, and if kept up to strength, none
+    still training for it), reinforced (its own weight 25% more than when it fell back, `ReinforcedPercent`), or 90
+    seconds after it fell back (`PatienceSeconds`). An enemy that has gone counts as nothing. Until then it waits at the
+    rally point, and its hurt soldiers heal as usual. Going back in, it tells the player why ("Army 2 goes back in: its
+    soldiers are healed and the odds are even (at 104% of the enemy it fled)", `GameEventKind.ArmyBackIn`). With 150%
+    alone (before #650), an attacker that had lost a few soldiers hardly ever went back in, and Manual armies won attacks
+    more often than Smart ones.
   - **On or off** (`ArmySenseCommand`, `Army.ReadsBattle`, the Read the battle button): on for a new army. Off, the army
     fights on whatever the odds; turned off while regrouping, it goes out again at once. An army called to charge is
     committed and fights on whatever the odds, until it is given a new goal or called home; a Retreat call ends a
-    regroup. The selection panel shows where it is regrouping and its odds ("outmatched: regrouping at a tower (at 80%
-    of the enemy it fled, back in at 150%)"). The numbers are first guesses.
+    regroup. The selection panel shows where it is regrouping, its odds and what it waits for ("outmatched: regrouping at
+    a tower (at 80% of the enemy it fled; waiting for 100% of the enemy)", "back in at 100% once healed (or 150% now);
+    100% will do in 45s", "waiting for its reinforcements"). The numbers are first guesses.
 - **Siege plan** (`ArmySystem.Siege.cs`, `ArmySiegeTests`): an army attacking a town, once its main body is within 32 columns
   of the building it is after (`SiegeReach`), looks whether it can walk there at all: a search over the walk graph from its
   soldier nearest its middle to a column beside the target, within 16 columns round the two, someone else's gates shut, done

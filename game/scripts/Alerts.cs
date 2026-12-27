@@ -653,6 +653,8 @@ public partial class Alerts : VBoxContainer
                 $"{ArmySystem.LessonDoes((UnitRole)(e.Detail / 1000))}", ScoutColour),
             GameEventKind.ArmySiegeChange => ($"Army {e.Subject} changes its way in: {ArmySystem.DropText((SiegeWhy)(e.Detail % 256))}, " +
                 $"so it stops {ArmySystem.WayName((SiegeApproach)(e.Detail / 256))} and tries {ArmySystem.WayName((SiegeApproach)e.Def)}", ScoutColour),
+            GameEventKind.ArmyBackIn => ($"Army {e.Subject} goes back in: {ArmySystem.BackInText((BackInWhy)e.Def)}" +
+                (e.Detail > 0 ? $" (at {e.Detail}% of the enemy it fled)" : " (the enemy it fled is gone)"), ScoutColour),
             GameEventKind.ArmyCounters => ($"Army {e.Subject} now trains {ArmySystem.Many(content.Units[e.Def])} to replace its losses: " +
                 $"they beat the {e.Detail % 1000} {ArmySystem.FoeWord((UnitRole)(e.Detail / 1000))} you have met", ScoutColour),
             GameEventKind.PowerComing when e.Subject != e.Player =>

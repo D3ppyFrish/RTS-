@@ -136,6 +136,91 @@ public class ArmyRegroupTests
     }
 
     [Fact]
+    public void HealedItGoesBackInAtEvenOdds()
+    {
+        // Issue #650: at 150% alone, an army that fell back hardly ever went in again.
+        var sim = World();
+        var (army, _) = Raise(sim, 3);
+        var foes = Enemies(sim, 12, 60, 60);
+        UntilFallingBack(sim, army);
+        foreach (int id in foes.Skip(3)) sim.Units.Remove(id); // three left: even odds, short of 150%
+        sim.Step();
+        var v = sim.Armies.Regrouping(army);
+        Assert.Equal(RegroupWait.Time, v.Wait);
+        Assert.Equal(ArmySystem.EvenPercent, v.Need); // it fell back before a blow: healed already
+        long seq = sim.Events.NextSeq - 1;
+        for (int t = 0; t < ArmySystem.RegroupSeconds * Tps + 3 * Tps && army.State != ArmyState.Advancing; t++) sim.Step();
+        Assert.Equal(ArmyState.Advancing, army.State);
+        var told = sim.Events.After(seq, 0).Single(e => e.Kind == GameEventKind.ArmyBackIn);
+        Assert.Equal(BackInWhy.Healed, (BackInWhy)told.Def);
+        Assert.Equal(army.Id, told.Subject);
+    }
+
+    [Fact]
+    public void ItSaysWhatItWaitsFor()
+    {
+        var sim = World();
+        var (army, men) = Raise(sim, 3);
+        Enemies(sim, 6, 60, 60);
+        UntilFallingBack(sim, army);
+        sim.Run((int)(army.RegroupUntil - sim.Tick) + Tps);
+        var v = sim.Armies.Regrouping(army);
+        Assert.False(v.Go);
+        Assert.Equal(RegroupWait.Odds, v.Wait); // two to one: healed or not, it needs more soldiers
+        Assert.True(v.PatienceLeft > 0);
+
+        // Hurt, at even odds: it waits to heal.
+        foreach (int id in men) sim.Units.Hp[sim.Units.IndexOf(id)] = sim.MaxHpOf(sim.Units.IndexOf(id)) * 3 / 4;
+        var foes = Enumerable.Range(0, sim.Units.Count).Where(i => sim.Units.Owner[i] == 1).Select(i => sim.Units.Id[i]).ToArray();
+        foreach (int id in foes.Skip(2)) sim.Units.Remove(id);
+        sim.Step();
+        v = sim.Armies.Regrouping(army);
+        Assert.Equal(RegroupWait.Healing, v.Wait);
+        Assert.Equal(ArmySystem.ReengagePercent, v.Need);
+    }
+
+    [Fact]
+    public void ReinforcedItGoesBackInAtEvenOdds()
+    {
+        var sim = World();
+        var (army, _) = Raise(sim, 3);
+        var foes = Enemies(sim, 12, 60, 60);
+        UntilFallingBack(sim, army);
+        foreach (int id in foes.Skip(5)) sim.Units.Remove(id); // five left: 5 to 3
+        sim.Run((int)(army.RegroupUntil - sim.Tick) + Tps);
+        Assert.Equal(ArmyState.FallingBack, army.State);
+
+        // Two more: 5 to 5, and a third more of its own weight.
+        var fresh = Enumerable.Range(0, 2).Select(k => sim.SpawnUnit(0, "spearman", 14 + k * 2, 14)).ToArray();
+        sim.Schedule(sim.Tick, new ArmyCommand(0, fresh, army.Id));
+        long seq = sim.Events.NextSeq - 1;
+        for (int t = 0; t < 5 * Tps && army.State != ArmyState.Advancing; t++) sim.Step();
+        Assert.Equal(ArmyState.Advancing, army.State);
+        Assert.Equal(BackInWhy.Reinforced, (BackInWhy)sim.Events.After(seq, 0).Single(e => e.Kind == GameEventKind.ArmyBackIn).Def);
+    }
+
+    [Fact]
+    public void OutOfSightTheEnemyItFledSeemsWeakerAndItGoesBackToLook()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(128, 16, 128, 3));
+        sim.Fog = true;
+        sim.Economy.PlaceFinished(0, sim.Content.Building("town_hall"), 10, 10);
+        var (army, _) = Raise(sim, 3);
+        Enemies(sim, 6, 52, 52); // two to one: falls back on sight, too strong for even odds
+        for (int t = 0; t < 60 * Tps && army.State != ArmyState.FallingBack; t++) sim.Step();
+        Assert.Equal(ArmyState.FallingBack, army.State);
+        long fled = army.Threat;
+        // At the town hall it cannot see where it fled: its reckoning of the enemy fades, a tenth every 30 seconds.
+        sim.Run(61 * Tps);
+        long now = sim.Armies.ThreatNow(army);
+        Assert.Equal(ArmyState.FallingBack, army.State);
+        Assert.InRange(now, fled / 2, fled - 1);
+        // In time it reckons them even and goes back to look.
+        for (int t = 0; t < 180 * Tps && army.State != ArmyState.Advancing; t++) sim.Step();
+        Assert.Equal(ArmyState.Advancing, army.State);
+    }
+
+    [Fact]
     public void AnArmyThatDoesNotReadTheBattleFightsOn()
     {
         var sim = World();
