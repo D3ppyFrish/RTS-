@@ -72,6 +72,8 @@ spawn shadow_caster 160,401 1
 building barracks 166,393 1
 ticks 20
 $SELECT
+key v
+wait 1
 camera 164,398 330 38 14
 clickui curse
 wait 1
@@ -79,9 +81,6 @@ clickworld 168,g,395
 wait 3
 shot $OUT/ui-casting-curse.png
 print
-$SELECT
-key v
-wait 1
 camera 165,401 330 36 13
 spawn archer 171,402 3 1
 clickui darkness
@@ -90,7 +89,6 @@ clickworld 171,g,402
 wait 2
 shot $OUT/ui-casting-darkness.png
 print
-$SELECT
 camera 163,402 330 38 14
 clickui shadow_step
 wait 1
