@@ -417,7 +417,10 @@ public sealed partial class AiPlayer
         for (int gx = ScoutGrid / 2; gx < w.SizeX; gx += ScoutGrid)
         {
             if (_scouted.Contains((gx, gz)) || (!hidden && sim.Vision.At(Player, gx, gz) != Sight.Unseen)) continue;
-            long d = 2 * Dist2(near.X, near.Z, gx, gz) + Dist2(x, z, gx, gz);
+            // By the distances themselves (in sixteenths of a column), not their squares: by the squares a searcher far
+            // from the place (a wave setting out from home, the scout sent after it) looked a hundred columns and more
+            // short of it first, in the wild between the towns, and their town hall a little beyond it went unfound.
+            long d = 2 * IntMath.ISqrt(Dist2(near.X, near.Z, gx, gz) << 8) + IntMath.ISqrt(Dist2(x, z, gx, gz) << 8);
             if (d < bestD) (bestD, best) = (d, (gx, gz));
         }
         return best;

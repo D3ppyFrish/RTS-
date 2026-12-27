@@ -356,7 +356,7 @@ void fragment() {
         $"work_strokes={_strokes} work_kinds={WorkKinds()} raised={_raised} heals={_heals} heal_gathered={_gathered} spell_effects={_spellFx} " +
         $"held_arrows={_held[(int)Detail.DetailedUnits.Shaft.Arrow]} held_bolts={_held[(int)Detail.DetailedUnits.Shaft.Bolt]} " +
         $"held_darts={_held[(int)Detail.DetailedUnits.Shaft.Dart]} bowstrings={_held[(int)Detail.DetailedUnits.Shaft.String]} " +
-        TreeCuts.Describe() + " " + DescribeCombos() + " " + DescribeTeamwork();
+        TreeCuts.Describe() + " " + DescribeCombos() + " " + DescribeTeamwork() + " " + DescribeCollapses();
 
     /// <summary>Lets the effects ask where a unit's staff or blade is as drawn (see <see cref="UnitRenderer.WeaponTip"/>).</summary>
     public void Follow(UnitRenderer units) => _units = units;
@@ -607,6 +607,9 @@ void fragment() {
         DrawRelicPowers(); // hero relics' quakes, wards, war horns and shrouds (CombatRenderer.Relics.cs)
         DrawTeamwork(now); // soldiers teaming up on combo moves: cover, checks, pincers, finishers (CombatRenderer.Teamwork.cs)
         DrawCombos(now); // elemental combos: lightning in the water, the frozen, shattering, steam (CombatRenderer.Reactions.cs)
+        _collapseCost.Begin();
+        DrawCollapses(now); // buildings coming down: dust, debris, fire and smoke (CombatRenderer.Collapse.cs)
+        _collapseCost.End();
         _lights.Upload();
         _puffs.Upload();
         _pieces = _lights.Count + _puffs.Count + _shots.Count;
