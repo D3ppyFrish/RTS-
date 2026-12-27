@@ -630,7 +630,14 @@ public sealed partial class MonsterSystem
     /// </summary>
     public List<Lair> PlaceSkinchangers() => PlaceWild(raiders: true, guisers: true);
 
-    private List<Lair> PlaceWild(bool raiders, bool burrowers = false, bool guisers = false)
+    /// <summary>
+    /// Match setup, last of all: the oozes' pools (<see cref="UnitDef.Ooze"/> on the lair's monster), spread as
+    /// <see cref="PlaceRaiders"/> spreads the raiding camps. Last, so everything else is where it was before them. Returns
+    /// the lairs placed.
+    /// </summary>
+    public List<Lair> PlaceOozes() => PlaceWild(raiders: true, oozes: true);
+
+    private List<Lair> PlaceWild(bool raiders, bool burrowers = false, bool guisers = false, bool oozes = false)
     {
         var placed = new List<Lair>();
         var monsters = _sim.Content.WildMonsters;
@@ -639,7 +646,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || (def.Guise != null) != guisers || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Coven != null || def.Warlord != null || def.Kraken != null) continue;
+            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || (def.Guise != null) != guisers || (monster.Ooze != null) != oozes || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Coven != null || def.Warlord != null || def.Kraken != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;

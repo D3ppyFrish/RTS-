@@ -1330,5 +1330,33 @@
     "lair": { "lore": "The last of the witches falls by the cauldron and its green glow sputters and goes out. All round the clearing the charms hung in the trees stop turning, and somewhere far off a cursed storehouse smells only of bread again. In the biggest hut, behind jars of things best left unnamed, lie the gifts the townsfolk left on the stump to be spared: coin, crystal and sacks of grain, and over the door hangs the eldest witch's charm of twigs and bone.",
       "pack": 3, "guard": 12, "leash": 18, "reward": { "gold": 150, "crystal": 30, "food": 80 }, "biome": "forest", "count": 1,
       "prizes": { "orcs": { "relic": "hag_charm" }, "settlers": { "relic": "hag_charm" } },
-      "coven": { "first": 600, "every": 300, "range": 160, "cast": 20, "break": 120, "hex": 120, "cut": 25, "pace": 75, "radius": 14, "army": 6, "rot": 3, "rotEvery": 10 } } }
+      "coven": { "first": 600, "every": 300, "range": 160, "cast": 20, "break": 120, "hex": 120, "cut": 25, "pace": 75, "radius": 14, "army": 6, "rot": 3, "rotEvery": 10 } } },
+
+  // Oozes: the enemy blades only make more of (see "ooze" on a unit; CombatSystem.Oozes.cs, MonsterSystem.Oozes.cs). A pool of
+  // two great oozes in the swamps that wells up a new one every "grow" seconds while it stands, up to four. From the
+  // twenty-first minute, every five and a half minutes, it sends two creeping at the nearest storage within 160 columns:
+  // slow, they eat through any wall or building in their way ("corrode" percent of a blow), swallow whoever they strike that
+  // is small enough ("engulf" hit points at most) and digest them ("digest" percent a second) until they are killed. Killed
+  // by a blade, a shot or a blow, an ooze splits into "pieces" smaller ones ("splits"); fire and magic burn it away whole
+  // and hurt it "burns" percent. First guesses for playtesting.
+  { "id": "great_ooze", "name": "Great ooze", "role": "monster",
+    "description": "A quivering heap of green slime as tall as a man, welling up out of pools in the swamps. It creeps slowly at the nearest storehouse and eats through walls and gates as if they were bread, and it swallows whoever it strikes whole: a worker, an archer or a spearman sealed inside it is digested in half a minute unless the ooze is killed first. Cut it, shoot it or club it and it splits into two oozes, and each of those into two oozelings; burn it with fire pots or blast it with spells and it boils away whole, taking twice the harm. Meet it with shots and casters, keep your blades for the small ones, and knock the pool's rim down to stop them welling up.",
+    "speed": 2.5, "hp": 240, "model": "great_ooze", "damage": 12, "attackTime": 1.6, "range": 1.5, "sight": 9,
+    "attack": "crush", "body": "beast", "bleeds": false,
+    "ooze": { "splits": "ooze", "pieces": 2, "engulf": 90, "digest": 4, "corrode": 400, "burns": 200, "feed": 60 },
+    "lair": { "lore": "The rim of the pool cracks and the last of the slime sinks back into the black water with a long sigh. The pool is shallow once it is still, and on its bottom, picked clean and glinting, lies everything the oozes swallowed and could not digest: belt buckles, spearheads, coins, the iron bands of barrels, and at the very middle a fist-sized lump of green glass that still quivers when it is touched.",
+      "pack": 2, "guard": 10, "leash": 16, "reward": { "food": 40, "wood": 60, "iron": 40, "gold": 80 }, "biome": "swamp", "count": 1, "totem": "ooze_pool",
+      "grow": 75, "growTo": 4,
+      "raid": { "first": 1260, "every": 330, "party": 2, "range": 160, "carry": 20, "give": 240 },
+      "prizes": { "orcs": { "relic": "quivering_core" }, "settlers": { "relic": "quivering_core" } } } },
+  { "id": "ooze", "name": "Ooze", "role": "monster",
+    "description": "Half of a great ooze, cut in two: a wobbling green blob the size of a pony that still eats through wood and swallows workers and archers whole. Killed by a blade, a shot or a blow it splits again into two oozelings; fire and magic burn it away.",
+    "speed": 3, "hp": 100, "model": "ooze", "damage": 8, "attackTime": 1.4, "range": 1.25, "sight": 8,
+    "attack": "crush", "body": "beast", "bleeds": false,
+    "ooze": { "splits": "oozeling", "pieces": 2, "engulf": 50, "digest": 4, "corrode": 400, "burns": 200, "feed": 30 } },
+  { "id": "oozeling", "name": "Oozeling", "role": "monster",
+    "description": "A little blob of green slime the size of a dog, quick and hungry, the last of a split ooze. It is too small to swallow anyone or to split again: one good blow ends it.",
+    "speed": 4, "hp": 35, "model": "oozeling", "damage": 4, "attackTime": 1, "range": 1, "sight": 7,
+    "attack": "crush", "body": "beast", "bleeds": false,
+    "ooze": { "corrode": 200, "burns": 200 } }
 ]

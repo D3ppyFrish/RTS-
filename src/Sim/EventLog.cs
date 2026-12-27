@@ -548,6 +548,17 @@ public enum GameEventKind : byte
     /// ruin's index, <see cref="GameEvent.Subject"/> the wardfire's, <see cref="GameEvent.Detail"/> how many of them burn now.
     /// </summary>
     WardfireLit,
+    /// <summary>
+    /// An ooze swallowed one of the player's units (see <c>Units/CombatSystem.Oozes.cs</c>): (x, y, z) is where,
+    /// <see cref="GameEvent.Subject"/> the swallowed unit's id, <see cref="GameEvent.Def"/> its unit type and
+    /// <see cref="GameEvent.Detail"/> the ooze's unit type.
+    /// </summary>
+    Swallowed,
+    /// <summary>
+    /// One of the player's units swallowed by an ooze fell out alive when the ooze was killed: (x, y, z) is where,
+    /// <see cref="GameEvent.Subject"/> its id and <see cref="GameEvent.Def"/> its unit type.
+    /// </summary>
+    SwallowedFreed,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -907,6 +918,14 @@ public sealed partial class EventLog
     /// <summary>Tells the player their listening post drove one of the lair's burrowers up at (x, y, z).</summary>
     internal void DrivenUp(int player, int x, int y, int z, Units.Lair lair) =>
         Add(player, GameEventKind.DrivenUp, x, y, z, lair.Id, lair.Monster.Index);
+
+    /// <summary>Tells the player an ooze of type <paramref name="ooze"/> swallowed their unit <paramref name="id"/> (of type <paramref name="def"/>) at (x, y, z).</summary>
+    internal void Swallowed(int player, int x, int y, int z, int id, int def, int ooze) =>
+        Add(player, GameEventKind.Swallowed, x, y, z, id, def, ooze);
+
+    /// <summary>Tells the player their unit <paramref name="id"/> (of type <paramref name="def"/>) fell out of a killed ooze alive at (x, y, z).</summary>
+    internal void SwallowedFreed(int player, int x, int y, int z, int id, int def) =>
+        Add(player, GameEventKind.SwallowedFreed, x, y, z, id, def);
 
     /// <summary>Tells the player they saw a worker they never trained walking in from the wilds at (x, y, z).</summary>
     internal void StrangerSeen(int player, int x, int y, int z, Units.Lair lair) =>

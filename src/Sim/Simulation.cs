@@ -571,6 +571,8 @@ public sealed class Simulation
             // The witch covens last of all, so every other lair and camp is where it was before them; none in a story mission
             // (each is played as it was made) or in Survival (the waves are the threat there).
             if (Mission == null && Survival < 0) Monsters.PlaceCovens();
+            // The oozes' pools after even those, for the same reasons (MonsterSystem.Oozes.cs).
+            if (Mission == null && Survival < 0) Monsters.PlaceOozes();
         }
         return towns;
     }

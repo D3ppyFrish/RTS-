@@ -671,6 +671,7 @@ public sealed partial class AiPlayer
         else home.Remove(_scout);
         DragonStep(sim, hall, home, issue); // a dragon over the town (AiPlayer.Dragon.cs)
         KrakenStep(sim, home, issue); // a kraken holding one of its ships (AiPlayer.Kraken.cs)
+        OozeStep(sim, home, issue); // an ooze holding one of its units (AiPlayer.Oozes.cs)
         HuntStep(sim, hall, home, GuardPercent, issue);
         DelveStep(sim, hall, home, GuardPercent, issue);
         EventStep(sim, hall, home, GuardPercent, issue); // world events (AiPlayer.WorldEvents.cs)

@@ -25,6 +25,9 @@ namespace Rts.Sim.Automation;
 ///    enemy, and the player gets an alert (<see cref="GameEventKind.TownNeedsHelp"/>), also when nobody was near to
 ///    send. Still outweighed with every spare soldier sent, it calls the player's allies to help the town too (see
 ///    <see cref="CallAllies"/>). Armies set to defend the towns answer raids on their own (see ArmySystem.cs).
+/// 4. When an ooze has swallowed one of the player's units within <see cref="AlarmReach"/> of the hall (see
+///    CombatSystem.Oozes.cs), it sends up to <see cref="RescueParty"/> spare soldiers within <see cref="HelpReach"/> to
+///    cut it out, shooters and casters first (blades only split the ooze), less those of the player's already on it.
 /// </summary>
 public sealed partial class AutomationSystem
 {
@@ -72,6 +75,7 @@ public sealed partial class AutomationSystem
         }
 
         KeepTownGuard(hall, focus, p, cx, cz);
+        if (_sim.Combat.Swallowed.Count > 0) Rescue(hall, p);
 
         if (enemy < 0) return;
         long ours = Defenders(hall, p);
@@ -191,6 +195,43 @@ public sealed partial class AutomationSystem
         if (ids.Count > 0) Issue(new AttackMoveCommand(p, ids.ToArray(), hall.AlarmX, hall.AlarmZ));
         after = ours;
         return ids.Count;
+    }
+
+    /// <summary>The most soldiers a governor sends at an ooze holding one of the town's own swallowed.</summary>
+    public const int RescueParty = 4;
+
+    /// <summary>Sends spare soldiers at each ooze near the hall that holds one of player p's units swallowed (see the class notes).</summary>
+    private void Rescue(Building hall, int p)
+    {
+        var u = U;
+        var c = _sim.Combat;
+        foreach (int s in c.Swallowed)
+        {
+            int t = u.IndexOf(s);
+            if (t < 0 || u.Owner[t] != p || u.IndexOf(u.Engulfed[t]) is not (>= 0 and var o)) continue;
+            int ox = u.X[o].FloorToInt(), oz = u.Z[o].FloorToInt();
+            if (hall.ColumnDistance(ox, oz) > AlarmReach) continue;
+            int on = 0;
+            for (int i = 0; i < u.Count; i++)
+                if (u.Owner[i] == p && u.Target[i] == u.Id[o]) on++;
+            if (on >= RescueParty) continue;
+            var near = new List<(int Shoots, long D, int Id)>();
+            for (int i = 0; i < u.Count; i++)
+            {
+                if (!Spare(i, p)) continue;
+                int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+                if (hall.ColumnDistance(x, z) > HelpReach) continue;
+                var def = _sim.Content.Units[u.Def[i]];
+                long dx = x - ox, dz = z - oz;
+                near.Add((def.IsRanged || CombatSystem.Sears(def) ? 0 : 1, dx * dx + dz * dz, u.Id[i]));
+            }
+            if (near.Count == 0) continue;
+            near.Sort();
+            int n = Math.Min(RescueParty - on, near.Count);
+            var ids = new int[n];
+            for (int k = 0; k < n; k++) ids[k] = near[k].Id;
+            Issue(new AttackCommand(p, ids, u.Id[o]));
+        }
     }
 
     /// <summary>Ticks between a governor's calls on the player's allies to help its town.</summary>

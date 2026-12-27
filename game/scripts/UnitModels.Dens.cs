@@ -143,6 +143,12 @@ public static partial class UnitModels
             .Box(-16, 0, 15, -13, 1, 17, HivePaperDark).Box(-2, 0, 15, 1, 0, 17, HivePaper)
             .Box(10, 0, 18, 11, 1, 19, HornetAmber).Box(12, 0, 18, 12, 1, 19, HornetBlack)          // dead hornets
             .Box(-11, 0, -18, -10, 1, -17, HornetAmber).Box(-12, 0, -18, -12, 1, -17, HornetBlack),
+        // Oozes: round their pool, puddles of green slime, slimed stones and the bones of what they ate, picked clean.
+        "great_ooze" => new Builder()
+            .Box(-18, 0, -17, -13, 0, -13, OozeGreen).Box(-17, 1, -16, -15, 1, -15, OozeLight)            // slime puddles
+            .Box(13, 0, 12, 18, 0, 16, OozeDeep).Box(14, 0, -16, 17, 2, -13, Rock).Box(15, 3, -15, 16, 3, -14, OozeGreen)
+            .Box(-17, 0, 10, -14, 1, 13, Rock).Box(-16, 2, 11, -15, 2, 12, OozeDeep)
+            .Box(-4, 0, 15, 0, 0, 16, Bone).Box(2, 0, 16, 2, 1, 18, Bone).Box(-10, 0, -18, -8, 0, -17, Bone),
         // Rockmaws: round their pit, heaps of churned earth thrown up out of the hill, broken rock, and the tunnels' mouths
         // fallen in where they came and went.
         "rockmaw" => new Builder()

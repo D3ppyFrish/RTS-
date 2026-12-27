@@ -54,6 +54,8 @@ public sealed partial class CombatSystem
         if (Flanks(def) && InBackLine(j)) w = w * FlankWeight / 100;
         // An enemy to set off an elemental combo on: lightning into the water, a heavy blow on the frozen, fire on the ice (CombatSystem.Elements.cs).
         if (Combo(i, def, j)) w = w * ComboWeight / 100;
+        // An ooze: shots, fire and magic go for it, blades leave one that splits, everyone frees their own (CombatSystem.Oozes.cs).
+        if (target.Ooze != null) w = w * OozePercent(i, def, j, target) / 100;
         // An enemy that has left itself open or stands alone (CombatSystem.Openings.cs).
         w = w * OpeningPercent(j) / 100;
         // A hero sizes up enemy heroes and bosses, finishes the wounded and guards its side's other heroes (CombatSystem.HeroTactics.cs).
