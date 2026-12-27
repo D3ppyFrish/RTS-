@@ -578,7 +578,12 @@ public partial class CombatRenderer
         {
             if (b.State != BuildingState.Active || !b.Damaged || !_fog.Shows(b)) continue;
             int stage = SiegeRenderer.StageOf(b);
-            bool alight = b.LastHitKind == HitKind.Fire && b.LastHurt >= 0 && tick - b.LastHurt < FireLasts * Tps;
+            // A building set ablaze by a torch has its roof fire and smoke drawn by Ambience.AddBuildingFire. The torch's
+            // scorching is fire damage too, which drew a second full fire with its own smoke over that one; here it only
+            // burns at the holes the damage has opened (none while it is whole).
+            bool torched = b.Ablaze > 0;
+            if (torched && stage == 0) continue;
+            bool alight = !torched && b.LastHitKind == HitKind.Fire && b.LastHurt >= 0 && tick - b.LastHurt < FireLasts * Tps;
             if (stage == 0 && !alight) continue;
             if (!_scars.TryGetValue(b.Id, out var scar)) _scars[b.Id] = scar = new Scar();
             if (scar.Lost != b.Lost) Read(b, scar);
@@ -586,7 +591,8 @@ public partial class CombatRenderer
             bool burns = alight || (scar.Flammable && !b.Def.IsRampart);
             if (!burns && (b.Def.IsRampart || stage < 3)) continue;
             int flames = !burns ? 0 : alight ? 2 + stage * 2 : stage == 3 ? 4 : stage == 2 ? 1 : 0;
-            int smokes = alight ? 1 + stage : stage;
+            if (torched) flames = stage;
+            int smokes = torched ? 0 : alight ? 1 + stage : stage;
             float dark = burns ? (alight || stage == 3 ? 1f : 0.7f) : 0.15f;
             float size = 0.7f + 0.22f * stage + (alight ? 0.2f : 0f);
             for (int k = 0; k < scar.Spots.Count && k < Math.Max(flames, smokes); k++)

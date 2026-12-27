@@ -319,9 +319,14 @@ public partial class UnitRenderer : Node3D
     private readonly Dictionary<int, (float X, float Z, float Up)> _knocks = new();
 
     /// <summary>Seconds a boarder takes to leap from one deck to another (see <see cref="Leap"/>).</summary>
-    private const float LeapTime = 0.6f;
+    private const float LeapTime = 0.8f;
     /// <summary>How high (blocks) over the line between the decks a leaping boarder's arc rises.</summary>
-    private const float LeapHeight = 1.6f;
+    private const float LeapHeight = 2.6f;
+    /// <summary>
+    /// Seconds between one boarder's leap and the next of those crossing together (they cross at one tick in the rules; a
+    /// ragged rush reads as a boarding, a row springing as one does not).
+    /// </summary>
+    private const float LeapStagger = 0.13f;
     // Per unit id aboard a boat: the boat it was on at the last frame, where it was drawn, and a leap under way from
     // there to its new deck (the time it began, -1 for none). The look only: the rules move it from deck to deck at once.
     private readonly Dictionary<int, (int Boat, float X, float Y, float Z, float FromX, float FromY, float FromZ, float Since)> _decks = new();
@@ -340,10 +345,11 @@ public partial class UnitRenderer : Node3D
             _decks[id] = (boat, x, y, z, 0f, 0f, 0f, -1f);
             return (x, y, z);
         }
-        if (d.Boat != boat) d = (boat, d.X, d.Y, d.Z, d.X, d.Y, d.Z, now);
+        if (d.Boat != boat) d = (boat, d.X, d.Y, d.Z, d.X, d.Y, d.Z, now + (int)((uint)id * 2654435761u >> 29) % 4 * LeapStagger);
         float t = d.Since < 0f ? 1f : (now - d.Since) / LeapTime;
         float dx = x, dy = y, dz = z;
-        if (t < 1f)
+        if (t <= 0f) (dx, dy, dz) = (d.FromX, d.FromY, d.FromZ); // waiting its turn on the rail
+        else if (t < 1f)
         {
             float e = t * t * (3f - 2f * t);
             dx = Mathf.Lerp(d.FromX, x, e);
