@@ -156,6 +156,7 @@ namespace Rts.Game;
 ///                         --detail-fine=off draws them no finer than the middle level
 ///                         --streaks=off leaves out the streak a rigged unit's weapon leaves in the air as it cuts
 ///                         --beasts=off draws the beasts on four legs in one stiff piece, as before they had bones
+///                         --wings=off holds wings on the back (the Fey's) still, as before they had bones
 ///                         --crawlers=off does the same for those on many legs (the Deepfolk, the giant spider and crab)
 ///                         (see Detail/DetailedUnits.Beasts.cs)
 ///                         --parries=off draws every blow in close getting through, as before blows met weapons and

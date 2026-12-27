@@ -4,7 +4,8 @@ using Godot;
 namespace Rts.Game.Detail;
 
 /// <summary>
-/// Wings on the back (the Fey's sprite, wisp and thorn knight; <see cref="Skeleton.HasWing"/>): a bone for each side's,
+/// Wings on the back (the Fey's sprite, wisp, thorn knight, enchanter, worker, healer and sapper;
+/// <see cref="Skeleton.HasWing"/>): a bone for each side's,
 /// which the chest carries and which turns about where the wings grow from the back, so they sweep back and forward
 /// as an insect's do. What they do follows what the unit is doing: a slow fan as it stands, with a shiver now and
 /// then; a fast beat as it moves, wider the faster it goes; drawn back as it winds up a blow and thrown open as the

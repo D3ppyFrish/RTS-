@@ -137,6 +137,7 @@ LEG_L, LEG_R, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6
 # thin sheets that grow from the back and stand out behind and beside the body are wings of their own (a fairy's), a
 # part each side, not the chest's or the head's (see backwings).
 HINTS = {'sprite': {'backwings': True}, 'wisp': {'backwings': True}, 'thorn_knight': {'backwings': True},
+         'fey_worker': {'backwings': True}, 'fey_healer': {'backwings': True}, 'fey_sapper': {'backwings': True}, 'enchanter': {'backwings': True},
          'glider': {'wings': True, 'thick': 0.03}, 'dragon': {'wings': True, 'thick': 0.02}, 'skyreaver': {'wings': True, 'thick': 0.035}, 'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
          'gnoll': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}, 'werewolf': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16},
          'witch': {'hat': 0.17}}
@@ -1129,7 +1130,8 @@ def backwings(R, P, J, notes):
     body become a part each side (WING_L, WING_R), with the joint each turns about where it grows from the back.
     A sheet is taken where it is behind the body or well clear of it, whichever of the chest and the head stage one
     gave it to; what of it lies close against the body stays the body's and bends with the wing as skin does. Hair
-    and a crown are thin too, but do not reach out to the side: they stay the head's."""
+    and a crown are thin too, but do not reach out to the side: they stay the head's. A cloak reaches out as a wing
+    does, but hangs down to the knees or the ground, where no wing goes: it stays the back's."""
     h = R.h
     X, Y, Z = P.shape
     cx = J['waist'][0]
@@ -1154,6 +1156,8 @@ def backwings(R, P, J, notes):
         xs = np.nonzero(me.any((1, 2)))[0] + box[0].start
         left, right = cx - xs[0], xs[-1] - cx
         if max(left, right) < 0.2 * h: continue
+        # a sheet that hangs down past the thighs is a cloak, however far it spreads (the enchanter's leaves)
+        if np.nonzero(me.any((0, 2)))[0][0] + box[1].start - R.lo < 0.3 * h: continue
         view = P[box]
         if min(left, right) >= 0.2 * h:
             # one sheet across the back: each side of the middle is that side's wing
