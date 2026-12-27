@@ -1521,7 +1521,8 @@ its commands played back ends the same. An order of the player's always comes fi
   wood, and 60 stone when it takes stone, stay in hand after paying. The automatic workers build it like any
   upgrade. All numbers are first guesses for playtesting.
   **Roads** (`AutomationSystem.GovernorRoads.cs`, `GovernorRoadTests`): once you have the Roads tech, a governor (Zones
-  or On) paves its town, every 20 seconds (`RoadTicks`) when nothing else was ordered that turn and you have 8 workers,
+  or On) paves its town, every 20 seconds (`RoadTicks`) when no building, blueprint or wall was ordered that turn and you have 8 workers
+  (ahead of upgrading the town and strengthening the wall, which would otherwise spend the stone down first),
   one road at a time, as your road tool would (1 stone a block). First a road from the hall to each finished storehouse
   of the town, then from the town's nearest storage to each quarry, mine and smelter, nearest the hall first; then a
   **link road** to your nearest other finished town hall within 192 columns (`LinkFar`), straight from hall to hall in
