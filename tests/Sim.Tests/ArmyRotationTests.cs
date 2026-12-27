@@ -166,4 +166,27 @@ public class ArmyRotationTests
         Assert.Equal(new ArmyRotateCommand(1, 7, false), log.Commands[0].Command);
         Assert.Contains("12 army-rotate 1 7 off", log.ToString());
     }
+
+    [Fact]
+    public void SteppingBackGoesIntoTheLogAndBack()
+    {
+        var log = CommandLog.Parse("rts-log 1\nseed 1\nworld 32 16 32\nticks 20\n12 step-back 1 on 4,9\n");
+        var c = Assert.IsType<StepBackCommand>(log.Commands[0].Command);
+        Assert.Equal((1, true), (c.PlayerId, c.On));
+        Assert.Equal(new[] { 4, 9 }, c.Ids);
+        Assert.Contains("12 step-back 1 on 4,9", log.ToString());
+    }
+
+    [Fact]
+    public void SteppingBackMarksOnlyTheSoldiersOwn()
+    {
+        var (sim, _, front, _, _) = Line();
+        int i = sim.Units.IndexOf(front);
+        sim.Schedule(sim.Tick, new StepBackCommand(Me + 1, new[] { front }, true));
+        Steps(sim, 1);
+        Assert.False(sim.Units.SteppedBack[i]);
+        sim.Schedule(sim.Tick, new StepBackCommand(Me, new[] { front }, true));
+        Steps(sim, 1);
+        Assert.True(sim.Units.SteppedBack[i]);
+    }
 }

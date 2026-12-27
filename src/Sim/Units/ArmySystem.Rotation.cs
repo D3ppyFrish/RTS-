@@ -72,6 +72,16 @@ public sealed partial class ArmySystem
     /// <summary>The most pairs of an army (or a computer player's wave) that change places a second.</summary>
     public const int MaxSwaps = 2;
 
+    /// <summary>Marks the player's soldiers stepped back behind the line or back in it (a computer player's wave).</summary>
+    internal void Apply(StepBackCommand c)
+    {
+        foreach (int id in c.Ids)
+        {
+            int i = U.IndexOf(id);
+            if (i >= 0 && U.Owner[i] == c.PlayerId) U.SteppedBack[i] = c.On;
+        }
+    }
+
     /// <summary>Turns swapping out the wounded on or off for the player's army; off, those resting rejoin the line at once.</summary>
     internal void Apply(ArmyRotateCommand c)
     {
@@ -203,7 +213,7 @@ public sealed partial class ArmySystem
         var u = U;
         issue(new AttackCommand(owner, new[] { u.Id[s.Fresh] }, s.Foe));
         issue(new MoveCommand(owner, new[] { u.Id[s.Wounded] }, s.X, s.Z, s.Y));
-        u.SteppedBack[s.Wounded] = true;
+        issue(new StepBackCommand(owner, new[] { u.Id[s.Wounded] }, true));
     }
 
     /// <summary>A soldier resting that has got to its place (nothing to do) chases nobody from there.</summary>
@@ -211,6 +221,9 @@ public sealed partial class ArmySystem
     {
         if (i >= 0 && Idle(i)) U.SteppedBack[i] = true;
     }
+
+    /// <summary>True if soldier (index) has got to its rest and is not yet marked as stepped back (a computer player's wave).</summary>
+    internal bool WantsKeepBack(int i) => i >= 0 && Idle(i) && !U.SteppedBack[i];
 
     /// <summary>
     /// True if soldier i, resting since its swap until tick <paramref name="until"/>, is done: back to

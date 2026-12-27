@@ -633,6 +633,13 @@ public sealed record ArmyLearnCommand(int PlayerId, int Army, bool On) : Command
 public sealed record ArmyRotateCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
 /// <summary>
+/// Marks the player's soldiers as stepped back behind the line (on) or back in it (off): one stepped back chases nobody from
+/// where it rests (see ArmySystem.Rotation.cs). Computer players' waves swap out their wounded with it. Not a
+/// <see cref="UnitsCommand"/>, so the wave's order filters leave it alone.
+/// </summary>
+public sealed record StepBackCommand(int PlayerId, int[] Ids, bool On) : Command(PlayerId);
+
+/// <summary>
 /// Gives the player's army a battle plan (see <see cref="Units.ArmySystem"/>, ArmySystem.Plans.cs): its rules, "when this
 /// happens, do that", looked at in order once a second; with no rules, the rules of the ready-made <paramref name="Plan"/>,
 /// or with <see cref="Units.BattlePlan.None"/> no plan at all. A plan named with rules marks which ready-made plan they are.

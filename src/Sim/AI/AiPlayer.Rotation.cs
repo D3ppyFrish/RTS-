@@ -41,12 +41,12 @@ public sealed partial class AiPlayer
             int i = u.IndexOf(id);
             if (i >= 0 && _wave.Contains(id) && !sim.Combat.Hurt(i) && !sim.Armies.Rested(i, until, kind))
             {
-                sim.Armies.KeepBack(i);
+                if (sim.Armies.WantsKeepBack(i)) issue(new StepBackCommand(Player, new[] { id }, true));
                 continue;
             }
             _resting.RemoveAt(k);
             if (i < 0) continue;
-            u.SteppedBack[i] = false;
+            if (u.SteppedBack[i]) issue(new StepBackCommand(Player, new[] { id }, false));
             _rested.Add((id, tick + ArmySystem.SwapGapTicks));
         }
         if (_wave.Count < 2) return;
