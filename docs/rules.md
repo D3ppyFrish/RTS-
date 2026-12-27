@@ -6422,7 +6422,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   does not find the town empty: `AiPlayer.FreeForAllGuardPercent`, issue #324), sets out when it is worth 150% of the
   enemy army and a scout has been for a look at their town in the last 3 minutes, or been chased off
   trying (with no one fast enough to scout, it goes without). Soldiers trained while the wave is out
-  follow it in groups of 8. While a wave of its own is looking for the enemy (it set out for a guess, or
+  follow it in groups of 8, from beyond the guard: with two or more rivals still in, never fewer at home than
+  the guard the wave left (another rival may come while it is away); against one rival the guard is the usual
+  share of those at home, so the soldiers trained since go to the wave rather than wait at home while it is
+  worn away. While a wave of its own is looking for the enemy (it set out for a guess, or
   has razed every building it knew of), a rider looks too, one of the wave's if it has one: it covers
   the ground several times as fast, and goes back to the wave once there is something to go for. A wave in a fight falls back when it is worth less than 60% of the enemies
   it sees round it, and comes home when it is down to a quarter of its soldiers; either way it counts

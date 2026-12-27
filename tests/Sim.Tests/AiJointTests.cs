@@ -22,12 +22,13 @@ public class AiJointTests
     /// Player 0 at (20, 96) with <paramref name="mine"/> spearmen (12 first, so that it takes the enemy to have started
     /// with as many, the rest a second later), player 1 (no orders) at (170, 96) with 4 spearmen holding by its town hall.
     /// </summary>
-    private static (Simulation Sim, AiPlayer Ai) Scene(AiLevel level, int mine, bool testMode = false)
+    private static (Simulation Sim, AiPlayer Ai) Scene(AiLevel level, int mine, bool testMode = false, bool third = false)
     {
         var sim = TestWorlds.Sim(TestWorlds.Flat(192, 16, 192, Ground));
         sim.TestMode = testMode; // to kill soldiers off (SandboxUnitsCommand)
         sim.Map.Starts.Add(new StartArea(0, 20, Ground + 1, 96));
         sim.Map.Starts.Add(new StartArea(1, 170, Ground + 1, 96));
+        if (third) sim.Map.Starts.Add(new StartArea(2, 96, Ground + 1, 176)); // a second rival, off to the side
         sim.PlaceStartingBuildings();
         for (int k = 0; k < 12; k++) sim.SpawnUnit(0, "spearman", 10 + k % 10, 106 + k / 10 * 2);
         var guards = new List<int>();
@@ -171,14 +172,15 @@ public class AiJointTests
     }
 
     /// <summary>
-    /// Hard: soldiers trained while a joint attack is out go after it only from beyond the guard the wave left at home.
-    /// The guard used to be reckoned again as a share of those at home, so one more soldier trained took all but two of
-    /// it out to the attack, and a counter-raid found the town empty.
+    /// Hard, with two rivals in: soldiers trained while a joint attack is out go after it only from beyond the guard the
+    /// wave left at home. The guard used to be reckoned again as a share of those at home, so one more soldier trained
+    /// took all but two of it out to the attack, and a counter-raid found the town empty.
     /// </summary>
     [Fact]
     public void JointReinforcementsLeaveTheGuardTheWaveLeftAtHome()
     {
-        var (sim, ai) = Scene(AiLevel.Hard, 36);
+        var (sim, ai) = Scene(AiLevel.Hard, 36, third: true);
+        Assert.Equal(2, ai.RivalsInPlay(sim));
         Assert.True(Play(sim, ai, () => ai.JointArmies.Count >= 2, 4 * 60 * Tps), Story(ai));
         Play(sim, ai, () => false, 2 * Tps); // the armies formed
         var u = sim.Units;
@@ -197,6 +199,33 @@ public class AiJointTests
         for (int k = 0; k < AiPlayer.JoinSize; k++) sim.SpawnUnit(0, "spearman", 10 + k, 114);
         Assert.True(Play(sim, ai, () => ai.Journal.Any(j => j.Text.Contains("from home to army")), 20 * Tps), Story(ai));
         Assert.True(Home().Count >= guard, $"{Home().Count} at home of a guard of {guard}\n" + Story(ai));
+    }
+
+    /// <summary>
+    /// Hard, against one rival: the guard is reckoned again as a share of those at home, so a group trained while the
+    /// joint attack is out goes to it even when that takes some of the guard the wave left. Kept whole, that guard held
+    /// back every soldier trained after a big wave while the wave was worn away, and Hard lost to Classic (the AI
+    /// matches of seeds 4 and 5).
+    /// </summary>
+    [Fact]
+    public void AgainstOneRivalReinforcementsMayTakeFromTheGuardTheWaveLeft()
+    {
+        var (sim, ai) = Scene(AiLevel.Hard, 36);
+        Assert.Equal(1, ai.RivalsInPlay(sim));
+        Assert.True(Play(sim, ai, () => ai.JointArmies.Count >= 2, 4 * 60 * Tps), Story(ai));
+        Play(sim, ai, () => false, 2 * Tps); // the armies formed
+        var u = sim.Units;
+        List<int> Home() => Enumerable.Range(0, u.Count).Where(i => u.Owner[i] == 0 && sim.Content.Units[u.Def[i]].Id == "spearman")
+            .Select(i => u.Id[i]).Where(id => sim.Armies.Of(id) == null).ToList();
+        int guard = Home().Count;
+        Assert.True(guard > AiPlayer.LeastGuard + 1, $"{guard} left at home");
+
+        // Just enough more for a group: the group goes, and with it some of the guard, down to the share of those at home.
+        for (int k = 0; k < AiPlayer.JoinSize; k++) sim.SpawnUnit(0, "spearman", 10 + k, 114);
+        Assert.True(Play(sim, ai, () => ai.Journal.Any(j => j.Text.Contains("from home to army")), 20 * Tps), Story(ai));
+        Play(sim, ai, () => false, 5 * Tps);
+        Assert.True(Home().Count < guard, $"{Home().Count} at home of a guard of {guard}\n" + Story(ai));
+        Assert.True(Home().Count >= AiPlayer.LeastGuard, $"{Home().Count} at home\n" + Story(ai));
     }
 
     [Fact]
