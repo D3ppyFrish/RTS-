@@ -1870,7 +1870,9 @@ give, right after automation each tick, so a replay gives the same orders again.
   fighting, and goes out again once it has 90% of its (new) full strength.
 - **Reading the battle** (`ArmySystem.Sense.cs`, `ArmySenseTests`, `ArmyRegroupTests`): once a second an army going about a
   goal sizes up the enemy soldiers the player sees within 20 columns of its main body (`SizeUpRadius`; not wild monsters,
-  beaten or running units, workers, caravans or carts) against its main body, each unit weighing its hit points times
+  beaten or running units, workers, caravans or carts) against its main body and its other soldiers within those 20 columns
+  not off healing (riders off hunting casters and archers kiting are in that fight too: counted on the main body alone, two
+  even armies each fell back at first sight of the other without a blow, and waited for good), each unit weighing its hit points times
   the damage it deals a second (`Power`). It falls back to regroup when it is outmatched two to one or worse
   (`OutmatchedPercent`), or when the fight is going against it (`Losing`): the enemy is at least 120% of it
   (`LosingPercent`) and, since it last took stock (every 5 seconds, `StockSeconds`), it has lost at least 15% of its
@@ -1903,8 +1905,15 @@ give, right after automation each tick, so a replay gives the same orders again.
     target wins (columns), where every 10% of its health lost counts 2 columns nearer (`DamageColumnsPer10`), a gate counts 12
     nearer when the army has rams (`GateBonus`, a ram breaks one twice as fast) and every enemy tower within 8 of it counts 10
     further (`TowerCover`, `TowerPenalty`); ties to the straighter way. It keeps to that breach while it stands; when it falls
-    into a thick wall, the next section on the way is picked.
-  - **Breaking it**: rams, sappers, siege soldiers and the melee all strike that one breach.
+    into a thick wall, the next section on the way is picked. A breach none of the army's soldiers sent at it has got to (within 2
+    columns) for 30 seconds while it simply broke through (not bombarding, tunnelling or climbing; `UnreachedSeconds`,
+    `Army.Unreached`), say with rubble heaped and craters dug at its foot by its own catapults, is given up for the next best
+    section for the rest of the siege.
+  - **Breaking it**: rams, sappers, siege soldiers and the melee all strike that one breach. Like any soldier sent at a wall
+    or gate from outside, each goes to stand by its outer face (`EconomySystem.SpotOutside`, `CombatSystem.ShutIn`: away from
+    what it shuts in, the building it breaks through for or its owner's nearest town hall within 48 columns), not by its
+    inner face because that is a column nearer: a ram coming at the north wall of a ring from the west used to stand
+    there for good, the inner face being out of its reach.
   - **Catapults** (busy or not) shoot the enemy tower within 8 of the breach that is within 4 columns past their range first
     (`CoveringTower`, `SiegeLook`), then the breach; one with an enemy soldier in its dead ground backs off 8 columns.
   - **The screen**: enemy soldiers within 9 columns of a siege machine are fought by up to 4 of the army's melee
@@ -1949,8 +1958,10 @@ give, right after automation each tick, so a replay gives the same orders again.
     - *The player's choice* (`ArmySiegeApproachCommand`, the Way in button beside Siege plan: its choice, break through, over the
       wall, under the wall, towers first; right click steps back): kept. When it fails the army says so and tries it again; one it
       cannot do at all (no catapults, no sappers or siege tower, nowhere to dig) it breaks through instead, saying why.
-    - Computer players' armies break through, as their siege plan always did (they give their armies that way when they form
-      them); the other ways are the player's for now. All numbers are first guesses.
+    - Computer players' armies go by their own choice too, as a player's new army does (they broke through, whatever they
+      had, until the playtest of 27 December 2026: with ladders or a siege tower that took a walled town 0 times in 3 in a
+      siege lab, the army's own choice 2 or 3 times). Between computer players it seldom matters: the Orcs build no wall and the
+      Settlers' wall keeps its gates, so a computer player's army is hardly ever walled out by another. All numbers are first guesses.
   - **On or off** (`ArmySiegeCommand`, `Army.Siege`, the Siege plan button beside Attack a town): on for a new army. Off, it
     attacks a town as before. The selection panel shows how it is getting in ("Siege: walled out, breaking through the gate at
     66,54, raising a ladder"). Like the rest of the army's orders it acts only through the commands a player could give, and

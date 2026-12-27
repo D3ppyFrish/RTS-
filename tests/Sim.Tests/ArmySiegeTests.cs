@@ -219,4 +219,31 @@ public class ArmySiegeTests
         }
         Assert.Equal(Play(), Play());
     }
+
+    [Fact]
+    public void ASoldierSentAtTheFarSideOfARingOfWallGoesRoundToItsOuterFace()
+    {
+        // The north wall seen from the west: its inner face is a column nearer than its outer one, but shut in.
+        var (sim, _) = Town("stone_wall");
+        int id = sim.SpawnUnit(0, "spearman", 34, 56);
+        var wall = sim.Buildings.AtColumn(70, North)!;
+        int health = wall.Health;
+        sim.Schedule(sim.Tick, new AttackBuildingCommand(0, new[] { id }, wall.Id));
+        Until(sim, () => wall.Health < health, 60, "the wall struck");
+        Assert.True(sim.Units.Z[I(sim, id)].FloorToInt() < North, "from outside the ring");
+    }
+
+    [Fact]
+    public void ABreachNobodyCanGetAtIsGivenUpForAnother()
+    {
+        var (sim, _) = Town("stone_wall", gate: (71, North));
+        // Rock heaped high all along the gate's outer face: nowhere to stand by it from outside.
+        TestWorlds.Box(sim.World, 66, 4, North - 3, 76, 9, North - 1, BlockType.Bedrock);
+        var (army, _) = Raise(sim, "spearman", "spearman", "spearman", "spearman", "battering_ram");
+        Until(sim, () => army.Step == SiegeStep.Breaching, 60, "breaching");
+        int first = army.Breach;
+        Until(sim, () => army.Breach != first && army.Breach != 0, ArmySystem.UnreachedSeconds + 30, "another breach");
+        Assert.Contains(first, army.Unreached);
+        Until(sim, () => sim.Buildings.Get(army.Breach) is { } b && b.LastHitBy == 0, 60, "the new breach struck");
+    }
 }
