@@ -262,6 +262,12 @@ public static class UiIcons
             "....l.......", "....i.......", "..kiIik.....", "....I.......", "...k.k...l..", ".........i..",
             ".......kiIik", ".l.......I..", ".i......k.k.", "kiIik.......", "..I....r....", ".k.k...R....",
         },
+        // Dig in (field works): a spade over a row of stakes slanted at the enemy, on a bank of earth.
+        ["dig_in"] = new[]
+        {
+            "........kkk.", ".......ksssk", "......kssssk", ".....kbksssk", "....kbk.kkk.", "...kbk......",
+            "..kbk.......", "o....o....o.", "bb..bb...bb.", ".bb..bb...bb", "uuuuuuuuuuuu", "BBuBBBuBBBBu",
+        },
         // Glamour: a little winged fey and two shimmering copies of it, with sparks of magic.
         ["glamour"] = new[]
         {

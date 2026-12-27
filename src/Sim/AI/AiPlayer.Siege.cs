@@ -55,7 +55,10 @@ public sealed partial class AiPlayer
     /// True for unit i if it is a hero that fights hand to hand (one that can duel: not ranged, a caster, a worker, a flyer,
     /// a boat or a machine): its waves take it along rather than leave it at home, so rival heroes meet.
     /// </summary>
-    private static bool LeadsWave(Simulation sim, int i) => i >= 0 && sim.Content.Units[sim.Units.Def[i]] is var d && d.Hero
+    private static bool LeadsWave(Simulation sim, int i) => i >= 0 && LeadsWaveDef(sim.Content.Units[sim.Units.Def[i]]);
+
+    /// <summary>True for a unit type whose units lead the waves (see <see cref="LeadsWave"/>).</summary>
+    private static bool LeadsWaveDef(UnitDef d) => d.Hero
         && !d.IsRanged && !d.Flies && !d.IsBoat && !d.Machine && d.Role is not (UnitRole.Worker or UnitRole.Caster);
 
     private static bool EngineAt(Simulation sim, int i) => i >= 0 && sim.Content.Units[sim.Units.Def[i]] is var d && (Engine(d) || Bomber(d));

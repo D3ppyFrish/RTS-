@@ -44,7 +44,7 @@ public static partial class Sculpted
     /// </summary>
     private static readonly HashSet<string> Unlimbed = new()
     {
-        "rider", "lancer", "outrider", "horselord", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "tusker", "giant_rider", "raptor_rider", "wild_huntsman",
+        "rider", "lancer", "outrider", "horselord", "grave_rider", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "tusker", "giant_rider", "raptor_rider", "wild_huntsman",
         "centaur_archer", "centaur_lancer", "skitterling", "spitter", "burrower", "treant", "sprite", "wisp", "brood_champion", "thorn_knight",
         "wolf", "boar", "deer", "shade_stalker", "blight_hound", "giant_spider", "giant_hornet", "cave_crawler", "giant_crab",
         "bog_horror", "cave_wyrm", "blight_brute", "blight_horror", "dusk_warden", "catapult", "battering_ram",

@@ -222,7 +222,16 @@ public partial class Sounds : Node3D
             if (!shot.Ranged)
             {
                 blows++;
-                if (shot.Blocked) Want(Sfx.ShieldBlock, to);
+                // Stopped on a weapon or a shield (UnitRenderer.Meetings.cs): steel rings on steel, anything else knocks.
+                if (UnitRenderer.Live?.MeetingOf(shot) is { Stopped: true } met)
+                {
+                    if (met.Quiet) continue;
+                    bool two = met.Kind == MeetKind.Clashed;
+                    float tone = 0.94f + 0.12f * ((shot.Attacker * 7 + shot.Tick) % 5) / 4f;
+                    if (met.Sparks) Want(Sfx.SwordClash, met.Point, gainDb: two ? 1f : -1f, pitch: tone * (two ? 0.96f : 1.05f));
+                    else Want(Sfx.ShieldBlock, met.Point, gainDb: -2f, pitch: tone * (met.Kind == MeetKind.Shielded ? 1f : 1.25f));
+                }
+                else if (shot.Blocked) Want(Sfx.ShieldBlock, to);
                 else Landed(shot, def, to, false);
                 continue;
             }
@@ -363,6 +372,27 @@ public partial class Sounds : Node3D
 
         foreach (var f in c.Finishes)
             if (f.Tick == tick && Seen(f.X, f.Z)) Want(Sfx.Finisher, At(f.X, f.Y, f.Z), gainDb: f.Boss ? 3f : 0f, pitch: f.Boss ? 0.85f : 1f);
+        // Soldiers teaming up on combo moves (CombatSystem.Combos.cs): each has a sound of its own. One horn for all who
+        // go in for the same rider; a finisher is the heroes' finishing blow, quicker and lighter, heavier when it kills.
+        int horned = 0;
+        foreach (var m in c.Combos)
+        {
+            if (m.Tick != tick || !Seen(m.X, m.Z)) continue;
+            var at = At(m.X, m.Y, m.Z);
+            switch (m.Kind)
+            {
+                case ComboKind.ShieldCover: Want(Sfx.ComboCover, at); break;
+                case ComboKind.SpearCheck: Want(Sfx.ComboCheck, at); break;
+                case ComboKind.CounterCharge:
+                    if (m.Target != horned) Want(Sfx.ComboHorn, at);
+                    horned = m.Target;
+                    break;
+                case ComboKind.Pincer: Want(Sfx.ComboPincer, at); break;
+                default:
+                    Want(Sfx.Finisher, at, gainDb: m.Killed ? -1f : -4f, pitch: m.Killed ? 1.08f : 1.25f);
+                    break;
+            }
+        }
         foreach (var w in c.Windups)
             if (w.Began == tick && Seen(w.X, w.Z))
             {
@@ -442,6 +472,7 @@ public partial class Sounds : Node3D
     private static float Weight(Sfx s) => s switch
     {
         Sfx.BossSlam or Sfx.BossWindup or Sfx.Finisher or Sfx.TowerFall => 4f,
+        Sfx.ComboCheck or Sfx.ComboPincer or Sfx.ComboCover or Sfx.ComboHorn => 3f,
         Sfx.Groan or Sfx.Whoosh or Sfx.TimberCrash or Sfx.MasonryCrash => 2.2f,
         Sfx.Blast or Sfx.Conduct or Sfx.Shatter or Sfx.Freeze or Sfx.SpellEarth or Sfx.SpellWater or Sfx.SpellDark or Sfx.SpellSleep => 2.5f,
         Sfx.IceBreak or Sfx.Drain or Sfx.Grow => 2f,
@@ -538,6 +569,9 @@ public partial class Sounds : Node3D
         Sfx.HeavyImpact or Sfx.SmokePuff or Sfx.Melt => -11f,
         Sfx.Blast or Sfx.Rumble or Sfx.TreeFall or Sfx.SpellEarth or Sfx.SpellWater or Sfx.SpellDark or Sfx.Shatter or Sfx.Conduct => -8f,
         Sfx.Finisher or Sfx.BossWindup => -6f,
+        Sfx.ComboCheck => -7f,
+        Sfx.ComboCover or Sfx.ComboPincer => -9f,
+        Sfx.ComboHorn => -12f,
         Sfx.BossSlam or Sfx.TowerFall => -4f,
         Sfx.TimberCrash or Sfx.MasonryCrash => -7f,
         Sfx.Groan or Sfx.Whoosh => -9f,

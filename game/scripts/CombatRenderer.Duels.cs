@@ -87,6 +87,8 @@ public partial class CombatRenderer
             if (t < 0 || by < 0 || combat.DuelFoe(t) != by || !_fog.Shows(t)) continue;
             float f = age / 6f;
             var mid = DuelAt(t, 1.4f).Lerp(DuelAt(by, 1.4f), 0.4f);
+            // Where the two are drawn crossing blades, if they are (UnitRenderer.Meetings.cs).
+            if (_units != null && _units.MeetingOf(s) is { Stopped: true } met) mid = met.Point;
             if (age < 2) Lamp(mid, DuelWhite, 1.6f * (1 - age / 2f), 4f * bs);
             Glint(mid, (0.5f + 0.5f * f) * bs, With(DuelWhite, 1f - f), turn: s.Tick * 0.7f);
             Halo(mid, (0.3f + 0.9f * f) * bs, With(DuelGold, 0.8f * (1 - f)), band: 0.15f);

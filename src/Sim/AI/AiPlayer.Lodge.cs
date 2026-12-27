@@ -216,7 +216,7 @@ public sealed partial class AiPlayer
             if (picked.Contains(id) || _masons.Contains(id) || _passMiners.Contains(id) || id == _stonecutter || AtHall(id) || u.Held[i]) continue;
             bool ok = pass switch
             {
-                0 => u.Job[i] == UnitJob.None && u.Order[i] == UnitOrder.Idle && Free(sim, i),
+                0 => u.Job[i] == UnitJob.None && u.Order[i] == UnitOrder.Idle,
                 1 => u.Job[i] == UnitJob.Gather && u.JobBlock[i] == BlockType.Wood && u.CarryAmount[i] == 0,
                 _ => u.Job[i] == UnitJob.Gather && !OnFood(u, i) && u.CarryAmount[i] == 0,
             };

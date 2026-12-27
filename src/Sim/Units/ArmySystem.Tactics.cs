@@ -5,7 +5,7 @@ namespace Rts.Sim.Units;
 
 /// <summary>The ways an army changes how it fights to suit the enemy in front of it (see <c>ArmySystem.Tactics.cs</c>).</summary>
 [Flags]
-public enum ArmyTactic : byte
+public enum ArmyTactic : ushort
 {
     None = 0,
     /// <summary>The enemy hits an area (mages, catapults, giants): the army marches and stands spread out.</summary>
@@ -24,6 +24,8 @@ public enum ArmyTactic : byte
     Topple = 64,
     /// <summary>The army's own colossus is beset: its soldiers near turn on the foes at it, first those it is weak to.</summary>
     Escort = 128,
+    /// <summary>Holding its ground with the enemy in sight but not yet on it: its soldiers throw up field works that suit the enemy (stakes against riders, trenches against archers, barricades otherwise), and pitch a camp in quiet times.</summary>
+    DigIn = 256,
 }
 
 /// <summary>
@@ -268,6 +270,9 @@ public sealed partial class ArmySystem
             if (!a.Committed && archers * 100 >= ours * KiteRangedPercent && mix.SlowMelee * 100 >= mix.Total * KitePercent) t |= ArmyTactic.Kite;
             if (mix.Big >= 0) t |= ArmyTactic.GangUp;
         }
+        // Digging in where it holds, against the enemy in sight but not yet on it, or a camp in quiet times (ArmySystem.DigIn.cs).
+        var dig = DigPlan(a, body, mix, engaged);
+        if (dig != null) t |= ArmyTactic.DigIn;
         // Colossi (ArmySystem.Colossi.cs): bringing down theirs, keeping ours.
         int theirs = EnemyColossus(a);
         if (theirs >= 0) t |= ArmyTactic.Topple;
@@ -280,6 +285,8 @@ public sealed partial class ArmySystem
             t |= ArmyTactic.Brace;
             mix = mix with { RiderX = bx, RiderZ = bz };
         }
+        // Bracing for a charge or rushing the archers, it has no time to dig.
+        if ((t & (ArmyTactic.Brace | ArmyTactic.Rush)) != 0) t &= ~ArmyTactic.DigIn;
         if (!AdaptsNow(a)) t = ArmyTactic.None; // with adapting off, only what its plan forces
         t = (t | planOn) & ~planOff;
         // A spear wall with no riders faces the enemy's middle; a rush with no archers goes at it.
@@ -296,6 +303,7 @@ public sealed partial class ArmySystem
         a.BigFoe = mix.Big >= 0 ? u.Id[mix.Big] : 0;
         // Spreading out, or done rushing: the main body takes fresh orders at once.
         if ((t & ~was & ArmyTactic.Spread) != 0 || (was & ~t & ArmyTactic.Rush) != 0) a.Fresh = true;
+        if ((t & (ArmyTactic.Brace | ArmyTactic.Rush)) == 0) KeepDigging(a, body, engaged);
         if (t == ArmyTactic.None) return false;
 
         if ((t & ArmyTactic.Hunt) != 0) HuntSoft(a, body);
@@ -304,6 +312,7 @@ public sealed partial class ArmySystem
         if ((t & ArmyTactic.GangUp) != 0 && (mix.Big < 0 || mix.Big != theirs)) GangUp(a, body, mix.Big); // a colossus: only what hurts it
         if ((t & ArmyTactic.Kite) != 0) KeepAway(a, body, archerSpeed);
         if ((t & ArmyTactic.Rush) != 0) Rush(a, body, mix, (was & ArmyTactic.Rush) == 0);
+        if ((t & ArmyTactic.DigIn) != 0 && dig != null) DigIn(a, body, dig.Value);
         if ((t & ArmyTactic.Brace) != 0)
         {
             Brace(a, body, mix, (was & ArmyTactic.Brace) == 0);

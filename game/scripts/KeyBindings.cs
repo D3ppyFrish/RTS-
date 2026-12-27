@@ -187,6 +187,7 @@ public static class KeyBindings
             new("molt", Powers, "Molt", Ctrl(Key.M)),
             new("smoke", Powers, "Smoke bomb", Ctrl(Key.B)),
             new("caltrops", Powers, "Caltrops", Ctrl(Key.F)),
+            new("dig_in", Powers, "Dig in", CtrlShift(Key.D)),
             new("stampede", Powers, "Stampede", Ctrl(Key.S)),
             new("gaze", Powers, "Gaze", Ctrl(Key.G)),
             new("shadow_step", Powers, "Shadow step", Ctrl(Key.H)),

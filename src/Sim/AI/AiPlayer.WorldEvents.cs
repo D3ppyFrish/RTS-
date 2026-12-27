@@ -168,6 +168,7 @@ public sealed partial class AiPlayer
         var ready = new List<int>(home);
         ready.RemoveAll(_mending.Contains);
         ready.RemoveAll(id => Hurt(sim, u.IndexOf(id), HealedPercent));
+        ready.RemoveAll(id => LeadsWave(sim, u.IndexOf(id))); // its champion is kept for the waves and the town's defence (hero duels)
         int guard = Math.Max(LeastGuard, home.Count * guardPercent / 100);
         int spare = Math.Min(ready.Count - guard, e.Def.Kind == WorldEventKind.Fair ? FairParty : EventPartyMost);
         if (spare < (e.Def.Kind == WorldEventKind.Fair ? 1 : LeastHunt)) return;
@@ -303,7 +304,7 @@ public sealed partial class AiPlayer
         {
             if (u.Owner[i] != Player || sim.Content.Units[u.Def[i]].Role != UnitRole.Worker || u.Rout[i] > 0 || _starDiggers.Contains(u.Id[i])) continue;
             if (_passMiners.Contains(u.Id[i]) || _woodSent.Contains(u.Id[i]) || _charcoalers.Contains(u.Id[i]) || AtHall(u.Id[i])) continue;
-            bool idle = u.Job[i] == UnitJob.None && u.Order[i] == UnitOrder.Idle && !u.Held[i] && Free(sim, i);
+            bool idle = u.Job[i] == UnitJob.None && u.Order[i] == UnitOrder.Idle && !u.Held[i];
             bool common = u.Job[i] == UnitJob.Gather && u.JobBlock[i] is BlockType.Stone or BlockType.Wood && u.CarryAmount[i] == 0;
             if (!idle && !common) continue;
             near.Add((idle ? 0 : 1, Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), cx, cz), u.Id[i]));

@@ -17,6 +17,10 @@ public enum BeastBone
     Neck, Head, Tail,
     ForeUpL, ForeLoL, ForeUpR, ForeLoR,
     HindUpL, HindLoL, HindUpR, HindLoR,
+    /// <summary>The rider on its back, where it has one: body, arms and all it holds, turning where it sits on the forequarters. Its legs are the beast's.</summary>
+    Rider,
+    /// <summary>The rider's head, on its body.</summary>
+    RiderHead,
 }
 
 /// <summary>How a beast strikes: what its blows look like (<see cref="DetailedUnits"/>).</summary>
@@ -28,6 +32,23 @@ public enum BeastBlow
     Gore,
     /// <summary>Rears and strikes with its forefeet.</summary>
     Rear,
+    /// <summary>A horse under a rider who does the striking: gathers itself and surges in under the blow.</summary>
+    Ridden,
+    /// <summary>A centaur with a lance: its own body drawn back and turned, then thrown forward behind the point.</summary>
+    Thrust,
+    /// <summary>A centaur with a bow: turned side on and leaning back as it draws, rocked as it looses.</summary>
+    Loose,
+}
+
+/// <summary>How the rider on a beast strikes (<see cref="DetailedUnits"/>): it is in one piece from the saddle up, so it strikes with its whole body.</summary>
+public enum RiderBlow
+{
+    /// <summary>Nobody on its back.</summary>
+    None,
+    /// <summary>Sits back, then leans far in behind a lance or a spear as its mount surges.</summary>
+    Lance,
+    /// <summary>Turns and leans back to one side, then cuts down across its mount's neck.</summary>
+    Slash,
 }
 
 /// <summary>
@@ -36,10 +57,14 @@ public enum BeastBlow
 /// tail, and each leg as an upper and a lower bone with a joint between them, so a foot can be put where the
 /// ground is and the leg folds to reach it. As for a rigged person (<see cref="Skeleton"/>), the tool also says how
 /// far each corner of each triangle follows the bone above its own, so the skin bends at a joint.
+///
+/// A beast that is ridden (a horse and its lancer, a wolf and its orc) is one model: the tool tells the rider from
+/// its mount, and the rider is two more bones, its body and its head. A centaur has the bones of a beast and no
+/// more: its own body from the waist up is its neck, and its head its head.
 /// </summary>
 public sealed class BeastSkeleton
 {
-    public const int Bones = 13;
+    public const int Bones = 15;
 
     /// <summary>The part each bone is drawn from, -1 for none (a beast with no tail).</summary>
     public int[] Part = new int[Bones];
@@ -49,15 +74,22 @@ public sealed class BeastSkeleton
     public Vector3[] Joint = new Vector3[Bones], End = new Vector3[Bones];
     /// <summary>Half the width of its trunk (sculpt units): how high its back lies when it is down on its side.</summary>
     public float Flank;
+    /// <summary>How far out to a side of its middle its rider reaches (sculpt units; 0 with no rider): an axe held out at arm's length.</summary>
+    public float RiderReach;
     public BeastBlow Blow;
     /// <summary>It puts its head down to the ground now and then while it stands: grazing, rooting.</summary>
     public bool Grazes;
+    /// <summary>How the rider on its back strikes, if it has one.</summary>
+    public RiderBlow Rider;
+    /// <summary>Its neck is a body that stands upright on its shoulders: a centaur.</summary>
+    public bool Upright;
 
     public static BeastBone Parent(BeastBone b) => b switch
     {
         BeastBone.Hind or BeastBone.Fore or BeastBone.Tail or BeastBone.HindUpL or BeastBone.HindUpR => BeastBone.Hind,
-        BeastBone.Neck or BeastBone.ForeUpL or BeastBone.ForeUpR => BeastBone.Fore,
+        BeastBone.Neck or BeastBone.ForeUpL or BeastBone.ForeUpR or BeastBone.Rider => BeastBone.Fore,
         BeastBone.Head => BeastBone.Neck,
+        BeastBone.RiderHead => BeastBone.Rider,
         BeastBone.ForeLoL => BeastBone.ForeUpL, BeastBone.ForeLoR => BeastBone.ForeUpR,
         BeastBone.HindLoL => BeastBone.HindUpL,
         _ => BeastBone.HindUpR,
@@ -66,18 +98,32 @@ public sealed class BeastSkeleton
 
 public static partial class Sculpted
 {
-    /// <summary>How each beast strikes (a bite without), and those that graze.</summary>
-    private static readonly Dictionary<string, (BeastBlow Blow, bool Grazes)> BeastWays = new()
+    /// <summary>How each beast strikes (a bite without), those that graze, and how the rider on it strikes.</summary>
+    private static readonly Dictionary<string, (BeastBlow Blow, bool Grazes, RiderBlow Rider)> BeastWays = new()
     {
-        ["boar"] = (BeastBlow.Gore, true),
-        ["deer"] = (BeastBlow.Gore, true),
-        ["pack_pony"] = (BeastBlow.Rear, true),
+        ["boar"] = (BeastBlow.Gore, true, RiderBlow.None),
+        ["deer"] = (BeastBlow.Gore, true, RiderBlow.None),
+        ["pack_pony"] = (BeastBlow.Rear, true, RiderBlow.None),
+        // Horses carry the blow in; a wolf, a boar and a stag strike with their riders.
+        ["rider"] = (BeastBlow.Ridden, false, RiderBlow.Lance),
+        ["lancer"] = (BeastBlow.Ridden, false, RiderBlow.Lance),
+        ["dune_lancer"] = (BeastBlow.Ridden, false, RiderBlow.Lance),
+        ["grave_rider"] = (BeastBlow.Ridden, false, RiderBlow.Lance),
+        ["horselord"] = (BeastBlow.Ridden, false, RiderBlow.Slash),
+        ["dune_captain"] = (BeastBlow.Ridden, false, RiderBlow.Slash),
+        ["outrider"] = (BeastBlow.Ridden, false, RiderBlow.Slash),
+        ["dune_outrider"] = (BeastBlow.Ridden, false, RiderBlow.Slash),
+        ["wolf_rider"] = (BeastBlow.Bite, false, RiderBlow.Lance),
+        ["tusker"] = (BeastBlow.Gore, false, RiderBlow.Slash),
+        ["wild_huntsman"] = (BeastBlow.Gore, false, RiderBlow.Lance),
+        ["centaur_lancer"] = (BeastBlow.Thrust, false, RiderBlow.None),
+        ["centaur_archer"] = (BeastBlow.Loose, false, RiderBlow.None),
     };
 
     /// <summary>Low-poly beasts given bones as the rigs were made (see <see cref="Limbed"/>).</summary>
     public static int BeastCount { get; private set; }
 
-    /// <summary>A beast's rig file as read (see <see cref="BeastSkeleton"/>): parts are numbered 1 to 13 in the order of <see cref="BeastBone"/>, 0 for none.</summary>
+    /// <summary>A beast's rig file as read (see <see cref="BeastSkeleton"/>): parts are numbered from 1 in the order of <see cref="BeastBone"/>, 0 for none.</summary>
     private sealed class BeastFile
     {
         public bool[] Has = new bool[BeastSkeleton.Bones];
@@ -135,6 +181,12 @@ public static partial class Sculpted
     }
 
     /// <summary>
+    /// Under a rider, a slice across the trunk counts towards its flank only if it holds at least one part in this
+    /// many of what the fullest slice holds: the rider's legs out to the side are thin beside the trunk itself.
+    /// </summary>
+    private const int FlankShare = 5;
+
+    /// <summary>
     /// Low-poly beast <paramref name="def"/> (<paramref name="name"/>), whose voxel copy is <paramref name="g"/>, with
     /// the bones of its beast rig file; null if it has none, or the file does not fit the model.
     /// </summary>
@@ -148,11 +200,17 @@ public static partial class Sculpted
             GD.PrintErr($"Beast rig {path} is for a model of another size: make it again with scripts/rig-beast.py");
             return null;
         }
-        // Everything but a tail it must have.
+        // Everything but a tail and a rider it must have, and a rider's head with its body.
         for (int b = 0; b < BeastSkeleton.Bones; b++)
-            if (!file.Has[b] && (BeastBone)b != BeastBone.Tail) return null;
+            if (!file.Has[b] && (BeastBone)b is not (BeastBone.Tail or BeastBone.Rider or BeastBone.RiderHead)) return null;
+        if (file.Has[(int)BeastBone.Rider] != file.Has[(int)BeastBone.RiderHead]) return null;
         var ways = BeastWays.GetValueOrDefault(name[(name.LastIndexOf('/') + 1)..]);
-        var sk = new BeastSkeleton { Blow = ways.Blow, Grazes = ways.Grazes };
+        var sk = new BeastSkeleton
+        {
+            Blow = ways.Blow, Grazes = ways.Grazes, Upright = ways.Blow is BeastBlow.Thrust or BeastBlow.Loose,
+            // A rider nobody has said anything about leans in behind whatever it holds.
+            Rider = !file.Has[(int)BeastBone.Rider] ? RiderBlow.None : ways.Rider == RiderBlow.None ? RiderBlow.Lance : ways.Rider,
+        };
         float ox = g.X / 2f, oz = g.Z / 2f;
         var bones = new List<BeastBone>();
         for (int b = 0; b < BeastSkeleton.Bones; b++)
@@ -175,12 +233,27 @@ public static partial class Sculpted
         }
         var part = new sbyte[file.Part.Length];
         int lowX = g.X, highX = -1;
+        var across = new int[g.X];
         for (int k = 0; k < part.Length; k++)
         {
             part[k] = g.Cells[k] == 0 ? NoPart : partOf[Math.Min((int)file.Part[k], BeastSkeleton.Bones)] is var p && p >= 0 ? p : (sbyte)0;
             if (part[k] != sk.Part[(int)BeastBone.Hind] && part[k] != sk.Part[(int)BeastBone.Fore]) continue;
             int x = k % g.X;
             (lowX, highX) = (Math.Min(lowX, x), Math.Max(highX, x));
+            across[x]++;
+        }
+        int riderPart = sk.Part[(int)BeastBone.Rider];
+        if (riderPart >= 0)
+            for (int k = 0; k < part.Length; k++)
+                if (part[k] == riderPart) sk.RiderReach = Math.Max(sk.RiderReach, MathF.Abs(k % g.X + 0.5f - ox));
+        if (file.Has[(int)BeastBone.Rider] && highX >= lowX)
+        {
+            // Its rider's legs are its own (they grip its sides) and stand out from them, feet and stirrups furthest:
+            // its flank is where its trunk itself ends, not what it would lie propped up on.
+            int most = 0;
+            for (int x = lowX; x <= highX; x++) most = Math.Max(most, across[x]);
+            while (lowX < highX && across[lowX] * FlankShare < most) lowX++;
+            while (highX > lowX && across[highX] * FlankShare < most) highX--;
         }
         sk.Flank = Math.Max(0f, (highX - lowX + 1) / 2f);
         int parts = bones.Count;

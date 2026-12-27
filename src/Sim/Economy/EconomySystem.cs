@@ -145,6 +145,8 @@ public sealed class PlayerEconomy
     internal bool Roads, SpareWorkers, MurderHoles, Salvage, FieldRepairs, CutWebs, Thorns, FairyPaths, ForcedMarch, ReturnToWood, Starsight;
     /// <summary>The most beasts the player's workers may win over and keep at once, 0 if they cannot (<see cref="TechEffectType.Befriend"/>).</summary>
     internal int BefriendMost;
+    /// <summary>The type of its units that win beasts over (a <see cref="TechEffectType.Befriend"/> tech's unit), or null.</summary>
+    internal UnitDef? BefriendBy;
     /// <summary>Its automatic workers win beasts over on their own (see <see cref="AutoBefriendCommand"/>); off from the start.</summary>
     internal bool AutoBefriend;
     /// <summary>Ticks out of the fight after which the player's units bind their own wounds, 0 if they cannot (<see cref="TechEffectType.BindWounds"/>).</summary>

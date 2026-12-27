@@ -81,6 +81,9 @@ public sealed class CombatRules
     /// <summary>How Clan Kage's caltrops cut and hobble (see <see cref="CaltropRules"/>).</summary>
     public CaltropRules Caltrops { get; internal set; } = new();
 
+    /// <summary>How soldiers' field works go up and what they do (see <see cref="FieldWorkRules"/>).</summary>
+    public FieldWorkRules FieldWorks { get; internal set; } = new();
+
     /// <summary>How far and with how many Clan Kage's shadow casters step through the shadows (see <see cref="ShadowStepRules"/>).</summary>
     public ShadowStepRules ShadowStep { get; internal set; } = new();
 
@@ -219,6 +222,50 @@ public sealed class OilRules
     public int Machines { get; internal set; } = 300;
     /// <summary>Ticks a pourer waits, from its pour, before the next.</summary>
     public int WaitTicks { get; internal set; } = 20 * Simulation.TicksPerSecond;
+}
+
+/// <summary>
+/// Field works (every faction's foot soldiers, no tech): stakes, trenches, barricades and camps a soldier throws up
+/// where it stands (see <c>Units/CombatSystem.FieldWorks.cs</c>). Times are ticks, paces and covers percent.
+/// </summary>
+public sealed class FieldWorkRules
+{
+    /// <summary>Ticks a soldier takes to drive in a row of sharpened stakes.</summary>
+    public int StakesTicks { get; internal set; } = 6 * Simulation.TicksPerSecond;
+    /// <summary>Ticks a soldier takes to dig a trench and heap its earth into a bank.</summary>
+    public int TrenchTicks { get; internal set; } = 10 * Simulation.TicksPerSecond;
+    /// <summary>Ticks a soldier takes to put up a barricade of timber and wicker.</summary>
+    public int BarricadeTicks { get; internal set; } = 8 * Simulation.TicksPerSecond;
+    /// <summary>Ticks a soldier takes to pitch a camp: a tent, a fire and a ring of stakes.</summary>
+    public int CampTicks { get; internal set; } = 12 * Simulation.TicksPerSecond;
+    /// <summary>Ticks a finished work stands before it falls into disrepair and is gone.</summary>
+    public int LastTicks { get; internal set; } = 240 * Simulation.TicksPerSecond;
+    /// <summary>The most works a player has standing (and going up) at once; the oldest goes first.</summary>
+    public int Most { get; internal set; } = 32;
+    /// <summary>Hit points a work has; enemies standing in it and riders it stops wear it down.</summary>
+    public int Hp { get; internal set; } = 30;
+    /// <summary>Hit points a rider or a beast that runs onto stakes loses (no armour stops it).</summary>
+    public int StakeDamage { get; internal set; } = 12;
+    /// <summary>Percent of its pace a rider or beast stopped by stakes moves at while it struggles free.</summary>
+    public int StakePace { get; internal set; } = 20;
+    /// <summary>Ticks a rider or beast stopped by stakes struggles to get free.</summary>
+    public int StakeHobbleTicks { get; internal set; } = 2 * Simulation.TicksPerSecond;
+    /// <summary>Percent of its pace a foot soldier picking its way through stakes moves at.</summary>
+    public int StakeFootPace { get; internal set; } = 60;
+    /// <summary>Hit points stakes lose each time they stop a rider or a beast.</summary>
+    public int StakeWear { get; internal set; } = 8;
+    /// <summary>Percent less a unit standing in its side's trench takes from shots and blasts.</summary>
+    public int TrenchCover { get; internal set; } = 40;
+    /// <summary>Percent of its pace an enemy climbing in and out of a trench moves at.</summary>
+    public int TrenchPace { get; internal set; } = 55;
+    /// <summary>Percent less a unit behind its side's barricade takes from shots and blasts.</summary>
+    public int BarricadeCover { get; internal set; } = 30;
+    /// <summary>Percent less a unit behind its side's barricade takes from blows in close.</summary>
+    public int BarricadeGuard { get; internal set; } = 15;
+    /// <summary>Percent of its pace an enemy clambering over a barricade moves at.</summary>
+    public int BarricadePace { get; internal set; } = 45;
+    /// <summary>Columns round a camp its side's units rest in as if at home.</summary>
+    public int CampRadius { get; internal set; } = 4;
 }
 
 /// <summary>

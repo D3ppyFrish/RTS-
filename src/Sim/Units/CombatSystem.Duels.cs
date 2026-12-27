@@ -47,6 +47,13 @@ public sealed partial class CombatSystem
     /// </summary>
     public const int ChallengeRadius = 18;
 
+    /// <summary>
+    /// Columns within which a hero free to duel, fighting on its own, goes to meet a rival hero it sees and would call out but
+    /// that stands further off than <see cref="ChallengeRadius"/>: it makes for it through the fight (issue #613: rival heroes in
+    /// the same battle seldom came within the challenge radius by themselves, so duels were rare).
+    /// </summary>
+    public const int SeekRadius = 40;
+
     /// <summary>Columns round the middle between the two that their duel's ring takes.</summary>
     public const int RingRadius = 4;
 
@@ -80,12 +87,16 @@ public sealed partial class CombatSystem
     /// <summary>Morale the refuser's side loses, and the challenger's takes, as a duel is refused.</summary>
     public const int RefuseMorale = 10;
 
-    /// <summary>How much (percent of the other's might) the hero needs to call it out, by its boldness.</summary>
+    /// <summary>
+    /// How much (percent of the other's might) the hero needs to call it out, by its boldness. A Steady hero calls out an
+    /// equal (it was 110, Cautious 150 and Bold 90: the champions are near equals, so only the orc warchief, the strongest,
+    /// ever called anyone out, issue #613).
+    /// </summary>
     public static int ChallengePercent(HeroBoldness b) => b switch
     {
-        HeroBoldness.Cautious => 150,
-        HeroBoldness.Bold => 90,
-        _ => 110,
+        HeroBoldness.Cautious => 130,
+        HeroBoldness.Bold => 70,
+        _ => 90,
     };
 
     /// <summary>How much (percent of the other's might) the hero needs to take a duel up, by its boldness.</summary>
@@ -144,6 +155,8 @@ public sealed partial class CombatSystem
     public long Parries { get; private set; }
     /// <summary>Finishing moves that ended duels since the match began.</summary>
     public long DuelFinishers { get; private set; }
+    /// <summary>Times a hero set out to meet a rival hero further off than the challenge radius (see <see cref="SeekRadius"/>) since the match began.</summary>
+    public long DuelSeeks { get; private set; }
     /// <summary>Times a soldier stepped out of a duel's ring since the match began.</summary>
     public long RingClears { get; private set; }
 
@@ -349,11 +362,12 @@ public sealed partial class CombatSystem
         {
             if (!CanDuel(i) || !(OwnFight(i) || u.Combat[i] == CombatOrder.Attack)) continue;
             int owner = u.Owner[i];
-            Near(u.X[i], u.Y[i], u.Z[i], Fix64.FromInt(ChallengeRadius), MeleeSearchHeight, owner, allies: false, _duelNear);
-            int best = -1;
-            long bestOdds = 0;
+            Near(u.X[i], u.Y[i], u.Z[i], Fix64.FromInt(SeekRadius), MeleeSearchHeight, owner, allies: false, _duelNear);
+            int best = -1, far = -1;
+            long bestOdds = 0, farOdds = 0;
             long mine = Might(i);
             if (mine <= 0) continue;
+            var challenge = Fix64.FromInt(ChallengeRadius);
             foreach (int j in _duelNear)
             {
                 if (u.Owner[j] >= Simulation.WildPlayer || !CanDuel(j) || !_sim.Vision.SeesUnit(owner, j)) continue;
@@ -361,14 +375,52 @@ public sealed partial class CombatSystem
                 if (u.Order[j] == UnitOrder.Move && !u.FightsOnTheWay(j)) continue;
                 long theirs = Math.Max(1, Might(j));
                 long odds = mine * 100 / theirs;
-                if (odds > bestOdds || (odds == bestOdds && best >= 0 && u.Id[j] < u.Id[best])) (best, bestOdds) = (j, odds);
+                if (Within(i, j, challenge))
+                {
+                    if (odds > bestOdds || (odds == bestOdds && best >= 0 && u.Id[j] < u.Id[best])) (best, bestOdds) = (j, odds);
+                }
+                else if (odds > farOdds || (odds == farOdds && far >= 0 && u.Id[j] < u.Id[far])) (far, farOdds) = (j, odds);
             }
-            if (best < 0) continue;
-            int need = ChallengePercent(u.Boldness[i]);
-            if (Losing(i, best)) need -= DesperatePercent;
-            if (bestOdds < need) continue;
-            CallOut(i, best);
+            if (best >= 0)
+            {
+                int need = ChallengePercent(u.Boldness[i]);
+                if (Losing(i, best)) need -= DesperatePercent;
+                if (bestOdds >= need) CallOut(i, best);
+                continue;
+            }
+            if (far >= 0) Seek(i, far, farOdds);
         }
+    }
+
+    /// <summary>
+    /// Hero i, fighting on its own with no rival hero within <see cref="ChallengeRadius"/>, sees hero j further off (within
+    /// <see cref="SeekRadius"/>): if it would call j out, it makes for it, fighting through whoever stands in its way, to call
+    /// it out once near enough. An attack order of its player's, a guard or holding its ground keeps it where it was told.
+    /// </summary>
+    private void Seek(int i, int j, long odds)
+    {
+        var u = U;
+        if (!OwnFight(i) || u.Target[i] == u.Id[j]) return;
+        int need = ChallengePercent(u.Boldness[i]);
+        if (Losing(i, j)) need -= DesperatePercent;
+        if (odds < need) return;
+        // Already at a rival hero (or a boss) of its own choosing: it fights that one out first.
+        if (u.Target[i] != 0 && u.IndexOf(u.Target[i]) is var t && t >= 0 && Def(t).Hero) return;
+        u.Target[i] = u.Id[j];
+        u.TargetBuilding[i] = 0;
+        u.ChaseRetry[i] = 0;
+        DuelSeeks++;
+    }
+
+    /// <summary>
+    /// True if hero i keeps after rival hero t beyond its sight because it goes to meet it for a duel (see <see cref="Seek"/>):
+    /// both still free to duel, i fighting on its own, t seen and within <see cref="SeekRadius"/>.
+    /// </summary>
+    private bool SeeksDuel(int i, int t)
+    {
+        var u = U;
+        if (!_sim.Heroes.IsHero(t) || !_sim.Heroes.IsHero(i) || u.Owner[t] >= Simulation.WildPlayer) return false;
+        return Within(i, t, Fix64.FromInt(SeekRadius)) && OwnFight(i) && CanDuel(i) && CanDuel(t) && _sim.Vision.SeesUnit(u.Owner[i], t);
     }
 
     /// <summary>True if hero i's side round it is losing the fight with hero j's: under two thirds of its might.</summary>

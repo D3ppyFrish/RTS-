@@ -157,6 +157,8 @@ namespace Rts.Game;
 ///                         --streaks=off leaves out the streak a rigged unit's weapon leaves in the air as it cuts
 ///                         --beasts=off draws the beasts on four legs in one stiff piece, as before they had bones
 ///                         (see Detail/DetailedUnits.Beasts.cs)
+///                         --parries=off draws every blow in close getting through, as before blows met weapons and
+///                         shields (see UnitRenderer.Meetings.cs)
 ///   --golems=N            N stone golems with orc riders (scenery, not units of the rules) north-east of the
 ///                         camera focus, to look at and measure detailed models (--golem-yaw=DEGREES turns them)
 ///   --showcase[=X,Z]      a golem, orcs and wolves (scenery, in player 1's colour) at block (X, Z), by default
@@ -275,6 +277,7 @@ public partial class Main : Node3D
     private SiegeRenderer _siegeRenderer = null!;
     private ItemRenderer _itemRenderer = null!;
     private PenRenderer _penRenderer = null!;
+    private FieldWorksRenderer _worksRenderer = null!;
     private BuildingDressing _dressing = null!;
     private TownLife _townLife = null!;
     private bool _lifeCheck;
@@ -814,6 +817,8 @@ public partial class Main : Node3D
         Detail.DetailedUnits.NearDistance = ArgFloat(_args, "detail-near", 16f);
         Detail.DetailedUnits.Fine = !(_args.TryGetValue("detail-fine", out var fine) && fine == "off");
         Detail.DetailedUnits.Streaks = !(_args.TryGetValue("streaks", out var streaks) && streaks == "off");
+        // Blows in close all getting through, as they were drawn before they met weapons and shields, to compare with.
+        UnitRenderer.Parries = !(_args.TryGetValue("parries", out var parries) && parries == "off");
         GD.Print($"Detailed units built in {Detail.DetailedUnits.BuildMs:F0} ms; triangles (finest/middle/far): " +
                  string.Join(" ", Detail.DetailedUnits.Triangles.Select(t => $"{t.Key}={t.Value}")));
         if (_args.TryGetValue("golems", out var golemArg) && int.TryParse(golemArg, out var golems) && golems > 0)
@@ -884,6 +889,9 @@ public partial class Main : Node3D
         _penRenderer = new PenRenderer();
         _match.AddChild(_penRenderer);
         _penRenderer.Init(_sim, _fog);
+        _worksRenderer = new FieldWorksRenderer();
+        _match.AddChild(_worksRenderer);
+        _worksRenderer.Init(_sim, _fog);
         _dressing = new BuildingDressing();
         _match.AddChild(_dressing);
         _dressing.Init(_sim, _fog, _terrain.Opaque, _terrain.Broken);
@@ -1148,6 +1156,7 @@ public partial class Main : Node3D
         _siegeRenderer.UpdateFrame((float)delta);
         _itemRenderer.UpdateFrame((float)delta);
         _penRenderer.UpdateFrame();
+        _worksRenderer.UpdateFrame((float)delta, alpha);
         _dressing.UpdateFrame((float)delta);
         BuildingStyles.Update(_sim, _chunks.MarkDirty);
         _oreRenderer.UpdateFrame((float)delta);
@@ -1804,7 +1813,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} " +
-               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} conjured={_unitRenderer.Conjured} {_unitRenderer.DescribeBeasts()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} conjured={_unitRenderer.Conjured} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 
@@ -1868,6 +1877,7 @@ public partial class Main : Node3D
         _siegeRenderer.SetSlice(y);
         _itemRenderer.SetSlice(y);
         _penRenderer.SetSlice(y);
+        _worksRenderer.SetSlice(y);
         _oreRenderer.SetSlice(y);
         _unitIcons.Material.SetShaderParameter("slice_y", y);
     }
@@ -2002,6 +2012,9 @@ public partial class Main : Node3D
     }
 
     private Vector3 _labAt;
+
+    /// <summary>Whether <see cref="_labAt"/> is the first lane of --duels, the lanes four columns apart southward.</summary>
+    private bool _labLanes;
     private int _labAcross;
     private float _labGap = 2.5f;
 
@@ -2012,7 +2025,8 @@ public partial class Main : Node3D
     public void LookAtLab(float yaw, float pitch, float distance, float slot, float height)
     {
         float along = slot < 0f ? 0f : (slot - _labAcross / 2f + 0.5f) * _labGap * ChunkMesher.BlockSize;
-        _rig.Position = _labAt + new Vector3(along, height, 0f);
+        _rig.Position = _labLanes ? _labAt + new Vector3(0f, height, Mathf.Max(0f, slot) * 4f * ChunkMesher.BlockSize)
+            : _labAt + new Vector3(along, height, 0f);
         _rig.SetView(yaw, pitch, distance);
     }
 
@@ -2213,10 +2227,15 @@ public partial class Main : Node3D
     /// reaches less one (at most ten columns, or N if given; a column for one that strikes close up). So every kind of
     /// blow, shot and spell can be seen side by side. Either may be given company, as A+E: an E of its side two columns
     /// behind it and one to the south (a healer to tend it, say), the two of them standing their ground.
-    /// Both sides get <see cref="BattleMana"/> mana.
+    /// Both sides get <see cref="BattleMana"/> mana. The camera may come as close as in the lab, and the scripted
+    /// <c>lab YAW PITCH DISTANCE [LANE [HEIGHT]]</c> looks at the middle of a lane (the first if none is given) from
+    /// that far, HEIGHT metres over the ground.
     /// </summary>
     private void SpawnDuels(string spec, int fx, int fz)
     {
+        _labAt = new Vector3(fx + 0.5f, _sim.World.SurfaceHeight(fx, fz) + 1, fz + 0.5f) * ChunkMesher.BlockSize;
+        _labLanes = true;
+        _rig.MinDistance = Math.Min(_rig.MinDistance, 1.2f);
         for (int side = 0; side < 2; side++) _sim.Economy.Player(side).Mana = Math.Max(_sim.Economy.Player(side).Mana, BattleMana);
         UnitDef? Find(string id)
         {

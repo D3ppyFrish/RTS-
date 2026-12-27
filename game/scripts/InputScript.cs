@@ -331,6 +331,32 @@ public sealed class InputScript
                 _untilLeft = 3600;
                 return false;
             }
+            case "untilteam":
+            {
+                // untilteam KIND [N]: until N (1) combo moves of that kind (cover, check, charge, pincer, finisher) have been made
+                // (CombatSystem.Combos.cs); kill: until a finisher that killed its mark is among those just made.
+                string kind = parts.Length > 1 ? parts[1].ToLowerInvariant() : "finisher";
+                int most = parts.Length > 2 ? Int(parts, 2, 1) : 1;
+                static int Kills(Rts.Sim.Simulation sim)
+                {
+                    int n = 0;
+                    foreach (var c in sim.Combat.Combos)
+                        if (c.Kind == Rts.Sim.Units.ComboKind.Finisher && c.Killed) n++;
+                    return n;
+                }
+                _until = () => main.Sim is { } sim && kind switch
+                {
+                    "cover" => sim.Combat.ShieldCovers,
+                    "check" => sim.Combat.SpearChecks,
+                    "charge" => sim.Combat.CounterCharges,
+                    "pincer" => sim.Combat.Pincers,
+                    "kill" => Kills(sim),
+                    _ => sim.Combat.ComboFinishers,
+                } >= most;
+                _untilWhat = $"{most} combo move(s): {kind}";
+                _untilLeft = 3600;
+                return false;
+            }
             case "untilbuilt":
                 // How long a site takes goes by when its builders set out, which a script cannot time to the tick.
                 _until = () =>
@@ -1020,6 +1046,27 @@ public sealed class InputScript
                     crew.RemoveAll(id => u.IndexOf(id) is var c && Rts.Sim.Fix64.Abs(u.X[c] - u.X[b]) + Rts.Sim.Fix64.Abs(u.Z[c] - u.Z[b]) > Rts.Sim.Fix64.FromInt(16));
                 if (boat == 0 || crew.Count == 0) GD.PrintErr($"Input script: no boat or no crew for player {owner} to board");
                 else sim.Schedule(sim.Tick, new BoardCommand(owner, crew.ToArray(), boat));
+                return true;
+            }
+            case "charge":
+            {
+                // charge OWNER X,Z TOX,TOZ: that player's fighting units within 8 columns of X,Z attack-move to TOX,TOZ
+                // (another side's soldiers sent at yours, for field works and other battle scenes).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 4) return true;
+                int owner = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                var from = parts[2].Split(',');
+                var to = parts[3].Split(',');
+                int fx = int.Parse(from[0], CultureInfo.InvariantCulture), fz = int.Parse(from[1], CultureInfo.InvariantCulture);
+                var u = sim.Units;
+                var ids = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < u.Count; i++)
+                    if (u.Owner[i] == owner && u.Hp[i] > 0 && sim.Content.Units[u.Def[i]].CanAttack
+                        && Math.Abs(u.X[i].FloorToInt() - fx) <= 8 && Math.Abs(u.Z[i].FloorToInt() - fz) <= 8)
+                        ids.Add(u.Id[i]);
+                if (ids.Count == 0) GD.PrintErr($"Input script: no units of player {owner} near {parts[2]} to charge");
+                else sim.Schedule(sim.Tick, new AttackMoveCommand(owner, ids.ToArray(),
+                    int.Parse(to[0], CultureInfo.InvariantCulture), int.Parse(to[1], CultureInfo.InvariantCulture)));
                 return true;
             }
             case "tree":

@@ -121,6 +121,17 @@ public partial class CombatRenderer
         var at = tip;
         bool found = false;
         int bx = 0, by = 0, bz = 0;
+        // A soldier digging in (CombatSystem.FieldWorks.cs): clods out of a trench, knocks of timber at the rest.
+        bool trench = false;
+        if (job == UnitJob.None && _sim.Combat.Digging(s.Id) is var dug and >= 0)
+        {
+            if (_sim.Combat.Works[dug].Kind == FieldWorkKind.Trench)
+            {
+                block = BlockType.Soil;
+                trench = true;
+            }
+            else fx.Matter = Matter.Timber;
+        }
         switch (job)
         {
             case UnitJob.Clean:
@@ -190,7 +201,7 @@ public partial class CombatRenderer
             back.Y = 0;
             if (back.LengthSquared() > 0.04f * bs * bs) fx.Way = back.Normalized();
         }
-        if (job == UnitJob.Farm) at.Y = Math.Min(at.Y, s.At.Y + 0.12f * bs); // the hoe comes down into the furrow
+        if (job == UnitJob.Farm || trench) at.Y = Math.Min(at.Y, s.At.Y + 0.12f * bs); // the hoe comes down into the furrow, the spade into the trench
 
         var own = block == BlockType.Air ? ChunkMesher.ColorOf(BlockType.Soil) : ChunkMesher.ColorOf(block);
         switch (fx.Matter)

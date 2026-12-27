@@ -62,8 +62,9 @@
 //                                         march: faster for a while, then winded (numbers: march in roles.json)
 //   thorns                                the player's buildings with thorns (the Elves' living walls) prick whoever strikes
 //                                         them from close up (see "thorns" in buildings.json)
-//   befriend      { most }                the player's workers can win over wild beasts with "befriend" in units.json with
-//                                         food, keeping at most most of them (see "Befriending beasts" in docs/rules.md)
+//   befriend      { unit, most }          the player's units of that type (the Elves' druids, Friends of the wood) can win over
+//                                         wild beasts with "befriend" in units.json with food, keeping at most most of them;
+//                                         those beasts leave such units alone (see "Befriending beasts" in docs/rules.md)
 //   cut_webs                              the player's units cut themselves out of webs: giant spiders' bites and the spider
 //                                         silk's bearer no longer slow them (see "Monsters and taming" in docs/rules.md)
 //   wild_woods    { percent }             the player's fairy rings count that many percent more trees at most (see "The Fey"
@@ -401,6 +402,10 @@
   { "id": "elf_roots", "icon": "roots", "name": "Grasping roots", "faction": "elves", "description": "The druids sing to the roots under the enemy's feet. A druid's thorny bolt that strikes an enemy standing on dry ground roots it to the spot for 3 seconds: it can still strike and shoot what it reaches, but cannot walk, chase or run. It then tears free and cannot be rooted again for 8 seconds, so a druid slows a charge for your archers to shoot, or holds a fleeing foe for your wardens to catch. Machines, ships, heroes and anything standing in water are not held.",
     "cost": { "wood": 60, "food": 40 }, "researchTime": 40, "requires": [ "elf_thornwood", "basic_magic" ],
     "effects": [ { "type": "entangle", "unit": "druid", "seconds": 3, "every": 8 } ] },
+  { "id": "elf_wood_friends", "icon": "paw", "name": "Friends of the wood", "faction": "elves", "requires": [ "basic_magic" ],
+    "description": "The druids learn to call the beasts of the wood as their own. The wolves, wild boars, elk and shade stalkers of the wild leave your druids be, and a druid sets food out for a calm one and sings to it until it follows them home, to fight, scout or guard for you. At most 4 beasts kept at once.",
+    "cost": { "food": 80, "wood": 40 }, "researchTime": 40,
+    "effects": [ { "type": "befriend", "unit": "druid", "most": 4 } ] },
 
   { "id": "reptile_lurkers", "icon": "lurk", "name": "Lurkers' strike", "faction": "reptilians", "description": "The brood learns to wait under the water. A unit of yours lying hidden in the water strikes twice as hard with its first blow coming up out of it, so a pool your shamans flood across the enemy's road is an ambush.",
     "cost": { "food": 40, "wood": 40 }, "researchTime": 40,
@@ -623,10 +628,6 @@
     "description": "Workers learn the beasts' ways from the lair cleared: when to stand still and when to walk on.",
     "cost": { "food": 60, "wood": 20 }, "researchTime": 30,
     "effects": [ { "type": "spare_workers" } ] },
-  { "id": "beast_handling", "icon": "paw", "name": "Beast handling", "requires": [ "beast_lore" ],
-    "description": "Your workers learn to win wild beasts over with food and patience: a worker sets food out for a calm wolf, boar, spider, crab, harpy or other beast and coaxes it until it follows them home, to fight, scout or guard for you. At most 4 beasts kept at once.",
-    "cost": { "food": 80, "wood": 40 }, "researchTime": 40,
-    "effects": [ { "type": "befriend", "most": 4 } ] },
   { "id": "trail_maps", "icon": "trail_map", "name": "Trail maps", "discovery": "town",
     "description": "The town's traders share their scrawled maps of the land: every beast's lair and every town on it.",
     "cost": { "food": 40, "iron": 10 }, "researchTime": 20,

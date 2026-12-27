@@ -85,6 +85,7 @@ public sealed partial class AiPlayer
         ready.RemoveAll(_mending.Contains);
         ready.RemoveAll(id => id == _scout || id == _explorer);
         ready.RemoveAll(id => Hurt(sim, u.IndexOf(id), HealedPercent) || !sim.Ruins.CanSearch(u.IndexOf(id)));
+        ready.RemoveAll(id => LeadsWave(sim, u.IndexOf(id))); // its champion is kept for the waves and the town's defence (hero duels)
         int guard = Math.Max(LeastGuard, home.Count * guardPercent / 100);
         if (ready.Count - guard < RuinParty) return;
 

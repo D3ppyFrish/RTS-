@@ -23,14 +23,21 @@ rigs what stands like a person; this rigs what stands on four legs, from its sha
      own (1 at the joint, falling away along the surface), so the game bends the skin round a joint instead of
      opening it (Detail/Sculpted.Rigged.cs, SkinnedParts).
 
+A beast with a rider (a horse and its lancer, a wolf and its orc: `rider` in BEASTS) is rigged the same once its rider
+is taken off it (find_rider), between steps 2 and 3. The rider is the highest thick thing over its back, followed
+down to where it sits; a spear, a cloak or reins go with whoever holds them, or are shared out along their length.
+The rider gets two bones of its own: its body, arms and weapon, turning where it sits, and its head. Its legs stay
+the beast's, as they grip it, and the beast's back bends behind the saddle rather than under it. A centaur (`torso`)
+is found the same way, but its body from the waist up is the beast's own neck and its head the beast's head.
+
 The file ("RIGB" version 1, gzipped, little endian): the height and the length (file voxels); the number of bones,
 and for each its kind (the order of BeastBone in game/scripts/Detail/Sculpted.Beasts.cs: hind 0, fore 1, neck 2,
 head 3, tail 4, then upper and lower of the foreleg on the -x side 5 6, on the +x side 7 8, of the hind leg on the -x
-side 9 10, on the +x side 11 12), the bone above it (-1 for the hindquarters), its joint and its far end (file
+side 9 10, on the +x side 11 12, a rider's body 13 and head 14), the bone above it (-1 for the hindquarters), its joint and its far end (file
 voxels); the voxel copy's size and a part for each of its voxels (a bone's kind plus 1, 0 for none; x fastest, then y,
 then z); then for the triangles close up and further out, in their files' order, a part each and a weight a corner.
 
-Usage: scripts/rig-beast.py NAME [NAME ...]        (needs numpy and scipy; a few seconds a model)
+Usage: scripts/rig-beast.py NAME [NAME ...]        (needs numpy and scipy; a few seconds a model, a minute with a rider)
        scripts/rig-beast.py --all                  every beast in BEASTS below
        scripts/rig-beast.py --map=OUT.png NAME...  also draws each model from the side, the front and above in
                                                    OUT.png (needs Pillow), every part in its own colour with its joints
@@ -38,7 +45,8 @@ Usage: scripts/rig-beast.py NAME [NAME ...]        (needs numpy and scipy; a few
 Look at the map of every new rig: the hindquarters are white, the forequarters grey, the neck violet, the head pink,
 the tail orange, the legs' upper bones blue and green and their lower bones the paler blue and green. Each leg should
 be one colour above its middle joint and one below, cut where it meets the belly; the head should be all of the head,
-ears, horns and antlers too. Then see it move: the game's --lab=bend:NAME puts every joint through its range in the
+ears, horns and antlers too. A rider is yellow, with all it holds, and its head red; its legs are the grey and white
+of the beast under them. Then see it move: the game's --lab=bend:NAME puts every joint through its range in the
 same colours, --lab=reel:NAME through everything it does. Run it again for a model whenever its mesh or voxel copy
 is made again: the game refuses a rig that does not fit.
 """
@@ -59,12 +67,14 @@ low = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(low)
 LOW, S, EIGHT = low.LOW, low.S, low.EIGHT
 
-HIND, FORE, NECK, HEAD, TAIL, FUL, FLL, FUR, FLR, HUL, HLL, HUR, HLR = range(13)
-NAMES = ['hind', 'fore', 'neck', 'head', 'tail', 'foreUpL', 'foreLoL', 'foreUpR', 'foreLoR', 'hindUpL', 'hindLoL', 'hindUpR', 'hindLoR']
+HIND, FORE, NECK, HEAD, TAIL, FUL, FLL, FUR, FLR, HUL, HLL, HUR, HLR, RIDER, RHEAD = range(15)
+NAMES = ['hind', 'fore', 'neck', 'head', 'tail', 'foreUpL', 'foreLoL', 'foreUpR', 'foreLoR', 'hindUpL', 'hindLoL', 'hindUpR', 'hindLoR',
+         'rider', 'riderHead']
 # bone -> (the bone above it, how far its skin bends from the joint in joint radii)
 PARENT = {FORE: (HIND, 1.1), NECK: (FORE, 0.9), HEAD: (NECK, 0.7), TAIL: (HIND, 4.0),
           FUL: (FORE, 0.9), FLL: (FUL, 1.0), FUR: (FORE, 0.9), FLR: (FUR, 1.0),
-          HUL: (HIND, 0.9), HLL: (HUL, 1.0), HUR: (HIND, 0.9), HLR: (HUR, 1.0)}
+          HUL: (HIND, 0.9), HLL: (HUL, 1.0), HUR: (HIND, 0.9), HLR: (HUR, 1.0),
+          RIDER: (FORE, 0.8), RHEAD: (RIDER, 0.7)}
 LEGS = ((FUL, FLL), (FUR, FLR), (HUL, HLL), (HUR, HLR))
 
 # The beasts, and what a few need told about them (shares of the way from the front of the forelegs to the nose, or of
@@ -75,8 +85,176 @@ LEGS = ((FUL, FLL), (FUR, FLR), (HUL, HLL), (HUR, HLR))
 #   tail_to     or where the tail ends, as a share of the length from behind: for a tail as thick as the body
 #   nose_under  the nose is the front of what is under this share of the height: for horns that reach past it
 #   hip, shoulder   how far up into the body over a leg its top joint is (0.3 without)
+#   rider       it carries a rider, to be told from it
+#   torso       it is a centaur: what stands on its shoulders is its own body
+#   thin        what is thinner than this share of the height is no body (a spear, a cloak, fur; 0.022 without, and
+#               more by itself while the rider and the beast's head stay in one piece)
 BEASTS = {'wolf': {'tail_to': 0.33}, 'boar': {'head': 0.2}, 'deer': {'nose_under': 0.72, 'head': 0.55}, 'shade_stalker': {},
-          'blight_hound': {}, 'pack_pony': {'tail_to': 0.15, 'head': 0.5}}
+          'blight_hound': {}, 'pack_pony': {'tail_to': 0.15, 'head': 0.5},
+          'rider': {'rider': True}, 'lancer': {'rider': True}, 'horselord': {'rider': True}, 'outrider': {'rider': True},
+          'grave_rider': {'rider': True}, 'dune_captain': {'rider': True}, 'dune_lancer': {'rider': True}, 'dune_outrider': {'rider': True},
+          'wolf_rider': {'rider': True}, 'tusker': {'rider': True}, 'wild_huntsman': {'rider': True},
+          'centaur_archer': {'torso': True}, 'centaur_lancer': {'torso': True}}
+
+
+def geodesic(mask, seeds):
+    """rig-lowpoly.py's geodesic (steps from seeds through mask, 6 and 26 neighbours in turn; -1 outside or unreached),
+    by the voxels at the front alone: the same answer, many times sooner on a model as big as a horse and its rider."""
+    X, Y, Z = mask.shape
+    m = np.zeros((X + 2, Y + 2, Z + 2), bool); m[1:-1, 1:-1, 1:-1] = mask
+    sy, sx = Z + 2, (Y + 2) * (Z + 2)
+    offs26 = np.array([dx * sx + dy * sy + dz for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1) if (dx, dy, dz) != (0, 0, 0)])
+    offs6 = np.array([-sx, sx, -sy, sy, -1, 1])
+    d = np.full(m.shape, -1, np.int32)
+    flat, free = d.reshape(-1), m.reshape(-1).copy()
+    s = np.zeros_like(m); s[1:-1, 1:-1, 1:-1] = seeds & mask
+    front = np.flatnonzero(s.reshape(-1))
+    flat[front] = 0; free[front] = False
+    k = 0
+    while len(front):
+        k += 1
+        c = (front[:, None] + (offs6 if k % 2 else offs26)[None, :]).reshape(-1)
+        front = np.unique(c[free[c]])
+        flat[front] = k; free[front] = False
+    return d[1:-1, 1:-1, 1:-1]
+
+
+def opened(B, r):
+    """B without what is thinner than a ball of radius r: a spear, reins, a cloak, the corners of everything."""
+    inside = ndi.distance_transform_edt(B) > r
+    return (ndi.distance_transform_edt(~inside) <= r) & B
+
+
+def find_rider(B, lo, h, hipz, shz, hints, say):
+    """What sits on a beast's back, or stands on a centaur's shoulders: {'all': its voxels, 'head': its head's, 'seat':
+    where it turns on the beast, 'neck': where its head turns, 'top': the top of its head, 'back': how far back it sits}.
+
+    Its top is the highest thing over the back that is not thin. It is followed down from there slice by slice until
+    its slice is the beast's own back (it has the hips and the shoulders in it): the slice above is where it sits. What
+    is thick above that and in one piece with what was followed is its body; if that takes in the beast's head (hands
+    on its neck), less is counted as thick until they part, and failing that each voxel goes with the nearer. A thin
+    thing (a spear, a cloak, reins) is its own if it touches its body much more than the beast, and is shared out
+    along its length if both hold it about as much. Its legs, under where it sits, stay the beast's: they grip it."""
+    X, Y, Z = B.shape
+    span = shz - hipz
+    if hints.get('torso'): za, zb = int((hipz + shz) / 2), Z - 1
+    else: za, zb = max(0, int(hipz - 0.1 * span)), min(Z - 1, int(shz + 0.1 * span))
+    r0 = max(2, int(round(hints.get('thin', 0.022) * h)))
+    found = None
+    for r in range(r0, max(r0, int(0.05 * h)) + 1, 2):
+        Bo = opened(B, r)
+        ys = np.where(Bo[:, :, za:zb + 1].any((0, 2)))[0]
+        if not len(ys): break
+        yt = int(ys[-1])
+        sl, sn = ndi.label(Bo[:, yt, :], structure=EIGHT)
+        start = np.zeros((X, Z), bool); start[:, za:zb + 1] = Bo[:, yt, za:zb + 1]
+        prev = sl == low.comp_at(sl, start)
+        track = [(yt, prev)]
+        seat = None
+        for y in range(yt - 1, lo, -1):
+            sl, sn = ndi.label(Bo[:, y, :], structure=EIGHT)
+            i = low.comp_at(sl, ndi.binary_dilation(prev, EIGHT))
+            if i == 0:
+                # nothing under it (the tip of a horn, a crest that leans): what is nearest it in this slice, if near
+                if sn == 0: continue
+                gap = np.array(ndi.minimum(ndi.distance_transform_edt(~prev), sl, range(1, sn + 1)))
+                if gap.min() > 0.06 * h: continue
+                i = int(gap.argmin()) + 1
+            m = sl == i
+            zs = np.nonzero(m.any(0))[0]
+            if zs.min() <= hipz and zs.max() >= shz:
+                seat = y
+                break
+            track.append((y, m)); prev = m
+        if seat is None or len(track) < 0.1 * h: continue
+        above = Bo.copy(); above[:, :seat + 1, :] = False
+        lab, n = ndi.label(above, structure=low.ALL26)
+        top = np.zeros_like(Bo); top[:, yt, :] = track[0][1]
+        # every piece the slices followed are in (a horn's tip can be a piece of its own)
+        own = np.zeros_like(Bo)
+        for y, m in track: own[:, y, :] = m
+        hit = np.bincount(lab[own], minlength=n + 1); hit[0] = 0
+        core = (hit >= 20)[lab]
+        found = (r, Bo, yt, track, seat, top, core)
+        # in one piece with its mount's head (its hands on the neck): again with less counted as body, until they part
+        if hints.get('torso') or not core[:, :, min(Z - 1, int(shz + 0.3 * span)):].any(): break
+    if found is None: raise ValueError('no rider found over its back')
+    r, Bo, yt, track, seat, top, core = found
+    front = np.zeros_like(core); front[:, :, min(Z - 1, int(shz + 0.3 * span)):] = True
+    if not hints.get('torso') and (core & front).any():
+        # still in one piece (it holds its mount round the neck): each voxel with the nearer through the piece, the
+        # rider's own middle behind the shoulders or what is well in front of them
+        own = np.zeros_like(core)
+        for y, m in track: own[:, y, :int(shz)] = m[:, :int(shz)]
+        d_his = geodesic(core, own & core)
+        d_its = geodesic(core, front & core)
+        core = core & (d_his >= 0) & ((d_its < 0) | (d_his <= d_its))
+        say('parted from its mount\'s head')
+    # the beast's own body: the biggest thick piece of the rest
+    lab, n = ndi.label(Bo & ~core, structure=low.ALL26)
+    mount = lab == int(np.bincount(lab.ravel())[1:].argmax()) + 1
+    rest = B & ~core & ~mount
+    lab, n = ndi.label(rest, structure=low.ALL26)
+    by_rider = np.bincount(lab[ndi.binary_dilation(core, low.ALL26) & rest], minlength=n + 1)
+    by_mount = np.bincount(lab[ndi.binary_dilation(mount, low.ALL26) & rest], minlength=n + 1)
+    size = np.bincount(lab[rest], minlength=n + 1)
+    apart = (by_rider == 0) & (by_mount == 0)
+    his = (by_rider > 0) & (by_rider >= 4 * by_mount)
+    its = ~his & ~apart & ((by_mount >= 4 * by_rider) | (by_rider == 0))
+    his[0] = its[0] = apart[0] = False
+    R = core | (his[lab] & rest)
+    shared = ~his & ~its & ~apart
+    shared[0] = False
+    if shared.any():
+        # a piece both hold about as much (a spear in the hand that rests on the boot, reins): each end with the
+        # one it is nearer along the piece itself
+        piece = shared[lab] & rest
+        d_his = geodesic(piece, ndi.binary_dilation(core, low.ALL26) & piece)
+        d_its = geodesic(piece, ndi.binary_dilation(mount, low.ALL26) & piece)
+        R |= piece & (d_his >= 0) & ((d_its < 0) | (d_his <= d_its))
+    if apart.any():
+        # a piece that touches neither (a spear a hair off the hand that holds it): with the one that comes nearer it,
+        # now that each has its arms, its cloak and its fur
+        loose = apart[lab] & rest
+        ids = np.nonzero(apart)[0]
+        to_his = np.array(ndi.minimum(ndi.distance_transform_edt(~R), lab, ids))
+        to_its = np.array(ndi.minimum(ndi.distance_transform_edt(~(B & ~R & ~loose)), lab, ids))
+        mine = np.zeros(n + 1, bool); mine[ids] = to_his <= to_its
+        R |= mine[lab] & rest
+    # its head: over where it is thinnest between its top and its shoulders
+    tall = yt - seat
+    area = np.array([int(m.sum()) for y, m in track], float)
+    area = ndi.median_filter(area, size=5, mode='nearest')
+    down = yt - np.array([y for y, m in track])
+    k = None
+    for i in range(1, len(area) - 1):
+        if down[i] < 0.08 * tall or down[i] > 0.4 * tall: continue
+        below = area[i:i + max(2, int(0.2 * tall))]
+        # thinner than the head over it and the shoulders under it
+        if area[i] <= area[max(0, i - 3):i + 4].min() and area[i] < 0.85 * area[:i].max() and below.max() > 1.25 * area[i]:
+            k = i
+            break
+    if k is None:
+        # no neck to see (a hood, a mantle): its head is the top fifth of it
+        k = int(np.argmin(np.abs(down - 0.22 * tall)))
+    yn, mn = track[k]
+    up = R.copy(); up[:, :yn, :] = False
+    # what is over its neck, as far as it is nearer through itself to the neck than to anything else of the rider that
+    # comes up beside the neck (a raised arm whose blade touches a horn, a shoulder guard, a banner's pole)
+    off = ndi.distance_transform_edt(~mn)
+    wide = np.sqrt(mn.sum() / np.pi)
+    seeds = np.zeros_like(R); seeds[:, yn, :] = R[:, yn, :] & (off <= max(2.0, 0.25 * wide))
+    d_neck = geodesic(up, seeds)
+    seeds = np.zeros_like(R); seeds[:, yn, :] = R[:, yn, :] & (off > 0.6 * wide)
+    d_else = geodesic(up, seeds) if seeds.any() else np.full(R.shape, -1)
+    head = up & (d_neck >= 0) & ((d_else < 0) | (d_neck <= d_else))
+    ys1, m1 = track[-1]
+    sx, sz = low.centre(m1)
+    nx, nz = low.centre(mn)
+    tx, tz = low.centre(track[0][1])
+    say(f'rider sits at {(seat - lo) / h:.2f} of the height, its neck at {(yn - lo) / h:.2f}, {int(R.sum() / max(1, B.sum()) * 100)}% of the body, thin under {r}')
+    return {'all': R, 'head': head, 'seat': np.array([sx, seat + 1.0, sz]), 'neck': np.array([nx, float(yn), nz]),
+            'top': np.array([tx, float(yt), tz]), 'back': int(np.nonzero(m1.any(0))[0].min())}
 
 
 def segment(name, hints, say):
@@ -199,27 +377,37 @@ def segment(name, hints, say):
             P[gx[~upper], y, gz[~upper]] = lowr + 1
             leg[gx, y, gz] = 1
     B = F & (leg == 0)
-    # scraps of the legs' slices left behind (a tuft, a claw) go with the leg they touch
-    lab, n = ndi.label(B, structure=low.ALL26)
-    if n > 1:
-        sizes = np.bincount(lab.ravel()); sizes[0] = 0
-        main = int(sizes.argmax())
-        near = ndi.distance_transform_edt(P == 0, return_indices=True)[1]
-        for i in range(1, n + 1):
-            if i == main or sizes[i] > 0.02 * sizes[main]: continue
-            m = lab == i
-            gx, gy, gz = np.nonzero(m)
-            P[m] = P[near[0][gx, gy, gz], near[1][gx, gy, gz], near[2][gx, gy, gz]]
-            B[m] = False
-
     hipz = (J[HUL][0][2] + J[HUR][0][2]) / 2
     shz = (J[FUL][0][2] + J[FUR][0][2]) / 2
     hipy = (J[HUL][0][1] + J[HUR][0][1]) / 2
     if shz - hipz < 0.15 * length: raise ValueError('its hips and shoulders are not apart')
 
+    # --- Its rider, or a centaur's own body from the waist up: taken off before the beast's tail, neck and head are found.
+    rider = None
+    whole = B
+    if hints.get('rider') or hints.get('torso'):
+        rider = find_rider(B, lo, h, hipz, shz, hints, say)
+        B = B & ~rider['all']
+
+    # scraps of the legs' slices left behind (a tuft, a claw) go with the leg they touch
+    lab, n = ndi.label(B, structure=low.ALL26)
+    if n > 1:
+        sizes = np.bincount(lab.ravel()); sizes[0] = 0
+        main = int(sizes.argmax())
+        off, near = ndi.distance_transform_edt(P == 0, return_indices=True)
+        for i in range(1, n + 1):
+            if i == main or sizes[i] > 0.02 * sizes[main]: continue
+            m = lab == i
+            gx, gy, gz = np.nonzero(m)
+            # under a rider, only what is at a leg: a scrap by its hand goes with the trunk it is over
+            if rider is not None and off[gx, gy, gz].min() > 3: continue
+            P[m] = P[near[0][gx, gy, gz], near[1][gx, gy, gz], near[2][gx, gy, gz]]
+            B[m] = False
+
+
     # --- The tail: from behind, what there is before the trunk is thick.
     area = B.sum((0, 1)).astype(float)
-    ref = float(np.median(area[int(hipz):int(shz) + 1]))
+    ref = float(np.median(whole.sum((0, 1))[int(hipz):int(shz) + 1]))   # with its rider on: as thick as it looks
     thick = hints.get('tail', 0.4) * ref
     zc = z0
     while zc < hipz and area[zc] < thick: zc += 1
@@ -235,7 +423,7 @@ def segment(name, hints, say):
         touch = ndi.binary_dilation(Bt, low.ALL26) & tail
         if touch.any():
             root = np.array([v.mean() for v in np.nonzero(touch)], float)
-            d = low.geodesic(tail, touch)
+            d = geodesic(tail, touch)
             tip = np.array([v.mean() for v in np.nonzero(d >= max(1, d.max() - 2))], float)
         else:
             # a tail apart from the body (it hangs behind it): from its top
@@ -250,27 +438,34 @@ def segment(name, hints, say):
     # --- The neck and the head, measured through the body from behind.
     zb = int(np.where(Bt.any((0, 1)))[0].min())
     seeds = np.zeros_like(Bt); seeds[:, :, zb:zb + 2] = Bt[:, :, zb:zb + 2]
-    D = low.geodesic(Bt, seeds)
+    D = geodesic(Bt, seeds)
     def at_z(z):
         v = D[:, :, int(z)][Bt[:, :, int(z)]]
         return float(np.median(v)) if len(v) else float(z - zb)
-    front_edge = max(np.nonzero(seen[k][-1][1])[1].max() for k in (FUL, FUR))
-    d_neck = at_z(min(front_edge, z1)) + hints.get('neck', 0.02) * length
-    # the nose: the front of it, under its horns if those reach further
-    under = Bt & (np.arange(Y)[None, :, None] <= lo + hints.get('nose_under', 1.0) * h)
-    zn = int(np.where(under.any((0, 1)))[0].max())
-    nose_m = under & (np.arange(Z)[None, None, :] >= zn - 2)
-    d_nose = float(np.median(D[nose_m]))
-    nose = np.array([v.mean() for v in np.nonzero(nose_m)], float)
-    span = d_nose - d_neck
-    if span < 0.08 * length: raise ValueError('no room for a head in front of its forelegs')
-    d_head = d_neck + hints.get('head', 0.4) * span
     reach = D >= 0
-    P[reach & (D >= d_head)] = HEAD + 1
-    P[reach & (D >= d_neck) & (D < d_head)] = NECK + 1
-    zw = int(round((hipz + shz) / 2))
-    trunk = reach & (D < d_neck)
     zz = np.arange(Z)[None, None, :]
+    torso = bool(hints.get('torso'))
+    zw = int(round((hipz + shz) / 2))
+    if rider is not None and not torso:
+        # the back bends behind where the rider sits, as a horse's does, so the rider is on the forequarters alone
+        zw = int(round(min(zw, max(hipz + 0.2 * (shz - hipz), rider['back'] - 1))))
+    if torso:
+        trunk = reach
+    else:
+        front_edge = max(np.nonzero(seen[k][-1][1])[1].max() for k in (FUL, FUR))
+        d_neck = at_z(min(front_edge, z1)) + hints.get('neck', 0.02) * length
+        # the nose: the front of it, under its horns if those reach further
+        under = Bt & (np.arange(Y)[None, :, None] <= lo + hints.get('nose_under', 1.0) * h)
+        zn = int(np.where(under.any((0, 1)))[0].max())
+        nose_m = under & (np.arange(Z)[None, None, :] >= zn - 2)
+        d_nose = float(np.median(D[nose_m]))
+        nose = np.array([v.mean() for v in np.nonzero(nose_m)], float)
+        span = d_nose - d_neck
+        if span < 0.08 * length: raise ValueError('no room for a head in front of its forelegs')
+        d_head = d_neck + hints.get('head', 0.4) * span
+        P[reach & (D >= d_head)] = HEAD + 1
+        P[reach & (D >= d_neck) & (D < d_head)] = NECK + 1
+        trunk = reach & (D < d_neck)
     P[trunk & (zz >= zw)] = FORE + 1
     P[trunk & (zz < zw)] = HIND + 1
     # anything of the trunk not reached from behind (it hangs on by a corner) goes with what it touches
@@ -282,10 +477,23 @@ def segment(name, hints, say):
 
     def middle(mask):
         return np.array([v.mean() for v in np.nonzero(mask)], float)
-    ring = reach & (np.abs(D - d_neck) <= 1.5)
-    neck = middle(ring)
-    ring = reach & (np.abs(D - d_head) <= 1.5)
-    head = middle(ring)
+    if torso:
+        # a centaur: its body from the waist up is its neck, and turns where it stands on its shoulders
+        neck, head = rider['seat'], rider['neck']
+        zf = int(np.where(rider['head'].any((0, 1)))[0].max())
+        nose = middle(rider['head'] & (zz >= zf - 2))
+        P[rider['all']] = NECK + 1
+        P[rider['head']] = HEAD + 1
+    else:
+        ring = reach & (np.abs(D - d_neck) <= 1.5)
+        neck = middle(ring)
+        ring = reach & (np.abs(D - d_head) <= 1.5)
+        head = middle(ring)
+        if rider is not None:
+            P[rider['all']] = RIDER + 1
+            P[rider['head']] = RHEAD + 1
+            J[RIDER] = (rider['seat'], rider['neck'])
+            J[RHEAD] = (rider['neck'], rider['top'])
     gx, gy = np.nonzero(Bt[:, :, zw])
     # the back bends about a line nearer the spine than the belly
     waist = np.array([gx.mean(), gy.mean() + 0.25 * (gy.max() - gy.mean()), zw], float)
@@ -362,6 +570,10 @@ def weights(T, part, inv, J, say):
     for child, (parent, soft) in PARENT.items():
         if child not in J or not used[child].any(): continue
         shared = used[child] & used[parent]
+        if child == RIDER:
+            # wherever it meets its mount, not its forequarters alone: a coat's hem on the croup goes with the mount too
+            for p in range(len(NAMES)):
+                if p not in (RIDER, RHEAD): shared |= used[child] & used[p]
         if shared.sum() < 3: say(f'{NAMES[child]}: no seam'); continue
         pj = (np.array(J[child][0]) + 0.5) / S
         d = np.linalg.norm(pos - pj, axis=1)
@@ -433,7 +645,8 @@ def export(name, out):
 
 TINTS = {HIND: (235, 235, 235), FORE: (150, 150, 160), NECK: (170, 120, 255), HEAD: (255, 140, 200), TAIL: (255, 150, 40),
          FUL: (70, 110, 255), FLL: (70, 210, 255), FUR: (30, 60, 200), FLR: (0, 150, 200),
-         HUL: (60, 190, 60), HLL: (190, 240, 90), HUR: (20, 130, 20), HLR: (140, 190, 40)}
+         HUL: (60, 190, 60), HLL: (190, 240, 90), HUR: (20, 130, 20), HLR: (140, 190, 40),
+         RIDER: (250, 220, 60), RHEAD: (230, 70, 60)}
 
 def picture(name, P, J, part, px=4):
     """The model from its side, the front and above, every triangle in its part's colour, its joints and bones drawn over it."""

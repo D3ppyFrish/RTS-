@@ -185,6 +185,8 @@ public sealed class Army
     public bool Adapts { get; internal set; } = true;
     /// <summary>The tactics it fights with now, as of its last look at the enemy.</summary>
     public ArmyTactic Tactics { get; internal set; }
+    /// <summary>The kind of field works it dug in with last (see <c>ArmySystem.DigIn.cs</c>).</summary>
+    public FieldWorkKind DigKind { get; internal set; }
     /// <summary>The great foe it is ganging up on (unit id), or 0.</summary>
     public int BigFoe { get; internal set; }
     /// <summary>Where the riders it braces against stand (column X, Z), as of its last look.</summary>
@@ -1391,7 +1393,7 @@ public sealed partial class ArmySystem
             Mix(a.ReadsBattle ? 1 : 0); Mix(a.RallyX); Mix(a.RallyZ); Mix((int)a.Rally); Mix(a.Threat); Mix(a.FledX); Mix(a.FledZ);
             Mix(a.StockOurs); Mix(a.StockTheirs); Mix(a.StockTick);
             Mix(a.Siege ? 1 : 0); Mix((int)a.Step); Mix(a.Breach); Mix(a.Tower); Mix(a.LadderX); Mix(a.LadderZ); Mix(a.LadderAt); Mix(a.LaddersRaised); Mix(a.PourUntil);
-            Mix(a.Adapts ? 1 : 0); Mix((int)a.Tactics); Mix(a.BigFoe); Mix(a.BraceX); Mix(a.BraceZ); Mix(a.WallsUp ? 1 : 0);
+            Mix(a.Adapts ? 1 : 0); Mix((int)a.Tactics); Mix((int)a.DigKind); Mix(a.BigFoe); Mix(a.BraceX); Mix(a.BraceZ); Mix(a.WallsUp ? 1 : 0);
             Mix(a.Host); Mix((int)a.Joint); Mix(a.SideX); Mix(a.SideZ); Mix(a.HelpFor);
             Mix((int)a.Plan); Mix(a.Acting); Mix(a.FaceX); Mix(a.FaceZ); Mix(a.Rules.Count);
             foreach (var r in a.Rules) Mix((int)r.When << 8 | (int)r.Do);

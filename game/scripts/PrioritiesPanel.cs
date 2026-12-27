@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using Rts.Sim;
 using Rts.Sim.Automation;
+using Rts.Sim.Content;
 
 namespace Rts.Game;
 
@@ -60,9 +61,9 @@ public partial class PrioritiesPanel : PanelContainer
         _cover.Pressed += _control.ToggleTakeCover;
         header.AddChild(_cover);
         _befriend = new Button { Text = "Befriend beasts", ToggleMode = true, FocusMode = FocusModeEnum.None, Name = "prio_befriend" };
-        _befriend.TooltipText = "Befriend beasts (needs Beast handling): every few seconds, an automatic worker goes to the calm\n" +
+        _befriend.TooltipText = "Befriend beasts (Elves, needs Friends of the wood): every few seconds, an idle druid goes to the calm\n" +
                                 "wild beast you see nearest your town halls and wins it over with food, one at a time, while\n" +
-                                "you have room for another beast and food to spare. Right click a beast with workers to do it yourself.";
+                                "you have room for another beast and food to spare. Right click a beast with druids to do it yourself.";
         _befriend.Pressed += _control.ToggleAutoBefriend;
         header.AddChild(_befriend);
         var close = new Button { Text = "Close  [Ctrl+J]", FocusMode = FocusModeEnum.None, Name = "prio_close" };
@@ -157,6 +158,7 @@ public partial class PrioritiesPanel : PanelContainer
         _cover.SetPressedNoSignal(_sim.Automation.TakesCover(PlayerControl.LocalPlayer));
         _befriend.SetPressedNoSignal(_sim.Economy.AutoBefriends(PlayerControl.LocalPlayer));
         _befriend.Disabled = _sim.Monsters.BefriendMost(PlayerControl.LocalPlayer) <= 0;
+        _befriend.Visible = CanEverBefriend();
         var selected = _control.OwnWorkers();
         if (_target == SelectedTarget && selected.Count == 0) _target = DefaultTarget;
         if (_target > 0 && _sim.Units.IndexOf(_target) < 0) _target = DefaultTarget;
@@ -368,5 +370,16 @@ public partial class PrioritiesPanel : PanelContainer
         var label = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore };
         label.AddThemeFontSizeOverride("font_size", size);
         return label;
+    }
+
+    /// <summary>True if the local player's faction has a tech that lets its workers befriend beasts (the Elves').</summary>
+    private bool CanEverBefriend()
+    {
+        var faction = _sim.Economy.Faction(PlayerControl.LocalPlayer);
+        foreach (var t in _sim.Content.Techs)
+            if (t.Faction == faction)
+                foreach (var e in t.Effects)
+                    if (e.Type == TechEffectType.Befriend) return true;
+        return false;
     }
 }

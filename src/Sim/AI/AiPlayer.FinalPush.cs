@@ -62,10 +62,15 @@ public sealed partial class AiPlayer
         // the few it last caught sight of.
         long seen = EnemyPower(-1);
         if (seen >= _seenPeak || sim.Tick - _seenPeakAt > PeakTicks) (_seenPeak, _seenPeakAt) = (seen, sim.Tick);
-        long mine = PowerOf(sim, all), theirs = Math.Max(1, Math.Max(Reckon(sim), _seenPeak));
+        // In a free-for-all, against the rival whose town it would hit, not all of them (AiPlayer.Finish.cs).
+        var (hx, hz) = sim.Economy.TownHall(Player) is { } hall ? Middle(hall) : (0, 0);
+        int against = ReckonOwner(sim, WeakestHall(sim, hx, hz)?.Owner ?? -1);
+        long mine = PowerOf(sim, all), theirs = Math.Max(1, Math.Max(Reckon(sim, against), SeenPeak(sim, against)));
         if (!Pushing)
         {
-            if (sim.Tick < PushFromTick || all.Count < PushLeast || mine * 100 < theirs * PushPercent) return;
+            // Far enough ahead of a beaten rival, it pushes with fewer (FinishLeast, FinishPercent).
+            bool enough = all.Count >= PushLeast || all.Count >= FinishLeast && mine * 100 >= theirs * FinishPercent;
+            if (sim.Tick < PushFromTick || !enough || mine * 100 < theirs * PushPercent) return;
             _pushSince = sim.Tick;
             _pushes++;
             Note(sim, $"is far ahead ({all.Count} soldiers worth {mine / 1000}k against the {theirs / 1000}k of theirs it reckons with) and makes its final push");

@@ -133,6 +133,41 @@ public class KrakenTests
     }
 
     [Fact]
+    public void MissedThreeTimesOnOneHuntItGivesUpAndGoesHome()
+    {
+        var sim = Sea();
+        int boat = sim.SpawnUnit(Settlers, "schooner", 70, 60);
+        var k = Kraken(sim, 120, 60);
+        Assert.Equal(3, sim.Content.Unit("kraken").Lair!.Kraken!.Misses);
+        for (int miss = 1; miss <= 3; miss++)
+        {
+            RunUntil(sim, () => k.State == KrakenState.Rising, 60 * Tps, $"the kraken to rise round the schooner ({miss})");
+            int i = Index(sim, boat);
+            // Out of the ring, away from its middle and from the shores.
+            int bx = sim.Units.X[i].FloorToInt(), bz = sim.Units.Z[i].FloorToInt();
+            int dx = bx <= k.RiseX.FloorToInt() ? -1 : 1, dz = bz <= k.RiseZ.FloorToInt() ? -1 : 1;
+            if (bx + dx * 20 is < 30 or > 150) dx = 0;
+            if (bz + dz * 20 is < 10 or > 110) dz = 0;
+            if (dx == 0 && dz == 0) dz = bz < 60 ? 1 : -1;
+            sim.Schedule(sim.Tick, new MoveCommand(Settlers, new[] { boat }, bx + dx * 20, bz + dz * 20));
+            RunUntil(sim, () => k.State != KrakenState.Rising, 5 * Tps, "the arms to close");
+            Assert.Equal(KrakenState.Thrashing, k.State);
+            Assert.Equal(miss, k.HuntMissed);
+        }
+        // The third miss ends the hunt, long before it would give up for time: it dives and goes home to rest.
+        RunUntil(sim, () => k.State != KrakenState.Thrashing, 10 * Tps, "the kraken to stop thrashing");
+        Assert.Equal(KrakenState.Diving, k.State);
+        RunUntil(sim, () => k.State == KrakenState.Resting, 60 * Tps, "the kraken to go home");
+        for (int t = 0; t < 30 * Tps; t++)
+        {
+            sim.Step();
+            Assert.Equal(KrakenState.Resting, k.State);
+        }
+        Assert.Equal(3, k.Missed);
+        Assert.True(sim.Units.Exists(boat));
+    }
+
+    [Fact]
     public void EnoughDamageWhileItHoldsABoatMakesItLetGo()
     {
         var sim = Sea();

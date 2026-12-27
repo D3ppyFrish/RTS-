@@ -797,6 +797,12 @@ public sealed record ForcedMarchCommand(int PlayerId, int[] Units) : UnitsComman
 public sealed record CaltropsCommand(int PlayerId, int[] Units) : UnitsCommand(PlayerId, Units);
 
 /// <summary>
+/// Field works (see "Field works" in docs/rules.md): the selected foot soldiers stop and each throws up a work of
+/// <paramref name="Kind"/> where it stands, facing column (<paramref name="FaceX"/>, <paramref name="FaceZ"/>).
+/// </summary>
+public sealed record DigInCommand(int PlayerId, int[] Units, Units.FieldWorkKind Kind, int FaceX, int FaceZ) : UnitsCommand(PlayerId, Units);
+
+/// <summary>
 /// The units that can weave illusions (see <see cref="Content.TechEffectType.Glamour"/>, the Fey's) and are ready weave
 /// them round themselves: decoys that look like one of their side's units to everyone, walk and strike as it does but
 /// deal no damage, and fade at the first blow or after a while (see <c>Units/CombatSystem.Glamour.cs</c>). Each weaving
@@ -939,8 +945,8 @@ public enum TameChoice : byte
 }
 
 /// <summary>
-/// The nearest of the player's workers among the units walks up to a wild beast (a unit id) and wins it over with food
-/// (Beast handling, see <see cref="Units.MonsterSystem"/>, befriending); the others are left be.
+/// The nearest of the player's druids among the units walks up to a wild beast (a unit id) and wins it over with food
+/// (Friends of the wood, see <see cref="Units.MonsterSystem"/>, befriending); the others are left be.
 /// </summary>
 public sealed record BefriendCommand(int PlayerId, int[] Units, int Beast) : UnitsCommand(PlayerId, Units)
 {
@@ -948,7 +954,7 @@ public sealed record BefriendCommand(int PlayerId, int[] Units, int Beast) : Uni
     public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Beast);
 }
 
-/// <summary>The player's automatic workers win calm beasts near their towns over on their own, or stop (off from the start).</summary>
+/// <summary>The player's idle druids win calm beasts near their towns over on their own, or stop (off from the start).</summary>
 public sealed record AutoBefriendCommand(int PlayerId, bool On) : Command(PlayerId);
 
 /// <summary>The player's beaten monsters among the units are recruited or ridden (see <see cref="TameChoice"/>).</summary>

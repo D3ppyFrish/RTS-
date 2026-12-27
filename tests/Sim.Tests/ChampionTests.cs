@@ -205,4 +205,120 @@ public class ChampionTests
         Assert.True(sim.Evolution.HasHero(0, champion), $"{id} trained");
         Assert.Single(log, c => c is TrainCommand t && t.Unit == id);
     }
+    /// <summary>
+    /// Each champion (and the swamp king) is paid for in goods a town has from its first days: food, wood and stone, not iron,
+    /// which needs Smelting and came so late that computer Orcs, Elves and Fey often never had the iron for theirs (issue #613).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ChampionIds))]
+    [InlineData("swamp_king")]
+    public void EachChampionCostsOnlyWhatATownHasWithoutSmelting(string id)
+    {
+        var def = ContentDb.Default.Unit(id);
+        var basic = new[] { Good.Food, Good.Wood, Good.Stone };
+        Assert.NotEmpty(def.Cost);
+        foreach (var c in def.Cost) Assert.Contains(c.Good, basic);
+    }
+
+    /// <summary>
+    /// A computer player sends no champion on a hunting party: it is kept for the waves and the town's defence, where it meets
+    /// the rival's heroes (issue #613: swamp kings fell at bandit camps before they ever met the blademaster).
+    /// </summary>
+    [Theory]
+    [InlineData(AiLevel.Normal)]
+    [InlineData(AiLevel.Hard)]
+    public void AComputerPlayerKeepsItsChampionOutOfHuntingParties(AiLevel level)
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(256, 16, 256, Ground));
+        sim.SetFaction(0, "orcs");
+        sim.Map.Starts.Add(new StartArea(0, 24, Stand, 128));
+        sim.PlaceStartingBuildings();
+        var hall = sim.Economy.TownHall(0)!;
+        for (int k = 0; k < 10; k++) sim.SpawnUnit(0, "spearman", 20 + k % 8, hall.MaxZ + 2 + k / 8, Stand);
+        // The champion stands nearest the den: picked first, were it not kept back.
+        int chief = sim.SpawnUnit(0, "orc_warchief", 30, hall.MaxZ + 6, Stand);
+        var lair = sim.Monsters.Place(sim.Content.Unit("boar"), 60, 200) ?? throw new InvalidOperationException("no ground for the den");
+        var ai = new AiPlayer(0, 1, level);
+        bool sent = false;
+        for (int t = 0; t < AiPlayer.HuntTicks + 30 * Tps && !sent; t++)
+        {
+            ai.Think(sim, c => sim.Schedule(sim.Tick, c));
+            sim.Step();
+            sent = ai.HuntPartyIds.Count > 0;
+        }
+        Assert.True(sent, "a hunting party sets out");
+        Assert.Equal(lair.Id, ai.HuntLair);
+        Assert.DoesNotContain(chief, ai.HuntPartyIds);
+    }
+    /// <summary>
+    /// A hero fighting on its own goes to meet a rival hero it sees further off than the challenge radius, within
+    /// <see cref="CombatSystem.SeekRadius"/>, and calls it out once near (issue #613); one further off still it lets be.
+    /// </summary>
+    [Theory]
+    [InlineData(34, true)]
+    [InlineData(CombatSystem.SeekRadius + 8, false)]
+    public void AHeroGoesToMeetARivalHeroItSeesAcrossTheField(int apart, bool meets)
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(96, 16, 64, Ground));
+        sim.Fog = false;
+        sim.DayNight = false;
+        sim.SetFaction(0, "orcs");
+        sim.SetFaction(1, "elves");
+        int x = sim.SpawnUnit(0, "orc_warchief", 20, 30, Stand);
+        int y = sim.SpawnUnit(1, "elf_blademaster", 20 + apart, 30, Stand);
+        sim.Schedule(sim.Tick, new HeroBoldnessCommand(0, new[] { x }, HeroBoldness.Bold));
+        sim.Schedule(sim.Tick, new HeroBoldnessCommand(1, new[] { y }, HeroBoldness.Bold));
+        for (int t = 0; t < 20 * Tps && sim.Combat.DuelsFought == 0; t++) sim.Step();
+        if (!meets)
+        {
+            Assert.Equal(0, sim.Combat.DuelsFought);
+            Assert.Equal(0, sim.Combat.DuelSeeks);
+            return;
+        }
+        Assert.True(sim.Combat.DuelSeeks > 0, "a hero set out to meet the other");
+        Assert.Equal(1, sim.Combat.DuelsFought);
+    }
+    /// <summary>
+    /// A computer player that can train its champion but has not the goods for it saves up: it trains no soldier that would
+    /// spend what the champion still needs, then trains the champion once the goods are in (issue #613: Orcs with War drums
+    /// spent every log on soldiers and went whole matches without their warchief).
+    /// </summary>
+    [Theory]
+    [InlineData(AiLevel.Normal)]
+    [InlineData(AiLevel.Hard)]
+    public void AComputerPlayerSavesUpForItsChampion(AiLevel level)
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(128, 16, 128, Ground));
+        sim.SetFaction(0, "orcs");
+        sim.Map.Starts.Add(new StartArea(0, 24, Stand, 64));
+        sim.Map.Starts.Add(new StartArea(1, 104, Stand, 64));
+        sim.PlaceStartingBuildings();
+        var hall = sim.Economy.TownHall(0)!;
+        foreach (var g in new[] { Good.Food, Good.Stone, Good.Iron }) hall.Stock[(int)g] = 2000;
+        hall.Stock[(int)Good.Wood] = 0;
+        Place(sim, 0, "barracks", 24, 80);
+        sim.Economy.Grant(0, sim.Content.Tech("orc_war_drums"));
+        var chief = sim.Content.Unit("orc_warchief");
+        var ai = new AiPlayer(0, 1, level);
+        var log = new List<Command>();
+        void Think(int ticks)
+        {
+            for (int t = 0; t < ticks; t++)
+            {
+                ai.Think(sim, c =>
+                {
+                    log.Add(c);
+                    sim.Schedule(sim.Tick, c);
+                });
+                sim.Step();
+            }
+        }
+        Think(20 * Tps);
+        Assert.Same(chief, ai.SavingUpFor(sim));
+        Assert.DoesNotContain(log, c => c is TrainCommand t && sim.Content.Unit(t.Unit).Cost.Any(g => g.Good == Good.Wood));
+        hall.Stock[(int)Good.Wood] = 500;
+        Think(40 * Tps);
+        Assert.True(sim.Evolution.HasHero(0, chief), "the warchief trained");
+        Assert.Null(ai.SavingUpFor(sim));
+    }
 }

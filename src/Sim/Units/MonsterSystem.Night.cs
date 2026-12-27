@@ -152,7 +152,7 @@ public sealed partial class MonsterSystem
         for (int cx = x0; cx <= x1; cx++)
         for (int j = grid.First(cx, cz); j >= 0; j = grid.Next(j))
         {
-            if (u.Subdued[j] || u.Aboard[j] != 0 || Spared(j) || Math.Abs(u.Y[j] - lair.Y) > HuntHeight) continue;
+            if (u.Subdued[j] || u.Aboard[j] != 0 || Spared(j) || Calls(lair.Monster, j) || Math.Abs(u.Y[j] - lair.Y) > HuntHeight) continue;
             Fix64 d = DenDistance2(j, lair);
             if (d > r2 || InLight(j)) continue;
             if (d < bestD || (d == bestD && u.Id[j] < u.Id[best]))

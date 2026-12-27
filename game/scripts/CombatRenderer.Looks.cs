@@ -400,6 +400,11 @@ public partial class CombatRenderer
         float bs = ChunkMesher.BlockSize, t = a / Simulation.TicksPerSecond;
         var s = fx.Shot;
         var way = Flat(fx.To - fx.From);
+        if (fx.Met != MeetKind.Through)
+        {
+            DrawMeeting(fx, a);
+            return;
+        }
         if (s.Blocked)
         {
             Sparks(fx.From, fx.To, a, fx.Seed);

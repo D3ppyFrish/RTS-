@@ -22,7 +22,7 @@ public partial class CombatRenderer
         float now = _sim.Tick + alpha;
         foreach (var c in _sim.Monsters.Coaxings)
         {
-            int b = u.IndexOf(c.Beast), w = u.IndexOf(c.Worker);
+            int b = u.IndexOf(c.Beast), w = u.IndexOf(c.Coaxer);
             if (b < 0 || !_fog.Shows(b)) continue;
             float f = Math.Clamp((float)c.Ticks / Math.Max(1, c.Total), 0, 1);
             var colour = CoaxRose.Lerp(CoaxGold, f);

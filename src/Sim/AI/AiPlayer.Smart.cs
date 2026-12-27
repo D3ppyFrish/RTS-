@@ -480,6 +480,7 @@ public sealed partial class AiPlayer
             _scout = 0;
             _scoutGoal = null;
             _scoutLost++;
+            _scoutChasedAt = tick; // AiPlayer.Finish.cs
             _scoutAt = tick + ScoutWait;
         }
         if (_scoutGoal != null && ShutIn(sim, u.IndexOf(_scout)))
@@ -514,6 +515,7 @@ public sealed partial class AiPlayer
             }
             if (!there && !hurt) Note(sim, $"its scout cannot get to {gx},{gz} and gives the place up");
             if (!hurt) _scouted.Add((gx, gz));
+            if (there && !hurt && !_scoutSearch) LookedUnchased(sim); // late on, an unguarded town (AiPlayer.Finish.cs)
             // A look at a town it knows of, or chased off on the way. And Hard, looking before a wave sets out, takes a
             // place with no way there as all the look it will get: else ground it cannot reach (a lake, a ridge between
             // it and the guess) keeps the wave at home place after place.
@@ -526,6 +528,7 @@ public sealed partial class AiPlayer
                 if (!_mending.Contains(_scout)) _mending.Add(_scout);
                 _scout = 0;
                 _scoutLost++;
+                _scoutChasedAt = tick; // AiPlayer.Finish.cs
                 _scoutAt = tick + ScoutWait;
                 return;
             }
@@ -668,6 +671,7 @@ public sealed partial class AiPlayer
         BandStep(sim, hall, home, issue);
         DuskTreeStep(sim, hall, home, GuardPercent, issue);
         Groves(sim, hall, home, issue);
+        BeastStep(sim, hall, home, issue); // druids winning beasts over with food (AiPlayer.Befriend.cs)
         SiteStep(sim, hall, home, GuardPercent, issue);
         HallGuardStep(sim, hall, home, GuardPercent, issue); // the guard at its own great work's hall (AiPlayer.Ascend.cs)
         GreatWorkStep(sim, hall, home, GuardPercent, issue);
@@ -689,6 +693,7 @@ public sealed partial class AiPlayer
             RecallJoint(sim, hall, true, issue); // a joint attack still near home comes back too (AiPlayer.Joint.cs)
             if (u.Owner[threat] < Simulation.WildPlayer) Say(sim, LeaderMoment.Defend, issue);
             var free = Unordered(sim, home, tx, tz);
+            if (Coming(sim, threat)) free.RemoveAll(id => HoldsWork(sim, id)); // holding their field works, letting the enemy come (AiPlayer.FieldWorks.cs)
             if (free.Count > 0) issue(new AttackMoveCommand(Player, free.ToArray(), tx, tz));
             if (Skilled) Micro(sim, home, issue);
             return;
@@ -1269,6 +1274,7 @@ public sealed partial class AiPlayer
         if (def.SiegeTower) return KnowsWalls(sim) && SiegeTowers(sim) < SiegeTowersWanted ? 3 : 0;
         if (def.Role == UnitRole.Siege) return mine[(int)UnitRole.Siege] - Rams(sim) - SiegeTowers(sim) < 2 ? 2 : 0;
         long w = Weight(sim, def.Role, seen, mine);
+        if (Skilled && sim.Combat.Teamwork) w = PairUp(def.Role, mine, w); // the other half of a combo pair (CombatSystem.Combos.cs)
         if (!Hard || w == 0 || def.Role is UnitRole.Sapper or UnitRole.Siege) return w;
         var line = CheapSoldier(sim);
         if (line == null) return w;
@@ -1281,6 +1287,23 @@ public sealed partial class AiPlayer
         if (soldiers >= MixedArmyFrom && mine[(int)def.Role] * 2 > soldiers) w /= 2;
         return Math.Max(1, w);
     }
+
+    /// <summary>
+    /// Normal and Hard train for combo moves (see "Combo moves" in docs/rules.md): with archers and fewer foot soldiers
+    /// than archers to stand cover for them, line and heavy infantry weigh <see cref="PairPercent"/>; with spearmen and
+    /// fewer riders than a third of them to counter-charge what the spears check, riders do.
+    /// </summary>
+    private static long PairUp(UnitRole role, int[] mine, long w)
+    {
+        int ranged = mine[(int)UnitRole.Ranged], line = mine[(int)UnitRole.LineInfantry];
+        int foot = line + mine[(int)UnitRole.HeavyInfantry];
+        bool pairs = role is UnitRole.LineInfantry or UnitRole.HeavyInfantry ? ranged >= 2 && foot < ranged
+            : role == UnitRole.Cavalry && line >= 3 && mine[(int)UnitRole.Cavalry] * 3 < line;
+        return pairs ? w * PairPercent / 100 : w;
+    }
+
+    /// <summary>The weight a unit that completes a combo pair gets at the barracks (percent).</summary>
+    public const int PairPercent = 150;
 
     /// <summary>Soldiers Hard has before it weighs the share of each role in its army (see <see cref="Weight(Simulation, UnitDef, int[], int[])"/>).</summary>
     public const int MixedArmyFrom = 12;

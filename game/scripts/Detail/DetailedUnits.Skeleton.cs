@@ -235,6 +235,12 @@ public partial class DetailedUnits
         public float Nod, Turn, Tilt;
         public float ArmA, SpreadA, SweepA, ReachA, ElbowA, AimA, BladeA, YawA;
         public float ArmB, SpreadB, SweepB, ReachB, ElbowB, AimB, BladeB, YawB;
+        /// <summary>
+        /// How far its weapon hand is brought to where it wards a blow off, and how far the thing in it is turned to
+        /// pass through the point where it meets a foe's weapon (see <c>DetailedUnits.Parry.cs</c>; the two places
+        /// themselves are not followed on springs: see <see cref="Puppet.HandAt"/>).
+        /// </summary>
+        public float Parry, Meet;
         /// <summary>The hips moved in the unit's own frame (to its side, up, forward) and the whole unit turned.</summary>
         public float X, Y, Z, Yaw;
         /// <summary>
@@ -242,8 +248,8 @@ public partial class DetailedUnits
         /// rather than where the arm numbers above put them, and each forefoot up and forward from where it is planted.
         /// </summary>
         public float Plant, HandAY, HandAZ, HandBY, HandBZ;
-        public const int Count = 46;
-        public const int Body = 12, Head = 18, Arms = 21, Root = 37;
+        public const int Count = 48;
+        public const int Body = 12, Head = 18, Arms = 21, Root = 39;
     }
 
     private static void Follow(Puppet p, ref Pose want, in Feel feel, float dt)
@@ -487,8 +493,37 @@ public partial class DetailedUnits
     /// <summary>Seconds a terrain spell's caster is taken up with it, from the cast.</summary>
     public const float ConjureTime = ConjurePlant + ConjureHeave + ConjureHold + ConjureBack;
 
-    /// <summary>The upper body of a rigged unit fighting or working as <paramref name="m"/> says, now.</summary>
-    private static Guard2 Striking(in Motion m, bool shield, float time, int id, ref Feel feel)
+    /// <summary>
+    /// A bowman's shot of <paramref name="period"/> seconds: the seconds before the shot that it draws the string
+    /// (<paramref name="pull"/>), the seconds after the last one that its hand takes to get to the quiver
+    /// (<paramref name="take"/>, from a tenth of a second after it), and that it then takes to bring the arrow over
+    /// its shoulder and lay it on the bow (<paramref name="bring"/>: as long as it has before the draw, within reason).
+    /// </summary>
+    private static void BowTimes(float period, out float pull, out float take, out float bring)
+    {
+        pull = Math.Min(0.55f, 0.45f * period);
+        take = Math.Min(0.3f, 0.25f * period);
+        bring = Math.Clamp(period - pull - 0.1f - take, 0.8f * take, 0.5f);
+    }
+
+    /// <summary>How far through bringing an arrow from the quiver to the bow the hand is by its ear, over its shoulder.</summary>
+    private const float BowOver = 0.45f;
+
+    /// <summary>The same for a crossbowman's hand bringing a bolt from the quiver on its back down onto the stock.</summary>
+    private const float BoltOver = 0.4f;
+
+    /// <summary>
+    /// How long a shooter that loads as a crossbow is loaded has, of a shot every <paramref name="period"/> seconds, to
+    /// fetch what it shoots and put it in place: longer for a bolt from the quiver on its back than for a dart from
+    /// the belt (<paramref name="pipe"/>).
+    /// </summary>
+    private static float BoltPlace(float period, bool pipe) => pipe ? Math.Min(0.45f, 0.3f * period) : Math.Min(0.62f, 0.34f * period);
+
+    /// <summary>
+    /// The upper body of a rigged unit fighting or working as <paramref name="m"/> says, now; <paramref name="pipe"/>:
+    /// what it loads as a crossbow is loaded is a blowpipe, its darts at its belt and not in a quiver on its back.
+    /// </summary>
+    private static Guard2 Striking(in Motion m, bool shield, bool pipe, float time, int id, ref Feel feel)
     {
         float period = Math.Max(0.3f, m.Period);
         float beat = Mathf.Sin(time * 5.2f + id * 1.7f);
@@ -501,11 +536,21 @@ public partial class DetailedUnits
                 var aim = G(-0.50f, 0.0f, A(-1.5f, 0.10f, 0.45f, 0.97f, -3.14f), A(-1.45f, 0.0f, -0.55f, 0.85f), 0.24f);
                 var drawn = G(-0.62f, -0.07f, A(-1.5f, 0.10f, 0.55f, 1f, -3.14f), A(-1.55f, 0.25f, 0.15f, 0.42f, float.NaN, 0f, 1f), 0.26f, -0.02f);
                 var loosed = G(-0.66f, -0.04f, A(-1.45f, 0.10f, 0.6f, 1f, -2.9f), A(-1.5f, 0.5f, 0.8f, 0.6f, float.NaN, 0f, 0.8f), 0.26f, -0.02f);
-                var quiver = G(-0.35f, 0.02f, A(-1.3f, 0.15f, 0.3f, 0.9f, -3.0f), A(-2.9f, 0.25f, 0.25f, 0.45f, float.NaN, 0f, 0.3f), 0.24f, 0f, 0f, 0.08f);
-                float pull = Math.Min(0.55f, 0.45f * period), take = Math.Min(0.3f, 0.25f * period);
+                // The quiver is on its back: the hand goes up and back over its own shoulder to the arrows' tails (a
+                // pitch past straight up), and comes back the way it went, by the ear, the arrow trailing behind it.
+                var quiver = G(-0.35f, 0.02f, A(-1.3f, 0.15f, 0.3f, 0.9f, -3.0f), A(-3.75f, 0.2f, 0.05f, 0.5f, float.NaN, 0f, 0.4f), 0.24f, 0f, 0f, 0.08f);
+                var over = G(-0.45f, 0.0f, A(-1.45f, 0.12f, 0.4f, 0.95f, -3.1f), A(-2.55f, 0.3f, 0.1f, 0.42f, float.NaN, 0f, 0.5f), 0.24f);
+                BowTimes(period, out float pull, out float take, out float bring);
                 if (m.Since < 0.1f) { feel.Arms = 34f; return loosed; }
-                if (m.Since < 0.1f + take && m.Until > pull) return Guard2.Between(loosed, quiver, Ease(Seg(m.Since, 0.1f, 0.1f + take * 0.7f)));
-                if (m.Until > pull) return Guard2.Between(quiver, aim, Ease(Seg(m.Since, 0.1f + take, 0.1f + take * 1.8f)));
+                if (m.Until > pull)
+                {
+                    if (m.Since < 0.1f + take) return Guard2.Between(loosed, quiver, Ease(Seg(m.Since, 0.1f, 0.1f + take * 0.7f)));
+                    // One movement through the pose by the ear, not two with a stop between them.
+                    float back = Ease(Seg(m.Since, 0.1f + take, 0.1f + take + bring));
+                    return back < BowOver
+                        ? Guard2.Between(quiver, over, back / BowOver)
+                        : Guard2.Between(over, aim, (back - BowOver) / (1f - BowOver));
+                }
                 return Guard2.Between(aim, drawn, Ease(Seg(pull - m.Until, 0f, pull * 0.8f)));
             }
             case Strike.Crossbow:
@@ -519,19 +564,38 @@ public partial class DetailedUnits
                 if (m.Until <= raise) return Guard2.Between(load, aim, Ease(Seg(raise - m.Until, 0f, raise * 0.8f)));
                 float lower = Seg(m.Since, 0.12f, 0.12f + 0.2f * period);
                 var s = Guard2.Between(aim, load, Ease(lower));
-                // Cranked, the free hand goes to the belt for a bolt and lays it on the stock (see Nock).
-                float place = Math.Min(0.45f, 0.3f * period);
+                // Cranked, the free hand goes for a bolt and lays it on the stock (see Nock).
+                float place = BoltPlace(period, pipe);
                 float fetch = 1f - (m.Until - raise) / place;
                 // Cranking: the free hand pumps.
                 float crank = lower * (1f - Seg(fetch, -0.15f, 0.1f));
                 s.F = s.F with { Pitch = s.F.Pitch + 0.3f * crank * Mathf.Sin(time * 11f + id), Reach = s.F.Reach + 0.12f * crank * Mathf.Cos(time * 11f + id) };
                 if (fetch > 0f)
                 {
-                    var belt = A(-0.2f, 0.28f, 0.1f, 0.6f);
                     var stock = A(-0.8f, 0.08f, -0.5f, 0.6f);
-                    s.F = fetch < BoltTaken
-                        ? ArmAt.Between(s.F, belt, Ease(Seg(fetch, 0f, BoltTaken - 0.06f)))
-                        : ArmAt.Between(belt, stock, Ease(Seg(fetch, BoltTaken + 0.04f, 0.95f)));
+                    if (pipe)
+                    {
+                        // A blowpiper's darts are in a pouch at its belt.
+                        var belt = A(-0.2f, 0.28f, 0.1f, 0.6f);
+                        s.F = fetch < BoltTaken
+                            ? ArmAt.Between(s.F, belt, Ease(Seg(fetch, 0f, BoltTaken - 0.06f)))
+                            : ArmAt.Between(belt, stock, Ease(Seg(fetch, BoltTaken + 0.04f, 0.95f)));
+                    }
+                    else
+                    {
+                        // A crossbowman's bolts are in the quiver on its back: the hand goes up and back over its own
+                        // shoulder for one, as a bowman's does, and brings it down by the ear onto the stock. It
+                        // straightens a little to reach, and bends to the bow again.
+                        var quiver = A(-3.75f, 0.2f, 0.05f, 0.5f, float.NaN, 0f, 0.4f);
+                        var over = A(-2.5f, 0.32f, 0.1f, 0.42f, float.NaN, 0f, 0.5f);
+                        float back = Ease(Seg(fetch, QuiverTaken + 0.03f, 0.97f));
+                        s.F = fetch < QuiverTaken ? ArmAt.Between(s.F, quiver, Ease(Seg(fetch, 0f, QuiverTaken - 0.1f)))
+                            : back < BoltOver ? ArmAt.Between(quiver, over, back / BoltOver)
+                            : ArmAt.Between(over, stock, (back - BoltOver) / (1f - BoltOver));
+                        float up = Ease(Seg(fetch, 0f, QuiverTaken - 0.1f)) * (1f - back);
+                        s.Lean -= 0.14f * up;
+                        s.Nod -= 0.2f * up;
+                    }
                 }
                 return s;
             }
@@ -602,6 +666,8 @@ public partial class DetailedUnits
         {
             // The blow has landed: held a moment in it, then back to the ready.
             Strokes(m.Style, m.Blow + id, m.Blow == m.Finisher, shield, out ready, out wound, out hit);
+            // Stopped on a weapon or a shield: it bounces back off that.
+            if (m.Stopped == m.Blow + 1) return Bounced(in m, in ready, in wound, in hit, follow, ref feel);
             if (m.Since < Hold)
             {
                 (feel.Arms, feel.ArmsDamp, feel.Body, feel.BodyDamp, feel.Root) = (40f, 0.6f, 26f, 0.65f, 30f);
@@ -617,9 +683,9 @@ public partial class DetailedUnits
         if (m.Until <= 0f) return Guard2.Between(ready, wound, 0.55f); // waiting with the blow half wound up
         if (m.Until <= Lead)
         {
-            // About to land: the blow comes down as it does.
+            // About to land: the blow comes down as it does, as far as what it meets lets it.
             (feel.Arms, feel.ArmsDamp, feel.Body, feel.BodyDamp, feel.Root) = (40f, 0.6f, 26f, 0.65f, 30f);
-            return hit;
+            return m.Stopped == next + 1 ? StoppedAt(in wound, in hit, m.Style) : hit;
         }
         if (m.Until <= wind) return Guard2.Between(ready, wound, Ease(Seg(wind - m.Until, 0f, (wind - Lead) * 0.85f)));
         return ready;
@@ -729,7 +795,7 @@ public partial class DetailedUnits
         bool fours = rig.Fours && sk.HasLegs;
         if (m.Fight > 0f && !fours)
         {
-            var st = Striking(in m, sk.Shield == free, time, id, ref feel);
+            var st = Striking(in m, sk.Shield == free, rig.Pipe, time, id, ref feel);
             float f = m.Fight;
             j.Twist = Mix(j.Twist, wside * st.Twist, f);
             j.Lean = Mix(j.Lean, st.Lean * rig.Lean, f);
@@ -750,6 +816,15 @@ public partial class DetailedUnits
             j.HipTwist = Mix(j.HipTwist, wside * st.Twist * 0.3f, f * still);
             j.Z += st.Z * size * f;
             j.Y += st.Y * size * f;
+        }
+        // A blow warded off with the weapon, and the weapon turned to where it meets the foe's.
+        if (m.Death == null && !fours && sk.HasArm[sk.Weapon] && sk.Item[sk.Weapon] == Held.Rod)
+        {
+            if (m.Ward > 0f) Warding(sk, rig, in m, wside, ref j, ref feel);
+            j.Parry = Math.Max(j.Parry, m.HandTo);
+            j.Meet = m.Meet;
+            // Its own blow stopped: hand and blade come onto the place as fast as the blow does.
+            if (m.Stopped != 0 && m.HandTo > 0f) feel.Arms = Math.Max(feel.Arms, StopSnap);
         }
         // The shield raised square in front against a blow, its shoulder turned to it; one it stops knocks it back towards
         // the body, and the body with it.
@@ -1056,6 +1131,12 @@ public partial class DetailedUnits
     private const float ArrowLength = 0.5f, BoltLength = 0.26f, DartLength = 0.15f;
 
     /// <summary>
+    /// How far through bringing an arrow from the quiver to the bow it trails behind the hand, over the shoulder, and
+    /// stands upright in it (see <see cref="Nock"/>): about as much of the way as each is of the turn.
+    /// </summary>
+    private const float ArrowTrails = 0.44f, ArrowUpright = 0.74f;
+
+    /// <summary>
     /// The arrow, bolt or dart a shooter doing <paramref name="m"/> has ready, added to <see cref="Shafts"/>, in step
     /// with the arms <see cref="Striking"/> gives it. A bowman's arrow comes up out of the quiver on its back in the
     /// draw hand, tail first, is swung round onto the bow and lies from that hand across the bow hand as the string
@@ -1082,17 +1163,19 @@ public partial class DetailedUnits
         {
             if (bow)
             {
-                float pull = Math.Min(0.55f, 0.45f * period), take = Math.Min(0.3f, 0.25f * period);
-                // In the hand once it is at the quiver, round onto the bow as the hand comes down to the string.
+                BowTimes(period, out float pull, out float take, out float bring);
+                // In the hand once it is at the quiver, over the shoulder and onto the bow as the hand comes back with it.
                 if (m.Since >= 0.1f + take * 0.75f)
-                    (want, set) = (1f, m.Until <= pull ? 1f : Ease(Seg(m.Since, 0.1f + take, 0.1f + take * 2f)));
+                    (want, set) = (1f, m.Until <= pull ? 1f : Ease(Seg(m.Since, 0.1f + take, 0.1f + take + bring)));
             }
             else
             {
-                float raise = Math.Min(0.35f, 0.3f * period), place = Math.Min(0.45f, 0.3f * period);
+                float raise = Math.Min(0.35f, 0.3f * period), place = BoltPlace(period, rig.Pipe);
                 float fetch = m.Until <= raise ? 1f : 1f - (m.Until - raise) / place;
-                // In the hand once it is at the belt, onto the stock as the hand comes up to it.
-                if (m.Since >= 0.09f + raise && fetch >= BoltTaken) (want, set) = (1f, Ease(Seg(fetch, BoltTaken + 0.05f, 0.95f)));
+                // In the hand once it is at the belt or the quiver, onto the stock as the hand comes to it.
+                float taken = rig.Pipe ? BoltTaken : QuiverTaken;
+                if (m.Since >= 0.09f + raise && fetch >= taken)
+                    (want, set) = (1f, rig.Pipe ? Ease(Seg(fetch, taken + 0.05f, 0.95f)) : Ease(Seg(fetch, taken + 0.03f, 0.97f)));
             }
         }
         if (want <= 0f)
@@ -1118,11 +1201,20 @@ public partial class DetailedUnits
         float x = SideOf(free);
         if (bow)
         {
-            // In the quiver its head is down and across the back, its tail up over the draw hand's shoulder.
-            var quiver = hands.Chest.Of(new Vector3(-x * 0.3f, -0.9f, -0.3f).Normalized());
+            // In the quiver it lies as the quiver does, from behind the draw hand's shoulder down towards the other
+            // hip and in to the small of the back, its head down: it comes out into the hand inside it, unseen.
+            var quiver = hands.Chest.Of(new Vector3(-x * 0.5f, -0.82f, 0.28f).Normalized());
+            // Drawn out by its tail, it trails from the hand as that comes up over the shoulder: its head behind, a
+            // little up and out, clear of the back and the head...
+            var trailing = hands.Chest.Of(new Vector3(x * 0.2f, 0.3f, -0.93f).Normalized());
+            // ...and is swung up and over, on the outside of the head, to come down onto the bow.
+            var upright = hands.Chest.Of(new Vector3(x * 0.4f, 0.85f, 0.3f).Normalized());
             // On the bow it lies from the draw hand over the bow hand, towards the mark.
             var across = (hands.Weapon + blade * (0.035f * h) - hands.Free + ahead * (0.1f * h)).Normalized();
-            var d = quiver.Slerp(across, set).Normalized();
+            // Round behind and over the top, never the short way down through its body.
+            var d = (set < ArrowTrails ? quiver.Slerp(trailing, set / ArrowTrails)
+                : set < ArrowUpright ? trailing.Slerp(upright, (set - ArrowTrails) / (ArrowUpright - ArrowTrails))
+                : upright.Slerp(across, (set - ArrowUpright) / (1f - ArrowUpright))).Normalized();
             float length = ArrowLength * h * shown;
             Shafts.Add(new Loaded(hands.Free + d * (length * 0.5f - 0.03f * h), d, length, Shaft.Arrow));
             if (strung)
@@ -1137,9 +1229,25 @@ public partial class DetailedUnits
             return;
         }
         {
-            // At the belt its head is down; on the stock it lies along it, ahead of the hand that holds the bow.
-            var belt = hands.Chest.Of(new Vector3(x * 0.2f, -0.95f, 0.2f).Normalized());
-            var d = belt.Slerp(blade, Ease(Seg(set, 0f, 0.7f))).Normalized();
+            Vector3 d;
+            if (rig.Pipe)
+            {
+                // At the belt a dart's head is down; it is turned to go into the pipe.
+                var belt = hands.Chest.Of(new Vector3(x * 0.2f, -0.95f, 0.2f).Normalized());
+                d = belt.Slerp(blade, Ease(Seg(set, 0f, 0.7f))).Normalized();
+            }
+            else
+            {
+                // A bolt lies in the quiver on the back as an arrow does, comes out by its tail trailing behind the
+                // hand over the shoulder, and is swung up and over to lie along the stock: round the outside, as the
+                // hand goes, never the short way through the body.
+                var quiver = hands.Chest.Of(new Vector3(-x * 0.5f, -0.82f, 0.28f).Normalized());
+                var trailing = hands.Chest.Of(new Vector3(x * 0.2f, 0.3f, -0.93f).Normalized());
+                var upright = hands.Chest.Of(new Vector3(x * 0.4f, 0.85f, 0.3f).Normalized());
+                d = (set < BoltTrails ? quiver.Slerp(trailing, set / BoltTrails)
+                    : set < BoltUpright ? trailing.Slerp(upright, (set - BoltTrails) / (BoltUpright - BoltTrails))
+                    : upright.Slerp(blade, (set - BoltUpright) / (1f - BoltUpright))).Normalized();
+            }
             float length = (rig.Pipe ? DartLength : BoltLength) * h * shown;
             var up = Vector3.Up - blade * blade.Y;
             up = up.LengthSquared() > 0.01f ? up.Normalized() : hands.Chest.Of(0f, 0f, -1f);
@@ -1149,7 +1257,8 @@ public partial class DetailedUnits
             // A dart is gone into the pipe as it gets there.
             if (rig.Pipe) length *= 1f - Seg(set, 0.8f, 1f);
             if (length <= 0f) return;
-            var at = (hands.Free + d * (length * 0.2f)).Lerp(seat, Ease(Seg(set, 0.35f, 1f)));
+            // A dart leaves the fingers for the pipe early; a bolt stays in the hand until the hand is at the stock.
+            var at = (hands.Free + d * (length * 0.2f)).Lerp(seat, Ease(Seg(set, rig.Pipe ? 0.35f : BoltLaid, 1f)));
             Shafts.Add(new Loaded(at, d, length, rig.Pipe ? Shaft.Dart : Shaft.Bolt));
         }
     }
@@ -1163,10 +1272,20 @@ public partial class DetailedUnits
     }
 
     /// <summary>
-    /// How far through fetching a bolt a crossbowman has it in its hand (the hand is at its belt), and where on the
-    /// stock it is laid: how far along what the weapon hand holds its middle is, and how high over it (in heights).
+    /// How far through fetching a dart a blowpiper has it in its hand (the hand is at its belt), and where on a
+    /// crossbow's stock a bolt is laid: how far along what the weapon hand holds its middle is, and how high over it
+    /// (in heights).
     /// </summary>
     private const float BoltTaken = 0.42f, BoltSeat = 0.5f, BoltRise = 0.035f;
+
+    /// <summary>
+    /// How far through bringing a bolt from the quiver on its back to the stock it trails behind the hand, over the
+    /// shoulder, and stands upright in it, and from where on it leaves the hand for its place on the stock.
+    /// </summary>
+    private const float BoltTrails = 0.3f, BoltUpright = 0.55f, BoltLaid = 0.72f;
+
+    /// <summary>How far through fetching a bolt from the quiver on its back a crossbowman's hand has it: it is at the quiver's mouth.</summary>
+    private const float QuiverTaken = 0.5f;
 
     /// <summary>
     /// Where the far end of the thing in unit <paramref name="id"/>'s weapon hand is as drawn this frame (the head of a
@@ -1180,6 +1299,36 @@ public partial class DetailedUnits
             return true;
         }
         tip = default;
+        return false;
+    }
+
+    /// <summary>
+    /// Where unit <paramref name="id"/>'s fist that holds no weapon (its shield arm's, if it bears one) was when it
+    /// was drawn rigged, this frame or the last; false for one not drawn so.
+    /// </summary>
+    public bool OffHand(int id, out Vector3 fist)
+    {
+        if (_puppets.TryGetValue(id, out var puppet) && puppet.HandsFrame >= _frameNo - 1)
+        {
+            fist = puppet.Free;
+            return true;
+        }
+        fist = default;
+        return false;
+    }
+
+    /// <summary>
+    /// Where unit <paramref name="id"/>'s weapon hand was and which way the thing in it pointed when it was drawn
+    /// rigged, this frame or the last; false for one not drawn so, or with nothing in its hand.
+    /// </summary>
+    public bool WeaponLine(int id, out Vector3 grip, out Vector3 blade)
+    {
+        if (_puppets.TryGetValue(id, out var puppet) && puppet.HandsFrame >= _frameNo - 1 && puppet.Blade != Vector3.Zero)
+        {
+            (grip, blade) = (puppet.Grip, puppet.Blade);
+            return true;
+        }
+        (grip, blade) = (default, default);
         return false;
     }
 
@@ -1220,9 +1369,21 @@ public partial class DetailedUnits
             var add = MemoryMarshal.CreateSpan(ref stride.FootAX, Pose.Count);
             for (int k = 0; k < Pose.Count; k++) to[k] += add[k] * alive;
         }
-        PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, out var grip, out var blade, out var hands);
+        // Where its hand goes to ward and where the blades meet: taken as they are given while nothing of them shows,
+        // then followed, so a new place does not jerk the arm across. A blow it stops drives hand and blade back at it.
+        if (!again)
+        {
+            var ahead = new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw));
+            var hand = m.HandAt - ahead * (0.11f * sk.Height * m.Knock) - Vector3.Up * (0.02f * sk.Height * m.Knock);
+            var meet = m.MeetAt - (m.Ward > 0f ? ahead * (0.07f * sk.Height * m.Knock) : Vector3.Zero);
+            float keep = fresh ? 0f : MathF.Exp(-_delta * 30f);
+            puppet.HandAt = pose.Parry < 0.03f ? hand : hand.Lerp(puppet.HandAt, keep);
+            puppet.MeetAt = pose.Meet < 0.03f ? meet : meet.Lerp(puppet.MeetAt, keep);
+        }
+        PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, puppet.HandAt, puppet.MeetAt, out var grip, out var blade, out var hands);
         if (!again && blade != Vector3.Zero && sk.Item[sk.Weapon] == Held.Rod)
             (puppet.Tip, puppet.TipFrame) = (grip + blade * sk.ItemReach[sk.Weapon], _frameNo);
+        if (!again) (puppet.Grip, puppet.Blade, puppet.Free, puppet.HandsFrame) = (grip, blade, hands.Free, _frameNo);
         // The arrow or bolt it has ready.
         if (!again)
         {
@@ -1245,11 +1406,15 @@ public partial class DetailedUnits
     /// nothing held), in the world, and where its fists and its chest are (<paramref name="hands"/>).
     /// </summary>
     private void PlaceSkel(Rig rig, Skel sk, Level level, Vector3 pos, float yaw, Color team, in Pose j, in Pose stand, Death? death,
-        out Vector3 grip, out Vector3 blade, out Hands hands)
+        Vector3 handAt, Vector3 meetAt, out Vector3 grip, out Vector3 blade, out Hands hands)
     {
         (grip, blade, hands) = (default, default, default);
         Span<Vector3> fist = stackalloc Vector3[2];
         var heading = M3.Heading(yaw + j.Yaw);
+        // Where its weapon hand goes to ward, and where its weapon meets a foe's, in its own frame.
+        float parry = Math.Clamp(j.Parry, 0f, 1f), meets = Math.Clamp(j.Meet, 0f, 1f);
+        if (parry > 0.001f) handAt = heading.T().Of(handAt - pos);
+        if (meets > 0.001f) meetAt = heading.T().Of(meetAt - pos);
         var root = heading;
         var at = pos;
         float headSeconds = -1f;
@@ -1375,6 +1540,18 @@ public partial class DetailedUnits
             if (j.Plant > 0.001f) Planted(sk, side, a, in j, in chest, waist, ref way, ref reach);
             float raise = a ? j.ElbowA : j.ElbowB;
             float aim = Math.Clamp(a ? j.AimA : j.AimB, 0f, 1f);
+            if (!a && parry > 0.001f)
+            {
+                // Warding: the hand to the place given, as far as the arm reaches.
+                var to = chest.T().Of(handAt - (waist + chest.Of(arm.Root - sk.Waist)));
+                float far = to.Length();
+                var mixed = far > 1e-4f ? way.Lerp(to / far, parry) : way;
+                if (mixed.LengthSquared() > 1e-4f)
+                {
+                    way = mixed.Normalized();
+                    reach = Mix(reach, Math.Clamp(far / length, 0.3f, 0.98f), parry);
+                }
+            }
             var other = new Vector3(x, 0f, -0.3f);
             var perp = Across(ArmPole(x, way, raise), way, other);
             // Near how it stands, its elbow where the model has it.
@@ -1411,12 +1588,24 @@ public partial class DetailedUnits
             fist[side] = wrist + fore.Of(palm);
             if (arm.Hand < 0) continue;
             var hand = fore;
-            if (aim > 0.001f)
+            bool meeting = !a && meets > 0.001f && sk.Item[side] == Held.Rod;
+            if (aim > 0.001f || meeting)
             {
                 // Where the forearm carries the thing, and where it should point: turned about the elbow's hinge as far
                 // as that goes, then the rest of the way the short way round.
                 var carried = foreIn.Of(sk.ItemAxis[side]);
-                var want = Way(a ? j.BladeA : j.BladeB, 0f, a ? j.YawA : j.YawB, x);
+                var want = aim > 0.001f ? Way(a ? j.BladeA : j.BladeB, 0f, a ? j.YawA : j.YawB, x) : carried.Normalized();
+                if (meeting)
+                {
+                    // Meeting a foe's weapon: on from the wrist through the point where the two cross.
+                    var through = chest.T().Of(meetAt - wrist);
+                    if (through.LengthSquared() > 1e-6f)
+                    {
+                        var turned = want.Lerp(through.Normalized(), meets);
+                        if (turned.LengthSquared() > 1e-4f) want = turned.Normalized();
+                        aim = Math.Max(aim, meets);
+                    }
+                }
                 var cp = carried - n * carried.Dot(n);
                 var wp = want - n * want.Dot(n);
                 float lc = cp.Length(), lw = wp.Length();

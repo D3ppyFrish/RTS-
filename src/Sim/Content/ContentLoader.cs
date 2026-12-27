@@ -1272,7 +1272,7 @@ public static class ContentLoader
                     r.Error("should be an object: { \"first\": 900, \"range\": 220, \"rise\": 25, \"radius\": 4, \"grip\": 9, \"break\": 300 }");
                 else
                 {
-                    r.Keys("first", "range", "rise", "radius", "grip", "crush", "break", "open", "thrash", "lash", "lashEvery", "lashReach", "hunger", "give", "rest", "heal", "flee", "relic");
+                    r.Keys("first", "range", "rise", "radius", "grip", "crush", "break", "open", "thrash", "lash", "lashEvery", "lashReach", "hunger", "misses", "give", "rest", "heal", "flee", "relic");
                     var kd = new KrakenDef
                     {
                         FirstTicks = r.Int("first", 0, 7200, 900) * Simulation.TicksPerSecond,
@@ -1288,6 +1288,7 @@ public static class ContentLoader
                         LashTicks = r.Int("lashEvery", 1, 60, 3) * Simulation.TicksPerSecond,
                         LashReach = r.Int("lashReach", 1, 32, 7),
                         Hunger = r.Int("hunger", 1, 50, 2),
+                        Misses = r.Int("misses", 1, 100, 3),
                         GiveUpTicks = r.Int("give", 10, 3600, 240) * Simulation.TicksPerSecond,
                         RestTicks = r.Int("rest", 5, 3600, 180) * Simulation.TicksPerSecond,
                         Heal = r.Int("heal", 0, 1000, 8),
@@ -3351,7 +3352,7 @@ public static class ContentLoader
                 return;
             }
             var table = new Obj(_errors, file, "table", "the table", doc.RootElement);
-            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "boilingOil", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "cutRoads", "plague", "darkness", "curse", "slumber", "ward", "caveIn", "march", "roles");
+            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "boilingOil", "caltrops", "fieldWorks", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "cutRoads", "plague", "darkness", "curse", "slumber", "ward", "caveIn", "march", "roles");
             var combat = _db.Combat;
             combat.Strong = table.Decimal("strong", Fix64.One, Fix64.FromInt(10), Fix64.FromInt(2));
             combat.Structures = table.Decimal("structures", Fix64.Zero, Fix64.One, Fix64.FromRatio(1, 4));
@@ -3452,6 +3453,34 @@ public static class ContentLoader
                     Pace = caltrops.Int("pace", 1, 100, 50),
                     HobbleTicks = (caltrops.Decimal("hobble", Fix64.Zero, Fix64.FromInt(60), Fix64.FromInt(4), required: false) * Tps).RoundToInt(),
                     WaitTicks = (caltrops.Decimal("wait", Fix64.Zero, Fix64.FromInt(600), Fix64.FromInt(40), required: false) * Tps).RoundToInt(),
+                };
+            }
+            if (Part(table, "fieldWorks", "{ \"stakes\": 6, \"trench\": 10, \"barricade\": 8, \"camp\": 12, \"last\": 240, \"most\": 32, \"hp\": 30, \"stakeDamage\": 12, \"stakePace\": 20, \"stakeHobble\": 2, \"stakeFootPace\": 60, \"stakeWear\": 8, \"trenchCover\": 40, \"trenchPace\": 55, \"barricadeCover\": 30, \"barricadeGuard\": 15, \"barricadePace\": 45, \"campRadius\": 4 }") is { } works)
+            {
+                works.Keys("stakes", "trench", "barricade", "camp", "last", "most", "hp", "stakeDamage", "stakePace", "stakeHobble", "stakeFootPace", "stakeWear",
+                    "trenchCover", "trenchPace", "barricadeCover", "barricadeGuard", "barricadePace", "campRadius");
+                int Secs(string key, int fallback, int most = 600) =>
+                    (works.Decimal(key, Fix64.One, Fix64.FromInt(most), Fix64.FromInt(fallback), required: false) * Tps).RoundToInt();
+                combat.FieldWorks = new FieldWorkRules
+                {
+                    StakesTicks = Secs("stakes", 6, 120),
+                    TrenchTicks = Secs("trench", 10, 120),
+                    BarricadeTicks = Secs("barricade", 8, 120),
+                    CampTicks = Secs("camp", 12, 120),
+                    LastTicks = Secs("last", 240, 3600),
+                    Most = works.Int("most", 1, 500, 32),
+                    Hp = works.Int("hp", 1, 1000, 30),
+                    StakeDamage = works.Int("stakeDamage", 0, 200, 12),
+                    StakePace = works.Int("stakePace", 1, 100, 20),
+                    StakeHobbleTicks = Secs("stakeHobble", 2, 30),
+                    StakeFootPace = works.Int("stakeFootPace", 1, 100, 60),
+                    StakeWear = works.Int("stakeWear", 0, 1000, 8),
+                    TrenchCover = works.Int("trenchCover", 0, 95, 40),
+                    TrenchPace = works.Int("trenchPace", 1, 100, 55),
+                    BarricadeCover = works.Int("barricadeCover", 0, 95, 30),
+                    BarricadeGuard = works.Int("barricadeGuard", 0, 95, 15),
+                    BarricadePace = works.Int("barricadePace", 1, 100, 45),
+                    CampRadius = works.Int("campRadius", 1, 12, 4),
                 };
             }
             if (Part(table, "shadowStep", "{ \"range\": 80, \"gather\": 5, \"carry\": 8, \"spread\": 3, \"mana\": 30, \"wait\": 90 }") is { } step)
@@ -3894,10 +3923,17 @@ public static class ContentLoader
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 1000, 0, required: true) });
                         break;
                     case TechEffectType.Befriend:
-                        // { "type": "befriend", "most": 4 }: the player's workers win beasts over with food, at most that many kept at once.
-                        o.Keys("type", "most");
-                        effects.Add(new TechEffect { Type = type, Most = o.Int("most", 1, 100, 0, required: true) });
+                    {
+                        // { "type": "befriend", "unit": "druid", "most": 4 }: the player's units of that type win beasts over
+                        // with food, at most that many kept at once.
+                        o.Keys("type", "unit", "most");
+                        var unitId = o.Str("unit", true);
+                        UnitDef? unit = null;
+                        if (unitId != null && !_db.TryGetUnit(unitId, out unit))
+                            o.Error($"\"unit\" is \"{unitId}\", which is not a unit");
+                        effects.Add(new TechEffect { Type = type, Unit = unit, Most = o.Int("most", 1, 100, 0, required: true) });
                         break;
+                    }
                     case TechEffectType.WildWoods:
                         // { "type": "wild_woods", "percent": 100 }: how many more trees the player's fairy rings count at most.
                         o.Keys("type", "percent");
@@ -5012,7 +5048,7 @@ public static class ContentLoader
                     {
                         h.Add(kr.FirstTicks); h.Add(kr.Range); h.Add(kr.RiseTicks); h.Add(kr.Radius); h.Add(kr.GripTicks); h.Add(kr.Crush);
                         h.Add(kr.Break); h.Add(kr.OpenPercent); h.Add(kr.ThrashTicks); h.Add(kr.Lash); h.Add(kr.LashTicks); h.Add(kr.LashReach);
-                        h.Add(kr.Hunger); h.Add(kr.GiveUpTicks); h.Add(kr.RestTicks); h.Add(kr.Heal); h.Add(kr.FleePercent); h.Add(kr.Relic?.Index ?? -1);
+                        h.Add(kr.Hunger); h.Add(kr.Misses); h.Add(kr.GiveUpTicks); h.Add(kr.RestTicks); h.Add(kr.Heal); h.Add(kr.FleePercent); h.Add(kr.Relic?.Index ?? -1);
                     }
                     h.Add(lair.Prizes.Count);
                     foreach (var p in lair.Prizes)

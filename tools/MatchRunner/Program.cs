@@ -33,13 +33,17 @@ using Rts.Sim.Replay;
 //     --daynight          with --ai: play with day, night and weather
 //     --no-lessons        nobody learns from their battles (Units/ArmySystem.Lessons.cs), for comparing matches with
 //                         and without it; the replays too
+//     --no-combos         with --ai: nobody makes combo moves (Units/CombatSystem.Combos.cs), for comparing matches
+//                         with and without them; kept in the match's log ("no-combos 1"), so it replays the same
+//                         anywhere. CI's AI matches play without them (scripts/ai-matches.sh)
 //     --lessons           with --ai: print at the end what each side learned (ambushes met, raids' sides, banes)
 //     --profile           with --ai: print where the time went, by system, each 5 game minutes and at the end
 //     --story             with --ai: print what each computer player from Easy up decided, as it decides
 //                         it (its journal; Hard's says the most)
 //     --standings         with --ai: print at the end each player's faction, when it went out (or that it
 //                         is still in), and its workers, soldiers, their power and its buildings (for
-//                         balancing several factions in a free-for-all, issue #324)
+//                         balancing several factions in a free-for-all, issue #324), then how often
+//                         soldiers teamed up on each combo move in the match
 //     --stats             print each player's match statistics at the end of the first run (units
 //                         trained, biggest army, kills, losses, goods gathered and spent, buildings
 //                         finished and lost, techs; issue #388)
@@ -197,6 +201,8 @@ Simulation? profiled = null;
 IReadOnlyList<AiPlayer> profiledAis = Array.Empty<AiPlayer>();
 // --standings: the match as it last stood.
 Simulation? watched = null;
+long combosSeen = -1;
+int[,] combosBy = new int[Simulation.WildPlayer, 6];
 int survivalCame = 0, survivalBeaten = 0;
 (int Workers, int Soldiers, long Power, int Buildings) Strength(Simulation sim, int p)
 {
@@ -258,6 +264,20 @@ void Lessons(Simulation sim)
     }
 }
 
+// Each new combo move counted for the side that made it (the core keeps them a couple of seconds, for drawing).
+void CountCombos(Simulation sim)
+{
+    foreach (var m in sim.Combat.Combos)
+    {
+        if (m.Tick <= combosSeen) continue;
+        int i = sim.Units.IndexOf(m.By);
+        if (i < 0 || sim.Units.Owner[i] >= Simulation.WildPlayer) continue;
+        int p = sim.Units.Owner[i];
+        combosBy[p, (int)m.Kind]++;
+        if (m.Kind == Rts.Sim.Units.ComboKind.Finisher && m.Killed) combosBy[p, 5]++;
+    }
+    if (sim.Combat.Combos.Count > 0) combosSeen = Math.Max(combosSeen, sim.Combat.Combos[^1].Tick);
+}
 void Standings(Simulation sim)
 {
     foreach (int p in sim.Match.Players)
@@ -268,6 +288,13 @@ void Standings(Simulation sim)
         Console.WriteLine(string.Create(ci,
             $"standing p{p} {sim.FactionOf(p).Id,-10} {when,-12} workers {w,3} soldiers {s,3} power {pw / 1000,5}k buildings {b,3}"));
     }
+    // How often soldiers teamed up on each combo move (CombatSystem.Combos.cs): all sides together, then each side's own.
+    var c = sim.Combat;
+    Console.WriteLine(string.Create(ci,
+        $"combos covers {c.ShieldCovers} checks {c.SpearChecks} charges {c.CounterCharges} pincers {c.Pincers} finishers {c.ComboFinishers}"));
+    foreach (int p in sim.Match.Players)
+        Console.WriteLine(string.Create(ci,
+            $"combos p{p} {sim.FactionOf(p).Id,-10} covers {combosBy[p, 0],3} checks {combosBy[p, 1],3} charges {combosBy[p, 2],3} pincers {combosBy[p, 3],3} finishers {combosBy[p, 4],3} kills {combosBy[p, 5],3}"));
 }
 void Profile(Simulation sim, IReadOnlyList<AiPlayer> players, bool end = false)
 {
@@ -404,6 +431,7 @@ void ReplayProfile(Simulation sim, bool before)
 void Watch(Simulation sim, IReadOnlyList<AiPlayer> players)
 {
     watched = sim;
+    if (opts.ContainsKey("standings")) CountCombos(sim);
     if (opts.ContainsKey("profile")) Profile(sim, players);
     if (opts.ContainsKey("trace") || opts.ContainsKey("story")) Trace(sim, players);
     if (sim.Survival >= 0) SurvivalReport(sim);
@@ -491,7 +519,8 @@ try
             dayNight: opts.ContainsKey("daynight"), dominion: opts.ContainsKey("dominion"),
             awakening: opts.ContainsKey("awakening"), factions: factions, players: players,
             landfall: opts.ContainsKey("landfall"), leaders: leaders, survival: opts.ContainsKey("survival") ? 0 : -1,
-            mission: opts.TryGetValue("mission", out var mission) ? mission : null, worldEvents: opts.ContainsKey("events"), teams: teams);
+            mission: opts.TryGetValue("mission", out var mission) ? mission : null, worldEvents: opts.ContainsKey("events"), teams: teams,
+            noCombos: opts.ContainsKey("no-combos"));
         if (profiled != null) Profile(profiled, Array.Empty<AiPlayer>(), end: true);
         if (opts.ContainsKey("standings") && watched != null) Standings(watched);
         if (opts.ContainsKey("lessons") && watched != null) Lessons(watched);
