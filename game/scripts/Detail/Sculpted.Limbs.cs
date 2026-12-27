@@ -52,11 +52,9 @@ public static partial class Sculpted
         "ship", "fishing_boat", "schooner", "bombard_ship", "pirate_sloop",
     };
 
-    /// <summary>Models whose limbs need other measures than the usual ones: the broad ogres.</summary>
+    /// <summary>Models whose limbs need other measures than the usual ones: the broad troll.</summary>
     private static readonly Dictionary<string, Limbs> LimbsOf = new()
     {
-        ["ogre_brute"] = new Limbs { Width = 0.2f },
-        ["ogre_hurler"] = new Limbs { Width = 0.17f },
         ["troll"] = new Limbs { Width = 0.16f },
         ["knight"] = new Limbs { WeaponLowX = true },
         ["elves/worker"] = new Limbs { WeaponLowX = true },

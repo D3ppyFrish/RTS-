@@ -237,11 +237,9 @@ def preview(path, models):
 # copy that glow (x0, y0, z0, x1, y1, z1 inclusive, as the rig's glows), how many triangles, how far to smooth.
 GOBLIN_EYE = 'ffdc28'
 SOUL = 'a65cff,e2c4ff'
+# The goblins, ogres and kobolds are made by scripts/restyle/reshape.py instead (from rigged models, so they have bones).
 MODELS = {
-    'pirate': {}, 'goblin_cutthroat': {'glow': GOBLIN_EYE}, 'goblin_slinger': {'glow': GOBLIN_EYE},
-    'goblin_bomber': {'glow': GOBLIN_EYE + ',ff821e,ffdc5a'},
-    'ogre_brute': {}, 'ogre_hurler': {}, 'troll': {'glow': 'ffec96'},
-    'kobold_digger': {'glow': GOBLIN_EYE + ',ffec96,966eff'}, 'kobold_spear': {'glow': GOBLIN_EYE},
+    'pirate': {}, 'troll': {'glow': 'ffec96'},
     'merfolk_trident': {}, 'merfolk_harpooner': {}, 'centaur_archer': {}, 'centaur_lancer': {},
     'delver': {'glow': 'ffec96,b078ff,dec4ff'},
     'catapult': {}, 'battering_ram': {}, 'caravan': {}, 'pack_pony': {}, 'cart': {},

@@ -1025,11 +1025,24 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   own colours, the owner's magenta and the lit colours kept (each lit speck keeps at least its nearest triangle). The
   voxel copy (`game/models/lowpoly/NAME.vox.gz`) stays as it is, cut into limbs as before and drawn far away; `MODELS`
   in the script lists what each needs (lit colours, glowing boxes, triangles, smoothing). These are the pirate, the
-  city-states' twelve troops, the delver, the catapult and battering ram, the caravan, pack pony and cart, the cave
+  city-states' troll, merfolk and centaurs, the delver, the catapult and battering ram, the caravan, pack pony and cart, the cave
   wyrm, blight horror, dusk warden, stone giant and the hydra (`scripts/restyle/boxmodels.py` reads its boxes out of
   `UnitModels.cs` into a voxel copy four times finer first). The werewolf is the low-poly gnoll made over by
   `scripts/restyle/werewolf.py` (a third as tall again, the flail gone, grey fur, a dark mane, lit silver eyes) and
   rigged as the gnoll is. Run `voxel-lowpoly.py` again whenever one of those voxel copies is made again.
+  The low-poly goblins, ogres and kobolds are not made from those voxels: theirs were too blocky for `rig-lowpoly.py` to
+  find arms on, so `scripts/restyle/reshape.py [NAMES]` makes them from the rigged Meshy Orcs and Reptilians instead
+  (numpy and scipy). Every corner of the donor's meshes is moved by a smooth function of where it is, so the surface
+  stays whole and the arms stay apart from the body: the head grown or shrunk about the neck, the legs shortened, the
+  body broadened (an ogre's legs less, so his feet stay under him) and an ogre's belly pushed out. What the donor holds
+  is kept, mirrored into the other hand as well, or taken away (the hole it leaves closed) and swapped for something
+  new; ears, eyes, tusks, horns, a candle and a crystal, a bomb, a boulder and a sack of rocks are added as small closed
+  shapes; skin and scales are repainted colour for colour; then both meshes and the voxel copy are written at the
+  unit's height. The goblin cutthroat is the orc worker with his hatchet in both hands, the slinger the orc archer
+  with a sling for a bow, the keg bomber the orc sapper with a lit bomb for a pick; the ogre brute and hurler are the
+  orc worker made broad, tusked and sallow (the brute's hatchet a cleaver, the hurler a boulder and a sack of rocks);
+  the kobold digger and spear are the lizardfolk sapper and scale guard made small, rust-scaled and horned (the
+  digger's candle and crystal lit). Run `scripts/rig-lowpoly.py` on them afterwards, as on any remade model.
   The siege engines (every faction's catapult and battering ram) come from `scripts/restyle/siege.py`, sculpted at the
   Meshy scale with the same Painter: planked timbers with grain, iron-shod spoked wheels, rope and riveted iron; the
   catapult's arm drawn back in its torsion bundle with a stone in the cup and spares in a crate, the ram's iron-headed

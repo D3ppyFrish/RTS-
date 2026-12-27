@@ -7,6 +7,9 @@ kobolds are reptilians.py's lizards made small, rust-scaled, with little bone ho
 Settlers cut at the waist with a scaled fish tail coiled under them, sea-green skin and fins on the head. The
 centaurs are Sawyer's horse rider grown into one beast: the horse's neck and head gone, the rider's upper body rising
 from its chest. Props and colours follow the old blocky models. Run through build.py.
+
+The low-poly goblins, ogres and kobolds the game draws are no longer made from these voxels: reshape.py makes them
+from the rigged Meshy Orcs and Reptilians, so they have bones.
 """
 import os
 import sys
