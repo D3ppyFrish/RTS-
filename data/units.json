@@ -1042,7 +1042,7 @@
   { "id": "restless_shade", "name": "Restless shade", "role": "monster",
     "description": "One of the old builders' dead, a pale drifting shape in the rags of a robe with two cold points for eyes. Blades and arrows pass through it like mist, but in the light of a lit wardfire it is solid enough to cut down, and a caster's magic always bites. Its touch chills the heart. While any of its ruin's wardfires is dark, the fallen rise again.",
     "speed": 5, "hp": 70, "model": "barrow_wight", "damage": 8, "attackTime": 1.25, "range": 1.5, "sight": 11,
-    "attack": "slash", "fear": 5, "bleeds": false, "undead": true, "incorporeal": 30,
+    "attack": "slash", "fear": 2, "bleeds": false, "undead": true, "incorporeal": 30,
     "lair": { "lore": "The last shade sighs out of the world in the wardfires' light, and the chapel is quiet for the first time in an age.",
       "pack": 4, "guard": 11, "leash": 15, "grow": 15, "growTo": 4, "reward": { "gold": 60, "crystal": 20 }, "haunt": true } },
 

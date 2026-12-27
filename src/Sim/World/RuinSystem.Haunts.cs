@@ -33,7 +33,7 @@ public sealed class Wardfire
 /// from the ruin's floor (the lair's <see cref="LairDef.GrowTicks"/>) for as long as any wardfire is dark.</item>
 /// <item>A shade has no body to cut: weapons deal it only <see cref="UnitDef.Incorporeal"/> percent, unless it stands in the
 /// glow of a lit wardfire (<see cref="WardLight"/> columns) or in other light at night; a caster's blows land whole.</item>
-/// <item>A player's unit (any that can search) standing beside a dark wardfire, not fighting nor walking, kindles it; after
+/// <item>A player's unit (any that can search) standing beside a dark wardfire with no other order, even while it fights there, kindles it; after
 /// <see cref="KindleTicks"/> of kindling by one player's units it is lit for good. When every wardfire burns the ruin's dead
 /// are laid to rest: no more rise, and once the last is beaten the lair is cleared and the ruin can be searched.</item>
 /// </list>
@@ -232,11 +232,30 @@ public sealed partial class RuinSystem
                 if (!ruin.Laid && !ruin.Searched) Kindle(ruin);
     }
 
-    /// <summary>True if unit i is kindling a wardfire: one that can search, standing still beside it and not fighting.</summary>
+    /// <summary>
+    /// True if unit i stands kindling a dark wardfire of a haunted ruin whose dead still walk (see <see cref="Kindles"/>): it
+    /// holds its ground there (<see cref="Units.CombatSystem.Holding"/>), fighting the dead that come to it without chasing
+    /// them off, so the fire it was sent to gets lit.
+    /// </summary>
+    public bool AtDarkFire(int i)
+    {
+        if (_haunts.Count == 0) return false;
+        foreach (var ruin in _haunts)
+        {
+            if (ruin.Laid || ruin.Searched) continue;
+            foreach (var f in ruin.Wardfires)
+                if (!f.Lit && Kindles(i, f)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>True if unit i is kindling a wardfire: one that can search, standing beside it (fighting there or not) and given no other order or job.</summary>
     private bool Kindles(int i, Wardfire f)
     {
         var u = U;
-        if (!CanSearch(i) || u.Target[i] != 0 || u.TargetBuilding[i] != 0 || u.Job[i] != UnitJob.None) return false;
+        // A unit fighting by the fire still kindles it (holding the fire against the dead is the point); one that walks off after
+        // a foe leaves the fire's reach and stops.
+        if (!CanSearch(i) || u.TargetBuilding[i] != 0 || u.Job[i] != UnitJob.None) return false;
         if (u.Order[i] != UnitOrder.Idle && !(u.Order[i] == UnitOrder.Move && u.OrderX[i] == f.X && u.OrderZ[i] == f.Z)) return false;
         return Math.Abs(u.X[i].FloorToInt() - f.X) <= KindleReach && Math.Abs(u.Z[i].FloorToInt() - f.Z) <= KindleReach
             && Math.Abs(u.Y[i] - f.Y) <= KindleHeight;

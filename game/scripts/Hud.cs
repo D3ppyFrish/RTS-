@@ -5077,7 +5077,7 @@ public partial class Hud : CanvasLayer
             _ruinButton.TooltipText = "Restless dead haunt this ruin; nobody searches it while they walk. " +
                                       $"Blades and arrows deal them {_sim.Content.HauntGuards[0].Incorporeal}% out of a wardfire's glow (magic bites whole), " +
                                       "and they rise again while any wardfire is dark. " +
-                                      $"A unit standing still by one lights it in {RuinSystem.KindleTicks / Simulation.TicksPerSecond} s. " +
+                                      $"A unit standing by one lights it in {RuinSystem.KindleTicks / Simulation.TicksPerSecond} s. " +
                                       (ruin.Laid ? "" : "This sends your nearest selected unit to each dark one.");
             return;
         }

@@ -4674,8 +4674,8 @@ that rewards thinking about light and fire more than numbers.
   always lands whole.
 - **They rise again**: while any wardfire is dark, a beaten shade rises again from the ruin's floor every 15 seconds
   (`grow` on the lair) up to the full four, so killing them is never enough on its own.
-- **Lighting the wardfires**: any player's unit that can search a ruin, standing still beside a dark wardfire (within a
-  column of it) and not fighting, kindles it; 5 seconds of kindling by one player's units lights it for good
+- **Lighting the wardfires**: any player's unit that can search a ruin, standing beside a dark wardfire (within a
+  column of it) with no other order, kindles it, even while it fights the dead there; 5 seconds of kindling by one player's units lights it for good
   (`GameEventKind.WardfireLit`). Another player's units kindling it start it again from nothing for their side. With all
   three lit the ruin's dead are laid to rest (`AncientRuin.Laid`): none rise again, and once the last is beaten their lair is
   cleared (60 gold and 20 crystal to whoever beat the last) and the ruin can be searched as any ruin is. Until then the

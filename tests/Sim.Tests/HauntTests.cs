@@ -225,6 +225,26 @@ public class HauntTests
     }
 
     [Fact]
+    public void AKnightAtADarkWardfireHoldsItsGroundAgainstTheDeadAndLightsIt()
+    {
+        var sim = WithHaunt();
+        var ruin = TheHaunt(sim);
+        var lair = Wake(sim);
+        var f = ruin.Wardfires[0];
+        int knight = sim.SpawnUnit(P0, "knight", f.X, f.Z, f.Y);
+        sim.Step();
+        int k = Index(sim, knight);
+        Assert.True(sim.Ruins.AtDarkFire(k), "kindling the fire");
+        Assert.True(sim.Combat.Holding(k), "holding its ground there");
+        // The dead come at it; it fights them from the fire instead of chasing them off, and lights it.
+        RunUntil(sim, () => f.Lit || Index(sim, knight) < 0, RuinSystem.KindleTicks + 3 * Tps, "the wardfire lit");
+        Assert.True(f.Lit, "the knight lit the fire it held");
+        Assert.Equal(P0, f.LitBy);
+        int at = Index(sim, knight);
+        if (at >= 0) Assert.False(sim.Ruins.AtDarkFire(at), "with its fire lit it holds no longer");
+    }
+
+    [Fact]
     public void WithEveryWardfireLitTheDeadRiseNoMoreAndTheRuinIsSearched()
     {
         var sim = WithHaunt("reliquary");

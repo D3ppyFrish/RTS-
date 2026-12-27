@@ -808,9 +808,10 @@ public sealed partial class CombatSystem
 
     /// <summary>
     /// True if the unit holds its ground when it has no order: in a shield wall, on the hold stance, on the retreat stance and
-    /// hurt, or standing on top of a wall or gate (it does not jump down after an enemy).
+    /// hurt, standing on top of a wall or gate (it does not jump down after an enemy), or kindling a haunted ruin's dark
+    /// wardfire (see <see cref="World.RuinSystem.AtDarkFire"/>).
     /// </summary>
-    public bool Holding(int i) => U.ShieldWall[i] || (U.Rejoin[i] != 0 && HeroRecovering(i)) || U.Stance[i] switch
+    public bool Holding(int i) => U.ShieldWall[i] || (U.Rejoin[i] != 0 && HeroRecovering(i)) || _sim.Ruins.AtDarkFire(i) || U.Stance[i] switch
     {
         UnitStance.Hold => true,
         UnitStance.Retreat => Hurt(i) || _sim.Economy.WallUnder(i) != null,

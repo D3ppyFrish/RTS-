@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for the haunted ruins (World/RuinSystem.Haunts.cs): a band of ten knights south of the
-# first haunted ruin, its three wardfires cold and a pale shade floating over it. Selected, they march in with a right click
+# second haunted ruin, its three wardfires cold and a pale shade floating over it. Selected, they march in with a right click
 # on the ruin and wake its dead; the ruin button ("Light the wardfires") sends the nearest knight to each dark wardfire while
 # the rest fight. Once all three burn and the last shade is cut down in their glow, the button searches the ruin and its
 # find comes up as an alert. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 dotnet build game/Game.csproj -v q -nologo >/dev/null
 [ -d game/.godot ] || godot --headless --path game --import >/dev/null 2>&1 || true
 
-# Seed 1234: the first haunted ruin has its middle at 526,656.
+# Seed 1234: the second haunted ruin has its middle at 274,107, clear of the wild's roaming packs.
 SEL="clickunit 1
 wait 1"
 for n in 2 3 4 5 6 7 8 9 10; do SEL="$SEL
@@ -21,22 +21,22 @@ wait 1"; done
 STEPS="
 wait 20
 hour 19
-spawnhaunt 0 knight 10 24
+spawnhaunt 1 knight 10 20
 ticks 4
-camera haunt0 30 40 22
+camera haunt1 30 40 22
 wait 8
 $SEL
 wait 2
 print
 shot $OUT/ui-haunt-cold.png
-clickworld 526,g,656 right
+clickworld 274,g,107 right
 ticks 300
 clickui ruin_search
 ticks 2
 wait 2
 print
 ticks 500
-camera haunt0 30 38 18
+camera haunt1 30 38 18
 wait 6
 print
 shot $OUT/ui-haunt-wardfires.png
@@ -44,7 +44,7 @@ ticks 1200
 clickui ruin_search
 untilsearched 3000
 wait 5
-camera haunt0 30 40 22
+camera haunt1 30 40 22
 wait 5
 print
 shot $OUT/ui-haunt-laid.png
