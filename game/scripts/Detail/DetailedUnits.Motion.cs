@@ -177,6 +177,8 @@ public partial class DetailedUnits
         public CrawlerPose Crawler, CrawlerVel;
         /// <summary>For a model on no legs: its pose and how fast each number of it is moving.</summary>
         public SerpentPose Serpent, SerpentVel;
+        /// <summary>For a model that hangs in the air: its pose and how fast each number of it is moving.</summary>
+        public HovererPose Hoverer, HovererVel;
         public float Phase;
         public int Frame;
         public Rig? Rig;
@@ -276,6 +278,12 @@ public partial class DetailedUnits
         if (rig.Serpent is { } serpent)
         {
             AddSerpent(rig, serpent, level, pos, yaw, team, in m, time, id);
+            PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            return true;
+        }
+        if (rig.Hoverer is { } hoverer)
+        {
+            AddHoverer(rig, hoverer, level, pos, yaw, team, in m, time, id);
             PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             return true;
         }
