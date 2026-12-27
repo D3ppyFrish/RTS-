@@ -547,10 +547,11 @@ public sealed partial class AiPlayer
 
     /// <summary>
     /// While a wave or a joint attack is out: how many of the soldiers at home (<paramref name="ready"/>, the hurt left
-    /// out) stay there, the rest free to go after it. Never fewer than the guard the wave left (<see cref="_guardLeft"/>).
+    /// out) stay there, the rest free to go after it. Never fewer than the guard the wave left (<see cref="_guardLeft"/>),
+    /// but while making its final push.
     /// </summary>
     private int StayHome(Simulation sim, List<int> ready) =>
-        Math.Max(_guardLeft, Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim, ready) / 100));
+        Math.Max(Pushing ? 0 : _guardLeft, Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim, ready) / 100)); // making its final push it holds nothing back (AiPlayer.FinalPush.cs)
 
     /// <summary>
     /// While a wave is out, the soldiers trained since follow it in groups of <see cref="JoinSize"/>: they

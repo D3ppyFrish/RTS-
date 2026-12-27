@@ -42,6 +42,20 @@ public class CombatTests
         Assert.Equal(below, u.Spurned[i]); // and not picked again on its own
     }
 
+    [Fact]
+    public void AUnitUnderAFlyerItCannotReachWaitsForItToComeDown()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(48, 24, 48, 12));
+        int harpy = sim.SpawnUnit(1, "harpy", 20, 20);
+        int below = sim.SpawnUnit(0, "spearman", 30, 20);
+        var u = sim.Units;
+        sim.Schedule(0, new StanceCommand(1, new[] { harpy }, UnitStance.Hold));
+        sim.Schedule(0, new AttackCommand(0, new[] { below }, harpy));
+        sim.Run(10 * Tps);
+        int i = u.IndexOf(below);
+        Assert.NotEqual(harpy, u.Spurned[i]); // not given up on for good: it dives, and is fought then
+    }
+
     private static Building Place(Simulation sim, int owner, string def, int x, int z) =>
         sim.Economy.PlaceFinished(owner, sim.Content.Building(def), x, z) ?? throw new InvalidOperationException($"{def} does not fit");
 

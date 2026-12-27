@@ -998,7 +998,8 @@ public sealed partial class CombatSystem
                 // Over or under it, at the column it was sent to, and still not in reach: there is no way from here to
                 // where it is (shut in the rock, a level away), so this counts as a chase that fell short (issue #614: a
                 // wave stood over a rider shut in the rock for twenty-five minutes).
-                if (moved == 0 && off <= 1 && x == u.OrderX[i] && z == u.OrderZ[i] && Math.Abs(u.Y[t] - u.Y[i]) >= 2)
+                if (moved == 0 && off <= 1 && x == u.OrderX[i] && z == u.OrderZ[i] && Math.Abs(u.Y[t] - u.Y[i]) >= 2
+                    && !_sim.Content.Units[u.Def[t]].Flies) // a flyer overhead comes down to strike: wait for it
                 {
                     if ((_sim.Tick + u.Id[i]) % ReaimInterval != 0) return;
                     if (u.ChaseRetry[i]++ >= MaxChaseRetries && !BringDown(i, t)) GiveUp(i);
