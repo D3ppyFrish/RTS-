@@ -66,9 +66,9 @@ public sealed partial class AiPlayer
         var (hx, hz) = sim.Economy.TownHall(Player) is { } hall ? Middle(hall) : (0, 0);
         int against = ReckonOwner(sim, WeakestHall(sim, hx, hz)?.Owner ?? -1);
         // Pushing on one rival, it goes on weighing itself against that rival while it is still in, whichever town is
-        // the least guarded now: another rival's town drawing level in guard, or none known for a moment, must not
+        // the least guarded now: another rival's town drawing level in guard, or none known (its hall razed, the next not found yet), must not
         // weigh the push against a different (or every) army and end it (issue #614).
-        if (Pushing && _pushOn >= 0 && against != _pushOn && Rival(_pushOn) && SeveralRivals(sim) && HasKnownHall(_pushOn)) against = _pushOn;
+        if (Pushing && _pushOn >= 0 && against != _pushOn && Rival(_pushOn) && SeveralRivals(sim)) against = _pushOn;
         long mine = PowerOf(sim, all), theirs = Math.Max(1, Math.Max(Reckon(sim, against), SeenPeak(sim, against)));
         if (!Pushing)
         {
@@ -78,26 +78,21 @@ public sealed partial class AiPlayer
             _pushSince = sim.Tick;
             _pushOn = against;
             _pushes++;
-            Note(sim, $"is far ahead ({all.Count} soldiers worth {mine / 1000}k against the {theirs / 1000}k of theirs it reckons with) and makes its final push");
+            Note(sim, $"is far ahead ({all.Count} soldiers worth {mine / 1000}k against the {theirs / 1000}k of {Whose(against)} it reckons with) and makes its final push");
             Say(sim, LeaderMoment.Push, issue);
             return;
         }
         if (mine * 100 >= theirs * PushEndPercent) return;
-        Note(sim, $"has lost its edge ({mine / 1000}k against {theirs / 1000}k) and ends its final push");
+        Note(sim, $"has lost its edge ({mine / 1000}k against {theirs / 1000}k of {Whose(against)}) and ends its final push");
         _pushSince = -1;
         _pushOn = -1;
         _charged.Clear();
     }
 
+    private static string Whose(int owner) => owner < 0 ? "every rival's" : $"player {owner}'s";
+
     // The rival its final push weighs itself against (-1 for every rival, or not pushing).
     private int _pushOn = -1;
-
-    private bool HasKnownHall(int owner)
-    {
-        foreach (var k in _known.Values)
-            if (k.Kind == Rts.Sim.Economy.BuildingKind.TownHall && k.Active && k.Owner == owner) return true;
-        return false;
-    }
 
     private int _pushes;
 
