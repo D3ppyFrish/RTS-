@@ -942,6 +942,8 @@ void fragment() {
             if (!_fog.Shows(i)) continue;
             // A kraken is drawn whole by KrakenRenderer.cs: its shadow under the water, its mantle and arms at the surface.
             if (defs[u.Def[i]].Lair?.Kraken != null) continue;
+            // An ooze is drawn as a heap of wobbling jelly by OozeRenderer.cs.
+            if (defs[u.Def[i]].Ooze != null) continue;
             // A burrower under the ground is not drawn: the churned earth over it is (BurrowRenderer.cs). Coming up, it
             // rises out of the ground.
             if (u.Delving[i])
@@ -1124,6 +1126,14 @@ void fragment() {
             if (frenzy > 0) sick = -(0.15f + 0.3f * Math.Min(1f, frenzy / 40f) * (0.75f + 0.25f * Mathf.Sin(_time * 7f + id)));
             // In the Orcs' blood rage: flushed a deep red that pulses like a heartbeat.
             else if (pale == 0f && sick == 0f && _sim.Combat.Raging(i)) sick = -(0.35f + 0.15f * Mathf.Max(0f, Mathf.Sin(_time * 9f + id)));
+            // Swallowed by an ooze (CombatSystem.Oozes.cs): curled up on its side inside the jelly, turning slowly as it is
+            // digested, tinged green through it (OozeRenderer.cs draws the ooze round it).
+            bool swallowed = u.Engulfed[i] != 0;
+            if (swallowed)
+            {
+                yaw += _time * 0.8f + id;
+                if (sick == 0f) sick = 0.45f;
+            }
             float s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
             var team = TeamColors[LookOwner(i) & 7];
             // A skinchanger in disguise (MonsterSystem.Skinchangers.cs) wears the shape of the worker it poses as; every
@@ -1135,7 +1145,16 @@ void fragment() {
             bool asleep = u.Asleep[i] > 0 && defs[u.Def[i]].Dragon == null
                 // Struck by a thrown sleep: it drops as the spell lands on it, not as it is cast (CombatRenderer.Casts.cs).
                 && u.Asleep[i] <= _sim.Content.Combat.Slumber.Ticks - (int)(CastWatch.LandsAfter(CastWatch.Kind.Sleep) * Simulation.TicksPerSecond + 0.5f);
-            if (asleep) y += 0.3f + 0.02f * Mathf.Sin(_time * 1.5f + id);
+            if (swallowed)
+            {
+                asleep = true;
+                y += 0.55f + 0.1f * Mathf.Sin(_time * 1.7f + id);
+                // Lying on its side its head points along (-c, s) (see Write): drawn back by half its length, so the body,
+                // not its feet, is at the middle of the ooze.
+                x += c * 0.75f;
+                z -= s * 0.75f;
+            }
+            else if (asleep) y += 0.3f + 0.02f * Mathf.Sin(_time * 1.5f + id);
             // Staggered by a dwarf's hammer blow (the Dwarves' Staggering blows): it reels where it stands, swaying side to side.
             else if (u.Staggered[i] > 0) yaw += Mathf.Sin(_time * 14f + id) * 0.3f;
             // Reeling from a combo's set-up (CombatSystem.Combos.cs): it sways off balance, wider and slower, wide open.
@@ -1689,6 +1708,7 @@ void fragment() {
             newest = Math.Max(newest, d.Tick);
             var def = defs[d.Def];
             if (def.FallsAsTree) continue; // a treant falls as a tree
+            if (def.Ooze != null) continue; // an ooze splashes or boils away (OozeRenderer.cs)
             float x = d.X.ToFloat(), z = d.Z.ToFloat();
             float ax = x - d.FromX.ToFloat(), az = z - d.FromZ.ToFloat();
             float away = Mathf.Sqrt(ax * ax + az * az);

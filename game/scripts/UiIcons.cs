@@ -1116,6 +1116,12 @@ public static class UiIcons
             "...kkkkkk...", "..kwwwwwwk..", ".kwwwwwwwwk.", ".kwkkwwkkwk.", ".kwkkwwkkwk.", ".kwwwwwwwwk.",
             ".kwwwllwwwk.", ".kswwwwwwsk.", "..kswkkwsk..", "..kssssssk..", "...kssssk...", "....kkkk....",
         },
+        // The quivering core: an ooze's heart, a dark green knot in a drop of jelly, still trembling.
+        ["quivering_core"] = new[]
+        {
+            "....kkkk....", "..kkllllkk..", ".kllggggllk.", ".klgggggglk.", "klggGGGGggk.", "klgGkkkkGgk.",
+            "klgGkkkkGgk.", "klggGGGGggk.", ".klgggggglk.", ".kllggggllk.", "..kkllllkk..", "....kkkk....",
+        },
         // The maw tooth: a rockmaw's great grinding fang, stone-grey at its root.
         ["maw_tooth"] = new[]
         {

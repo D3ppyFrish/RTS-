@@ -277,6 +277,7 @@ public sealed partial class CombatSystem
         foreach (int n in _losses) Mix(n);
         Mix(_kills.Count);
         foreach (int n in _kills) Mix(n);
+        HashOozes(Mix); // who oozes hold swallowed (CombatSystem.Oozes.cs)
         HashStampedes(Mix);
         Mix(_primed.Count);
         for (int k = 0; k < _primed.Count; k++) { Mix(_primed[k]); Mix(_primedUntil[k]); }
@@ -361,6 +362,7 @@ public sealed partial class CombatSystem
 
         StepBleeding();
         StepPoison();
+        StepOozes(); // the swallowed digested inside their oozes (CombatSystem.Oozes.cs)
         StepBurst();
         StepGore();
         StepBrace(); // the Dwarves' crossbowmen bracing where they stand (CombatSystem.Brace.cs)
@@ -468,6 +470,7 @@ public sealed partial class CombatSystem
         var u = U;
         if (u.Subdued[i]) return; // beaten: it waits for its owner's choice
         if (u.Delving[i]) return; // tunnelling under the ground: it fights nobody down there (MonsterSystem.Burrows.cs)
+        if (u.Engulfed[i] != 0) return; // swallowed by an ooze: it can do nothing in there (CombatSystem.Oozes.cs)
         if (u.Guise[i] != 0) return; // a skinchanger in disguise fights nobody: it would give itself away (MonsterSystem.Skinchangers.cs)
         if (u.Penned[i] != 0 || u.RunStage[i] != 0) return; // kept in a pen, or running in a stampede
         if (u.Molting[i] > 0) return; // shedding its shell: it neither moves nor fights (see CombatSystem.Molt.cs)
@@ -551,6 +554,7 @@ public sealed partial class CombatSystem
             {
                 u.Cooldown[i] = BossPace(i, def.AttackTicks); // a wounded boss strikes faster (CombatSystem.Bosses.cs)
                 if (def.Flight is { } flight) Swooped(i, flight, t, b); // stays down a moment, and may snatch a load (CombatSystem.Flight.cs)
+                if (def.Ooze is { } ooze && b == null) Engulf(i, ooze, t); // an ooze swallows whom it strikes (CombatSystem.Oozes.cs)
                 if (b == null) StepBack(i, def, t); // skirmishing: out of a melee enemy's reach before the next shot
             }
         }
@@ -617,7 +621,7 @@ public sealed partial class CombatSystem
             t = u.IndexOf(u.Target[i]);
             // A monster gone under the ground is out of everyone's reach (MonsterSystem.Burrows.cs).
             // One in disguise is let be unless it was named in an order (MonsterSystem.Skinchangers.cs).
-            if (t >= 0 && !u.Delving[t] && (u.Guise[t] == 0 || order == CombatOrder.Attack) && Foes(i, t) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
+            if (t >= 0 && !u.Delving[t] && u.Engulfed[t] == 0 && (u.Guise[t] == 0 || order == CombatOrder.Attack) && Foes(i, t) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
                 && (order == CombatOrder.Attack || (!u.Subdued[t] && !OutOfDepth(i, def, t) && (Within(i, t, hold ? Reach(i, def, t) : Sight(i, def, t) * Leash)
                     || order == CombatOrder.Guard && !hold && TownGuard(i) && _sim.Vision.SeesUnit(u.Owner[i], t)
                     || !hold && SeeksDuel(i, t)))) // a hero going to meet a rival hero for a duel (CombatSystem.Duels.cs)
@@ -661,7 +665,7 @@ public sealed partial class CombatSystem
         // A guard first goes for whoever hits its charge, and fights only near its charge.
         bool guarding = order == CombatOrder.Guard;
         if (guarding && by >= 0 && !NearCharge(i, by, LeashOf(i))) by = -1;
-        if (by >= 0 && !u.Delving[by] && Foes(i, by) && !u.Subdued[by] && !TooClose(i, def, by) && (!guard || _sim.Cities.Repels(i, by)) && Within(i, by, hold ? Reach(i, def, by) : Sight(i, def, by) * AnswerRange)) t = by;
+        if (by >= 0 && !u.Delving[by] && u.Engulfed[by] == 0 && Foes(i, by) && !u.Subdued[by] && !TooClose(i, def, by) && (!guard || _sim.Cities.Repels(i, by)) && Within(i, by, hold ? Reach(i, def, by) : Sight(i, def, by) * AnswerRange)) t = by;
         else if (guarding && ChargeAttacker(i) is var at && at >= 0) t = at;
         // Bandits lying in wait by a road go for nobody on their own: they spring only on a caravan or cart (MonsterSystem.Bandits.cs).
         // Nor does an army lying in wait: it holds its fire until it springs its ambush (ArmySystem.Ambush.cs).
@@ -1421,6 +1425,7 @@ public sealed partial class CombatSystem
         if (target.Incorporeal > 0 && def.Role != UnitRole.Caster && !_sim.Ruins.Bared(U.X[t].FloorToInt(), U.Z[t].FloorToInt()))
             m = m * target.Incorporeal / 100;
         if (Chilled(i)) m = m * ColdPercent / 100; // cold-blooded in the cold (CombatSystem.Swamp.cs)
+        if (target.Ooze is { } ooze && Sears(def)) m = m * ooze.Burns / 100; // fire and magic burn an ooze (CombatSystem.Oozes.cs)
         if (def.Shadowborn) m = m * ShadowPercent(i) / 100; // Clan Kage, out in the light or in the wilds (CombatSystem.Shadows.cs)
         if (def.Assassin > 0 && Marked(target)) m = m * (100 + def.Assassin) / 100; // a kunoichi on a worker, caster or hero
         // A warlord's warband: ready for the troops that beat it, hardened by every escape, and each trained hand
@@ -1707,6 +1712,7 @@ public sealed partial class CombatSystem
             Avenge(d); // the Dwarves' Avenge the fallen (CombatSystem.Vengeance.cs)
             FallAsTree(d); // a treant falls as a tree (CombatSystem.Treants.cs)
             ColossusDeath(d, killer); // a colossus topples, or one that feeds on death takes its share (CombatSystem.Colossi.cs)
+            OozeDeath(d, killer); // an ooze lets out whom it swallowed and splits; the digested feed it (CombatSystem.Oozes.cs)
             // A death leaves a pool where the unit fell. (Corpses, #74, will keep bleeding until hauled off.)
             if (Def(d).Bleeds) _sim.Blood.Spill(u.X[d], u.Y[d] - 1, u.Z[d], Rts.Sim.World.BloodSystem.Pool, u.Id[d]);
             Count(_losses, u.Owner[d]);
@@ -1754,6 +1760,7 @@ public sealed partial class CombatSystem
         if (_tamed.Count > 0) _deaths.RemoveAll(f => f.Tick == _sim.Tick && Tamed(f.Id));
         if (_fallen.Count > 0) PlantFallen();
         if (_rising.Count > 0) RaiseRisen();
+        if (_splitting.Count > 0) SplitOozes();
         return true;
     }
 
@@ -2375,6 +2382,8 @@ public sealed partial class CombatSystem
         {
             // A monster tunnelling under the ground is in nobody's way: no blow, blast or spell finds it (MonsterSystem.Burrows.cs).
             if (u.Delving[i]) { _next[i] = -1; continue; }
+            // Swallowed by an ooze: sealed inside it, out of everyone's reach (CombatSystem.Oozes.cs).
+            if (u.Engulfed[i] != 0) { _next[i] = -1; continue; }
             int cx = Math.Clamp(u.X[i].FloorToInt() / CellSize, 0, _cellsX - 1);
             int cz = Math.Clamp(u.Z[i].FloorToInt() / CellSize, 0, _cellsZ - 1);
             int c = (cz * _cellsX + cx) * players + u.Owner[i];
