@@ -961,6 +961,27 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   they walk, strike and fall on bones as soldiers do. `scripts/ui-wings-screenshots.sh` puts the seven winged Fey
   and then the big monsters through everything in turn and checks those counts, that the wings are still with
   `--wings=off`, and which models stand on which bones.
+- **One astride a neck** (`DetailedUnits.Astride`): the giant rider is an orc sitting on a stone giant's shoulders,
+  his legs hanging either side of its face, and a rig can carry such a rider as three bones more on the mount's
+  chest: his body with his legs, turning about where he sits, his head on that, and his weapon arm with all it
+  holds (`RigBone.Rider`/`RiderHead`/`RiderArm`; a rig file of version 3). `scripts/rig-lowpoly.py` takes him off
+  first for a model with the `rider` hint (`astride`): his seat is where the mount's head comes up between his
+  thighs, his legs are what stands out from the mount's bulk and joins them, his neck is where he narrows, his arm
+  the one with something in it; then the mount alone is rigged as any person is. The giant's own head is its face,
+  cut off on a slope before the hump the orc sits on (`neck`, `nod`, `headw`), and its fists hold nothing, big as
+  they are (`nowrist`). In the game the giant walks, strikes and falls on a person's bones, punching with the fist
+  away from the axe, and the orc rides it (`AimRider`): he keeps himself upright as the chest under him leans and
+  rolls, shifts in his seat and looks about in his own time, rocks with every footfall, leans back with the axe
+  raised as the giant winds up and brings it down as the fist lands, is whipped about when the giant is struck,
+  ducks down over its head as it lurches out of harm's way (it does not roll with him up there), shakes the axe
+  over a foe cut down, and goes down with it when it dies: on his face before it or on his back behind its head,
+  his arm flung up over his head and the axe on the ground past it. It comes down like a felled tree, in twice a
+  man's time (`UnitRenderer.FallPace`), onto its face or its back and not its side. The giant's own head turns
+  little, between his legs. `--astride=off` holds the rider as the model has him; `print` gives `astride` (the
+  most riders drawn astride on their bones in a frame), `astride_blows` (blows one was drawn bringing his weapon
+  down with) and `astride_slumps` (those drawn going down with their mounts).
+  `scripts/ui-giant-rider-screenshots.sh` puts one through everything in turn, sets two on spearmen and checks
+  those counts, and that none is counted with `--astride=off`.
 - **Beasts** (`Sculpted.Beasts`, `DetailedUnits.Beasts`): a four-legged beast with a beast rig beside its meshes
   (`game/models/lowpoly/NAME.beast.gz`: the wolf, boar, deer (the elk too), shade stalker, blight hound, blight
   brute, blight horror and pack pony) has bones of its own: hips, chest, neck, head and tail, and four legs of thigh, shin and foot, the skin
@@ -1132,8 +1153,22 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   the lancer draws back, turns and throws itself forward behind the point (`BeastBlow.Thrust`), the archer
   turns side on and leans back to draw (`BeastBlow.Loose`). `print` adds `beast_riders` and `centaurs` (those drawn on
   their bones in the last frame) and `rider_blows` and `centaur_blows` (frames one was drawn in a blow); the
-  beasts script has a lancer, a wolf rider and a centaur lancer in its fight and its paces. The raptor rider
-  and the giant rider, on two legs, are still drawn in one piece.
+  beasts script has a lancer, a wolf rider and a centaur lancer in its fight and its paces.
+- **The one on two legs**: the raptor under its rider runs on its hind legs. `scripts/rig-beast.py` (`arms` in
+  `BEASTS`) finds two feet on the ground, one a side, and rigs them as the hind legs; its forelegs are its arms,
+  each followed up from where its claws hang in front of the toes, in two bones as a leg is, and the lizard on its
+  back gets a third bone for his own long tail (`rider_tail`, `BeastBone.RiderTail`; the raptor's feathered tail
+  is the beast's, found once he is off its back). In the game (`Beast.TwoLegged`) it has a walk and a run of its
+  own (`PaceOf`: one foot down at a time, and at a run a moment with both in the air), balanced over its hips:
+  its body pitched forward and its neck out low at a run, a bird's bob of the head at a walk, its tail up and
+  swinging against each stride, its arms tucked under its chest and bobbing, its rider's tail a beat behind its
+  own. Standing, its claws flex. It fights as no other does (`BeastBlow.Snap`): sunk on its haunches with its
+  neck coiled back, then thrown in low, jaws first, under its rider's spear, claws reaching and tail flung up;
+  over a fallen foe it throws its head up and screeches, arms spread. `print` adds `two_legged` and `rider_tails`
+  (those drawn in the last frame) and `two_leg_walks` and `two_leg_runs` (frames one was drawn at each: one on
+  two legs is counted at none of the four gaits). `scripts/ui-raptor-screenshots.sh` sets two on spearmen, runs
+  one through its paces and checks those counts. (The giant rider, an orc on a stone giant's shoulders, is rigged
+  as a person with a rider astride its neck: see above.)
 - **Sculpted units** (`Sculpt`, `Sculpted`): the Orcs' spearman and worker, the wolf, the wolf rider, and a
   stone golem with an orc on its back are modelled in shapes (balls, tapered limbs, boxes with bevelled
   edges, armour plates with a raised rim and rivets, straps) in units of a thirty-second of a block

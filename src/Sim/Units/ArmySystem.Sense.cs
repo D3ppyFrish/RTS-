@@ -3,6 +3,42 @@ using Rts.Sim.Economy;
 
 namespace Rts.Sim.Units;
 
+/// <summary>What an army regrouping still waits for before it goes back in (see <see cref="ArmySystem.Regrouping"/>).</summary>
+public enum RegroupWait : byte
+{
+    /// <summary>Nothing: it goes back in.</summary>
+    None = 0,
+    /// <summary>Its first <see cref="ArmySystem.RegroupSeconds"/> at the rally point.</summary>
+    Time,
+    /// <summary>Its hurt soldiers to heal.</summary>
+    Healing,
+    /// <summary>The soldiers being trained to keep it up to strength.</summary>
+    Reinforcements,
+    /// <summary>Better odds: it is too weak against the enemy it fled even at the odds it would take now.</summary>
+    Odds,
+}
+
+/// <summary>Why an army that regrouped went back in (see <see cref="ArmySystem.Regrouping"/>).</summary>
+public enum BackInWhy : byte
+{
+    /// <summary>It outweighs the enemy it fled by <see cref="ArmySystem.ReengagePercent"/>.</summary>
+    Stronger = 0,
+    /// <summary>Its soldiers are healed, and it is at even odds.</summary>
+    Healed,
+    /// <summary>Reinforcements came, and it is at even odds.</summary>
+    Reinforced,
+    /// <summary>It waited long enough without a fight, and it is at even odds.</summary>
+    Waited,
+}
+
+/// <summary>
+/// How an army regrouping stands (see <see cref="ArmySystem.Regrouping"/>): its weight (with the armies of its host by it)
+/// and the enemy weight it fled from as it reckons it now, the odds it would go back in at (<see cref="Need"/>, percent),
+/// whether it goes now, what it still waits for, why it would go, and the ticks left of its first wait and until its
+/// patience runs out.
+/// </summary>
+public readonly record struct RegroupView(long Ours, long Threat, int Need, bool Go, RegroupWait Wait, BackInWhy Why, long WaitLeft, long PatienceLeft);
+
 /// <summary>Where an army that fell back to regroup goes (see <c>ArmySystem.Sense.cs</c>).</summary>
 public enum RallyKind : byte
 {
@@ -27,8 +63,9 @@ public enum RallyKind : byte
 /// a healer of the player's that the enemy is not standing round or in the way of, see <see cref="PickRally"/>), together
 /// at the pace of its slowest soldier and keeping its shape, dropping caltrops and smoke behind it. It remembers the
 /// weight it fled from (<see cref="Army.Threat"/>), and looks again whenever it sees the place it fled from; it goes out
-/// again once it has waited <see cref="RegroupSeconds"/> and its own weight, healed and reinforced, is at least
-/// <see cref="ReengagePercent"/> of that. An army the player calls to charge is committed and fights on whatever the
+/// again once it has waited <see cref="RegroupSeconds"/> and its own weight is at least <see cref="ReengagePercent"/> of
+/// that, or at even odds (<see cref="EvenPercent"/>) once it is healed, reinforced or has waited <see cref="PatienceSeconds"/>
+/// (issue #650, see <see cref="Regrouping"/>). An army the player calls to charge is committed and fights on whatever the
 /// odds, until it is given a new goal or called home; and the player can turn reading the battle off for an army
 /// (<see cref="ArmySenseCommand"/>). A unit's weight in a fight is its hit points times the damage it deals a second
 /// (<see cref="Power"/>).
@@ -55,6 +92,34 @@ public sealed partial class ArmySystem
 
     /// <summary>The army's weight, in percent of the enemy weight it fled from, at which it goes out again.</summary>
     public const int ReengagePercent = 150;
+
+    /// <summary>
+    /// The army's weight, in percent of the enemy weight it fled from, at which it goes out again once it is healed,
+    /// reinforced or has waited <see cref="PatienceSeconds"/> (issue #650: at 150% alone, an attacker that had lost a few
+    /// soldiers hardly ever went back in).
+    /// </summary>
+    public const int EvenPercent = 100;
+
+    /// <summary>Its soldiers' hit points, in percent of their most, at which an army regrouping counts as healed.</summary>
+    public const int RestedPercent = 85;
+
+    /// <summary>How much (percent) its own weight must have grown since it fell back to count as reinforced.</summary>
+    public const int ReinforcedPercent = 25;
+
+    /// <summary>How long (seconds) after it fell back an army regrouping goes out again at even odds whatever else.</summary>
+    public const int PatienceSeconds = 90;
+
+    /// <summary>
+    /// Every this many seconds it has not seen the place it fled from, an army regrouping reckons the enemy there a tenth
+    /// weaker (<see cref="ThreatFadePercent"/>, down to half, <see cref="ThreatFadeMost"/>): they have moved on, spread out or been hurt.
+    /// </summary>
+    public const int ThreatFadeSeconds = 30;
+
+    /// <summary>How much (percent of the enemy weight it fled) its reckoning fades every <see cref="ThreatFadeSeconds"/> unseen.</summary>
+    public const int ThreatFadePercent = 10;
+
+    /// <summary>The most (percent) its reckoning of the enemy fades unseen.</summary>
+    public const int ThreatFadeMost = 50;
 
     /// <summary>How far (columns) an army with nowhere safe to go backs off from the enemy.</summary>
     public const int BackOff = 28;
@@ -194,8 +259,12 @@ public sealed partial class ArmySystem
         a.RegroupUntil = _sim.Tick + RegroupSeconds * Simulation.TicksPerSecond;
         a.Regroups++;
         a.Threat = theirs;
-        (a.FledX, a.FledZ) = (a.PosX, a.PosZ);
+        a.FellTick = a.ThreatSeen = _sim.Tick;
+        a.FellOurs = RegroupOdds(a).Ours;
         Enemy(a.Owner, a.PosX, a.PosZ, out int ex, out int ez);
+        // Where it looks again is the enemy's middle: looking at the spot it stood on, an enemy 15 columns past it out of
+        // sight counted as gone, and it went straight back in (issue #650).
+        (a.FledX, a.FledZ) = (ex, ez);
         (a.Rally, a.RallyX, a.RallyZ) = PickRally(a, ex, ez, only);
         // Cover the withdrawal: caltrops behind, smoke over the line (only those that have them ready).
         var ids = Ids(fit);
@@ -205,17 +274,90 @@ public sealed partial class ArmySystem
     }
 
     /// <summary>
-    /// One look at an army regrouping: it looks again at the place it fled from if it can see it, and goes out again once
-    /// it has waited and its weight is at least <see cref="ReengagePercent"/> of the enemy's there. True if it goes out.
+    /// One look at an army regrouping: it looks again at the place it fled from if it can see it, and goes out again when
+    /// <see cref="Regrouping"/> says so, telling the player why. True if it goes out.
     /// </summary>
     private bool Regrouped(Army a)
     {
-        if (_sim.Vision.Sees(a.Owner, a.FledX, a.FledZ)) a.Threat = Enemy(a.Owner, a.FledX, a.FledZ, out _, out _);
-        if (_sim.Tick < a.RegroupUntil) return false;
-        var (ours, threat) = RegroupOdds(a);
-        // The armies of its host fighting where it fled, or standing by it, go back in with it (ArmySystem.Joint.cs).
-        ours += System.Math.Max(Allies(a, a.FledX, a.FledZ), Allies(a, a.PosX, a.PosZ));
-        return ours > 0 && ours * 100 >= threat * ReengagePercent;
+        if (_sim.Vision.Sees(a.Owner, a.FledX, a.FledZ))
+        {
+            a.Threat = Enemy(a.Owner, a.FledX, a.FledZ, out _, out _);
+            a.ThreatSeen = _sim.Tick;
+        }
+        var v = Regrouping(a);
+        if (!v.Go) return false;
+        int pct = v.Threat == 0 ? 0 : (int)System.Math.Min(999, v.Ours * 100 / v.Threat);
+        _sim.Events.ArmyBackIn(a.Owner, a.Id, a.PosX, a.PosZ, v.Why, pct);
+        return true;
+    }
+
+    /// <summary>
+    /// The enemy weight an army regrouping reckons is where it fled: what it last saw there, a tenth less (<see cref="ThreatFadePercent"/>)
+    /// for every <see cref="ThreatFadeSeconds"/> it has not seen the place since, down to half (<see cref="ThreatFadeMost"/>).
+    /// </summary>
+    public long ThreatNow(Army a)
+    {
+        long unseen = (_sim.Tick - System.Math.Max(a.ThreatSeen, a.FellTick)) / ((long)ThreatFadeSeconds * Simulation.TicksPerSecond);
+        long fade = System.Math.Min(ThreatFadeMost, System.Math.Max(0, unseen) * ThreatFadePercent);
+        return a.Threat * (100 - fade) / 100;
+    }
+
+    /// <summary>
+    /// How an army regrouping stands (issue #650). It waits at least <see cref="RegroupSeconds"/>; then it goes back in once
+    /// its weight (all its soldiers not off healing, and the armies of its host fighting where it fled or standing by it) is
+    /// <see cref="ReengagePercent"/> of the enemy it fled (<see cref="ThreatNow"/>), or <see cref="EvenPercent"/> of it once
+    /// it is healed (none off healing, its soldiers at <see cref="RestedPercent"/> of their hit points, and, kept up to
+    /// strength, none still training for it), reinforced (its own weight <see cref="ReinforcedPercent"/> more than when it
+    /// fell back) or it fell back <see cref="PatienceSeconds"/> ago. An enemy that has gone counts as nothing.
+    /// </summary>
+    public RegroupView Regrouping(Army a)
+    {
+        var (own, _) = RegroupOdds(a);
+        long ours = own + System.Math.Max(Allies(a, a.FledX, a.FledZ), Allies(a, a.PosX, a.PosZ));
+        long threat = ThreatNow(a);
+        long tps = Simulation.TicksPerSecond;
+        long waitLeft = System.Math.Max(0, a.RegroupUntil - _sim.Tick);
+        long patienceLeft = System.Math.Max(0, a.FellTick + PatienceSeconds * tps - _sim.Tick);
+        bool training = a.Keep && Manned(a) is var (have, coming) && coming > 0 && have < a.KeptAt;
+        bool healed = !training && Rested(a);
+        bool reinforced = a.FellOurs > 0 && own * 100 >= a.FellOurs * (100 + ReinforcedPercent);
+        bool waited = patienceLeft == 0;
+        bool stronger = ours * 100 >= threat * ReengagePercent;
+        bool even = ours * 100 >= threat * EvenPercent;
+        bool eased = healed || reinforced || waited;
+        var why = stronger ? BackInWhy.Stronger : reinforced ? BackInWhy.Reinforced : healed ? BackInWhy.Healed : BackInWhy.Waited;
+        bool go = waitLeft == 0 && ours > 0 && (stronger || even && eased);
+        var wait = go ? RegroupWait.None
+            : waitLeft > 0 ? RegroupWait.Time
+            : training ? RegroupWait.Reinforcements
+            : !eased && even ? RegroupWait.Healing
+            : RegroupWait.Odds;
+        return new RegroupView(ours, threat, eased ? EvenPercent : ReengagePercent, go, wait, why, waitLeft, patienceLeft);
+    }
+
+    /// <summary>Why an army went back in, for the player.</summary>
+    public static string BackInText(BackInWhy why) => why switch
+    {
+        BackInWhy.Healed => "its soldiers are healed and the odds are even",
+        BackInWhy.Reinforced => "reinforcements came and the odds are even",
+        BackInWhy.Waited => "it has waited long enough and the odds are even",
+        _ => "it is stronger than the enemy it fled",
+    };
+
+    /// <summary>True if none of the army's soldiers is off healing and together they have <see cref="RestedPercent"/> of their most hit points.</summary>
+    private bool Rested(Army a)
+    {
+        var u = U;
+        long hp = 0, most = 0;
+        foreach (var m in a.Roll)
+        {
+            int i = u.IndexOf(m.Id);
+            if (i < 0) continue;
+            if (m.Healing) return false;
+            hp += u.Hp[i];
+            most += _sim.MaxHpOf(i);
+        }
+        return most > 0 && hp * 100 >= most * RestedPercent;
     }
 
     /// <summary>

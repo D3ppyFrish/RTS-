@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Rigs the four-legged low-poly beasts: writes game/models/lowpoly/NAME.beast.gz beside NAME.msh.gz, NAME_lite.msh.gz
-and NAME.vox.gz.
+"""Rigs the four-legged low-poly beasts, and the one that goes on two legs: writes game/models/lowpoly/NAME.beast.gz
+beside NAME.msh.gz, NAME_lite.msh.gz and NAME.vox.gz.
 
 A low-poly beast (a wolf, a boar, a deer) is a mesh in one piece standing as it was modelled. scripts/rig-lowpoly.py
 rigs what stands like a person; this rigs what stands on four legs, from its shape alone:
@@ -42,14 +42,28 @@ where it is last as thin as a neck, and the neck under that is cut in two half w
 and bends in the middle. The first neck is the one in the middle, the others follow from -x to +x. The rest of it
 (its trunk, tail and legs) is rigged as any beast's is.
 
+A beast that goes on two legs (the raptor under its rider: `arms` in BEASTS) stands on two feet, one a side, and those
+are its hind legs. Its forelegs are its arms, which hang from its chest and reach no ground: each is followed up as a
+leg is, but from its claws, the lowest thing in front of its toes on its side that is no leg, and it ends there, where
+they hang, not on the ground under them. An arm starts as thin as its claws, so it has joined the body when a slice
+of it is much bigger than any before it, not than most of them (`join` says how much bigger, for an arm or a thigh
+that is heavy where it meets the body). Its upper bone is the forequarters' as a foreleg's is, and its elbow is left
+to bend the way it was modelled.
+
+A rider with a tail of its own (the lizard on the raptor: `rider_tail` in BEASTS) gets a third bone for it. The tail
+is the piece of the rider behind its back that reaches furthest back, its back being as far back as its body goes
+between its neck and half way down to where it sits. It turns where it leaves the back, and the rider sits where its
+body is, not its tail. The beast's own tail is found as any beast's is, once the rider and all of it are off its back.
+
 The file ("RIGB" version 1, gzipped, little endian): the height and the length (file voxels); the number of bones,
 and for each its kind (the order of BeastBone in game/scripts/Detail/Sculpted.Beasts.cs: hind 0, fore 1, neck 2,
 head 3, tail 4, then upper and lower of the foreleg on the -x side 5 6, on the +x side 7 8, of the hind leg on the -x
 side 9 10, on the +x side 11 12, a rider's body 13 and head 14, and for one with more heads than one the upper half
 of its first neck 15 (its lower half is the neck, 2, and its head, 3, is on this), then the lower half, upper half and
-head of its second neck 16 17 18 and of its third 19 20 21), the bone above it (-1 for the hindquarters), its joint and its far end (file
-voxels); the voxel copy's size and a part for each of its voxels (a bone's kind plus 1, 0 for none; x fastest, then y,
-then z); then for the triangles close up and further out, in their files' order, a part each and a weight a corner.
+head of its second neck 16 17 18 and of its third 19 20 21, and a rider's own tail 22), the bone above it (-1 for the
+hindquarters), its joint and its far end (file voxels); the voxel copy's size and a part for each of its voxels (a
+bone's kind plus 1, 0 for none; x fastest, then y, then z); then for the triangles close up and further out, in their
+files' order, a part each and a weight a corner.
 
 Usage: scripts/rig-beast.py NAME [NAME ...]        (needs numpy and scipy; a few seconds a model, a minute with a rider)
        scripts/rig-beast.py --all                  every beast in BEASTS below
@@ -60,10 +74,11 @@ Look at the map of every new rig: the hindquarters are white, the forequarters g
 the tail orange, the legs' upper bones blue and green and their lower bones the paler blue and green. Each leg should
 be one colour above its middle joint and one below, cut where it meets the belly; the head should be all of the head,
 ears, horns and antlers too. A rider is yellow, with all it holds, and its head red; its legs are the grey and white
-of the beast under them. Each neck of one with more heads than one is dark violet below and pale violet above, in a
-shade of its own, with its head pink. Then see it move: the game's --lab=bend:NAME puts every joint through its range in the
-same colours, --lab=reel:NAME through everything it does. Run it again for a model whenever its mesh or voxel copy
-is made again: the game refuses a rig that does not fit.
+of the beast under them, and a tail of its own is a darker yellow. The arms of one that goes on two legs are the
+forelegs' blue and green, each cut at its elbow. Each neck of one with more heads than one is dark violet below and
+pale violet above, in a shade of its own, with its head pink. Then see it move: the game's --lab=bend:NAME puts every
+joint through its range in the same colours, --lab=reel:NAME through everything it does. Run it again for a model
+whenever its mesh or voxel copy is made again: the game refuses a rig that does not fit.
 """
 import gzip
 import importlib.util
@@ -83,14 +98,14 @@ _spec.loader.exec_module(low)
 LOW, S, EIGHT = low.LOW, low.S, low.EIGHT
 
 (HIND, FORE, NECK, HEAD, TAIL, FUL, FLL, FUR, FLR, HUL, HLL, HUR, HLR, RIDER, RHEAD,
- NECKUP, NECK2, NECK2UP, HEAD2, NECK3, NECK3UP, HEAD3) = range(22)
+ NECKUP, NECK2, NECK2UP, HEAD2, NECK3, NECK3UP, HEAD3, RTAIL) = range(23)
 NAMES = ['hind', 'fore', 'neck', 'head', 'tail', 'foreUpL', 'foreLoL', 'foreUpR', 'foreLoR', 'hindUpL', 'hindLoL', 'hindUpR', 'hindLoR',
-         'rider', 'riderHead', 'neckUp', 'neck2', 'neck2Up', 'head2', 'neck3', 'neck3Up', 'head3']
+         'rider', 'riderHead', 'neckUp', 'neck2', 'neck2Up', 'head2', 'neck3', 'neck3Up', 'head3', 'riderTail']
 # bone -> (the bone above it, how far its skin bends from the joint in joint radii)
 PARENT = {FORE: (HIND, 1.1), NECK: (FORE, 0.9), HEAD: (NECK, 0.7), TAIL: (HIND, 4.0),
           FUL: (FORE, 0.9), FLL: (FUL, 1.0), FUR: (FORE, 0.9), FLR: (FUR, 1.0),
           HUL: (HIND, 0.9), HLL: (HUL, 1.0), HUR: (HIND, 0.9), HLR: (HUR, 1.0),
-          RIDER: (FORE, 0.8), RHEAD: (RIDER, 0.7)}
+          RIDER: (FORE, 0.8), RHEAD: (RIDER, 0.7), RTAIL: (RIDER, 2.5)}
 # and of a beast with more heads than one: each neck is two bones, and its head is on the upper one
 MANY = {**PARENT, NECKUP: (NECK, 1.2), HEAD: (NECKUP, 0.7), NECK2: (FORE, 0.9), NECK2UP: (NECK2, 1.2), HEAD2: (NECK2UP, 0.7),
         NECK3: (FORE, 0.9), NECK3UP: (NECK3, 1.2), HEAD3: (NECK3UP, 0.7)}
@@ -112,6 +127,11 @@ LEGS = ((FUL, FLL), (FUR, FLR), (HUL, HLL), (HUR, HLR))
 #   load        it carries something on its back (a howdah and those in it), to be told from it (find_load): True, or
 #               the share of the height under which a thing is too thin to be the beast's own body (0.03 without)
 #   heads       it has this many heads, each on a neck of its own that stands on its back (find_necks); the game moves three
+#   arms        it goes on two legs: two feet on the ground, one a side, and its forelegs are arms followed up from
+#               their claws, which hang in front of its toes
+#   join        a leg or an arm has joined the body where a slice of it is this many times bigger than those before
+#               it (2.2 without): more for one that is heavy where it meets the body
+#   rider_tail  its rider has a tail of its own behind its back (find_rider), which gets a bone
 BEASTS = {'wolf': {'tail_to': 0.33}, 'boar': {'head': 0.2}, 'deer': {'nose_under': 0.72, 'head': 0.55}, 'shade_stalker': {},
           'blight_hound': {}, 'blight_brute': {'head': 0.1}, 'blight_horror': {'head': 0.12}, 'pack_pony': {'tail_to': 0.15, 'head': 0.5},
           'rider': {'rider': True}, 'lancer': {'rider': True}, 'horselord': {'rider': True}, 'outrider': {'rider': True},
@@ -119,7 +139,7 @@ BEASTS = {'wolf': {'tail_to': 0.33}, 'boar': {'head': 0.2}, 'deer': {'nose_under
           'wolf_rider': {'rider': True}, 'tusker': {'rider': True}, 'wild_huntsman': {'rider': True},
           'centaur_archer': {'torso': True}, 'centaur_lancer': {'torso': True},
           'war_mammoth': {'load': True, 'tail': 0.15}, 'swamp_leviathan': {'load': True, 'tail_to': 0.3},
-          'hydra': {'heads': 3}}
+          'hydra': {'heads': 3}, 'raptor_rider': {'rider': True, 'rider_tail': True, 'arms': True, 'join': 4}}
 
 
 def geodesic(mask, seeds):
@@ -278,8 +298,27 @@ def find_rider(B, lo, h, hipz, shz, hints, say):
     nx, nz = low.centre(mn)
     tx, tz = low.centre(track[0][1])
     say(f'rider sits at {(seat - lo) / h:.2f} of the height, its neck at {(yn - lo) / h:.2f}, {int(R.sum() / max(1, B.sum()) * 100)}% of the body, thin under {r}')
-    return {'all': R, 'head': head, 'seat': np.array([sx, seat + 1.0, sz]), 'neck': np.array([nx, float(yn), nz]),
-            'top': np.array([tx, float(yt), tz]), 'back': int(np.nonzero(m1.any(0))[0].min())}
+    out = {'all': R, 'head': head, 'seat': np.array([sx, seat + 1.0, sz]), 'neck': np.array([nx, float(yn), nz]),
+           'top': np.array([tx, float(yt), tz]), 'back': int(np.nonzero(m1.any(0))[0].min())}
+    if hints.get('rider_tail'):
+        # A rider with a tail of its own (a lizard's): what of it reaches furthest back behind its back, which is as
+        # far back as its body goes between its neck and half way down to where it sits. It sits where its body
+        # is, not its tail.
+        torso = [m for y, m in track if yn - 0.5 * (yn - seat) <= y <= yn]
+        back = min(int(np.nonzero(m.any(0))[0].min()) for m in torso)
+        cut = back - max(1, int(0.01 * h))
+        zz = np.arange(Z)[None, None, :]
+        lab, n = ndi.label(R & ~head & (zz < cut), structure=low.ALL26)
+        if n == 0: raise ValueError('no tail behind its rider')
+        ends = np.array(ndi.minimum(np.broadcast_to(zz, R.shape), lab, range(1, n + 1)))
+        tail = lab == int(ends.argmin()) + 1
+        root = np.array([v.mean() for v in np.nonzero(tail & (zz >= cut - 3))], float)
+        d = geodesic(tail, tail & (zz >= cut - 3))
+        tip = np.array([v.mean() for v in np.nonzero(d >= max(1, d.max() - 2))], float)
+        gx, gz = np.nonzero(m1[:, cut:])
+        out.update(tail=tail, tail_root=root, tail_tip=tip, back=cut, seat=np.array([gx.mean(), seat + 1.0, cut + gz.mean()]))
+        say(f'its own tail from {(back - int(ends.min())) / h:.2f} of the height behind its back')
+    return out
 
 
 def find_load(B, lo, h, hipz, shz, hints, say):
@@ -392,31 +431,37 @@ def segment(name, hints, say):
     P = np.zeros(F.shape, np.uint8)  # bone + 1
     J = {}
 
-    # --- The feet: the four things standing on the ground, one in each quarter.
+    # --- The feet: the four things standing on the ground, one in each quarter (two, one a side, for one with arms).
+    arms = bool(hints.get('arms'))
+    stands = 2 if arms else 4
     slab = F[:, lo:lo + max(2, int(0.05 * h)) + 1, :].any(1)
     fl, fn = ndi.label(slab, structure=EIGHT)
-    if fn < 4: raise ValueError(f'{fn} things on the ground, not four feet')
+    if fn < stands: raise ValueError(f'{fn} things on the ground, not {"two" if arms else "four"} feet')
     areas = np.array(ndi.sum(slab, fl, range(1, fn + 1)))
     cents = np.array(ndi.center_of_mass(slab, fl, range(1, fn + 1)))
-    big = [i for i in np.argsort(-areas) if areas[i] >= 0.2 * np.sort(areas)[-4]][:8]
+    big = [i for i in np.argsort(-areas) if areas[i] >= 0.2 * np.sort(areas)[-stands]][:8]
     # front and back: either side of the widest gap along the model between them
     order = sorted(big, key=lambda i: cents[i][1])
     gaps = [cents[order[k + 1]][1] - cents[order[k]][1] for k in range(len(order) - 1)]
-    split = (cents[order[int(np.argmax(gaps))]][1] + cents[order[int(np.argmax(gaps)) + 1]][1]) / 2
+    split = (cents[order[int(np.argmax(gaps))]][1] + cents[order[int(np.argmax(gaps)) + 1]][1]) / 2 if gaps else 0.0
     cx = float(np.mean([cents[i][0] for i in big]))
     feet = {}
     for (front, side), (up, lowr) in zip(((1, -1), (1, 1), (0, -1), (0, 1)), LEGS):
+        if arms and front: continue
         best = None
         for i in big:
-            if (cents[i][1] > split) != bool(front) or (cents[i][0] - cx) * side <= 0: continue
+            if (not arms and (cents[i][1] > split) != bool(front)) or (cents[i][0] - cx) * side <= 0: continue
             if best is None or areas[i] > areas[best]: best = i
         if best is None: raise ValueError(f'no foot found for {NAMES[up]}')
         feet[up] = fl == best + 1
+    # the front of its toes: an arm hangs in front of them
+    toes = max(int(np.nonzero(m)[1].max()) for m in feet.values())
 
     # --- Each leg, followed up from its foot until it joins the body.
     prev = dict(feet)
-    seen = {k: [] for k in feet}       # (y, mask) of each slice of each leg
-    size = {k: [] for k in feet}
+    seen = {k: [] for k in (FUL, FUR, HUL, HUR)}       # (y, mask) of each slice of each leg
+    size = {k: [] for k in seen}
+    began = {k: lo for k in feet}      # the level each starts at: the ground, or an arm's claws
     done = {}
     for y in range(lo, top + 1):
         sl, sn = ndi.label(F[:, y, :], structure=EIGHT)
@@ -424,16 +469,31 @@ def segment(name, hints, say):
         for k in prev:
             if k in done: continue
             ids[k] = low.comp_at(sl, ndi.binary_dilation(prev[k], EIGHT))
+        if arms and y - lo > 0.08 * h:
+            # An arm starts at the lowest thing in front of its toes that is no leg, on each side; what its other
+            # claws leave beside that goes with it afterwards, as a scrap of it.
+            for side, up in ((-1, FUL), (1, FUR)):
+                if up in prev: continue
+                best = None
+                for i in range(1, sn + 1):
+                    if i in ids.values(): continue
+                    gx, gz = np.nonzero(sl == i)
+                    if gz.mean() <= toes or (gx.mean() - cx) * side <= 0 or len(gx) < 4: continue
+                    if best is None or len(gx) > best[0]: best = (len(gx), i)
+                if best is not None:
+                    prev[up] = sl == best[1]; ids[up] = best[1]; began[up] = y
         for k, i in ids.items():
             if i == 0:
-                if y - lo <= 0.06 * h: continue
+                if y - began[k] <= 0.06 * h: continue
                 done[k] = y
                 continue
             m = sl == i
             a = int(m.sum())
             shared = any(j != k and ids[j] == i for j in ids)
-            grown = len(size[k]) > 4 and y - lo > 0.15 * h and a > hints.get('join', 2.2) * np.median(size[k])
-            if (shared and y - lo > 0.1 * h) or grown:
+            # an arm starts as thin as its claws: it has joined the body when it is much more than it has ever been
+            arm = arms and k in (FUL, FUR)
+            grown = len(size[k]) > 4 and y - began[k] > (0.08 if arm else 0.15) * h and a > hints.get('join', 2.2) * (max(size[k]) if arm else np.median(size[k]))
+            if (shared and y - began[k] > 0.1 * h) or grown:
                 done[k] = y
                 continue
             if shared:
@@ -446,8 +506,9 @@ def segment(name, hints, say):
                 m = mm
             seen[k].append((y, m)); size[k].append(int(m.sum())); prev[k] = m
         if len(done) == 4: break
-    for k in feet:
-        if len(seen[k]) < 0.12 * h: raise ValueError(f'{NAMES[k]} is only {len(seen[k])} slices high')
+    for k in seen:
+        if k not in prev: raise ValueError(f'no arm found for {NAMES[k]}')
+        if len(seen[k]) < (0.06 if k not in feet else 0.12) * h: raise ValueError(f'{NAMES[k]} is only {len(seen[k])} slices high')
     body_top = np.where(F.any(1), F.shape[1] - 1 - np.argmax(F[:, ::-1, :], axis=1), -1)  # highest solid y of each column
 
     leg = np.zeros(F.shape, np.uint8)
@@ -458,6 +519,8 @@ def segment(name, hints, say):
         low_part = max(3, int(0.3 * len(size[up])))
         thin = 1 + int(np.argmin(size[up][1:low_part]))
         foot = np.array([track[thin][0], lo, track[thin][2]], float)
+        # an arm ends at its claws, where they hang
+        if up not in feet: foot = track[0].astype(float)
         tx, tz = int(round(track[-1][0])), int(round(track[-1][2]))
         r = 2
         above = body_top[max(0, tx - r):tx + r + 1, max(0, tz - r):tz + r + 1].max()
@@ -478,7 +541,7 @@ def segment(name, hints, say):
             want = 0.45 * n
             knee = track[int(np.argmin(np.abs(t - want)))].astype(float)
         away = (knee - foot) - along * ((knee - foot) @ along)
-        if front and away[2] < 0.02 * n:
+        if front and not arms and away[2] < 0.02 * n:
             # A foreleg folds forward at the knee: its joint goes on the line of the leg, a touch to the front, so that
             # is the way the game bends it (the skin is its own shape whatever line the bones take through it).
             knee = foot + along * ((knee - foot) @ along) + np.array([0.0, 0.0, 0.02 * n])
@@ -634,6 +697,9 @@ def segment(name, hints, say):
             P[rider['head']] = RHEAD + 1
             J[RIDER] = (rider['seat'], rider['neck'])
             J[RHEAD] = (rider['neck'], rider['top'])
+            if 'tail' in rider:
+                P[rider['tail']] = RTAIL + 1
+                J[RTAIL] = (rider['tail_root'], rider['tail_tip'])
     gx, gy = np.nonzero(Bt[:, :, zw])
     # the back bends about a line nearer the spine than the belly
     waist = np.array([gx.mean(), gy.mean() + 0.25 * (gy.max() - gy.mean()), zw], float)
@@ -807,7 +873,7 @@ TINTS = {HIND: (235, 235, 235), FORE: (150, 150, 160), NECK: (170, 120, 255), HE
          HUL: (60, 190, 60), HLL: (190, 240, 90), HUR: (20, 130, 20), HLR: (140, 190, 40),
          RIDER: (250, 220, 60), RHEAD: (230, 70, 60),
          NECKUP: (210, 180, 255), NECK2: (150, 90, 220), NECK2UP: (200, 160, 245), HEAD2: (255, 110, 170),
-         NECK3: (120, 70, 190), NECK3UP: (185, 150, 235), HEAD3: (235, 90, 150)}
+         NECK3: (120, 70, 190), NECK3UP: (185, 150, 235), HEAD3: (235, 90, 150), RTAIL: (200, 160, 30)}
 
 def picture(name, P, J, part, px=4):
     """The model from its side, the front and above, every triangle in its part's colour, its joints and bones drawn over it."""

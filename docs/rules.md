@@ -1884,16 +1884,26 @@ give, right after automation each tick, so a replay gives the same orders again.
     straight away from the enemy (`BackOff`). Its soldiers walk there without fighting, in formation if it marches in
     one (keeping its shape, at the pace of the slowest), and those that have caltrops or smoke bombs ready drop them as
     they go.
-  - **Regrouping**: it remembers the enemy weight it fled from (`Army.Threat`) and where (`FledX`/`FledZ`), and looks again
-    whenever the player sees that place. It goes out again once it has waited 30 seconds (`RegroupSeconds`) and the
-    weight of all its soldiers not off healing (healed soldiers and reinforcements walking out to it count) is at least
-    150% of that (`ReengagePercent`); an enemy that has gone counts as nothing. Until then it waits at the rally point,
-    and its hurt soldiers heal as usual.
+  - **Regrouping** (issue #650): it remembers the enemy weight it fled from (`Army.Threat`) and where that enemy stood
+    (their middle, `FledX`/`FledZ`), and looks again whenever the player sees that place. Out of sight, it reckons them a
+    tenth weaker for every 30 seconds unseen (`ThreatFadeSeconds`, `ThreatFadePercent`), down to half (`ThreatFadeMost`):
+    they have moved on, spread out or been hurt, and if it goes back and finds them still strong, reading the battle sends
+    it back again. It waits at least 30 seconds (`RegroupSeconds`), then goes out again (`Regrouping`) once the weight of
+    all its soldiers not off healing (healed soldiers and reinforcements walking out to it count, and the armies of its
+    host by it or fighting there) is 150% of that (`ReengagePercent`), or even odds, 100% (`EvenPercent`), once it is
+    healed (none off healing, its soldiers at 85% of their hit points, `RestedPercent`, and if kept up to strength, none
+    still training for it), reinforced (its own weight 25% more than when it fell back, `ReinforcedPercent`), or 90
+    seconds after it fell back (`PatienceSeconds`). An enemy that has gone counts as nothing. Until then it waits at the
+    rally point, and its hurt soldiers heal as usual. Going back in, it tells the player why ("Army 2 goes back in: its
+    soldiers are healed and the odds are even (at 104% of the enemy it fled)", `GameEventKind.ArmyBackIn`). With 150%
+    alone (before #650), an attacker that had lost a few soldiers hardly ever went back in, and Manual armies won attacks
+    more often than Smart ones.
   - **On or off** (`ArmySenseCommand`, `Army.ReadsBattle`, the Read the battle button): on for a new army. Off, the army
     fights on whatever the odds; turned off while regrouping, it goes out again at once. An army called to charge is
     committed and fights on whatever the odds, until it is given a new goal or called home; a Retreat call ends a
-    regroup. The selection panel shows where it is regrouping and its odds ("outmatched: regrouping at a tower (at 80%
-    of the enemy it fled, back in at 150%)"). The numbers are first guesses.
+    regroup. The selection panel shows where it is regrouping, its odds and what it waits for ("outmatched: regrouping at
+    a tower (at 80% of the enemy it fled; waiting for 100% of the enemy)", "back in at 100% once healed (or 150% now);
+    100% will do in 45s", "waiting for its reinforcements"). The numbers are first guesses.
 - **Siege plan** (`ArmySystem.Siege.cs`, `ArmySiegeTests`): an army attacking a town, once its main body is within 32 columns
   of the building it is after (`SiegeReach`), looks whether it can walk there at all: a search over the walk graph from its
   soldier nearest its middle to a column beside the target, within 16 columns round the two, someone else's gates shut, done
@@ -6137,7 +6147,13 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   of theirs it knows of is left, or when it is called home: by enemies at home while half its soldiers or more are in
   armies within 48 columns of the town hall, or while its armies are still being formed (Hard: as it calls a wave
   home). One soldier of it back at the town hall, the last of an army that fell back there to heal, is not the attack
-  being near home: the rest, across the map, fight on. Easy and Classic never attack this way.
+  being near home: the rest, across the map, fight on. A town with walls, gates or towers it knows of within 40
+  columns of the building it goes for (issue #651) is not split up: the wave goes as **one army**, with no feint and
+  no host, and lays its own siege as a player's army does (see "Siege plan" under Armies: it finds a way in, or picks one
+  breach and brings rams, catapults, ladders, siege towers and sappers to it). Before this such a wave went as one
+  wave with the computer player's own siege orders, and the army siege plan never ran in matches between computer
+  players. With a bombard ship of its own it still goes as one wave, which its bombard ships sail out with (see
+  "Bombard ships"). Easy and Classic never attack this way.
 - **The final push** (Hard, issue #597; `AI/AiPlayer.FinalPush.cs`, tests in `AiFinalPushTests`): from the 20th
   minute on, with 40 soldiers or more (at home, in its wave, joining it, in its joint attack or being formed into
   one) worth two and a half times what it reckons the enemy has (the most of their soldiers it has seen in the last
@@ -6504,7 +6520,15 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   makes the wall three columns thick; a column that will be faced counts as three of the 6 waiting, as its
   two facings are sites too). While the wall is all it is
   short of stone for it keeps at most 3 workers at the quarry. Every 10 seconds it looks the wall over
-  and lays again what has been knocked out (as a barrier, to be upgraded again). Its archers and mages at
+  and lays again what has been knocked out (as a barrier, to be upgraded again). With the ring laid whole it also
+  looks whether a soldier from up to 8 columns outside could walk in without a gate of its own (issue #651;
+  `AI/AiPlayer.SealWall.cs`, `RingLeaks`; test in `HardAiTests`): a barrier is only 2 high, so where the ground
+  outside is a block higher (on a slope, or by a bank) a soldier steps up onto the stakes, walks along their tops and
+  drops down inside, and rivals' armies never found the town walled. It raises the columns where they step up from
+  outside (not the whole stretch they could walk along from there) a tier, barriers to wooden walls (4 high) and
+  those to stone, ahead of anything else on the wall and saving for them, 6 waiting at a time as before. Over the
+  five CI seeds and three Hard against Hard matches the rings came up shut once raised; the only way in left was a
+  natural cave running under a wall, which a wall cannot close. Its archers and mages at
   home are posted on the wall by the gate nearest the enemy, as many as there are free columns of walk
   along that side within 12 columns of the gate (on a stone wall, both edges of its deck), and stay up there when the enemy comes within 20 columns
   of them (the rest of its soldiers meet the enemy as before). A town too near the edge of the map for the line to fit gets no wall. Its waves

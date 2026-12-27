@@ -3296,7 +3296,10 @@ public partial class Hud : CanvasLayer
         return "\nTactics: " + string.Join(", ", parts);
     }
 
-    /// <summary>For an army regrouping: where it is falling back to, and how its odds stand against the enemy it fled.</summary>
+    /// <summary>
+    /// For an army regrouping: where it is falling back to, how its odds stand against the enemy it fled, and what it waits
+    /// for before it goes back in (issue #650).
+    /// </summary>
     private string RegroupText(Army a)
     {
         string where = a.Rally switch
@@ -3306,9 +3309,20 @@ public partial class Hud : CanvasLayer
             RallyKind.Away => "away from the enemy",
             _ => "a town hall",
         };
-        var (ours, threat) = _sim.Armies.RegroupOdds(a);
-        string odds = threat == 0 ? "the enemy is gone" : $"at {ours * 100 / threat}% of the enemy it fled, back in at {ArmySystem.ReengagePercent}%";
-        return $", outmatched: regrouping at {where} ({odds})";
+        var v = _sim.Armies.Regrouping(a);
+        static string Secs(long ticks) => $"{(ticks + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond}s";
+        string odds = v.Threat == 0 ? "the enemy is gone" : $"at {v.Ours * 100 / v.Threat}% of the enemy it fled";
+        string wait = v.Wait switch
+        {
+            RegroupWait.Time => $"gathering, {Secs(v.WaitLeft)} before it looks to go back",
+            RegroupWait.Healing => $"back in at {ArmySystem.EvenPercent}% once healed (or {ArmySystem.ReengagePercent}% now)",
+            RegroupWait.Reinforcements => $"waiting for its reinforcements, back in at {v.Need}%",
+            RegroupWait.Odds => $"waiting for {v.Need}% of the enemy",
+            _ => "going back in",
+        };
+        if (v.Wait is RegroupWait.Healing or RegroupWait.Reinforcements or RegroupWait.Odds && v.Need > ArmySystem.EvenPercent && v.PatienceLeft > 0)
+            wait += $"; {ArmySystem.EvenPercent}% will do in {Secs(v.PatienceLeft)}";
+        return $", outmatched: regrouping at {where} ({odds}; {wait})";
     }
 
     /// <summary>For an army kept up to strength (issue #444): what it is kept at, and what is being trained for it, or why not.</summary>

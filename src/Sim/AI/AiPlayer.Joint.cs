@@ -81,6 +81,13 @@ public sealed partial class AiPlayer
     /// </summary>
     public const int WalledReach = 40;
 
+    /// <summary>
+    /// Whether a wave big enough for a joint attack goes at a walled town (see <see cref="WalledReach"/>) as one army, which
+    /// lays its own siege (on by default; off: as one wave, with the computer player's own siege orders, as before). With
+    /// bombard ships it goes as one wave all the same, so that they sail out with it.
+    /// </summary>
+    public bool SiegeArmies { get; set; } = true;
+
     /// <summary>Whether it attacks this way at all (on by default; off to play the one-wave attacks alone, as before).</summary>
     public bool JointAttacks { get; set; } = true;
 
@@ -120,7 +127,12 @@ public sealed partial class AiPlayer
     private bool LaunchJoint(Simulation sim, List<int> wave, int building, Action<Command> issue)
     {
         var (armies, feint) = JointPlan(Level, wave.Count, Temperament);
-        if (!JointAttacks || armies == 0 || building == 0 || Target(sim, building) is not { } foe || Walled(foe.X, foe.Z)) return false;
+        if (!JointAttacks || armies == 0 || building == 0 || Target(sim, building) is not { } foe) return false;
+        bool walled = Walled(foe.X, foe.Z);
+        // With bombard ships it goes as one wave, which they sail out with to shell the wall from the water (AiPlayer.Ships.cs).
+        if (walled && (!SiegeArmies || HasBombards(sim))) return false;
+        // A walled town: one army, which brings the whole wave to one way in (ArmySystem.Siege.cs, ArmySystem.Approach.cs).
+        if (walled) (armies, feint) = (1, false);
         var u = sim.Units;
         var (cx, cz) = Centroid(sim, wave);
         // Across the water, or a long way round by land: the wave goes as one, by ship (AiPlayer.Ships.cs).
@@ -165,9 +177,19 @@ public sealed partial class AiPlayer
         GazeAt(sim, foe.X, foe.Z, issue); // the crystal lens shows where it is going
         Say(sim, LeaderMoment.Attack, issue);
         InviteAllies(sim, foe.X, foe.Z, issue); // its allies called to attack the town too (AiPlayer.Allies.cs)
-        Note(sim, $"splits its wave of {wave.Count} into a joint attack of {armies} armies" + (feint ? $" and a feint of {feinters!.Count}" : "")
+        if (walled) Note(sim, $"sends its wave of {wave.Count} as one army to lay siege to their walled {foe.Kind} at {foe.X},{foe.Z}");
+        else Note(sim, $"splits its wave of {wave.Count} into a joint attack of {armies} armies" + (feint ? $" and a feint of {feinters!.Count}" : "")
             + $" on their {foe.Kind} at {foe.X},{foe.Z}");
         return true;
+    }
+
+    /// <summary>True if it has a bombard ship (see AiPlayer.Ships.cs).</summary>
+    private bool HasBombards(Simulation sim)
+    {
+        var u = sim.Units;
+        for (int i = 0; i < u.Count; i++)
+            if (u.Owner[i] == Player && u.Hp[i] > 0 && Bombarder(sim.Content.Units[u.Def[i]])) return true;
+        return false;
     }
 
     /// <summary>True if it knows of a rival wall, gate or tower within <see cref="WalledReach"/> columns of column (x, z).</summary>

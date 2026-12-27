@@ -245,6 +245,8 @@ public sealed partial class AiPlayer
             LayNext(sim, wall, gate, issue);
             return;
         }
+        // Laid all round: first, nowhere an enemy can climb onto it and walk in (AiPlayer.SealWall.cs).
+        if (SealWall(sim, x0, z0, x1, z1, issue)) return;
         int laid = TowersLaid;
         Towers(sim, enemy, issue);
         if (TowersLaid == laid) StoneTowers(sim, hall, enemy, issue); // one tower site at a time

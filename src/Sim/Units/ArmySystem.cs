@@ -168,7 +168,12 @@ public sealed class Army
     public RallyKind Rally { get; internal set; }
     /// <summary>The enemy weight an army regrouping fled from, as it last saw it (see <see cref="ArmySystem.Power"/>).</summary>
     public long Threat { get; internal set; }
-    /// <summary>Where the army stood when it fell back to regroup (column X, Z).</summary>
+    /// <summary>
+    /// For an army regrouping (see <c>ArmySystem.Sense.cs</c>): when it fell back, its own weight then, and when it last saw
+    /// the place it fled from (ticks).
+    /// </summary>
+    internal long FellTick, FellOurs, ThreatSeen;
+    /// <summary>Where the enemy it fell back from stood, their middle (column X, Z): it looks again there while regrouping.</summary>
     public int FledX { get; internal set; }
     public int FledZ { get; internal set; }
     /// <summary>The army's and the enemy's weight at its last look at how the fight goes, and when that was.</summary>
@@ -1495,7 +1500,7 @@ public sealed partial class ArmySystem
         {
             Mix(a.Id); Mix(a.Owner); Mix((int)a.Goal); Mix(a.X); Mix(a.Z); Mix(a.X2); Mix(a.Z2); Mix(a.StandX); Mix(a.StandZ);
             Mix(a.Formation ? 1 : 0); Mix((int)a.Stance); Mix(a.FallBack); Mix((int)a.State);
-            Mix(a.PosX); Mix(a.PosZ); Mix(a.Target); Mix(a.Peak); Mix(a.Fresh ? 1 : 0); Mix(a.RegroupUntil); Mix(a.Regroups); Mix(a.Committed ? 1 : 0);
+            Mix(a.PosX); Mix(a.PosZ); Mix(a.Target); Mix(a.Peak); Mix(a.Fresh ? 1 : 0); Mix(a.RegroupUntil); Mix(a.Regroups); Mix(a.FellTick); Mix(a.FellOurs); Mix(a.ThreatSeen); Mix(a.Committed ? 1 : 0);
             Mix(a.ReadsBattle ? 1 : 0); Mix(a.RallyX); Mix(a.RallyZ); Mix((int)a.Rally); Mix(a.Threat); Mix(a.FledX); Mix(a.FledZ);
             Mix(a.StockOurs); Mix(a.StockTheirs); Mix(a.StockTick);
             Mix(a.Siege ? 1 : 0); Mix((int)a.Step); Mix(a.Breach); Mix(a.Tower); Mix(a.LadderX); Mix(a.LadderZ); Mix(a.LadderAt); Mix(a.LaddersRaised); Mix(a.PourUntil);

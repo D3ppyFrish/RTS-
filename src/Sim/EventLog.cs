@@ -566,6 +566,18 @@ public enum GameEventKind : byte
     /// </summary>
     SwallowedFreed,
     /// <summary>
+    /// One of the player's armies that fell back to regroup goes back in (see <c>Units/ArmySystem.Sense.cs</c>, issue #650):
+    /// (x, z) is where it stands, <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> why
+    /// (<see cref="Units.BackInWhy"/>) and <see cref="GameEvent.Detail"/> its weight in percent of the enemy it fled.
+    /// </summary>
+    ArmyBackIn,
+    /// <summary>
+    /// One of the player's armies, a stronger enemy coming at it, drew back onto good ground to meet them there (see
+    /// <c>Units/ArmySystem.Terrain.cs</c>): (x, z) is the ground, <see cref="GameEvent.Subject"/> the army's id,
+    /// <see cref="GameEvent.Def"/> what makes it good (<see cref="Units.GroundWhy"/>).
+    /// </summary>
+    ArmyGround,
+    /// <summary>
     /// A bounty was posted on a wild monster (see <c>Units/BountySystem.cs</c>); every player is told. (x, y, z) is where it
     /// was, <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> the gold.
     /// </summary>
@@ -581,12 +593,6 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Def"/> its unit type.
     /// </summary>
     BountyWithdrawn,
-    /// <summary>
-    /// One of the player's armies, a stronger enemy coming at it, drew back onto good ground to meet them there (see
-    /// <c>Units/ArmySystem.Terrain.cs</c>): (x, z) is the ground, <see cref="GameEvent.Subject"/> the army's id,
-    /// <see cref="GameEvent.Def"/> what makes it good (<see cref="Units.GroundWhy"/>).
-    /// </summary>
-    ArmyGround,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -1016,6 +1022,9 @@ public sealed partial class EventLog
 
     internal void ArmySiegeChange(int player, int army, int x, int z, Units.SiegeApproach way, Units.SiegeApproach was, Units.SiegeWhy why) =>
         Add(player, GameEventKind.ArmySiegeChange, x, _sim.World.SurfaceHeight(x, z), z, army, (int)way, (int)was * 256 + (int)why);
+
+    internal void ArmyBackIn(int player, int army, int x, int z, Units.BackInWhy why, int percent) =>
+        Add(player, GameEventKind.ArmyBackIn, x, _sim.World.SurfaceHeight(x, z), z, army, (int)why, percent);
 
     internal void ArmyGround(int player, int army, int x, int z, Units.GroundWhy why) =>
         Add(player, GameEventKind.ArmyGround, x, _sim.World.SurfaceHeight(x, z), z, army, (int)why);

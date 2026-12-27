@@ -32,7 +32,7 @@ failed=0
 for k in "${!SEEDS[@]}"; do
   seed="${SEEDS[$k]}"
   if wait "${pids[$k]}"; then
-    echo "seed $seed: $(grep '^AI match' "$OUT/match-$seed.txt")"
+    echo "seed $seed: $(grep '^AI match' "$OUT/match-$seed.txt") $(grep '^Sieges' "$OUT/match-$seed.txt")"
   else
     echo "seed $seed FAILED:" >&2
     cat "$OUT/match-$seed.txt" >&2

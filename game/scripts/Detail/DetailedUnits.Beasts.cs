@@ -81,6 +81,15 @@ public partial class DetailedUnits
         /// whose one neck and head are <see cref="Neck"/> and <see cref="Head"/>.
         /// </summary>
         public NeckChain[] Necks = Array.Empty<NeckChain>();
+        /// <summary>
+        /// It goes on its hind legs alone (the raptor under its rider): its forelegs are arms, which hang from its
+        /// chest and go where that goes. A pose moves their claws in the chest's own frame, not over the ground, and
+        /// nothing in front holds it up: its whole trunk rides its hind feet.
+        /// </summary>
+        public bool TwoLegged;
+        /// <summary>Its rider's own tail as a part (-1 without one), and where that turns on the rider (metres, as the model stands).</summary>
+        public int RiderTail = -1;
+        public Vector3 RiderTailAt;
     }
 
     /// <summary>
@@ -114,7 +123,13 @@ public partial class DetailedUnits
             (b.Rider, b.RiderHead, b.Riding) = (s.Part[(int)BeastBone.Rider], s.Part[(int)BeastBone.RiderHead], s.Rider);
             (b.Seat, b.RiderNeck) = (J(BeastBone.Rider), J(BeastBone.RiderHead));
             if (s.Flank > 0f) b.Sprawl = Math.Clamp((s.RiderReach / s.Flank - 1.5f) * 2f, 0f, 1f);
+            if (s.Part[(int)BeastBone.RiderTail] >= 0) (b.RiderTail, b.RiderTailAt) = (s.Part[(int)BeastBone.RiderTail], J(BeastBone.RiderTail));
         }
+        // On two legs: its forefeet end well clear of the ground its hind feet stand on, a good share of a hind leg up.
+        float stoodOn = Math.Max(E(BeastBone.HindLoL).Y, E(BeastBone.HindLoR).Y);
+        float hindLong = J(BeastBone.HindUpL).DistanceTo(J(BeastBone.HindLoL)) + J(BeastBone.HindLoL).DistanceTo(E(BeastBone.HindLoL));
+        b.TwoLegged = Math.Min(E(BeastBone.ForeLoL).Y, E(BeastBone.ForeLoR).Y) - stoodOn > 0.3f * hindLong;
+        int stands = b.TwoLegged ? 2 : 4;
         b.Above = new int[s.BoneOf.Length];
         for (int p = 0; p < b.Above.Length; p++)
             b.Above[p] = s.BoneOf[p] == BeastBone.Hind ? -1 : s.Part[(int)s.Parent(s.BoneOf[p])];
@@ -157,11 +172,13 @@ public partial class DetailedUnits
             b.Pole[k] = Measure(ref leg, new Vector3(0f, 0f, k < 2 ? 1f : -1f), 0.012f);
             leg.Way0 = (leg.End - leg.Root).Normalized();
             b.Leg[k] = leg;
-            b.LegLength += (leg.L1 + leg.L2) / 4f;
-            b.HalfWidth += MathF.Abs(leg.End.X) / 4f;
+            // An arm bears none of it.
+            if (b.TwoLegged && k < 2) continue;
+            b.LegLength += (leg.L1 + leg.L2) / stands;
+            b.HalfWidth += MathF.Abs(leg.End.X) / stands;
             // How far out from its top each foot stands for the leg's length: under a fifth for all that stand on
             // their legs, twice that for the swamp leviathan.
-            b.Waddle += MathF.Abs(leg.End.X - leg.Root.X) / Math.Max(1e-4f, leg.L1 + leg.L2) / 4f;
+            b.Waddle += MathF.Abs(leg.End.X - leg.Root.X) / Math.Max(1e-4f, leg.L1 + leg.L2) / stands;
         }
         b.Waddle = Math.Clamp((b.Waddle - 0.25f) / 0.1f, 0f, 1f);
         for (int pair = 0; pair < 4; pair += 2)
@@ -172,6 +189,8 @@ public partial class DetailedUnits
             float ground = (l.End.Y + r.End.Y) / 2f;
             b.Square[pair] = new Vector3(l.End.X, ground, l.Root.Z + ahead);
             b.Square[pair + 1] = new Vector3(r.End.X, ground, r.Root.Z + ahead);
+            // Arms hang as they were made.
+            if (b.TwoLegged && pair == 0) (b.Square[0], b.Square[1]) = (l.End, r.End);
         }
         b.Spine = Math.Max(0.05f, ((b.Leg[0].Root + b.Leg[1].Root) / 2f).DistanceTo((b.Leg[2].Root + b.Leg[3].Root) / 2f));
         if (b.Flank < b.HalfWidth) b.Flank = b.HalfWidth * 1.3f;
@@ -210,10 +229,12 @@ public partial class DetailedUnits
         /// <summary>The waist moved in the unit's own frame (to its side, up, forward) and the whole unit turned.</summary>
         public float X, Y, Z, Yaw;
         public float RiderPitch, RiderYaw, RiderRoll, RiderHeadPitch, RiderHeadYaw;
+        /// <summary>A rider's own tail, where it has one (<see cref="Beast.RiderTail"/>), on its mount's back (pitch: lifted; yaw: towards +x).</summary>
+        public float RiderTailPitch, RiderTailYaw;
         /// <summary>The necks of one with more heads than one (<see cref="Beast.Necks"/>), each on top of the neck and head above, which are then only what its stride asks of them all.</summary>
         public NeckPose Neck0, Neck1, Neck2;
-        public const int Count = 37 + 3 * NeckPose.Count;
-        public const int Body = 16, Head = 21, TailAt = 26, Root = 28, Rider = 32, RiderHead = 35, Necks = 37;
+        public const int Count = 39 + 3 * NeckPose.Count;
+        public const int Body = 16, Head = 21, TailAt = 26, Root = 28, Rider = 32, RiderHead = 35, RiderTail = 37, Necks = 39;
     }
 
     /// <summary>
@@ -252,7 +273,9 @@ public partial class DetailedUnits
             else if (k < BeastPose.Rider) (omega, damp) = (feel.Root, feel.RootDamp);
             // A rider is a body on a body: a little behind its mount in everything, and it rocks a little longer.
             else if (k < BeastPose.RiderHead) (omega, damp) = (feel.Body * 0.8f, feel.BodyDamp * 0.85f);
-            else if (k < BeastPose.Necks) (omega, damp) = (feel.Head, feel.HeadDamp);
+            else if (k < BeastPose.RiderTail) (omega, damp) = (feel.Head, feel.HeadDamp);
+            // A rider's tail is as loose as its mount's.
+            else if (k < BeastPose.Necks) (omega, damp) = (feel.Arms, feel.ArmsDamp);
             // Long necks are slower than a head on a short one, and sway on a little after they stop.
             else (omega, damp) = (feel.Head * 0.85f, feel.HeadDamp * 0.9f);
             Spring(ref at[k], ref vel[k], to[k], omega, damp, dt);
@@ -280,11 +303,27 @@ public partial class DetailedUnits
     /// pairs together; a canter a hind foot, the other hind foot with the foreleg across from it, then the last
     /// foreleg; a gallop the two hind feet one after the other, then the two forefeet, with a moment in the air
     /// after each pair. The faster the gait, the longer the stride and the shorter each foot's time on the ground.
+    /// One on two legs (<see cref="Beast.TwoLegged"/>) walks or runs.
     /// </summary>
     private static Pace PaceOf(Beast b, float speed)
     {
         float leg = Math.Max(0.05f, b.LegLength);
         float f = speed / MathF.Sqrt(9.8f * leg);
+        if (b.TwoLegged)
+        {
+            // On two legs there is a walk, one foot always on the ground, and a run, with a moment in the air between
+            // its feet (the gait: 0 to 1); they come down half a stride apart at both, and it lifts them high.
+            float run = Mathf.SmoothStep(0.45f, 0.85f, f);
+            float on = Mix(0.62f, 0.36f, run);
+            float covers = leg * Mix(0.85f, 0.95f, run) / on;
+            if (f > 1.6f)
+            {
+                float more = MathF.Pow(f / 1.6f, 0.7f);
+                covers *= more;
+                on /= more;
+            }
+            return new Pace(covers, on, run, 0f, 0.5f, 0f, 0.5f, leg * Mix(0.16f, 0.3f, run), leg * Mix(0.03f, 0.07f, run));
+        }
         float gait = Mathf.SmoothStep(0.5f, 0.9f, f) + Mathf.SmoothStep(1f, 1.35f, f) + Mathf.SmoothStep(1.45f, 1.85f, f);
         // A foot is on the ground for about a leg's length of it: all a leg can cover under a body a little crouched.
         float duty = At(gait, 0.64f, 0.46f, 0.34f, 0.25f);
@@ -403,6 +442,16 @@ public partial class DetailedUnits
                 wound = Bs(-0.07f, -0.04f, -0.05f, 0.05f, 0f, 0f, tail: 0.3f);
                 hit = finisher ? Bs(0.2f, -0.08f, 0.15f, -0.05f, 0f, 0f, tail: 0.6f) : Bs(0.14f, -0.06f, 0.11f, -0.04f, 0f, 0f, tail: 0.4f);
                 return;
+            case BeastBlow.Snap:
+                // On two legs: sunk on its haunches, its neck coiled back over them; then thrown forward and down,
+                // jaws first, its neck out low under its rider's spear and its claws reaching, its tail flung up
+                // behind it for balance.
+                ready = Bs(0f, -0.05f, 0.03f, 0f, 0.04f, 0.06f, tail: 0.15f);
+                wound = Bs(-0.14f, -0.12f, -0.1f, 0.05f, -0.32f, 0.36f, turn: -0.2f * side, tail: 0.35f);
+                hit = finisher
+                    ? Bs(0.46f, -0.1f, 0.3f, -0.05f, 0.3f, -0.26f, 0.4f, 0.3f * side, 0.25f * side, 0.8f)
+                    : Bs(0.38f, -0.08f, 0.24f, -0.04f, 0.26f, -0.2f, 0.28f, 0.35f * side, 0.2f * side, 0.6f);
+                return;
             case BeastBlow.Thrust:
             {
                 // A centaur's own body: drawn back and turned behind its lance; thrown forward and down behind the
@@ -455,7 +504,7 @@ public partial class DetailedUnits
             bool finisher = m.Blow == m.Finisher;
             BeastBlows(b.Blow, b.Riding, m.Blow + id, finisher, lowered, out ready, out wound, out hit);
             // Jaws shut on it: the head worried from side to side.
-            if (b.Blow == BeastBlow.Bite) hit.Turn += (finisher ? 0.4f : 0.2f) * MathF.Sin(m.Since * 38f);
+            if (b.Blow is BeastBlow.Bite or BeastBlow.Snap) hit.Turn += (finisher ? 0.4f : 0.2f) * MathF.Sin(m.Since * 38f);
             if (m.Since < Hold)
             {
                 (feel.Body, feel.BodyDamp, feel.Head, feel.HeadDamp, feel.Root, feel.Legs) = (30f, 0.6f, swing, 0.55f, 34f, 46f);
@@ -503,6 +552,15 @@ public partial class DetailedUnits
             float foreDown = 0f, hindDown = 0f, onLeft = 0f, onRight = 0f;
             for (int k = 0; k < 4; k++)
             {
+                if (b.TwoLegged && k < 2)
+                {
+                    // Its arms: tucked up under its chest the faster it goes, bobbing with each footfall, one a little after the other.
+                    float arm = b.Leg[k].L1 + b.Leg[k].L2;
+                    float beat = MathF.Sin(2f * MathF.Tau * u - 0.8f - 0.9f * k);
+                    steps[3 * k + 1] = arm * (0.2f * trotting + 0.05f * beat) * s;
+                    steps[3 * k + 2] = arm * (0.05f * beat - 0.08f * trotting) * s;
+                    continue;
+                }
                 float ul = u - Landing(in pace, mirror ? k ^ 1 : k);
                 ul -= MathF.Floor(ul);
                 var (up, forward) = Step(ul, pace.Stride, pace.Duty, pace.Lift);
@@ -520,9 +578,13 @@ public partial class DetailedUnits
             }
             // Each end of it down as its feet take its weight and up as they push off, so it rocks over them.
             float rise = leg * At(gait, 0.012f, 0.04f, 0.05f, 0.055f);
+            // On two legs both ends of it ride its hind feet.
+            if (b.TwoLegged) (foreDown, rise) = (hindDown, leg * Mix(0.03f, 0.07f, trotting));
             float fore = rise * (pace.Duty - foreDown), hind = rise * (pace.Duty - hindDown);
             g.Y = ((fore + hind) / 2f - pace.Crouch) * s;
             g.Pitch = Math.Clamp((hind - fore) / b.Spine, -0.35f, 0.35f) * s;
+            // And it leans into a run, nodding with each step.
+            if (b.TwoLegged) g.Pitch = (0.1f * trotting + 0.03f * MathF.Sin(2f * MathF.Tau * u - 0.5f)) * s;
             // At a walk it sways over the side that bears it, and its back bends with its hips.
             float sway = (onRight - onLeft) * (1f - 0.7f * trotting) * (1f - bounding);
             g.X = leg * 0.035f * sway * s;
@@ -535,6 +597,14 @@ public partial class DetailedUnits
             float tips = g.Pitch + g.Arch * 0.5f;
             g.NeckPitch = (-0.65f * tips + 0.12f * bounding + 0.05f * MathF.Cos(2f * MathF.Tau * u) * (1f - trotting)) * s;
             g.HeadPitch = (-0.3f * tips - 0.1f * bounding) * s;
+            if (b.TwoLegged)
+            {
+                // Its neck reaches forward and low as it runs, its head level on it; at a walk its head goes forward
+                // and back with each step, as a bird's does.
+                float pecks = MathF.Cos(2f * MathF.Tau * u) * (1f - trotting);
+                g.NeckPitch = (-0.4f * tips + 0.3f * trotting + 0.1f * pecks) * s;
+                g.HeadPitch = (-0.3f * tips - 0.2f * trotting - 0.08f * pecks) * s;
+            }
             if (b.Upright)
             {
                 // A centaur's own body upright over all that, and into the wind at a run.
@@ -550,12 +620,18 @@ public partial class DetailedUnits
                 g.RiderHeadPitch = -0.6f * g.RiderPitch;
             }
             // Its tail out behind it at a run, waving with its stride (on a spring, so it trails).
-            float streams = Mathf.SmoothStep(0.5f, 2.5f, gait) * s;
+            float streams = (b.TwoLegged ? trotting : Mathf.SmoothStep(0.5f, 2.5f, gait)) * s;
             // A lizard's heavy tail does not bob: it swings from side to side after its hips, the way they have just turned.
             float light = 1f - 0.75f * b.Waddle;
             j.TailPitch += Math.Clamp(0.15f - b.TailRise, -0.25f, 0.45f) * streams + 0.16f * light * MathF.Sin(2f * MathF.Tau * u - 0.6f) * s;
             j.TailYaw += 0.26f * light * MathF.Sin(MathF.Tau * u - 1f) * s
                 - 0.4f * b.Waddle * MathF.Sin(MathF.Tau * (u - (mirror ? 0.5f : 0f)) - 1.2f) * (1f - bounding) * s;
+            if (b.RiderTail >= 0)
+            {
+                // Its rider's own tail trails along its back, swinging a beat behind its own and lifted off it at a run.
+                j.RiderTailYaw += 0.24f * MathF.Sin(MathF.Tau * u - 2.2f) * s;
+                j.RiderTailPitch += (0.1f * trotting + 0.1f * MathF.Sin(2f * MathF.Tau * u - 1.6f)) * s;
+            }
         }
         // Standing: its sides rising and falling, its weight shifting, looking about, its tail swishing, each in its own time.
         float calm = still * (1f - m.Fight) * (1f - m.Flourish);
@@ -580,6 +656,21 @@ public partial class DetailedUnits
             }
             j.HeadRoll += 0.07f * Mathf.Sin(time * 0.61f + id) * calm;
             j.TailYaw += (0.2f * Mathf.Sin(time * 1.3f + id * 0.7f) + 0.14f * Mathf.Sin(time * 3.7f + id)) * still;
+            if (b.RiderTail >= 0)
+            {
+                // Its rider's tail curls slowly from side to side behind it.
+                j.RiderTailYaw += (0.2f * Mathf.Sin(time * 0.9f + id * 1.3f) + 0.08f * Mathf.Sin(time * 2.3f + id)) * still;
+                j.RiderTailPitch += 0.06f * Mathf.Sin(time * 0.7f + id * 0.4f) * still;
+            }
+            if (b.TwoLegged)
+                for (int k = 0; k < 2; k++)
+                {
+                    // Its claws flex, each in its own time.
+                    float arm = b.Leg[k].L1 + b.Leg[k].L2;
+                    float flex = Mathf.Sin(time * 1.9f + id + 2.1f * k) * calm;
+                    feet[3 * k + 1] += 0.05f * arm * flex;
+                    feet[3 * k + 2] += 0.04f * arm * flex;
+                }
             // Its head down to the ground now and then: a grazer at its grass a good while, a hunter at a scent.
             float every = (b.Grazes ? 9f : 15f) + 6f * Chance(id, 11), lasts = b.Grazes ? 5f : 2.2f;
             float into = (time + Chance(id, 12) * every) % every;
@@ -644,6 +735,14 @@ public partial class DetailedUnits
                 if (k >= 2 || st.Fore <= 0f) continue;
                 // One forefoot a little ahead of the other.
                 float lead = (k == 0) == mirror ? 1f : 0.75f;
+                if (b.TwoLegged)
+                {
+                    // Arms reach for it, further out than up.
+                    float arm = b.Leg[k].L1 + b.Leg[k].L2;
+                    feet[3 * k + 1] += st.Fore * arm * 0.6f * lead * f;
+                    feet[3 * k + 2] += st.Fore * arm * 1.2f * lead * f;
+                    continue;
+                }
                 feet[3 * k + 1] += st.Fore * leg * lead * f;
                 feet[3 * k + 2] += st.Fore * leg * 0.45f * lead * f;
             }
@@ -691,6 +790,8 @@ public partial class DetailedUnits
                 j.RiderYaw -= 0.25f * f * m.FlinchX;
                 j.RiderHeadPitch -= 0.3f * f;
                 j.RiderHeadYaw -= 0.3f * f * m.FlinchX;
+                j.RiderTailPitch += 0.35f * f;
+                j.RiderTailYaw += 0.4f * f * m.FlinchX;
             }
             (feel.Body, feel.Head, feel.HeadDamp) = (24f, 15f, 0.45f);
         }
@@ -708,6 +809,25 @@ public partial class DetailedUnits
                     j.Pitch = Mix(j.Pitch, -0.07f, f);
                     j.Arch = Mix(j.Arch, -0.06f, f);
                     j.TailPitch += 0.35f * f;
+                    break;
+                case BeastBlow.Snap:
+                    // Up on its legs, its head thrown up and shaking as it screeches, its claws spread wide and its
+                    // tail lashing.
+                    j.NeckPitch = Mix(j.NeckPitch, -0.45f, f);
+                    j.HeadPitch = Mix(j.HeadPitch, -0.4f + 0.05f * Mathf.Sin(time * 23f), f);
+                    j.NeckYaw = Mix(j.NeckYaw, 0f, f);
+                    j.HeadYaw = Mix(j.HeadYaw, 0.12f * Mathf.Sin(time * 7f + id), f);
+                    j.Pitch = Mix(j.Pitch, -0.12f, f);
+                    j.Y += 0.04f * size * f;
+                    j.TailPitch += 0.3f * f;
+                    j.TailYaw += 0.45f * Mathf.Sin(time * 6f + id) * f;
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float arm = b.Leg[k].L1 + b.Leg[k].L2;
+                        feet[3 * k] += (k == 0 ? -0.35f : 0.35f) * arm * f;
+                        feet[3 * k + 1] += 0.22f * arm * f;
+                        feet[3 * k + 2] += 0.15f * arm * f;
+                    }
                     break;
                 case BeastBlow.Heads:
                     // Up on straight legs under its roaring heads (AimNecks), its tail lashing.
@@ -1023,6 +1143,9 @@ public partial class DetailedUnits
             j.RiderYaw = Mix(j.RiderYaw * (1f - rock), 0.35f * side * (r1 - 0.3f), buckle) + RiderOnBack * b.Sprawl * side * limp;
             j.RiderHeadPitch = Mix(Mix(j.RiderHeadPitch, -0.3f, rock), 0.45f, buckle);
             j.RiderHeadYaw = Mix(j.RiderHeadYaw * (1f - rock), 0.35f * side, down);
+            // Its own tail thrown up as it is struck, then slack along the ground.
+            j.RiderTailPitch = Mix(Mix(j.RiderTailPitch, 0.4f, rock), -0.15f, buckle);
+            j.RiderTailYaw = Mix(j.RiderTailYaw * (1f - rock), -0.35f * side, down);
         }
         j.X *= 1f - buckle;
         j.Z *= 1f - buckle;
@@ -1050,6 +1173,8 @@ public partial class DetailedUnits
         j.RiderYaw += 0.6f * swing;
         j.RiderHeadYaw += 0.5f * swing;
         j.RiderPitch += 0.5f * wag * MathF.Sin(MathF.Tau * (t - 2f) / 2f);
+        j.RiderTailYaw += 0.8f * back * MathF.Sin(MathF.Tau * (t - 4f));
+        j.RiderTailPitch += 0.6f * back * MathF.Sin(MathF.Tau * (t - 4f) / 2f);
         float bend = back * MathF.Sin(MathF.Tau * (t - 4f) / 2f);
         j.Arch += 0.45f * bend;
         j.Bend += 0.4f * back * MathF.Sin(MathF.Tau * (t - 4f));
@@ -1087,9 +1212,14 @@ public partial class DetailedUnits
     /// <summary>For scripted tests: the heads on necks of their own (the hydra's three) drawn in the last frame.</summary>
     public int BeastHeads { get; private set; }
 
-    private int _beastsNow, _ridersNow, _centaursNow, _headsNow;
+    /// <summary>For scripted tests: of the beasts drawn in the last frame, those that go on two legs, and the tails of their riders' own.</summary>
+    public int TwoLegged { get; private set; }
+    public int RiderTails { get; private set; }
+
+    private int _beastsNow, _ridersNow, _centaursNow, _headsNow, _twoLeggedNow, _riderTailsNow;
     private readonly long[] _beastGaits = new long[4];
     private long _beastBlows, _beastFalls, _riderBlows, _centaurBlows, _beastWaddles, _headBites, _headTurns, _headFalls, _headQuarrels;
+    private long _twoLegWalks, _twoLegRuns;
 
     /// <summary>
     /// For scripted tests: <c>beast_rigs</c> (the beast rigs read), <c>beasts</c> (those drawn on their bones in the
@@ -1103,19 +1233,23 @@ public partial class DetailedUnits
     /// (the heads on necks of their own, the hydra's three, drawn in the last frame), <c>head_bites</c> (the frames
     /// one of those heads was drawn thrown into its bite), <c>head_turns</c> (the frames some of a beast's heads were
     /// in their bite and others not: they bite one after the other), <c>head_quarrels</c> (the frames two of the
-    /// heads of one standing idle were drawn falling out) and <c>head_falls</c> (the frames one was drawn going slack, dead).
+    /// heads of one standing idle were drawn falling out) and <c>head_falls</c> (the frames one was drawn going slack, dead);
+    /// <c>two_legged</c> (the beasts drawn in the last frame that go on two legs, the raptor), <c>two_leg_walks</c>
+    /// and <c>two_leg_runs</c> (the frames one was drawn walking and running; not among the four-legged gaits) and
+    /// <c>rider_tails</c> (the riders' own tails drawn on a bone in the last frame).
     /// </summary>
     public string DescribeBeasts() =>
         $"beast_rigs={Sculpted.BeastCount} beasts={Beasts} beast_walks={_beastGaits[0]} beast_trots={_beastGaits[1]} " +
         $"beast_canters={_beastGaits[2]} beast_gallops={_beastGaits[3]} beast_blows={_beastBlows} beast_falls={_beastFalls} " +
         $"beast_riders={Riders} rider_blows={_riderBlows} centaurs={Centaurs} centaur_blows={_centaurBlows} beast_waddles={_beastWaddles} " +
-        $"beast_heads={BeastHeads} head_bites={_headBites} head_turns={_headTurns} head_quarrels={_headQuarrels} head_falls={_headFalls}";
+        $"beast_heads={BeastHeads} head_bites={_headBites} head_turns={_headTurns} head_quarrels={_headQuarrels} head_falls={_headFalls} " +
+        $"two_legged={TwoLegged} two_leg_walks={_twoLegWalks} two_leg_runs={_twoLegRuns} rider_tails={RiderTails}";
 
     /// <summary>A frame begins: the beasts counted in the last one are those drawn.</summary>
     private void BeginBeasts()
     {
-        (Beasts, Riders, Centaurs, BeastHeads) = (_beastsNow, _ridersNow, _centaursNow, _headsNow);
-        _beastsNow = _ridersNow = _centaursNow = _headsNow = 0;
+        (Beasts, Riders, Centaurs, BeastHeads, TwoLegged, RiderTails) = (_beastsNow, _ridersNow, _centaursNow, _headsNow, _twoLeggedNow, _riderTailsNow);
+        _beastsNow = _ridersNow = _centaursNow = _headsNow = _twoLeggedNow = _riderTailsNow = 0;
     }
 
     private void AddBeast(Rig rig, Beast b, Level level, Vector3 pos, float yaw, Color team, in Motion m, float time, int id)
@@ -1130,6 +1264,8 @@ public partial class DetailedUnits
             _beastsNow++;
             if (b.Rider >= 0) _ridersNow++;
             if (b.Upright) _centaursNow++;
+            if (b.TwoLegged) _twoLeggedNow++;
+            if (b.RiderTail >= 0) _riderTailsNow++;
             int heads = b.Necks.Length, biting = 0;
             _headsNow += heads;
             for (int n = 0; n < heads; n++)
@@ -1144,6 +1280,10 @@ public partial class DetailedUnits
                 _beastBlows++;
                 if (b.Rider >= 0) _riderBlows++;
                 if (b.Upright) _centaurBlows++;
+            }
+            else if (m.Stride > 0.5f && m.Speed > 0.05f && b.TwoLegged)
+            {
+                if (pace.Gait < 0.5f) _twoLegWalks++; else _twoLegRuns++;
             }
             else if (m.Stride > 0.5f && m.Speed > 0.05f)
             {
@@ -1236,7 +1376,7 @@ public partial class DetailedUnits
             float foreSink = 0f, hindSink = 0f;
             var waist0 = b.Waist + new Vector3(stand.X, stand.Y + 0.5f * b.Spine * MathF.Sin(0.5f * stand.Arch), stand.Z);
             Trunk(in stand, 0f, out var hind0, out var fore0);
-            for (int k = 0; k < 4; k++)
+            for (int k = b.TwoLegged ? 2 : 0; k < 4; k++)
             {
                 ref var leg = ref b.Leg[k];
                 var from = waist0 + (k < 2 ? fore0 : hind0).Of(leg.Root - b.Waist);
@@ -1246,6 +1386,8 @@ public partial class DetailedUnits
                 float need = from.Y - (to.Y + MathF.Sqrt(MathF.Max(0f, reach * reach - flat)));
                 if (k < 2) foreSink = Math.Max(foreSink, need); else hindSink = Math.Max(hindSink, need);
             }
+            // On two legs nothing in front holds it up: all of it comes down as far as its hind feet need.
+            if (b.TwoLegged) foreSink = hindSink;
             float most = 0.6f * b.LegLength;
             foreSink = Math.Min(foreSink, most);
             hindSink = Math.Min(hindSink, most);
@@ -1274,6 +1416,8 @@ public partial class DetailedUnits
             var end = k < 2 ? fore : hind;
             var top = waist + end.Of(leg.Root - b.Waist);
             var foot = leg.End + new Vector3(feet[3 * k], feet[3 * k + 1], feet[3 * k + 2]);
+            // An arm hangs from its shoulder wherever its chest takes it: the pose moves its claws in the chest's own frame.
+            if (b.TwoLegged && k < 2) foot = top + end.Of(leg.End - leg.Root + new Vector3(feet[3 * k], feet[3 * k + 1], feet[3 * k + 2]));
             if (loose > 0f)
             {
                 // Limp: down from the body as it lies, forelegs thrown forward and hind legs back, the legs of its
@@ -1365,6 +1509,16 @@ public partial class DetailedUnits
             face.TurnX(j.RiderHeadPitch);
             turn[b.RiderHead] = face;
             joint[b.RiderHead] = seat + rider.Of(b.RiderNeck - b.Seat);
+            if (b.RiderTail >= 0)
+            {
+                // Its own tail lies along its mount's back: it goes with the mount under it rather than with the
+                // rider's leaning and turning, and takes a share of those the other way, as a tail does.
+                var tail = fore;
+                tail.TurnY(j.RiderTailYaw - 0.35f * j.RiderYaw * keeps);
+                tail.TurnX(j.RiderTailPitch + 0.3f * j.RiderPitch * keeps);
+                turn[b.RiderTail] = tail;
+                joint[b.RiderTail] = seat + rider.Of(b.RiderTailAt - b.Seat);
+            }
         }
         // Each part about its joint, and, for its skin, how it is turned from the part above it.
         bool tinted = Splay > 0f || Bend;
@@ -1405,5 +1559,6 @@ public partial class DetailedUnits
         new(0.98f, 0.86f, 0.24f), new(0.9f, 0.27f, 0.24f),
         new(0.82f, 0.7f, 1f), new(0.59f, 0.35f, 0.86f), new(0.78f, 0.63f, 0.96f), new(1f, 0.43f, 0.67f),
         new(0.47f, 0.27f, 0.75f), new(0.73f, 0.59f, 0.92f), new(0.92f, 0.35f, 0.59f),
+        new(0.78f, 0.63f, 0.12f),
     };
 }
