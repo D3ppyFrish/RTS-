@@ -810,9 +810,10 @@ public sealed partial class CombatSystem
 
     /// <summary>
     /// True if the unit holds its ground when it has no order: in a shield wall, on the hold stance, on the retreat stance and
-    /// hurt, or standing on top of a wall or gate (it does not jump down after an enemy).
+    /// hurt, standing on top of a wall or gate (it does not jump down after an enemy), or kindling a haunted ruin's dark
+    /// wardfire (see <see cref="World.RuinSystem.AtDarkFire"/>).
     /// </summary>
-    public bool Holding(int i) => U.ShieldWall[i] || (U.Rejoin[i] != 0 && HeroRecovering(i)) || U.Stance[i] switch
+    public bool Holding(int i) => U.ShieldWall[i] || (U.Rejoin[i] != 0 && HeroRecovering(i)) || _sim.Ruins.AtDarkFire(i) || U.Stance[i] switch
     {
         UnitStance.Hold => true,
         UnitStance.Retreat => Hurt(i) || _sim.Economy.WallUnder(i) != null,
@@ -1407,6 +1408,9 @@ public sealed partial class CombatSystem
         if (grudge > 0) m = m * (100 + grudge) / 100;
         // A warship's broadside: its target abeam, every gun bears (BoatSystem.Fleet.cs).
         if (def.IsBoat && _sim.Boats.Abeam(i, U.X[t], U.Z[t])) m = m * Units.BoatSystem.BroadsidePercent / 100;
+        // A shade of a haunted ruin: weapons pass through it, but for a caster's or in the light (World/RuinSystem.Haunts.cs).
+        if (target.Incorporeal > 0 && def.Role != UnitRole.Caster && !_sim.Ruins.Bared(U.X[t].FloorToInt(), U.Z[t].FloorToInt()))
+            m = m * target.Incorporeal / 100;
         if (Chilled(i)) m = m * ColdPercent / 100; // cold-blooded in the cold (CombatSystem.Swamp.cs)
         if (def.Shadowborn) m = m * ShadowPercent(i) / 100; // Clan Kage, out in the light or in the wilds (CombatSystem.Shadows.cs)
         if (def.Assassin > 0 && Marked(target)) m = m * (100 + def.Assassin) / 100; // a kunoichi on a worker, caster or hero

@@ -948,6 +948,24 @@ public static class UiIcons
             ".....kk.....", "....k..k....", ".....kk.....", "...kGkkGk...", "..kGgttgGk..", "..kgtwwtgk..",
             "..kgtwwtgk..", "..kGgttgGk..", "...kGkkGk...", "....kGGk....", ".....kk.....", "............",
         },
+        // The wraithlight lantern: an old iron lantern on a ring, a pale ghost-light burning in it.
+        ["wraithlight_lantern"] = new[]
+        {
+            ".....kk.....", "....k..k....", "...kkkkkk...", "...kSSSSk...", "..kSkttkSk..", "..kStwwtSk..",
+            "..kktwwtkk..", "..kStwwtSk..", "..kSkttkSk..", "...kSSSSk...", "...kkkkkk...", "....kSSk....",
+        },
+        // A wardfire: a stone brazier with a pale blue-white flame, lit against the dead.
+        ["wardfire"] = new[]
+        {
+            ".....t......", "....ttt..t..", "...ttwt.tt..", "..ttwwwtt...", "..twwwwwt...", ".kkkkkkkkkk.",
+            ".klslslslsk.", "..kssssssk..", "...kSssSk...", "....kSSk....", "...kSSSSk...", "..kkkkkkkk..",
+        },
+        // A restless shade: a pale hooded ghost with cold points for eyes, trailing off into wisps.
+        ["restless_shade"] = new[]
+        {
+            "....kkkk....", "...kiiiik...", "..kiilliik..", "..kictticik.", "..kiiiiiik..", ".kiilllliik.",
+            ".kilwwwwlik.", ".kiilwwliik.", "..kiillik...", "..kik.kik...", "..k.k..k.k..", "............",
+        },
         // The crab shell shield: a round red shell with ridges.
         ["crab_shell"] = new[]
         {

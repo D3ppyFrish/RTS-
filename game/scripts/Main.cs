@@ -2541,6 +2541,8 @@ public partial class Main : Node3D
         if (focus == "cavern" && map.Cavern is { } c) return (c.X, c.Z);
         if (focus.StartsWith("vault") && int.TryParse(focus[5..], out var v) && v >= 0 && v < map.Vaults.Count)
             return (map.Vaults[v].X, map.Vaults[v].Z);
+        if (focus.StartsWith("haunt") && int.TryParse(focus[5..], out var h) && h >= 0 && h < _sim.Ruins.Haunts.Count)
+            return (_sim.Ruins.Haunts[h].X, _sim.Ruins.Haunts[h].Z);
         if (focus == "dusk" && _sim.DuskTree.Exists) return (_sim.DuskTree.X, _sim.DuskTree.Z);
         if (focus is "swamp" or "lava")
         {

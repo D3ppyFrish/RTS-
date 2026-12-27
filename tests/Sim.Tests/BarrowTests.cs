@@ -66,10 +66,10 @@ public class BarrowTests
         var blade = db.Relic("barrow_blade");
         Assert.Same(blade, lair.PrizeFor(db.Faction("settlers"))!.Relic);
         Assert.Same(blade, lair.PrizeFor(db.Faction("orcs"))!.Relic);
-        // No other lair is a barrow, and no other monster is undead but the necromancer and his risen (NecromancerTests); the
+        // No other lair is a barrow, and no other monster is undead but the necromancer and his risen (NecromancerTests) and the haunted ruins' shades (HauntTests); the
         // Gravebound's units are a player's dead (GraveboundTests).
         Assert.All(db.WildMonsters.Where(u => u != wight), u => Assert.Null(u.Lair!.Barrow));
-        Assert.All(db.Units.Where(u => u != wight && u.Faction == null && u.Id is not ("necromancer" or "risen_dead")), u => Assert.False(u.Undead));
+        Assert.All(db.Units.Where(u => u != wight && u.Faction == null && u.Id is not ("necromancer" or "risen_dead" or "restless_shade")), u => Assert.False(u.Undead));
     }
 
     [Fact]

@@ -38,6 +38,15 @@ public sealed class AncientRuin
     /// <see cref="RuinSystem.Dormant"/> while they have not woken.
     /// </summary>
     public int Guards { get; internal set; }
+    /// <summary>
+    /// A haunted ruin (see <see cref="RuinSystem.Haunts"/>): its wardfires, three cold braziers round it; empty for a ruin
+    /// that is not haunted.
+    /// </summary>
+    public Wardfire[] Wardfires { get; internal set; } = System.Array.Empty<Wardfire>();
+    /// <summary>True for a haunted ruin (one with wardfires).</summary>
+    public bool Haunted => Wardfires.Length > 0;
+    /// <summary>For a haunted ruin: every wardfire is lit and its dead rise no more.</summary>
+    public bool Laid { get; internal set; }
     /// <summary>For a vault: a bit for each player who knows where it is (see <see cref="RuinSystem.Knows"/>).</summary>
     public int KnownBy { get; internal set; }
 
@@ -66,7 +75,7 @@ public sealed class AncientRuin
 /// searches of it are over. An order of any other kind, a fight, running away or being beaten stops a unit
 /// searching; work done stays with its player. All numbers are starting guesses to be tuned in playtests.
 /// </summary>
-public sealed class RuinSystem
+public sealed partial class RuinSystem
 {
     /// <summary>Ticks of one unit's searching to find what a ruin holds: 12 seconds.</summary>
     public const int SearchTicks = 12 * Simulation.TicksPerSecond;
@@ -144,6 +153,7 @@ public sealed class RuinSystem
     {
         if (ruin.Guards == Dormant) return true;
         if (ruin.Guards == 0 || _sim.Monsters.GetLair(ruin.Guards) is not { Cleared: false } lair) return false;
+        if (ruin.Haunted) return true; // its dead rise again until every wardfire burns and the last is beaten
         foreach (int id in lair.Pack)
             if (U.IndexOf(id) is var i and >= 0 && U.Hp[i] > 0 && !U.Subdued[i]) return true;
         return false;
@@ -191,6 +201,11 @@ public sealed class RuinSystem
         {
             Mix(r.X); Mix(r.Y); Mix(r.Z); Mix(r.Find?.Index ?? -1); Mix(r.SearchedBy); Mix(r.SearchedAt); Mix(r.Finder);
             if (r.Deep) { Mix(r.Guards); Mix(r.KnownBy); }
+            if (r.Haunted)
+            {
+                Mix(r.Guards); Mix(r.Laid ? 1 : 0);
+                foreach (var f in r.Wardfires) { Mix(f.X); Mix(f.Y); Mix(f.Z); Mix(f.Lit ? 1 : 0); Mix(f.LitBy); Mix(f.KindledBy); Mix(f.Kindling); }
+            }
             foreach (int w in r.Work) Mix(w);
         }
         Mix(_searchers.Count);
@@ -222,15 +237,28 @@ public sealed class RuinSystem
             int j = rng.Range(0, k + 1);
             (finds[k], finds[j]) = (finds[j], finds[k]);
         }
+        finds.RemoveAll(f => f.Haunted);
         var again = finds.FindAll(f => f.Relic == null);
         int n = 0;
-        foreach (var (x, y, z) in _sim.Map.Ruins)
-        {
-            RuinFindDef? find = n < finds.Count ? finds[n] : again.Count > 0 ? again[(n - finds.Count) % again.Count] : null;
-            _ruins.Add(new AncientRuin { Index = n, X = x, Y = y, Z = z, Find = find });
-            n++;
-        }
+        foreach (var (x, y, z) in _sim.Map.Ruins) _ruins.Add(new AncientRuin { Index = n++, X = x, Y = y, Z = z });
         _sites.AddRange(_ruins);
+        // The haunted ruins first, on a stream of their own, each given one of the finds kept for them (round again once
+        // all are out); the plain finds are dealt to the rest in the map's order, as they would be with no haunted ruin.
+        PlaceHaunts(_ruins);
+        var haunted = _sim.Content.RuinFinds.Where(f => f.Haunted).ToList();
+        var hrng = new DeterministicRandom(_sim.Map.Seed ^ 0x4A07ED5EA1UL);
+        for (int k = haunted.Count - 1; k > 0; k--)
+        {
+            int j = hrng.Range(0, k + 1);
+            (haunted[k], haunted[j]) = (haunted[j], haunted[k]);
+        }
+        int dealt = 0, hn = 0;
+        foreach (var ruin in _ruins)
+        {
+            if (ruin.Haunted) { ruin.Find = haunted[hn++ % haunted.Count]; continue; }
+            ruin.Find = dealt < finds.Count ? finds[dealt] : again.Count > 0 ? again[(dealt - finds.Count) % again.Count] : null;
+            dealt++;
+        }
 
         // The vaults: the finds kept for them, shuffled on a stream of their own (the ruins' are dealt as they always were),
         // each once while they last, then round again.
@@ -360,7 +388,7 @@ public sealed class RuinSystem
     {
         if (c.Ruin < 0 || c.Ruin >= _ruins.Count || _ruins[c.Ruin].Searched) return;
         var ruin = _ruins[c.Ruin];
-        if (!Knows(c.PlayerId, ruin) || Guarded(ruin)) return; // a vault nobody told them of, or its guardians still about
+        if (!Knows(c.PlayerId, ruin) || Guarded(ruin)) return; // a vault nobody told them of, or its guardians (or a haunted ruin's dead) still about
         var u = U;
         foreach (int i in _sim.OwnedUnits(c))
         {
@@ -425,6 +453,7 @@ public sealed class RuinSystem
     public void Step()
     {
         LookForVaults();
+        StepHaunts();
         if (_searchers.Count == 0) return;
         var u = U;
         Span<int> hands = stackalloc int[Simulation.WildPlayer + 1];
@@ -454,6 +483,9 @@ public sealed class RuinSystem
         }
     }
 
+    /// <summary>Where (from the ruin's middle) the shades a haunted ruin's find gives (<see cref="RuinFindDef.Shades"/>) stand up.</summary>
+    private static readonly (int X, int Z)[] SwornSpots = { (1, 1), (-1, 1), (1, -1), (-1, -1), (2, 0), (-2, 0), (0, 2), (0, -2), (2, 2), (-2, -2), (2, -2), (-2, 2) };
+
     /// <summary>The searcher's player finds what the ruin holds; every search of it is over.</summary>
     private void Found(AncientRuin ruin, Searcher s)
     {
@@ -474,6 +506,18 @@ public sealed class RuinSystem
         {
             if (!_sim.GiveRelic(i, relic)) _sim.Items.Drop(relic, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), p);
         }
+        // A haunted ruin's dead swear themselves to whoever laid them to rest, and stand up round the finder.
+        if (find.Shades > 0 && _sim.Content.HauntGuards.Count > 0)
+            for (int k = 0, n = 0; k < SwornSpots.Length && n < find.Shades; k++)
+            {
+                int sx = ruin.X + SwornSpots[k].X, sz = ruin.Z + SwornSpots[k].Z;
+                int sy = Walk.NearestStandLevel(_sim.World, sx, sz, ruin.Y + 1, ReachHeight);
+                if (sy < 0) continue;
+                if (_sim.SpawnUnit(p, _sim.Content.HauntGuards[0].Id, sx, sz, sy) > 0) n++;
+            }
+        // Old maps of the deep ways: the finder learns where every vault lies.
+        if (find.Vaults)
+            foreach (var vault in _vaults) Learn(p, vault, told: true);
         _sim.Events.RuinSearched(p, ruin, s.Id);
     }
 }

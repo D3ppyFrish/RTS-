@@ -4752,6 +4752,55 @@ is worth an army and not only a tunnel.
   cave under the camera), so a band in the deep caves is seen and ordered as easily as on the land; again turns it off.
   All numbers are first guesses for playtesting.
 
+## Haunted ruins
+
+`src/Sim/World/RuinSystem.Haunts.cs` (tests in `HauntTests`): a few of the old ruins on the surface are haunted by the
+restless dead of the people who built them. They hold richer and stranger finds than the rest, and taking one is a fight
+that rewards thinking about light and fire more than numbers.
+
+- **Which ruins** (`RuinSystem.PlaceHaunts`, at match setup; the map itself is unchanged): 1 for every 512 by 512 blocks
+  of map (2 on the default map), at most a third of the map's ruins and none on a map with fewer than 3, picked from the
+  ruins at least 90 columns from every start, the fairest first (as near the furthest start as the nearest). The plain
+  finds are dealt to the other ruins in the map's order as before, so the Sunstone circlet is never lost to a haunted one.
+- **The wardfires** (`Wardfire`): three cold stone braziers stand round each haunted ruin outside its walls, 7 columns from
+  its middle (north, south-east and south-west), on the nearest open ground a unit can stand on.
+- **The restless shades** (`restless_shade` in `data/units.json`, `haunt: true` on its lair, `ContentDb.HauntGuards`): pale
+  drifting dead in the rags of robes, 70 hit points, quick (5), a chilling touch (8 every 1.25 seconds) that takes 5 morale
+  a blow, sight 11, guarding 11 columns round the ruin. They are undead (never tamed, never routing, no blood). Four sleep
+  in the stones until a player's unit first comes within 14 columns (and 6 levels) of the ruin, and only then rise
+  (`RuinSystem.WakeHaunt`, `GameEventKind.HauntWoken`), so a match where nobody goes near plays as it would without them.
+- **How they fight**: weapons pass through them. The blows and shots of anything but a caster deal a shade only 30
+  percent (`UnitDef.Incorporeal`, `"incorporeal"` in the data, in `CombatSystem.Damage`), unless the shade stands within 6
+  columns of a lit wardfire or on ground lit by a lantern, a fire or lava at night (`RuinSystem.Bared`). A caster's magic
+  always lands whole.
+- **They rise again**: while any wardfire is dark, a beaten shade rises again from the ruin's floor every 15 seconds
+  (`grow` on the lair) up to the full four, so killing them is never enough on its own.
+- **Lighting the wardfires**: any player's unit that can search a ruin, standing beside a dark wardfire (within a
+  column of it) with no other order, kindles it, even while it fights the dead there; 5 seconds of kindling by one player's units lights it for good
+  (`GameEventKind.WardfireLit`). Another player's units kindling it start it again from nothing for their side. With all
+  three lit the ruin's dead are laid to rest (`AncientRuin.Laid`): none rise again, and once the last is beaten their lair is
+  cleared (60 gold and 20 crystal to whoever beat the last) and the ruin can be searched as any ruin is. Until then the
+  search order is refused. The shades go for whoever is in their reach, kindlers too, so the way in is to screen the
+  kindlers while the shades are fought in the fires' glow.
+- **What they hold** (`"haunted": true` in `data/ruins.json`; only haunted ruins get these, shuffled by the map's seed):
+  the oath of the sworn dead (60 gold, and 3 restless shades swear themselves to the finder and stand up beside it as its
+  own units, `"shades"`), the chapel's reliquary (120 gold, 60 crystal and the **Wraithlight lantern**, a relic: +40 hit
+  points, +5 damage, +1 armour) and the cartographer's crypt (200 gold, 60 iron, and the finder learns where every sealed
+  vault in the deep caves lies, `"vaults"`).
+- **Computer players** (`AI/AiPlayer.Vaults.cs`, Normal and Hard): their delving parties go to haunted ruins they have
+  seen as well as to vaults, weighing the dead at twice their worth while a wardfire is dark; at the ruin the one of the
+  party nearest each dark wardfire goes to light it while the rest fight, and they search it once it is clear. Their ruin
+  parties and site garrisons leave a haunted ruin alone until its dead are gone, and their hunting parties leave the shades
+  to the delves. **Armies** with the goal "clear the lairs" go for a haunted ruin's dead too, and send the free soldier
+  nearest each dark wardfire to light it (`ArmySystem.Haunts.cs`).
+- **In the game**: a stone brazier stands at each wardfire with a ring of cold blue embers; lit, it burns tall with a pale
+  blue-white flame and throws a wide cold light, the flame climbing as it is kindled. Over a haunted ruin whose dead still
+  walk floats a pale shade instead of the stone tablet. The shades are drawn pale as mist and drifting off the ground, and
+  thicken and sink in a wardfire's glow, where they can be cut down. With units selected near one, the ruin button says
+  "Light the wardfires (1 of 3 lit)" and sends the selected unit nearest each dark wardfire to light it; once the dead are
+  gone it searches the ruin. Alerts say when the dead rise, when each wardfire is lit and what was found. All numbers are
+  first guesses for playtesting.
+
 ## Lost bands
 
 `src/Sim/World/BandSystem.cs` (tests in `BandTests`, `AiBandTests`): people driven from their homes (a burned village,
