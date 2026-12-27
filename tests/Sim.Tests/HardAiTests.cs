@@ -251,6 +251,33 @@ public class HardAiTests
     }
 
     [Fact]
+    public void AWaveSearchingFromHomeLooksRoundItsGuessNotInTheWildShortOfIt()
+    {
+        // The towns are far apart. Hard has an outpost on the point across the map from its own town hall, its guess at
+        // where player 1's stands: nothing there, their town hall is sixty columns to the side. A wave setting out from
+        // home to look for it goes to the ground it has not seen nearest the guess, not to the wild a third of the way
+        // back from it (where ranking the places by the squares of the distances sent it).
+        var sim = WithStarts(384, (20, 190), (350, 252));
+        sim.Fog = true;
+        var (hx, hz) = Middle(sim.Economy.TownHall(0)!);
+        var (gx, gz) = (383 - hx, 383 - hz);
+        Assert.NotNull(sim.Economy.PlaceFinished(0, sim.Content.Building("watchtower"), gx - 1, gz - 1));
+        for (int k = 0; k < 8; k++) sim.SpawnUnit(0, "spearman", 10 + k, 200);
+        var ai = new AiPlayer(0, 1, AiLevel.Hard) { JointAttacks = false };
+        var players = new[] { ai };
+        var log = new List<Command>();
+        Play(sim, players, () => false, 2 * Tps, log);
+        Assert.Equal(Sight.Visible, sim.Vision.At(0, gx, gz));
+        for (int k = 0; k < 16; k++) sim.SpawnUnit(0, "spearman", 10 + k % 10, 202 + k / 10);
+        Assert.True(Play(sim, players, () => ai.Waves == 1, 20 * Tps, log), "the wave to set out");
+        Assert.False(ai.KnowsEnemyHall);
+        var march = log.OfType<FormationMoveCommand>().Last(f => f.Attack && f.Units.Length == ai.Wave.Count);
+        int off = IntMath.Distance((march.X1 + march.X2) / 2, (march.Z1 + march.Z2) / 2, gx, gz);
+        Assert.True(off < 48, $"the wave set out for a place {off} columns from its guess");
+        Assert.True(Play(sim, players, () => ai.KnowsEnemyHall, 6 * 60 * Tps, log), "the wave to find the town hall");
+    }
+
+    [Fact]
     public void WhileHardsWaveLooksForTheEnemyARiderLooksToo()
     {
         // The wave sets out for where it guesses the enemy is with no rider to send ahead for a look...

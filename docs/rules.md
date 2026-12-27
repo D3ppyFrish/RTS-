@@ -5726,7 +5726,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   the map from its own (through the middle first, then straight across each way), and while it knows of
   none its fastest soldier (a rider, at least 6 blocks a second) scouts the guesses, and then, a start
   area being wider than a rider sees, the ground round them on a 16-column grid until it sees an enemy
-  building; it comes home when hurt. A scout, or a wave looking for the enemy, heads for a point 5 columns
+  building (the point it has not seen nearest the first guess, or nearest where it last saw an enemy building,
+  and of those the nearest to the searcher: twice the distance from the guess plus the distance from the
+  searcher, so that a wave setting out from far away looks round the guess too, and not in the wild on the way to
+  it); it comes home when hurt. A scout, or a wave looking for the enemy, heads for a point 5 columns
   short of a place it has not seen (where a building stands there is only the roof to stand on, and no way
   up), is done with the place once it has seen it, and each time it comes to a stop on the way tries from
   4 columns further back; a scout gives a place up after 4 stops. With fog of war on it looks at the town
