@@ -5812,8 +5812,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   town falls the host goes on to the next enemy building it knows of. The attack is over, and its soldiers come home
   out of their armies (one running away once it stops), when it is down to a quarter of the soldiers it set out
   with, when every army has been falling back for 90 seconds, when it has taken nothing for 6 minutes, when nothing
-  of theirs it knows of is left, or when it is called home: by enemies at home while any of its armies is within 48
-  columns (Hard: as it calls a wave home). Easy and Classic never attack this way.
+  of theirs it knows of is left, or when it is called home: by enemies at home while half its soldiers or more are in
+  armies within 48 columns of the town hall, or while its armies are still being formed (Hard: as it calls a wave
+  home). One soldier of it back at the town hall, the last of an army that fell back there to heal, is not the attack
+  being near home: the rest, across the map, fight on. Easy and Classic never attack this way.
 - **The final push** (Hard, issue #597; `AI/AiPlayer.FinalPush.cs`, tests in `AiFinalPushTests`): from the 20th
   minute on, with 40 soldiers or more (at home, in its wave, joining it, in its joint attack or being formed into
   one) worth two and a half times what it reckons the enemy has (the most of their soldiers it has seen in the last

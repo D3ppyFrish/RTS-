@@ -412,17 +412,24 @@ public sealed partial class AiPlayer
     }
 
     /// <summary>
-    /// Enemies at home: a joint attack still near home (any of its armies within <see cref="RecallRadius"/> of the town
-    /// hall) comes back to fight them, when <paramref name="recall"/> says they are worth it. True if it was called back.
+    /// Enemies at home: a joint attack still near home (half its soldiers or more in armies within
+    /// <see cref="RecallRadius"/> of the town hall) comes back to fight them, when <paramref name="recall"/> says they
+    /// are worth it. True if it was called back. By its soldiers, not by any one army: the last soldier of an army
+    /// that had fallen back home to heal used to count as the attack being near home, and called the other thirty-three
+    /// back across the whole map from the last buildings of a town they had taken.
     /// </summary>
     private bool RecallJoint(Simulation sim, Building hall, bool recall, Action<Command> issue)
     {
         if (!JointOut || !recall) return false;
         var (hx, hz) = Middle(hall);
-        bool near = false;
+        int near = 0, all = 0;
         foreach (int id in JointIds())
-            if (sim.Armies.Get(id) is { } a && Dist2(a.PosX, a.PosZ, hx, hz) <= (long)RecallRadius * RecallRadius) near = true;
-        if (!near && _forming.Count == 0) return false;
+        {
+            if (sim.Armies.Get(id) is not { } a) continue;
+            all += a.Count;
+            if (Dist2(a.PosX, a.PosZ, hx, hz) <= (long)RecallRadius * RecallRadius) near += a.Count;
+        }
+        if ((near == 0 || near * 2 < all) && _forming.Count == 0) return false;
         Note(sim, "calls its joint attack home to help");
         EndJoint(sim, hall, issue);
         return true;
