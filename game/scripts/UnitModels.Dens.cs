@@ -25,6 +25,10 @@ public static partial class UnitModels
     private static readonly Color Candle = new(0.45f, 1f, 0.5f);
     private static readonly Color BarrowGrassDark = new(0.28f, 0.37f, 0.2f);
     private static readonly Color BarrowStone = new(0.55f, 0.54f, 0.5f);
+    private static readonly Color CauldronIron = new(0.16f, 0.16f, 0.18f);
+    private static readonly Color Brew = new(0.45f, 1f, 0.35f);
+    private static readonly Color HutThatch = new(0.42f, 0.36f, 0.22f);
+    private static readonly Color Charm = new(0.62f, 0.38f, 0.7f);
 
     private static Builder? Den(string monster) => monster switch
     {
@@ -252,6 +256,22 @@ public static partial class UnitModels
             .Box(-3, 1, 9, -3, 1, 9, Bone).Box(2, 1, 9, 2, 1, 9, Bone)                         // skulls along the way in
             .Box(-3, 1, 12, -3, 1, 12, Bone).Box(2, 1, 12, 2, 1, 12, Bone)
             .Box(6, 1, 9, 8, 1, 9, Bone).Box(-6, 1, 3, -6, 1, 5, Bone),
+
+        // A witch coven: a black iron cauldron over a fire on a clearing of trampled leaf-mould, its brew glowing green, three
+        // crooked huts of sticks and thatch leaning round it, and charms of bone and violet rag hung on stakes.
+        "witch" => new Builder()
+            .Box(-12, 0, -12, 11, 0, 12, MudWet).Box(-5, 0, -4, 4, 0, 5, Mud)
+            .Box(-3, 1, -2, 2, 1, 3, Dark)                                                     // the fire's embers
+            .Box(-3, 2, -2, 2, 5, 3, CauldronIron).Box(-2, 6, -1, 1, 6, 2, Brew)               // the cauldron and its brew
+            .Box(-1, 7, 0, 0, 8, 1, Brew)                                                      // bubbling over
+            .Box(-11, 1, -11, -6, 5, -6, BarkDark).Box(-10, 6, -10, -7, 8, -7, HutThatch)      // the crooked huts
+            .Box(-9, 9, -9, -8, 10, -8, HutThatch).Box(-8, 1, -6, -8, 3, -6, Dark)
+            .Box(6, 1, -11, 11, 4, -6, BarkDark).Box(7, 5, -10, 10, 7, -7, HutThatch).Box(8, 8, -9, 9, 9, -8, HutThatch)
+            .Box(8, 1, -6, 8, 3, -6, Dark)
+            .Box(-11, 1, 5, -7, 4, 9, BarkDark).Box(-10, 5, 6, -8, 7, 8, HutThatch).Box(-9, 8, 7, -9, 8, 7, HutThatch)
+            .Box(8, 1, 5, 8, 7, 5, BarkDark).Box(8, 6, 6, 8, 6, 6, Bone).Box(8, 5, 4, 8, 5, 4, Charm)   // charms on stakes
+            .Box(-4, 1, 10, -4, 6, 10, BarkDark).Box(-4, 5, 11, -4, 5, 11, Charm).Box(-4, 4, 9, -4, 4, 9, Bone)
+            .Box(3, 1, 10, 3, 6, 10, BarkDark).Box(3, 6, 11, 3, 6, 11, Bone),
 
         // The dragon's lair: a scorched hollow in the hills, a ring of blackened boulders, the hoard heaped in the middle,
         // the bones and broken arms of those who came for it, embers still glowing.

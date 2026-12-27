@@ -949,6 +949,13 @@ public sealed class LairDef
     /// back stronger and ready for the troops that beat him, until he is killed; null for any other lair. <c>warlord</c>.
     /// </summary>
     public WarlordDef? Warlord { get; init; }
+    /// <summary>
+    /// The lair is a witch coven's (see <see cref="MonsterSystem"/>, "Witch covens"): a pack of witches round a cauldron in
+    /// the forest who from time to time brew a curse at it and lay it on the players' nearest town, or on an army of theirs
+    /// that comes near; a ritual hurt enough is broken, and killing the coven lifts its curses; null for any other lair.
+    /// <c>coven</c> in the data.
+    /// </summary>
+    public CovenDef? Coven { get; init; }
     /// <summary>A cleared lair leaves a den some faction can use once: the lair has a prize. Never the dusk tree's.</summary>
     public bool Den => Prizes.Count > 0;
 
@@ -1234,6 +1241,45 @@ public sealed class NecroDef
     public int March { get; init; }
     /// <summary>What the dead rise as (<c>risen</c>, a unit id): a monster with no lair.</summary>
     public UnitDef Risen { get; internal set; } = null!;
+}
+
+/// <summary>
+/// How a witch coven curses (see <see cref="LairDef.Coven"/> and "Witch covens" in docs/rules.md): from
+/// <see cref="FirstTicks"/> into the match, and <see cref="EveryTicks"/> after each ritual, the witches gather round their
+/// cauldron and brew a curse for <see cref="CastTicks"/> against the players' army (at least <see cref="Army"/> soldiers
+/// together) or else their storage nearest the cauldron within <see cref="Range"/> columns. The ritual is broken if the
+/// coven takes <see cref="Break"/> damage or loses a witch meanwhile. A curse on an army hexes its soldiers within
+/// <see cref="Radius"/> for <see cref="HexTicks"/>; a curse on a town lies over it that long, hexing the player's units
+/// within <see cref="Radius"/> of the storage while they stand there, and rotting <see cref="Rot"/> percent of the food in
+/// their storage there every <see cref="RotTicks"/>. A hexed unit's blows deal <see cref="Cut"/> percent less and it walks
+/// at <see cref="Pace"/> percent of its pace.
+/// </summary>
+public sealed class CovenDef
+{
+    /// <summary>Ticks into the match before the first ritual (<c>first</c> in the data, in seconds).</summary>
+    public int FirstTicks { get; init; }
+    /// <summary>Ticks from the end of one ritual (cast, broken or with nobody to curse) to the next (<c>every</c>, in seconds).</summary>
+    public int EveryTicks { get; init; }
+    /// <summary>How far from the cauldron (columns) an army or a storage may be and still be cursed.</summary>
+    public int Range { get; init; }
+    /// <summary>Ticks the witches brew the curse before it lands (<c>cast</c>, in seconds).</summary>
+    public int CastTicks { get; init; }
+    /// <summary>Damage the coven may take while brewing before the ritual is broken.</summary>
+    public int Break { get; init; }
+    /// <summary>Ticks a curse lasts (<c>hex</c>, in seconds).</summary>
+    public int HexTicks { get; init; }
+    /// <summary>Percent less that a hexed unit's blows deal.</summary>
+    public int Cut { get; init; }
+    /// <summary>Percent of its pace that a hexed unit walks at.</summary>
+    public int Pace { get; init; }
+    /// <summary>Columns round the cursed army's middle, or the cursed storage, that the curse reaches.</summary>
+    public int Radius { get; init; }
+    /// <summary>The fewest of a player's soldiers standing together (within <see cref="Radius"/> of one) for the coven to curse them rather than a town.</summary>
+    public int Army { get; init; }
+    /// <summary>Percent of the food in a cursed town's storage that rots each time.</summary>
+    public int Rot { get; init; }
+    /// <summary>Ticks between the rottings of a cursed town's food (<c>rotEvery</c>, in seconds).</summary>
+    public int RotTicks { get; init; }
 }
 
 /// <summary>
