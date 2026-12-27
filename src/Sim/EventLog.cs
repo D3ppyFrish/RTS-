@@ -557,7 +557,7 @@ public enum GameEventKind : byte
     /// <summary>
     /// An ooze swallowed one of the player's units (see <c>Units/CombatSystem.Oozes.cs</c>): (x, y, z) is where,
     /// <see cref="GameEvent.Subject"/> the swallowed unit's id, <see cref="GameEvent.Def"/> its unit type and
-    /// <see cref="GameEvent.Detail"/> the ooze's unit type.
+    /// <see cref="GameEvent.Detail"/> the ooze's id.
     /// </summary>
     Swallowed,
     /// <summary>

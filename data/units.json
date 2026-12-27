@@ -1347,7 +1347,7 @@
     "lair": { "lore": "The rim of the pool cracks and the last of the slime sinks back into the black water with a long sigh. The pool is shallow once it is still, and on its bottom, picked clean and glinting, lies everything the oozes swallowed and could not digest: belt buckles, spearheads, coins, the iron bands of barrels, and at the very middle a fist-sized lump of green glass that still quivers when it is touched.",
       "pack": 2, "guard": 10, "leash": 16, "reward": { "food": 40, "wood": 60, "iron": 40, "gold": 80 }, "biome": "swamp", "count": 1, "totem": "ooze_pool",
       "grow": 75, "growTo": 4,
-      "raid": { "first": 1260, "every": 330, "party": 2, "range": 160, "carry": 20, "give": 240 },
+      "raid": { "first": 1680, "every": 330, "party": 2, "range": 160, "carry": 20, "give": 240 },
       "prizes": { "orcs": { "relic": "quivering_core" }, "settlers": { "relic": "quivering_core" } } } },
   { "id": "ooze", "name": "Ooze", "role": "monster",
     "description": "Half of a great ooze, cut in two: a wobbling green blob the size of a pony that still eats through wood and swallows workers and archers whole. Killed by a blade, a shot or a blow it splits again into two oozelings; fire and magic burn it away.",

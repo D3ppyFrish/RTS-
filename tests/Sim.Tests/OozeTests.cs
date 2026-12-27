@@ -257,16 +257,31 @@ public class OozeTests
             return sim;
         }
         var a = Match();
+        // Only marked at the start, nothing of it in the world, so a match plays as it would without oozes until it wells up.
+        Assert.DoesNotContain(a.Monsters.Lairs, l => l.Monster.Ooze != null);
+        var coming = a.Monsters.ComingPools.ToList();
+        Assert.NotEmpty(coming);
+        var raid = a.Content.Unit("great_ooze").Lair!.Raid!;
+        foreach (var (x, z, at) in coming)
+        {
+            Assert.Equal(Biome.Swamp, a.Map.BiomeAt(x, z));
+            Assert.Equal(raid.FirstTicks - raid.EveryTicks, at);
+        }
+        var b = Match();
+        Assert.Equal(coming, b.Monsters.ComingPools);
+        Assert.Equal(a.StateHash(), b.StateHash());
+        // It wells up a raid's wait before its first raid, its great oozes crawling out of it.
+        long when = coming.Min(c => c.At);
+        a.Run((int)(when - a.Tick) + 1);
         var pools = a.Monsters.Lairs.Where(l => l.Monster.Id == "great_ooze").ToList();
         Assert.NotEmpty(pools);
         foreach (var l in pools)
         {
             Assert.Equal(Biome.Swamp, a.Map.BiomeAt(l.X, l.Z));
             Assert.NotNull(a.Monsters.TotemOf(l));
+            Assert.Equal(2, l.Pack.Count);
+            Assert.Equal(raid.FirstTicks, l.NextRaid);
         }
-        var b = Match();
-        Assert.Equal(pools.Select(l => (l.X, l.Z)), b.Monsters.Lairs.Where(l => l.Monster.Id == "great_ooze").Select(l => (l.X, l.Z)));
-        Assert.Equal(a.StateHash(), b.StateHash());
     }
 
     /// <summary>A pool's raid creeps at the town; a blade's kill on a raider sends its pieces on with the raid.</summary>

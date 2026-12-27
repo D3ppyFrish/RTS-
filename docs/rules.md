@@ -2859,7 +2859,10 @@ areas, and Orcs who beat a wolf keep it.
     out of the ooze alive").
   - **They eat through walls** (`corrode`): a great ooze's slaps on buildings land four times as hard as a crushing blow
     would (an oozeling's twice), however thick the wall.
-  - **Raids** (`raid` in its lair): from minute 21, every 5 and a half minutes, two great oozes creep out at the storage
+  - **Welling up** (`MonsterSystem.ComingPools`): the pool is only marked when the match starts; it wells up at
+    minute 22 and a half with its two great oozes, so until then a match plays as it would without oozes. Someone building
+    by the spot first keeps it from coming at all.
+  - **Raids** (`raid` in its lair): from minute 28, every 5 and a half minutes, two great oozes creep out at the storage
     of the nearest player within 160 columns, carry off 20 goods each and creep home; the pieces of a raider that splits
     keep raiding (`MonsterSystem.Split`). The first alert says what answers them.
   - **Answers**: in every unit's **battle sense** (`TargetWeight`), shooters and casters go for oozes first, melee units
