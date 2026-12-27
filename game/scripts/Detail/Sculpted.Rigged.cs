@@ -15,6 +15,11 @@ public enum RigBone
     ThighL, ShinL, ThighR, ShinR,
     /// <summary>Wings on the back (a fairy's), each side's turning about where it grows from the back.</summary>
     WingL, WingR,
+    /// <summary>
+    /// One that sits astride its neck (the giant rider's orc): its body with its legs, turning on the chest about where
+    /// it sits; its head; and its weapon arm with what that holds, turning about its shoulder.
+    /// </summary>
+    Rider, RiderHead, RiderArm,
 }
 
 /// <summary>What a rigged unit has in a hand or on an arm.</summary>
@@ -34,11 +39,12 @@ public enum Held
 /// bend, so a hand or a foot can be put where a motion wants it (<see cref="DetailedUnits"/>), and the tool also
 /// says how far each corner of each triangle follows the bone above its own, so the skin bends at a joint rather
 /// than opening. One with wings on its back (the Fey's) has a bone for each side's too, which the chest carries
-/// (<see cref="WingRoot"/>).
+/// (<see cref="WingRoot"/>). One with a rider astride its neck (the giant rider) has three more for the rider, which
+/// the chest carries too (<see cref="Seat"/>): the tool takes the rider off first, and rigs what is left as a person.
 /// </summary>
 public sealed class Skeleton
 {
-    public const int Bones = 15;
+    public const int Bones = 18;
 
     /// <summary>The part each bone is drawn from, -1 for none (a hand with nothing in it is part of its forearm; a robe hides the thighs).</summary>
     public int[] Part = new int[Bones];
@@ -53,6 +59,12 @@ public sealed class Skeleton
     /// <summary>Where each side's wings grow from the back, for one that has them (<see cref="HasWing"/>).</summary>
     public Vector3[] WingRoot = new Vector3[2];
     public bool[] HasWing = new bool[2];
+    /// <summary>
+    /// For one with a rider astride its neck (<see cref="HasRider"/>): where the rider turns on the chest, where its
+    /// head turns on it, and where its weapon arm does (each only if it has that part of its own).
+    /// </summary>
+    public Vector3 Seat, RiderNeck, RiderShoulder;
+    public bool HasRider, HasRiderHead, HasRiderArm;
 
     /// <summary>The side (0 for -x, 1 for +x) of the arm with the weapon.</summary>
     public int Weapon;
@@ -67,7 +79,8 @@ public sealed class Skeleton
     public static RigBone Parent(RigBone b) => b switch
     {
         RigBone.Pelvis => RigBone.Pelvis,
-        RigBone.Head or RigBone.UpperArmL or RigBone.UpperArmR or RigBone.WingL or RigBone.WingR => RigBone.Chest,
+        RigBone.Head or RigBone.UpperArmL or RigBone.UpperArmR or RigBone.WingL or RigBone.WingR or RigBone.Rider => RigBone.Chest,
+        RigBone.RiderHead or RigBone.RiderArm => RigBone.Rider,
         RigBone.ForearmL => RigBone.UpperArmL, RigBone.ForearmR => RigBone.UpperArmR,
         RigBone.HandL => RigBone.ForearmL, RigBone.HandR => RigBone.ForearmR,
         RigBone.ShinL => RigBone.ThighL, RigBone.ShinR => RigBone.ThighR,
@@ -84,6 +97,7 @@ public sealed class Skeleton
         RigBone.UpperArmR => Shoulder[1], RigBone.ForearmR => Elbow[1], RigBone.HandR => Wrist[1],
         RigBone.ThighL => Hip[0], RigBone.ThighR => Hip[1],
         RigBone.WingL => WingRoot[0], RigBone.WingR => WingRoot[1],
+        RigBone.Rider => Seat, RigBone.RiderHead => RiderNeck, RigBone.RiderArm => RiderShoulder,
         // Boots under a robe have no thighs: they swing from the hips.
         RigBone.ShinL => Part[(int)RigBone.ThighL] >= 0 ? Knee[0] : Hip[0],
         _ => Part[(int)RigBone.ThighR] >= 0 ? Knee[1] : Hip[1],
@@ -92,17 +106,18 @@ public sealed class Skeleton
 
 public static partial class Sculpted
 {
-    /// <summary>A rig file as read (see <see cref="Skeleton"/>): parts are numbered as in the file, 1 to 15 in the order of <see cref="RigBone"/>, 0 for none.</summary>
+    /// <summary>A rig file as read (see <see cref="Skeleton"/>): parts are numbered as in the file, 1 to 18 in the order of <see cref="RigBone"/>, 0 for none.</summary>
     internal sealed class RigFile
     {
         public float Height;
         public int Weapon;
         /// <summary>
         /// Joints in the file's voxels, NaN for none: waist, neck, then shoulder, elbow, wrist and hand's end of each
-        /// arm, hip, knee and ankle of each leg, and (a file of version 2) where each side's wings grow from the back.
+        /// arm, hip, knee and ankle of each leg, (a file of version 2 or 3) where each side's wings grow from the back,
+        /// and (a file of version 3) where a rider astride its neck sits, where its head turns and where its weapon arm does.
         /// </summary>
         public Vector3[] Joints = new Vector3[JointCount];
-        public const int JointCount = 18, WingJoint = 16;
+        public const int JointCount = 21, WingJoint = 16, RiderJoint = 18;
         public (int Kind, Vector3 Axis, float Reach)[] Items = new (int, Vector3, float)[2];
         public int X, Y, Z;
         public byte[] Part = Array.Empty<byte>();
@@ -113,21 +128,22 @@ public static partial class Sculpted
     public static int RiggedCount { get; private set; }
 
     /// <summary>
-    /// The rig file at <paramref name="path"/>: "RIGC", version 1 or 2, the height and the ground (file voxels), the
-    /// weapon's side, 16 joints (18 in version 2: the last two are where the wings on the back grow from), what each
-    /// hand holds, a part for every voxel of the voxel copy, and for the triangles close up and further out, in their
+    /// The rig file at <paramref name="path"/>: "RIGC", version 1, 2 or 3, the height and the ground (file voxels), the
+    /// weapon's side, 16 joints (18 in version 2: the last two are where the wings on the back grow from; 21 in
+    /// version 3: the last three are a rider's seat, neck and shoulder), what each hand holds, a part for every voxel of the voxel copy, and for the triangles close up and further out, in their
     /// files' order, a part each and a weight a corner. Null if there is none.
     /// </summary>
     internal static RigFile? ReadRig(string path)
     {
         if (!Godot.FileAccess.FileExists(path)) return null;
         var d = Unzipped(path);
-        if (d == null || d.Length < 24 || d[0] != 'R' || d[1] != 'I' || d[2] != 'G' || d[3] != 'C' || BitConverter.ToInt32(d, 4) is not (1 or 2))
+        if (d == null || d.Length < 24 || d[0] != 'R' || d[1] != 'I' || d[2] != 'G' || d[3] != 'C' || BitConverter.ToInt32(d, 4) is not (1 or 2 or 3))
         {
-            GD.PrintErr($"Rig {path} is not a RIGC file of version 1 or 2");
+            GD.PrintErr($"Rig {path} is not a RIGC file of version 1, 2 or 3");
             return null;
         }
-        int joints = BitConverter.ToInt32(d, 4) == 2 ? RigFile.JointCount : RigFile.WingJoint;
+        // Version 1 ends before the wings' joints, version 2 before the rider's.
+        int joints = BitConverter.ToInt32(d, 4) switch { 3 => RigFile.JointCount, 2 => RigFile.RiderJoint, _ => RigFile.WingJoint };
         int o = 8;
         float F() { float v = BitConverter.ToSingle(d, o); o += 4; return v; }
         int I() { int v = BitConverter.ToInt32(d, o); o += 4; return v; }
@@ -205,6 +221,16 @@ public static partial class Sculpted
             sk.HasWing[s] = Has(RigFile.WingJoint + s) && seen[(int)RigBone.WingL + s + 1];
             if (sk.HasWing[s]) sk.WingRoot[s] = At(RigFile.WingJoint + s);
         }
+        // One astride its neck: its body, and its head and weapon arm if they are parts of their own.
+        sk.HasRider = Has(RigFile.RiderJoint) && seen[(int)RigBone.Rider + 1];
+        if (sk.HasRider)
+        {
+            sk.Seat = At(RigFile.RiderJoint);
+            sk.HasRiderHead = Has(RigFile.RiderJoint + 1) && seen[(int)RigBone.RiderHead + 1];
+            sk.HasRiderArm = Has(RigFile.RiderJoint + 2) && seen[(int)RigBone.RiderArm + 1];
+            if (sk.HasRiderHead) sk.RiderNeck = At(RigFile.RiderJoint + 1);
+            if (sk.HasRiderArm) sk.RiderShoulder = At(RigFile.RiderJoint + 2);
+        }
         if (!sk.HasLeg[0] || !sk.HasLeg[1])
         {
             // No legs of its own to stand on: its hips are under its waist.
@@ -225,6 +251,9 @@ public static partial class Sculpted
                 RigBone.ThighL or RigBone.ShinL => sk.HasLeg[0],
                 RigBone.WingL => sk.HasWing[0],
                 RigBone.WingR => sk.HasWing[1],
+                RigBone.Rider => sk.HasRider,
+                RigBone.RiderHead => sk.HasRiderHead,
+                RigBone.RiderArm => sk.HasRiderArm,
                 _ => sk.HasLeg[1],
             };
             if ((RigBone)b is RigBone.HandL && sk.Item[0] != Held.Rod || (RigBone)b is RigBone.HandR && sk.Item[1] != Held.Rod) has = false;

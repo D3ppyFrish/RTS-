@@ -68,6 +68,13 @@ public partial class DetailedUnits
         public int[] Wing = { -1, -1 };
         public Vector3[] WingRoot = new Vector3[2];
         public bool Winged;
+        /// <summary>
+        /// One astride its neck (see <c>DetailedUnits.Astride.cs</c>): its body's part, its head's and its weapon arm's
+        /// (-1 for none), where each turns as the model stands, and the side its weapon arm is on (-1 or 1).
+        /// </summary>
+        public int Rider = -1, RiderHead = -1, RiderArm = -1;
+        public Vector3 Seat, RiderNeck, RiderShoulder;
+        public float RiderArmSide = 1f;
     }
 
     private static float SideOf(int side) => side == 0 ? -1f : 1f;
@@ -137,6 +144,14 @@ public partial class DetailedUnits
                 sk.Leg[side] = leg;
                 sk.LegLength = Math.Max(sk.LegLength, leg.L1 + leg.L2);
             }
+        }
+        if (s.HasRider && s.Part[(int)RigBone.Rider] is >= 0 and var rider)
+        {
+            (sk.Rider, sk.Seat) = (rider, s.Seat * u);
+            if (s.HasRiderHead && s.Part[(int)RigBone.RiderHead] is >= 0 and var riderHead)
+                (sk.RiderHead, sk.RiderNeck) = (riderHead, s.RiderNeck * u);
+            if (s.HasRiderArm && s.Part[(int)RigBone.RiderArm] is >= 0 and var riderArm)
+                (sk.RiderArm, sk.RiderShoulder, sk.RiderArmSide) = (riderArm, s.RiderShoulder * u, s.RiderShoulder.X < s.Seat.X ? -1f : 1f);
         }
         // The walk leads with the leg opposite the weapon, so its arm swings forward with that leg's stride.
         sk.Lead = 1 - sk.Weapon;
@@ -259,8 +274,14 @@ public partial class DetailedUnits
         /// them (radians; negative, spread forward) and how wide they beat about that (radians).
         /// </summary>
         public float WingFold, WingBeat;
-        public const int Count = 50;
-        public const int Body = 12, Head = 18, Arms = 21, Root = 39;
+        /// <summary>
+        /// One astride its neck (see <c>DetailedUnits.Astride.cs</c>): its body on the chest that carries it (forward,
+        /// turned towards +x, tilted), its head on that (down, turned towards +x), and its weapon arm about the
+        /// shoulder, from where the model holds it (brought forward and down; negative, raised back; and out to its side).
+        /// </summary>
+        public float RiderLean, RiderTwist, RiderRoll, RiderNod, RiderTurn, RiderArm, RiderArmOut;
+        public const int Count = 57;
+        public const int Body = 12, Head = 18, Arms = 21, Root = 39, Rider = 50;
     }
 
     private static void Follow(Puppet p, ref Pose want, in Feel feel, float dt)
@@ -275,7 +296,9 @@ public partial class DetailedUnits
             else if (k < Pose.Head) (omega, damp) = (feel.Body, feel.BodyDamp);
             else if (k < Pose.Arms) (omega, damp) = (feel.Head, feel.HeadDamp);
             else if (k < Pose.Root) (omega, damp) = (feel.Arms, feel.ArmsDamp);
-            else (omega, damp) = (feel.Root, feel.RootDamp);
+            else if (k < Pose.Rider) (omega, damp) = (feel.Root, feel.RootDamp);
+            // One astride its neck is not part of the body under it: it comes after it, loosely.
+            else (omega, damp) = (feel.Body * 0.7f, feel.BodyDamp * 0.8f);
             Spring(ref at[k], ref vel[k], to[k], omega, damp, dt);
         }
     }
@@ -922,8 +945,10 @@ public partial class DetailedUnits
         if (fours) OnAllFours(sk, rig, in m, time, id, phase, in gait, ref j, ref g, ref feel);
         if (m.Fly > 0f) Flap(sk, rig, in m, time, id, ref j, ref feel);
         if ((m.Kneel > 0f || m.Bound > 0f) && !fours) CaptiveSkel(sk, rig, in m, time, id, ref j, ref feel);
-        if (m.Tumble > 0f && m.Death == null && !fours) DodgeSkel(sk, rig, in m, ref j, ref feel);
+        // (One with a rider on its shoulders does not roll: it lurches out of the way, see AimRider.)
+        if (m.Tumble > 0f && m.Death == null && !fours && sk.Rider < 0) DodgeSkel(sk, rig, in m, ref j, ref feel);
         if (sk.Winged) AimWings(sk, in m, time, id, gait.Run, ref j);
+        if (sk.Rider >= 0) AimRider(sk, in m, time, id, phase, ref j);
         if (m.Death is { } death) DyingSkel(sk, death, id, ref j, ref feel);
         if (Bend) Exercise(sk, time, ref j);
         if (Splay > 0f)
@@ -1021,6 +1046,11 @@ public partial class DetailedUnits
         (j.AimA, j.AimB) = (0f, 0f);
         // Wings swept back and forward as far as they ever go, twice, while the arms are up.
         (j.WingFold, j.WingBeat) = (0.7f * up * MathF.Sin(MathF.Tau * t), 0f);
+        // One astride its neck: leant forward and back and turned each way while the arms are up, its head turned and
+        // nodded while they are out, its weapon arm raised back and brought down in the knee bend.
+        (j.RiderLean, j.RiderTwist, j.RiderRoll) = (0.3f * up * MathF.Sin(MathF.Tau * t), 0.5f * up * MathF.Sin(MathF.PI * t), 0f);
+        (j.RiderNod, j.RiderTurn) = (0.4f * wide * MathF.Sin(MathF.Tau * t), 0.7f * wide * MathF.Sin(MathF.PI * t));
+        (j.RiderArm, j.RiderArmOut) = (0.9f * squat * MathF.Sin(MathF.PI * (t - 4f)), 0.4f * lunge);
     }
 
     /// <summary>A dead rigged unit's pose as it falls (see <see cref="Dying"/>): its legs off the ground and hanging from the hips, knees buckling.</summary>
@@ -1435,6 +1465,7 @@ public partial class DetailedUnits
             puppet.MeetAt = pose.Meet < 0.03f ? meet : meet.Lerp(puppet.MeetAt, keep);
         }
         if (sk.Winged) Beat(sk, puppet, ref pose, again, fresh, id);
+        if (sk.Rider >= 0) CountRider(sk, puppet, ref pose, in m, again, fresh);
         PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, puppet.HandAt, puppet.MeetAt, out var grip, out var blade, out var hands, m.Death == null && !rig.Fours ? m.Tumble : 0f);
         if (!again && blade != Vector3.Zero && sk.Item[sk.Weapon] == Held.Rod)
             (puppet.Tip, puppet.TipFrame) = (grip + blade * sk.ItemReach[sk.Weapon], _frameNo);
@@ -1487,7 +1518,7 @@ public partial class DetailedUnits
             at += heading.Of(about.X, about.Y + rest, about.Z) - root.Of(about.X, about.Y, about.Z);
             if (d.HeadOff) headSeconds = d.Seconds;
         }
-        else if (tumble > 0f) Roll(tumble, rig.Size, heading, ref root, ref at);
+        else if (tumble > 0f && sk.Rider < 0) Roll(tumble, rig.Size, heading, ref root, ref at);
         int parts = rig.Roles.Length;
         Span<M3> turn = stackalloc M3[parts];
         Span<Vector3> joint = stackalloc Vector3[parts];
@@ -1590,6 +1621,33 @@ public partial class DetailedUnits
             wing.TurnY(SideOf(side) * j.WingFold);
             turn[sk.Wing[side]] = wing;
             joint[sk.Wing[side]] = waist + chest.Of(sk.WingRoot[side] - sk.Waist);
+        }
+        // One astride its neck: carried by the chest, turning on it about where it sits; its head and its weapon arm on it.
+        if (sk.Rider >= 0)
+        {
+            var rider = chest;
+            rider.TurnX(j.RiderLean);
+            rider.TurnZ(j.RiderRoll);
+            rider.TurnY(j.RiderTwist);
+            var seat = waist + chest.Of(sk.Seat - sk.Waist);
+            turn[sk.Rider] = rider;
+            joint[sk.Rider] = seat;
+            if (sk.RiderHead >= 0)
+            {
+                var riderHead = rider;
+                riderHead.TurnY(j.RiderTurn);
+                riderHead.TurnX(j.RiderNod);
+                turn[sk.RiderHead] = riderHead;
+                joint[sk.RiderHead] = seat + rider.Of(sk.RiderNeck - sk.Seat);
+            }
+            if (sk.RiderArm >= 0)
+            {
+                var riderArm = rider;
+                riderArm.TurnX(j.RiderArm);
+                riderArm.TurnZ(-sk.RiderArmSide * j.RiderArmOut);
+                turn[sk.RiderArm] = riderArm;
+                joint[sk.RiderArm] = seat + rider.Of(sk.RiderShoulder - sk.Seat);
+            }
         }
         // The arms: the hand where the pose puts it from the shoulder, the elbow where it must be, the thing in the hand
         // turned at the wrist to point as the pose says.
@@ -1749,6 +1807,7 @@ public partial class DetailedUnits
         new(0.3f, 0.85f, 0.3f), new(1f, 0.95f, 0.3f), new(1f, 0.5f, 0.15f),
         new(0.3f, 0.45f, 1f), new(0.3f, 0.85f, 1f), new(0.3f, 0.45f, 1f), new(0.3f, 0.85f, 1f),
         new(0.75f, 0.5f, 1f), new(0.75f, 0.5f, 1f),
+        new(0.95f, 0.5f, 0.45f), new(0.6f, 0.25f, 0.25f), new(0.5f, 0.95f, 0.8f),
     };
 
     /// <summary>

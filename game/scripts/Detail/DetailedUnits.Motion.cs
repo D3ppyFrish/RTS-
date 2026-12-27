@@ -206,6 +206,8 @@ public partial class DetailedUnits
         /// <summary>For one with wings on its back: how far through a beat they are (radians), and whether the last beat counted was a downstroke.</summary>
         public float WingPhase;
         public bool WingDown;
+        /// <summary>For one with a rider astride its neck: whether he was last drawn bringing his weapon down with its blow, and slumped as it died.</summary>
+        public bool RiderStruck, RiderSlumped;
     }
 
     private readonly Dictionary<int, Puppet> _puppets = new();
