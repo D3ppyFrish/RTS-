@@ -497,6 +497,22 @@ public enum GameEventKind : byte
     /// the beast, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> the worker (an id).
     /// </summary>
     BeastBefriended,
+    /// <summary>
+    /// A witch coven has begun brewing a curse on the player (see <c>Units/MonsterSystem.Covens.cs</c>), told wherever the
+    /// coven is: (x, y, z) is its cauldron, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the
+    /// witches' unit type, <see cref="GameEvent.Detail"/> 1 if the curse is for an army, 0 for a town.
+    /// </summary>
+    CurseBrewing,
+    /// <summary>
+    /// A witch coven's curse has landed on the player: (x, y, z) is where (the army's middle, or the cursed storage),
+    /// <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the witches' unit type,
+    /// <see cref="GameEvent.Detail"/> how many units it hexed on an army, or -1 on a town.
+    /// </summary>
+    CurseLanded,
+    /// <summary>The ritual of a witch coven brewing a curse on the player was broken: (x, y, z) is its cauldron, as for <see cref="CurseBrewing"/>.</summary>
+    CurseBroken,
+    /// <summary>A witch coven that cursed the player is slain, and its curses lift: (x, y, z) is its cauldron, as for <see cref="CurseBrewing"/>.</summary>
+    CurseLifted,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -876,6 +892,22 @@ public sealed partial class EventLog
 
     internal void DeadRaised(int player, Units.Lair lair, Units.NecroDef necro, int count) =>
         Add(player, GameEventKind.DeadRaised, lair.FieldX, lair.FieldY, lair.FieldZ, lair.Id, necro.Risen.Index, count);
+
+    /// <summary>The lair's witches begin brewing a curse on the player's army or town.</summary>
+    internal void CurseBrewing(int player, Units.Lair lair) =>
+        Add(player, GameEventKind.CurseBrewing, lair.X, lair.Y, lair.Z, lair.Id, lair.Monster.Index, lair.HexArmy ? 1 : 0);
+
+    /// <summary>The lair's curse lands on the player: <paramref name="hexed"/> units of an army hexed, or on a town.</summary>
+    internal void CurseLanded(int player, Units.Lair lair, int hexed) =>
+        Add(player, GameEventKind.CurseLanded, lair.HexX, _sim.World.SurfaceHeight(lair.HexX, lair.HexZ), lair.HexZ, lair.Id, lair.Monster.Index, lair.HexArmy ? hexed : -1);
+
+    /// <summary>The ritual of the lair's witches against the player is broken.</summary>
+    internal void CurseBroken(int player, Units.Lair lair) =>
+        Add(player, GameEventKind.CurseBroken, lair.X, lair.Y, lair.Z, lair.Id, lair.Monster.Index, lair.HexArmy ? 1 : 0);
+
+    /// <summary>The lair's witches are slain and their curses on the player lift.</summary>
+    internal void CurseLifted(int player, Units.Lair lair) =>
+        Add(player, GameEventKind.CurseLifted, lair.X, lair.Y, lair.Z, lair.Id, lair.Monster.Index, 0);
 
     /// <summary>The player's army <paramref name="army"/> trains <paramref name="def"/> against the <paramref name="foes"/> enemies of role <paramref name="foe"/> seen.</summary>
     internal void ArmyAmbush(int player, int army, int x, int z, int foes, Units.ArmyAmbushNews news) =>

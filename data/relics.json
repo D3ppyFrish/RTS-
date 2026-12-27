@@ -105,5 +105,8 @@
     "hp": 20, "damage": 2, "power": { "kind": "veil", "radius": 5 } },
   { "id": "deepking_hammer", "name": "Deepking's hammer", "icon": "deepking_hammer",
     "description": "A war hammer of black iron banded with gold, from a tomb in a sealed vault of the deep caves. Its bearer hits like a falling stone and shrugs off what would fell another.",
-    "hp": 40, "damage": 5, "armor": 1 }
+    "hp": 40, "damage": 5, "armor": 1 },
+  { "id": "hag_charm", "name": "Hag's charm", "icon": "hag_charm",
+    "description": "A witch's charm of bound twigs, a bird's skull and a bead of green glass that glows when danger is near. Its bearer's blows sting with the coven's malice, and ill luck slides off them.",
+    "hp": 20, "damage": 3, "armor": 1 }
 ]

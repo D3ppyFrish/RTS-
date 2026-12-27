@@ -29,7 +29,7 @@ spawn rider 272,412 5 1
 clickui army_charge
 ticks 2
 print
-ticks 520
+ticks 700
 camera 262,414 0 55 30
 wait 5
 mouseworld 290,g,418

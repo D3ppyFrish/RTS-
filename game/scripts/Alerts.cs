@@ -596,6 +596,14 @@ public partial class Alerts : VBoxContainer
             GameEventKind.DeadRaised => (e.Detail == 0
                 ? "A necromancer is raising the dead of an old battlefield near your town"
                 : $"{e.Detail} {Lower(content.Units[e.Def].Name)} raised by a necromancer are marching on your town: hunt him down in the swamp", AttackColour),
+            GameEventKind.CurseBrewing => (e.Detail == 1
+                ? "A witch coven is brewing a curse on your army: strike the witches at their cauldron to break the ritual"
+                : "A witch coven is brewing a curse on your town: strike the witches at their cauldron to break the ritual", AttackColour),
+            GameEventKind.CurseLanded => (e.Detail < 0
+                ? "A witch's curse has fallen on your town: your folk there are hexed and its food is rotting. Kill the coven to lift it"
+                : $"A witch's curse has fallen on your army: {e.Detail} of your units are hexed, weaker and slower. Kill the coven to lift it", AttackColour),
+            GameEventKind.CurseBroken => ("You broke the witches' ritual: their curse came to nothing", GoodColour),
+            GameEventKind.CurseLifted => ("The witch coven is slain and its curses lift", GoodColour),
             GameEventKind.AmbushSpotted => ($"Your scouts spotted {e.Detail} {Lower(content.Units[e.Def].Name)}s lying in wait by the road", ScoutColour),
             GameEventKind.WaveComing => (WaveComingText(e), OmenColour),
             GameEventKind.WaveCame => ($"Wave {e.Def}{(e.Subject >= 0 ? $" comes out of the wild from the {Rts.Sim.World.SurvivalSystem.BearingNames[e.Subject]}" : " comes")}: {e.Detail} of them, making for your town hall", AttackColour),

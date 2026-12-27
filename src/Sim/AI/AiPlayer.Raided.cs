@@ -30,6 +30,13 @@ public sealed partial class AiPlayer
             bool marching = lair.MarchPlayer == Player && lair.Marching.Count > 0;
             // A warlord out hunting it, and his warband, count as raiders too, and his camp is hunted first (MonsterSystem.Warlord.cs).
             bool hunted = lair.Monster.Lair?.Warlord != null && !lair.Cleared && lair.Rival == Player && lair.Warlord != WarlordState.Mustering;
+            // A witch coven brewing a curse on it, or whose curse lies on its town, is hunted first: breaking the ritual or
+            // killing the witches lifts it (MonsterSystem.Covens.cs). Its witches stay at their cauldron, so none count as raiders.
+            if ((sim.Monsters.BrewsAgainst(lair, Player) || sim.Monsters.CursesTownOf(lair, Player)) && !_raidedBy.Contains(lair.Id))
+            {
+                _raidedBy.Add(lair.Id);
+                Note(sim, $"is cursed by the {lair.Monster.Name} coven at {lair.X},{lair.Z}");
+            }
             if ((lair.RaidPlayer != Player || lair.Raiders.Count == 0) && !marching && !hunted) continue;
             if (hunted)
             {
@@ -69,6 +76,14 @@ public sealed partial class AiPlayer
 
     /// <summary>True if unit i is one it fights by its town: a rival's, or a monster out raiding it.</summary>
     private bool RaidFoe(Simulation sim, int i) => Rival(sim.Units.Owner[i]) || RaidingUs(sim, i);
+
+    /// <summary>True if a witch coven is brewing a curse on it now (see <c>MonsterSystem.Covens.cs</c>).</summary>
+    private bool Brewed(Simulation sim)
+    {
+        foreach (var lair in sim.Monsters.Lairs)
+            if (sim.Monsters.BrewsAgainst(lair, Player)) return true;
+        return false;
+    }
 
     /// <summary>True if the lair has raided it and still stands (see <see cref="RaidedBy"/>).</summary>
     private bool Raider(Lair lair) => !lair.Cleared && _raidedBy.Contains(lair.Id);
