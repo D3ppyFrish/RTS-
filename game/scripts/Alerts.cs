@@ -471,6 +471,15 @@ public partial class Alerts : VBoxContainer
                 ? "The writing in the ruin tells of a sealed vault in the deep caves: click to look"
                 : "Your units found a sealed vault in the deep caves, its sentinels standing guard: click to look", ResearchColour),
             GameEventKind.BandJoined => (BandJoined(e), GoodColour),
+            GameEventKind.SoldierCaptured => ($"Your {Lower(content.Units[e.Def].Name)} threw down its weapon: the {Faction(e.Detail)} march it off. Free it before it reaches their town hall, or buy it back", AttackColour),
+            GameEventKind.PrisonerTaken => ($"A {Faction(e.Detail)} {Lower(content.Units[e.Def].Name)} gave up: your prisoner is marched to your town hall", GoodColour),
+            GameEventKind.PrisonerRescued => _sim.Units.IndexOf(e.Subject) is int freed and >= 0 && _sim.Units.Owner[freed] != e.Player
+                ? ($"The {Faction(e.Detail)} freed one of your prisoners", AttackColour)
+                : ($"Your soldiers freed your {Lower(content.Units[e.Def].Name)} from the {Faction(e.Detail)}", GoodColour),
+            GameEventKind.PrisonerRansomed => ($"A {Lower(content.Units[e.Def].Name)} was ransomed home", Hud.PlainColour),
+            GameEventKind.PrisonerReleased => ($"A {Lower(content.Units[e.Def].Name)} held prisoner was let go", Hud.PlainColour),
+            GameEventKind.PrisonerWonOver => ($"Your prisoner, a {Faction(e.Detail)} {Lower(content.Units[e.Def].Name)}, fights for you now", GoodColour),
+            GameEventKind.PrisonerTurned => ($"Your {Lower(content.Units[e.Def].Name)} held by the {Faction(e.Detail)} was won over to their side", AttackColour),
             GameEventKind.BeastBefriended => ($"Your druid won over a {Lower(content.Units[e.Def].Name)}: it fights for you now", GoodColour),
             GameEventKind.CompanyHired => (CompanyText(e, d => e.Detail == 1
                 ? $"You paid {d.Name} on: they fight for you a while longer"

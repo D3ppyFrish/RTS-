@@ -957,6 +957,16 @@ public sealed record BefriendCommand(int PlayerId, int[] Units, int Beast) : Uni
 /// <summary>The player's idle druids win calm beasts near their towns over on their own, or stop (off from the start).</summary>
 public sealed record AutoBefriendCommand(int PlayerId, bool On) : Command(PlayerId);
 
+/// <summary>
+/// The player's choice for the prisoners among the units (see <see cref="Units.PrisonerChoice"/> and
+/// <see cref="Units.PrisonerSystem"/>): their captor chooses anything, their own side can only ransom them home.
+/// </summary>
+public sealed record PrisonerCommand(int PlayerId, int[] Units, Units.PrisonerChoice Choice) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(PrisonerCommand? other) => base.Equals(other) && Choice == other!.Choice;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Choice);
+}
+
 /// <summary>The player's beaten monsters among the units are recruited or ridden (see <see cref="TameChoice"/>).</summary>
 public sealed record TameCommand(int PlayerId, int[] Units, TameChoice Choice) : UnitsCommand(PlayerId, Units)
 {
@@ -1213,6 +1223,11 @@ public enum SandboxAction : byte
     Veteran,
     /// <summary>Down to a fifth of its most hit points (if it had more), not bleeding: badly hurt, as after a hard fight.</summary>
     Wound,
+    /// <summary>
+    /// Broken and running, down to its last hit point: the next enemy blow takes it prisoner if it can give up
+    /// (see <see cref="Units.PrisonerSystem"/>), or kills it.
+    /// </summary>
+    Break,
 }
 
 /// <summary>Test mode: does the action to the units (by id), whoever owns them.</summary>

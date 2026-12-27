@@ -313,50 +313,66 @@ public sealed class BattleReports
         return p;
     }
 
-    /// <summary>The dead of this tick (each once), into the battle on their ground.</summary>
+    /// <summary>
+    /// The dead of this tick (each once), into the battle on their ground. Soldiers who gave up and were taken prisoner
+    /// (<see cref="Units.PrisonerSystem.Captures"/>) count as fallen too: they are out of the fight, beaten by whoever took them.
+    /// </summary>
     private void TakeDeaths(long tick)
     {
         var deaths = _sim.Combat.Deaths;
-        if (deaths.Count == 0 || deaths[^1].Tick <= _deathsTo) return;
-        int k = deaths.Count;
-        while (k > 0 && deaths[k - 1].Tick > _deathsTo) k--;
+        if (deaths.Count > 0 && deaths[^1].Tick > _deathsTo)
+        {
+            int k = deaths.Count;
+            while (k > 0 && deaths[k - 1].Tick > _deathsTo) k--;
+            for (; k < deaths.Count; k++) TakeFallen(deaths[k], tick);
+            _deathsTo = deaths[^1].Tick;
+        }
+        var taken = _sim.Prisoners.Captures;
+        if (taken.Count > 0 && taken[^1].Tick > _takenTo)
+        {
+            int k = taken.Count;
+            while (k > 0 && taken[k - 1].Tick > _takenTo) k--;
+            for (; k < taken.Count; k++) TakeFallen(taken[k], tick);
+            _takenTo = taken[^1].Tick;
+        }
+    }
+
+    private long _takenTo = -1;
+
+    private void TakeFallen(Units.Fallen f, long tick)
+    {
         var u = _sim.Units;
         var content = _sim.Content;
-        for (; k < deaths.Count; k++)
+        if (content.Units[f.Def].IsGame) return;
+        int x = f.X.FloorToInt(), z = f.Z.FloorToInt();
+        var b = At(x, f.Y, z, tick);
+        b.Take(x, f.Y, z);
+        b.Last = tick;
+        if (!b.Parts.TryGetValue(f.Id, out var p))
         {
-            var f = deaths[k];
-            if (content.Units[f.Def].IsGame) continue;
-            int x = f.X.FloorToInt(), z = f.Z.FloorToInt();
-            var b = At(x, f.Y, z, tick);
-            b.Take(x, f.Y, z);
-            b.Last = tick;
-            if (!b.Parts.TryGetValue(f.Id, out var p))
-            {
-                p = new Part { Owner = f.Owner, Def = f.Def, Hero = content.Units[f.Def].Hero };
-                b.Parts[f.Id] = p;
-            }
-            p.Dead = true;
-            int killerOwner = -1, killerDef = -1;
-            int ki = f.Killer != 0 ? u.IndexOf(f.Killer) : -1;
-            if (ki >= 0 && Counted(ki))
-            {
-                var kp = Join(b, ki);
-                killerOwner = kp.Owner;
-                killerDef = kp.Def;
-            }
-            else if (f.Killer != 0 && b.Parts.TryGetValue(f.Killer, out var gone))
-            {
-                killerOwner = gone.Owner;
-                killerDef = gone.Def;
-            }
-            if (killerOwner >= 0 && killerOwner != f.Owner && b.Parts.TryGetValue(f.Killer, out var killer))
-            {
-                killer.Kills++;
-                if ((uint)f.Owner <= Simulation.WildPlayer) killer.KillsOf[f.Owner]++;
-            }
-            b.Deaths.Add((f.Owner, f.Def, killerOwner, killerDef));
+            p = new Part { Owner = f.Owner, Def = f.Def, Hero = content.Units[f.Def].Hero };
+            b.Parts[f.Id] = p;
         }
-        _deathsTo = deaths[^1].Tick;
+        p.Dead = true;
+        int killerOwner = -1, killerDef = -1;
+        int ki = f.Killer != 0 ? u.IndexOf(f.Killer) : -1;
+        if (ki >= 0 && Counted(ki))
+        {
+            var kp = Join(b, ki);
+            killerOwner = kp.Owner;
+            killerDef = kp.Def;
+        }
+        else if (f.Killer != 0 && b.Parts.TryGetValue(f.Killer, out var gone))
+        {
+            killerOwner = gone.Owner;
+            killerDef = gone.Def;
+        }
+        if (killerOwner >= 0 && killerOwner != f.Owner && b.Parts.TryGetValue(f.Killer, out var killer))
+        {
+            killer.Kills++;
+            if ((uint)f.Owner <= Simulation.WildPlayer) killer.KillsOf[f.Owner]++;
+        }
+        b.Deaths.Add((f.Owner, f.Def, killerOwner, killerDef));
     }
 
     /// <summary>Once a second: everyone who fought in the last second joins the battle on their ground; then the armies in each are watched.</summary>

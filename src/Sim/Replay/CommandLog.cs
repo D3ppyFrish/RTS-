@@ -87,6 +87,7 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// 64 market 0 12 7,8                 (caravans 7 and 8 trade at a deal partner's town hall, building 12)
 /// 64 hire 0 1 goblin_slinger        (player 0, who holds town 1, hires a goblin slinger there)
 /// 65 surrender 1                    (player 1 gives up the match)
+/// 66 prisoner 0 Ransom 12,13         (player 0's choice for prisoners 12 and 13: Ransom, Work, WinOver or Release)
 /// </code>
 /// Test mode's commands (carried out only with "test-mode 1", see <see cref="Simulation.TestMode"/>):
 /// <code>
@@ -509,6 +510,7 @@ public sealed class CommandLog
                 AutoSkillsCommand ask => string.Create(ci, $"{tick} auto-skills {ask.PlayerId} {OnOff(ask.On)}"),
                 HeroBoldnessCommand hb => string.Create(ci, $"{tick} hero-boldness {hb.PlayerId} {hb.Boldness.ToString().ToLowerInvariant()} {Ids(hb.Units)}"),
                 TameCommand tm => string.Create(ci, $"{tick} tame {tm.PlayerId} {ChoiceName(tm.Choice)} {Ids(tm.Units)}"),
+                PrisonerCommand pc => string.Create(ci, $"{tick} prisoner {pc.PlayerId} {pc.Choice} {Ids(pc.Units)}"),
                 BefriendCommand bf => string.Create(ci, $"{tick} befriend {bf.PlayerId} {bf.Beast} {Ids(bf.Units)}"),
                 AutoBefriendCommand ab => string.Create(ci, $"{tick} auto-befriend {ab.PlayerId} {OnOff(ab.On)}"),
                 TradeCommand tr => string.Create(ci, $"{tick} trade {tr.PlayerId} {tr.City} {Ids(tr.Units)}"),
@@ -817,6 +819,7 @@ public sealed class CommandLog
                             "auto-skills" => new AutoSkillsCommand(Int(f[2]), ParseOnOff(f[3])),
                             "hero-boldness" => new HeroBoldnessCommand(Int(f[2]), ParseIds(f[4]), Enum.Parse<HeroBoldness>(f[3], ignoreCase: true)),
                             "tame" => new TameCommand(Int(f[2]), ParseIds(f[4]), ParseChoice(f[3])),
+                            "prisoner" => new PrisonerCommand(Int(f[2]), ParseIds(f[4]), ParseEnum<Units.PrisonerChoice>(f[3])),
                             "befriend" => new BefriendCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "auto-befriend" => new AutoBefriendCommand(Int(f[2]), ParseOnOff(f[3])),
                             "trade" => new TradeCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),

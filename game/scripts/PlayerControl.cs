@@ -236,6 +236,8 @@ public partial class PlayerControl : Node
     /// <summary>The world as you know it (under fog of war, as you last saw it): what clicks hit.</summary>
     private VoxelWorld World => Fog.World;
 
+    private readonly Dictionary<int, int> _selectedOwner = new(); // each selected unit's owner when last looked at
+
     /// <summary>
     /// Drops units and buildings that no longer exist, refreshes the units inside a box being dragged, and
     /// works out what the build or road tool would place under the cursor.
@@ -245,6 +247,11 @@ public partial class PlayerControl : Node
         int before = _selected.Count;
         // Units that are gone, and other players' units that have gone out of sight.
         _selected.RemoveAll(id => _sim.Units.IndexOf(id) is var i && (i < 0 || !Fog.Shows(i)));
+        // Units that changed hands while selected: taken prisoner (Units/PrisonerSystem.cs), won over or captured.
+        // They are no longer the unit picked; one picked as it now stands stays.
+        _selected.RemoveAll(id => _selectedOwner.TryGetValue(id, out int was) && _sim.Units.Owner[_sim.Units.IndexOf(id)] != was);
+        _selectedOwner.Clear();
+        foreach (int id in _selected) _selectedOwner[id] = _sim.Units.Owner[_sim.Units.IndexOf(id)];
         if (_selected.Count != before)
         {
             _selectedSet.Clear();
@@ -3077,8 +3084,30 @@ public partial class PlayerControl : Node
     public List<int> OwnBeaten()
     {
         var result = OwnSelected();
-        result.RemoveAll(id => !_sim.Units.Subdued[_sim.Units.IndexOf(id)]);
+        result.RemoveAll(id => !_sim.Units.Subdued[_sim.Units.IndexOf(id)] || _sim.Prisoners.Of(id) != null);
         return result;
+    }
+
+    // ---- Prisoners (Units/PrisonerSystem.cs) ----
+
+    /// <summary>The selected prisoners you hold (<paramref name="ours"/> false) or the selected soldiers of yours held prisoner (true), in selection order.</summary>
+    public List<int> SelectedPrisoners(bool ours)
+    {
+        var result = new List<int>();
+        if (_sim.Prisoners.All.Count == 0) return result;
+        foreach (int id in _selected)
+            if (_sim.Prisoners.Of(id) is { } p && (ours ? p.From : p.Captor) == LocalPlayer) result.Add(id);
+        return result;
+    }
+
+    /// <summary>Your choice for the selected prisoners you hold, or (ransom) buying back your own soldiers held prisoner.</summary>
+    public void ChoosePrisoners(PrisonerChoice choice)
+    {
+        var ids = SelectedPrisoners(ours: false);
+        if (choice == PrisonerChoice.Ransom) ids.AddRange(SelectedPrisoners(ours: true));
+        if (ids.Count == 0) return;
+        _sim.Schedule(_sim.Tick, new PrisonerCommand(LocalPlayer, ids.ToArray(), choice));
+        Changed?.Invoke();
     }
 
     /// <summary>The selected beaten monsters of yours are recruited, or ridden by the nearest unit that can.</summary>
@@ -3311,7 +3340,7 @@ public partial class PlayerControl : Node
         var u = _sim.Units;
         var ids = new List<int>();
         for (int i = 0; i < u.Count; i++)
-            if (u.Owner[i] == LocalPlayer && u.Subdued[i]) ids.Add(u.Id[i]);
+            if (u.Owner[i] == LocalPlayer && u.Subdued[i] && _sim.Prisoners.Of(u.Id[i]) == null) ids.Add(u.Id[i]);
         ids.Sort();
         return ids;
     }
@@ -5370,6 +5399,9 @@ public partial class PlayerControl : Node
                $"unit={(first >= 0 ? _sim.Content.Units[u.Def[first]].Id : "none")} xp={(first >= 0 ? u.Xp[first] : 0)} " +
                $"can_evolve={canEvolve} evolved={evolved} heroes={heroes} auto_evolve={(autoForms.Count > 0 ? string.Join(',', autoForms) : "none")} " +
                $"beaten={beaten} monsters={monsters} riders={riders} wild={wild} lairs={lairs} " +
+               $"prisoners={_sim.Prisoners.Held(LocalPlayer)} captured={_sim.Prisoners.Captured(LocalPlayer)} prisoners_taken={_sim.Prisoners.Taken} " +
+               $"prisoners_marching={_sim.Prisoners.All.Count(p => p.Stage == PrisonerStage.Marching)} prisoners_held={_sim.Prisoners.All.Count(p => p.Stage is PrisonerStage.Held or PrisonerStage.Working or PrisonerStage.WinningOver)} " +
+               $"prisoner_row={(SelectedPrisoners(false).Count + SelectedPrisoners(true).Count > 0 ? 1 : 0)} " +
                $"wild_feuding={Enumerable.Range(0, u.Count).Count(i => _sim.Monsters.IsWild(i) && u.Target[i] != 0 && _sim.Monsters.Feuds(i, u.IndexOf(u.Target[i])))} " +
                $"wild_kills={_sim.Monsters.Lairs.Sum(l => l.Kills)} dens_taken={_sim.Monsters.Lairs.Count(l => l.TakenBy != 0)} " +
                $"riled_packs={_sim.Monsters.Lairs.Count(l => !l.Cleared && _sim.Monsters.Riled(l))} " +

@@ -1605,6 +1605,8 @@ public sealed partial class CombatSystem
     /// monsters a taming faction beats (they change sides). True if any died. <see cref="UnitStore.HitBy"/> is
     /// left naming the unit's nearest attacker this tick, or 0.
     /// </summary>
+    private bool YieldedThisTick;
+
     private bool Resolve()
     {
         var u = U;
@@ -1643,6 +1645,13 @@ public sealed partial class CombatSystem
                 _sim.Evolution.Damaged(cutter, lost);
                 EarnValor(cutter, i, lost); // veteran ranks (CombatSystem.Veterancy.cs)
             }
+            // A broken soldier struck down throws down its weapon and gives up instead (Units/PrisonerSystem.cs).
+            if (_pending[i] > 0 && u.Hp[i] - _pending[i] - bled <= 0 && _hitBy[i] != 0 && _sim.Prisoners.Yields(i, _hitBy[i]))
+            {
+                _pending[i] = 0;
+                bled = 0;
+                YieldedThisTick = true;
+            }
             u.Hp[i] -= _pending[i] + bled;
             if (u.Hp[i] <= 0)
             {
@@ -1652,6 +1661,11 @@ public sealed partial class CombatSystem
             else if (u.Learned[i] != 0) CatchBreath(i); // a hero's second wind (CombatSystem.HeroSkills.cs)
         }
         LandFear();
+        if (YieldedThisTick)
+        {
+            _sim.Prisoners.TakeYielded();
+            YieldedThisTick = false;
+        }
         if (_dead.Count == 0) return false;
         Array.Clear(_cheer, 0, u.Count);
         _tamed.Clear();

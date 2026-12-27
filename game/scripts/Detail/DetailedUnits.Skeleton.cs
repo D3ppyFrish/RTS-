@@ -872,6 +872,7 @@ public partial class DetailedUnits
         }
         if (fours) OnAllFours(sk, rig, in m, time, id, phase, in gait, ref j, ref g, ref feel);
         if (m.Fly > 0f) Flap(sk, rig, in m, time, id, ref j, ref feel);
+        if ((m.Kneel > 0f || m.Bound > 0f) && !fours) CaptiveSkel(sk, rig, in m, time, id, ref j, ref feel);
         if (m.Death is { } death) DyingSkel(sk, death, id, ref j, ref feel);
         if (Bend) Exercise(sk, time, ref j);
         if (Splay > 0f)
