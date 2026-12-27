@@ -823,6 +823,9 @@ All the numbers are first guesses for playtesting.
   two or more levels above it they reach and see 25% further. Height also changes where hits land (see
   armour below): arrows from the high ground and blows from above find more heads, blows struck uphill
   more legs.
+  A rider (the cavalry role, not a flyer) on rough ground strikes at 75% (`RoughPercent`, `CombatSystem.RoughGround.cs`):
+  with its feet in water, or on the swamp's mud, bog or quicksand. Spearmen and archers can stand in the bog against riders.
+  (Not the woods: Hard's riders fight through forests so often that it slowed its wars past the 40-minute AI check.)
 - **Armour and hit locations** (issue #71, `src/Sim/Units/Body.cs`): every hit lands on a part of the
   body, picked with a deterministic roll (match seed, tick, attacker and target). A humanoid is hit on the
   head 10% of the time, the torso 50%, the arms 20% and the legs 20%; a beast (`"body": "beast"`, such as
@@ -2105,6 +2108,35 @@ give, right after automation each tick, so a replay gives the same orders again.
   leaving that square, natural ground (no roof or tree) at least 2 levels above the spot, dry, safe and with at least
   6 of its 8 neighbours walkable. The highest wins, then the nearest; with none it stands on the spot. It is worked out
   once when the goal is set. Its archers then have the high ground, and the enemy must climb to reach it.
+- **Choosing the ground** (`ArmySystem.Terrain.cs`, `ArmyGroundTests`): part of adapting to the enemy (Adapts on; Manual
+  armies and the player's own orders are left alone: a soldier sent at a foe by name keeps at it). Once a second:
+  - *Archers on the high ground* (`Perch`): with the enemy in sight and the army standing (holding its ground, drawing the
+    enemy in or bracing) or its melee at grips, each idle archer below the high ground over the enemy (2 levels over their
+    average level) walks to the highest natural, dry, safe column within 8 columns of it (`PerchReach`) that is that high
+    and no further from the enemy's middle, one archer to a column, and stays up there shooting. One already shooting does
+    not stop for a better spot. The panel says how many archers are up ("3 archers on the high ground").
+  - *Riders keep to the open* (`OpenGround`): the army's riders (not flyers) leave foes on rough ground (see Terrain under
+    Combat) to the foot: one going for such a foe, not yet at grips, turns on the nearest foe it sees in the open, and an
+    idle one standing on rough ground steps out onto the nearest open column.
+  - *Drawing them onto good ground* (`Bait`): a player's soldiers it sees are coming at it (fighting its side or bound for
+    it) and weigh 120% of it or more (`BaitPercent`, the armies of its host by it counting as its own), short of the 200% at
+    which reading the battle falls back, and the nearest is still 8 columns off (`BaitNear`). Rather than meet them in the
+    open it looks over ground it can walk to within 16 columns (`BaitReach`), on its own side away from them, natural, dry,
+    safe, with room round it and never below them, and scores it: 3 points a level, up to 5, for standing 2 or more over
+    them; for a narrow way in (the 7 by 7 columns 4 ahead of it toward them, counting those with ground within 3 levels), a
+    point for every 4 of the 49 shut, from 14 shut (a bridge, a gap, a pass); against riders (a fifth of their weight), a
+    point for every 4 rough columns there (water or bog before it). Ground of 8 points or more (`BaitScore`) will do,
+    less a point for every 3 columns away; the best wins. The army marches there in formation facing them (its foot in
+    front, its archers behind, which then take the high ground) and waits up to 20 seconds (`BaitSeconds`). Once they come
+    within 8 of it, or it is at grips, it fights them there, its soldiers going back to the ground if they stray more than
+    twice its hold radius, for up to 45 seconds (`BaitFightSeconds`); if they do not come, or are gone, it takes up its
+    goal again at once, and does not draw back again for 90 seconds (`BaitGapSeconds`). It looks again 10 seconds after
+    finding no good ground. Not within 32 columns of the town it attacks (the defenders do not come out), not under a
+    siege plan's breach, a battle plan's rule, an ambush, a charge or a joint attack, not while bracing or rushing archers,
+    nor on the chosen ground of a goal that holds a place, and not for 30 seconds after the army is given a goal
+    (`BaitGraceSeconds`). The player is told ("Army 2 is outnumbered by the enemy coming at it, so it draws back to the hill
+    at 40,30: the high ground, so they must fight uphill", `GameEventKind.ArmyGround`), and the panel says where it waits and
+    why. Computer players' armies (joint attacks, allied calls, ambush parties) do the same. All numbers are first guesses.
 - **Reinforcements** (`ArmyRallyCommand`): a building rallied to an army sends the soldiers it trains to join it,
   wherever it is (in place of a rally point; a rally point set later takes its place).
 - **Keep strength** (issue #444, `ArmyStrengthCommand`, `ArmySystem.Strength.cs`): turning it on records the army's

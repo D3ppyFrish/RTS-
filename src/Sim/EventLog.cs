@@ -571,6 +571,12 @@ public enum GameEventKind : byte
     /// (<see cref="Units.BackInWhy"/>) and <see cref="GameEvent.Detail"/> its weight in percent of the enemy it fled.
     /// </summary>
     ArmyBackIn,
+    /// <summary>
+    /// One of the player's armies, a stronger enemy coming at it, drew back onto good ground to meet them there (see
+    /// <c>Units/ArmySystem.Terrain.cs</c>): (x, z) is the ground, <see cref="GameEvent.Subject"/> the army's id,
+    /// <see cref="GameEvent.Def"/> what makes it good (<see cref="Units.GroundWhy"/>).
+    /// </summary>
+    ArmyGround,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -1003,6 +1009,9 @@ public sealed partial class EventLog
 
     internal void ArmyBackIn(int player, int army, int x, int z, Units.BackInWhy why, int percent) =>
         Add(player, GameEventKind.ArmyBackIn, x, _sim.World.SurfaceHeight(x, z), z, army, (int)why, percent);
+
+    internal void ArmyGround(int player, int army, int x, int z, Units.GroundWhy why) =>
+        Add(player, GameEventKind.ArmyGround, x, _sim.World.SurfaceHeight(x, z), z, army, (int)why);
 
     internal void ArmyCounters(int player, int army, int x, int z, int def, Units.UnitRole foe, int foes) =>
         Add(player, GameEventKind.ArmyCounters, x, _sim.World.SurfaceHeight(x, z), z, army, def, (int)foe * 1000 + Math.Min(foes, 999));
