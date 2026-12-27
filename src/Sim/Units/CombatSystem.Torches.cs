@@ -50,13 +50,13 @@ public sealed partial class CombatSystem
     /// <summary>True if building b has timber or thatch in it, so a torch takes.</summary>
     public static bool Burnable(Building b)
     {
+        // Torches are for a town's buildings, not for breaching it: walls, gates, towers, bridges, posts and fields
+        // never take one (fire there would decide sieges, which rams, sappers and ladders are for).
         var d = b.Shape;
-        if (FireSystem.Flammable(d.Wall)) return true;
-        // The roof counts only on what has one: not a mound, a wall, a gate, a tower, a field or a post.
-        bool roofed = !d.Mound && d.Kind is not (BuildingKind.Wall or BuildingKind.Gate or BuildingKind.Tower or BuildingKind.Light
+        if (d.Mound || d.Kind is BuildingKind.Wall or BuildingKind.Gate or BuildingKind.Tower or BuildingKind.Light
             or BuildingKind.Totem or BuildingKind.Bridge or BuildingKind.Farm or BuildingKind.Orchard or BuildingKind.Pen
-            or BuildingKind.Quarry);
-        return roofed && FireSystem.Flammable(d.Roof);
+            or BuildingKind.Quarry) return false;
+        return FireSystem.Flammable(d.Wall) || FireSystem.Flammable(d.Roof);
     }
 
     /// <summary>
@@ -100,8 +100,15 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>Unit i has just struck building b: on an undefended timber building of a rival's, its torch takes.</summary>
+    /// <summary>
+    /// Whether soldiers put torches to buildings (true in every match). Tests of other rules about blows on buildings
+    /// turn it off, so a house falls to the blows they measure alone.
+    /// </summary>
+    public bool Torching { get; set; } = true;
+
     private void Torch(int i, UnitDef def, Building b)
     {
+        if (!Torching) return;
         var u = U;
         if (def.Machine || def.IsRanged || u.Illusion[i] > 0 || u.Owner[i] >= Simulation.WildPlayer) return;
         if (_sim.Buildings.Get(b.Id) == null || !Torchable(u.Owner[i], b) || Defended(b)) return;
