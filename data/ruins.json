@@ -5,6 +5,9 @@
 //   lore: the words found with it, the story of who built the ruins
 //   goods: put into the finder's storage nearest the ruin
 //   relic: from relics.json, taken up by the searcher if it can bear one, otherwise left lying where it stood
+//   haunted: true for a find kept for the haunted ruins (never in a plain ruin; the haunted ruins hold only these)
+//   shades: for a haunted find, this many of the ruin's laid dead swear themselves to the finder and stand up as its units
+//   vaults: for a haunted find, the finder learns where every sealed vault in the deep caves lies
 //   deep: true for a find kept for the sealed vaults in the deep caves (never in a ruin on the surface; the vaults
 //     hold only these, each once while they last)
 // A find needs goods, a relic or both. All numbers are first guesses for playtesting.
@@ -24,6 +27,17 @@
   { "id": "warden_tomb", "name": "a warden's tomb",
     "lore": "On the bier: \"The last of the wardens. She looked into the heart of the land and came back. Her circlet is for whoever comes after.\"",
     "relic": "sunstone_circlet" },
+
+  // The haunted ruins: their dead walk until every wardfire burns, and what they kept is worth it.
+  { "id": "sworn_dead", "name": "the oath of the sworn dead", "haunted": true, "shades": 3,
+    "lore": "Carved round the chapel door: \"We swore to hold this place until someone came to light the fires for us. Whoever does, we are yours.\"",
+    "goods": { "gold": 60 } },
+  { "id": "reliquary", "name": "the chapel's reliquary", "haunted": true,
+    "lore": "On the altar, under a cloth that has not rotted: \"The keepers' lantern. It burned through the long night and the dead could not bear it.\"",
+    "goods": { "gold": 120, "crystal": 60 }, "relic": "wraithlight_lantern" },
+  { "id": "cartographer_crypt", "name": "the cartographer's crypt", "haunted": true, "vaults": true,
+    "lore": "Maps scratched into the crypt's walls, every deep way and every sealed door, and under them: \"So that it is not forgotten where we hid it all.\"",
+    "goods": { "gold": 200, "iron": 60 } },
 
   // The sealed vaults in the deep caves: richer than any ruin above, and guarded.
   { "id": "deepking_hoard", "name": "the Deepking's hoard", "deep": true,

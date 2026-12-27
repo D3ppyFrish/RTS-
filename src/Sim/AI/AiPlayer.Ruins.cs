@@ -216,6 +216,7 @@ public sealed partial class AiPlayer
     private bool Searchable(Simulation sim, AncientRuin ruin)
     {
         if (ruin.Deep) return false; // a vault is a delve's (see AiPlayer.Vaults.cs), not a ruin party's
+        if (ruin.Haunted && sim.Ruins.Guarded(ruin)) return false; // and so is a haunted ruin until its dead are laid to rest
         if (ruin.Searched && (ruin.SearchedBy == Player || sim.Vision.At(Player, ruin.X, ruin.Z) == Sight.Visible)) return false;
         if (!RuinSeen(sim, ruin)) return false;
         foreach (var s in _shunnedRuins)

@@ -89,8 +89,10 @@ public class RuinTests
         var map = new RegionMap(3, TestWorlds.Flat(96, 16, 96, Ground));
         for (int k = 0; k < 12; k++) map.Ruins.Add((8 + k * 6, Ground, 40));
         var sim = new Simulation(map);
-        var finds = sim.Ruins.Ruins.Select(r => r.Find!).ToList();
-        int all = sim.Content.RuinFinds.Count(f => !f.Deep); // the vaults' finds are not dealt to ruins
+        // The haunted ruin (one on a map this small) holds a haunted find; the rest are dealt round the plain ones.
+        Assert.All(sim.Ruins.Haunts, h => Assert.True(h.Find!.Haunted));
+        var finds = sim.Ruins.Ruins.Where(r => !r.Haunted).Select(r => r.Find!).ToList();
+        int all = sim.Content.RuinFinds.Count(f => !f.Deep && !f.Haunted); // the vaults' and haunted ruins' finds are not dealt to plain ruins
         Assert.Equal(all, finds.Take(all).Distinct().Count());
         Assert.Single(finds, f => f.Relic != null);
         Assert.All(finds.Skip(all), f => Assert.Null(f.Relic));

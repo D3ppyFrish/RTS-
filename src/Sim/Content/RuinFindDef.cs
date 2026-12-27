@@ -24,6 +24,18 @@ public sealed class RuinFindDef
     /// the surface; the vaults hold only these.
     /// </summary>
     public bool Deep { get; init; }
+    /// <summary>
+    /// Found only in a haunted ruin (see <c>World/RuinSystem.Haunts.cs</c>), never in a plain one; the haunted ruins hold only
+    /// these. <c>haunted</c> in the data.
+    /// </summary>
+    public bool Haunted { get; init; }
+    /// <summary>
+    /// Shades of the ruin's own (the first of <see cref="ContentDb.HauntGuards"/>) that swear themselves to the finder and
+    /// stand up beside it as its units. <c>shades</c> in the data.
+    /// </summary>
+    public int Shades { get; init; }
+    /// <summary>The finder learns where every sealed vault lies (see <see cref="World.RuinSystem.Vaults"/>). <c>vaults</c> in the data.</summary>
+    public bool Vaults { get; init; }
     /// <summary>Position in <see cref="ContentDb.RuinFinds"/>.</summary>
     public int Index { get; internal set; }
 }

@@ -73,6 +73,8 @@ public sealed class ContentDb
     public UnitDef? DuskWarden { get; internal set; }
     /// <summary>The monsters that guard the sealed vaults in the deep caves (a lair with <c>vault</c>), in data order (see <see cref="World.RuinSystem"/>).</summary>
     public IReadOnlyList<UnitDef> VaultGuards { get; internal set; } = Array.Empty<UnitDef>();
+    /// <summary>The monsters that haunt the haunted ruins (a lair with <c>haunt</c>), in data order (see <see cref="World.RuinSystem"/>).</summary>
+    public IReadOnlyList<UnitDef> HauntGuards { get; internal set; } = Array.Empty<UnitDef>();
     public IReadOnlyList<BuildingDef> Buildings => _buildings;
     public IReadOnlyList<TechDef> Techs => _techs;
     public IReadOnlyList<FactionDef> Factions => _factions;

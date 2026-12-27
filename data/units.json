@@ -1035,6 +1035,17 @@
     "lair": { "lore": "The last sentinel grinds to its knees and the crystal in its brow goes dark. The vault's door stands open to whoever comes.",
       "pack": 2, "guard": 9, "leash": 12, "reward": { "gold": 60, "crystal": 30 }, "vault": true } },
 
+  // The restless shades of the haunted ruins (World/RuinSystem.Haunts.cs): they rise the first time anyone comes near, and
+  // rise again from the ruin's floor while any of its three wardfires is dark. Weapons pass through them ("incorporeal": a
+  // blow or shot of anything but a caster deals that many percent) unless they stand in a lit wardfire's glow or other light.
+  // "haunt" keeps their lair to the haunted ruins only. Their look is the barrow wight's, drawn pale and drifting.
+  { "id": "restless_shade", "name": "Restless shade", "role": "monster",
+    "description": "One of the old builders' dead, a pale drifting shape in the rags of a robe with two cold points for eyes. Blades and arrows pass through it like mist, but in the light of a lit wardfire it is solid enough to cut down, and a caster's magic always bites. Its touch chills the heart. While any of its ruin's wardfires is dark, the fallen rise again.",
+    "speed": 5, "hp": 70, "model": "barrow_wight", "damage": 8, "attackTime": 1.25, "range": 1.5, "sight": 11,
+    "attack": "slash", "fear": 5, "bleeds": false, "undead": true, "incorporeal": 30,
+    "lair": { "lore": "The last shade sighs out of the world in the wardfires' light, and the chapel is quiet for the first time in an age.",
+      "pack": 4, "guard": 11, "leash": 15, "grow": 15, "growTo": 4, "reward": { "gold": 60, "crystal": 20 }, "haunt": true } },
+
   // Mercenary companies (see data/companies.json, Units/MercenarySystem.cs): free companies camped out in the wild that
   // any side hires for gold, for a while. Not trained: a company's captain and soldiers stand up at its camp when it is
   // hired and walk back to it when the contract ends. Their looks are the Settlers' repainted in each company's colours

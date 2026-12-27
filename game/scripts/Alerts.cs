@@ -470,6 +470,10 @@ public partial class Alerts : VBoxContainer
             GameEventKind.VaultFound => (e.Detail == 1
                 ? "The writing in the ruin tells of a sealed vault in the deep caves: click to look"
                 : "Your units found a sealed vault in the deep caves, its sentinels standing guard: click to look", ResearchColour),
+            GameEventKind.HauntWoken => ("The restless dead of the old ruin rise: blades pass through them until its three wardfires are lit. Stand a unit by each to light it", AttackColour),
+            GameEventKind.WardfireLit => (e.Detail >= 3
+                ? "All three wardfires burn: the ruin's dead rise no more. Cut down the last of them and search it"
+                : $"Your units lit a wardfire ({e.Detail} of 3): the shades in its glow can be cut down", ResearchColour),
             GameEventKind.BandJoined => (BandJoined(e), GoodColour),
             GameEventKind.SoldierCaptured => ($"Your {Lower(content.Units[e.Def].Name)} threw down its weapon: the {Faction(e.Detail)} march it off. Free it before it reaches their town hall, or buy it back", AttackColour),
             GameEventKind.PrisonerTaken => ($"A {Faction(e.Detail)} {Lower(content.Units[e.Def].Name)} gave up: your prisoner is marched to your town hall", GoodColour),
@@ -716,7 +720,10 @@ public partial class Alerts : VBoxContainer
         var parts = new List<string>();
         if (find.Goods.Length > 0) parts.Add(Hud.CostText(find.Goods));
         if (find.Relic is { } relic) parts.Add($"the {relic.Name}");
-        return $"Found {find.Name} in the {(_sim.Ruins.Ruins[e.Def].Deep ? "sealed vault" : "ruin")}: {string.Join(" and ", parts)}";
+        if (find.Shades > 0) parts.Add($"{find.Shades} shades sworn to you");
+        if (find.Vaults) parts.Add("the way to every sealed vault");
+        var ruin = _sim.Ruins.Ruins[e.Def];
+        return $"Found {find.Name} in the {(ruin.Deep ? "sealed vault" : ruin.Haunted ? "haunted ruin" : "ruin")}: {string.Join(" and ", parts)}";
     }
 
     /// <summary>Who joined you: "A band of woodcutters joined you: 3 workers, 60 wood".</summary>

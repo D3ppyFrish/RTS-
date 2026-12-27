@@ -1024,6 +1024,14 @@ void fragment() {
             else if (u.Soft[i] > 0) pale = 0.6f;
             // An illusion of yours (the Fey's Glamour) shimmers pale, so you know it from the real thing; to the enemy it
             // looks like any other.
+            // A restless shade of a haunted ruin (World/RuinSystem.Haunts.cs): pale as mist and drifting off the ground, a
+            // shimmer running through it; in a lit wardfire's glow it thickens and sinks, solid enough to cut.
+            else if (defs[u.Def[i]].Incorporeal > 0)
+            {
+                bool bared = _sim.Ruins.Bared(u.X[i].FloorToInt(), u.Z[i].FloorToInt());
+                pale = (bared ? 0.3f : 0.62f) + 0.12f * (0.5f + 0.5f * Mathf.Sin(_time * 4.2f + id));
+                y += (bared ? 0.08f : 0.3f) + 0.1f * Mathf.Sin(_time * 1.9f + id * 0.7f);
+            }
             else if (u.Illusion[i] > 0 && u.Owner[i] == PlayerControl.LocalPlayer)
             {
                 pale = 0.45f + 0.2f * (0.5f + 0.5f * Mathf.Sin(_time * 6f + id));

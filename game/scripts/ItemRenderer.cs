@@ -59,6 +59,7 @@ public partial class ItemRenderer : Node3D
         _time += delta;
         DrawWarlords();
         DrawCompanies(); // the mercenary companies' camps (ItemRenderer.Companies.cs)
+        DrawWardfires(); // the haunted ruins' wardfires (ItemRenderer.Haunts.cs)
         float s = ChunkMesher.BlockSize;
         int shown = 0;
         foreach (var item in _sim.Items.Items)
@@ -106,12 +107,13 @@ public partial class ItemRenderer : Node3D
             if (ruin.Searched && (ruin.SearchedBy == PlayerControl.LocalPlayer || _fog.Sees(ruin.X, ruin.Z))) continue;
             if (shown == _pool.Count) _pool.Add(Make());
             var (sprite, light) = _pool[shown++];
-            sprite.Texture = UiIcons.Get(ruin.Deep ? "vault" : "ruin");
+            bool walks = HauntWalks(ruin); // a haunted ruin whose dead still walk: a pale shade, not the tablet
+            sprite.Texture = UiIcons.Get(ruin.Deep ? "vault" : walks ? "restless_shade" : "ruin");
             sprite.PixelSize = RuinSize;
             float bob = 0.12f * s * MathF.Sin(_time * 1.4f + ruin.Index);
             sprite.Position = new Vector3((ruin.X + 0.5f) * s, bottom + bob, (ruin.Z + 0.5f) * s);
             light.Position = sprite.Position;
-            light.LightColor = ruin.Deep ? new Color(0.7f, 0.85f, 1f) : new Color(1f, 0.92f, 0.65f);
+            light.LightColor = ruin.Deep ? new Color(0.7f, 0.85f, 1f) : walks ? new Color(0.62f, 0.86f, 1f) : new Color(1f, 0.92f, 0.65f);
             sprite.Visible = light.Visible = true;
         }
         int camps = 0;
