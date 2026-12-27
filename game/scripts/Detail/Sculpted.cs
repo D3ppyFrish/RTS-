@@ -229,6 +229,11 @@ public static partial class Sculpted
         // The bandit (scripts/restyle/bandit.py, no Meshy model): the pathfinder's low-poly model and rig repainted as a
         // hooded outlaw in a patched green cloak, a dark scarf over the face (cut into limbs as a person is).
         ["bandit"] = Low("bandit"),
+        // The coven witch (scripts/restyle/reshape.py `witch`, no Meshy model yet): the Settlers' healer made a bent,
+        // grey-green hag in a dark green dress, a patched violet shawl and hood, a tall crooked black hat (rigged with the
+        // head: the `hat` hint in scripts/rig-lowpoly.py) and a hooked nose; her eyes and the lantern on her staff burn
+        // with green witch-fire, lit.
+        ["witch"] = LowLit("witch", Color.Color8(140, 255, 90)),
         // The mercenary companies (scripts/restyle/companies.py): the Settlers repainted in each company's colours.
         ["raven_captain"] = Low("raven_captain"),
         ["raven_shield"] = Low("raven_shield"),
