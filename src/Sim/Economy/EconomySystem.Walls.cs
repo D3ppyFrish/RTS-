@@ -336,10 +336,39 @@ public sealed partial class EconomySystem
         b.Gone = null;
         b.Upgrade = null;
         b.UpgradeWork = 0;
+        LiftOnto(b);
         _sim.Events.BuildingFinished(b);
         // A faced wall: its facing goes up beside it, paid for with the upgrade, as sites for its builders.
         if (to.Facing != null)
             foreach (var (x, z) in MissingFacings(b)) LayFacing(b, x, z);
+    }
+
+    /// <summary>
+    /// Units the building's new blocks went up round come up on top of them, however much higher that is: the
+    /// archers posted on a stone tower raised into a great tower (six levels), or one still on the ground a bigger
+    /// building took. Left where they were they would be shut inside it: a unit a block is put into climbs out
+    /// only as far as 4 levels up (see <see cref="UnitMovement"/>). One standing in the air of a room is not
+    /// touched.
+    /// </summary>
+    private void LiftOnto(Building b)
+    {
+        var w = World;
+        var u = U;
+        var units = _sim.Content.Units;
+        int top = b.Y + Math.Max(b.Shape.Height, 1);
+        for (int i = 0; i < u.Count; i++)
+        {
+            int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt(), y = u.Y[i];
+            if (y < b.Y || y >= top || !b.Covers(x, z)) continue;
+            if (u.Aboard[i] != 0 || u.Delving[i] || units[u.Def[i]].IsBoat || units[u.Def[i]].Flies) continue;
+            if (Walk.CanStand(w, x, y, z) || (Walk.Passable(w.Get(x, y, z)) && Walk.Headroom(w.Get(x, y + 1, z)))) continue;
+            for (int up = y + 1; up <= top; up++)
+            {
+                if (!Walk.CanStand(w, x, up, z)) continue;
+                u.Y[i] = up;
+                break;
+            }
+        }
     }
 
     // --- Facings: walls three columns thick --------------------------------------------------------

@@ -139,6 +139,64 @@ public enum BuildingLook : byte
 public readonly record struct TemplateBlock(int X, int Y, int Z, BlockType Block);
 
 /// <summary>
+/// A part of a building that stands in columns of its own inside the footprint (<c>parts</c> in
+/// <c>data/buildings.json</c>): a corner tower, a great tower rising through the roof. It is a box of walls
+/// <see cref="Height"/> levels high from the building's base level, hollow like the building (or <see cref="Solid"/>),
+/// with a stepped roof of its own on top (none for <see cref="BlockType.Air"/>: a flat top). In its columns the
+/// building has the part's blocks and none of its own. A part comes down by itself: one that has lost enough of its
+/// own blocks goes over while the building stands (see <c>CombatSystem.Parts.cs</c>), and when the building falls
+/// its parts go one after another (see <see cref="World.PhysicsSystem.BringDown"/>).
+/// </summary>
+public sealed class BuildingPart
+{
+    /// <summary>Position in <see cref="BuildingDef.Parts"/>.</summary>
+    public int Index { get; init; }
+    /// <summary>Its corner, in columns from the building's own.</summary>
+    public int X { get; init; }
+    public int Z { get; init; }
+    public int SizeX { get; init; } = 3;
+    public int SizeZ { get; init; } = 3;
+    /// <summary>Levels of wall, from the building's base level.</summary>
+    public int Height { get; init; } = 6;
+    public BlockType Wall { get; init; } = BlockType.StoneBrick;
+    /// <summary>What its roof is made of; <see cref="BlockType.Air"/> for none.</summary>
+    public BlockType Roof { get; init; } = BlockType.Air;
+    /// <summary>Filled in, not a shell of walls round a room.</summary>
+    public bool Solid { get; init; }
+
+    public int MaxX => X + SizeX - 1;
+    public int MaxZ => Z + SizeZ - 1;
+
+    /// <summary>True if column (x, z) of the building is one of its own.</summary>
+    public bool Covers(int x, int z) => x >= X && x <= MaxX && z >= Z && z <= MaxZ;
+
+    /// <summary>Levels it stands, roof and all.</summary>
+    public int Top
+    {
+        get
+        {
+            if (Roof == BlockType.Air) return Height;
+            int layers = 0;
+            for (int k = 0; k <= SizeX - 1 - k && k <= SizeZ - 1 - k; k++) layers++;
+            return Height + layers;
+        }
+    }
+
+    /// <summary>
+    /// True for a tower: it rises <see cref="TowerRise"/> levels or more, roof and all, over where it stands free of
+    /// the building (see <see cref="BuildingDef.FreeFrom"/>), and is taller than it is wide. A tower comes down by
+    /// going over; a low part (a porch, a wing) comes down with the walls.
+    /// </summary>
+    public bool Tall(BuildingDef of) => Top - of.FreeFrom(this) >= TowerRise && Height >= Math.Max(SizeX, SizeZ) + 2;
+
+    /// <summary>Levels a part rises over the roof round it, at least, to be a tower (see <see cref="Tall"/>).</summary>
+    public const int TowerRise = 4;
+
+    /// <summary>True if it stands inside the building, away from every edge of the footprint (a great tower in the middle), rather than on its edge.</summary>
+    public bool Inner(BuildingDef of) => X > 0 && Z > 0 && MaxX < of.SizeX - 1 && MaxZ < of.SizeZ - 1;
+}
+
+/// <summary>
 /// Static description of a building type. A building is made of real blocks: a box of walls with a
 /// stepped roof (or, for a farm, a field of farmland), placed layer by layer as it is built. The front,
 /// with the door, faces +Z. Loaded from <c>data/buildings.json</c>.
@@ -154,6 +212,12 @@ public sealed class BuildingDef
     public BuildingKind Kind { get; init; }
     public int SizeX { get; init; } = 4;
     public int SizeZ { get; init; } = 4;
+    /// <summary>The most levels of wall a building has (<c>wallHeight</c> in the data): the tallest tower.</summary>
+    public const int MaxWallHeight = 16;
+    /// <summary>The most levels of wall a part of a building has (see <see cref="BuildingPart.Height"/>): a citadel's great tower.</summary>
+    public const int MaxPartHeight = 24;
+    /// <summary>The most parts a building has (see <see cref="Parts"/>): a part's number fits a byte, with room for "none".</summary>
+    public const int MaxParts = 8;
     /// <summary>Wall height in blocks; the roof goes on top.</summary>
     public int WallHeight { get; init; } = 3;
     public BlockType Wall { get; init; } = BlockType.Planks;
@@ -162,6 +226,17 @@ public sealed class BuildingDef
     public BlockType Footing { get; init; } = BlockType.Air;
     /// <summary>A stone chimney at the back corner, rising above the roof.</summary>
     public bool Chimney { get; init; }
+    private IReadOnlyList<BuildingPart> _parts = Array.Empty<BuildingPart>();
+    /// <summary>
+    /// Its parts: towers and the like standing in columns of their own inside the footprint (see
+    /// <see cref="BuildingPart"/>), for a hollow building only. None for a building in the shape of a mound (see
+    /// <see cref="Shaped"/>), which is one heap of earth.
+    /// </summary>
+    public IReadOnlyList<BuildingPart> Parts
+    {
+        get => _base != null ? Array.Empty<BuildingPart>() : _parts;
+        init => _parts = value;
+    }
     /// <summary>
     /// A mound, like an ant hill, instead of a house with walls and a roof: the Deepfolk's buildings. Round at
     /// the foot (the footprint's corners left open), its sides rise straight for <see cref="WallHeight"/> and then
@@ -401,7 +476,9 @@ public sealed class BuildingDef
             mound._blocks = null;
             mound._toughness = null;
             mound._indexAt = null;
+            mound._partBlocks = null;
             mound._height = -1;
+            mound._bodyHeight = -1;
             mound._solid = mound._hollow = 1;
             _ = mound.Blocks;
             _mound = mound;
@@ -467,6 +544,64 @@ public sealed class BuildingDef
             _indexAt = index;
         }
         return index[((y + 1) * SizeZ + z) * SizeX + x];
+    }
+
+    /// <summary>The part column (x, z) of the footprint belongs to (see <see cref="Parts"/>), or null for the building's own.</summary>
+    public BuildingPart? PartAt(int x, int z)
+    {
+        var parts = Parts;
+        for (int k = 0; k < parts.Count; k++)
+            if (parts[k].Covers(x, z)) return parts[k];
+        return null;
+    }
+
+    /// <summary>
+    /// The level from which part <paramref name="p"/> stands free of the building's own walls and roof: the top of the
+    /// walls for a part on the edge of the footprint, and a level higher for each column it stands in from the edge,
+    /// as the stepped roof rises. What a tower has from there up is its top: what goes over when it is shot off.
+    /// </summary>
+    public int FreeFrom(BuildingPart p) =>
+        WallHeight + Math.Max(0, Math.Min(Math.Min(p.X, p.Z), Math.Min(SizeX - 1 - p.MaxX, SizeZ - 1 - p.MaxZ)));
+
+    private int[][]? _partBlocks;
+
+    /// <summary>The indices in <see cref="Blocks"/> of the blocks of part <paramref name="part"/> of <see cref="Parts"/>, in build order.</summary>
+    public int[] PartBlocks(int part)
+    {
+        var all = _partBlocks;
+        if (all == null)
+        {
+            // Built in a local first: definitions are shared, and another thread may be reading them.
+            var parts = Parts;
+            var lists = new List<int>[parts.Count];
+            for (int k = 0; k < lists.Length; k++) lists[k] = new List<int>();
+            var blocks = Blocks;
+            for (int k = 0; k < blocks.Count; k++)
+                if (PartAt(blocks[k].X, blocks[k].Z) is { } p) lists[p.Index].Add(k);
+            all = new int[parts.Count][];
+            for (int k = 0; k < all.Length; k++) all[k] = lists[k].ToArray();
+            _partBlocks = all;
+        }
+        return all[part];
+    }
+
+    private int _bodyHeight = -1;
+
+    /// <summary>
+    /// Levels its own walls and roof stand, apart from its <see cref="Parts"/>, which may rise far over them:
+    /// <see cref="Height"/> for a building with none.
+    /// </summary>
+    public int BodyHeight
+    {
+        get
+        {
+            if (Parts.Count == 0) return Height;
+            if (_bodyHeight >= 0) return _bodyHeight;
+            int top = 0;
+            foreach (var t in Blocks)
+                if (t.Y + 1 > top && PartAt(t.X, t.Z) == null) top = t.Y + 1;
+            return _bodyHeight = top;
+        }
     }
 
     private int _height = -1;
@@ -552,15 +687,55 @@ public sealed class BuildingDef
                 list.Add(new TemplateBlock(x, top, z, block));
             }
         }
+        // Its parts (towers and the like, see BuildingPart) stand in columns of their own: there the building has
+        // the part's blocks and none of its own. What a part adds to the solid building is what of it is outside
+        // the box of the walls and the roof over it.
+        var parts = Parts;
+        if (parts.Count > 0) list.RemoveAll(t => PartAt(t.X, t.Z) != null);
+        foreach (var p in parts)
+        {
+            for (int y = 0; y < p.Height; y++)
+            for (int z = p.Z; z <= p.MaxZ; z++)
+            for (int x = p.X; x <= p.MaxX; x++)
+            {
+                bool edge = x == p.X || z == p.Z || x == p.MaxX || z == p.MaxZ;
+                var block = y == 0 && Footing != BlockType.Air ? Footing : p.Wall;
+                if (z == SizeZ - 1 && x == doorX && y < 2) block = BlockType.Door;
+                if (!InBox(x, y, z)) solid += BlockInfo.Toughness(block);
+                if (!edge && !p.Solid && y > 0) continue;
+                list.Add(new TemplateBlock(x, y, z, edge || p.Solid ? block : BlockType.Floor));
+            }
+            if (p.Roof == BlockType.Air) continue;
+            int level = p.Height;
+            for (int k = 0; k <= p.SizeX - 1 - k && k <= p.SizeZ - 1 - k; k++, level++)
+            {
+                bool last = k + 1 > p.SizeX - 2 - k || k + 1 > p.SizeZ - 2 - k;
+                for (int z = p.Z + k; z <= p.MaxZ - k; z++)
+                for (int x = p.X + k; x <= p.MaxX - k; x++)
+                {
+                    if (!InBox(x, level, z)) solid += BlockInfo.Toughness(p.Roof);
+                    if (!last && x > p.X + k && x < p.MaxX - k && z > p.Z + k && z < p.MaxZ - k) continue;
+                    list.Add(new TemplateBlock(x, level, z, p.Roof));
+                }
+            }
+        }
         int hollow = 0;
         foreach (var t in list) hollow += BlockInfo.Toughness(t.Block);
         if (hollow > 0 && solid > hollow) (_solid, _hollow) = (solid, hollow);
-        if (Chimney)
+        if (Chimney && PartAt(SizeX - 1, 0) == null)
             for (int y = WallHeight + 1; y < top + 1; y++)
                 list.Add(new TemplateBlock(SizeX - 1, y, 0, BlockType.StoneBrick));
         // Build order: bottom up, then back to front, then left to right.
         list.Sort((a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.Z != b.Z ? a.Z.CompareTo(b.Z) : a.X.CompareTo(b.X));
         return list.ToArray();
+    }
+
+    /// <summary>True if level y of column (x, z) is inside the box of the building's own walls or the stepped roof over it (whatever stands there).</summary>
+    private bool InBox(int x, int y, int z)
+    {
+        if (y < WallHeight) return true;
+        int k = y - WallHeight;
+        return x >= k && x <= SizeX - 1 - k && z >= k && z <= SizeZ - 1 - k;
     }
 
     /// <summary>
@@ -635,7 +810,8 @@ public sealed class BuildingDef
         {
             // As tall as the house with its roof: a mound is (walls + peak - 1) levels high. Its walls are at least
             // two high, so the door fits.
-            int walls = Math.Max(2, from.Height - MoundPeak + 1);
+            // (A building with towers of its own is a mound as tall as its body: a heap of earth has no spires.)
+            int walls = Math.Max(2, from.BodyHeight - MoundPeak + 1);
             blocks = MoundTemplate(walls, BlockType.Hive, BlockType.Air);
         }
         long sum = 0;

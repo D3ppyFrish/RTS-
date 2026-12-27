@@ -110,11 +110,19 @@ public partial class CombatRenderer
         public float Ground, Half, Wide;
         public int X, Z, Blocks;
         public bool Heavy;
+        /// <summary>How far past an ordinary tower it is, 0 to 1 (see <see cref="GreatPiece"/>): a great tower, a citadel's keep tower.</summary>
+        public float Great;
         public Debris Kind;
         public Color A, B;
         public double Born;
         public uint Seed;
     }
+
+    /// <summary>
+    /// How far past an ordinary tower a piece that went over is, 0 to 1, by its blocks: a stone tower's is none of
+    /// it (175 blocks), a great tower's all of it (300).
+    /// </summary>
+    private static float GreatPiece(int blocks) => Math.Clamp((blocks - 180) / 100f, 0f, 1f);
 
     /// <summary>A piece going over (see <see cref="TopplingSection"/>): the line it turns about, and where it will land.</summary>
     private struct Tip
@@ -156,8 +164,19 @@ public partial class CombatRenderer
         /// </summary>
         public List<Carried>? Fires;
         public float Dark;
+        /// <summary>
+        /// How great a building it was, by the room it took up: 0 a house or a hall, 1 a citadel (see
+        /// <see cref="GreatFrom"/>). The dust of a great one rolls out wide for as long as it is coming down and
+        /// stands high over its heap for a while after, and the ground shakes all the time it falls.
+        /// </summary>
+        public float Great;
         public Vector3 Mid => new((X0 + X1) * 0.5f, Base, (Z0 + Z1) * 0.5f);
     }
+
+    /// <summary>The room (blocks: its footprint times its height) from which a building that falls is a great one, and that over which it is as great as any.</summary>
+    private const float GreatFrom = 600f, GreatSpan = 2400f;
+    /// <summary>Ticks between two shakes of the ground while a great building is coming down.</summary>
+    private const int RumbleEvery = 3;
 
     /// <summary>
     /// One of the fires a building had on it when it fell, in its wreck: the block it stood in, how many blocks of
@@ -222,7 +241,7 @@ public partial class CombatRenderer
     private int _blazeKey;
 
     /// <summary>Thuds, crashes and falls taken up as effects so far, and the fires and smokes drawn last frame: for scripted tests.</summary>
-    private long _thudsTaken, _slamsTaken, _fallsTaken, _tipsTaken, _cindersTaken, _firesCarried;
+    private long _thudsTaken, _slamsTaken, _fallsTaken, _tipsTaken, _cindersTaken, _firesCarried, _greatFalls, _rumbles;
     private int _firesDrawn, _smokesDrawn;
     private float _jolted;
 
@@ -278,7 +297,7 @@ public partial class CombatRenderer
 
     /// <summary>For <c>print</c>: what of a collapse has been taken up as effects so far, what burns and smokes now, and what drawing it costs.</summary>
     public string DescribeCollapses() =>
-        $"thuds={_thudsTaken} crashes={_slamsTaken} falls={_fallsTaken} tips={_tipsTaken} cinders={_cindersTaken} " +
+        $"thuds={_thudsTaken} crashes={_slamsTaken} falls={_fallsTaken} great_falls={_greatFalls} fall_rumbles={_rumbles} tips={_tipsTaken} cinders={_cindersTaken} " +
         $"collapse_fx={_thuds.Count + _slams.Count + _falls.Count + _tips.Count + _cinders.Count} " +
         $"building_fires={_firesDrawn} building_smokes={_smokesDrawn} blazes={_blazes.Count} fires_carried={_firesCarried} " +
         $"jolt={_jolted:F2} {_collapseCost.Take("collapse_fx")}";
@@ -382,11 +401,11 @@ public partial class CombatRenderer
             {
                 At = at, Way = new Vector3(s.DirX, 0, s.DirZ), Ground = GroundAt(at.X, at.Z, level), X = s.X, Z = s.Z,
                 Half = Math.Max(0.5f, s.Length * lie * 0.5f) * bs, Wide = Math.Max(1, s.Width) * 0.5f * bs,
-                Blocks = s.Blocks, Heavy = s.Heavy, Kind = kind, A = a, B = b, Born = tick - 1,
+                Blocks = s.Blocks, Heavy = s.Heavy, Great = s.Heavy ? GreatPiece(s.Blocks) : 0f, Kind = kind, A = a, B = b, Born = tick - 1,
                 Seed = Mix((uint)tick * 2246822519u ^ (uint)s.Piece * 3266489917u),
             });
             _slamsTaken++;
-            Jolt(at, s.Heavy ? 1.2f : Mathf.Sqrt(s.Blocks) / 12f);
+            Jolt(at, s.Heavy ? 1.2f + 0.9f * GreatPiece(s.Blocks) : Mathf.Sqrt(s.Blocks) / 12f);
         }
 
         // Timbers burned through: a few of each tick's are enough to see it burn.
@@ -426,6 +445,7 @@ public partial class CombatRenderer
                     Base = w.Y * bs, Eaves = (w.Y + Math.Clamp(w.Def.WallHeight, 1, w.Height)) * bs, Top = (w.Y + w.Height) * bs,
                     Level = w.Y, Height = w.Height, Born = w.Started,
                     Seed = Mix((uint)w.Id * 2654435761u ^ (uint)w.Started * 40503u),
+                    Great = Math.Clamp(((w.MaxX - w.X + 1) * (w.MaxZ - w.Z + 1) * w.Height - GreatFrom) / GreatSpan, 0f, 1f),
                 };
                 if (w.FromX2 != int.MinValue)
                 {
@@ -481,11 +501,18 @@ public partial class CombatRenderer
                 _falls.Add(f);
                 _fallById[w.Id] = f;
                 _fallsTaken++;
+                if (f.Great > 0f) _greatFalls++;
                 if (w.Style == CollapseStyle.Flattened && Seen(f)) Jolt(f.Mid, 1.1f);
             }
             f.Live = true;
             f.Wreck = w;
             f.Style = w.Style;
+            // A great building coming down: the ground shakes with it until the last of it is down.
+            if (f.Great > 0f && tick % RumbleEvery == 0 && tick < w.Ends && Seen(f))
+            {
+                Jolt(f.Mid, 0.22f + 0.38f * f.Great);
+                _rumbles++;
+            }
         }
         foreach (var f in _falls)
             if (!f.Live && f.Wreck != null)
@@ -826,7 +853,8 @@ public partial class CombatRenderer
         {
             var f = _falls[k];
             float after = f.Ended < 0 ? -1f : (float)(now - f.Ended);
-            if (after >= (f.Style == CollapseStyle.Burnt ? SmoulderLife : f.Fires != null ? Math.Max(HazeLife, GutterLife) : HazeLife))
+            float haze = HazeLife * (1f + f.Great);
+            if (after >= (f.Style == CollapseStyle.Burnt ? SmoulderLife : f.Fires != null ? Math.Max(haze, GutterLife) : haze))
             {
                 _fallById.Remove(f.Id);
                 continue;
@@ -903,10 +931,11 @@ public partial class CombatRenderer
     /// out <paramref name="reach"/> metres along the ground (the way <paramref name="way"/>, fanning out, if that
     /// is given; else all round), fast and then slowing, rises <paramref name="rise"/> metres a second, drifts with
     /// the wind, swells from <paramref name="r0"/> to <paramref name="r1"/> metres and thins away over
-    /// <paramref name="life"/> seconds: the lightest of it on top.
+    /// <paramref name="life"/> seconds: the lightest of it on top. <paramref name="thick"/> dust is drawn in billows
+    /// that keep their body until they are nearly gone (see <see cref="Billow"/>).
     /// </summary>
     private void Cloud(Vector3 p, float t, uint seed, int n, float spread, float reach, float rise, float r0, float r1, float life,
-        float alpha, Color shade, Color light, float over = 0f, Vector3 way = default, float fan = 0.6f)
+        float alpha, Color shade, Color light, float over = 0f, Vector3 way = default, float fan = 0.6f, bool thick = false)
     {
         bool aimed = way.LengthSquared() > 1e-6f;
         for (int k = 0; k < n; k++)
@@ -926,6 +955,11 @@ public partial class CombatRenderer
             var at = from + d * (reach * (0.3f + 0.7f * q2) * go) + _wind * (0.55f * own * u);
             // It sits on the ground, not half in it, and what rises fastest is on top.
             at.Y += 0.6f * rad + rise * (0.35f + 0.65f * q3) * own * (1f - 0.3f * u);
+            if (thick)
+            {
+                Billow(at, rad, Lit(shade.Lerp(light, 0.15f + 0.7f * q3), alpha * Math.Min(1f, own / 0.1f) * (1f - u * u)), q0 * 8f);
+                continue;
+            }
             float a = alpha * Math.Min(1f, own / 0.1f) * (1f - u) * Mathf.Sqrt(1f - u);
             Puff(at, rad, Lit(shade.Lerp(light, 0.2f + 0.8f * q3), a), q0 * 8f, 1.05f);
         }
@@ -1084,6 +1118,20 @@ public partial class CombatRenderer
             if (t < 0.7f) DustRing(g, reach * (0.8f + 2.6f * Ease(t / 0.7f)), Lit(light, 0.42f * (1f - t / 0.7f)), 0.3f);
             Cloud(g, t - 0.15f, s.Seed + 31, N(Math.Clamp((int)(s.Half * 4f), 5, 12)), s.Half * 0.9f, reach * 0.6f, 1.1f, reach * 0.4f, reach * 0.95f + 0.6f,
                 4.2f, 0.4f, shade, light, 0.5f);
+            if (s.Great > 0f)
+            {
+                // A great tower: a second, wider ring, a wall of dust thrown out along its whole length to both
+                // sides and on past its head, and the cloud over it thick and high.
+                float gr = s.Great;
+                if (t > 0.1f && t < 1.1f) DustRing(g, reach * (1.1f + 3.6f * Ease((t - 0.1f))), Lit(light, 0.32f * gr * (1.1f - t)), 0.22f);
+                for (int way = -1; way <= 1; way += 2)
+                    Cloud(g + side * (way * s.Wide), t, s.Seed + (uint)(way + 71), Many((int)(10 + 8 * gr)), s.Half, 3.4f + 2.6f * gr, 0.5f, 0.5f, 1.6f + 0.9f * gr,
+                        3.6f + gr, 0.74f, shade, light, 0.25f, side * way, 0.5f, true);
+                Cloud(g + s.Way * s.Half, t - 0.05f, s.Seed + 73, Many((int)(7 + 6 * gr)), s.Wide, 3.8f + 3f * gr, 0.6f, 0.5f, 1.7f + 1.0f * gr, 3.6f + gr, 0.74f,
+                    shade, light, 0.2f, s.Way, 0.6f, true);
+                Cloud(g + Vector3.Up * 0.4f, t - 0.3f, s.Seed + 79, Many((int)(9 + 7 * gr)), reach * 0.8f, reach * 0.4f, 1.5f + 0.8f * gr, 0.8f, 2.2f + 1.2f * gr,
+                    5.5f + 1.5f * gr, 0.6f, shade, light, 0.8f, default, 0.6f, true);
+            }
         }
         float chip = s.Kind switch { Debris.Timber => 0.22f, Debris.Thatch => 0.22f, Debris.Tile => 0.12f, _ => 0.12f };
         Scatter(s.At + Vector3.Up * 0.2f, s.Ground, t, s.Seed, N(Math.Clamp(s.Blocks / 2 + 4, 6, s.Heavy ? 40 : 16)), s.Heavy ? 5.2f : 3f, chip * (s.Heavy ? 1.3f : 1f),
@@ -1144,8 +1192,9 @@ public partial class CombatRenderer
             case CollapseStyle.Blown:
                 // Thrown the way the blast went, with what it tore off.
                 if (t < 0.6f) DustRing(ground, r * (0.9f + 3.2f * Ease(t / 0.6f)), Lit(light, 0.36f * (1f - t / 0.6f)), 0.3f);
-                Cloud(mid + Vector3.Up * (high * 0.35f), t, f.Seed ^ 0xb1u, N(13), r * 0.6f, r * 2.6f + 2.2f, 1.2f, r * 0.42f, r * 1.25f + 0.5f, 2.8f, 0.5f,
-                    shade, light, 0.15f, f.Push, 0.7f);
+                // (A great building's in more puffs, no bigger: one puff the size of a fortress is a bank of fog.)
+                Cloud(mid + Vector3.Up * (high * 0.35f), t, f.Seed ^ 0xb1u, N(13 + (int)(16 * f.Great)), r * 0.6f, r * 2.6f + 2.2f, 1.2f, Math.Min(r * 0.42f, 1f),
+                    Math.Min(r * 1.25f + 0.5f, 2.6f), 2.8f, 0.5f, shade, light, 0.15f, f.Push, 0.7f);
                 Scatter(mid + Vector3.Up * (high * 0.45f), ground.Y, t, f.Seed ^ 0xb2u, N(28), 6.2f, f.Kind == Debris.Timber ? 0.24f : 0.13f, f.A, f.B, f.Kind,
                     f.Push, 3.8f);
                 break;
@@ -1153,7 +1202,8 @@ public partial class CombatRenderer
                 // Pressed out all round from under the weight.
                 if (t < 0.55f) DustRing(ground, r * (0.8f + 2.8f * Ease(t / 0.55f)), Lit(light, 0.45f * (1f - t / 0.55f)), 0.34f);
                 if (t > 0.12f && t < 0.8f) DustRing(ground, r * (0.6f + 2.2f * Ease((t - 0.12f) / 0.68f)), Lit(shade, 0.3f * (1f - (t - 0.12f) / 0.68f)), 0.5f);
-                Cloud(ground, t, f.Seed ^ 0xf1u, N(16), r * 0.9f, r * 2.3f + 1f, 0.3f, r * 0.35f, r * 1.05f + 0.4f, 2.6f, 0.5f, shade, light, 0.1f);
+                Cloud(ground, t, f.Seed ^ 0xf1u, N(16 + (int)(16 * f.Great)), r * 0.9f, r * 2.3f + 1f, 0.3f, Math.Min(r * 0.35f, 0.9f), Math.Min(r * 1.05f + 0.4f, 2.6f), 2.6f, 0.5f,
+                    shade, light, 0.1f);
                 Scatter(mid + Vector3.Up * (high * 0.2f), ground.Y, t, f.Seed ^ 0xf2u, N(22), 4.6f, f.Kind == Debris.Timber ? 0.22f : 0.12f, f.A, f.B, f.Kind);
                 break;
             case CollapseStyle.Slumped:
@@ -1168,12 +1218,83 @@ public partial class CombatRenderer
                 break;
         }
 
+        // A great building: billows of dust roll out from under it all round, more and more of them for as long as it
+        // is coming down, and when the last of it is down the pall of it stands high over the heap and drifts off.
+        if (f.Great > 0f && f.Style != CollapseStyle.Burnt)
+        {
+            float g = f.Great;
+            float lasts = f.Wreck != null ? Math.Max(1f, (float)(f.Wreck.Ends - f.Born) / Tps) : Math.Max(1f, (float)(f.Ended - f.Born) / Tps);
+            // (One blown apart throws its dust the way the blast went, above: none wells out from under it all round.)
+            if (f.Style != CollapseStyle.Blown) Billows(f, ground.Y, t - 0.5f, lasts, high, shade, light);
+            // The haze of it, wide and thin, out past the billows.
+            Cloud(ground, t - 0.4f, f.Seed ^ 0x6a1u, N((int)(10 + 12 * g)), r * 0.9f, r * (1.2f + 1.3f * g) + 1.5f, 0.3f + 0.3f * g, r * 0.3f,
+                r * (0.7f + 0.5f * g) + 0.4f, 4.2f + 1.4f * g, 0.3f, shade, light, lasts);
+            if (done >= 0f)
+            {
+                Cloud(ground + Vector3.Up * (high * 0.08f), done, f.Seed ^ 0x6a2u, Many((int)(12 + 16 * g)), r * 0.8f, r * 0.5f, 0.8f + 1.0f * g, r * 0.35f,
+                    r * (0.6f + 0.35f * g) + 0.5f, HazeLife * (1f + g) / Tps, 0.5f, shade, light, 1.6f);
+                if (done < 0.9f) DustRing(ground, r * (1.2f + 2.4f * Ease(done / 0.9f)), Lit(light, 0.3f * g * (1f - done / 0.9f)), 0.25f);
+            }
+        }
+
         // The last of it is down: the dust of it hangs over the heap, lifts and drifts off.
         if (done >= 0f && f.Style != CollapseStyle.Burnt)
         {
             int n = N(Math.Clamp((int)(hx * hz * 1.4f) + 4, 5, 12));
             Cloud(ground, done, f.Seed ^ 0x77u, n, r * 0.85f, r * 0.55f, 0.55f, r * 0.5f, r * 1.1f + 0.3f, 4.6f, 0.3f, shade, light, 0.7f);
             if (done < 0.6f) DustRing(ground, r * (1f + 1.2f * Ease(done / 0.6f)), Lit(light, 0.26f * (1f - done / 0.6f)), 0.45f);
+        }
+    }
+
+    /// <summary>
+    /// How many of <paramref name="n"/> puffs the dust of a great fall or a great tower's landing is drawn with: it
+    /// is what there is to see of it, so it is thinned less than the small stuff when much comes down at once.
+    /// </summary>
+    private int Many(int n) => Math.Max(1, (int)(n * Math.Max(_detail, 0.8f) + 0.5f));
+
+    /// <summary>
+    /// The billows of a great building coming down: thick dust bursting out from under its walls all round, one
+    /// billow after another for the <paramref name="lasts"/> seconds it takes to come down. Three in four roll out
+    /// along the ground from the foot of a wall, fast and then slowing, swell, lift a little and thin away: they
+    /// keep low, so what is going over above them is seen over them. The fourth wells up through what is coming
+    /// down from somewhere inside the walls, as far as half the building's <paramref name="high"/> metres: the
+    /// cloud that stands over the heap. More of them come early than late: the first of it going is what raises most.
+    /// </summary>
+    private void Billows(Fall f, float ground, float t, float lasts, float high, Color shade, Color light)
+    {
+        if (t <= 0f) return;
+        float g = f.Great;
+        int n = Many((int)(64 + 76 * g));
+        float life = 3.2f + 1.3f * g;
+        if (t >= lasts + life) return;
+        float hx = (f.X1 - f.X0) * 0.5f, hz = (f.Z1 - f.Z0) * 0.5f;
+        for (int k = 0; k < n; k++)
+        {
+            float q0 = Rand(f.Seed, k * 5 + 701), q1 = Rand(f.Seed, k * 5 + 702), q2 = Rand(f.Seed, k * 5 + 703), q3 = Rand(f.Seed, k * 5 + 704);
+            float share = (k + q0) / n;
+            float own = t - lasts * share * Mathf.Sqrt(share), mine = life * (0.7f + 0.3f * q3);
+            if (own <= 0f || own >= mine) continue;
+            float u = own / mine;
+            float rad = Mathf.Lerp(0.6f, 1.5f + 1.0f * g, Mathf.Sqrt(u)) * (0.75f + 0.5f * q2);
+            bool within = k % 4 == 3;
+            Vector3 at;
+            float lift;
+            if (within)
+            {
+                at = f.Mid + new Vector3((q1 * 2f - 1f) * hx * 0.75f, 0, (q3 * 2f - 1f) * hz * 0.75f);
+                lift = Math.Min((0.7f + 0.9f * q2) * own, high * 0.5f);
+            }
+            else
+            {
+                var (p, away) = Edge(f, q1);
+                at = p + away * ((1.3f + 2.4f * g) * (0.35f + 0.65f * q3) * (1f - Mathf.Exp(-2.4f * own)) - 0.3f);
+                lift = (0.25f + 0.6f * q2) * own;
+            }
+            at += _wind * (0.5f * own * u);
+            at.Y = ground + 0.6f * rad + lift;
+            float a = (within ? 0.62f : 0.8f) * Math.Min(1f, own / 0.14f) * (1f - u * u);
+            // Pale, the dust of stone and mortar, so it shows against the walls it comes from; the shader shades each billow.
+            Billow(at, rad, Lit(shade.Lerp(light, 0.35f + 0.6f * q2), a), q0 * 8f);
         }
     }
 

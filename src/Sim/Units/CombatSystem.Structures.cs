@@ -347,7 +347,10 @@ public sealed partial class CombatSystem
                 Fall(x, y, z);
             }
             if (_changed.Count > 0 || _hurt.Count == 0) continue;
-            // Nothing more is falling: collapse what has lost too much (which may set more falling).
+            // Nothing more is falling: the tops of towers that have lost too much go over (CombatSystem.Parts.cs), and
+            // what goes with them is counted next round, before anything is brought down.
+            if (ToppleTops()) continue;
+            // Collapse what has lost too much (which may set more falling).
             _hurt.Sort((a, c) => a.Id.CompareTo(c.Id));
             Building? previous = null;
             foreach (var b in _hurt)
@@ -374,6 +377,7 @@ public sealed partial class CombatSystem
         b.Gone[k] = true;
         b.Lost += b.Shape.BlockToughness(k);
         _hurt.Add(b);
+        NoteTop(b, k);
     }
 
     /// <summary>

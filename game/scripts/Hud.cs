@@ -4408,10 +4408,12 @@ public partial class Hud : CanvasLayer
         var result = _sim.Economy.CanUpgrade(b);
         string? needs = Needs(to.Requires, to.Faction);
         string key = KeyBindings.Text(b.Def.Trains.Length > 0 ? "upgrade" : "train");
+        // A tower is raised where it stands; everything else takes more ground.
+        bool grows = to.SizeX != b.Def.SizeX || to.SizeZ != b.Def.SizeZ;
         _upgradeButton.Text = b.Upgrade != null
             ? $"Becoming a {to.Name.ToLowerInvariant()}: {100L * Math.Min(b.UpgradeWork, to.BuildTicks) / Math.Max(1, to.BuildTicks)}%"
             : needs != null ? $"{to.Name}: {needs}"
-            : result == PlaceResult.Blocked ? $"{to.Name}: no room round it to grow"
+            : result == PlaceResult.Blocked ? (grows ? $"{to.Name}: no room round it to grow" : $"{to.Name}: no room over it")
             : $"Upgrade to {to.Name.ToLowerInvariant()}  [{key}]   {CostText(to.Cost)}";
         var better = new List<string>();
         int housing = to.Housing - b.Def.Housing;
@@ -4421,9 +4423,15 @@ public partial class Hud : CanvasLayer
         if (to.Sight > b.Def.Sight) better.Add($"sees {to.Sight} columns round it");
         if (b.Def.Raidable && !to.Raidable) better.Add("cannot be captured or burned");
         if (to.Sturdy > b.Def.Sturdy) better.Add("is sturdier");
+        if (to.Aim > b.Def.Aim) better.Add("lets those posted on it aim better still");
+        if (to.Parts.Count > b.Def.Parts.Count) better.Add($"has {to.Parts.Count} towers of its own");
         _upgradeButton.TooltipText =
-            $"Turns this {b.Def.Name.ToLowerInvariant()} into a {to.Name.ToLowerInvariant()}, {to.SizeX} by {to.SizeZ} columns: " +
-            $"it grows from its middle onto the level, free ground round it. A {to.Name.ToLowerInvariant()} " +
+            (grows
+                ? $"Turns this {b.Def.Name.ToLowerInvariant()} into a {to.Name.ToLowerInvariant()}, {to.SizeX} by {to.SizeZ} columns: " +
+                  "it grows from its middle onto the level, free ground round it. "
+                : $"Raises this {b.Def.Name.ToLowerInvariant()} into a {to.Name.ToLowerInvariant()} where it stands, {to.Height} levels high against {b.Def.Height}: " +
+                  "those posted on it come up with it. ") +
+            $"A {to.Name.ToLowerInvariant()} " +
             (better.Count > 0 ? string.Join(", ", better) : "is bigger") +
             ". Workers do the work (automatic ones by themselves; or right click it with workers), and it keeps working as it is until they are done.";
         _upgradeButton.Disabled = result != PlaceResult.Ok;

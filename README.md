@@ -696,7 +696,10 @@ hall (stone below, half-timbering above, a clock and bell tower with a spire) an
 a hoist); then the rest of the common buildings in the same style: the large house, manor, market, smelter (its
 furnace mouth always glowing: A 160), sawmill, mason's yard, hunter's and forester's lodges, fishing hut, quarry,
 mine, siege workshop, field hospital, listening post, dock, great hall, warehouse, great barracks, castle keep,
-shrine, sanctum, foundry and crystal lens; the Orcs' wolf lodge, the boar pen and the crab pots; and the great works:
+shrine, sanctum, foundry and crystal lens; the two top tiers, the citadel (curtain walls of cut stone, a round tower
+under a cone of slates on each corner, a great square tower through a steep slate roof, a gatehouse with a
+portcullis) and the fortress (a stone hall under red tiles, a square tower either side of its gate), each tower
+sculpted in the columns the building's blocks give it so that it goes over by itself; the Orcs' wolf lodge, the boar pen and the crab pots; and the great works:
 the Hall of Legends (a columned hall under a gilded dome), the Beast Throne (a hide longhouse, a throne of tusks),
 the Mountain King's hall (dressed stone, bronze doors, glowing runes), the Shrine of the Moonless Night (a pagoda
 behind a torii gate), the Eldertree (a vast tree, a door in its roots), the Brood Mother's mound (mud, reeds and
@@ -781,8 +784,11 @@ fell with fire or smoke on them, which went on in their wrecks), `jolt`), and wh
 at worst, on falling pieces (`falling_ms`, `falling_worst_ms`), on buildings' dressing, cut models and wrecks
 (`dressing_ms`, `dressing_worst_ms`) and on dust, chips and fire (`collapse_fx_ms`, `collapse_fx_worst_ms`;
 `FrameCost.cs`).
-`scripts/ui-collapse-screenshots.sh` brings a building down each way in test mode and checks them, and
-`scripts/ui-collapse-detail-screenshots.sh` follows one house close up as spearmen hack it down. To film one, run
+`scripts/ui-collapse-screenshots.sh` brings a building down each way in test mode and checks them,
+`scripts/ui-collapse-detail-screenshots.sh` follows one house close up as spearmen hack it down, and
+`scripts/ui-citadel-screenshots.sh` brings down the two buildings with towers of their own: a fortress blown apart,
+a citadel with one tower's top shot off first and then its towers going over one after another, its great tower
+last (`towers_fallen`, `tops_shot_off`, `tops_fallen`, `great_falls` and `fall_rumbles` in `print`). To film one, run
 the game with Godot's `--fixed-fps 60` and take a `shot` every few `ticks`: the frames then come at even steps of the
 match's clock however slowly they are drawn.
 

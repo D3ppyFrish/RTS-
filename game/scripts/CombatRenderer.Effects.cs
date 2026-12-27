@@ -22,11 +22,14 @@ public partial class CombatRenderer
 shader_type spatial;
 render_mode unshaded, BLEND, depth_draw_never, cull_disabled, shadows_disabled;
 uniform float slice_y = 100000.0;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 varying float v_world_y;
+varying float v_size;
 varying vec4 v_fx;
 void vertex() {
-    v_fx = INSTANCE_CUSTOM; // x: the shape (0 a soft disc, 1 a ring, 2 a streak, 3 a flare, 4 an arc, 5 a blade's sweep, 6 an arrowhead, 7 a sight, 8 a shield), y: how white hot its middle is, z: the shape's own number, w: a seed
+    v_fx = INSTANCE_CUSTOM; // x: the shape (0 a soft disc, 1 a ring, 2 a streak, 3 a flare, 4 an arc, 5 a blade's sweep, 6 an arrowhead, 7 a sight, 8 a shield, 9 a billow), y: how white hot its middle is, z: the shape's own number, w: a seed
     v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+    v_size = length(MODEL_MATRIX[0].xyz);
 }
 void fragment() {
     if (v_world_y > slice_y) discard;
@@ -34,6 +37,8 @@ void fragment() {
     float d = length(p);
     float a = 0.0;
     float core = 0.0;
+    float tone = 1.0;
+    float veil = 1.0;
     if (v_fx.x < 0.5) {
         // A soft disc: z is how fast it falls away from the middle. With a seed its edge is uneven, so a puff is not a coin.
         float f = clamp(1.0 - d, 0.0, 1.0);
@@ -96,7 +101,7 @@ void fragment() {
         float tick = (1.0 - smoothstep(0.035, 0.08, min(abs(p.x), abs(p.y)))) * smoothstep(0.42, 0.52, d) * (1.0 - smoothstep(0.86, 0.98, d));
         a = max(ring, tick);
         core = a * a;
-    } else {
+    } else if (v_fx.x < 8.5) {
         // A shield: flat across the top, its sides drawn in to a point below; a bright rim, a faint field and a boss.
         float hw = p.y > 0.0 ? 0.62 : 0.62 * (1.0 - pow(clamp(-p.y / 0.94, 0.0, 1.0), 1.7));
         float e = max(abs(p.x) - hw, p.y - 0.74);
@@ -105,10 +110,25 @@ void fragment() {
         float boss = 1.0 - smoothstep(0.1, 0.17, length(p - vec2(0.0, 0.08)));
         a = inside * max(0.22 + 0.78 * rim, boss);
         core = inside * max(rim * rim, boss);
+    } else {
+        // A billow of thick dust: a full body with a lumpy edge (z is how fast it falls away from the middle, w a seed),
+        // light on top and dark underneath, that thins away where it meets the ground or a wall standing in it: a body
+        // this full cut off by them would be a pane of glass.
+        float f = clamp(1.0 - d, 0.0, 1.0);
+        float turn = atan(p.y, p.x);
+        float lump = 1.0 + (0.2 * sin(turn * 5.0 + v_fx.w * 6.283) + 0.12 * sin(turn * 8.0 - v_fx.w * 17.0)) * (1.0 - f);
+        a = pow(clamp(f * lump, 0.0, 1.0), v_fx.z);
+        tone = 0.84 + 0.24 * smoothstep(-0.8, 0.8, p.y + 0.3 * p.x);
+        float z = textureLod(depth_tex, SCREEN_UV, 0.0).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+        z = z * 2.0 - 1.0;
+#endif
+        vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
+        veil = clamp((VERTEX.z - behind.z / behind.w) / (0.14 * v_size), 0.0, 1.0);
     }
     float hot = core * v_fx.y;
-    ALBEDO = mix(COLOR.rgb, vec3(1.0), hot) * (1.0 + hot * GLARE);
-    ALPHA = clamp(a, 0.0, 1.0) * COLOR.a;
+    ALBEDO = mix(COLOR.rgb, vec3(1.0), hot) * (1.0 + hot * GLARE) * tone;
+    ALPHA = clamp(a, 0.0, 1.0) * COLOR.a * veil;
 }
 ";
 
@@ -323,7 +343,7 @@ void fragment() {
         }
     }
 
-    private const float Disc = 0f, Band = 1f, Line = 2f, Flare = 3f, Bow = 4f, Blade = 5f, Arrowhead = 6f, Sight = 7f, Shield = 8f;
+    private const float Disc = 0f, Band = 1f, Line = 2f, Flare = 3f, Bow = 4f, Blade = 5f, Arrowhead = 6f, Sight = 7f, Shield = 8f, Thick = 9f;
     private const int FlashLights = 4;
 
     private readonly List<Fx> _fx = new();
@@ -767,6 +787,16 @@ void fragment() {
         _puffs.Add(_right * (2 * radius), _up * (2 * radius), _back, p, c, Disc, 0f, falloff, 1f + seed);
     }
 
+    /// <summary>
+    /// A billow of thick dust facing the camera: a full, lumpy body, light on top and dark underneath, that thins away
+    /// where it meets the ground or a wall (the dust of a great building coming down, which a soft puff is too thin for).
+    /// </summary>
+    private void Billow(Vector3 p, float radius, Color c, float seed = 0f, float full = 0.6f)
+    {
+        if (c.A <= 0.004f || radius <= 0f) return;
+        _puffs.Add(_right * (2 * radius), _up * (2 * radius), _back, p, c, Thick, 0f, full, 1f + seed);
+    }
+
     /// <summary>A splash of something wet lying on the ground: a filled spot with an uneven edge.</summary>
     private void Splat(Vector3 p, float radius, Color c, float seed)
     {
@@ -774,10 +804,14 @@ void fragment() {
         _puffs.Add(Vector3.Right * (2 * radius), Vector3.Back * (2 * radius), Vector3.Up, p, c, Disc, 0f, 0.35f, 1f + seed);
     }
 
-    /// <summary>A ring of dust flat on the ground.</summary>
+    /// <summary>
+    /// A ring of dust flat on the ground: a little over it, more the wider it is, since the smoothed ground swells
+    /// and sinks under a wide ring and where it rose through one the ring would be cut off along the ground's facets.
+    /// </summary>
     private void DustRing(Vector3 p, float radius, Color c, float band = 0.3f)
     {
         if (c.A <= 0.004f || radius <= 0f) return;
+        p.Y += Math.Min(0.04f * radius, 0.16f);
         _puffs.Add(Vector3.Right * (2 * radius), Vector3.Back * (2 * radius), Vector3.Up, p, c, Band, 0f, band, 0f);
     }
 

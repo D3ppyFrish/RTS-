@@ -55,8 +55,11 @@ public sealed partial class AutomationSystem
     public const int StorehouseRing = 12;
     /// <summary>Iron ore in store before a Growth governor puts up a smelter.</summary>
     public const int SmelterOre = 20;
-    /// <summary>Columns (along each axis) from the hall's middle to where a Defence governor puts each watchtower.</summary>
-    public const int TowerRing = 9;
+    /// <summary>
+    /// Columns (along each axis) from the hall's middle to where a Defence governor puts each watchtower: far enough
+    /// out that a stone tower there (5 by 5) keeps its column's gap from the hall grown into a citadel (13 by 13).
+    /// </summary>
+    public const int TowerRing = 10;
     /// <summary>How far (columns) from each corner spot a Defence governor looks for room for its watchtower.</summary>
     public const int TowerSlack = 4;
     /// <summary>How far (columns from the hall's middle) a Defence governor looks for dry land when choosing which corners get towers first.</summary>

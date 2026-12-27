@@ -65,11 +65,17 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   finished building is upgraded where it stands into a bigger one of its kind, for that building's cost and
   build time. A house (4 by 4, houses 5) becomes a large house (6 by 6, houses 12; 45 wood, 10 stone) and then a
   manor (8 by 8, houses 25; 60 wood, 60 stone, needs Masonry); a town hall (7 by 7, houses 25, twice as sturdy as other buildings) a great hall
-  (9 by 9, houses 40, as sturdy, trains at 150%, sees 12; 150 wood, 150 stone) and then a castle keep (11 by 11, stone,
-  houses 60, trains at 200%, sees 15, three times as sturdy; 300 stone, 100 wood, 10 iron, needs Masonry); a
+  (9 by 9, houses 40, as sturdy, trains at 150%, sees 12; 150 wood, 150 stone), then a castle keep (11 by 11, stone,
+  houses 60, trains at 200%, sees 15, three times as sturdy; 300 stone, 100 wood, 10 iron, needs Masonry) and last a
+  **citadel** (13 by 13, houses 90, trains at 250%, sees 18, as sturdy as a keep; 250 stone, 120 cut stone from a
+  mason's yard, 150 wood and 30 iron, 4 minutes of work, needs Masonry): a castle with a tower at each corner and
+  a great tower through its roof, 23 levels to its top (see Towers of a building under Combat); a
   storehouse a warehouse (7 by 7, sturdier, and cannot be captured or burned; 50 wood, 40 stone); a barracks a
-  great barracks (8 by 7, trains at 175%; 80 wood, 60 stone); a smelter a foundry (5 by 5, smelts at 200%, two
-  workers; 60 stone, 20 wood); and a farm a large farm (9 by 9, four farmers; 30 wood). An upgrade trains what
+  great barracks (8 by 7, trains at 175%; 80 wood, 60 stone) and then a **fortress** (10 by 9, stone, trains at
+  250%, three times as sturdy; 120 stone, 80 cut stone, 80 wood and 20 iron, needs Masonry), with a tower either
+  side of its door; a smelter a foundry (5 by 5, smelts at 200%, two
+  workers; 60 stone, 20 wood); and a farm a large farm (9 by 9, four farmers; 30 wood). A stone tower is raised
+  into a great tower the same way, where it stands (see Towers under Walls). An upgrade trains what
   the building it came from trains. It grows from its middle, half the extra columns on each side (the odd
   one on the far side), so it needs room round it: the new footprint must be on the map, keep the one-column
   gap from other buildings and from city-states, and the new ground must be within a block of the
@@ -77,6 +83,7 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   ordered, and is builders' work; meanwhile the building works as it is, and nothing can be put on the ground
   it is to grow onto. Once the work is done, idle units on that ground are sent off it (it waits up to 10
   seconds for them), then the old building comes down and the new one stands whole on the levelled ground.
+  A unit the new blocks go up round comes up on top of them, however high that is (`EconomySystem.LiftOnto`).
 - **Plans** (`PlanCommand`, issue #92): a building marked out but not paid for or built, so it can be
   placed before the player can afford it. It needs the same ground and gap as a site (and the tech),
   keeps its footprint free of other buildings, and leaves the ground as it is. A `WorkCommand` on a plan
@@ -1011,6 +1018,36 @@ All the numbers are first guesses for playtesting.
   cleared for wood), stone and tiles as stone rubble, thatch and hive earth as plain rubble, so a ruin's heap
   shows what stood there. The same blow brings the same building down the same way every time, and a replay
   plays it again. A building site falls as what stands of it; one with nothing built yet is just gone.
+- **Towers of a building** (`"parts"` in `data/buildings.json`, `BuildingPart`, `BuildingDef.Parts`/`PartAt`/`FreeFrom`,
+  `CombatSystem.Parts.cs`, `PhysicsSystem.PlanStaged`/`PlanTower`/`ToppleTop`; `BuildingPartsTests`). The two
+  biggest buildings have towers of their own. The **citadel** has a solid tower 3 by 3 at each corner, 14 levels
+  to its eaves against the walls' 9, and a hollow great tower 5 by 5 through the middle of its roof: 20 levels of
+  wall under a roof of its own, 23 to the top. The **fortress** has a solid tower 3 by 3, 11 levels, either side
+  of its door. A tower stands in columns of its own from the ground up, and makes its building tougher by what
+  of it stands outside the walls and roof: a citadel takes 72,954 damage to bring down (half its 145,908)
+  against a castle keep's 40,237. A hive-shaped one (the Deepfolk's) is one mound as tall as its walls and
+  roof, with no towers.
+  - **A tower's top can be shot off** while the building stands. Blows knock blocks out of the column nearest
+    the attacker as ever, so those who go for a tower take it apart from the top. A tower's top is what of it
+    stands free of the walls and roof beside it (`FreeFrom`); once a third of the top's toughness is gone
+    (`CombatSystem.TopLostShare`), the rest of the top goes over as one piece, away from the last blow and
+    outwards, clear of the building's own ground. It comes down in a lane as a tower does (above): it crushes
+    the units it lands on for 80 and wrecks or flattens what stands there, soldiers step out of its way, and
+    it leaves its blocks as rubble. The building stands on without it, and what the tower lost counts toward
+    the half that brings the whole building down (`CombatSystem.TopsShotOff`, `PhysicsSystem.TopsFallen`).
+  - **It comes down in stages** (`PlanStaged`). When the building falls, the towers on its edge go over first,
+    one every 10 ticks (`TowerGap`), the nearest to the blow first, each as a tower does: all of it from a
+    quarter of the way up as one piece, what is under that crumbling on the building's ground, the foot
+    turning to rubble last. Those on the side the blow came from go over sideways, along the wall, and those on
+    the far side away from the blow; all of them outwards, onto whatever stands beside the building. 16 ticks
+    after the first tower starts to lean (`BodyDelay`) the rest starts to come down the way its style says
+    (caved in, flattened, slumped). A tower inside it (the citadel's great tower) stands on alone over the
+    ruin for 8 ticks after the last of the walls is down (`InnerPause`), then goes over whole, away from the
+    blow, across the ruin and out past it: 15 levels of it, in a lane of its own. A citadel hacked down is a
+    heap 7 seconds after the blow that felled it, its great tower the last to land. One **blown apart** goes
+    first itself, and its towers after it 6 ticks apart (`TowerRush`), the way the blast went now that nothing
+    stands in their way. A tower whose top was shot off already goes over as what is left of it. Nothing is
+    lost: a citadel leaves its 1,334 blocks as rubble, wherever they landed.
 - **Thick walls topple** (issue #53; `"thick"` in `data/buildings.json`, `"blast"` in `data/units.json`,
   `"thick"` in `data/roles.json`, `CombatSystem.Topple`, `PhysicsSystem.Topple`): wooden and stone walls,
   gates, facings and towers are thick and solid (a barrier is not). Blows struck at them close up get little
@@ -1098,23 +1135,33 @@ All the numbers are first guesses for playtesting.
   goods go (at most 256); `Stretch = false` takes only the one. A unit standing on a wall that grows is
   lifted with it.
 - **Towers** (`"kind": "tower"`, `TakesPlaceOf`, `Absorb`; `"aim"` in the data): a **watchtower** (3 by 3
-  columns, 7 high, a timber frame; 30 wood, 25 seconds of work) and a **stone tower** (5 by 5, 9 high;
-  60 cut stone (from a mason's yard, see Economy) and 20 wood, 60 seconds, needs masonry). A tower is solid to its deck, so nothing walks or
+  columns, 7 high, a timber frame; 30 wood, 25 seconds of work), a **stone tower** (5 by 5, 9 high;
+  60 cut stone (from a mason's yard, see Economy) and 20 wood, 60 seconds, needs masonry) and a **great tower**
+  (5 by 5, 15 high; 90 cut stone, 30 wood and 10 iron, 90 seconds, needs masonry), which is not placed: a
+  finished stone tower is raised into one where it stands (`UpgradeCommand`, the Upgrade button), standing and
+  working as it is until its builders are done; then it is six levels taller, and those posted on it come up
+  with it. A tower is solid to its deck, so nothing walks or
   shoots through it. It is placed like any building, on open ground, where it keeps no distance from walls
   (a wall runs right up to it); or onto the player's own finished walls and facings, any that lie wholly
   under it. Those stand as they are, and hold, while the tower goes up round and over them; when it is done
   they are part of it. A stone tower put over a watchtower takes its place the same way. A tower is not put
-  over a gate, a wall that is still a site, or anyone else's wall, and it has no upgrade. A tower sees far,
-  14 columns from a watchtower and 18 from a stone tower, against 2 for a wall, so with fog of war on it
+  over a gate, a wall that is still a site, or anyone else's wall; a watchtower has no upgrade (a stone tower
+  is put over it), and a stone tower's is the great tower. A tower sees far,
+  14 columns from a watchtower, 18 from a stone tower and 22 from a great tower, against 2 for a wall, so with fog of war on it
   shows who is coming long before they reach it. Ranged units are posted on it as on a wall (below), and
   those on a tower **aim better**: of the shots that would miss because the target is in the dark or the
-  rain, half land from a watchtower and three in four from a stone tower, and 10 and 15 more shots in a
+  rain, half land from a watchtower, three in four from a stone tower and nine in ten from a great tower, and
+  10, 15 and 18 more shots in a
   hundred find the head (taken from the legs first, then the arms). Units up there hold their ground and
-  see no further than they otherwise would; it is the tower that sees.
+  see no further than they otherwise would; it is the tower that sees. A great tower that falls goes over
+  whole, as every tower does (How a building comes down, above), and reaches 12 columns: it is the tallest
+  thing a player builds but the citadel. At 15 levels it is out of reach of siege ladders, siege towers, earth
+  ramps and Clan Kage's climbers, which all go up 10 levels at most: an enemy does not take its top, the tower
+  has to be brought down.
 - **Posts** (`PostCommand`): ranged units that fight (archers, mages and the like) are posted on top of a
   finished wall, gate or tower that has a walk, one to a column, along the **edge of the deck**, where the
   battlements are: the columns with a side that has nothing as high beside it. So a stone wall holds two
-  rows, one on each face, and a tower a ring (8 on a watchtower, 16 on a stone tower). Each unit takes the
+  rows, one on each face, and a tower a ring (8 on a watchtower, 16 on a stone tower or a great tower). Each unit takes the
   free column nearest the one named, within 12 columns of it, walks to the foot of the wall nearest it
   (the ground within 2 columns of its post) and climbs (half a second a level). Up there it shoots over the
   wall both ways with the reach, sight and aim of high ground (above), and leans out over the edge: its
@@ -1558,7 +1605,7 @@ its commands played back ends the same. An order of the player's always comes fi
   above, then a quarry when stone runs short (any focus: once you have 8 workers, less than 40 stone and no
   quarry in the town; issue #317), then what its focus wants. Growth wants a storehouse at least 12 columns out once you have 10
   workers, then a smelter once you have 20 iron ore; Army wants a barracks; Defence wants a barracks, then a
-  watchtower at each of the four corners 9 columns out from the hall, the corners that face the most dry land
+  watchtower at each of the four corners 10 columns out from the hall, the corners that face the most dry land
   (out to 32 columns) first, since enemies on foot come that way and not across water. The governor (and the
   houses and farms put up for all-automatic workers) plans its town so it never boxes itself in or gets in your
   way (issue #51, `AutomationSystem.TownPlan.cs`). Every building is given room for every upgrade (a hall to a
@@ -1598,11 +1645,13 @@ its commands played back ends the same. An order of the player's always comes fi
   upgraded, it upgrades the first building wanted, in its focus's order: Growth looks at the hall, houses, farms,
   smelters, storehouses, then barracks; Army at barracks first, then the hall, houses, farms, storehouses and
   smelters; Defence at storehouses (a warehouse cannot be captured or burned), barracks, the hall, houses, farms
-  and smelters. The hall is always worth growing (a great hall, then a castle keep); a house only while fewer than
+  and smelters. The hall is always worth growing (a great hall, then a castle keep, then a citadel once there is cut
+  stone to spare: a governor puts up no mason's yard itself); a house only while fewer than
   8 places are free in your housing; a farm while every farm place is worked; a barracks under Army or Defence, or
   for a Growth governor in On mode keeping its guard; a storehouse under Defence or once you have seen an enemy
   building; a smelter while 40 iron ore waits in store. Of a kind, the one nearest the hall goes first; one with no
-  room to grow is passed over, and a tier you lack the tech for (masonry for a manor or a castle keep) waits. In
+  room to grow is passed over, and a tier you lack the tech for (masonry for a manor, a castle keep, a citadel or a
+  fortress) waits. In
   Zones mode the grown building must stay wholly inside a zone of its kind (the hall needs none), and in any mode
   nothing grows onto a keep-clear zone. It pays only out of what you can spare, as for strengthening the wall: 100
   wood, and 60 stone when it takes stone, stay in hand after paying. The automatic workers build it like any

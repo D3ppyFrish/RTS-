@@ -9,6 +9,13 @@
 // deck) or hive (the Deepfolk's packed, resin-hard earth); chimney adds a stone chimney. mound: true makes it
 // a mound like an ant hill instead of walls and a roof: round at the foot, straight sides wallHeight high,
 // then a rounded top, all of its wall material (no roof).
+// parts (optional, a building with walls and a roof only) lists towers and the like standing in columns of their own inside
+// the footprint: each is { "at": [x, z], "size": [x, z], "height": 14 }, a box of walls height levels high from the ground
+// with a stepped roof of its own, of the building's wall and roof materials unless it names its own ("roof": "none" for a
+// flat top), hollow unless "solid": true. In its columns the building has the part's blocks and none of its own; no two
+// parts share a column, and none stands on the door. A part that rises well over the roof round it is a tower: once blows
+// have knocked out a third of what stands free of the roof, the rest of its top goes over while the building stands, and
+// when the building falls its towers go over one after another (see "Buildings coming down" in docs/rules.md).
 // Buildings come in tiers. upgrade (optional; not lights, totems or bridges) names the building this one is
 // turned into where it stands, for that building's cost and buildTime: a building named as an upgrade is never
 // laid as it is, only reached by upgrading. An upgrade is of the same kind and at least as tall; a wall, gate
@@ -95,7 +102,19 @@
   { "id": "castle_keep", "name": "Castle keep", "kind": "town_hall", "size": [11, 11], "wallHeight": 8,
     "wall": "stone_brick", "roof": "roof_tile", "chimney": true, "icon": "town_hall", "requires": "masonry",
     "cost": { "stone": 300, "wood": 100, "iron": 10 }, "buildTime": 150, "housing": 60, "storage": true, "sight": 15,
-    "light": 6, "sturdy": 3, "speed": 200 },
+    "light": 6, "sturdy": 3, "speed": 200, "upgrade": "citadel" },
+  // The citadel, the last tier of the town hall: a castle with a tower at each corner standing over its walls and a
+  // great tower rising through its roof, built of cut stone. Its towers come down one at a time (see parts above).
+  { "id": "citadel", "name": "Citadel", "kind": "town_hall", "size": [13, 13], "wallHeight": 9,
+    "wall": "stone_brick", "roof": "roof_tile", "icon": "town_hall", "requires": "masonry",
+    "cost": { "stone": 250, "cut_stone": 120, "wood": 150, "iron": 30 }, "buildTime": 240, "housing": 90, "storage": true,
+    "sight": 18, "light": 8, "sturdy": 3, "speed": 250,
+    "parts": [
+      { "at": [0, 0], "size": [3, 3], "height": 14, "solid": true },
+      { "at": [10, 0], "size": [3, 3], "height": 14, "solid": true },
+      { "at": [0, 10], "size": [3, 3], "height": 14, "solid": true },
+      { "at": [10, 10], "size": [3, 3], "height": 14, "solid": true },
+      { "at": [4, 4], "size": [5, 5], "height": 20 } ] },
   { "id": "storehouse", "name": "Storehouse", "kind": "storehouse", "size": [5, 5], "wallHeight": 3,
     "wall": "planks", "roof": "roof_tile",
     "cost": { "wood": 40 }, "buildTime": 20, "storage": true, "raidable": true, "light": 3, "upgrade": "warehouse" },
@@ -122,7 +141,14 @@
     "cost": { "wood": 80, "stone": 20 }, "buildTime": 30, "light": 3, "upgrade": "great_barracks" },
   { "id": "great_barracks", "name": "Great barracks", "kind": "barracks", "size": [8, 7], "wallHeight": 4,
     "wall": "planks", "footing": "stone_brick", "roof": "roof_tile", "icon": "barracks",
-    "cost": { "wood": 80, "stone": 60 }, "buildTime": 40, "light": 4, "sturdy": 2, "speed": 175 },
+    "cost": { "wood": 80, "stone": 60 }, "buildTime": 40, "light": 4, "sturdy": 2, "speed": 175, "upgrade": "fortress" },
+  // The fortress, the last tier of the barracks: a stone hall with a tower either side of its door.
+  { "id": "fortress", "name": "Fortress", "kind": "barracks", "size": [10, 9], "wallHeight": 6,
+    "wall": "stone_brick", "roof": "roof_tile", "icon": "barracks", "requires": "masonry",
+    "cost": { "stone": 120, "cut_stone": 80, "wood": 80, "iron": 20 }, "buildTime": 90, "light": 5, "sturdy": 3, "speed": 250,
+    "parts": [
+      { "at": [0, 6], "size": [3, 3], "height": 11, "solid": true },
+      { "at": [7, 6], "size": [3, 3], "height": 11, "solid": true } ] },
   { "id": "siege_workshop", "name": "Siege workshop", "kind": "barracks", "size": [6, 6], "wallHeight": 3,
     "wall": "planks", "footing": "stone_brick", "roof": "thatch", "icon": "catapult",
     "cost": { "wood": 40, "planks": 40, "stone": 20 }, "buildTime": 35, "requires": "smelting", "light": 3, "mends": 3 },
@@ -189,6 +215,11 @@
     "cost": { "wood": 30 }, "buildTime": 25, "sight": 14, "thick": true, "sturdy": 2, "walkway": true, "aim": 50, "icon": "tower" },
   { "id": "stone_tower", "name": "Stone tower", "kind": "tower", "size": [5, 5], "wallHeight": 9, "wall": "rampart",
     "cost": { "cut_stone": 60, "wood": 20 }, "buildTime": 60, "sight": 18, "thick": true, "walkway": true, "aim": 75, "icon": "tower",
+    "requires": "masonry", "upgrade": "great_tower" },
+  // The great tower: a stone tower raised half as high again on the same ground. Too high for ladders and siege towers
+  // (they reach 10), it sees and shoots further than anything else, and when it goes over it reaches as far.
+  { "id": "great_tower", "name": "Great tower", "kind": "tower", "size": [5, 5], "wallHeight": 15, "wall": "rampart",
+    "cost": { "cut_stone": 90, "wood": 30, "iron": 10 }, "buildTime": 90, "sight": 22, "thick": true, "walkway": true, "aim": 90, "icon": "tower",
     "requires": "masonry" },
   { "id": "listening_post", "name": "Listening post", "kind": "listening_post", "size": [2, 2], "wallHeight": 2,
     "wall": "planks", "footing": "stone_brick", "roof": "thatch", "icon": "ear",
