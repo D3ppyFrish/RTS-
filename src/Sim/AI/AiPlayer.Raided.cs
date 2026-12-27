@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Rts.Sim.Units;
 
@@ -9,10 +10,44 @@ namespace Rts.Sim.AI;
 // it from then on, wherever it lies (the raiders' trail leads home), and its hunting parties go for that camp before
 // any other lair it can beat (AiPlayer.Hunt.cs), so the raids stop and the hoard comes back. Other monsters stay
 // neutral to it, as before: only those out raiding it now count.
+//
+// A big raid (one worth a starting army or more: a warlord's warband hunting it above all) is a force to reckon with,
+// not a few raiders. While one is out against it Hard keeps soldiers at home worth RaidGuardPercent of the raiders
+// whenever a party or a wave would leave (HomeGuardPercent), and its defence waits for the whole of it in line by the
+// town hall, however few of the raiders are in sight yet (Defend). Before this a warlord who goes for whoever walks
+// alone took its foray, its hunting party, the two armies of its attack on the road and the soldiers sent after them a
+// few at a time, and then its town with the handful left there: 81 soldiers in eight minutes, for none of his. A few
+// gnolls at a storehouse are met as before.
 public sealed partial class AiPlayer
 {
+    /// <summary>
+    /// Hard: the soldiers a party or a wave leaves at home while a big raid is out against it (see <see cref="BigRaid"/>)
+    /// are worth at least this share (percent) of the raiders (and never fewer than the usual guard).
+    /// </summary>
+    public const int RaidGuardPercent = 150;
+
     // The monsters out raiding it now, by id, sorted; refreshed at the start of every Think.
     private readonly List<int> _raiders = new();
+
+    // What the monsters out raiding it now are worth together (those that fight).
+    private long _raidPower;
+
+    /// <summary>What the monsters out raiding it now are worth together (see <see cref="Power"/>).</summary>
+    public long RaidPower => _raidPower;
+
+    /// <summary>True while the monsters out raiding it are a force to reckon with: worth what it started with, or more.</summary>
+    public bool BigRaid => _raidPower > 0 && _raidPower >= _startPower;
+
+    /// <summary>
+    /// The share (percent) of the soldiers in <paramref name="home"/> that it takes to be worth
+    /// <see cref="RaidGuardPercent"/> of a big raid out against it now: 0 with none out, 100 if all of them are not enough.
+    /// </summary>
+    private int RaidGuardShare(Simulation sim, List<int> home)
+    {
+        if (!BigRaid || home.Count == 0) return 0;
+        long mine = PowerOf(sim, home);
+        return mine <= 0 ? 100 : (int)Math.Min(100, (_raidPower * RaidGuardPercent + mine - 1) / mine);
+    }
 
     // The lairs that have sent a raid at it, by id, in the order they first did.
     private readonly List<int> _raidedBy = new();
@@ -68,6 +103,14 @@ public sealed partial class AiPlayer
         if (sim.Survival == Player)
             foreach (var wave in sim.Waves.Out) _raiders.AddRange(wave.Monsters);
         if (_raiders.Count > 1) _raiders.Sort();
+        _raidPower = 0;
+        foreach (int id in _raiders)
+        {
+            int i = sim.Units.IndexOf(id);
+            if (i < 0) continue;
+            var def = sim.Content.Units[sim.Units.Def[i]];
+            if (def.CanAttack) _raidPower += Power(def, sim.Units.Hp[i]);
+        }
     }
 
     /// <summary>True if unit i is a monster out raiding it now (see <see cref="SeeRaiders"/>).</summary>

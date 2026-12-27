@@ -14,7 +14,10 @@ namespace Rts.Sim.Units;
 /// it is going scrambles up the bank, at most <see cref="ScrambleHeight"/> blocks of natural ground (never a wall,
 /// a building or a chasm's sides), onto ground it can walk on from, and carries on (<see cref="ScrambleOut"/>).
 /// When the nearest such bank is not beside it, it walks to the foot of it first, and scrambles up there when it is
-/// next sent somewhere it cannot walk to.</item>
+/// next sent somewhere it cannot walk to. A pit inside a pit (ground cratered twice on one spot: a pack of rockmaws
+/// bursting up together, catapult stones landing on each other) has no bank that leads straight out: there it scrambles
+/// up onto the ledge that leads out in the fewest scrambles, <see cref="ScrambleStages"/> at most, and on from there
+/// the same way.</item>
 /// </list>
 /// </summary>
 public sealed partial class UnitMovement
@@ -31,6 +34,12 @@ public sealed partial class UnitMovement
     /// </summary>
     public const int ScrambleHeight = 2;
 
+    /// <summary>
+    /// Most banks a trapped unit scrambles up one after the other to get out, from ledge to ledge: a pit inside a pit
+    /// takes two.
+    /// </summary>
+    public const int ScrambleStages = 3;
+
     /// <summary>Times a unit scrambled up out of a trap since the match began.</summary>
     public long Scrambles { get; private set; }
 
@@ -40,6 +49,11 @@ public sealed partial class UnitMovement
     private readonly List<int> _trapOrder = new();
     private readonly List<int> _trapDepth = new();
     private readonly Queue<int> _trapOpen = new();
+    // Scrambling out in stages: the ledges beside the trap that are traps themselves (the first scramble that gets to
+    // each, and where it would stand then), those a scramble further on, every place looked at, and one ledge's places.
+    private readonly List<(int Foot, int Top, int At)> _ledges = new(), _ledgesOn = new();
+    private readonly HashSet<int> _staged = new();
+    private readonly List<int> _ledge = new();
 
     /// <summary>True if a unit at <paramref name="node"/> can walk to more than <see cref="TrapLimit"/> places: it is not in a trap.</summary>
     private bool OutInTheOpen(int node, HashSet<int> found) => _sim.Walkable.ReachesMoreThan(node, TrapLimit, found);
@@ -116,6 +130,7 @@ public sealed partial class UnitMovement
         }
         // The nearest foot of a bank up out of it, then the top nearest where it is going.
         _notOut.Clear();
+        _ledges.Clear();
         int bestFoot = -1, bestTop = -1, bestDepth = int.MaxValue;
         long bestScore = long.MaxValue;
         for (int k = 0; k < _trapOrder.Count && _trapDepth[k] <= bestDepth; k++)
@@ -134,13 +149,16 @@ public sealed partial class UnitMovement
                     if (!Scrambleable(w, fx, fz, fy, tx, tz, ty)) continue;
                     if (!OutInTheOpen(top, _beyond))
                     {
+                        // A ledge that is a trap itself: the way out may go on from it (see ScrambleInStages).
                         _notOut.UnionWith(_beyond);
+                        _ledges.Add((a, top, top));
                         continue;
                     }
                     (bestFoot, bestTop, bestDepth, bestScore) = (a, top, _trapDepth[k], score);
                 }
             }
         }
+        if (bestFoot < 0) (bestFoot, bestTop) = ScrambleInStages();
         if (bestFoot < 0) return false;
         if (bestFoot != start)
         {
@@ -161,5 +179,50 @@ public sealed partial class UnitMovement
         u.Blocked[i] = 0;
         Scrambles++;
         return true;
+    }
+
+    /// <summary>
+    /// No bank of the trap (in <see cref="_trap"/>) leads straight out, but it has ledges a unit could scramble up onto
+    /// that are traps themselves (in <see cref="_ledges"/>, nearest foot first): the first scramble, its foot in the
+    /// trap and its top, of the fewest that lead out from ledge to ledge, <see cref="ScrambleStages"/> at most; (-1, -1)
+    /// if none does. Each ledge is looked at once, for the scramble that got to it first.
+    /// </summary>
+    private (int Foot, int Top) ScrambleInStages()
+    {
+        if (_ledges.Count == 0) return (-1, -1);
+        var g = _sim.Walkable;
+        var w = _sim.World;
+        _staged.Clear();
+        _staged.UnionWith(_trap);
+        var now = _ledges;
+        var next = _ledgesOn;
+        for (int stage = 2; stage <= ScrambleStages && now.Count > 0; stage++)
+        {
+            next.Clear();
+            foreach (var (foot, top, at) in now)
+            {
+                if (!_staged.Add(at)) continue;
+                // Everywhere it could walk to from up there (few places: the ledge is a trap), and the banks beside them.
+                _ledge.Clear();
+                _ledge.Add(at);
+                for (int k = 0; k < _ledge.Count; k++)
+                    for (int d = 0; d < 8; d++)
+                        if (g.Step(_ledge[k], d) is >= 0 and int b && _staged.Add(b)) _ledge.Add(b);
+                foreach (int a in _ledge)
+                {
+                    int fx = g.ColumnX(a), fz = g.ColumnZ(a), fy = g.Level(a);
+                    foreach (var (sx, sz) in Sides)
+                        for (int ty = fy + Walk.MaxClimb + 1; ty <= fy + ScrambleHeight; ty++)
+                        {
+                            int on = g.Node(fx + sx, fz + sz, ty);
+                            if (on < 0 || _staged.Contains(on) || !Scrambleable(w, fx, fz, fy, fx + sx, fz + sz, ty)) continue;
+                            if (OutInTheOpen(on, _beyond)) return (foot, top);
+                            next.Add((foot, top, on));
+                        }
+                }
+            }
+            (now, next) = (next, now);
+        }
+        return (-1, -1);
     }
 }
