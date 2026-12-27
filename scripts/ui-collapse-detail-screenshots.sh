@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for a building brought down in a fight, seen close up, in test mode: six of your
-# spearmen are sent at an Orc house on the open grass by the start. Hacked at from the west it loses blocks (its
+# spearmen are sent at an Orc house on the open grass by the start, a well behind it (no torch takes within a well's
+# reach, see "Sacking a town" in docs/rules.md: without it their first blow would set the house alight and it would
+# burn down, which scripts/ui-sack-screenshots.sh shows). Hacked at from the west it loses blocks (its
 # model is drawn without them and smokes from the breaches), then caves in: the roof goes in from the side the
 # blows land on and the walls fold in after it, each piece a piece of the house as it stood, with dust and chips
 # where it lands, and a heap of broken timbers is left. Saves PNGs to OUT_DIR and fails if the UI state is not as
@@ -16,13 +18,14 @@ dotnet build game/Game.csproj -v q -nologo >/dev/null
 fail() { echo "UI collapse detail test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 
-# Seed 1234, west start: the meadow south-east of the town hall. The Orcs' house (player 1) at 166..169 x 402..405
-# and your spearmen west of it, seen from the south. They are selected and sent at it and the camera goes in close;
+# Seed 1234, west start: the meadow south-east of the town hall. The Orcs' house (player 1) at 166..169 x 402..405,
+# their well north-east of it, and your spearmen west of it, seen from the south. They are selected and sent at it and the camera goes in close;
 # once it has lost 60% of what it can take it is looked at, and then followed down six ticks at a time, each shot
 # taken paused.
 STEPS="
 wait 20
 building house 166,402 1
+building well 171,398 1
 spawn spearman 160,404 6
 ticks 5
 key f1
@@ -90,6 +93,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[0]}" selected)" -eq 6 ] || fail "the six spearmen are not selected: ${UI[0]}"
 [ "$(field "${UI[0]}" collapses)" = 0,0,0,0,0,0,0 ] || fail "the house fell too soon: ${UI[0]}"
 [ "$(field "${UI[0]}" wrecks)" -eq 0 ] || fail "the house is coming down already: ${UI[0]}"
+[ "$(field "${UI[0]}" torches_lit)" -eq 0 ] || fail "a torch was put to the house in the well's reach: ${UI[0]}"
 [ "$(field "${UI[0]}" broken_models)" -ge 1 ] || fail "the damaged house is not drawn as its model with blocks gone: ${UI[0]}"
 [ "$(field "${UI[0]}" building_smokes)" -ge 1 ] || fail "no smoke from the damaged house: ${UI[0]}"
 
