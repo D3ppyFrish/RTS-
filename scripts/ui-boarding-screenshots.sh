@@ -46,7 +46,10 @@ camera 418,272 100 35 18
 wait 3
 print
 shot $OUT/ui-boarding-grapples.png
-ticks 40
+camera 418,272 60 40 14
+untilcross 1
+shot $OUT/ui-boarding-leap.png
+ticks 20
 camera 418,272 80 40 14
 wait 3
 print
@@ -70,5 +73,5 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[3]}" grappling)" -eq 1 ] || fail "your ship is not grappling: ${UI[3]}"
 [ "$(field "${UI[4]}" boarders_crossed)" -ge 1 ] || fail "nobody crossed onto the enemy deck: ${UI[4]}"
 [ "$(field "${UI[5]}" boats_taken)" -eq 1 ] && [ "$(field "${UI[5]}" ships)" -eq 2 ] || fail "the enemy ship was not taken: ${UI[5]}"
-[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 3 ] || fail "missing screenshots"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 4 ] || fail "missing screenshots"
 echo "UI boarding screenshot test OK: $OUT"

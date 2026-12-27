@@ -435,7 +435,23 @@ All the numbers are first guesses for playtesting.
   seats (a fishing boat, a bombard ship) has no deck to fight on: it **strikes its colours** as soon as the grapples
   hold, if the grappler has a melee fighter aboard; an empty grappler only holds it fast. Enemy boarders are never put
   ashore by the boat's owner, a grappling schooner does not shoot its crossbow while it hauls on the lines, and any
-  order to the grappler casts the grapples off. Computer players do not board yet. All numbers are first guesses.
+  order to the grappler casts the grapples off. In the game boarders **leap from rail to rail** on a high arc
+  (`UnitRenderer.Leap`, a look only). All numbers are first guesses.
+  - **Pirates board too** (`PirateTests`, `MonsterSystem.Pirates.cs`): a pirate sloop going after a boat with a deck (a
+    ship, a schooner) grapples it instead of shooting it when boarding wins (`BoatSystem.BoardingWins`: its raiders aboard
+    have half again the crew's hit points, so an empty deck always), once a boat; a fishing boat it still sinks with its
+    gun. Once its raiders have taken the prize they strip it (its goods into the sloop's hold as far as they fit, only more
+    of the same good if the hold has some; the rest lost), come back aboard the sloop if it lies within 10 blocks, and
+    scuttle it: whoever is still aboard goes down with it. A grapple that comes to nothing falls back on the gun.
+  - **Repelling boarders** (`SeaWatchTests`, `BoatSystem.Grappling`): a warship on sea watch counts an enemy boat
+    grappling (or closing to grapple) a boat of its side's as one hitting its charge: it goes for it first, even past an
+    enemy fleet that outguns its side.
+  - **Marines** (`AiShipTests`, `AI/AiPlayer.Marines.cs`): computer players from Normal up man their warships that are not
+    bombard ships with **2 melee soldiers** each, so their sea watch boards what it can take and their decks are fought
+    for: every 30 seconds while no ferry is under way, the empty cruiser nearest home in good repair (at least 65% of its
+    hit points) and not fighting puts in by the dock, the 2 home soldiers nearest the dock (not heroes, colossi, riders or
+    monsters, and only while 4 more stay home) walk aboard, and after up to 25 seconds it goes back on watch. Marines are
+    left out of the home soldiers that waves and parties take.
 - **The bombard ship** (`BombardShipTests`; `"sails": true` in `data/units.json`, `UnitDef.Sails`,
   `BoatSystem.Chase`): the dock also builds the **bombard ship** (60 planks, 60 wood, 20 iron, 40 food, 45
   seconds, needs Smelting), a siege engine of the siege role that sails like a ship, but only on the sea (deep-draft: see the two-tier navy below), and carries nobody (no seats:

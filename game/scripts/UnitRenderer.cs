@@ -317,6 +317,53 @@ public partial class UnitRenderer : Node3D
     /// (blocks) and how high off the ground. A look only: the rules never move it.
     /// </summary>
     private readonly Dictionary<int, (float X, float Z, float Up)> _knocks = new();
+
+    /// <summary>Seconds a boarder takes to leap from one deck to another (see <see cref="Leap"/>).</summary>
+    private const float LeapTime = 0.6f;
+    /// <summary>How high (blocks) over the line between the decks a leaping boarder's arc rises.</summary>
+    private const float LeapHeight = 1.6f;
+    // Per unit id aboard a boat: the boat it was on at the last frame, where it was drawn, and a leap under way from
+    // there to its new deck (the time it began, -1 for none). The look only: the rules move it from deck to deck at once.
+    private readonly Dictionary<int, (int Boat, float X, float Y, float Z, float FromX, float FromY, float FromZ, float Since)> _decks = new();
+
+    /// <summary>
+    /// Where unit <paramref name="id"/>, aboard <paramref name="boat"/> and drawn at (x, y, z), is drawn while it leaps: one
+    /// that was on another boat's deck a moment ago (crossing in a boarding action) springs from where it stood there to its
+    /// new place on a high arc over <see cref="LeapTime"/> seconds. Elsewhere where it is.
+    /// </summary>
+    private (float X, float Y, float Z) Leap(int id, int boat, float x, float y, float z)
+    {
+        float now = Time.GetTicksMsec() / 1000f;
+        if (!_decks.TryGetValue(id, out var d))
+        {
+            _decks[id] = (boat, x, y, z, 0f, 0f, 0f, -1f);
+            return (x, y, z);
+        }
+        if (d.Boat != boat) d = (boat, d.X, d.Y, d.Z, d.X, d.Y, d.Z, now);
+        float t = d.Since < 0f ? 1f : (now - d.Since) / LeapTime;
+        float dx = x, dy = y, dz = z;
+        if (t < 1f)
+        {
+            float e = t * t * (3f - 2f * t);
+            dx = Mathf.Lerp(d.FromX, x, e);
+            dz = Mathf.Lerp(d.FromZ, z, e);
+            dy = Mathf.Lerp(d.FromY, y, e) + LeapHeight * 4f * t * (1f - t);
+        }
+        else d.Since = -1f;
+        _decks[id] = (boat, dx, dy, dz, d.FromX, d.FromY, d.FromZ, d.Since);
+        return (dx, dy, dz);
+    }
+    /// <summary>Boarders in mid-leap from one deck to another now (for <c>print</c>).</summary>
+    public int Leaping
+    {
+        get
+        {
+            int n = 0;
+            foreach (var d in _decks.Values)
+                if (d.Since >= 0f) n++;
+            return n;
+        }
+    }
     /// <summary>Units drawn thrown about by a combo move, and bodies thrown by a finisher, so far (for scripted checks).</summary>
     public int ComboKnocks { get; private set; }
     public int ComboThrown { get; private set; }
@@ -916,6 +963,9 @@ void fragment() {
             else (drawn.Y, drawn.VY) = Follow(drawn.Y, drawn.VY, y, delta);
             y = drawn.Y;
             drawn.Seen = true;
+            // Boarders crossing onto an enemy deck (or pirates coming back off a prize) leap from rail to rail.
+            if (u.Aboard[i] != 0) (x, y, z) = Leap(id, u.Aboard[i], x, y, z);
+            else if (_decks.Count > 0) _decks.Remove(id);
             // A lurking monster lying in the water sinks to its eyes, and rises as it comes out at someone.
             if (id >= _sinkById.Length) Array.Resize(ref _sinkById, Math.Max(id + 1, _sinkById.Length * 2));
             // A Reptilian lying in the water sinks too; Clan Kage's shinobi and kunoichi hiding crouch low.

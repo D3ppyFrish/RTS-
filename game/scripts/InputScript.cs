@@ -482,6 +482,16 @@ public sealed class InputScript
                 _waitFrames = 2;
                 return false;
             }
+            case "untilcross":
+            {
+                // untilcross [N] [TICKS]: until N (1) boarders have crossed onto an enemy deck (BoatSystem.Grapple.cs), to catch
+                // them in mid-leap (UnitRenderer.Leap).
+                int most = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Boats.BoardersCrossed >= most;
+                _untilWhat = $"{most} boarder(s) to cross";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "untilduelend":
             {
                 // untilduelend [TICKS]: until a hero duel has ended (CombatSystem.Duels.cs).

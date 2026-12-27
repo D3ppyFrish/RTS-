@@ -505,7 +505,9 @@ public sealed partial class BoatSystem
             if (u.Hp[j] <= 0 || u.Subdued[j] || u.Aboard[j] != 0 || !_sim.Truces.Hostile(owner, u.Owner[j])) continue;
             // A kraken under the water is out of reach; one up at the surface holding a boat of its side's is the first to go after.
             if (u.Delving[j]) continue;
-            bool hitting = j == by || j == wardBy || _sim.Monsters.KrakenOf(j) is { Gripped: not 0 } kraken && u.IndexOf(kraken.Gripped) is var held && held >= 0 && !_sim.Truces.Hostile(owner, u.Owner[held]);
+            bool hitting = j == by || j == wardBy || _sim.Monsters.KrakenOf(j) is { Gripped: not 0 } kraken && u.IndexOf(kraken.Gripped) is var held && held >= 0 && !_sim.Truces.Hostile(owner, u.Owner[held])
+                // Repelling boarders: an enemy grappling a boat of its side's (or closing to) counts as hitting it.
+                || Grappling(j, owner);
             var dj = Def(j);
             int jx = u.X[j].FloorToInt(), jz = u.Z[j].FloorToInt();
             int fromPost = Math.Max(Math.Abs(jx - px), Math.Abs(jz - pz));
@@ -542,6 +544,17 @@ public sealed partial class BoatSystem
             bestD = d;
         }
         return best;
+    }
+
+    /// <summary>
+    /// True if boat j is out to board a boat of <paramref name="player"/>'s side (one not hostile to them): grappling it, or
+    /// closing on it to (see BoatSystem.Grapple.cs). A warship on watch goes for it as for one hitting its charge.
+    /// </summary>
+    public bool Grappling(int j, int player)
+    {
+        var u = U;
+        if ((uint)j >= (uint)u.Count || u.Job[j] != UnitJob.Grapple || u.IndexOf(u.JobTarget[j]) is not (>= 0 and var t)) return false;
+        return !_sim.Truces.Hostile(player, u.Owner[t]) && _sim.Truces.Hostile(player, u.Owner[j]);
     }
 
     // The hit points of the warships within OddsRange columns of (x, z): the player's own (ally) or their enemies'.
