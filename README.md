@@ -904,7 +904,7 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   onto its back, its legs folding in over its belly and twitching a while (`DyingCrawler`). `--crawlers=off` draws
   them in one stiff piece as before. `print` gives `crawler_rigs` (rigs read), `crawlers` and `crawler_legs`
   (those drawn on their bones in the last frame, and their legs), `crawler_steps` (frames one was drawn walking),
-  `crawler_feet_down` and `crawler_feet_up` (feet drawn on the ground and swinging forward in those frames),
+  `crawler_feet_planted` and `crawler_feet_lifted` (feet drawn on the ground and swinging forward in those frames),
   `crawler_blows` and `crawler_falls` (frames one was drawn in a blow, and going over dead);
   `scripts/ui-crawlers-screenshots.sh` has one of each fight a spearman, puts the six through everything in turn,
   and checks those counts, and that there are none with `--crawlers=off`.

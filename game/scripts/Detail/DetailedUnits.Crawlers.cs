@@ -504,13 +504,13 @@ public partial class DetailedUnits
     /// <summary>
     /// For scripted tests: <c>crawler_rigs</c> (the crawler rigs read), <c>crawlers</c> and <c>crawler_legs</c>
     /// (those drawn on their bones in the last frame, and their legs), <c>crawler_steps</c> (the frames one was drawn
-    /// walking), <c>crawler_feet_down</c> and <c>crawler_feet_up</c> (the feet drawn on the ground and swinging
+    /// walking), <c>crawler_feet_planted</c> and <c>crawler_feet_lifted</c> (the feet drawn on the ground and swinging
     /// forward in those frames), <c>crawler_blows</c> (the frames one was drawn winding up or landing a blow) and
     /// <c>crawler_falls</c> (the frames one was drawn going over dead).
     /// </summary>
     public string DescribeCrawlers() =>
         $"crawler_rigs={Sculpted.CrawlerCount} crawlers={Crawlers} crawler_legs={CrawlerLegs} crawler_steps={_crawlerSteps} " +
-        $"crawler_feet_down={_crawlerFeetDown} crawler_feet_up={_crawlerFeetUp} crawler_blows={_crawlerBlows} crawler_falls={_crawlerFalls}";
+        $"crawler_feet_planted={_crawlerFeetDown} crawler_feet_lifted={_crawlerFeetUp} crawler_blows={_crawlerBlows} crawler_falls={_crawlerFalls}";
 
     /// <summary>A frame begins: the crawlers counted in the last one are those drawn.</summary>
     private void BeginCrawlers()

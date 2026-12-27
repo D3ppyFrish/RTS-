@@ -55,7 +55,7 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 fail() { echo "UI test failed: $1" >&2; exit 1; }
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 4 ] || fail "expected 4 UI lines, got ${#UI[@]}"
-[[ "${UI[0]}" =~ own=([0-9]+) ]] && [ "${BASH_REMATCH[1]}" -ge 20 ] || fail "box selection picked too few units: ${UI[0]}"
+[[ "${UI[0]}" =~ (^| )own=([0-9]+) ]] && [ "${BASH_REMATCH[2]}" -ge 20 ] || fail "box selection picked too few units: ${UI[0]}"
 [[ "${UI[1]}" == *"paused=1"* ]] || fail "not paused: ${UI[1]}"
 # The slice starts at the camera's ground on the hill over the cavern (level 39) and goes down 25: 14.
 [[ "${UI[2]}" == *"slice=78"* ]] || fail "slice not at 78 (14 above the deep rock): ${UI[2]}"
