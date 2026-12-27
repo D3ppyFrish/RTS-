@@ -301,6 +301,9 @@ public sealed partial class AiPlayer
         _wantLook = false;
         // A schemer's opening: their army seen away from the town it would hit (AiPlayer.Leader.cs).
         bool opening = target is { } ot && Opening(sim, ot.X, ot.Z, ot.Owner);
+        // A warlord who hunts it, beaten off or back at his camp, is followed there first (AiPlayer.Warlord.cs).
+        if (StrikeWarlord(sim, home, guard, issue)) return;
+        _nearWave = NearWave(sim, Reckon(sim, ReckonOwner(sim, target?.Owner ?? -1)) * EdgePercent(opening) / 100); // AiPlayer.Warlord.cs
         bool gazed = false; // its crystal lens has just given its wave the look it waited for
         if (goal is var (ex, ez) && ready >= LeastHardWave)
         {
@@ -337,6 +340,7 @@ public sealed partial class AiPlayer
                     // A big wave on a town it can walk to is split into a joint attack (AiPlayer.Joint.cs).
                     if (!LaunchJoint(sim, wave, target?.Id ?? 0, issue)) Launch(sim, wave, (ex, ez), target?.Id ?? 0, issue);
                     WaveSent();
+                    _nearWave = false;
                     ResetLosses();
                     _waveWorth = mine;
                     _guardLeft = guard;
