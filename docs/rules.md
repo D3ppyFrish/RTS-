@@ -5776,13 +5776,26 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   - It makes its final push with as few as 24 soldiers when they are worth five times what it reckons the rival has.
   - Soldiers it sends after an attack fighting more than 620 columns from its town hall (on the large map) go at least
     24 at a time, not 8, so the wild on the way does not pick them off party by party.
+- **Two fronts** (Hard, issue #614; `AI/AiPlayer.HomeParty.cs`, `AI/AiPlayer.ClearWay.cs`, tests in `AiTwoFrontsTests`):
+  - When a raid at home would call its wave back (see "Hard's army"), it sends back a home party out of the wave
+    instead: first the soldiers still on their way to join it, then the wave's own nearest the raid, until with those
+    at home they are worth twice the raid. The rest of the wave goes on. The whole wave still comes home when the
+    party would take more than half of it, or leave it fewer than 12. A home party's soldiers stay at home, and are
+    not sent after the wave, until the town has seen no enemy for 30 seconds.
+  - With the rival town it would attack more than 620 columns off (the large map), a lair within 64 columns of the
+    straight way there, short of that town, is in its hunting parties' reach however far from home (see "Hunting
+    parties"): it clears the shade stalkers' dens in the wilds between the towns before they grow.
+  - In a free-for-all with two or more rivals left, a wave that has razed every rival building it knew of and goes
+    looking for the rest searches the ground within 96 columns of each of its guesses at a rival's town (the places
+    across the map from its own) before anywhere else, not the ground round the last town it razed.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog
   horrors, crabs, wolves; not the cavern's, nor the dusk tree's warden unless it wants the tree: see "The dusk
   tree") for their rewards and prizes, but weighs each
   pack first. A pack is worth its monsters' hit points times their damage a second, as the computer weighs
   soldiers. It goes for the nearest lair it has seen within 200 columns of its town hall that the soldiers it
-  can spare (all at home but the guard and the hurt) outweigh two to one, and sends just enough of them,
+  can spare (all at home but the guard and the hurt) outweigh two to one (Hard: or one on its way to a far rival,
+  see "Two fronts"), and sends just enough of them,
   nearest the den first (at least 2). A lair too strong for what it can spare is left alone, however near.
   The party goes for the pack where it sees one of them (packs roam), else the den. When what is left of the
   party is worth less than what is left of the pack it breaks off and comes home, and that lair is left

@@ -100,8 +100,9 @@ public class AiFinalPushTests
             var store = sim.Economy.PlaceFinished(0, sim.Content.Building("storehouse"), 30, 140)!;
             for (int k = 0; k < 8; k++) sim.SpawnUnit(1, "spearman", store.X + k, store.MaxZ + 3);
             Play(sim, players, () => false, 3 * Tps);
-            Assert.Equal(pushing, ai.Wave.Count > 0);
-            Assert.Equal(!pushing, ai.Journal.Any(j => j.Text.StartsWith("calls its wave")));
+            // Not pushing, all of the wave comes back, or a home party out of it when that is enough (AiTwoFrontsTests).
+            Assert.Equal(pushing, ai.Wave.Count > 0 && ai.HomeParties == 0);
+            Assert.Equal(!pushing, ai.Journal.Any(j => j.Text.StartsWith("calls its wave") || j.Text.Contains("of its wave home")));
         }
         // Pushing, twice that at the town hall calls it home: more than those at home can see off.
         {
@@ -112,7 +113,7 @@ public class AiFinalPushTests
             for (int k = 0; k < 16; k++) sim.SpawnUnit(1, "spearman", hall.X + k % 8, hall.MaxZ + 6 + k / 8);
             Play(sim, players, () => false, 3 * Tps);
             Assert.True(ai.Pushing);
-            Assert.Empty(ai.Wave);
+            Assert.True(ai.Wave.Count == 0 || ai.HomeParties == 1, $"{ai.Wave.Count} out, {ai.HomeParties} home parties");
         }
     }
 }
