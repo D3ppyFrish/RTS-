@@ -363,7 +363,11 @@ All the numbers are first guesses for playtesting.
   pit), scrambles up a bank of natural ground two blocks high beside it (never a wall or a building's face, never
   on a diagonal, never three blocks: a chasm still holds whoever falls in) onto ground it can walk on from, and
   carries on. If the nearest such bank is not beside it, it walks to the bank's foot first and scrambles up when
-  next sent on. Workers and sappers in a hole too deep for that dig out (below).
+  next sent on. A pit inside a pit (ground cratered twice on one spot: a pack of rockmaws bursting up together,
+  catapult stones landing on each other) has no bank that leads straight out, the ledge above its floor being a
+  hole itself: there the unit scrambles up onto the ledge that leads out in the fewest scrambles, three at most,
+  and on from there the same way; a ledge that leads nowhere it leaves alone. Workers and sappers in a hole too
+  deep for that dig out (below).
 - **Going as near as it can**: sent somewhere it cannot get to (across deep water, up a cliff), a unit goes to the
   nearest place it can walk to, but never onto a ledge or into a hole it could not walk off again; it would rather
   stop short on the bank above. Every unit finds that place however far the way bends (#593; computer players' and
