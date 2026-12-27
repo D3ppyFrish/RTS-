@@ -178,6 +178,29 @@ public sealed class Army
     /// <summary>The wall section or gate it is breaking through (building id), or 0.</summary>
     public int Breach { get; internal set; }
     /// <summary>
+    /// The way into a walled town the player wants (see <c>ArmySystem.Approach.cs</c>): <see cref="SiegeApproach.Auto"/>, the
+    /// default, lets the army pick by what it has and what it sees, and try another way when one fails.
+    /// </summary>
+    public SiegeApproach Approach { get; internal set; }
+    /// <summary>The way in it is going about now (<see cref="SiegeApproach.Auto"/> while it has none), and why it picked it.</summary>
+    public SiegeApproach Using { get; internal set; }
+    public SiegeWhy Why { get; internal set; }
+    /// <summary>The last way in it gave up in this siege and why (<see cref="SiegeWhy.None"/> for none), and how often it changed its way.</summary>
+    public SiegeApproach Dropped { get; internal set; }
+    public SiegeWhy DroppedWhy { get; internal set; }
+    public int Changes { get; internal set; }
+    /// <summary>The ways in it has given up (or finished, the towers down) in this siege, one bit each.</summary>
+    internal int Tried;
+    /// <summary>When it took up its way in, its main body's weight then, and the breach it was at and its health.</summary>
+    internal long WayTick, WayWeight;
+    internal int WayBreach, WayBreachHp;
+    /// <summary>Its tunnel under the wall (<c>ArmySystem.Approach.cs</c>): how far it is, the sapper digging it, the crossing, when the leg began (or when another may), and how many it started.</summary>
+    public TunnelDig Dig { get; internal set; }
+    public int Digger { get; internal set; }
+    public TunnelCrossing? Crossing { get; internal set; }
+    internal long DigAt;
+    internal int TunnelsDug;
+    /// <summary>
     /// Adapts how it fights to the enemy in front of it (see <c>ArmySystem.Tactics.cs</c>): spreads out against area attacks,
     /// braces for a charge, hunts casters and engines with its riders, rushes archers, keeps its archers away from slow foes
     /// and gangs up on a great foe. On unless the player turns it off (<see cref="ArmyTacticsCommand"/>).
@@ -1437,6 +1460,9 @@ public sealed partial class ArmySystem
             Mix(a.ReadsBattle ? 1 : 0); Mix(a.RallyX); Mix(a.RallyZ); Mix((int)a.Rally); Mix(a.Threat); Mix(a.FledX); Mix(a.FledZ);
             Mix(a.StockOurs); Mix(a.StockTheirs); Mix(a.StockTick);
             Mix(a.Siege ? 1 : 0); Mix((int)a.Step); Mix(a.Breach); Mix(a.Tower); Mix(a.LadderX); Mix(a.LadderZ); Mix(a.LadderAt); Mix(a.LaddersRaised); Mix(a.PourUntil);
+            Mix((int)a.Approach); Mix((int)a.Using); Mix((int)a.Why); Mix((int)a.Dropped); Mix((int)a.DroppedWhy); Mix(a.Changes); Mix(a.Tried);
+            Mix(a.WayTick); Mix(a.WayWeight); Mix(a.WayBreach); Mix(a.WayBreachHp); Mix((int)a.Dig); Mix(a.Digger); Mix(a.DigAt); Mix(a.TunnelsDug);
+            if (a.Crossing is { } cr) { Mix(cr.Mouth.X); Mix(cr.Mouth.Z); Mix(cr.Exit.X); Mix(cr.Exit.Z); Mix(cr.Deep); }
             Mix(a.Learns ? 1 : 0); Mix(a.Facing); Mix((int)a.LessonFoe); Mix((int)a.Learned); Mix(a.ToldLesson);
             Mix(a.Adapts ? 1 : 0); Mix((int)a.Tactics); Mix((int)a.DigKind); Mix(a.BigFoe); Mix(a.BraceX); Mix(a.BraceZ); Mix(a.WallsUp ? 1 : 0);
             Mix(a.Host); Mix((int)a.Joint); Mix(a.SideX); Mix(a.SideZ); Mix(a.HelpFor);

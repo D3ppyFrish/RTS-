@@ -309,6 +309,7 @@ public sealed partial class AiPlayer
             if (formed == null) return;
             _aidArmy = formed.Id;
             issue(new ArmySetupCommand(Player, formed.Id, true, UnitStance.Aggressive, 0));
+            issue(new ArmySiegeApproachCommand(Player, formed.Id, SiegeApproach.Breach)); // as in AiPlayer.Joint.cs
             var (tx, tz) = _aidAt;
             if (_aidKind == AllyCallKind.Attack)
             {
