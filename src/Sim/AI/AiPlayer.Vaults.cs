@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Rts.Sim.Economy;
+using Rts.Sim.Units;
 using Rts.Sim.World;
 
 namespace Rts.Sim.AI;
@@ -38,12 +39,36 @@ public sealed partial class AiPlayer
     private long _delveSent, _delveAt = DelveTicks;
     private readonly List<(int Vault, long Until)> _shunnedVaults = new();
 
-    /// <summary>What the vault's sentinels left are worth (0 once they are dead).</summary>
+    /// <summary>What a haunted ruin's dead are reckoned at against a party, in percent of their worth: weapons pass through them until the wardfires burn.</summary>
+    public const int HauntWorthPercent = 200;
+
+    /// <summary>What the vault's sentinels left are worth (0 once they are dead); for a haunted ruin, its dead (see <see cref="HauntWorth"/>).</summary>
     private static long SentinelWorth(Simulation sim, AncientRuin vault)
     {
+        if (vault.Haunted) return HauntWorth(sim, vault);
         if (vault.Guards == RuinSystem.Dormant) // not woken yet: a full pack of them, as they will step out
             return sim.Content.VaultGuards.Count > 0 && sim.Content.VaultGuards[0] is { Lair: { } l } g ? Power(g, g.MaxHp) * l.Pack : 0;
         return sim.Ruins.Guarded(vault) && sim.Monsters.GetLair(vault.Guards) is { } lair ? PackWorth(sim, lair) : 0;
+    }
+
+    /// <summary>
+    /// What a haunted ruin's dead are worth to a party (0 once it can be searched): while any wardfire is dark, a full pack
+    /// (the fallen rise again) at <see cref="HauntWorthPercent"/>; once all burn, those left.
+    /// </summary>
+    private static long HauntWorth(Simulation sim, AncientRuin ruin)
+    {
+        if (!sim.Ruins.Guarded(ruin) || sim.Content.HauntGuards.Count == 0 || sim.Content.HauntGuards[0] is not { Lair: { } l } g) return 0;
+        long full = Power(g, g.MaxHp) * l.Pack * HauntWorthPercent / 100;
+        if (!ruin.Laid || sim.Monsters.GetLair(ruin.Guards) is not { } lair) return full;
+        return PackWorth(sim, lair) * HauntWorthPercent / 100;
+    }
+
+    /// <summary>The places a delving party may go: the sealed vaults it knows of, then the haunted ruins it has seen.</summary>
+    private IEnumerable<AncientRuin> DelveSites(Simulation sim)
+    {
+        foreach (var v in sim.Ruins.Vaults) yield return v;
+        foreach (var h in sim.Ruins.Haunts)
+            if (RuinSeen(sim, h)) yield return h;
     }
 
     /// <summary>The delving party: see the class notes. The party is taken out of <paramref name="home"/>.</summary>
@@ -59,7 +84,7 @@ public sealed partial class AiPlayer
             StepDelve(sim, hall, issue);
             return;
         }
-        if (sim.Tick < _delveAt || sim.Ruins.Vaults.Count == 0 || _wave.Count > 0) return;
+        if (sim.Tick < _delveAt || sim.Ruins.Vaults.Count == 0 && sim.Ruins.Haunts.Count == 0 || _wave.Count > 0) return;
 
         var (hx, hz) = Middle(hall);
         if (NearestEnemy(sim, hx, hz, 2 * DefendRadius, soldiersOnly: true) >= 0 || (Hard && sim.Tick - _alarm <= AlarmTicks)) return;
@@ -74,7 +99,7 @@ public sealed partial class AiPlayer
 
         AncientRuin? best = null;
         long bestD = (long)DelveReach * DelveReach + 1;
-        foreach (var vault in sim.Ruins.Vaults)
+        foreach (var vault in DelveSites(sim))
         {
             if (vault.Searched || !sim.Ruins.Knows(Player, vault) || _shunnedVaults.Exists(s => s.Vault == vault.Index)) continue;
             long d = Dist2(hx, hz, vault.X, vault.Z);
@@ -99,7 +124,7 @@ public sealed partial class AiPlayer
         home.RemoveAll(_delveParty.Contains);
         _delveVault = best.Index;
         _delveSent = sim.Tick;
-        Note(sim, $"sends a delving party of {_delveParty.Count} (worth {worth / 1000}k) to the sealed vault at {best.X},{best.Y},{best.Z} (sentinels worth {need / 1000}k)");
+        Note(sim, $"sends a delving party of {_delveParty.Count} (worth {worth / 1000}k) to the {(best.Haunted ? "haunted ruin" : "sealed vault")} at {best.X},{best.Y},{best.Z} ({(best.Haunted ? "its dead" : "sentinels")} worth {need / 1000}k)");
         GoDelve(sim, best, _delveParty, issue);
     }
 
@@ -107,8 +132,38 @@ public sealed partial class AiPlayer
     private void GoDelve(Simulation sim, AncientRuin vault, List<int> ids, Action<Command> issue)
     {
         if (ids.Count == 0) return;
+        if (vault.Haunted && sim.Ruins.Guarded(vault)) KindleWardfires(sim, vault, ids, issue);
+        if (ids.Count == 0) return;
         if (sim.Ruins.Guarded(vault)) issue(new AttackMoveCommand(Player, ids.ToArray(), vault.X, vault.Z, vault.Y + 1));
         else issue(new SearchRuinCommand(Player, ids.ToArray(), vault.Index));
+    }
+
+    /// <summary>
+    /// At a haunted ruin: for each dark wardfire with none of the party at it or on the way, the one of <paramref name="ids"/>
+    /// nearest it goes to stand by it and kindle it (and is taken out of <paramref name="ids"/>); the rest fight.
+    /// </summary>
+    private void KindleWardfires(Simulation sim, AncientRuin ruin, List<int> ids, Action<Command> issue)
+    {
+        var u = sim.Units;
+        foreach (var f in ruin.Wardfires)
+        {
+            if (f.Lit) continue;
+            bool manned = false;
+            foreach (int id in _delveParty)
+            {
+                int i = u.IndexOf(id);
+                if (i < 0) continue;
+                bool going = u.Order[i] == UnitOrder.Move && u.OrderX[i] == f.X && u.OrderZ[i] == f.Z;
+                bool there = u.Target[i] == 0 && Math.Abs(u.X[i].FloorToInt() - f.X) <= RuinSystem.KindleReach
+                    && Math.Abs(u.Z[i].FloorToInt() - f.Z) <= RuinSystem.KindleReach;
+                if (going || there) { manned = true; ids.Remove(id); }
+            }
+            if (manned || ids.Count == 0) continue;
+            SortNearest(sim, ids, f.X, f.Z);
+            int go = ids[0];
+            ids.RemoveAt(0);
+            issue(new MoveCommand(Player, [go], f.X, f.Z));
+        }
     }
 
     /// <summary>The party out: see <see cref="DelveStep"/>.</summary>

@@ -5106,8 +5106,22 @@ public partial class Hud : CanvasLayer
                                       $"faster with up to {RuinSystem.MaxHands} together. The first side to finish gets it, once a match.";
             return;
         }
+        if (ruin.Haunted && _sim.Ruins.Guarded(ruin))
+        {
+            int lit = ruin.Wardfires.Length - RuinSystem.DarkFires(ruin);
+            _ruinButton.Disabled = ruin.Laid;
+            _ruinButton.Icon = UiIcons.Get("wardfire");
+            _ruinButton.Text = ruin.Laid ? "Search the haunted ruin (cut down the last of its dead)"
+                : $"Light the wardfires ({lit} of {ruin.Wardfires.Length} lit)";
+            _ruinButton.TooltipText = "Restless dead haunt this ruin; nobody searches it while they walk. " +
+                                      $"Blades and arrows deal them {_sim.Content.HauntGuards[0].Incorporeal}% out of a wardfire's glow (magic bites whole), " +
+                                      "and they rise again while any wardfire is dark. " +
+                                      $"A unit standing by one lights it in {RuinSystem.KindleTicks / Simulation.TicksPerSecond} s. " +
+                                      (ruin.Laid ? "" : "This sends your nearest selected unit to each dark one.");
+            return;
+        }
         _ruinButton.Disabled = false;
-        _ruinButton.Icon = UiIcons.Get("ruin");
+        _ruinButton.Icon = UiIcons.Get(ruin.Haunted ? "wardfire" : "ruin");
         _ruinButton.Text = done > 0 ? $"Search the old ruin ({done}% searched)" : "Search the old ruin";
         _ruinButton.TooltipText = "Your selected units walk into the old ruin and search it for what its builders left behind: " +
                                   $"{RuinSystem.SearchTicks / Simulation.TicksPerSecond} s for one, faster with up to {RuinSystem.MaxHands} together. " +

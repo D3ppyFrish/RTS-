@@ -354,9 +354,10 @@ void fragment() {
     public string Describe() =>
         $"effects={_taken} effects_alive={_fx.Count} effect_pieces={_pieces} effect_lights={_lit} effects_ms={(_fxFrames == 0 ? 0 : _fxMs / _fxFrames):F3} " +
         $"work_strokes={_strokes} work_kinds={WorkKinds()} raised={_raised} heals={_heals} heal_gathered={_gathered} spell_effects={_spellFx} " +
+        $"mana_casts={_spells?.Casts.Found ?? 0} casts_drawn={_castsDrawn} " +
         $"held_arrows={_held[(int)Detail.DetailedUnits.Shaft.Arrow]} held_bolts={_held[(int)Detail.DetailedUnits.Shaft.Bolt]} " +
         $"held_darts={_held[(int)Detail.DetailedUnits.Shaft.Dart]} bowstrings={_held[(int)Detail.DetailedUnits.Shaft.String]} " +
-        TreeCuts.Describe() + " " + DescribeCombos() + " " + DescribeTeamwork();
+        TreeCuts.Describe() + " " + DescribeCombos() + " " + DescribeTeamwork() + " " + DescribeCollapses();
 
     /// <summary>Lets the effects ask where a unit's staff or blade is as drawn (see <see cref="UnitRenderer.WeaponTip"/>).</summary>
     public void Follow(UnitRenderer units) => _units = units;
@@ -598,6 +599,7 @@ void fragment() {
         }
         _fx.RemoveRange(kept, _fx.Count - kept);
         DrawCharges();
+        DrawCasts(now); // mana spells cast at a stroke, from the gesture to the last spark (CombatRenderer.Casts.cs)
         DrawLoaded();
         DrawPowers(); // faction powers coming down and landing (CombatRenderer.Powers.cs)
         DrawCovens(); // witch covens brewing, their curses landing and lying on towns, the hexed (CombatRenderer.Coven.cs)
@@ -607,6 +609,9 @@ void fragment() {
         DrawRelicPowers(); // hero relics' quakes, wards, war horns and shrouds (CombatRenderer.Relics.cs)
         DrawTeamwork(now); // soldiers teaming up on combo moves: cover, checks, pincers, finishers (CombatRenderer.Teamwork.cs)
         DrawCombos(now); // elemental combos: lightning in the water, the frozen, shattering, steam (CombatRenderer.Reactions.cs)
+        _collapseCost.Begin();
+        DrawCollapses(now); // buildings coming down: dust, debris, fire and smoke (CombatRenderer.Collapse.cs)
+        _collapseCost.End();
         _lights.Upload();
         _puffs.Upload();
         _pieces = _lights.Count + _puffs.Count + _shots.Count;

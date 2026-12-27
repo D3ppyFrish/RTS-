@@ -3173,14 +3173,49 @@ public partial class PlayerControl : Node
         return best;
     }
 
-    /// <summary>Your selected units search the old ruin near them (see <see cref="NearRuin"/>).</summary>
+    /// <summary>
+    /// Your selected units search the old ruin near them (see <see cref="NearRuin"/>); at a haunted ruin whose dead still walk,
+    /// the one nearest each dark wardfire goes to stand by it and light it instead (see <see cref="LightWardfires"/>).
+    /// </summary>
     public void SearchRuin()
     {
         if (NearRuin() is not { } ruin) return;
+        if (ruin.Haunted && _sim.Ruins.Guarded(ruin))
+        {
+            LightWardfires(ruin);
+            return;
+        }
         var u = _sim.Units;
         var searching = OwnSelected().FindAll(id => _sim.Ruins.CanSearch(u.IndexOf(id)));
         if (searching.Count == 0) return;
         _sim.Schedule(_sim.Tick, new SearchRuinCommand(LocalPlayer, searching.ToArray(), ruin.Index));
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// For each of the haunted ruin's dark wardfires, the one of your selected units (that can search) nearest it walks to
+    /// stand by it, where it kindles it (see <c>World/RuinSystem.Haunts.cs</c>); each unit goes to one fire at most.
+    /// </summary>
+    public void LightWardfires(AncientRuin ruin)
+    {
+        var u = _sim.Units;
+        var free = OwnSelected().FindAll(id => _sim.Ruins.CanSearch(u.IndexOf(id)));
+        float bs = ChunkMesher.BlockSize;
+        foreach (var f in ruin.Wardfires)
+        {
+            if (f.Lit || free.Count == 0) continue;
+            int best = 0;
+            long bestD = long.MaxValue;
+            for (int k = 0; k < free.Count; k++)
+            {
+                int i = u.IndexOf(free[k]);
+                long dx = u.X[i].FloorToInt() - f.X, dz = u.Z[i].FloorToInt() - f.Z;
+                if (dx * dx + dz * dz < bestD) (bestD, best) = (dx * dx + dz * dz, k);
+            }
+            _sim.Schedule(_sim.Tick, new MoveCommand(LocalPlayer, [free[best]], f.X, f.Z, f.Y));
+            _rings.ShowMarker(new Vector3(f.X + 0.5f, f.Y, f.Z + 0.5f) * bs, SelectionRenderer.Work);
+            free.RemoveAt(best);
+        }
         Changed?.Invoke();
     }
 
@@ -5345,7 +5380,7 @@ public partial class PlayerControl : Node
                $"governor_task={(sel != null && _sim.Automation.Report(sel.Id) is { } gr ? gr.Task.ToString().ToLowerInvariant() : "none")} reserve_wood={_sim.Economy.Reserve(LocalPlayer, Good.Wood)} " +
                $"governor={(sel?.Governor ?? GovernorFocus.None).ToString().ToLowerInvariant()} governor_mode={(sel?.GovernorMode ?? GovernorMode.Off).ToString().ToLowerInvariant()} " +
                $"zones={_sim.Economy.Zones.Count(zn => zn.Owner == LocalPlayer)} zone_kinds={ZoneKinds()} paint_zone={PaintZone.ToString().ToLowerInvariant()} zone_preview={_zonePreview.Count} in_zones={InZones(out int outside)} outside_zones={outside} town_guard={(sel != null ? _sim.Combat.TownGuardCount(sel) : 0)} town_defence={(sel == null ? "none" : sel.TownDefenceOff ? "off" : "on")} town_alarm={(sel != null && sel.AlarmUntil > _sim.Tick ? 1 : 0)} " +
-               $"dressed={BuildingDressing.Count} dressing_tris={BuildingDressing.Triangles} scaffolds={BuildingDressing.Scaffolds} modelled={BuildingDressing.Modelled} " +
+               $"dressed={BuildingDressing.Count} dressing_tris={BuildingDressing.Triangles} scaffolds={BuildingDressing.Scaffolds} modelled={BuildingDressing.Modelled} broken_models={BuildingDressing.BrokenCount} model_boxes={BuildingDressing.BoxesMade} model_boxes_shared={BuildingDressing.BoxesShared} model_updates={BuildingDressing.BoxUpdates} model_parts={BuildingModels.PartsMade} " +
                $"houses={OwnKind(BuildingKind.House)} quarries={OwnKind(BuildingKind.Quarry)} " +
                $"quarrying={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Quarry)} " +
                $"fishing={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Quarry && _sim.Buildings.Get(u.JobTarget[i])?.Def.Shore == true)} " +
@@ -5357,6 +5392,10 @@ public partial class PlayerControl : Node
                $"vaults={_sim.Ruins.Vaults.Count} vaults_known={_sim.Ruins.Vaults.Count(v => _sim.Ruins.Knows(LocalPlayer, v))} " +
                $"vaults_guarded={_sim.Ruins.Vaults.Count(_sim.Ruins.Guarded)} vaults_searched={_sim.Ruins.Vaults.Count(v => v.SearchedBy == LocalPlayer)} " +
                $"vault_near={(NearRuin() is { Deep: true } nv ? nv.Index : -1)} slice_to={SelectionCutLevel()} " +
+               $"haunts={_sim.Ruins.Haunts.Count} haunts_woken={_sim.Ruins.Haunts.Count(h => h.Guards != RuinSystem.Dormant)} " +
+               $"wardfires_lit={_sim.Ruins.Haunts.Sum(h => h.Wardfires.Count(f => f.Lit))} haunts_laid={_sim.Ruins.Haunts.Count(h => h.Laid)} " +
+               $"haunts_searched={_sim.Ruins.Haunts.Count(h => h.SearchedBy == LocalPlayer)} haunt_near={(NearRuin() is { Haunted: true } nh ? nh.Index : -1)} " +
+               $"shades={Enumerable.Range(0, u.Count).Count(i => u.Hp[i] > 0 && _sim.Content.Units[u.Def[i]].Incorporeal > 0)} " +
                $"coaxing={_sim.Monsters.Coaxings.Count(c => c.Player == LocalPlayer)} coax_ticks={_sim.Monsters.Coaxings.Where(c => c.Player == LocalPlayer).Sum(c => c.Ticks)} " +
                $"befriended={_sim.Monsters.Befriended} beasts_kept={_sim.Monsters.Tamed(LocalPlayer)} auto_befriend={(_sim.Economy.AutoBefriends(LocalPlayer) ? 1 : 0)} " +
                $"bands={_sim.Bands.Bands.Count} band_near={NearBand()?.Index ?? -1} band_talking={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Bands.Talking(u.Id[i]) >= 0)} " +

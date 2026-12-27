@@ -1270,15 +1270,17 @@ public sealed partial class MonsterSystem
             if (barrow != null && !lair.Cleared && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Barrow(lair, barrow);
             // A warlord's camp is cleared only by killing him (see MonsterSystem.Warlord.cs); knocking it down leaves him nowhere to run.
             bool warlord = lair.Monster.Lair!.Warlord != null;
-            if (!lair.Cleared && (barrow != null ? lair.Consecrated : warlord ? lair.PackIds.Count == 0 : lair.Totem != 0 ? TotemDown(lair) : lair.PackIds.Count == 0)) Clear(lair);
+            // A haunted ruin's dead are cleared once its wardfires all burn and the last is beaten (World/RuinSystem.Haunts.cs).
+            bool haunt = lair.Monster.Lair!.Haunt;
+            if (!lair.Cleared && (haunt ? lair.Consecrated && lair.PackIds.Count == 0 : barrow != null ? lair.Consecrated : warlord ? lair.PackIds.Count == 0 : lair.Totem != 0 ? TotemDown(lair) : lair.PackIds.Count == 0)) Clear(lair);
             // A nest whose totem stands (the giant hornets' hive) hatches its swarm again even once every one of it is dead,
             // and a barrow raises its dead.
-            if (lair.PackIds.Count == 0 && !lair.Cleared && (lair.Totem != 0 || barrow != null) && lair.NextBirth > 0 && tick >= lair.NextBirth) Grow(lair);
+            if (lair.PackIds.Count == 0 && !lair.Cleared && (lair.Totem != 0 || barrow != null || haunt && !lair.Consecrated) && lair.NextBirth > 0 && tick >= lair.NextBirth) Grow(lair);
             if (lair.PackIds.Count > 0)
             {
                 Rile(lair); // struck by a player, or by a rival kind (MonsterSystem.Wilds.cs)
                 if (lair.Monster.Lair!.Ambush > 0) LieInWait(lair);
-                if (!lair.Cleared && lair.NextBirth > 0 && tick >= lair.NextBirth) Grow(lair);
+                if (!lair.Cleared && !(haunt && lair.Consecrated) && lair.NextBirth > 0 && tick >= lair.NextBirth) Grow(lair);
                 if (!lair.Cleared && lair.NextSpread > 0 && tick >= lair.NextSpread) Spread(lair);
                 if (lair.Waylay == WaylayState.Robbing && !lair.Cleared) Rob(lair);
                 if (lair.NextRaid > 0 && (tick + lair.Id) % Simulation.TicksPerSecond == 0)
@@ -1530,7 +1532,7 @@ public sealed partial class MonsterSystem
         lair.Cleared = true;
         lair.ClearedAt = _sim.Tick;
         bool warlord = lair.Monster.Lair!.Warlord != null;
-        lair.ClearedBy = warlord ? lair.LastBeatenBy : lair.Totem != 0 ? lair.TotemHitBy : lair.Consecrated ? lair.RiteBy : lair.LastBeatenBy;
+        lair.ClearedBy = warlord ? lair.LastBeatenBy : lair.Totem != 0 ? lair.TotemHitBy : lair.Consecrated && lair.Monster.Lair!.Barrow != null ? lair.RiteBy : lair.LastBeatenBy;
         // The warlord is dead: his bounty, and his warband left to guard the camp (see MonsterSystem.Warlord.cs).
         if (warlord) Slain(lair);
         // No more raids: those out now are plain guards again, and keep what they carry till they fall (see Raid).

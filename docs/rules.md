@@ -363,7 +363,11 @@ All the numbers are first guesses for playtesting.
   pit), scrambles up a bank of natural ground two blocks high beside it (never a wall or a building's face, never
   on a diagonal, never three blocks: a chasm still holds whoever falls in) onto ground it can walk on from, and
   carries on. If the nearest such bank is not beside it, it walks to the bank's foot first and scrambles up when
-  next sent on. Workers and sappers in a hole too deep for that dig out (below).
+  next sent on. A pit inside a pit (ground cratered twice on one spot: a pack of rockmaws bursting up together,
+  catapult stones landing on each other) has no bank that leads straight out, the ledge above its floor being a
+  hole itself: there the unit scrambles up onto the ledge that leads out in the fewest scrambles, three at most,
+  and on from there the same way; a ledge that leads nowhere it leaves alone. Workers and sappers in a hole too
+  deep for that dig out (below).
 - **Going as near as it can**: sent somewhere it cannot get to (across deep water, up a cliff), a unit goes to the
   nearest place it can walk to, but never onto a ledge or into a hole it could not walk off again; it would rather
   stop short on the bank above. Every unit finds that place however far the way bends (#593; computer players' and
@@ -937,8 +941,66 @@ All the numbers are first guesses for playtesting.
   one of their storage buildings, away from rival soldiers (`AI/AiPlayer.Herbs.cs`). All numbers are first guesses for playtesting.
 - **Buildings** are made of real blocks. Damage knocks out the top block of the column nearest the
   attacker (a sapper knocks out the bottom one, so the whole column falls), and a building that has lost
-  half of itself (by block toughness) collapses. Sappers and siege deal full damage to buildings, everyone
-  else a quarter (less again against thick walls, below).
+  half of itself (by block toughness) falls: all of it that still stands comes down (next). A blow that takes
+  it past that half is spent on bringing it down, not on knocking out more blocks; walls, gates and bridges
+  go block by block as before, and the rest of one goes once half of it has. Sappers and siege deal full
+  damage to buildings, everyone else a quarter (less again against thick walls, below).
+- **How a building comes down** (`PhysicsSystem.BringDown` in `World/PhysicsSystem.Collapse.cs`,
+  `CollapseTests`). A building that falls is gone as a building at once (its housing, its stores, its work),
+  but what stands of it stays where it is as a **wreck** (`Wreck`, `Physics.Wrecks`) and comes down over the
+  next second or three, the way it was brought down. Every building remembers what hurt it last
+  (`Building.LastHitKind`, a `HitKind`: a blow, a blast, fire, a crushing weight, undermining; for a unit's
+  blow `CombatSystem.KindOfBlow`: sappers and rams undermine; siege engineers, catapults, bombard ships,
+  ogre hurlers, battle mages and kegs blast; the dragon burns; bosses and colossi crush) and where it came
+  from (`LastFromX2`, `LastFromZ2`), and falls by that (`CollapseStyle`):
+  - **It caves in** (hacked, shot or undermined: any roofed building at least 3 columns each way). The roof
+    over the room falls in first, in chunks of three columns by three, in a wave from where the blow came
+    in (a tick for each half block further off). From 8 ticks on the walls fold inwards after it, in stretches
+    of at most 4 columns going over as one piece (`TopplingSection`), a side every 5 ticks: the one nearest the
+    blow first, then the two beside it, and the far side last. A chimney stands a moment longer and goes over
+    last. A house or a town hall takes 2 to 3 seconds.
+  - **It is blown apart** (a blast). Every chunk is thrown up and away from the blast, the nearest first and
+    hardest, a column a tick. Nothing holds the pieces to the building's ground: half of a house lands outside
+    where its walls stood, behind it.
+  - **It burns down** (fire: a forest fire beside it, lightning, the dragon, raiders burning a storehouse, a
+    soldier's torch; only a building at least half timber and thatch). A building that is ablaze from a torch
+    (see [Sacking a town](#sacking-a-town)) burns down too when blows or digging bring it down, whichever of the
+    fire and the blows has the last of it; blown up or crushed while it burns, it still goes that way. The fire
+    works down from the roof, a level every 8 ticks. Of what burns, two blocks in three are gone for good and the third falls charred, as charcoal
+    (`BlockType.CoalRubble`, dug as coal); stone in it falls as it is. A stone building that fire brings
+    down caves in instead.
+  - **It is flattened** (a great weight: a boss or a colossus, a felled tree, a stampede, a tower coming down
+    on it). Every chunk is driven straight down at once: it is a heap in under half a second.
+  - **It slumps** (a mound of hive earth, anything with no roof or less than 3 columns across, a well): it
+    lets go a level at a time from the top down, 3 ticks a level.
+  - **It goes over** (a tower, a totem's pole, anything at least twice as high as it is across; whatever
+    brought it down, but that a timber tower fire brings down burns). All of it from a quarter of the way up
+    (from the first level up, if it has a roof) goes over as one piece, away from the blow, slowly at first and
+    then fast (`PhysicsSystem.TurnAt`; 24 ticks and 2 more a level: 1.9 seconds for a stone tower), and breaks
+    up where it lands. If something stands in its way that way it goes to one side instead, or back toward the
+    blow; hemmed in on every side it slumps where it stands. It comes down in a **lane**: the columns it
+    stood on and the ones it lies down on (as far out as it was high), 4 more past where its top lands, and a
+    column wider on each side (`TopplingSection.LaneX0`). Its pieces are thrown on the way it fell, bounce,
+    and never leave the lane (`FallingSection.Lane`), so what stands beside the lane is safe; rubble may
+    slide off the heap past it, hurting no one. In the lane each piece crushes the units it lands on for 80
+    (`PhysicsSystem.ToppleCrush`; falling rubble is 30), and each block that lands on a building is spent on
+    it as damage of its own toughness (stone 25, timber 10), a crushing weight from whoever felled the tower:
+    a house under a stone tower is flattened, and a tower can bring down the next. Units standing on top of
+    the tower go over with it (40 each, `RideFall`). **Soldiers step out of its way**: 6 ticks after it
+    starts to go, units of any side in the lane that are free to (not holding their ground, fighting,
+    routing, sent somewhere or working a machine, as for a boss's ring) step out sideways to the first column
+    past its nearer side (`CombatSystem.ClearTheWay`); there is time to, from the middle of a stone tower's
+    lane. Those who stay are crushed. A pole too slight to count (under 8 blocks) goes over and hurts as
+    falling rubble does, and nobody steps out for it.
+
+  All but the blast and the tower come down on the building's own ground and nowhere else: the pieces, and
+  rubble of theirs that comes loose again as the rest goes, are held to it (`FallingSection.Penned`), so
+  units hacking at a building are not hurt by it coming down, and neither is what stands beside it. What is
+  left at the foot turns to rubble where it stands, last. Nothing is lost on the way: a house leaves its 56
+  blocks as rubble, a town hall 170 (less what burned), timber as wood rubble (`BlockType.WoodRubble`,
+  cleared for wood), stone and tiles as stone rubble, thatch and hive earth as plain rubble, so a ruin's heap
+  shows what stood there. The same blow brings the same building down the same way every time, and a replay
+  plays it again. A building site falls as what stands of it; one with nothing built yet is just gone.
 - **Thick walls topple** (issue #53; `"thick"` in `data/buildings.json`, `"blast"` in `data/units.json`,
   `"thick"` in `data/roles.json`, `CombatSystem.Topple`, `PhysicsSystem.Topple`): wooden and stone walls,
   gates, facings and towers are thick and solid (a barrier is not). Blows struck at them close up get little
@@ -957,11 +1019,10 @@ All the numbers are first guesses for playtesting.
 - **Hollow buildings** (houses, halls, barracks and every other roofed building; walls, gates and towers
   stay solid): walls round the edge, a floor (`BlockType.Floor`, which nobody stands on, so no unit ends
   up shut inside) and a stepped roof over a room that goes up under it. Their blocks are tougher by what
-  is missing inside, so a hollow building takes as much to bring down as a solid one did. A building that
-  collapses **caves in**: its chunks are pulled toward its middle, and its rubble only slides inward off
-  the heap, so it all comes down on its own ground. Falling pieces crush whoever they land straight on;
-  rubble sliding off a heap only buries those beside it, and they climb out, so units hacking at a
-  building are not killed by it coming down.
+  is missing inside, so a hollow building takes as much to bring down as a solid one did. One that falls
+  comes down on its own ground unless it is blown apart (How a building comes down, above). Falling pieces
+  crush whoever they land straight on; rubble sliding off a heap only buries those beside it, and they
+  climb out, so units hacking at a building are not killed by it coming down.
 - **Tunnels** (`TunnelCommand`): sappers dig toward a block column by column, a level up or down each
   column, twice as fast as a worker digs, and walk in. They stop at bedrock, water, buildings and fields.
   Digging just under a building takes away what holds it up, and that part of it falls in.
@@ -4710,6 +4771,55 @@ is worth an army and not only a tunnel.
   cave under the camera), so a band in the deep caves is seen and ordered as easily as on the land; again turns it off.
   All numbers are first guesses for playtesting.
 
+## Haunted ruins
+
+`src/Sim/World/RuinSystem.Haunts.cs` (tests in `HauntTests`): a few of the old ruins on the surface are haunted by the
+restless dead of the people who built them. They hold richer and stranger finds than the rest, and taking one is a fight
+that rewards thinking about light and fire more than numbers.
+
+- **Which ruins** (`RuinSystem.PlaceHaunts`, at match setup; the map itself is unchanged): 1 for every 512 by 512 blocks
+  of map (2 on the default map), at most a third of the map's ruins and none on a map with fewer than 3, picked from the
+  ruins at least 90 columns from every start, the fairest first (as near the furthest start as the nearest). The plain
+  finds are dealt to the other ruins in the map's order as before, so the Sunstone circlet is never lost to a haunted one.
+- **The wardfires** (`Wardfire`): three cold stone braziers stand round each haunted ruin outside its walls, 7 columns from
+  its middle (north, south-east and south-west), on the nearest open ground a unit can stand on.
+- **The restless shades** (`restless_shade` in `data/units.json`, `haunt: true` on its lair, `ContentDb.HauntGuards`): pale
+  drifting dead in the rags of robes, 70 hit points, quick (5), a chilling touch (8 every 1.25 seconds) that takes 5 morale
+  a blow, sight 11, guarding 11 columns round the ruin. They are undead (never tamed, never routing, no blood). Four sleep
+  in the stones until a player's unit first comes within 14 columns (and 6 levels) of the ruin, and only then rise
+  (`RuinSystem.WakeHaunt`, `GameEventKind.HauntWoken`), so a match where nobody goes near plays as it would without them.
+- **How they fight**: weapons pass through them. The blows and shots of anything but a caster deal a shade only 30
+  percent (`UnitDef.Incorporeal`, `"incorporeal"` in the data, in `CombatSystem.Damage`), unless the shade stands within 6
+  columns of a lit wardfire or on ground lit by a lantern, a fire or lava at night (`RuinSystem.Bared`). A caster's magic
+  always lands whole.
+- **They rise again**: while any wardfire is dark, a beaten shade rises again from the ruin's floor every 15 seconds
+  (`grow` on the lair) up to the full four, so killing them is never enough on its own.
+- **Lighting the wardfires**: any player's unit that can search a ruin, standing beside a dark wardfire (within a
+  column of it) with no other order, kindles it, even while it fights the dead there; 5 seconds of kindling by one player's units lights it for good
+  (`GameEventKind.WardfireLit`). Another player's units kindling it start it again from nothing for their side. With all
+  three lit the ruin's dead are laid to rest (`AncientRuin.Laid`): none rise again, and once the last is beaten their lair is
+  cleared (60 gold and 20 crystal to whoever beat the last) and the ruin can be searched as any ruin is. Until then the
+  search order is refused. The shades go for whoever is in their reach, kindlers too, so the way in is to screen the
+  kindlers while the shades are fought in the fires' glow.
+- **What they hold** (`"haunted": true` in `data/ruins.json`; only haunted ruins get these, shuffled by the map's seed):
+  the oath of the sworn dead (60 gold, and 3 restless shades swear themselves to the finder and stand up beside it as its
+  own units, `"shades"`), the chapel's reliquary (120 gold, 60 crystal and the **Wraithlight lantern**, a relic: +40 hit
+  points, +5 damage, +1 armour) and the cartographer's crypt (200 gold, 60 iron, and the finder learns where every sealed
+  vault in the deep caves lies, `"vaults"`).
+- **Computer players** (`AI/AiPlayer.Vaults.cs`, Normal and Hard): their delving parties go to haunted ruins they have
+  seen as well as to vaults, weighing the dead at twice their worth while a wardfire is dark; at the ruin the one of the
+  party nearest each dark wardfire goes to light it while the rest fight, and they search it once it is clear. Their ruin
+  parties and site garrisons leave a haunted ruin alone until its dead are gone, and their hunting parties leave the shades
+  to the delves. **Armies** with the goal "clear the lairs" go for a haunted ruin's dead too, and send the free soldier
+  nearest each dark wardfire to light it (`ArmySystem.Haunts.cs`).
+- **In the game**: a stone brazier stands at each wardfire with a ring of cold blue embers; lit, it burns tall with a pale
+  blue-white flame and throws a wide cold light, the flame climbing as it is kindled. Over a haunted ruin whose dead still
+  walk floats a pale shade instead of the stone tablet. The shades are drawn pale as mist and drifting off the ground, and
+  thicken and sink in a wardfire's glow, where they can be cut down. With units selected near one, the ruin button says
+  "Light the wardfires (1 of 3 lit)" and sends the selected unit nearest each dark wardfire to light it; once the dead are
+  gone it searches the ruin. Alerts say when the dead rise, when each wardfire is lit and what was found. All numbers are
+  first guesses for playtesting.
+
 ## Lost bands
 
 `src/Sim/World/BandSystem.cs` (tests in `BandTests`, `AiBandTests`): people driven from their homes (a burned village,
@@ -5319,6 +5429,9 @@ what is left of it quickly. All the numbers are first guesses for playtesting.
   house burns down and a town hall loses about a third of its strength), through `CombatSystem.Scorch`, so it is
   damage like a forest fire's and the attacker is credited. Rain or a storm can put it out, and so can a well in reach,
   with the same chances as a forest fire. A burning building is lit afresh by the next blow once the fire is out.
+  While it burns, flames stand at the holes the fire and the blows have made in it as well as on its roof, and when it
+  falls it burns down as a wreck, from the roof, leaving charcoal (see "It burns down", under Buildings in
+  [Combat](#combat)).
 - **Spreading.** Each second a burning building has a **12% chance** to set alight each undefended timber neighbour
   within 2 columns of it. Defenders coming back stop the spread but not the fire.
 - **A big army spreads out.** An army attacking a town with more than **12** soldiers and no enemy fighters left
@@ -5762,7 +5875,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   the map from its own (through the middle first, then straight across each way), and while it knows of
   none its fastest soldier (a rider, at least 6 blocks a second) scouts the guesses, and then, a start
   area being wider than a rider sees, the ground round them on a 16-column grid until it sees an enemy
-  building; it comes home when hurt. A scout, or a wave looking for the enemy, heads for a point 5 columns
+  building (the point it has not seen nearest the first guess, or nearest where it last saw an enemy building,
+  and of those the nearest to the searcher: twice the distance from the guess plus the distance from the
+  searcher, so that a wave setting out from far away looks round the guess too, and not in the wild on the way to
+  it); it comes home when hurt. A scout, or a wave looking for the enemy, heads for a point 5 columns
   short of a place it has not seen (where a building stands there is only the roof to stand on, and no way
   up), is done with the place once it has seen it, and each time it comes to a stop on the way tries from
   4 columns further back; a scout gives a place up after 4 stops. With fog of war on it looks at the town
@@ -5845,8 +5961,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   town falls the host goes on to the next enemy building it knows of. The attack is over, and its soldiers come home
   out of their armies (one running away once it stops), when it is down to a quarter of the soldiers it set out
   with, when every army has been falling back for 90 seconds, when it has taken nothing for 6 minutes, when nothing
-  of theirs it knows of is left, or when it is called home: by enemies at home while any of its armies is within 48
-  columns (Hard: as it calls a wave home). Easy and Classic never attack this way.
+  of theirs it knows of is left, or when it is called home: by enemies at home while half its soldiers or more are in
+  armies within 48 columns of the town hall, or while its armies are still being formed (Hard: as it calls a wave
+  home). One soldier of it back at the town hall, the last of an army that fell back there to heal, is not the attack
+  being near home: the rest, across the map, fight on. Easy and Classic never attack this way.
 - **The final push** (Hard, issue #597; `AI/AiPlayer.FinalPush.cs`, tests in `AiFinalPushTests`): from the 20th
   minute on, with 40 soldiers or more (at home, in its wave, joining it, in its joint attack or being formed into
   one) worth two and a half times what it reckons the enemy has (the most of their soldiers it has seen in the last
@@ -5905,6 +6023,14 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   leads home), and its hunting parties go for that camp before any other lair within 200 columns. The gnolls
   out raiding are not counted in the camp's pack when it weighs the camp, so a party can go for it while they
   are away: a full camp of seven is too much for most armies to spare for, the three left at home are not.
+  A big raid, one worth what the computer player started with or more (a warlord's warband hunting it above all: he
+  alone is worth more than twenty spearmen), is a force to reckon with, not a few raiders (Hard). While one is out
+  against it, the soldiers a hunting party, a foray, a wave or the reinforcements of a joint attack leave at home are
+  worth at least 150% of the raiders (`RaidGuardPercent`; all of them, if all of them are not worth that), so nobody
+  sets out to be caught on the road a few at a time while he is about; and raiders by a building of its away from its
+  town hall are weighed as the whole raid from the first of them to show, and waited for by everyone in line by the
+  town hall, as a rival's army worth half its own would be. Once the raid is beaten or has gone home it leaves its
+  usual guard again.
   In Survival the monsters of every wave out are raiders to the survivor too (they come from no lair to hunt), so
   a computer survivor meets each wave at its buildings rather than leaving it to whoever happens to stand near.
 - **Cleared dens** (Easy, Normal and Hard; `AI/AiPlayer.Dens.cs`, tests in `AiDenTests`): once a lair it has seen
@@ -6178,7 +6304,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   with their time counted afresh; with nobody of theirs round them, to the nearest such building however far, timed
   afresh too, which is how a beaten enemy's town gets found), and come home when there is none, when what they see round them (within 18
   columns) is worth more than they are, or after 4 minutes unless they hit their building in the last 10 seconds; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
-  minutes, and the next foray sets out 90 seconds after one ends.
+  minutes, and the next foray sets out 90 seconds after one ends. No foray leaves while a wave waits only for a look
+  at their town (its scout on the way there, or its crystal lens just turned on it): the party used to go the moment
+  the scout caught sight of their first building, seconds before the wave it was taken from set out, and crossed the
+  map alone while a weakened wave followed (tests in `AiFinishTests`).
 - **Styles**: how the computer plays a faction is in the game data (`aiStyle` in `data/factions.json`).
   The Orcs are played in **waves**: no walls, and nearly every soldier goes with the wave. The Settlers
   are played **balanced**: a walled town, and attacks that leave a good part of the army at home behind

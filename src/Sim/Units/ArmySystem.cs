@@ -752,6 +752,7 @@ public sealed partial class ArmySystem
             a.Target = target;
             _site = site;
         }
+        if (a.Goal == ArmyGoal.ClearLairs && _hunt is var (haunt, _, _)) KindleWardfires(a, haunt, fit); // ArmySystem.Haunts.cs
         bool fresh = a.Fresh;
         a.Fresh = false;
         // Reinforcements and the healed walk out to the main body.
@@ -1246,7 +1247,7 @@ public sealed partial class ArmySystem
                 near = i;
                 nearD = d;
             }
-            if (!(left && !lair.Cleared) && standing == null) continue;
+            if (!(left && !lair.Cleared) && standing == null && !DarkHaunt(lair)) continue; // a haunted ruin's dead rise again while a wardfire is dark (ArmySystem.Haunts.cs)
             // A witch coven brewing a curse on the player is known (they were told where it is) and goes first, to break the
             // ritual (MonsterSystem.Covens.cs).
             bool brewing = _sim.Monsters.BrewsAgainst(lair, a.Owner);

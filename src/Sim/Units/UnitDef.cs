@@ -148,6 +148,13 @@ public sealed class UnitDef
     /// cannot tame it, so its blow kills it as anyone's does. <c>undead</c> in the data.
     /// </summary>
     public bool Undead { get; init; }
+    /// <summary>
+    /// A shade with no body to cut (the restless shades of the haunted ruins, see <c>World/RuinSystem.Haunts.cs</c>): the blows
+    /// and shots of anything but a caster deal it only this many percent of their damage, unless it stands in a lit wardfire's
+    /// glow or other light (see <see cref="World.RuinSystem.Bared"/>). 0 (the default) for a unit with a body.
+    /// <c>incorporeal</c> in the data.
+    /// </summary>
+    public int Incorporeal { get; init; }
     /// <summary>A wild monster that picks up a fresh blood trail follows it to the bleeding unit (see <see cref="MonsterSystem"/>).</summary>
     public bool TracksBlood { get; init; }
     /// <summary>
@@ -795,6 +802,12 @@ public sealed class LairDef
     /// stands in each vault's doorway, it has no lair at the starts, and the vault cannot be searched while it lives.
     /// </summary>
     public bool Vault { get; init; }
+    /// <summary>
+    /// The monster haunts the map's haunted ruins (see <c>World/RuinSystem.Haunts.cs</c>): a pack of it rises in each one the
+    /// first time a player's unit comes near, rises again while any of the ruin's wardfires is dark, and the ruin cannot be
+    /// searched until every wardfire is lit and the pack is gone. No lair at the starts. <c>haunt</c> in the data.
+    /// </summary>
+    public bool Haunt { get; init; }
     /// <summary>
     /// Where lairs of this monster are spread across the map besides the starts' (see
     /// <see cref="MonsterSystem.PlaceWild"/>): the biome their dens are in, or null for none.

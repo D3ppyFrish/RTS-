@@ -538,6 +538,16 @@ public enum GameEventKind : byte
     /// (<see cref="Units.UnitRole"/>) times 1000 plus how many of the player's soldiers that kind killed (remembered, fading).
     /// </summary>
     ArmyUsesLesson,
+    /// <summary>
+    /// The player's unit woke the restless dead of a haunted ruin (see <c>World/RuinSystem.Haunts.cs</c>): (x, y, z) is the
+    /// ruin's floor, <see cref="GameEvent.Def"/> its index in <see cref="World.RuinSystem.Ruins"/>.
+    /// </summary>
+    HauntWoken,
+    /// <summary>
+    /// The player's units lit one of a haunted ruin's wardfires: (x, y, z) is the wardfire, <see cref="GameEvent.Def"/> the
+    /// ruin's index, <see cref="GameEvent.Subject"/> the wardfire's, <see cref="GameEvent.Detail"/> how many of them burn now.
+    /// </summary>
+    WardfireLit,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -791,6 +801,12 @@ public sealed partial class EventLog
         Add(player, GameEventKind.RuinSearched, ruin.X, ruin.Y + 1, ruin.Z, unitId, ruin.Index);
 
     /// <summary>The player learned where the vault lies, from the writing in a ruin (<paramref name="told"/>) or by coming near it.</summary>
+    internal void HauntWoken(int player, World.AncientRuin ruin) =>
+        Add(player, GameEventKind.HauntWoken, ruin.X, ruin.Y + 1, ruin.Z, 0, ruin.Index);
+
+    internal void WardfireLit(int player, World.AncientRuin ruin, int fire, int lit) =>
+        Add(player, GameEventKind.WardfireLit, ruin.Wardfires[fire].X, ruin.Wardfires[fire].Y, ruin.Wardfires[fire].Z, fire, ruin.Index, lit);
+
     internal void VaultFound(int player, World.AncientRuin vault, bool told) =>
         Add(player, GameEventKind.VaultFound, vault.X, vault.Y + 1, vault.Z, 0, vault.Index, told ? 1 : 0);
 

@@ -79,7 +79,19 @@ public sealed partial class CombatSystem
     /// A site with nothing standing yet is wrecked by any hit.
     /// </summary>
     private void HitBuilding(Building b, int damage, int i, bool undermine, bool blast = false) =>
-        HitBuildingFrom(b, damage, U.X[i], U.Z[i], U.Owner[i], undermine, blast);
+        HitBuildingFrom(b, damage, U.X[i], U.Z[i], U.Owner[i], undermine, blast, kind: KindOfBlow(Def(i), undermine));
+
+    /// <summary>
+    /// What a blow from a unit of this type is to a building (see <see cref="HitKind"/>): a sapper's or a ram's
+    /// undermines it, a blast is a blast, fire that is not a blast burns it, the great weight of a boss or a colossus
+    /// crushes it, and anything else is a blow.
+    /// </summary>
+    public static HitKind KindOfBlow(UnitDef def, bool undermine) =>
+        undermine ? HitKind.Undermine
+        : def.Blast || def.Keg != null ? HitKind.Blast
+        : def.Ignites || def.Dragon != null ? HitKind.Fire
+        : def.Boss != null || def.Colossus != null ? HitKind.Crush
+        : HitKind.Blow;
 
     /// <summary>
     /// A tree felled the way a player chose (see <see cref="World.PhysicsSystem.FellTreeAimed"/>) comes down on the
@@ -88,8 +100,34 @@ public sealed partial class CombatSystem
     internal void HitByTree(Building b, int damage, int x, int z, int by)
     {
         if (damage <= 0 || b.State == BuildingState.Planned) return;
-        HitBuildingFrom(b, damage, Fix64.FromInt(x) + Fix64.Half, Fix64.FromInt(z) + Fix64.Half, by, undermine: false);
+        HitBuildingFrom(b, damage, Fix64.FromInt(x) + Fix64.Half, Fix64.FromInt(z) + Fix64.Half, by, undermine: false, kind: HitKind.Crush);
     }
+
+    /// <summary>
+    /// Test mode (see <see cref="Sandbox.SandboxSystem"/>): the building takes <paramref name="damage"/> of the kind
+    /// given, as from a blow struck from the middle of column (fromX, fromZ) by its own owner.
+    /// </summary>
+    internal void HitForTest(Building b, int damage, HitKind kind, int fromX, int fromZ)
+    {
+        if (damage <= 0 || b.State == BuildingState.Planned) return;
+        HitBuildingFrom(b, damage, Fix64.FromInt(fromX) + Fix64.Half, Fix64.FromInt(fromZ) + Fix64.Half, b.Owner,
+            undermine: kind == HitKind.Undermine, blast: kind == HitKind.Blast, quiet: true, kind: kind);
+    }
+
+    /// <summary>
+    /// A tower or a stretch of wall that went over has come down on the building (see
+    /// <see cref="World.PhysicsSystem.BringDown"/>): it takes <paramref name="damage"/> as from a great weight
+    /// landing on column (x, z), by player <paramref name="by"/> (-1 for no one).
+    /// </summary>
+    internal void HitByDebris(Building b, int damage, int x, int z, int by)
+    {
+        if (damage <= 0 || b.State == BuildingState.Planned) return;
+        DebrisHits++;
+        HitBuildingFrom(b, damage, Fix64.FromInt(x) + Fix64.Half, Fix64.FromInt(z) + Fix64.Half, by, undermine: false, kind: HitKind.Crush);
+    }
+
+    /// <summary>Times falling masonry has come down on a building since the match began (not part of the state).</summary>
+    public long DebrisHits { get; private set; }
 
     /// <summary>
     /// A forest fire beside the building (see <see cref="World.FireSystem"/>) scorches it: it takes
@@ -98,7 +136,7 @@ public sealed partial class CombatSystem
     internal void Scorch(Building b, int damage, int by)
     {
         if (damage <= 0 || b.State == BuildingState.Planned) return;
-        HitBuildingFrom(b, damage, Fix64.FromInt(b.X + b.MaxX + 1) / 2, Fix64.FromInt(b.Z + b.MaxZ + 1) / 2, by, undermine: false);
+        HitBuildingFrom(b, damage, Fix64.FromInt(b.X + b.MaxX + 1) / 2, Fix64.FromInt(b.Z + b.MaxZ + 1) / 2, by, undermine: false, kind: HitKind.Fire);
     }
 
     /// <summary>
@@ -108,11 +146,12 @@ public sealed partial class CombatSystem
     internal void StruckByLightning(Building b, int damage)
     {
         if (damage <= 0 || b.State == BuildingState.Planned) return;
-        HitBuildingFrom(b, damage, Fix64.FromInt(b.X + b.MaxX + 1) / 2, Fix64.FromInt(b.Z + b.MaxZ + 1) / 2, -1, undermine: false, quiet: true);
+        HitBuildingFrom(b, damage, Fix64.FromInt(b.X + b.MaxX + 1) / 2, Fix64.FromInt(b.Z + b.MaxZ + 1) / 2, -1, undermine: false, quiet: true, kind: HitKind.Fire);
     }
 
     /// <summary><see cref="HitBuilding"/>, the blow coming from point (x, z) and player <paramref name="by"/>.</summary>
-    private void HitBuildingFrom(Building b, int damage, Fix64 x, Fix64 z, int by, bool undermine, bool blast = false, bool quiet = false)
+    private void HitBuildingFrom(Building b, int damage, Fix64 x, Fix64 z, int by, bool undermine, bool blast = false, bool quiet = false,
+        HitKind kind = HitKind.Blow)
     {
         bool topple = blast && !undermine && b.Def.Thick;
         if (_sim.Sandbox.Invulnerable(b.Owner)) return;
@@ -120,6 +159,11 @@ public sealed partial class CombatSystem
         damage = HewnStone(b, damage); // the Dwarves' Deep-hewn stone takes every hit softer (CombatSystem.HewnStone.cs)
         damage = StoneWard(b, damage, by); // Survival's Stone ward against the waves (CombatSystem.Survival.cs)
         b.Damage += damage;
+        // What hurt it last, and from where: how it comes down when it falls (see PhysicsSystem.BringDown).
+        b.LastHitKind = blast && kind == HitKind.Blow ? HitKind.Blast : undermine && kind == HitKind.Blow ? HitKind.Undermine : kind;
+        b.LastFromX2 = (x * 2).FloorToInt();
+        b.LastFromZ2 = (z * 2).FloorToInt();
+        b.LastHurt = _sim.Tick;
         if (by != b.Owner)
         {
             b.LastHit = _sim.Tick;
@@ -130,6 +174,13 @@ public sealed partial class CombatSystem
         {
             _sim.Cities.TotemHit(b, by);
             _sim.Monsters.TotemHit(b, by);
+        }
+        // A blow that takes it past what it can bear brings down all of it that stands: its force is spent on
+        // that, not on knocking out block after block of a building already falling.
+        if (!b.Def.IsWall && (b.Lost + b.Damage) * 2 >= b.Built)
+        {
+            Collapse(b);
+            return;
         }
         while (b.Damage >= BlockInfo.MinToughness)
         {
@@ -144,9 +195,11 @@ public sealed partial class CombatSystem
             b.Damage -= tough;
             int ax = x.FloorToInt(), az = z.FloorToInt();
             KnockOut(b, k, ax, az);
-            if (!topple) continue;
-            Topple(b, k, ax, az);
-            return; // the rest of the blast went into what fell
+            if (topple)
+            {
+                Topple(b, k, ax, az);
+                return; // the rest of the blast went into what fell
+            }
         }
     }
 
@@ -250,20 +303,21 @@ public sealed partial class CombatSystem
         var t = b.Shape.Blocks[k];
         int x = b.X + t.X, y = b.Y + t.Y, z = b.Z + t.Z;
         if (t.Y < 0) World.Set(x, y, z, BlockType.Soil);
-        else _sim.Physics.Release(new[] { (x, y, z) }, fromX, fromZ, KnockSpeed, b.Def.IsWall);
+        else _sim.Physics.Release(new[] { (x, y, z) }, fromX, fromZ, KnockSpeed, b.Def.IsWall, of: Rts.Sim.World.PhysicsSystem.Source(b));
         _changed.Add(Key(x, y, z)); // a field's block turns to soil, which the change event does not report
+        Lose(x, y, z); // counted against it now, so the blow knows when it has had enough
     }
 
     /// <summary>
-    /// The building falls: what is left of it crumbles (see <see cref="World.PhysicsSystem.Crumble"/>), and it
-    /// goes, with its goods and queue.
+    /// The building falls: what is left of it comes down the way it was brought down (see
+    /// <see cref="World.PhysicsSystem.BringDown"/>), and it goes, with its goods and queue.
     /// </summary>
     private void Collapse(Building b)
     {
         Plunder(b); // the Orcs' Plunder (CombatSystem.Plunder.cs)
         _sim.Economy.BuildingLost(b);
         _sim.Automation.Destroyed(b);
-        _sim.Physics.Crumble(b);
+        _sim.Physics.BringDown(b, b.LastHitKind, b.LastFromX2, b.LastFromZ2, b.LastHitBy);
         _sim.Economy.ClearTrees(b);
         Buildings.Remove(b);
     }
@@ -339,7 +393,7 @@ public sealed partial class CombatSystem
             if (!BlockInfo.IsBuilt(t) || t is BlockType.Road or BlockType.Farmland || Buildings.At(x, cy, z) != b) break;
             _column.Add((x, cy, z));
         }
-        if (_column.Count > 0) _sim.Physics.Release(_column, x, z, 0, b.Def.IsWall);
+        if (_column.Count > 0) _sim.Physics.Release(_column, x, z, 0, b.Def.IsWall, of: Rts.Sim.World.PhysicsSystem.Source(b));
     }
 
     private readonly List<(int X, int Y, int Z)> _column = new();

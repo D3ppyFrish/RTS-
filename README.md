@@ -102,7 +102,7 @@ The map editor (issue #389, `MapEditor`, `game/scripts/MapEditorScreen.cs`, `--m
 folder (`user://maps`, `--maps=DIR`) and picked on the start screen; see [Map editor and handmade maps](docs/rules.md#map-editor-and-handmade-maps).
 `scripts/ui-mapeditor-screenshots.sh` shapes a map in the editor, saves it and plays a match on it.
 The `ui-*` screenshot scripts and CI's AI matches play the default map (issue #67); the ones CI skips
-(`ui-structure`, `ui-tree`, `ui-collapse-detail`, `ui-lineup`, `ui-sculpt`, `ui-detail`) still pin
+(`ui-structure`, `ui-tree`, `ui-lineup`, `ui-sculpt`, `ui-detail`) still pin
 `--world=512x64x512`, which their coordinates were written for. `--focus=start0|start1|cavern|dusk|X,Z` points the camera; `--dusk-party=N` puts a party of yours near the dusk tree.
 
 ### Units
@@ -383,8 +383,14 @@ steps such as `drag 500,300 900,600`, `click 1150,330 right`, `key space`, `key 
 in `game/scripts/InputScript.cs`; `clickworld X,Y,Z` clicks a block wherever the camera shows it, and
 `clickui NAME [right]` clicks (or right-clicks) a HUD button by name, such as `tech_roads` or `train_worker`; `clickmap X,Z [right] [ctrl]`
 clicks the minimap where that column is drawn; `clickunit [N]` clicks where your Nth newest unit is drawn (`scripts/ui-canopy-screenshots.sh` clicks spearmen under the trees with it); `dragworld` drags
-between two blocks; `waitmatch` waits for a match started from the start screen; `untilend [FRAMES]` waits until the match is over for you, `untilfinale SECONDS` until the finale has played that long, and `skipfinale` skips the finale (`--finale=on` plays it in a scripted run); in test mode `damage X,Z AMOUNT`
-knocks blocks out of the building on that column, as `scripts/ui-repair-screenshots.sh` does before its workers repair the wall,
+between two blocks; `waitmatch` waits for a match started from the start screen; `untilend [FRAMES]` waits until the match is over for you, `untilfinale SECONDS` until the finale has played that long, and `skipfinale` skips the finale (`--finale=on` plays it in a scripted run); in test mode `damage X,Z AMOUNT [KIND [FROMX,FROMZ]]`
+hits the building on that column, as `scripts/ui-repair-screenshots.sh` does before its workers repair the wall; KIND says
+what hit it (`blow`, the usual one, `blast`, `fire`, `crush` or `undermine`) and FROMX,FROMZ where it came from, which
+together decide how a building it brings down falls, as `scripts/ui-collapse-screenshots.sh` brings one down each way
+(`untilcollapse wreck [N]` waits until N buildings are coming down at once, `untilcollapse over [N]` until N pieces are
+going over, `untilcollapse fallen N` until N have fallen in all, `untilcollapse down` until all of it lies still, and
+`untilcollapse hurt X,Z [PERCENT]` until the building on that column has lost that much (25) of what it can take, as
+`scripts/ui-collapse-detail-screenshots.sh` waits for the house its spearmen hack at),
 and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does, and `lair MONSTER X,Z` puts down a lair of that monster with its pack, as `scripts/ui-living-wilds-screenshots.sh` does to set a wolf pack and a boar herd at feud;
 for the look alone, changing nothing in the match: `lighting LEVEL` sets the Lighting quality, `hour H` lights the
 world as at that hour and `sky WEATHER` as in that weather (`off` gives each back to the match), `flash LEVEL` holds
@@ -703,14 +709,76 @@ lintels, Clan Kage's dark wood houses with lacquered posts, paper screens and pa
 wood under leaves (the hall a hollow tree), the Reptilians' mud and reed huts on stilts (the hall a ribbed mud dome) and
 the Fey's toadstools. A great work keeps its model
 with blocks knocked out (it stands in the deep caves, where a few of its blocks often go). Roofs are laid piece by piece (`cover`: curved clay tiles, slates with clipped corners, wooden
-shingles, thatch bundles), each course staggered on the one below. A model is drawn by the dressing on a finished building with no block knocked out and the standard look;
-`BuildingStyles` marks it so the chunks leave its blocks out. Sites, damaged buildings and buildings being taken
-down show their blocks. Shutters, banners, flags and the spire are in the owner's colour, glass lights at night.
+shingles, thatch bundles), each course staggered on the one below. A model is drawn by the dressing on a finished building with the standard look;
+`BuildingStyles` marks it so the chunks leave its blocks out. Sites and buildings being taken
+down show their blocks; a building with blocks knocked out of it keeps its model, without what has gone (see
+Buildings breaking and coming down, below). Shutters, banners, flags and the spire are in the owner's colour, glass lights at night.
 `--models=off` keeps every building in blocks; `print` gives `modelled`. Each model is made into a mesh once for every
 owner's colour and shared by all the buildings of that kind and colour (`BuildingModels.MeshOf`), with two lighter
 levels of detail drawn by distance: past 80 m its corners snapped to a quarter of a block, past 160 m to half a block,
 the triangles that fold away left out (`LevelFrom`, `Coarse`; about a third and a tenth of the triangles, a pixel or
 two out from that far). `--model-lod=off` draws every model as made.
+
+#### Buildings breaking and coming down
+
+How a building falls is the rules' (`PhysicsSystem.BringDown` in `src/Sim/World/PhysicsSystem.Collapse.cs`, see
+[How a building comes down](docs/rules.md#combat) in the rules): it caves in, is blown apart, burns down, is
+flattened, slumps or goes over, in pieces that come down over two or three seconds, and what the game draws and plays
+is those pieces and nothing else.
+
+- **It keeps its look while it breaks.** A sculpted model is cut up by the blocks of the building it stands for
+  (`BuildingModels.Parts.cs`: every triangle goes with one block, the big ones cut along the blocks' faces first, and
+  where a block's share meets a block that has gone the break is closed with a rough face, the inside of a wall or the
+  underside of a roof darker). A building with blocks knocked out is its model without those blocks' share, drawn a
+  box of blocks at a time (`BuildingDressing.Broken.cs`); what still stands of one that has fallen is drawn the
+  same way until the last of it is down (`PhysicsSystem.Wrecks`, `BuildingStyles` keeps its columns marked); and every
+  piece that falls off either is the model's own share of its blocks (`FallingRenderer`, `PieceSource`), drawn from
+  both sides (`TerrainMaterials.Broken`). A tower, a wall folding in or a chimney going over (`TopplingSection`) turns
+  whole about its foot, and the pieces it breaks into where it lands go on turning the way it went. The models are cut
+  up ahead of the first blow (`BuildingModels.Warm`).
+- **What it costs to draw.** The models are dense (a town hall is some 36,000 triangles, a castle keep 77,000), and
+  what a mesh costs to make goes by its triangles, so a building coming down makes each part of itself once. A box
+  with nothing gone from it or round it is one mesh for every building of that model and owner (`WholeBox`), made a
+  box a frame from when a building is first hurt (`WarmBoxes`) and let go a minute after the last use. A box at a
+  break has a mesh of its own (`OwnBox`) holding everything the box can ever show in a fixed order
+  (`BuildingModels.Parts.BoxLayout`, `AddBox`), what does not show now drawn as nothing; when a block comes or goes,
+  only the corners of that block and of the blocks whose share meets its (`Parts.Meets`) are sent to the mesh again
+  (`Send`, the engine's `mesh_surface_update_vertex_region`; `CanSend` checks once that the engine keeps corners
+  where that needs them, and where it does not a box is made again instead). A box with most of it gone at a stroke
+  is made light, as it is. A building drawn broken hands what it is drawn as to its wreck. Rubble pieces fill their
+  boxes of blocks from the piece's own blocks and call only the meshers their blocks need (`LowPolyPieces.Build`),
+  and a piece that is all model is one node (`FallingRenderer.Build`).
+- **What it throws up** (`CombatRenderer.Collapse.cs`, nothing of it part of the state, its dice each event's own so
+  a replay looks the same): dust of what a piece was made of rolling out low where it lands, a ring under a heavy one,
+  and chips that tumble, hop once and lie (splinters and boards, straw, shards of tile, lumps of stone, clods); dust
+  shaken off the eaves of a building that gives way, thrown the way of a blast, pressed out from under a great weight,
+  poured down a slumping mound; the shadow of a tower lengthening over where it will lie and the dust bursting out
+  along its whole length as it lands; and fire: a building burning down is alight from the top under a column of black
+  smoke, with sparks where its timbers burn through (`PhysicsSystem.BurntOut`), and its heap smoulders after. A
+  standing building that has been hit smokes from its breaches, more and blacker the worse off it is, and one of timber
+  burns there once it has lost half of what it can take, or as soon as fire is what hit it (`Blazes`, the flames
+  themselves `Ambience`'s).
+- **The heap** is smoothed into a mound with the ground and strewn with what it was (`LowPolyFoliage.cs`): broken
+  beams and boards lying down its sides and standing out of it, squared stones thrown about, straw.
+- **The camera** is jolted by a heavy landing near where it looks, less the further off and the further out it is
+  (`CameraRig.Jolt`; the Camera shake option, `GameSettings.CameraShake`, `options_shake`).
+- **Sound** (`Sound/SoundBank.cs`, `Sounds.cs`): a building that gives way groans first (`Sfx.Groan`), fire takes one
+  with a rush (`Sfx.Whoosh`), timber cracks and clatters down (`Sfx.TimberCrash`), stone booms and tumbles
+  (`Sfx.MasonryCrash`), and a tower landing whole or a building flattened is a boom that rolls on (`Sfx.TowerFall`).
+
+`print` gives the rules' side (`falling`, `going_over`, `wrecks`, `collapses` (the buildings that have fallen by how:
+crumbled, caved in, blown apart, flattened, burnt, slumped, gone over), `toppled`, `tower_riders`, `tower_dodges`,
+`debris_hits`) and what was drawn (`broken_models`, `model_parts`, `skin_pieces`, `dust`, `thuds`, `crashes`, `falls`,
+`tips`, `cinders`, `collapse_fx`, `building_fires`, `building_smokes`, `blazes`, `jolt`), and what drawing it took:
+`model_boxes` (box meshes made), `model_boxes_shared` (boxes drawn with a mesh made already) and `model_updates`
+(blocks sent again to a mesh in place), and the milliseconds a frame spent since the last `print`, on average and
+at worst, on falling pieces (`falling_ms`, `falling_worst_ms`), on buildings' dressing, cut models and wrecks
+(`dressing_ms`, `dressing_worst_ms`) and on dust, chips and fire (`collapse_fx_ms`, `collapse_fx_worst_ms`;
+`FrameCost.cs`).
+`scripts/ui-collapse-screenshots.sh` brings a building down each way in test mode and checks them, and
+`scripts/ui-collapse-detail-screenshots.sh` follows one house close up as spearmen hack it down. To film one, run
+the game with Godot's `--fixed-fps 60` and take a `shot` every few `ticks`: the frames then come at even steps of the
+match's clock however slowly they are drawn.
 
 ### Detail prototype
 
@@ -853,6 +921,13 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   start (for FRAMES frames at most, 1800 unless given), for a picture of it on its way (`scripts/ui-spell-screenshots.sh`,
   `scripts/ui-chasm-screenshots.sh`, `scripts/ui-ice-screenshots.sh`, `scripts/ui-grove-screenshots.sh`,
   `scripts/ui-reptilians-screenshots.sh`);
+  the mana spells cast at a stroke (enchanted sleep, glamour, blinding dark, curse of ruin, shadow step, runes of
+  warding) are drawn from the first gesture to the last spark: `CastWatch.cs` finds each caster after the tick by
+  its wait going up (the rules keep none), the caster throws the spell (`DetailedUnits.ConjureHurl`), drives its staff
+  down or lifts it (`Strike.Conjure`), and `CombatRenderer.Casts.cs` draws the gathering light, the bolt, the flash
+  and shock ring where it lands and each spell's own aftermath, `SmokeRenderer.cs` swelling what lies on the ground
+  as it lands (`CastWatch.LandsAfter`); `print` gives `mana_casts` (casts found) and `casts_drawn` (frames with one
+  in view), and `scripts/ui-casting-screenshots.sh` casts each and checks them;
   `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
   digging and building close up and checks those counts, `scripts/ui-archery-screenshots.sh` has an archer
   and a crossbowman shoot at a knight each and checks that they held arrows and bolts,

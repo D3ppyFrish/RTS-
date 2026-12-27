@@ -102,10 +102,15 @@ public sealed partial class AiPlayer
     /// </summary>
     public const int FreeForAllGuardPercent = 20;
 
-    /// <summary>Hard: the share (percent) of its soldiers at home that a wave leaves behind, by how it plays its faction and how many rivals are left.</summary>
-    private int HomeGuardPercent(Simulation sim) =>
-        (Style(sim) == AiStyle.Balanced ? KeepGuardPercent : HardGuardPercent) + (RivalsInPlay(sim) >= 2 ? FreeForAllGuardPercent : 0)
-        + GuardShift; // its leader's temperament (AiPlayer.Leader.cs)
+    /// <summary>
+    /// Hard: the share (percent) of its soldiers at home (<paramref name="home"/>) that a wave or a party leaves behind, by
+    /// how it plays its faction and how many rivals are left; and while monsters are out raiding it, at least the share
+    /// that is worth <see cref="RaidGuardPercent"/> of them (AiPlayer.Raided.cs).
+    /// </summary>
+    private int HomeGuardPercent(Simulation sim, List<int> home) =>
+        Math.Max((Style(sim) == AiStyle.Balanced ? KeepGuardPercent : HardGuardPercent) + (RivalsInPlay(sim) >= 2 ? FreeForAllGuardPercent : 0)
+            + GuardShift, // its leader's temperament (AiPlayer.Leader.cs)
+            RaidGuardShare(sim, home));
 
     /// <summary>How many rivals (players not at peace with it) are still in the match.</summary>
     public int RivalsInPlay(Simulation sim)
@@ -117,7 +122,7 @@ public sealed partial class AiPlayer
     }
 
     /// <summary>Hard: the share (percent) of its soldiers at home that a wave leaves behind now (for tests and the journal).</summary>
-    public int GuardPercentNow(Simulation sim) => HomeGuardPercent(sim);
+    public int GuardPercentNow(Simulation sim) => HomeGuardPercent(sim, Able(sim));
 
     /// <summary>True if column (x, z) is more than <see cref="KeepReach"/> columns outside the line of its wall (never, without one).</summary>
     private bool Outpost(int x, int z) =>

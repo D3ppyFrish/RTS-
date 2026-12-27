@@ -89,6 +89,58 @@ public class LedgeTests
     }
 
     [Fact]
+    public void SoldiersInAPitInsideAPitScrambleOutLedgeByLedge()
+    {
+        // Two rockmaws bursting up on one spot: each blows a small crater, the second in the floor of the first. The
+        // middle ends four blocks down in a ring two blocks down, under a rim of thrown-up earth two blocks high with a
+        // gap in it. No bank of the middle leads straight out: the ring round it is a pit too.
+        var sim = TestWorlds.Sim(TestWorlds.Flat(64, 20, 64, 11));
+        sim.Combat.Crater(Fix64.FromInt(30) + Fix64.Half, 12, Fix64.FromInt(30) + Fix64.Half, 1);
+        sim.Combat.Crater(Fix64.FromInt(30) + Fix64.Half, 10, Fix64.FromInt(30) + Fix64.Half, 1);
+        var w = sim.World;
+        Assert.Equal(7, w.SurfaceHeight(30, 30));
+        Assert.Equal(9, w.SurfaceHeight(31, 30));
+        Assert.Equal(13, w.SurfaceHeight(32, 30));
+        var g = sim.Walkable;
+        g.Update();
+        Assert.False(g.ReachesMoreThan(g.Node(31, 30, 10), UnitMovement.TrapLimit), "the ring is a trap too");
+
+        var ids = Enumerable.Range(0, 3).Select(_ => sim.SpawnUnit(0, "spearman", 30, 30)).ToArray();
+        Assert.All(ids, id => Assert.Equal(8, sim.Units.Y[Index(sim, id)]));
+        // Sent on again and again, as an army sends its idle soldiers: up onto the ring, round to the gap, and out.
+        for (int t = 0; t < 60 * Tps && !ids.All(id => Across(sim, id, 45, 30) < 3); t++)
+        {
+            if (t % (2 * Tps) == 0) sim.Schedule(sim.Tick, new MoveCommand(0, ids, 45, 30));
+            sim.Step();
+        }
+        Assert.All(ids, id => Assert.True(Across(sim, id, 45, 30) < 3, $"spearman {id} is {Across(sim, id, 45, 30):F1} from where it was sent"));
+        Assert.All(ids, id => Assert.Equal(12, sim.Units.Y[Index(sim, id)]));
+        Assert.True(sim.Movement.Scrambles >= 6, $"{sim.Movement.Scrambles} scrambles");
+    }
+
+    [Fact]
+    public void NobodyScramblesOntoALedgeThatLeadsNowhere()
+    {
+        // The same pit inside a pit, but walled in three blocks high all round: up on the ring it would be no nearer out,
+        // so whoever is in the middle stays there.
+        var w = TestWorlds.Flat(64, 20, 64, 13);
+        TestWorlds.Box(w, 29, 11, 29, 31, 13, 31, BlockType.Air);
+        w.Set(30, 10, 30, BlockType.Air);
+        w.Set(30, 9, 30, BlockType.Air);
+        var sim = TestWorlds.Sim(w);
+        int id = sim.SpawnUnit(0, "spearman", 30, 30);
+        Assert.Equal(9, sim.Units.Y[Index(sim, id)]);
+        Assert.True(UnitMovement.Scrambleable(w, 30, 30, 9, 31, 30, 11), "it could get up onto the ring");
+        for (int t = 0; t < 20 * Tps; t++)
+        {
+            if (t % (2 * Tps) == 0) sim.Schedule(sim.Tick, new MoveCommand(0, new[] { id }, 45, 30));
+            sim.Step();
+        }
+        Assert.Equal(9, sim.Units.Y[Index(sim, id)]);
+        Assert.Equal(0, sim.Movement.Scrambles);
+    }
+
+    [Fact]
     public void NobodyScramblesUpAWall()
     {
         // The same strip with the bank's face built of planks: that is a wall, not a bank.

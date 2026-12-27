@@ -169,6 +169,7 @@ public sealed partial class AiPlayer
     private bool SiteOpen(Simulation sim, AncientRuin ruin)
     {
         if (!RuinSeen(sim, ruin)) return false;
+        if (ruin.Haunted && sim.Ruins.Guarded(ruin)) return false; // its dead walk: a delve's first (see AiPlayer.Vaults.cs)
         foreach (var s in _shunnedSites)
             if (s.Ruin == ruin.Index && sim.Tick < s.Until) return false;
         foreach (var lair in sim.Monsters.Lairs)
