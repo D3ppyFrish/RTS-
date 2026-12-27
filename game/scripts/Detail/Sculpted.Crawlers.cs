@@ -76,8 +76,8 @@ public static partial class Sculpted
     /// <summary>Low-poly models on many legs given bones as the rigs were made (see <see cref="Limbed"/>).</summary>
     public static int CrawlerCount { get; private set; }
 
-    /// <summary>The most bones a crawler rig may have: a body, an abdomen, a head, two claws and a dozen legs.</summary>
-    private const int MostCrawlerBones = 32;
+    /// <summary>The most bones a crawler rig may have: a body, an abdomen, a head, two claws and twenty legs (the cave crawler's).</summary>
+    private const int MostCrawlerBones = 48;
 
     /// <summary>A crawler's rig file as read (see <see cref="CrawlerSkeleton"/>): parts are numbered from 1 in the order of its bones, 0 for none.</summary>
     private sealed class CrawlerFile
@@ -154,7 +154,8 @@ public static partial class Sculpted
             if (file.Kind[p] == (int)CrawlerBone.Upper && (p + 1 >= parts || file.Kind[p + 1] != (int)CrawlerBone.Lower)) return null;
             if (file.Kind[p] == (int)CrawlerBone.Upper) legs++;
         }
-        if (legs < 4) return null;
+        // One leg a side at the least: the brood mother drags herself along on two arms that end in three toes each.
+        if (legs < 2) return null;
         var sk = new CrawlerSkeleton
         {
             Kind = new CrawlerBone[parts], Above = file.Above, Joint = new Vector3[parts], End = new Vector3[parts],
