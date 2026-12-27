@@ -679,6 +679,8 @@ public class EconomyTests
         RunUntil(sim, () => sim.Buildings.Get(store.Id) == null, 1000, "the fire");
         Assert.Equal(0, sim.Economy.Stock(0, Good.Food));
         Assert.Equal(0, sim.Economy.Stock(1, Good.Food));
+        // It is no one's from that moment; what stands of it burns down over the next seconds.
+        RunUntil(sim, () => sim.Physics.Settled, 1000, "it to burn down");
         Assert.Equal(0, CountBlocks(sim.World, BlockType.Planks, 10, 0, 10, 14, 15, 14));
         Assert.Equal(0, CountBlocks(sim.World, BlockType.RoofTile, 10, 0, 10, 14, 15, 14));
     }

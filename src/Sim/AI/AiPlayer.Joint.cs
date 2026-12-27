@@ -39,6 +39,15 @@ public sealed partial class AiPlayer
     /// <summary>A joint attack whose armies have all been falling back this long (ticks) is over: they are home.</summary>
     public const int JointRegroupTicks = 90 * Tps;
 
+    /// <summary>
+    /// Making its final push, a joint attack whose soldiers have got no nearer the town in this long (ticks), stuck on the
+    /// way (at a cliff, say), goes on as one wave: its soldiers find their own ways there (see <see cref="Unstick"/>).
+    /// </summary>
+    public const int JointStuckTicks = 3 * 60 * Tps;
+
+    /// <summary>A joint attack this near the town (columns) is there, not stuck on the way.</summary>
+    public const int JointThere = 40;
+
     // The groups (unit ids) it has just formed into armies, waiting for their army ids; the feint's group is the last
     // one when there is a feint.
     private readonly List<List<int>> _forming = new();
@@ -51,6 +60,9 @@ public sealed partial class AiPlayer
     private (int X, int Z) _jointAt;
     private int _jointBuilding;
     private long _jointSent, _jointProgress, _jointWorth, _jointBack = -1;
+    // How near (columns) its soldiers' middle has got to the town, and when it last got nearer.
+    private int _jointNear = int.MaxValue;
+    private long _jointNearAt;
     private int _jointSize;
     private bool _feintIn;
     // Soldiers of a joint attack that is over still to be taken out of their armies: one running away cannot be given
@@ -143,7 +155,8 @@ public sealed partial class AiPlayer
         foreach (var g in _forming) issue(new ArmyCommand(Player, g.ToArray(), 0));
         _jointAt = (foe.X, foe.Z);
         _jointBuilding = building;
-        _jointSent = _jointProgress = sim.Tick;
+        _jointSent = _jointProgress = _jointNearAt = sim.Tick;
+        _jointNear = int.MaxValue;
         _jointSize = wave.Count;
         _jointWorth = PowerOf(sim, wave);
         _jointBack = -1;
@@ -220,6 +233,7 @@ public sealed partial class AiPlayer
             EndJoint(sim, hall, issue);
             return;
         }
+        if (Pushing && Unstick(sim, hall, members, issue)) return;
         // The feint goes in once the host strikes, or once the host is gone.
         var lead = _joint.Count > 0 ? armies.Get(_joint[0]) : null;
         var host = lead != null ? armies.HostOf(lead) : null;
@@ -268,6 +282,40 @@ public sealed partial class AiPlayer
         PushCharges(sim, issue); // making its final push, its armies charge the town (AiPlayer.FinalPush.cs)
         if (Skilled) Micro(sim, members, issue);
         if (Hard) JointReinforce(sim, home, issue);
+    }
+
+    /// <summary>
+    /// Making its final push: a joint attack still more than <see cref="JointThere"/> columns from the town that has got no
+    /// nearer in <see cref="JointStuckTicks"/> (in seed 11's free-for-all the Elves' host of 130 stood for ten minutes at a
+    /// cliff's edge 240 columns short of the town it was sent for) is broken up and goes on as one wave, each soldier
+    /// finding its own way there; the wave looks for a way round, ferries or freezes a crossing as any wave does. True if
+    /// it did.
+    /// </summary>
+    private bool Unstick(Simulation sim, Building hall, List<int> members, Action<Command> issue)
+    {
+        var (mx, mz) = Centroid(sim, members);
+        int far = (int)IntMath.ISqrt(Dist2(mx, mz, _jointAt.X, _jointAt.Z));
+        if (far < _jointNear - 8 || far <= JointThere)
+        {
+            _jointNear = Math.Min(_jointNear, far);
+            _jointNearAt = sim.Tick;
+            return false;
+        }
+        if (sim.Tick - _jointNearAt < JointStuckTicks) return false;
+        Note(sim, $"its joint attack has got no nearer their town in {JointStuckTicks / 60 / Tps} minutes, {far} columns off: it goes on as one wave");
+        int building = Target(sim, _jointBuilding) is { } foe ? foe.Id : 0;
+        EndJoint(sim, hall, issue);
+        _wave.Clear();
+        _wave.AddRange(members.FindAll(id => !_mending.Contains(id)));
+        _waveSize = _wave.Count;
+        _waveSent = sim.Tick;
+        _waveBest = int.MaxValue;
+        _waveCheck = sim.Tick;
+        _waveBuilding = building;
+        if (_wave.Count == 0) EndWave();
+        else if (Target(sim, building) is { } t) issue(new AttackMoveCommand(Player, _wave.ToArray(), t.AX, t.AZ));
+        else if (!Seek(sim, hall, issue)) EndWave();
+        return true;
     }
 
     /// <summary>The armies just formed get their setup, are joined into a host and given the town; any group that did not form goes home.</summary>
@@ -355,7 +403,7 @@ public sealed partial class AiPlayer
         if (sim.Tick % (5 * ArmyTicks) >= ArmyTicks) return;
         var ready = new List<int>(home);
         ready.RemoveAll(_mending.Contains);
-        int guard = Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim) / 100);
+        int guard = Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim, ready) / 100);
         if (ready.Count - guard < JoinSize) return;
         var (jx, jz) = _jointAt;
         if (ready.Count - guard < JoinSizeFor(sim, jx, jz)) return; // far off, they go as a body (AiPlayer.Finish.cs)
@@ -412,17 +460,24 @@ public sealed partial class AiPlayer
     }
 
     /// <summary>
-    /// Enemies at home: a joint attack still near home (any of its armies within <see cref="RecallRadius"/> of the town
-    /// hall) comes back to fight them, when <paramref name="recall"/> says they are worth it. True if it was called back.
+    /// Enemies at home: a joint attack still near home (half its soldiers or more in armies within
+    /// <see cref="RecallRadius"/> of the town hall) comes back to fight them, when <paramref name="recall"/> says they
+    /// are worth it. True if it was called back. By its soldiers, not by any one army: the last soldier of an army
+    /// that had fallen back home to heal used to count as the attack being near home, and called the other thirty-three
+    /// back across the whole map from the last buildings of a town they had taken.
     /// </summary>
     private bool RecallJoint(Simulation sim, Building hall, bool recall, Action<Command> issue)
     {
         if (!JointOut || !recall) return false;
         var (hx, hz) = Middle(hall);
-        bool near = false;
+        int near = 0, all = 0;
         foreach (int id in JointIds())
-            if (sim.Armies.Get(id) is { } a && Dist2(a.PosX, a.PosZ, hx, hz) <= (long)RecallRadius * RecallRadius) near = true;
-        if (!near && _forming.Count == 0) return false;
+        {
+            if (sim.Armies.Get(id) is not { } a) continue;
+            all += a.Count;
+            if (Dist2(a.PosX, a.PosZ, hx, hz) <= (long)RecallRadius * RecallRadius) near += a.Count;
+        }
+        if ((near == 0 || near * 2 < all) && _forming.Count == 0) return false;
         Note(sim, "calls its joint attack home to help");
         EndJoint(sim, hall, issue);
         return true;

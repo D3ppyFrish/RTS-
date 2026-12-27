@@ -86,6 +86,36 @@ public class AiFinishTests
     }
 
     [Fact]
+    public void AWaveWaitingForItsLookKeepsTheSoldiersAForayWouldTake()
+    {
+        foreach (bool late in new[] { false, true })
+        {
+            // Under the fog, too few for a wave against a starting army but enough to spare for a foray party, and a
+            // storehouse of the rival's far from their town in sight of a watchtower of its own.
+            var sim = WithStarts(192, (20, 96), (170, 96));
+            sim.Fog = true;
+            Assert.NotNull(sim.Economy.PlaceFinished(1, sim.Content.Building("storehouse"), 110, 24));
+            Assert.NotNull(sim.Economy.PlaceFinished(0, sim.Content.Building("watchtower"), 100, 30));
+            var (ai, players) = Hard(sim, 16, late);
+            // Late on is from the time of its first forays here: the look and the foray both come up at once.
+            if (late) ai.PushFromTick = AiPlayer.ForayTicks;
+            if (!late)
+            {
+                // With no look to wait for, the party goes as soon as forays do.
+                Assert.True(Play(sim, players, () => ai.Forays == 1, AiPlayer.ForayTicks + 30 * Tps), Story(ai));
+                Assert.Equal(0, ai.Waves);
+                continue;
+            }
+            // Waiting for its scout's look at their town, it sends no party: the wave that look lets go takes them all.
+            Assert.True(Play(sim, players, () => ai.Waves == 1, AiPlayer.ForayTicks + 3 * 60 * Tps), Story(ai));
+            Assert.True(sim.Tick >= AiPlayer.ForayTicks, Story(ai));
+            Assert.Contains(ai.Journal, j => j.Text.StartsWith("its scout gets a look at their town unchased"));
+            Assert.Equal(0, ai.Forays);
+            Assert.True(ai.Wave.Count >= 12, Story(ai));
+        }
+    }
+
+    [Fact]
     public void AWaveBeatenByTheWildIsNotTakenAsTheRivalsStrength()
     {
         var sim = WithStarts(192, (20, 96), (170, 96));

@@ -363,7 +363,11 @@ All the numbers are first guesses for playtesting.
   pit), scrambles up a bank of natural ground two blocks high beside it (never a wall or a building's face, never
   on a diagonal, never three blocks: a chasm still holds whoever falls in) onto ground it can walk on from, and
   carries on. If the nearest such bank is not beside it, it walks to the bank's foot first and scrambles up when
-  next sent on. Workers and sappers in a hole too deep for that dig out (below).
+  next sent on. A pit inside a pit (ground cratered twice on one spot: a pack of rockmaws bursting up together,
+  catapult stones landing on each other) has no bank that leads straight out, the ledge above its floor being a
+  hole itself: there the unit scrambles up onto the ledge that leads out in the fewest scrambles, three at most,
+  and on from there the same way; a ledge that leads nowhere it leaves alone. Workers and sappers in a hole too
+  deep for that dig out (below).
 - **Going as near as it can**: sent somewhere it cannot get to (across deep water, up a cliff), a unit goes to the
   nearest place it can walk to, but never onto a ledge or into a hole it could not walk off again; it would rather
   stop short on the bank above. Every unit finds that place however far the way bends (#593; computer players' and
@@ -435,7 +439,23 @@ All the numbers are first guesses for playtesting.
   seats (a fishing boat, a bombard ship) has no deck to fight on: it **strikes its colours** as soon as the grapples
   hold, if the grappler has a melee fighter aboard; an empty grappler only holds it fast. Enemy boarders are never put
   ashore by the boat's owner, a grappling schooner does not shoot its crossbow while it hauls on the lines, and any
-  order to the grappler casts the grapples off. Computer players do not board yet. All numbers are first guesses.
+  order to the grappler casts the grapples off. In the game boarders **leap from rail to rail** on a high arc
+  (`UnitRenderer.Leap`, a look only). All numbers are first guesses.
+  - **Pirates board too** (`PirateTests`, `MonsterSystem.Pirates.cs`): a pirate sloop going after a boat with a deck (a
+    ship, a schooner) grapples it instead of shooting it when boarding wins (`BoatSystem.BoardingWins`: its raiders aboard
+    have half again the crew's hit points, so an empty deck always), once a boat; a fishing boat it still sinks with its
+    gun. Once its raiders have taken the prize they strip it (its goods into the sloop's hold as far as they fit, only more
+    of the same good if the hold has some; the rest lost), come back aboard the sloop if it lies within 10 blocks, and
+    scuttle it: whoever is still aboard goes down with it. A grapple that comes to nothing falls back on the gun.
+  - **Repelling boarders** (`SeaWatchTests`, `BoatSystem.Grappling`): a warship on sea watch counts an enemy boat
+    grappling (or closing to grapple) a boat of its side's as one hitting its charge: it goes for it first, even past an
+    enemy fleet that outguns its side.
+  - **Marines** (`AiShipTests`, `AI/AiPlayer.Marines.cs`): computer players from Normal up man their warships that are not
+    bombard ships with **2 melee soldiers** each, so their sea watch boards what it can take and their decks are fought
+    for: every 30 seconds while no ferry is under way, the empty cruiser nearest home in good repair (at least 65% of its
+    hit points) and not fighting puts in by the dock, the 2 home soldiers nearest the dock (not heroes, colossi, riders or
+    monsters, and only while 4 more stay home) walk aboard, and after up to 25 seconds it goes back on watch. Marines are
+    left out of the home soldiers that waves and parties take.
 - **The bombard ship** (`BombardShipTests`; `"sails": true` in `data/units.json`, `UnitDef.Sails`,
   `BoatSystem.Chase`): the dock also builds the **bombard ship** (60 planks, 60 wood, 20 iron, 40 food, 45
   seconds, needs Smelting), a siege engine of the siege role that sails like a ship, but only on the sea (deep-draft: see the two-tier navy below), and carries nobody (no seats:
@@ -921,8 +941,66 @@ All the numbers are first guesses for playtesting.
   one of their storage buildings, away from rival soldiers (`AI/AiPlayer.Herbs.cs`). All numbers are first guesses for playtesting.
 - **Buildings** are made of real blocks. Damage knocks out the top block of the column nearest the
   attacker (a sapper knocks out the bottom one, so the whole column falls), and a building that has lost
-  half of itself (by block toughness) collapses. Sappers and siege deal full damage to buildings, everyone
-  else a quarter (less again against thick walls, below).
+  half of itself (by block toughness) falls: all of it that still stands comes down (next). A blow that takes
+  it past that half is spent on bringing it down, not on knocking out more blocks; walls, gates and bridges
+  go block by block as before, and the rest of one goes once half of it has. Sappers and siege deal full
+  damage to buildings, everyone else a quarter (less again against thick walls, below).
+- **How a building comes down** (`PhysicsSystem.BringDown` in `World/PhysicsSystem.Collapse.cs`,
+  `CollapseTests`). A building that falls is gone as a building at once (its housing, its stores, its work),
+  but what stands of it stays where it is as a **wreck** (`Wreck`, `Physics.Wrecks`) and comes down over the
+  next second or three, the way it was brought down. Every building remembers what hurt it last
+  (`Building.LastHitKind`, a `HitKind`: a blow, a blast, fire, a crushing weight, undermining; for a unit's
+  blow `CombatSystem.KindOfBlow`: sappers and rams undermine; siege engineers, catapults, bombard ships,
+  ogre hurlers, battle mages and kegs blast; the dragon burns; bosses and colossi crush) and where it came
+  from (`LastFromX2`, `LastFromZ2`), and falls by that (`CollapseStyle`):
+  - **It caves in** (hacked, shot or undermined: any roofed building at least 3 columns each way). The roof
+    over the room falls in first, in chunks of three columns by three, in a wave from where the blow came
+    in (a tick for each half block further off). From 8 ticks on the walls fold inwards after it, in stretches
+    of at most 4 columns going over as one piece (`TopplingSection`), a side every 5 ticks: the one nearest the
+    blow first, then the two beside it, and the far side last. A chimney stands a moment longer and goes over
+    last. A house or a town hall takes 2 to 3 seconds.
+  - **It is blown apart** (a blast). Every chunk is thrown up and away from the blast, the nearest first and
+    hardest, a column a tick. Nothing holds the pieces to the building's ground: half of a house lands outside
+    where its walls stood, behind it.
+  - **It burns down** (fire: a forest fire beside it, lightning, the dragon, raiders burning a storehouse, a
+    soldier's torch; only a building at least half timber and thatch). A building that is ablaze from a torch
+    (see [Sacking a town](#sacking-a-town)) burns down too when blows or digging bring it down, whichever of the
+    fire and the blows has the last of it; blown up or crushed while it burns, it still goes that way. The fire
+    works down from the roof, a level every 8 ticks. Of what burns, two blocks in three are gone for good and the third falls charred, as charcoal
+    (`BlockType.CoalRubble`, dug as coal); stone in it falls as it is. A stone building that fire brings
+    down caves in instead.
+  - **It is flattened** (a great weight: a boss or a colossus, a felled tree, a stampede, a tower coming down
+    on it). Every chunk is driven straight down at once: it is a heap in under half a second.
+  - **It slumps** (a mound of hive earth, anything with no roof or less than 3 columns across, a well): it
+    lets go a level at a time from the top down, 3 ticks a level.
+  - **It goes over** (a tower, a totem's pole, anything at least twice as high as it is across; whatever
+    brought it down, but that a timber tower fire brings down burns). All of it from a quarter of the way up
+    (from the first level up, if it has a roof) goes over as one piece, away from the blow, slowly at first and
+    then fast (`PhysicsSystem.TurnAt`; 24 ticks and 2 more a level: 1.9 seconds for a stone tower), and breaks
+    up where it lands. If something stands in its way that way it goes to one side instead, or back toward the
+    blow; hemmed in on every side it slumps where it stands. It comes down in a **lane**: the columns it
+    stood on and the ones it lies down on (as far out as it was high), 4 more past where its top lands, and a
+    column wider on each side (`TopplingSection.LaneX0`). Its pieces are thrown on the way it fell, bounce,
+    and never leave the lane (`FallingSection.Lane`), so what stands beside the lane is safe; rubble may
+    slide off the heap past it, hurting no one. In the lane each piece crushes the units it lands on for 80
+    (`PhysicsSystem.ToppleCrush`; falling rubble is 30), and each block that lands on a building is spent on
+    it as damage of its own toughness (stone 25, timber 10), a crushing weight from whoever felled the tower:
+    a house under a stone tower is flattened, and a tower can bring down the next. Units standing on top of
+    the tower go over with it (40 each, `RideFall`). **Soldiers step out of its way**: 6 ticks after it
+    starts to go, units of any side in the lane that are free to (not holding their ground, fighting,
+    routing, sent somewhere or working a machine, as for a boss's ring) step out sideways to the first column
+    past its nearer side (`CombatSystem.ClearTheWay`); there is time to, from the middle of a stone tower's
+    lane. Those who stay are crushed. A pole too slight to count (under 8 blocks) goes over and hurts as
+    falling rubble does, and nobody steps out for it.
+
+  All but the blast and the tower come down on the building's own ground and nowhere else: the pieces, and
+  rubble of theirs that comes loose again as the rest goes, are held to it (`FallingSection.Penned`), so
+  units hacking at a building are not hurt by it coming down, and neither is what stands beside it. What is
+  left at the foot turns to rubble where it stands, last. Nothing is lost on the way: a house leaves its 56
+  blocks as rubble, a town hall 170 (less what burned), timber as wood rubble (`BlockType.WoodRubble`,
+  cleared for wood), stone and tiles as stone rubble, thatch and hive earth as plain rubble, so a ruin's heap
+  shows what stood there. The same blow brings the same building down the same way every time, and a replay
+  plays it again. A building site falls as what stands of it; one with nothing built yet is just gone.
 - **Thick walls topple** (issue #53; `"thick"` in `data/buildings.json`, `"blast"` in `data/units.json`,
   `"thick"` in `data/roles.json`, `CombatSystem.Topple`, `PhysicsSystem.Topple`): wooden and stone walls,
   gates, facings and towers are thick and solid (a barrier is not). Blows struck at them close up get little
@@ -941,11 +1019,10 @@ All the numbers are first guesses for playtesting.
 - **Hollow buildings** (houses, halls, barracks and every other roofed building; walls, gates and towers
   stay solid): walls round the edge, a floor (`BlockType.Floor`, which nobody stands on, so no unit ends
   up shut inside) and a stepped roof over a room that goes up under it. Their blocks are tougher by what
-  is missing inside, so a hollow building takes as much to bring down as a solid one did. A building that
-  collapses **caves in**: its chunks are pulled toward its middle, and its rubble only slides inward off
-  the heap, so it all comes down on its own ground. Falling pieces crush whoever they land straight on;
-  rubble sliding off a heap only buries those beside it, and they climb out, so units hacking at a
-  building are not killed by it coming down.
+  is missing inside, so a hollow building takes as much to bring down as a solid one did. One that falls
+  comes down on its own ground unless it is blown apart (How a building comes down, above). Falling pieces
+  crush whoever they land straight on; rubble sliding off a heap only buries those beside it, and they
+  climb out, so units hacking at a building are not killed by it coming down.
 - **Tunnels** (`TunnelCommand`): sappers dig toward a block column by column, a level up or down each
   column, twice as fast as a worker digs, and walk in. They stop at bedrock, water, buildings and fields.
   Digging just under a building takes away what holds it up, and that part of it falls in.
@@ -2046,6 +2123,30 @@ give, right after automation each tick, so a replay gives the same orders again.
   - Lessons only change the orders armies are given through the commands a player could give, so a replay learns the same
     again. `--no-lessons` in the match runner turns learning off for a whole run, and `--lessons` prints what each side
     learned. All numbers are first guesses.
+- **Learning from past battles** (`ArmySystem.Learning.cs`, `ArmyLearningTests`): an army that learns (`Army.Learns`, on for a
+  new army; the Learns button beside Adapts, `ArmyLearnCommand`) fights each rival the way its side's losses to that rival
+  taught, every side's armies alike (computer players' too). The lesson is the rival's bane (see *Banes* above): the kind
+  of their troops that did most of the killing among the side's soldiers, as remembered and fading.
+  - *The rival it faces* (`Army.Facing`): once a second, as it adapts, the player whose soldiers weigh most among the enemy
+    it sees, or with none in sight the owner of the town it attacks.
+  - *What it does* (through adapting, so not with Fixed tactics; `Army.Learned` holds what only the lesson brought on):
+    their archers its bane, it rushes them once they are 35% of the enemy weight (`LessonRushPercent`, not 60%); their
+    riders, it braces for a charge once they are 15% (`LessonBracePercent`, not 30%); their spear lines or heavy infantry,
+    its archers keep away from slow foot once it is 40% (`LessonKitePercent`, not 60%); their mages or siege engines, it
+    goes spread out from the moment it faces them, before any is in sight, and spreads at 10% (`LessonSpreadPercent`).
+    Other banes (sappers, monsters, flyers) teach it nothing yet.
+  - *Counters*: a counter army that learns counts the soldiers lost to each hostile rival's bane as enemies met
+    (`CounterSeen`), so it trains against the bane when none is in sight, and the counter alert and panel say "met".
+  - *The player's word wins*: a battle plan's rules come first (a rule that forces a tactic or keeps one off decides it,
+    and what a rule forces is the plan's, not the lesson's), Fixed tactics turn lessons off with the rest of adapting, and
+    Ignores lessons turns them off for that army alone.
+  - *Telling*: the army panel's Learned line says what it remembers of each rival and what it does about it ("Learned: the
+    Orcs' riders killed 9 of yours, so it braces for their riders' charge sooner (doing so now)"). The first time an army
+    acts on a lesson about a rival it says so (`GameEventKind.ArmyUsesLesson`, a quiet alert: "Army 2 remembers the Orcs'
+    archers (they killed 8 of yours): it closes on their archers sooner"), and a new bane is told too ("Your armies
+    learned: the Orcs' riders did most of the killing").
+  - `ArmySystem.Teach` (test mode, tests and scripted screenshots) gives a side losses to remember. All numbers are first
+    guesses.
 
 Armies are part of the game state. The Army rows of the selection panel (F8, issue #344) form armies and give
 goals, setups and calls; see [Playing](playing.md). All the numbers
@@ -5295,6 +5396,37 @@ fire runs through a forest. All the numbers are first guesses for playtesting.
 - Whether a block catches or goes out is a hash of the tick, the block and the seed; the burning blocks are part of the
   state hash, and the order is in the command log (`kindle`), so replays burn the same.
 
+## Sacking a town
+
+`src/Sim/Units/CombatSystem.Torches.cs`, `src/Sim/Units/ArmySystem.Sack.cs` and the stalled host in
+`src/Sim/AI/AiPlayer.Joint.cs` (`Unstick`); tests in `SackTests`. Once a town's defence is broken, a big army gets through
+what is left of it quickly. All the numbers are first guesses for playtesting.
+
+- **Torches.** A player's soldier (melee, not a machine or an illusion) whose blow lands on a rival's finished timber or
+  thatch building with **no fighter of that side or an ally within 10 columns** puts a torch to it (`Building.Ablaze`,
+  `AblazeBy`). Walls, gates, towers, bridges, posts, fields, pens, quarries and hive mounds never take one: breaching
+  is for rams, sappers and ladders. Nothing burns in rain or a storm, or within a well's reach.
+- **Burning.** A building burns for **40 seconds**, losing 3% of its hit points a second (at least 8, at most 25, so a
+  house burns down and a town hall loses about a third of its strength), through `CombatSystem.Scorch`, so it is
+  damage like a forest fire's and the attacker is credited. Rain or a storm can put it out, and so can a well in reach,
+  with the same chances as a forest fire. A burning building is lit afresh by the next blow once the fire is out.
+  While it burns, flames stand at the holes the fire and the blows have made in it as well as on its roof, and when it
+  falls it burns down as a wreck, from the roof, leaving charcoal (see "It burns down", under Buildings in
+  [Combat](#combat)).
+- **Spreading.** Each second a burning building has a **12% chance** to set alight each undefended timber neighbour
+  within 2 columns of it. Defenders coming back stop the spread but not the fire.
+- **A big army spreads out.** An army attacking a town with more than **12** soldiers and no enemy fighters left
+  within the town's 24 columns no longer queues at one building: at most half of it (at least 12) and all its machines
+  keep hitting the target, and the rest go **4 to a building** at the nearest other buildings of the town they have
+  seen (`ArmySystem.Sack`, `SackSent`). Smaller armies keep to one building as before.
+- **A stalled host.** A computer player's joint attack in its final push that has made no ground (8 columns or more)
+  toward its target for **3 minutes** while still more than 40 columns from it is broken up into an ordinary wave
+  attacking the same town (`AiPlayer.Unstick`), which finds its own way in.
+- Tests of other rules about blows on buildings turn torches off (`CombatSystem.Torching`).
+- In the game burning buildings show flames over the roof and thick smoke (`Ambience.AddBuildingFire`), catching for
+  the first 4 seconds and dying down over the last 8; `torches_lit`, `fires_spread`, `ablaze` and `sack_sent` in
+  `print`; `scripts/ui-sack-screenshots.sh`.
+
 ## Lightning
 
 `src/Sim/World/LightningSystem.cs` (stepped with the hazards; tests in `LightningTests`): in a storm, bolts of lightning
@@ -5724,7 +5856,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   the map from its own (through the middle first, then straight across each way), and while it knows of
   none its fastest soldier (a rider, at least 6 blocks a second) scouts the guesses, and then, a start
   area being wider than a rider sees, the ground round them on a 16-column grid until it sees an enemy
-  building; it comes home when hurt. A scout, or a wave looking for the enemy, heads for a point 5 columns
+  building (the point it has not seen nearest the first guess, or nearest where it last saw an enemy building,
+  and of those the nearest to the searcher: twice the distance from the guess plus the distance from the
+  searcher, so that a wave setting out from far away looks round the guess too, and not in the wild on the way to
+  it); it comes home when hurt. A scout, or a wave looking for the enemy, heads for a point 5 columns
   short of a place it has not seen (where a building stands there is only the roof to stand on, and no way
   up), is done with the place once it has seen it, and each time it comes to a stop on the way tries from
   4 columns further back; a scout gives a place up after 4 stops. With fog of war on it looks at the town
@@ -5807,8 +5942,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   town falls the host goes on to the next enemy building it knows of. The attack is over, and its soldiers come home
   out of their armies (one running away once it stops), when it is down to a quarter of the soldiers it set out
   with, when every army has been falling back for 90 seconds, when it has taken nothing for 6 minutes, when nothing
-  of theirs it knows of is left, or when it is called home: by enemies at home while any of its armies is within 48
-  columns (Hard: as it calls a wave home). Easy and Classic never attack this way.
+  of theirs it knows of is left, or when it is called home: by enemies at home while half its soldiers or more are in
+  armies within 48 columns of the town hall, or while its armies are still being formed (Hard: as it calls a wave
+  home). One soldier of it back at the town hall, the last of an army that fell back there to heal, is not the attack
+  being near home: the rest, across the map, fight on. Easy and Classic never attack this way.
 - **The final push** (Hard, issue #597; `AI/AiPlayer.FinalPush.cs`, tests in `AiFinalPushTests`): from the 20th
   minute on, with 40 soldiers or more (at home, in its wave, joining it, in its joint attack or being formed into
   one) worth two and a half times what it reckons the enemy has (the most of their soldiers it has seen in the last
@@ -5867,6 +6004,14 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   leads home), and its hunting parties go for that camp before any other lair within 200 columns. The gnolls
   out raiding are not counted in the camp's pack when it weighs the camp, so a party can go for it while they
   are away: a full camp of seven is too much for most armies to spare for, the three left at home are not.
+  A big raid, one worth what the computer player started with or more (a warlord's warband hunting it above all: he
+  alone is worth more than twenty spearmen), is a force to reckon with, not a few raiders (Hard). While one is out
+  against it, the soldiers a hunting party, a foray, a wave or the reinforcements of a joint attack leave at home are
+  worth at least 150% of the raiders (`RaidGuardPercent`; all of them, if all of them are not worth that), so nobody
+  sets out to be caught on the road a few at a time while he is about; and raiders by a building of its away from its
+  town hall are weighed as the whole raid from the first of them to show, and waited for by everyone in line by the
+  town hall, as a rival's army worth half its own would be. Once the raid is beaten or has gone home it leaves its
+  usual guard again.
   In Survival the monsters of every wave out are raiders to the survivor too (they come from no lair to hunt), so
   a computer survivor meets each wave at its buildings rather than leaving it to whoever happens to stand near.
 - **Cleared dens** (Easy, Normal and Hard; `AI/AiPlayer.Dens.cs`, tests in `AiDenTests`): once a lair it has seen
@@ -6140,7 +6285,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   with their time counted afresh; with nobody of theirs round them, to the nearest such building however far, timed
   afresh too, which is how a beaten enemy's town gets found), and come home when there is none, when what they see round them (within 18
   columns) is worth more than they are, or after 4 minutes unless they hit their building in the last 10 seconds; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
-  minutes, and the next foray sets out 90 seconds after one ends.
+  minutes, and the next foray sets out 90 seconds after one ends. No foray leaves while a wave waits only for a look
+  at their town (its scout on the way there, or its crystal lens just turned on it): the party used to go the moment
+  the scout caught sight of their first building, seconds before the wave it was taken from set out, and crossed the
+  map alone while a weakened wave followed (tests in `AiFinishTests`).
 - **Styles**: how the computer plays a faction is in the game data (`aiStyle` in `data/factions.json`).
   The Orcs are played in **waves**: no walls, and nearly every soldier goes with the wave. The Settlers
   are played **balanced**: a walled town, and attacks that leave a good part of the army at home behind
@@ -7317,7 +7465,7 @@ full, so it never pushes an attack or a warning off the column; news that comes 
 `src/Sim/Units/PrisonerSystem.cs`: a soldier of a rival player (spearmen, archers, riders, sappers, casters and
 the like: not heroes, the undead, machines, boats or flyers) who is already routing and is struck a blow that would
 kill it throws down its weapons and gives up instead: it lives on at most 10% of its hit points, stops bleeding,
-and becomes its captor's prisoner. A unit gives up only once a match (taken again, it dies), only to a side with a
+and becomes its captor's prisoner. Giving up counts as a death does for morale and for its striker: those of its side near it lose heart and its captors take heart, and the blow counts for the striker as a kill (valour, hero renown and warcries, faction power charge, the Settlers' evolution; `CombatSystem.Surrendered`). A unit gives up only once a match (taken again, it dies), only to a side with a
 town hall, and no side holds more than 12 prisoners at once; past that, or between allies or under a truce, the blow
 kills as before. So beaten armies still melt away and matches do not drag on. Town guard, mercenaries, illusions,
 units aboard a ship, disguised skinchangers and relic bearers never give up, and the Gravebound take no prisoners:
@@ -7339,5 +7487,5 @@ the spot; it runs home broken. Every few seconds its own side's idle automatic s
 holding ground, not on a job) go to free it. A captor left with no town hall lets all its prisoners go.
 Computer players choose at once: win over while they have housing to spare, else ask a ransom of a side that can pay
 and has at most half their soldiers (so ransoms do not keep a war going), otherwise put to work; from Easy up they also buy back their own veterans, or anyone when they
-can pay twice over (`AI/AiPlayer.Prisoners.cs`). Captures count as the fallen in battle reports. Alerts tell
+can pay twice over, but never from a captor down to half their soldiers or fewer (the ransom would pay for its next army) (`AI/AiPlayer.Prisoners.cs`). Captures count as the fallen in battle reports. Alerts tell
 both sides of a capture, a rescue, a ransom, a release and a soldier won over. `PrisonerTests` checks it.

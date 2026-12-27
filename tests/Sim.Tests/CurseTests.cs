@@ -137,6 +137,7 @@ public class CurseTests
     private static int Lost(bool cursed)
     {
         var sim = Flat();
+        sim.Combat.Torching = false; // no torches: the blows alone are measured
         var store = Place(sim, 1, "storehouse", 30, 30);
         int caster = sim.SpawnUnit(0, "shadow_caster", 24, 22, Stand);
         sim.Schedule(0, new StanceCommand(0, new[] { caster }, UnitStance.Hold));

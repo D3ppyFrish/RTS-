@@ -108,6 +108,7 @@ public class AiBridgeTests
         // Each look walks most of the map: with a ford by the towns there is never a bridge worth laying, so the looks
         // that find none come 2, then 4, then 8 minutes apart, not every 2 minutes.
         var sim = River(ford: true);
+        sim.Combat.Torching = false; // no torches: a wave burning the rival's hall down would end the match
         var ai = new AiPlayer(0, 1, AiLevel.Normal);
         var looks = new List<long>();
         long last = ai.NextBridgeLook;

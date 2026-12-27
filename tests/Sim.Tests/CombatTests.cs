@@ -503,6 +503,7 @@ public class CombatTests
     public void HitsWearDownTheColumnNearestTheAttackerFromTheTop()
     {
         var sim = Flat();
+        sim.Combat.Torching = false; // no torches: the blows alone are measured
         var house = Place(sim, 0, "house", 20, 20);
         int y = house.Y;
         int spear = sim.SpawnUnit(1, "spearman", 19, 21); // beside the west wall, level with z = 21
@@ -523,6 +524,7 @@ public class CombatTests
     public void ASappersBlowBringsDownTheWholeColumn()
     {
         var sim = Flat();
+        sim.Combat.Torching = false; // no torches: the blows alone are measured
         var house = Place(sim, 0, "house", 20, 20);
         int y = house.Y;
         int sapper = sim.SpawnUnit(1, "sapper", 19, 21);
@@ -548,13 +550,15 @@ public class CombatTests
             sim.Step();
         }
         Assert.Null(sim.Buildings.Get(house.Id));
+        // With nothing left to hit, they look for something else to do.
+        sim.Step();
+        Assert.All(spears, s => Assert.Equal(CombatOrder.Auto, sim.Units.Combat[Index(sim, s)]));
+        // What was left of it comes down over the next seconds (see PhysicsSystem.BringDown).
+        RunUntil(sim, () => sim.Physics.Settled, 20 * Tps, "the house to come down");
         for (int x = 20; x < 24; x++)
         for (int z = 20; z < 24; z++)
         for (int k = 0; k <= house.Def.Height; k++)
             Assert.False(BlockInfo.IsBuilt(sim.World.Get(x, house.Y + k, z))); // gone, or rubble now
-        // With nothing left to hit, they look for something else to do.
-        sim.Step();
-        Assert.All(spears, s => Assert.Equal(CombatOrder.Auto, sim.Units.Combat[Index(sim, s)]));
     }
 
     /// <summary>

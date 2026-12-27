@@ -266,4 +266,56 @@ public class PrisonerTests
         }
         Assert.NotEqual(PrisonerStage.Held, sim.Prisoners.Of(victim)?.Stage);
     }
+
+    [Fact]
+    public void AComradeGivingUpDisheartensThoseNearAndCountsForItsCaptorAsAKill()
+    {
+        var sim = Flat(out _, out _);
+        int friend = sim.SpawnUnit(B, "spearman", 60, 65, Stand);
+        sim.Schedule(sim.Tick, new StanceCommand(B, new[] { friend }, UnitStance.Hold));
+        int victim = Capture(sim, 60, 60, out int striker);
+        int moraleBefore = sim.Units.Morale[Index(sim, friend)];
+        int valorBefore = sim.Units.Valor[Index(sim, striker)];
+        RunUntil(sim, () => sim.Prisoners.Of(victim) != null, 5 * Tps, "the spearman gives up");
+        // As a death does: those of its side near it lose heart, and the blow counts for the striker as a kill.
+        Assert.True(sim.Units.Morale[Index(sim, friend)] < moraleBefore, "a comrade giving up should dishearten those near it");
+        Assert.True(sim.Units.Valor[Index(sim, striker)] >= valorBefore + CombatSystem.ValorPerKill, "taking a prisoner should count as a kill");
+    }
+
+    /// <summary>An A spearman (a veteran) held by B at B's town hall, with <paramref name="aSoldiers"/> more A soldiers and <paramref name="bSoldiers"/> more B soldiers about.</summary>
+    private static int HeldByB(Simulation sim, int aSoldiers, int bSoldiers)
+    {
+        int victim = sim.SpawnUnit(A, "spearman", 90, 90, Stand);
+        int striker = sim.SpawnUnit(B, "spearman", 89, 90, Stand);
+        for (int k = 0; k < aSoldiers; k++) sim.SpawnUnit(A, "spearman", 10 + k % 10, 40 + k / 10, Stand);
+        for (int k = 0; k < bSoldiers; k++) sim.SpawnUnit(B, "spearman", 110 + k % 10, 80 + k / 10, Stand);
+        sim.Schedule(sim.Tick, new StanceCommand(A, new[] { victim }, UnitStance.Hold));
+        sim.Step();
+        int v = Index(sim, victim);
+        sim.Units.Hp[v] = 1;
+        sim.Units.Rout[v] = 60 * Tps;
+        sim.Units.Valor[v] = CombatSystem.RankValor[0];
+        sim.Schedule(sim.Tick, new AttackCommand(B, new[] { striker }, victim));
+        RunUntil(sim, () => sim.Prisoners.Of(victim) is { Stage: PrisonerStage.Held }, 45 * Tps, "held at B's hall");
+        return victim;
+    }
+
+    [Theory]
+    [InlineData(4, 4, true)] // an even war: it buys its veteran back
+    [InlineData(10, 4, false)] // it is beating them: the ransom would only pay for their next soldiers
+    public void ComputerPlayersBuyBackTheirVeteransButNotFromARivalTheyAreBeating(int aSoldiers, int bSoldiers, bool buysBack)
+    {
+        var sim = Flat(out var hallA, out _);
+        hallA.Stock[(int)Good.Food] = 500;
+        hallA.Stock[(int)Good.Wood] = 500;
+        int victim = HeldByB(sim, aSoldiers, bSoldiers);
+        var ai = new AiPlayer(A, 7, AiLevel.Normal);
+        for (int t = 0; t < AiPlayer.ArmyTicks * 2 && sim.Prisoners.Of(victim) != null; t++)
+        {
+            ai.Think(sim, c => sim.Schedule(sim.Tick, c));
+            sim.Step();
+        }
+        Assert.Equal(buysBack, sim.Prisoners.Of(victim) == null);
+        if (buysBack) Assert.Equal(A, sim.Units.Owner[Index(sim, victim)]);
+    }
 }

@@ -496,6 +496,7 @@ public sealed class CommandLog
                 ArmySenseCommand ase => string.Create(ci, $"{tick} army-sense {ase.PlayerId} {ase.Army} {OnOff(ase.On)}"),
                 ArmySiegeCommand asg => string.Create(ci, $"{tick} army-siege {asg.PlayerId} {asg.Army} {OnOff(asg.On)}"),
                 ArmyTacticsCommand atc => string.Create(ci, $"{tick} army-tactics {atc.PlayerId} {atc.Army} {OnOff(atc.On)}"),
+                ArmyLearnCommand alc => string.Create(ci, $"{tick} army-learn {alc.PlayerId} {alc.Army} {OnOff(alc.On)}"),
                 ArmyCounterCommand acc => string.Create(ci, $"{tick} army-counter {acc.PlayerId} {acc.Army} {OnOff(acc.On)}"),
                 LeaderCommand ld => string.Create(ci, $"{tick} leader {ld.PlayerId} {ld.Leader}"),
                 ComputerCommand cp => string.Create(ci, $"{tick} computer {cp.PlayerId}"),
@@ -546,7 +547,9 @@ public sealed class CommandLog
                 SandboxWeatherCommand x => string.Create(ci, $"{tick} sandbox-weather {x.PlayerId} {EnumName(x.Weather)} {x.Hours}"),
                 SandboxTimeCommand x => string.Create(ci, $"{tick} sandbox-time {x.PlayerId} {x.Minute}"),
                 SandboxGoodsCommand x => string.Create(ci, $"{tick} sandbox-goods {x.PlayerId} {x.Owner} {x.Amount}"),
-                SandboxDamageCommand x => string.Create(ci, $"{tick} sandbox-damage {x.PlayerId} {x.X} {x.Z} {x.Damage}"),
+                SandboxDamageCommand x => x.Kind == Economy.HitKind.Blow && x.FromX == int.MinValue && x.FromZ == int.MinValue
+                    ? string.Create(ci, $"{tick} sandbox-damage {x.PlayerId} {x.X} {x.Z} {x.Damage}")
+                    : string.Create(ci, $"{tick} sandbox-damage {x.PlayerId} {x.X} {x.Z} {x.Damage} {EnumName(x.Kind)} {x.FromX} {x.FromZ}"),
                 SandboxLightningCommand x => string.Create(ci, $"{tick} sandbox-lightning {x.PlayerId} {x.X} {x.Z}"),
                 SandboxOmenCommand x => string.Create(ci, $"{tick} sandbox-omen {x.PlayerId} {x.Omen}"),
                 SandboxTechCommand x => string.Create(ci, $"{tick} sandbox-tech {x.PlayerId} {x.Owner} {Name(x.Tech)}"),
@@ -805,6 +808,7 @@ public sealed class CommandLog
                             "army-sense" => new ArmySenseCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "army-siege" => new ArmySiegeCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "army-tactics" => new ArmyTacticsCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
+                            "army-learn" => new ArmyLearnCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "army-counter" => new ArmyCounterCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "leader" => new LeaderCommand(Int(f[2]), Int(f[3])),
                             "computer" => new ComputerCommand(Int(f[2])),
@@ -855,7 +859,9 @@ public sealed class CommandLog
                             "sandbox-weather" => new SandboxWeatherCommand(Int(f[2]), ParseEnum<Weather>(f[3]), Int(f[4])),
                             "sandbox-time" => new SandboxTimeCommand(Int(f[2]), Int(f[3])),
                             "sandbox-goods" => new SandboxGoodsCommand(Int(f[2]), Int(f[3]), Int(f[4])),
-                            "sandbox-damage" => new SandboxDamageCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5])),
+                            "sandbox-damage" => f.Length > 8
+                                ? new SandboxDamageCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]), ParseEnum<Economy.HitKind>(f[6]), Int(f[7]), Int(f[8]))
+                                : new SandboxDamageCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5])),
                             "sandbox-lightning" => new SandboxLightningCommand(Int(f[2]), Int(f[3]), Int(f[4])),
                             "sandbox-omen" => new SandboxOmenCommand(Int(f[2]), Int(f[3])),
                             "sandbox-tech" => new SandboxTechCommand(Int(f[2]), Int(f[3]), Name(f[4])),

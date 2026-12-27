@@ -111,6 +111,8 @@ public sealed class PrisonerSystem
     // By unit id, in id order.
     private readonly List<Prisoner> _prisoners = new();
     private readonly List<(int Unit, int Captor, int By)> _yielding = new();
+    /// <summary>The units (ids) giving up this tick, to whom, and the unit (an id) whose blow they gave up to.</summary>
+    internal IReadOnlyList<(int Unit, int Captor, int By)> Yielding => _yielding;
     private int _takingBy;
     // Every unit that has ever given up (ids, sorted).
     private readonly List<int> _gaveUp = new(); // the unit (an id) whose blow the prisoner being taken gave up to

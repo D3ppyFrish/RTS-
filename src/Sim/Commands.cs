@@ -619,6 +619,13 @@ public sealed record ArmySiegeCommand(int PlayerId, int Army, bool On) : Command
 public sealed record ArmyTacticsCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
 /// <summary>
+/// Turns learning from past battles on or off for the player's army (see <see cref="Units.ArmySystem"/>,
+/// ArmySystem.Learning.cs): on, it fights a rival the way its player's lost battles against that rival taught; off, it fights
+/// every rival alike.
+/// </summary>
+public sealed record ArmyLearnCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
+/// <summary>
 /// Gives the player's army a battle plan (see <see cref="Units.ArmySystem"/>, ArmySystem.Plans.cs): its rules, "when this
 /// happens, do that", looked at in order once a second; with no rules, the rules of the ready-made <paramref name="Plan"/>,
 /// or with <see cref="Units.BattlePlan.None"/> no plan at all. A plan named with rules marks which ready-made plan they are.
@@ -1173,9 +1180,13 @@ public sealed record SandboxGoodsCommand(int PlayerId, int Owner, int Amount) : 
 
 /// <summary>
 /// Test mode: the building standing on column (X, Z) takes <paramref name="Damage"/> as from a blow there, knocking out
-/// blocks as a siege would (not counted as being under fire), for trying out repairs.
+/// blocks as a siege would (not counted as being under fire), for trying out repairs and collapses. The blow is of
+/// kind <paramref name="Kind"/> (see <see cref="Economy.HitKind"/>: what it is decides how a building it brings down
+/// falls) and comes from column (<paramref name="FromX"/>, <paramref name="FromZ"/>): left out, from the column to the
+/// west of (X, Z), so what is knocked out flies off east.
 /// </summary>
-public sealed record SandboxDamageCommand(int PlayerId, int X, int Z, int Damage) : Command(PlayerId);
+public sealed record SandboxDamageCommand(int PlayerId, int X, int Z, int Damage, Economy.HitKind Kind = Economy.HitKind.Blow,
+    int FromX = int.MinValue, int FromZ = int.MinValue) : Command(PlayerId);
 
 /// <summary>
 /// Test mode: a bolt of lightning aimed at column (X, Z) comes down now, whatever the weather, as one in a storm would

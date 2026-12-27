@@ -271,6 +271,28 @@ public sealed partial class BoatSystem
         }
     }
 
+    /// <summary>
+    /// Boarders aboard boat b who are of boat <paramref name="home"/>'s owner cross back onto it, as many as it has seats
+    /// free (pirates leaving a prize they mean to scuttle, see MonsterSystem.Pirates.cs). Returns how many crossed.
+    /// </summary>
+    internal int Recall(int b, int home)
+    {
+        var u = U;
+        int bid = u.Id[b], hid = u.Id[home];
+        int room = Def(home).Seats - Load(home);
+        int n = 0;
+        for (int j = 0; j < u.Count && room > 0; j++)
+        {
+            if (u.Aboard[j] != bid || u.Hp[j] <= 0 || u.Owner[j] != u.Owner[home]) continue;
+            u.Aboard[j] = hid;
+            u.ClearCombat(j);
+            u.Order[j] = UnitOrder.Idle;
+            room--;
+            n++;
+        }
+        return n;
+    }
+
     // Boat b is taken by player p: it is theirs now, with whatever it carries, and stops whatever it was doing.
     private void Take(int b, int p)
     {
