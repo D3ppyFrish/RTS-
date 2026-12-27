@@ -39,10 +39,6 @@ clickui army_siege
 ticks 2
 clickui army_siege
 ticks 2
-clickui army_way
-ticks 2
-clickui army_way
-ticks 2
 clickui army_keep
 ticks 2
 clickui army_tactics
@@ -51,6 +47,10 @@ clickui army_stance
 ticks 2
 print
 clickui army_siege
+ticks 2
+clickui army_way
+ticks 2
+clickui army_way
 ticks 2
 clickui army_stance
 ticks 2
@@ -137,7 +137,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[2]}" army_siege)" -eq 0 ] || fail "Siege plan did not turn off: ${UI[2]}"
 [ "$(field "${UI[3]}" army_siege)" -eq 1 ] || fail "Siege plan did not turn back on: ${UI[3]}"
 [ "$(field "${UI[1]}" army_way)" = auto ] || fail "a new army does not pick its own way into a town: ${UI[1]}"
-[ "$(field "${UI[2]}" army_way)" = escalade ] || fail "Way in did not step to over the wall: ${UI[2]}"
+[ "$(field "${UI[3]}" army_way)" = escalade ] || fail "Way in did not step to over the wall: ${UI[3]}"
 [ "$(field "${UI[1]}" army_adapts)" -eq 1 ] || fail "adapting to the enemy is not on for a new army: ${UI[1]}"
 [ "$(field "${UI[2]}" army_adapts)" -eq 0 ] || fail "Adapts did not turn off: ${UI[2]}"
 [ "$(field "${UI[11]}" army_adapts)" -eq 1 ] || fail "Adapts did not turn back on: ${UI[11]}"
