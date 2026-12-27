@@ -3874,6 +3874,16 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Gives the selected army a fighting style (see <see cref="ArmyStyleCommand"/>): its plan, setup and judgments in one click.
+    /// </summary>
+    public void SetArmyStyle(ArmyStyle style)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmyStyleCommand(LocalPlayer, a.Id, style));
+        Changed?.Invoke();
+    }
+
     /// <summary>Gives the selected army a ready-made battle plan, or none (see <see cref="ArmyPlanCommand"/>).</summary>
     public void SetArmyPlan(BattlePlan plan)
     {
@@ -5731,7 +5741,7 @@ public partial class PlayerControl : Node
                $"general={Lower(_sim.Armies.GeneralOf(LocalPlayer)?.Strategy ?? WarStrategy.None)} general_note={Lower(_sim.Armies.GeneralOf(LocalPlayer)?.Note ?? GeneralNote.None)} " +
                $"under_general={_sim.Armies.Commanded(LocalPlayer).Count} army_under_general={(a?.UnderGeneral == true ? 1 : 0)} army_task={Lower(a?.Task ?? GeneralTask.None)} general_tries={_sim.Armies.GeneralOf(LocalPlayer)?.Tries ?? 0} " +
                $"army_joint={(a != null ? Lower(a.Joint) : "none")} armies_selected={SelectedArmies().Count} " +
-               $"army_plan={(a != null ? Lower(a.Plan) : "none")} army_rules={a?.PlanRules.Count ?? 0} " +
+               $"army_plan={(a != null ? Lower(a.Plan) : "none")} army_style={(a != null ? Lower(ArmySystem.StyleOf(a)) : "none")} army_rules={a?.PlanRules.Count ?? 0} " +
                $"army_rule_list={(a is { PlanRules.Count: > 0 } ? string.Join("+", a.PlanRules.Select(r => $"{Lower(r.When)}:{Lower(r.Do)}")) : "none")} " +
                $"army_acting={(a != null && ArmySystem.ActingRule(a) is { } ar ? $"{Lower(ar.When)}:{Lower(ar.Do)}" : "none")} " +
                $"army_ambush={(a != null ? Lower(a.Ambush) : "none")} army_hidden={a?.HiddenCount ?? 0} army_springs={a?.Springs ?? 0} " +

@@ -652,6 +652,12 @@ public sealed record ArmyPlanCommand(int PlayerId, int Army, Units.BattlePlan Pl
 }
 
 /// <summary>
+/// Gives the player's army a ready-made fighting style (see <see cref="Units.ArmyStyle"/>, ArmySystem.Styles.cs): its battle
+/// plan, formation, stance, fall back and its own judgments, all at once.
+/// </summary>
+public sealed record ArmyStyleCommand(int PlayerId, int Army, Units.ArmyStyle Style) : Command(PlayerId);
+
+/// <summary>
 /// Turns training counters on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Counter.cs): on,
 /// it is kept up to strength and its losses are trained again as the kind that best beats the enemies the player has seen.
 /// </summary>

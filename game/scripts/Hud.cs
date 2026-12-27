@@ -80,7 +80,12 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _supplyBox = null!;
     private VBoxContainer _governorBox = null!;
     private VBoxContainer _armyBox = null!, _armyOrders = null!;
-    private Label _armyLabel = null!;
+    private Label _armyLabel = null!, _armyHeadline = null!, _armyStyleNote = null!;
+    // Fighting styles (ArmySystem.Styles.cs): one click each; the fine controls they set fold away under More.
+    private readonly List<(Button Button, ArmyStyle Style)> _armyStyleButtons = new();
+    private VBoxContainer _armyFine = null!;
+    private Button _armyMoreButton = null!;
+    private static bool _armyFineOpen;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
         _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyTacticsButton = null!, _armyLearnButton = null!, _armyRotateButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
@@ -97,7 +102,7 @@ public partial class Hud : CanvasLayer
     /// <summary>The narrowest an army panel button is, so the flows of goals and settings line up in columns.</summary>
     private const float ArmyButtonWidth = 112;
     /// <summary>
-    /// The width of each "How it fights" button: enough for its longest wording ("Stance: aggressive", "No siege plan"),
+    /// The width of each "How it fights" button: enough for its longest wording ("Stance: aggressive", "Siege plan: off"),
     /// so turning one on or off never changes its width and moves the others along the flow.
     /// </summary>
     private const float SetupButtonWidth = 120;
@@ -2468,6 +2473,12 @@ public partial class Hud : CanvasLayer
         _armyBox = new VBoxContainer { Name = "army_box", Visible = false };
         _armyBox.AddThemeConstantOverride("separation", 4);
         column.AddChild(_armyBox);
+        _armyHeadline = MakeLabel("", 14);
+        _armyHeadline.Name = "army_headline";
+        _armyHeadline.ThemeTypeVariation = UiStyle.Heading;
+        _armyHeadline.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _armyHeadline.CustomMinimumSize = new Vector2(360, 0);
+        _armyBox.AddChild(_armyHeadline);
         _armyLabel = MakeLabel("", 13);
         _armyLabel.Name = "army_label";
         _armyLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -2562,8 +2573,12 @@ public partial class Hud : CanvasLayer
             goalFlow.AddChild(button);
             _armyGoalButtons.Add((button, g));
         }
-        // After the goals, in the same flow, the settings for how it goes about them: the siege plan (how it gets into a
-        // walled town, ArmySystem.Siege.cs), adapting to the enemy (ArmySystem.Tactics.cs) and counters.
+        BuildStyleRow();
+        // The fine controls, folded away under More: its own judgments (the siege plan, how it gets into a walled town,
+        // ArmySystem.Siege.cs; adapting to the enemy, ArmySystem.Tactics.cs; learning; swapping the wounded; reading the
+        // battle), how it fights, replacing its losses, and the battle plan's rules. A style sets most of them at once.
+        _armyFine = new VBoxContainer { Name = "army_fine", Visible = false };
+        _armyFine.AddThemeConstantOverride("separation", 4);
         _armySiegeButton = MakeToolButton("Siege plan");
         _armySiegeButton.Name = "army_siege";
         _armySiegeButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
@@ -2601,11 +2616,11 @@ public partial class Hud : CanvasLayer
                                         "most change places a second, so the line holds. Badly hurt soldiers still leave to heal as before. " +
                                         "Off: each soldier fights where it stands until it is badly hurt.";
         _armyRotateButton.Toggled += on => _control.SetArmyRotates(on);
-        // How it fights: formation, stance, fall back, kept strength and reading the battle, wrapped to the panel's width.
-        var setupTitle = MakeLabel("How it fights:", 13);
-        setupTitle.ThemeTypeVariation = UiStyle.Dim;
-        _armyOrders.AddChild(setupTitle);
-        var setup = Flow(_armyOrders, "army_setup");
+        // How it fights: formation, stance and fall back, wrapped to the panel's width.
+        var judgment = Flow(_armyFine, "army_judgment");
+        judgment.AddChild(RowHeading("Its judgment:"));
+        var setup = Flow(_armyFine, "army_setup");
+        setup.AddChild(RowHeading("How it fights:"));
         _armyFormationButton = MakeToolButton("Formation");
         _armyFormationButton.Name = "army_formation";
         _armyFormationButton.CustomMinimumSize = new Vector2(SetupButtonWidth, 0);
@@ -2638,7 +2653,6 @@ public partial class Hud : CanvasLayer
                                       "each one it loses again, the same kind, one at a time while you can pay and have room in the houses, and send them out " +
                                       "to it. Soldiers you add to the army or take out of it change what it is kept at. A kept army that loses everyone is built up again.";
         _armyKeepButton.Toggled += on => _control.SetArmyKeep(on);
-        setup.AddChild(_armyKeepButton);
         _armyCounterButton = MakeToolButton("Counter");
         _armyCounterButton.Name = "army_counter";
         _armyCounterButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
@@ -2646,11 +2660,14 @@ public partial class Hud : CanvasLayer
                                          "enemies you have seen lately (spearmen against riders, riders against archers, archers against spear lines), " +
                                          "at the buildings you rally to it, while you can pay and have room. With no such enemy seen, losses are trained in kind.";
         _armyCounterButton.Toggled += on => _control.SetArmyCounters(on);
-        goalFlow.AddChild(_armySiegeButton);
-        goalFlow.AddChild(_armyTacticsButton);
-        goalFlow.AddChild(_armyLearnButton);
-        goalFlow.AddChild(_armyRotateButton);
-        goalFlow.AddChild(_armyCounterButton);
+        judgment.AddChild(_armySiegeButton);
+        judgment.AddChild(_armyTacticsButton);
+        judgment.AddChild(_armyLearnButton);
+        judgment.AddChild(_armyRotateButton);
+        var losses = Flow(_armyFine, "army_losses");
+        losses.AddChild(RowHeading("Its losses:"));
+        losses.AddChild(_armyKeepButton);
+        losses.AddChild(_armyCounterButton);
         // Battle calls and plans: the heading on the row itself, so each takes one row, not two.
         var calls = Row(_armyOrders);
         calls.AddChild(RowHeading("Battle calls:"));
@@ -2680,9 +2697,84 @@ public partial class Hud : CanvasLayer
                                        "(together, keeping its shape, dropping caltrops and smoke if it has them) to the nearest safe town hall, tower or healer, " +
                                        $"regroups and is reinforced, and goes back in once it is {ArmySystem.ReengagePercent}% of the enemy it fled. Off: it fights on whatever the odds.";
         _armySenseButton.Toggled += on => _control.SetArmySense(on);
-        setup.AddChild(_armySenseButton);
+        judgment.AddChild(_armySenseButton);
         BuildGeneralRow();
+        _armyOrders.AddChild(_armyFine);
         BuildArmyPlanRows();
+    }
+
+    /// <summary>What each fighting style is called on its button, and what it does (ArmySystem.Styles.cs).</summary>
+    private static (string Label, string Tip) StyleText(ArmyStyle style) => style switch
+    {
+        ArmyStyle.Smart => ("Smart", "Uses its own judgment in everything: reads the battle and falls back when outmatched, adapts to the enemy, " +
+                                     "learns from past battles, swaps out its wounded and plans its sieges. No battle plan. A new army starts like this."),
+        ArmyStyle.Cautious => ("Cautious", "Keeps its soldiers alive: the Cautious battle plan (falls back when hurt, outnumbered or losing, braces " +
+                                           "for riders, spreads out against area attacks), holds its ground instead of chasing, falls back at 50%, " +
+                                           "with all its own judgment on."),
+        ArmyStyle.Aggressive => ("Aggressive", "Presses the attack: the Aggressive battle plan (runs down a broken enemy, rushes archers, charges " +
+                                               "when winning), chases what it sees, never falls back, each soldier at its own pace and fighting " +
+                                               "where it stands rather than swapping out the wounded."),
+        ArmyStyle.HoldTheLine => ("Hold the line", "Stands and holds: the Hold the line battle plan (spear wall against riders, spreads out against " +
+                                                   "area attacks, holds when outnumbered and when the enemy breaks), holds its ground in its line, " +
+                                                   "never falls back, swapping out its wounded."),
+        _ => ("Manual", "Does what you tell it and nothing more: no battle plan, no reading the battle, no adapting, no learning, " +
+                        "no swapping out the wounded, no siege plan. It still marches to its goal and fights there."),
+    };
+
+    /// <summary>
+    /// "Style:" for one army selected: the fighting styles, a click each, and More, which opens the fine controls they set.
+    /// </summary>
+    private void BuildStyleRow()
+    {
+        var flow = Flow(_armyOrders, "army_styles");
+        flow.AddChild(RowHeading("Style:"));
+        foreach (var style in ArmySystem.Styles)
+        {
+            var st = style;
+            var (label, tip) = StyleText(st);
+            var button = MakeToolButton(label);
+            button.Name = "army_style_" + st.ToString().ToLowerInvariant();
+            button.CustomMinimumSize = new Vector2(76, 0);
+            button.TooltipText = tip + " You can change any of it under More.";
+            button.Pressed += () => _control.SetArmyStyle(st);
+            flow.AddChild(button);
+            _armyStyleButtons.Add((button, st));
+        }
+        _armyMoreButton = MakeToolButton("More");
+        _armyMoreButton.Name = "army_more";
+        _armyMoreButton.CustomMinimumSize = new Vector2(64, 0);
+        _armyMoreButton.TooltipText = "Shows or hides the fine controls a style sets: the army's own judgments one by one, its formation, stance " +
+                                      "and fall back, replacing its losses, and its battle plan's rules.";
+        _armyMoreButton.Toggled += on =>
+        {
+            _armyFineOpen = on;
+            _armyFine.Visible = on;
+            if (!on) _editingPlan = false;
+        };
+        flow.AddChild(_armyMoreButton);
+        _armyStyleNote = MakeLabel("", 13);
+        _armyStyleNote.Name = "army_style_note";
+        _armyStyleNote.ThemeTypeVariation = UiStyle.Dim;
+        _armyStyleNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _armyStyleNote.CustomMinimumSize = new Vector2(360, 0);
+        _armyOrders.AddChild(_armyStyleNote);
+    }
+
+    /// <summary>One line under the styles: the style picked and what it means, or what the player's own mix has on.</summary>
+    private static string StyleNote(Army a)
+    {
+        var style = ArmySystem.StyleOf(a);
+        var on = new List<string>();
+        if (a.Plan != BattlePlan.None) on.Add(a.Plan == BattlePlan.Custom ? "its own battle plan" : $"the {PlanName(a.Plan)} plan");
+        else if (a.ReadsBattle) on.Add("reads the battle");
+        if (a.Adapts) on.Add("adapts");
+        if (a.Learns) on.Add("learns");
+        if (a.Rotates) on.Add("swaps wounded");
+        if (a.Siege) on.Add("plans sieges");
+        on.Add(a.Stance switch { UnitStance.Hold => "holds its ground", UnitStance.Retreat => "hurt soldiers walk home", _ => "chases" });
+        on.Add(a.FallBack == 0 ? "never falls back" : $"falls back at {a.FallBack}%");
+        string what = string.Join(", ", on);
+        return style == ArmyStyle.Own ? $"Your own mix: {what}." : $"{StyleText(style).Label}: {what}.";
     }
 
     /// <summary>
@@ -2758,7 +2850,7 @@ public partial class Hud : CanvasLayer
     /// </summary>
     private void BuildArmyPlanRows()
     {
-        var row = Row(_armyOrders);
+        var row = Row(_armyFine);
         row.AddChild(RowHeading("Battle plan:"));
         foreach (var (plan, label, tip) in new[]
         {
@@ -3017,7 +3109,8 @@ public partial class Hud : CanvasLayer
         _armyHostButton.Text = hosting.Count >= 2 ? $"Join forces ({hosting.Count} armies)" : "Fight alone";
         if (army == null)
         {
-            _armyLabel.Text = any ? "Army: these soldiers are in different armies, or some in none" : "Army: none (these soldiers take your orders only)";
+            _armyHeadline.Text = any ? "Soldiers of more than one army" : "No army";
+            _armyLabel.Text = any ? "These soldiers are in different armies, or some in none." : "These soldiers take your orders only. Form an army and it marches and fights on its own.";
             return;
         }
         int body = army.Members.Count(army.InBody), healing = army.Members.Count(army.Healing);
@@ -3028,8 +3121,10 @@ public partial class Hud : CanvasLayer
             ArmyState.Retreating => ", retreated home",
             _ => "",
         };
-        _armyLabel.Text = $"Army {army.Id}: {army.Count} soldiers, {GoalText(army)}{state}" +
-                          $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
+        // The headline says what it is doing; the lines under it why, and how it stands.
+        string doing = GoalText(army);
+        _armyHeadline.Text = $"Army {army.Id}: {doing}{state}";
+        _armyLabel.Text = $"{army.Count} soldiers, {body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
                           KeepText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + RotationText(army) + PlanText(army) + GeneralText(army)
                           + (_sim.Armies.LessonText(army) is { } lesson ? "\n" + lesson : "")
@@ -3039,6 +3134,13 @@ public partial class Hud : CanvasLayer
         foreach (var (button, st) in _strategyButtons)
             button.SetPressedNoSignal(st == WarStrategy.TakeTown && goalTool && _control.GeneralTool || general != null && general.Strategy == st && !(goalTool && _control.GeneralTool));
         _generalOffButton.Visible = general != null;
+        // The general's strategies are for a general at war or an army put under one: otherwise the row is one button.
+        foreach (var (button, _) in _strategyButtons) button.Visible = general != null || army.UnderGeneral;
+        var style = ArmySystem.StyleOf(army);
+        foreach (var (button, st) in _armyStyleButtons) button.SetPressedNoSignal(st == style);
+        _armyStyleNote.Text = StyleNote(army);
+        _armyMoreButton.SetPressedNoSignal(_armyFineOpen);
+        _armyFine.Visible = _armyFineOpen;
         foreach (var (button, goal) in _armyGoalButtons)
         {
             button.SetPressedNoSignal(goalTool && !_control.GeneralTool && goal == _control.GoalTool);
@@ -3057,17 +3159,18 @@ public partial class Hud : CanvasLayer
         _armyCounterButton.SetPressedNoSignal(army.Counters);
         _armyCounterButton.Text = army.Counters ? "Counters" : "Counter";
         _armySiegeButton.SetPressedNoSignal(army.Siege);
-        _armySiegeButton.Text = army.Siege ? "Siege plan" : "No siege plan";
+        _armySiegeButton.Text = army.Siege ? "Siege plan" : "Siege plan: off";
         _armyTacticsButton.SetPressedNoSignal(army.Adapts);
-        _armyTacticsButton.Text = army.Adapts ? "Adapts" : "Fixed tactics";
+        _armyTacticsButton.Text = army.Adapts ? "Adapts" : "Adapts: off";
         _armyLearnButton.SetPressedNoSignal(army.Learns);
-        _armyLearnButton.Text = army.Learns ? "Learns" : "Ignores lessons";
+        _armyLearnButton.Text = army.Learns ? "Learns" : "Learns: off";
         _armyRotateButton.SetPressedNoSignal(army.Rotates);
-        _armyRotateButton.Text = army.Rotates ? "Swaps wounded" : "Holds places";
+        _armyRotateButton.Text = army.Rotates ? "Swaps wounded" : "Swaps wounded: off";
         _armySenseButton.SetPressedNoSignal(army.ReadsBattle);
-        _armySenseButton.Text = army.ReadsBattle ? "Reads battle" : "Fights on";
+        _armySenseButton.Text = army.ReadsBattle ? "Reads battle" : "Reads battle: off";
         // With a plan, its rules say when it falls back: reading the battle on its own waits.
         _armySenseButton.Disabled = army.Plan != BattlePlan.None;
+        if (!_armyFineOpen) _editingPlan = false; // the rules open from under More
         RefreshArmyPlan(army);
     }
 

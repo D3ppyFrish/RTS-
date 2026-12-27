@@ -31,6 +31,8 @@ key f8
 ticks 2
 wait 2
 print
+clickui army_more
+ticks 2
 clickui army_fall_back
 ticks 2
 clickui army_siege

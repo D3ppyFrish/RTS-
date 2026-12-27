@@ -3,7 +3,7 @@
 # setup (--battle=8) at 260,416 with eight more spearmen of yours behind your line (`spawn`): you select all your soldiers
 # (a drag round them), press F8 (army 1) and have it hold the place where the enemy stands, fighting on (Reads battle off). As the fronts
 # grind, its hurt soldiers at the front change places with fresh ones waiting behind (read the moment the first rests
-# behind the line: `untilrest`); the army panel says how many rest and where. Holds places turns it off, and those resting go back in. Saves PNGs to OUT_DIR and fails if the UI state
+# behind the line: `untilrest`); the army panel says how many rest and where. Swaps wounded: off turns it off, and those resting go back in. Saves PNGs to OUT_DIR and fails if the UI state
 # is not as expected.
 # Usage: scripts/ui-rotation-screenshots.sh [OUT_DIR]
 set -euo pipefail
@@ -25,6 +25,8 @@ wait 5
 dragworld 248,g,404 258,g,428
 wait 2
 key f8
+ticks 2
+clickui army_more
 ticks 2
 clickui army_sense
 ticks 2
@@ -60,5 +62,5 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[1]}" army_rotates)" -eq 1 ] && [ "$(field "${UI[1]}" army_swaps)" -ge 1 ] \
   || fail "no soldiers changed places in the line: ${UI[1]}"
 [ "$(field "${UI[2]}" army_rotates)" -eq 0 ] && [ "$(field "${UI[2]}" army_resting)" -eq 0 ] \
-  || fail "Holds places did not send the resting back in: ${UI[2]}"
+  || fail "Swaps wounded: off did not send the resting back in: ${UI[2]}"
 echo "UI rotation test passed"
