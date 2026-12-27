@@ -1132,8 +1132,22 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   the lancer draws back, turns and throws itself forward behind the point (`BeastBlow.Thrust`), the archer
   turns side on and leans back to draw (`BeastBlow.Loose`). `print` adds `beast_riders` and `centaurs` (those drawn on
   their bones in the last frame) and `rider_blows` and `centaur_blows` (frames one was drawn in a blow); the
-  beasts script has a lancer, a wolf rider and a centaur lancer in its fight and its paces. The raptor rider
-  and the giant rider, on two legs, are still drawn in one piece.
+  beasts script has a lancer, a wolf rider and a centaur lancer in its fight and its paces.
+- **The one on two legs**: the raptor under its rider runs on its hind legs. `scripts/rig-beast.py` (`arms` in
+  `BEASTS`) finds two feet on the ground, one a side, and rigs them as the hind legs; its forelegs are its arms,
+  each followed up from where its claws hang in front of the toes, in two bones as a leg is, and the lizard on its
+  back gets a third bone for his own long tail (`rider_tail`, `BeastBone.RiderTail`; the raptor's feathered tail
+  is the beast's, found once he is off its back). In the game (`Beast.TwoLegged`) it has a walk and a run of its
+  own (`PaceOf`: one foot down at a time, and at a run a moment with both in the air), balanced over its hips:
+  its body pitched forward and its neck out low at a run, a bird's bob of the head at a walk, its tail up and
+  swinging against each stride, its arms tucked under its chest and bobbing, its rider's tail a beat behind its
+  own. Standing, its claws flex. It fights as no other does (`BeastBlow.Snap`): sunk on its haunches with its
+  neck coiled back, then thrown in low, jaws first, under its rider's spear, claws reaching and tail flung up;
+  over a fallen foe it throws its head up and screeches, arms spread. `print` adds `two_legged` and `rider_tails`
+  (those drawn in the last frame) and `two_leg_walks` and `two_leg_runs` (frames one was drawn at each: one on
+  two legs is counted at none of the four gaits). `scripts/ui-raptor-screenshots.sh` sets two on spearmen, runs
+  one through its paces and checks those counts. The giant rider, an orc on a stone giant's shoulders, is still
+  drawn in one piece.
 - **Sculpted units** (`Sculpt`, `Sculpted`): the Orcs' spearman and worker, the wolf, the wolf rider, and a
   stone golem with an orc on its back are modelled in shapes (balls, tapered limbs, boxes with bevelled
   edges, armour plates with a raised rim and rivets, straps) in units of a thirty-second of a block

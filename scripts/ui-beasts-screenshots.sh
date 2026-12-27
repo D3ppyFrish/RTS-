@@ -44,8 +44,9 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 1 ] || fail "expected 1 UI line, got ${#UI[@]}"
 # Ten beasts (the blight brute and the blight horror, which walk on four legs, among them: ui-wings-screenshots.sh
 # sees those two move; and the war mammoth and the swamp leviathan under their howdahs: ui-bigbeasts-screenshots.sh
-# sees those), eleven with a rider (the Sandwolves' three ride the Settlers' models again) and two centaurs.
-[ "$(field "${UI[0]}" beast_rigs)" = "24" ] || fail "expected 24 beast rigs read: ${UI[0]}"
+# sees those), eleven with a rider (the Sandwolves' three ride the Settlers' models again), two centaurs, the hydra
+# (ui-hydra-heads-screenshots.sh) and the raptor rider, which goes on two legs (ui-raptor-screenshots.sh).
+[ "$(field "${UI[0]}" beast_rigs)" = "25" ] || fail "expected 25 beast rigs read: ${UI[0]}"
 [ "$(field "${UI[0]}" beast_blows)" -gt 0 ] || fail "no beast was drawn striking on its bones: ${UI[0]}"
 [ "$(field "${UI[0]}" rider_blows)" -gt 0 ] || fail "no rider was drawn striking from its mount: ${UI[0]}"
 [ "$(field "${UI[0]}" centaur_blows)" -gt 0 ] || fail "no centaur was drawn striking on its bones: ${UI[0]}"
