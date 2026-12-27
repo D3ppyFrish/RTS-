@@ -231,7 +231,10 @@ public sealed partial class AiPlayer
             if (sim.Combat.Works.Count > 0) afoot.RemoveAll(id => HoldsWorkAgainst(sim, id, tx, tz));
             Defend(sim, hall, afoot, tx, tz, threat, issue);
             Micro(sim, home, issue);
-            if (_wave.Count == 0 && !JointOut) return;
+            // Only soldiers keep it from gathering a wave: a rival's worker, scout or trading caravan by its buildings (a
+            // trade partner's caravans call at its town hall for good, and are spared) held back every wave for 20
+            // minutes of a free-for-all (issue #614).
+            if (_wave.Count == 0 && !JointOut && threat > 0) return;
         }
         else _defendPoint = null;
 

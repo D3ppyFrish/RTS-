@@ -88,6 +88,21 @@ public class AiFinishTests
     }
 
     [Fact]
+    public void ARivalsWorkerByItsTownDoesNotHoldBackItsWaves()
+    {
+        // A worker of player 1's always by Hard's town hall (another in its place as each falls): no soldier, no threat.
+        var sim = WithStarts(192, (20, 96), (170, 96));
+        var (ai, players) = Hard(sim, 40);
+        int worker = 0;
+        bool Sent()
+        {
+            if (!sim.Units.Exists(worker)) worker = sim.SpawnUnit(1, "worker", 30, 90);
+            return ai.Waves == 1;
+        }
+        Assert.True(Play(sim, players, Sent, 60 * Tps), Story(ai));
+    }
+
+    [Fact]
     public void LateOnALookAtAnUnguardedTownSetsTheStartingArmyAside()
     {
         foreach (bool late in new[] { false, true })
