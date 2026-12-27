@@ -1422,7 +1422,7 @@ void fragment() {
                 // Struck at 0.5 s into the loop (rocked first by a blow that does not kill), dying at 0.8 s.
                 float u = Mathf.PosMod(t, FallLoopSeconds) - 0.8f;
                 if (u > -0.3f && u < 0f) (mo.Flinch, mo.FlinchZ) = (Envelope(u + 0.3f, 0.3f), -1f);
-                if (u > 0f) mo.Death = new DetailedUnits.Death(u, p.Kind == 1, p.Kind == 2 || Mounted(p.Model), p.Kind == 3);
+                if (u > 0f) mo.Death = new DetailedUnits.Death(u, p.Kind == 1, p.Kind == 2 || Mounted(p.Model) || OnATail(p.Model), p.Kind == 3);
                 return (mo, (int)MathF.Floor(t / FallLoopSeconds));
             }
             case "reel":
@@ -1455,7 +1455,7 @@ void fragment() {
                 if (front > 0f) (mo.Flinch, mo.FlinchZ) = (front, -1f);
                 else if (flank > 0f) (mo.Flinch, mo.FlinchX) = (flank, 1f);
                 mo.Flourish = Flourishing(u - Last);
-                if (u > 9.3f) mo.Death = new DetailedUnits.Death(u - 9.3f, p.Kind == 1, p.Kind == 2 || Mounted(p.Model), p.Kind == 3);
+                if (u > 9.3f) mo.Death = new DetailedUnits.Death(u - 9.3f, p.Kind == 1, p.Kind == 2 || Mounted(p.Model) || OnATail(p.Model), p.Kind == 3);
                 return (mo, (int)MathF.Floor(t / ReelSeconds));
             }
             default:
@@ -1730,8 +1730,9 @@ void fragment() {
                 Y = was.Seen ? was.Y : d.Y,
                 Z = was.Seen ? was.Z : z,
                 Was = doing,
-                // Beasts without arms of their own, and riders with their mounts, roll over onto their sides.
-                Side = (_strikeOfDef[d.Def] == Strike.Jab || Mounted(def.Model)) && !def.Machine,
+                // Beasts without arms of their own, and riders with their mounts, roll over onto their sides; so does
+                // one on a fish's tail.
+                Side = (_strikeOfDef[d.Def] == Strike.Jab || Mounted(def.Model) || OnATail(_modelByOwnerDef[d.Owner & 7][d.Def])) && !def.Machine,
                 // A sword or axe blow to the head takes it clean off.
                 HeadOff = !d.Ranged && d.Part == BodyPart.Head && style == Strike.Swing && def.Bleeds && !def.Machine,
                 Wreck = def.Machine || def.SiegeTower,
@@ -1780,6 +1781,12 @@ void fragment() {
         "rider", "lancer", "outrider", "horselord", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "raptor_rider", "giant_rider", "centaur_archer", "centaur_lancer", "pack_pony",
     };
     private static bool Mounted(string model) => MountedModels.Contains(model[(model.LastIndexOf('/') + 1)..]);
+
+    /// <summary>
+    /// Whether a model has a fish's tail for legs (<see cref="RigDef.Tail"/>): struck down it goes over onto its side,
+    /// where the tail lies along the ground. On its face or its back the tail behind it would stand up in the air.
+    /// </summary>
+    private static bool OnATail(string model) => Sculpted.Rigs.TryGetValue(model, out var def) && def.Tail;
 
     /// <summary>
     /// Draws the dead: each is rocked by the blow that killed it, goes over along it (thrown back a little), lands with

@@ -3823,6 +3823,19 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Steps how the selected army gets into a walled town (see <see cref="ArmySiegeApproachCommand"/>): its own choice, break
+    /// through, over the wall, under it, the towers first, and round again; <paramref name="back"/> steps the other way.
+    /// </summary>
+    public void CycleArmyWay(bool back = false)
+    {
+        if (SelectedArmy() is not { } a) return;
+        int n = Enum.GetValues<SiegeApproach>().Length;
+        var next = (SiegeApproach)(((int)a.Approach + (back ? n - 1 : 1)) % n);
+        _sim.Schedule(_sim.Tick, new ArmySiegeApproachCommand(LocalPlayer, a.Id, next));
+        Changed?.Invoke();
+    }
+
     /// <summary>Turns the siege plan on or off for the selected army (see <see cref="ArmySiegeCommand"/>).</summary>
     public void SetArmySiege(bool on)
     {
@@ -5730,6 +5743,8 @@ public partial class PlayerControl : Node
         return $"armies={_sim.Armies.All.Count(x => x.Owner == LocalPlayer)} army_id={a?.Id ?? 0} army_size={a?.Count ?? 0} " +
                $"army_body={(a != null ? a.Members.Count(a.InBody) : 0)} army_goal={(a != null ? Lower(a.Goal) : "none")} " +
                $"army_state={(a != null ? Lower(a.State) : "none")} army_formation={(a?.Formation == true ? 1 : 0)} army_siege={(a?.Siege == true ? 1 : 0)} army_siege_step={(a != null ? Lower(a.Step) : "none")} " +
+               $"army_way={(a != null ? Lower(a.Approach) : "none")} army_using={(a != null ? Lower(a.Using) : "none")} army_way_why={(a != null ? Lower(a.Why) : "none")} " +
+               $"army_way_dropped={(a is { DroppedWhy: not SiegeWhy.None } ? Lower(a.Dropped) + ":" + Lower(a.DroppedWhy) : "none")} army_way_changes={a?.Changes ?? 0} army_dig={(a != null ? Lower(a.Dig) : "none")} " +
                $"army_counters={(a?.Counters == true ? 1 : 0)} army_counter={(a != null && _sim.Armies.CounterPlan(a).Unit is { } cu ? cu.Id : "none")} " +
                $"army_learns={(a?.Learns == true ? 1 : 0)} army_learned={(a is { Learned: not ArmyTactic.None } ? Lower(a.Learned).Replace(", ", "+") : "none")} " +
                $"army_rotates={(a?.Rotates == true ? 1 : 0)} army_resting={a?.RestingCount ?? 0} army_swaps={a?.Swaps ?? 0} " +

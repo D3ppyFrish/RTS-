@@ -1906,6 +1906,38 @@ give, right after automation each tick, so a replay gives the same orders again.
     of its on an enemy wall goes on at the target, climbing down inside, while the breach goes on.
   - **Pouring through**: when the target can be walked to again (the breach fell, a ladder or a way round opened), the whole
     army, not only the idle, is sent at it at once.
+  - **Its way in** (`ArmySystem.Approach.cs`, `ArmyApproachTests`; `Army.Approach`, `Using`, `Why`): walled out with its breach
+    picked, it decides how to get in, and says why in the army panel ("Way in: silencing the towers first: towers cover the way
+    in and it has catapults"):
+    - *Towers first* (`Bombard`): with catapults and enemy towers it has seen within 8 columns of the breach (`TowerCover`), its
+      catapults go for those towers, nearest first and from as far as they shoot (rolling up to just inside their range), while the
+      rest of the army, archers and rams too, waits 20 columns back from the breach (`BombardStandOff`), screening them. With the
+      towers down it breaks through ("the towers covering the way in are down").
+    - *Over the wall* (`Escalade`): with a siege tower, or with sappers and no rams, its siege tower rolls up or its sappers raise up
+      to 4 ladders (`EscaladeLadders`, rams or not), and its melee wait 4 columns back from the foot of the wall (`WaitBack`) and
+      climb as soon as one is up, rather than hacking stone.
+    - *Under the wall* (`Tunnel`): with burrowers (the Deepfolk's), or once the other ways failed with any sapper, a sapper (a
+      burrower first) digs a tunnel square across a wall section, gate or tower within 6 columns of the breach (`TunnelCrossing`,
+      shared with computer players' waves): from a mouth 5 columns out (`TunnelLead`) down to 3 levels under the wall's foot
+      (`TunnelDepth`, so the wall stands), under it, and up 4 columns past it (`TunnelRise`). Its melee wait by the mouth; its rams
+      keep at the breach. Once the tunnel is through the army can walk in, and it pours through. A digger lost or a leg stopped
+      short (water, bedrock) gives that tunnel up; another is tried 20 seconds later, 2 at most (`ArmyTunnels`).
+    - *Break through* (`Breach`): otherwise, as above. Picking its own breach it also counts the defenders it sees within 3 columns
+      of each section (`DefenderReach`), each 3 columns further (`DefenderColumns`), so it goes round to a weaker stretch.
+    - *Its own choice* (`Auto`, the default) takes the first that it has the means for and has not given up in this siege: towers
+      first, a siege tower, burrowers, rams at a gate, ladders (no rams), a breach, a tunnel dug by plain sappers, ladders with rams.
+      It gives a way up and takes the next when it fails: a breach that lost less than a tenth of its health in 30 seconds while the
+      army lost a quarter of its weight (`BreachTrySeconds`, `BreachGivePercent`, `BreachLossPercent`); ladders all thrown down or
+      never up, or no sapper left to raise one; tunnels lost or nowhere to dig; its catapults lost before the towers fell; or any way
+      but a breach that has not got it in after 150 seconds (`WaySeconds`). The player is told ("Army 2 changes its way in: its
+      ladders were thrown down, so it stops going over the wall and tries breaking through", `GameEventKind.ArmySiegeChange`), and
+      the panel says what it gave up and why. With every way tried it starts again with a breach. It keeps its way while its main
+      body stays within 16 columns past the siege's reach (`WayMargin`).
+    - *The player's choice* (`ArmySiegeApproachCommand`, the Way in button beside Siege plan: its choice, break through, over the
+      wall, under the wall, towers first; right click steps back): kept. When it fails the army says so and tries it again; one it
+      cannot do at all (no catapults, no sappers or siege tower, nowhere to dig) it breaks through instead, saying why.
+    - Computer players' armies break through, as their siege plan always did (they give their armies that way when they form
+      them); the other ways are the player's for now. All numbers are first guesses.
   - **On or off** (`ArmySiegeCommand`, `Army.Siege`, the Siege plan button beside Attack a town): on for a new army. Off, it
     attacks a town as before. The selection panel shows how it is getting in ("Siege: walled out, breaking through the gate at
     66,54, raising a ladder"). Like the rest of the army's orders it acts only through the commands a player could give, and

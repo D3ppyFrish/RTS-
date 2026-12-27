@@ -87,7 +87,7 @@ public partial class Hud : CanvasLayer
     private Button _armyMoreButton = null!;
     private static bool _armyFineOpen;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyTacticsButton = null!, _armyLearnButton = null!, _armyRotateButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyWayButton = null!, _armyTacticsButton = null!, _armyLearnButton = null!, _armyRotateButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     // The general (ArmySystem.General.cs): the selected army under it or not, and the war it runs.
     private Button _armyGeneralButton = null!, _generalOffButton = null!;
@@ -2588,6 +2588,21 @@ public partial class Hud : CanvasLayer
                                        "from behind. Its siege towers roll up beside the breach, or its sappers raise a ladder, and soldiers climb over. Once the " +
                                        "breach falls the whole army pours through. Off: each soldier finds its own way in.";
         _armySiegeButton.Toggled += on => _control.SetArmySiege(on);
+        // The way in under the siege plan (ArmySystem.Approach.cs): left to the army, or the player's.
+        _armyWayButton = MakeToolButton("Way in: its choice");
+        _armyWayButton.Name = "army_way";
+        _armyWayButton.ToggleMode = false;
+        _armyWayButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
+        _armyWayButton.TooltipText = "How the army gets into a walled town. Its choice: it picks by what it has and sees, and tries another way when " +
+                                     "one fails, telling you why. With catapults and towers covering the way in it brings the towers down first, " +
+                                     "waiting out of their reach; with a siege tower, or sappers and no rams, it goes over the wall; with burrowers it " +
+                                     "tunnels under; otherwise it breaks through where the wall is weakest and least defended. Click to choose a way " +
+                                     "yourself (break through, over the wall, under the wall, towers first): it sticks to it. Right click steps back.";
+        _armyWayButton.Pressed += () => _control.CycleArmyWay();
+        _armyWayButton.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) _control.CycleArmyWay(back: true);
+        };
         _armyTacticsButton = MakeToolButton("Adapts");
         _armyTacticsButton.Name = "army_tactics";
         _armyTacticsButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
@@ -2661,6 +2676,7 @@ public partial class Hud : CanvasLayer
                                          "at the buildings you rally to it, while you can pay and have room. With no such enemy seen, losses are trained in kind.";
         _armyCounterButton.Toggled += on => _control.SetArmyCounters(on);
         judgment.AddChild(_armySiegeButton);
+        judgment.AddChild(_armyWayButton);
         judgment.AddChild(_armyTacticsButton);
         judgment.AddChild(_armyLearnButton);
         judgment.AddChild(_armyRotateButton);
@@ -3160,6 +3176,15 @@ public partial class Hud : CanvasLayer
         _armyCounterButton.Text = army.Counters ? "Counters" : "Counter";
         _armySiegeButton.SetPressedNoSignal(army.Siege);
         _armySiegeButton.Text = army.Siege ? "Siege plan" : "Siege plan: off";
+        _armyWayButton.Visible = army.Siege;
+        _armyWayButton.Text = army.Approach switch
+        {
+            SiegeApproach.Breach => "Way in: break through",
+            SiegeApproach.Escalade => "Way in: over the wall",
+            SiegeApproach.Tunnel => "Way in: under the wall",
+            SiegeApproach.Bombard => "Way in: towers first",
+            _ => "Way in: its choice",
+        };
         _armyTacticsButton.SetPressedNoSignal(army.Adapts);
         _armyTacticsButton.Text = army.Adapts ? "Adapts" : "Adapts: off";
         _armyLearnButton.SetPressedNoSignal(army.Learns);
@@ -3199,10 +3224,18 @@ public partial class Hud : CanvasLayer
         if (a.Goal != ArmyGoal.AttackTown || a.State != ArmyState.Advancing) return "";
         var breach = a.Breach != 0 ? _sim.Buildings.Get(a.Breach) : null;
         string what = breach == null ? "the wall" : breach.Def.Kind == BuildingKind.Gate ? $"the gate at {breach.X},{breach.Z}" : $"the wall at {breach.X},{breach.Z}";
-        return a.Step switch
+        // How it means to get in, and why (ArmySystem.Approach.cs).
+        string way = a.Step is SiegeStep.Breaching or SiegeStep.Escalade && ArmySystem.WaySays(a) is { Length: > 0 } says ? $"\nWay in: {says}" : "";
+        return way + a.Step switch
         {
             SiegeStep.WayIn => "\nSiege: a way in is open, going straight in",
-            SiegeStep.Breaching => $"\nSiege: walled out, breaking through {what}" + (a.Tower != 0 ? ", siege tower rolling up" : a.LadderX >= 0 ? ", raising a ladder" : ""),
+            SiegeStep.Breaching => a.Using switch
+            {
+                SiegeApproach.Bombard => $"\nSiege: walled out, catapults on the towers covering {what}, the rest waiting out of their reach",
+                SiegeApproach.Tunnel => $"\nSiege: walled out, digging under the wall by {what}, the rest waiting at the mouth",
+                SiegeApproach.Escalade => $"\nSiege: walled out, going over the wall by {what}" + (a.Tower != 0 ? ", siege tower rolling up" : a.LadderX >= 0 ? ", raising a ladder" : ", waiting for a ladder"),
+                _ => $"\nSiege: walled out, breaking through {what}" + (a.Tower != 0 ? ", siege tower rolling up" : a.LadderX >= 0 ? ", raising a ladder" : ""),
+            },
             SiegeStep.Escalade => $"\nSiege: over the wall by {(a.Tower != 0 ? "the siege tower" : "the ladder")}, still breaking {what}",
             SiegeStep.Pouring => "\nSiege: the way is open, pouring through",
             _ => "",

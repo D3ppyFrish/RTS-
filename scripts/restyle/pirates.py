@@ -2,6 +2,9 @@
 build.py): the pitchfork and kettle helm gone, a red headscarf knotted at the back over dark hair, an eyepatch and a gold
 earring, the shirt striped red on white, and a curved cutlass with a gold guard held up in the fist. A wild monster, so no
 owner's colour. Run through build.py; `python3 pirates.py` writes a preview to /tmp/pirate.png.
+
+The low-poly pirate the game draws is no longer made from these voxels: reshape.py makes it from the Settlers'
+rigged foreman, so it has bones.
 """
 import os
 import sys
