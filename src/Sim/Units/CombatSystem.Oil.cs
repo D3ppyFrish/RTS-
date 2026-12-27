@@ -170,7 +170,7 @@ public sealed partial class CombatSystem
             Fix64 dx = u.X[j] - cx, dz = u.Z[j] - cz;
             Fix64 len = Fix64.Sqrt(dx * dx + dz * dz);
             if (len < Fix64.FromRatio(1, 4)) (dx, dz, len) = ((u.Id[j] & 1) == 0 ? Fix64.One : -Fix64.One, Fix64.Zero, Fix64.One);
-            if (!StepOut(j, cx, cz, dx / len, dz / len, Fix64.FromInt(r + 2))) continue;
+            if (!Dive(j, cx, cz, dx / len, dz / len, Fix64.FromInt(r + 2))) continue;
             u.Kite[j] = p.Left + 2;
             OilScrambles++;
         }

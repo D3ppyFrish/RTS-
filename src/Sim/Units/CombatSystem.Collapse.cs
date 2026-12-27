@@ -36,6 +36,8 @@ public sealed partial class CombatSystem
             bool high = across > Fix64.Zero || (across == Fix64.Zero && (u.Id[j] & 1) == 0);
             if (!StepOutOfLane(j, t, high) && !StepOutOfLane(j, t, !high)) continue;
             u.Kite[j] = left + 2;
+            u.Dived[j] = tick; // dives clear (CombatSystem.Dodge.cs)
+            Dives++;
             TowerDodges++;
         }
     }

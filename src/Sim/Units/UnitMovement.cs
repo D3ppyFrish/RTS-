@@ -183,6 +183,8 @@ public sealed partial class UnitMovement
         if (u.Winded[i] > 0) full = full * _sim.Combat.WindedPace(i) / 100; // winded after one
         int dash = _sim.Combat.DashOf(i); // darting off after shedding its tail (CombatSystem.ShedTail.cs)
         if (dash > 0) full = full * dash / 100;
+        int dive = _sim.Combat.DiveOf(i); // diving out of harm it saw coming (CombatSystem.Dodge.cs)
+        if (dive > 0) full = full * dive / 100;
         if (u.Subdued[i] && _sim.Prisoners.IsPrisoner(i)) full = full * PrisonerSystem.MarchPace / 100; // a prisoner, hands bound (PrisonerSystem.cs)
         var speed = full;
         bool formation = u.Formation[i] && u.Order[i] == UnitOrder.Move;
@@ -195,6 +197,7 @@ public sealed partial class UnitMovement
             if (march > 0) cap = cap * (100 + march) / 100;
             if (u.Winded[i] > 0) cap = cap * _sim.Combat.WindedPace(i) / 100;
             if (dash > 0) cap = cap * dash / 100;
+            if (dive > 0) cap = cap * dive / 100;
             speed = Fix64.Min(speed, cap);
         }
         var underfoot = _sim.World.Get(u.X[i].FloorToInt(), u.Y[i] - 1, u.Z[i].FloorToInt());
