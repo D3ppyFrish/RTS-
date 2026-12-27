@@ -295,8 +295,13 @@ public partial class CombatRenderer
     /// <summary>What drawing them costs a frame (<c>collapse_fx_ms</c>, <c>collapse_fx_worst_ms</c> in <c>print</c>).</summary>
     private readonly FrameCost _collapseCost = new();
 
-    /// <summary>For <c>print</c>: what of a collapse has been taken up as effects so far, what burns and smokes now, and what drawing it costs.</summary>
+    /// <summary>
+    /// For <c>print</c>: how many towers of buildings have gone over and how many tops have been shot off and have
+    /// fallen (the rules' own counts), what of a collapse has been taken up as effects so far, what burns and smokes
+    /// now, and what drawing it costs.
+    /// </summary>
     public string DescribeCollapses() =>
+        $"towers_fallen={_sim.Physics.TowersFallen} tops_fallen={_sim.Physics.TopsFallen} tops_shot_off={_sim.Combat.TopsShotOff} " +
         $"thuds={_thudsTaken} crashes={_slamsTaken} falls={_fallsTaken} great_falls={_greatFalls} fall_rumbles={_rumbles} tips={_tipsTaken} cinders={_cindersTaken} " +
         $"collapse_fx={_thuds.Count + _slams.Count + _falls.Count + _tips.Count + _cinders.Count} " +
         $"building_fires={_firesDrawn} building_smokes={_smokesDrawn} blazes={_blazes.Count} fires_carried={_firesCarried} " +

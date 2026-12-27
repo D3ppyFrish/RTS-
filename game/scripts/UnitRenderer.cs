@@ -279,6 +279,9 @@ public partial class UnitRenderer : Node3D
     /// <summary>For scripted tests: those on no legs drawn on their bones and what they were drawn doing (see <see cref="DetailedUnits.DescribeSerpents"/>).</summary>
     public string DescribeSerpents() => _detail.DescribeSerpents();
 
+    /// <summary>For scripted tests: those that hang in the air drawn on their bones and what they were drawn doing (see <see cref="DetailedUnits.DescribeHoverers"/>).</summary>
+    public string DescribeHoverers() => _detail.DescribeHoverers();
+
     /// <summary>For scripted tests: models with wings on their backs drawn with them on bones, and their wing beats (see <see cref="DetailedUnits.DescribeWings"/>).</summary>
     public string DescribeWings() => _detail.DescribeWings();
 
