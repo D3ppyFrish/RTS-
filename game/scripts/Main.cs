@@ -1988,9 +1988,11 @@ public partial class Main : Node3D
         // the row, to see beasts side on from the south).
         _labGap = Math.Max(1f, ArgFloat(_args, "lab-gap", 2.5f));
         float labTurn = Mathf.DegToRad(ArgFloat(_args, "lab-turn", 0f));
+        var onBones = new List<string>();
         foreach (string model in models)
         {
             if (!Detail.DetailedUnits.Has(model)) { GD.Print($"Lab: no detailed model {model}"); continue; }
+            if (Detail.Sculpted.Rigs.TryGetValue(model, out var rig) && rig.Bones != null) onBones.Add(model);
             byModel.TryGetValue(model, out var def);
             float x = fx + 0.5f + (n % 12 - Math.Min(models.Count, 12) / 2f + 0.5f) * _labGap, z = fz + 4.5f + n / 12 * 7f;
             int y = _sim.World.SurfaceHeight(Math.Clamp((int)x, 0, WorldX - 1), Math.Clamp((int)z, 0, WorldZ - 1)) + 1;
@@ -2003,6 +2005,8 @@ public partial class Main : Node3D
             n++;
         }
         GD.Print($"Lab: {n} models, {mode}, from {fx},{fz + 4}");
+        // For scripted checks: the models of the row that move on bones of a rig file (Sculpted.Rigged).
+        GD.Print($"Lab on bones: {string.Join(",", onBones)}");
     }
 
     private Vector3 _labAt;
