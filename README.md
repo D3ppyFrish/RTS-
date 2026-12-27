@@ -1067,6 +1067,10 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   orc worker made broad, tusked and sallow (the brute's hatchet a cleaver, the hurler a boulder and a sack of rocks);
   the kobold digger and spear are the lizardfolk sapper and scale guard made small, rust-scaled and horned (the
   digger's candle and crystal lit). Run `scripts/rig-lowpoly.py` on them afterwards, as on any remade model.
+  The coven witch is made the same way (`reshape.py witch`, while Meshy has no credits): the Settlers' healer bent,
+  thinned and greyed, her red robe a dark green dress under a patched violet shawl and hood (the owner's colour only on
+  the hem), a tall black hat with a crooked tip, a hooked nose, and green witch-fire in her eyes and the lantern on her
+  staff. Her rig has the `hat` hint, so the hat and the hood under it go with the head.
   The siege engines (every faction's catapult and battering ram) come from `scripts/restyle/siege.py`, sculpted at the
   Meshy scale with the same Painter: planked timbers with grain, iron-shod spoked wheels, rope and riveted iron; the
   catapult's arm drawn back in its torsion bundle with a stone in the cup and spares in a crate, the ram's iron-headed

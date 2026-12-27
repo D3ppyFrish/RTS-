@@ -116,6 +116,7 @@ public class PlunderTests
     public void TheClaimLastsTenSecondsAfterTheLastBlow()
     {
         var sim = Flat();
+        sim.Combat.Torching = false; // no torches: the blows alone are measured
         Place(sim, Orcs, "storehouse", 6, 6);
         var barracks = Place(sim, Foes, "barracks", 40, 40);
         var band = Band(sim, Orcs, 2, 38, 50);
