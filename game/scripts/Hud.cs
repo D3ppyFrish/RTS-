@@ -3266,7 +3266,7 @@ public partial class Hud : CanvasLayer
             parts.Add(a.BaitSprung ? $"fighting them on {ArmySystem.GroundName(a.BaitWhy)} at {a.BaitX},{a.BaitZ}"
                 : $"outnumbered: drawing them onto {ArmySystem.GroundName(a.BaitWhy)} at {a.BaitX},{a.BaitZ} ({ArmySystem.GroundWords(a.BaitWhy)})");
         if ((a.Tactics & ArmyTactic.Perch) != 0) parts.Add($"{a.Perched} archer{(a.Perched == 1 ? "" : "s")} on the high ground");
-        if ((a.Tactics & ArmyTactic.OpenGround) != 0) parts.Add("riders keeping out of the woods and bog");
+        if ((a.Tactics & ArmyTactic.OpenGround) != 0) parts.Add("riders keeping out of the water and bog");
         if ((a.Tactics & ArmyTactic.GangUp) != 0)
             parts.Add(_sim.Units.IndexOf(a.BigFoe) is >= 0 and var b ? $"all on the {_sim.Content.Units[_sim.Units.Def[b]].Name.ToLowerInvariant()}" : "all on the great foe");
         if ((a.Tactics & ArmyTactic.Topple) != 0) parts.Add("bringing down their colossus");

@@ -38,6 +38,12 @@ public class ArmyGroundTests
         return sim.Armies.All.Last();
     }
 
+    private static void Bog(VoxelWorld w)
+    {
+        for (int z = 52; z <= 58; z++)
+        for (int x = 34; x <= 46; x++) w.Set(x, Ground, z, BlockType.Mud);
+    }
+
     private static void RunUntil(Simulation sim, Func<bool> done, int maxTicks)
     {
         for (int t = 0; t < maxTicks && !done(); t++) sim.Step();
@@ -47,20 +53,24 @@ public class ArmyGroundTests
     public void ARiderOnRoughGroundStrikesSofter()
     {
         var w = TestWorlds.Flat(64, 16, 64, Ground);
-        TestWorlds.Tree(w, 21, 20, 5);
+        w.Set(20, Ground, 20, BlockType.Mud);
         var sim = World(w);
         var c = sim.Combat;
-        int inWoods = sim.Units.IndexOf(sim.SpawnUnit(0, "rider", 20, 20));
+        int inBog = sim.Units.IndexOf(sim.SpawnUnit(0, "rider", 20, 20));
         int inOpen = sim.Units.IndexOf(sim.SpawnUnit(0, "rider", 40, 40));
-        int foot = sim.Units.IndexOf(sim.SpawnUnit(0, "spearman", 20, 21));
+        w.Set(20, Ground, 22, BlockType.Mud);
+        int foot = sim.Units.IndexOf(sim.SpawnUnit(0, "spearman", 20, 22));
         var rider = sim.Content.Unit("rider");
-        Assert.True(c.InRough(inWoods));
+        Assert.True(c.InRough(inBog));
         Assert.False(c.InRough(inOpen));
-        Assert.Equal(c.AttackOf(inOpen, rider) * CombatSystem.RoughPercent / 100, c.AttackOf(inWoods, rider));
-        // Foot soldiers fight in the trees as well as anywhere.
+        Assert.Equal(c.AttackOf(inOpen, rider) * CombatSystem.RoughPercent / 100, c.AttackOf(inBog, rider));
+        // Foot soldiers fight in the bog as well as anywhere.
         var spear = sim.Content.Unit("spearman");
         Assert.Equal(spear.Damage, c.AttackOf(foot, spear));
-        // Water at its feet, or the swamp's mud under them, is as bad for a horse.
+        // The swamp's mud is as bad for a horse, but the woods are not.
+        var trees = sim.Units.IndexOf(sim.SpawnUnit(0, "rider", 60, 20));
+        TestWorlds.Tree(sim.World, 61, 20, 5);
+        Assert.False(c.InRough(trees));
         sim.World.Set(40, Ground, 40, BlockType.Mud);
         Assert.True(c.InRough(inOpen));
     }
@@ -180,45 +190,45 @@ public class ArmyGroundTests
     }
 
     [Fact]
-    public void RidersLeaveFoesInTheWoodsForFoesInTheOpen()
+    public void RidersLeaveFoesInTheBogForFoesInTheOpen()
     {
         var w = TestWorlds.Flat(128, 16, 128, Ground);
-        for (int x = 34; x <= 46; x += 3) TestWorlds.Tree(w, x, 54, 5); // a line of woods to the north
+        Bog(w); // a bog to the north
         var sim = World(w);
         var riders = Spawn(sim, 0, "rider", 4, 38, 40);
         var army = Form(sim, riders);
         sim.Schedule(sim.Tick, new ArmyGoalCommand(0, army.Id, ArmyGoal.Hold, 40, 40));
         sim.Run(3 * Tps);
-        int inWoods = sim.SpawnUnit(1, "spearman", 40, 55);
+        int inBog = sim.SpawnUnit(1, "spearman", 40, 55);
         int inOpen = sim.SpawnUnit(1, "spearman", 56, 46);
         var u = sim.Units;
-        Assert.True(sim.Combat.InRough(u.IndexOf(inWoods)));
+        Assert.True(sim.Combat.InRough(u.IndexOf(inBog)));
         Assert.False(sim.Combat.InRough(u.IndexOf(inOpen)));
-        // Its riders were going for the one in the woods (as battle sense might have them).
+        // Its riders were going for the one in the bog (as battle sense might have them).
         sim.Schedule(sim.Tick, new AttackMoveCommand(0, riders, 40, 50));
         sim.Run(Tps / 2);
         RunUntil(sim, () => (army.Tactics & ArmyTactic.OpenGround) != 0, 5 * Tps);
         Assert.True((army.Tactics & ArmyTactic.OpenGround) != 0);
         sim.Run(2 * Tps);
-        int onWoods = riders.Count(id => u.Target[u.IndexOf(id)] == inWoods);
-        Assert.True(onWoods == 0, $"{onWoods} riders still going for the foe in the woods");
+        int onBog = riders.Count(id => u.Target[u.IndexOf(id)] == inBog);
+        Assert.True(onBog == 0, $"{onBog} riders still going for the foe in the bog");
     }
 
     [Fact]
-    public void ARiderSentAtAFoeByNameKeepsAtItEvenInTheWoods()
+    public void ARiderSentAtAFoeByNameKeepsAtItEvenInTheBog()
     {
         var w = TestWorlds.Flat(128, 16, 128, Ground);
-        for (int x = 34; x <= 46; x += 3) TestWorlds.Tree(w, x, 54, 5);
+        Bog(w);
         var sim = World(w);
         var riders = Spawn(sim, 0, "rider", 2, 38, 40);
         var army = Form(sim, riders);
         sim.Schedule(sim.Tick, new ArmyGoalCommand(0, army.Id, ArmyGoal.Hold, 40, 40));
         sim.Run(3 * Tps);
-        int inWoods = sim.SpawnUnit(1, "spearman", 40, 55);
+        int inBog = sim.SpawnUnit(1, "spearman", 40, 55);
         sim.SpawnUnit(1, "spearman", 56, 46);
-        sim.Schedule(sim.Tick, new AttackCommand(0, riders, inWoods));
+        sim.Schedule(sim.Tick, new AttackCommand(0, riders, inBog));
         sim.Run(3 * Tps);
         var u = sim.Units;
-        Assert.All(riders, id => Assert.Equal(inWoods, u.Target[u.IndexOf(id)]));
+        Assert.All(riders, id => Assert.Equal(inBog, u.Target[u.IndexOf(id)]));
     }
 }

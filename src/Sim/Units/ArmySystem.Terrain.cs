@@ -12,7 +12,7 @@ public enum GroundWhy : byte
     Height = 1,
     /// <summary>The way to it is narrow (a bridge, a gap, a pass): the enemy must come at its line a few at a time.</summary>
     Narrow = 2,
-    /// <summary>Woods, water or bog lie before it: the enemy's riders must come through ground they fight badly on.</summary>
+    /// <summary>Water or bog lie before it: the enemy's riders must come through ground they fight badly on.</summary>
     Rough = 4,
 }
 
@@ -31,7 +31,7 @@ public enum GroundWhy : byte
 /// (<see cref="BaitPercent"/> of its weight or more, but short of the odds that make it fall back) and still
 /// <see cref="BaitNear"/> columns off. Rather than meet them in the open it falls back up to <see cref="BaitReach"/>
 /// columns, away from them, onto the best ground there (<see cref="BaitGround"/>: above them, behind a narrow way, or
-/// behind woods and bog against their riders) and waits there, facing them, for up to <see cref="BaitSeconds"/>. Once
+/// behind water and bog against their riders) and waits there, facing them, for up to <see cref="BaitSeconds"/>. Once
 /// they come on it fights them there (for up to <see cref="BaitFightSeconds"/> more); if they do not come it takes up its
 /// goal again, and does not draw back again for <see cref="BaitGapSeconds"/>, so it never sits on a hill for long. Not
 /// near the town it attacks (the defenders do not come out), not under a siege plan's breach or a battle plan's rule.</item>
@@ -450,17 +450,17 @@ public sealed partial class ArmySystem
         return (open, bad);
     }
 
-    /// <summary>What makes ground good, in a few words for the player ("the high ground", "a narrow way", "woods before it").</summary>
+    /// <summary>What makes ground good, in a few words for the player ("the high ground", "a narrow way", "bog before it").</summary>
     public static string GroundWords(GroundWhy why)
     {
         var parts = new List<string>();
         if ((why & GroundWhy.Height) != 0) parts.Add("the high ground, so they must fight uphill");
         if ((why & GroundWhy.Narrow) != 0) parts.Add("a narrow way, so they come at its line a few at a time");
-        if ((why & GroundWhy.Rough) != 0) parts.Add("rough ground before it, so their riders must charge through woods and bog");
+        if ((why & GroundWhy.Rough) != 0) parts.Add("rough ground before it, so their riders must charge through water and bog");
         return parts.Count == 0 ? "better ground" : string.Join(" and ", parts);
     }
 
-    /// <summary>The kind of ground, as a short name ("hill", "gap", "woods"), for the army panel.</summary>
+    /// <summary>The kind of ground, as a short name ("hill", "gap", "bog"), for the army panel.</summary>
     public static string GroundName(GroundWhy why) =>
-        (why & GroundWhy.Height) != 0 ? "the hill" : (why & GroundWhy.Narrow) != 0 ? "the narrow way" : (why & GroundWhy.Rough) != 0 ? "the ground behind the woods" : "its ground";
+        (why & GroundWhy.Height) != 0 ? "the hill" : (why & GroundWhy.Narrow) != 0 ? "the narrow way" : (why & GroundWhy.Rough) != 0 ? "the ground behind the bog" : "its ground";
 }

@@ -824,8 +824,8 @@ All the numbers are first guesses for playtesting.
   armour below): arrows from the high ground and blows from above find more heads, blows struck uphill
   more legs.
   A rider (the cavalry role, not a flyer) on rough ground strikes at 75% (`RoughPercent`, `CombatSystem.RoughGround.cs`):
-  in the woods (a trunk, leaves or a bush at its height or a level above in its column or one of the eight round it), with
-  its feet in water, or on the swamp's mud, bog or quicksand. Spearmen and archers can stand in the trees against riders.
+  with its feet in water, or on the swamp's mud, bog or quicksand. Spearmen and archers can stand in the bog against riders.
+  (Not the woods: Hard's riders fight through forests so often that it slowed its wars past the 40-minute AI check.)
 - **Armour and hit locations** (issue #71, `src/Sim/Units/Body.cs`): every hit lands on a part of the
   body, picked with a deterministic roll (match seed, tick, attacker and target). A humanoid is hit on the
   head 10% of the time, the torso 50%, the arms 20% and the legs 20%; a beast (`"body": "beast"`, such as
@@ -2104,7 +2104,7 @@ give, right after automation each tick, so a replay gives the same orders again.
     safe, with room round it and never below them, and scores it: 3 points a level, up to 5, for standing 2 or more over
     them; for a narrow way in (the 7 by 7 columns 4 ahead of it toward them, counting those with ground within 3 levels), a
     point for every 4 of the 49 shut, from 14 shut (a bridge, a gap, a pass); against riders (a fifth of their weight), a
-    point for every 4 rough columns there (woods, water, bog before it). Ground of 8 points or more (`BaitScore`) will do,
+    point for every 4 rough columns there (water or bog before it). Ground of 8 points or more (`BaitScore`) will do,
     less a point for every 3 columns away; the best wins. The army marches there in formation facing them (its foot in
     front, its archers behind, which then take the high ground) and waits up to 20 seconds (`BaitSeconds`). Once they come
     within 8 of it, or it is at grips, it fights them there, its soldiers going back to the ground if they stray more than

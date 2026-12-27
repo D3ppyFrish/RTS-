@@ -30,9 +30,9 @@ public enum ArmyTactic : ushort
     Scorch = 512,
     /// <summary>The enemy in sight: its archers take the high ground over them (ArmySystem.Terrain.cs).</summary>
     Perch = 1024,
-    /// <summary>A stronger enemy coming at it: it draws them onto good ground of its own (a hill, a narrow way, woods before it against riders) rather than meet them in the open.</summary>
+    /// <summary>A stronger enemy coming at it: it draws them onto good ground of its own (a hill, a narrow way, bog before it against riders) rather than meet them in the open.</summary>
     Bait = 2048,
-    /// <summary>Its riders keep to the open: they leave foes in the woods and bog to the foot and step out of rough ground.</summary>
+    /// <summary>Its riders keep to the open: they leave foes in the water and bog to the foot and step out of rough ground.</summary>
     OpenGround = 4096,
 }
 
