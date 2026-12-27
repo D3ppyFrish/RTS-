@@ -28,6 +28,8 @@ dragworld 248,g,404 258,g,428
 wait 2
 key f8
 ticks 2
+clickui army_more
+ticks 2
 clickui army_counter
 ticks 2
 clickworld 260,g,434

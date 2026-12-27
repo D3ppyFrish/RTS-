@@ -25,6 +25,8 @@ dragworld 248,g,404 258,g,428
 wait 2
 key f8
 ticks 2
+clickui army_more
+ticks 2
 clickui army_sense
 ticks 2
 clickui army_goal_hold
@@ -53,5 +55,5 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[0]}" army_learns)" -eq 1 ] && [ "$(field "${UI[0]}" army_learned)" = spread ] \
   || fail "the army did not go spread out from what it learned: ${UI[0]}"
 [ "$(field "${UI[1]}" army_learns)" -eq 0 ] && [ "$(field "${UI[1]}" army_learned)" = none ] \
-  || fail "Ignores lessons did not turn the lesson off: ${UI[1]}"
+  || fail "Learns: off did not turn the lesson off: ${UI[1]}"
 echo "UI army learning test passed"

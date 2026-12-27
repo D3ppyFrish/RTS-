@@ -2,8 +2,8 @@
 # Scripted-input screenshot test for first-time hints (game/scripts/HintPopup.cs, src/Sim/Tutorial/Hints.cs), at
 # 1280x720, 1600x900 and 1920x1080. Seed 1234, a battle setup (--battle=8) at 260,416, hints on (--hints): you select
 # your eight soldiers and the "Form an army" hint comes up by itself beside the Form army button, pointing at it,
-# inside the window and not over it. Got it dismisses it; F8 forms the army and the battle plans hint is shown
-# (hint battle_plans) by the Battle plan button. A hint about the world (the boss's wind-up) sits under the top bar.
+# inside the window and not over it. Got it dismisses it; F8 forms the army and the fighting styles hint is shown
+# (hint battle_plans) by the Style row. A hint about the world (the boss's wind-up) sits under the top bar.
 # Its Guide button opens the Encyclopedia's Guide tab on that page, and searching the guide finds the spell combos.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-hints-screenshots.sh [OUT_DIR]
@@ -64,7 +64,7 @@ shot $OUT/ui-hint-guide-$SIZE.png
   [ "$(field "$L" hint_over_target)" -eq 0 ] && [ "$(field "$L" hint_inside)" -eq 1 ] || fail "$SIZE: the army hint covers its button or leaves the window: $L"
   L="${UI[1]}"
   [ "$(field "$L" army_size)" -eq 8 ] || fail "$SIZE: no army of eight: $L"
-  [ "$(field "$L" hint)" = battle_plans ] && [ "$(field "$L" hint_target)" = army_plan_edit ] || fail "$SIZE: the plans hint is not by Battle plan: $L"
+  [ "$(field "$L" hint)" = battle_plans ] && [ "$(field "$L" hint_target)" = army_style_cautious ] || fail "$SIZE: the styles hint is not by the Style row: $L"
   [ "$(field "$L" hint_over_target)" -eq 0 ] && [ "$(field "$L" hint_inside)" -eq 1 ] || fail "$SIZE: the plans hint covers its button or leaves the window: $L"
   [ "$(field "$L" hints_seen)" -eq 6 ] || fail "$SIZE: expected the four counted seen and two shown: $L"
   L="${UI[2]}"

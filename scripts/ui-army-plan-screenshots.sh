@@ -29,10 +29,15 @@ key f8
 ticks 2
 wait 2
 print
+clickui army_more
+ticks 2
 clickui army_plan_cautious
 ticks 2
 wait 2
 print
+mouseworld 300,g,416
+ticks 2
+wait 2
 clickui army_plan_edit
 wait 2
 shot $OUT/ui-army-plan-cautious.png

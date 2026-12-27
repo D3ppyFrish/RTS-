@@ -83,14 +83,15 @@ public static class Hints
         },
         new()
         {
-            Id = "battle_plans", Title = "Battle plans", Icon = "chart", Control = "army_plan_edit", NeedsControl = true,
-            Text = "Give this army when-this-do-that rules: fall back when outnumbered, charge when the enemy breaks, hold near towers.",
-            Guide = "A battle plan is a short list of rules, checked in order once a second; the first that holds wins. Each rule has a when " +
-                    "(outnumbered, losing, enemy fleeing, near our towers...) and a do (fall back, charge, hold, form up...). Open it with Battle plan " +
-                    "on the army panel (Edit rules), click a part of a rule for the next choice and right click for the one before. Start from a ready plan " +
-                    "(Cautious, Bold) and change what you need.",
-            Where = "select an army, then a plan on its Battle plan row, or Edit rules",
-            Keywords = "plan rules tactics when retreat charge",
+            Id = "battle_plans", Title = "Fighting styles", Icon = "chart", Control = "army_style_cautious", NeedsControl = true,
+            Text = "Pick how this army fights in one click: Smart, Cautious, Aggressive or Hold the line. More opens its fine controls and plan rules.",
+            Guide = "The Style row on the army panel sets everything about how an army fights at once: Smart (the default) reads the battle, " +
+                    "adapts, learns and swaps out its wounded; Cautious holds and falls back at half strength; Aggressive charges in loose; Hold " +
+                    "the line keeps its ground; Manual turns its own judgment off. Change any one setting and it is your own mix. More opens the " +
+                    "fine controls, among them the battle plan: a short list of when-this-do-that rules, checked in order once a second, the " +
+                    "first that holds wins. Open them with Edit rules, click a part of a rule for the next choice and right click for the one before.",
+            Where = "select an army, then a style on its Style row, or More and Edit rules",
+            Keywords = "style plan rules tactics when retreat charge cautious aggressive",
         },
         new()
         {

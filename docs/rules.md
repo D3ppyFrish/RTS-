@@ -1977,7 +1977,7 @@ give, right after automation each tick, so a replay gives the same orders again.
   - Breaking into a walled town under its siege plan it does not rush, brace or keep away. An army called to charge does not
     brace or keep away. An army standing down (no goal) does not adapt, as it does not read the battle.
   - **On or off** (`ArmyTacticsCommand`, `Army.Adapts`, the Adapts button on the second goal row, so the panel keeps its width):
-    on for a new army; off ("Fixed tactics") it forgets its tactics and drops a brace. The selection panel names the tactics it
+    on for a new army; off ("Adapts: off") it forgets its tactics and drops a brace. The selection panel names the tactics it
     fights with ("Tactics: closing fast on the archers, riders hunting casters and engines"). All numbers are first guesses.
 - **Battle plans** (`ArmySystem.Plans.cs`, `ArmyPlanTests`): the player gives an army a few "when this happens, do that"
   rules (`ArmyPlanCommand`, `BattleRule`, at most 6, `MaxRules`), looked at in order once a second while it goes about a goal;
@@ -2007,6 +2007,19 @@ give, right after automation each tick, so a replay gives the same orders again.
     *Hold the line* (riders charge: spear wall; mages or catapults: spread out; outnumbered: hold its ground; the line breaks:
     hold its ground). No plan is the army's own judgment. Edit rules opens the rules: a click on either part steps to the
     next choice (right click back), Up moves a rule up, X takes it out, Add a rule adds one. All numbers are first guesses.
+- **Fighting styles** (`ArmySystem.Styles.cs`, `ArmyStyleTests`): one click that sets an army's battle plan, setup and its own
+  judgments together (`ArmyStyleCommand`, `ArmyStyle`, the Style row of the army panel). What it trains (Keep strength,
+  Counter), its goal and its way into a town are left alone. Each part is changed as its own button would change it.
+  - *Smart*: no plan; reads the battle, adapts, learns, swaps out the wounded, siege plan; in formation, chasing, never falling
+    back as a whole. Exactly a new army's settings, so a new army shows as Smart.
+  - *Cautious*: the Cautious plan; every judgment on; in formation, holding its ground, falling back at 50%.
+  - *Aggressive*: the Aggressive plan; every judgment on but swapping out the wounded (it fights where it stands); each soldier
+    at its own pace, chasing, never falling back.
+  - *Hold the line*: the Hold the line plan; every judgment on; in formation, holding its ground, never falling back.
+  - *Manual*: no plan and no judgment of its own (no reading the battle, adapting, learning, swapping or siege plan); in
+    formation, chasing, never falling back. It marches to its goal and fights there as it is told.
+  - *Its own mix* (`ArmyStyle.Own`, `ArmySystem.StyleOf`): any other settings, a ready-made plan whose rules were changed
+    included. The panel names the style it matches, or says "Your own mix" and lists what it has on. All first guesses.
 - **Fighting as one** (`ArmySystem.Joint.cs`, `ArmyJointTests`): the player joins two or more of their armies into a host
   (`ArmyHostCommand`, the Join forces button with soldiers of several armies selected; with one army selected, Fight alone takes
   it out again; a host left with one army is gone). The armies keep their own setup, but:
@@ -2037,7 +2050,7 @@ give, right after automation each tick, so a replay gives the same orders again.
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.
 - **Swapping out the wounded** (`ArmyRotateCommand`, the Swaps wounded button; `ArmySystem.Rotation.cs`,
-  `ArmyRotationTests`): in a long fight an army changes places in its line, on unless the player turns it off (Holds places).
+  `ArmyRotationTests`): in a long fight an army changes places in its line, on unless the player turns it off (Swaps wounded: off).
   Once a second, a melee soldier of its main body that is in the fight at close quarters (it struck or was struck in the last
   2 seconds, its foe within 3 columns) and down to half its hit points (`RotatePercent`), but not yet badly hurt (that still
   sends it out of the army to heal, as above), steps back when a fresh soldier of the army stands within 10 columns of it
@@ -2180,7 +2193,7 @@ give, right after automation each tick, so a replay gives the same orders again.
   of their troops that did most of the killing among the side's soldiers, as remembered and fading.
   - *The rival it faces* (`Army.Facing`): once a second, as it adapts, the player whose soldiers weigh most among the enemy
     it sees, or with none in sight the owner of the town it attacks.
-  - *What it does* (through adapting, so not with Fixed tactics; `Army.Learned` holds what only the lesson brought on):
+  - *What it does* (through adapting, so not with Adapts: off; `Army.Learned` holds what only the lesson brought on):
     their archers its bane, it rushes them once they are 35% of the enemy weight (`LessonRushPercent`, not 60%); their
     riders, it braces for a charge once they are 15% (`LessonBracePercent`, not 30%); their spear lines or heavy infantry,
     its archers keep away from slow foot once it is 40% (`LessonKitePercent`, not 60%); their mages or siege engines, it
@@ -2189,8 +2202,8 @@ give, right after automation each tick, so a replay gives the same orders again.
   - *Counters*: a counter army that learns counts the soldiers lost to each hostile rival's bane as enemies met
     (`CounterSeen`), so it trains against the bane when none is in sight, and the counter alert and panel say "met".
   - *The player's word wins*: a battle plan's rules come first (a rule that forces a tactic or keeps one off decides it,
-    and what a rule forces is the plan's, not the lesson's), Fixed tactics turn lessons off with the rest of adapting, and
-    Ignores lessons turns them off for that army alone.
+    and what a rule forces is the plan's, not the lesson's), Adapts: off turns lessons off with the rest of adapting, and
+    Learns: off turns them off for that army alone.
   - *Telling*: the army panel's Learned line says what it remembers of each rival and what it does about it ("Learned: the
     Orcs' riders killed 9 of yours, so it braces for their riders' charge sooner (doing so now)"). The first time an army
     acts on a lesson about a rival it says so (`GameEventKind.ArmyUsesLesson`, a quiet alert: "Army 2 remembers the Orcs'
