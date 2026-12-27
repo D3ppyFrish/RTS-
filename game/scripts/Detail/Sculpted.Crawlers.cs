@@ -93,15 +93,16 @@ public static partial class Sculpted
     /// The crawler rig file at <paramref name="path"/>: "RIGL", version 1, the height and the length (file voxels),
     /// its bones (a kind, the place in the list of the bone above it, its joint and its far end), a part for every
     /// voxel of the voxel copy, and for the triangles close up and further out, in their files' order, a part each
-    /// and a weight a corner. Null if there is none.
+    /// and a weight a corner. Null if there is none. (A serpent's rig, see <see cref="SerpentSkeleton"/>, is laid out
+    /// the same with <paramref name="letter"/> 'S' in place of the 'L'.)
     /// </summary>
-    private static CrawlerFile? ReadCrawler(string path)
+    private static CrawlerFile? ReadCrawler(string path, char letter = 'L')
     {
         if (!Godot.FileAccess.FileExists(path)) return null;
         var d = Unzipped(path);
-        if (d == null || d.Length < 32 || d[0] != 'R' || d[1] != 'I' || d[2] != 'G' || d[3] != 'L' || BitConverter.ToInt32(d, 4) != 1)
+        if (d == null || d.Length < 32 || d[0] != 'R' || d[1] != 'I' || d[2] != 'G' || d[3] != letter || BitConverter.ToInt32(d, 4) != 1)
         {
-            GD.PrintErr($"Crawler rig {path} is not a RIGL file of version 1");
+            GD.PrintErr($"Rig {path} is not a RIG{letter} file of version 1");
             return null;
         }
         int o = 16; // past the height and the length: the joints say as much
