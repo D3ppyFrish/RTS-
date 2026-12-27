@@ -354,6 +354,7 @@ void fragment() {
     public string Describe() =>
         $"effects={_taken} effects_alive={_fx.Count} effect_pieces={_pieces} effect_lights={_lit} effects_ms={(_fxFrames == 0 ? 0 : _fxMs / _fxFrames):F3} " +
         $"work_strokes={_strokes} work_kinds={WorkKinds()} raised={_raised} heals={_heals} heal_gathered={_gathered} spell_effects={_spellFx} " +
+        $"mana_casts={_spells?.Casts.Found ?? 0} casts_drawn={_castsDrawn} " +
         $"held_arrows={_held[(int)Detail.DetailedUnits.Shaft.Arrow]} held_bolts={_held[(int)Detail.DetailedUnits.Shaft.Bolt]} " +
         $"held_darts={_held[(int)Detail.DetailedUnits.Shaft.Dart]} bowstrings={_held[(int)Detail.DetailedUnits.Shaft.String]} " +
         TreeCuts.Describe() + " " + DescribeCombos() + " " + DescribeTeamwork();
@@ -598,6 +599,7 @@ void fragment() {
         }
         _fx.RemoveRange(kept, _fx.Count - kept);
         DrawCharges();
+        DrawCasts(now); // mana spells cast at a stroke, from the gesture to the last spark (CombatRenderer.Casts.cs)
         DrawLoaded();
         DrawPowers(); // faction powers coming down and landing (CombatRenderer.Powers.cs)
         DrawCovens(); // witch covens brewing, their curses landing and lying on towns, the hexed (CombatRenderer.Coven.cs)

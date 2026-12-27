@@ -992,11 +992,27 @@ void fragment() {
             var castKind = SpellRenderer.Kind.WallRise;
             var castAt = Vector3.Zero;
             bool conjuring = false;
+            int castBlow = -1;
             if (detailed && _spells != null && work == Strike.Jab && _spells.CastBy(id, out long castTick, out castKind, out castAt))
             {
                 Room(id);
                 castSince = (_sim.Tick - 1 - castTick + alpha) / Simulation.TicksPerSecond;
                 conjuring = castSince >= 0f && castSince < DetailedUnits.ConjureTime && _hitTickById[id] <= castTick && u.Rout[i] == 0 && u.Asleep[i] == 0;
+            }
+            // A mana spell cast at a stroke (CastWatch): thrown at its mark (a sleep, a pall, a curse), driven into the
+            // ground (a rune; and the crouch it comes out of the shadows in), or lifted to the sky (a glamour).
+            if (!conjuring && detailed && _spells != null && work == Strike.Jab && _spells.Casts.CastBy(id, out var mana))
+            {
+                Room(id);
+                castSince = (_sim.Tick - 1 - mana.Tick + alpha) / Simulation.TicksPerSecond;
+                conjuring = castSince >= 0f && castSince < DetailedUnits.ConjureTime && _hitTickById[id] <= mana.Tick && u.Rout[i] == 0 && u.Asleep[i] == 0;
+                castAt = mana.To;
+                castBlow = mana.Kind switch
+                {
+                    CastWatch.Kind.Sleep or CastWatch.Kind.Darkness or CastWatch.Kind.Curse => DetailedUnits.ConjureHurl,
+                    CastWatch.Kind.Glamour => 0,
+                    _ => 1,
+                };
             }
             tending &= !conjuring;
             bool stance = fighting || closing || work != Strike.Jab || tending || conjuring;
@@ -1048,7 +1064,9 @@ void fragment() {
                 pale = 0.35f + 0.3f * Mathf.Sin(Mathf.PosMod(_time + id * 0.37f, 7f) * Mathf.Pi * 4f);
             // Asleep under the Fey's enchanted sleep: it lies on its side where it fell, breathing slowly. A dragon asleep on
             // its hoard (MonsterSystem.Dragon.cs) is drawn standing over it, its wings folded, as it would be awake.
-            bool asleep = u.Asleep[i] > 0 && defs[u.Def[i]].Dragon == null;
+            bool asleep = u.Asleep[i] > 0 && defs[u.Def[i]].Dragon == null
+                // Struck by a thrown sleep: it drops as the spell lands on it, not as it is cast (CombatRenderer.Casts.cs).
+                && u.Asleep[i] <= _sim.Content.Combat.Slumber.Ticks - (int)(CastWatch.LandsAfter(CastWatch.Kind.Sleep) * Simulation.TicksPerSecond + 0.5f);
             if (asleep) y += 0.3f + 0.02f * Mathf.Sin(_time * 1.5f + id);
             // Staggered by a dwarf's hammer blow (the Dwarves' Staggering blows): it reels where it stands, swaying side to side.
             else if (u.Staggered[i] > 0) yaw += Mathf.Sin(_time * 14f + id) * 0.3f;
@@ -1135,11 +1153,14 @@ void fragment() {
                     mo.Period = DetailedUnits.ConjureTime;
                     mo.Since = castSince;
                     mo.Until = 0f;
-                    mo.Blow = castKind is SpellRenderer.Kind.ChasmOpen or SpellRenderer.Kind.FloodSink ? 1 : 0;
+                    mo.Blow = castBlow >= 0 ? castBlow : castKind is SpellRenderer.Kind.ChasmOpen or SpellRenderer.Kind.FloodSink ? 1 : 0;
                     mo.Finisher = -1;
                     // The light of the spell at its staff: there with the cast, and going out as the ground comes to rest.
                     float held = DetailedUnits.ConjurePlant + DetailedUnits.ConjureHeave;
-                    _gatherById[id] = Math.Clamp(1f - (castSince - held) / DetailedUnits.ConjureHold, 0f, 1f) * Math.Min(1f, castSince / 0.06f);
+                    _gatherById[id] = castBlow == DetailedUnits.ConjureHurl
+                        // Thrown: the light swells as it draws back and goes with the throw.
+                        ? castSince < CastWatch.Release ? castSince / CastWatch.Release : Math.Clamp(1f - (castSince - CastWatch.Release) / 0.12f, 0f, 1f)
+                        : Math.Clamp(1f - (castSince - held) / DetailedUnits.ConjureHold, 0f, 1f) * Math.Min(1f, castSince / 0.06f);
                     _conjured++;
                 }
                 else if (coaxing)

@@ -133,7 +133,9 @@ void fragment() {
         foreach (var sl in _sim.Combat.Sleeps)
         {
             float age = (_sim.Tick - sl.Cast) / tps, left = Math.Max(0f, CombatSystem.SleepShown / tps - age);
-            if (_fog.Sees(sl.X, sl.Z)) ends.Add((sl.X + 0.5f, sl.Y, sl.Z + 0.5f, age, left, (uint)(sl.X * 49979687 ^ sl.Z * 15485863 ^ (int)sl.Cast), 2));
+            // It swirls up as the thrown spell lands (CombatRenderer.Casts.cs).
+            age -= CastWatch.LandsAfter(CastWatch.Kind.Sleep);
+            if (age >= 0f && _fog.Sees(sl.X, sl.Z)) ends.Add((sl.X + 0.5f, sl.Y, sl.Z + 0.5f, age, left, (uint)(sl.X * 49979687 ^ sl.Z * 15485863 ^ (int)sl.Cast), 2));
         }
         var palls = new List<CombatSystem.DarkPall>();
         foreach (var pl in _sim.Combat.Palls)
@@ -155,6 +157,9 @@ void fragment() {
         foreach (var b in cursed)
         {
             float thick = Mathf.Clamp(b.Cursed / tps / Thin, 0f, 1f);
+            // The motes come as the thrown curse lands, and thick at first.
+            float since = (_sim.Content.Combat.Curse.Ticks - b.Cursed) / tps - CastWatch.LandsAfter(CastWatch.Kind.Curse);
+            thick *= Mathf.Clamp(since / 0.3f, 0f, 1f);
             float x0 = b.X, x1 = b.MaxX + 1, z0 = b.Z, z1 = b.MaxZ + 1, high = Math.Max(2, b.Shape.Height);
             float round = 2 * (x1 - x0 + z1 - z0);
             for (int p = 0; p < CurseMotes; p++)
@@ -206,8 +211,9 @@ void fragment() {
         var ward = _sim.Content.Combat.Ward;
         foreach (var r in runes)
         {
-            float age = (_sim.Tick - r.Carved) / tps, left = r.Left / tps;
-            float swell = Mathf.Clamp(age / Swell, 0f, 1f), thick = Mathf.Clamp(left / Thin, 0f, 1f);
+            // It takes as the line of gold reaches it (CombatRenderer.Casts.cs).
+            float age = (_sim.Tick - r.Carved) / tps - CastWatch.LandsAfter(CastWatch.Kind.Ward) - 0.15f, left = r.Left / tps;
+            float swell = Mathf.Clamp(age / Swell, 0f, 1f), thick = age < 0f ? 0f : Mathf.Clamp(left / Thin, 0f, 1f);
             float cx = r.X + 0.5f, cz = r.Z + 0.5f, y = r.Y + 0.06f, rad = ward.Radius;
             for (int p = 0; p < RuneVoxels; p++)
             {
@@ -246,8 +252,9 @@ void fragment() {
         var dark = _sim.Content.Combat.Darkness;
         foreach (var pl in palls)
         {
-            float age = (_sim.Tick - pl.Cast) / tps, left = pl.Left / tps;
-            float swell = Mathf.Clamp(age / Swell, 0f, 1f), thick = Mathf.Clamp(left / Thin, 0f, 1f);
+            // It billows out as the thrown spell lands (CombatRenderer.Casts.cs).
+            float age = (_sim.Tick - pl.Cast) / tps - CastWatch.LandsAfter(CastWatch.Kind.Darkness), left = pl.Left / tps;
+            float swell = Mathf.Clamp(age / Swell, 0f, 1f), thick = age < 0f ? 0f : Mathf.Clamp(left / Thin, 0f, 1f);
             int reach = _sim.Combat.RadiusOf(pl);
             for (int p = 0; p < PallPuffs; p++)
             {
