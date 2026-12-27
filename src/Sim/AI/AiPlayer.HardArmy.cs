@@ -263,6 +263,7 @@ public sealed partial class AiPlayer
                     FallBack(sim, hall, issue);
                     return;
                 }
+                RotateWave(sim, issue); // swapping out the wounded at the front (AiPlayer.Rotation.cs)
                 Micro(sim, _wave, issue);
                 Reinforce(sim, home, issue);
                 if (IceCross(sim, issue) || Ferry(sim, issue) || ShadowStepWave(sim, issue) || Marching(sim, issue) || Seeking(sim, hall, issue)) return;

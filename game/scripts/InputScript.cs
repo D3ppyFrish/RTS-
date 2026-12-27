@@ -660,6 +660,20 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "untilrest":
+            {
+                // untilrest [FRAMES]: until a soldier of an army of yours rests behind the line, swapped out (ArmySystem.Rotation.cs).
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var a in sim.Armies.All)
+                        if (a.Owner == PlayerControl.LocalPlayer && a.RestingCount > 0) return true;
+                    return false;
+                };
+                _untilWhat = "a soldier of an army of yours to rest behind the line";
+                _untilLeft = Int(parts, 1, 1800);
+                return false;
+            }
             case "untilacting":
             {
                 // untilacting [FRAMES]: until an army of yours acts on a rule of its battle plan (ArmySystem.Plans.cs).

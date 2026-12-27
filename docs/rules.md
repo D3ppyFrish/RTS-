@@ -2004,6 +2004,25 @@ give, right after automation each tick, so a replay gives the same orders again.
 - **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.
+- **Swapping out the wounded** (`ArmyRotateCommand`, the Swaps wounded button; `ArmySystem.Rotation.cs`,
+  `ArmyRotationTests`): in a long fight an army changes places in its line, on unless the player turns it off (Holds places).
+  Once a second, a melee soldier of its main body that is in the fight at close quarters (it struck or was struck in the last
+  2 seconds, its foe within 3 columns) and down to half its hit points (`RotatePercent`), but not yet badly hurt (that still
+  sends it out of the army to heal, as above), steps back when a fresh soldier of the army stands within 10 columns of it
+  (`SwapReach`): a melee soldier at 80% or more (`FreshPercent`) out of the fight for 3 seconds, such as one waiting its turn
+  behind the front or just come up. The fresh one is sent at the wounded one's foe; the wounded one walks back behind a healer
+  of its side in sight (2 columns behind it, away from the foe), else into the reach of its side's field hospital within 24
+  columns (`HospitalReach`), else 6 columns straight back from its foe for a breather (`StepBack`). There it rests out of the
+  army's orders, striking only what comes into its reach and chasing nobody, until it is back to 80%, its rest is up (30
+  seconds by a healer or hospital, 8 for a breather), the enemy reaches it, it is given an order, or the army stops going
+  about its goal (falling back, regrouping, called home); then it is one of the line again, and does not step back again for
+  10 seconds (`SwapGapTicks`). The most hurt step back first, each with the fresh soldier nearest it, and at most 2 pairs of an
+  army change places a second (`MaxSwaps`), so the line holds rather than melting away. An army bracing for a charge holds its
+  ranks. Archers, casters, healers, machines, heroes and colossi do not swap (nor a soldier holding its ground, in a shield wall
+  or up on a wall). The army panel says how many rest behind the line and where, and a resting soldier's panel says it was
+  swapped out. Computer players from Easy up swap out the wounded of their waves the same way (`AiPlayer.Rotation.cs`): a
+  resting soldier still counts toward its wave's strength but the wave's attack orders pass it by until it is rested, and a
+  move of the whole wave (falling back, marching on) takes it along. All numbers are first guesses for playtesting.
 - **Taking the high ground** (`ArmySystem.Ground.cs`, `PatchUpTests`): an army holding a place, or waiting at its post
   (defend the towns, guard the caravans, clear the lairs, take the ancient sites), stands on the best ground near the
   spot rather than on the spot itself: within 8 columns each way, over ground it can walk to from the spot without

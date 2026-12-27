@@ -5,8 +5,9 @@
 # burn down, which scripts/ui-sack-screenshots.sh shows). Hacked at from the west it loses blocks (its
 # model is drawn without them and smokes from the breaches), then caves in: the roof goes in from the side the
 # blows land on and the walls fold in after it, each piece a piece of the house as it stood, with dust and chips
-# where it lands, and a heap of broken timbers is left. Saves PNGs to OUT_DIR and fails if the UI state is not as
-# expected. scripts/ui-collapse-screenshots.sh checks every way a building comes down.
+# where it lands, and a heap of broken timbers is left. The fire and smoke it had on it go down with it and on in
+# the heap for a while. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
+# scripts/ui-collapse-screenshots.sh checks every way a building comes down.
 # Usage: scripts/ui-collapse-detail-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/collapse-detail}")"
@@ -100,6 +101,9 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 # Hacked down: it caves in (the second of the ways a building falls in collapses=), as a wreck coming down in pieces.
 [ "$(field "${UI[1]}" collapses)" = 0,1,0,0,0,0,0 ] || fail "the house did not cave in: ${UI[1]}"
 [ "$(field "${UI[1]}" wrecks)" -eq 1 ] || fail "the house is not coming down in pieces: ${UI[1]}"
+# The fire it had on it is not put out by its fall: it goes on in the wreck.
+[ "$(field "${UI[1]}" fires_carried)" -eq 1 ] || fail "the house's fire did not go on into its wreck: ${UI[1]}"
+[ "$(field "${UI[1]}" blazes)" -ge 1 ] || fail "nothing burns or smokes on the house as it comes down: ${UI[1]}"
 
 # Down: a heap, every landing drawn.
 [ "$(field "${UI[2]}" collapses)" = 0,1,0,0,0,0,0 ] || fail "something else fell: ${UI[2]}"
@@ -109,6 +113,8 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[2]}" falls)" -eq 1 ] || fail "the fall was not drawn: ${UI[2]}"
 [ "$(field "${UI[2]}" thuds)" -ge 4 ] || fail "few landings drawn as the house came down: ${UI[2]}"
 [ "$(field "${UI[2]}" tips)" -ge 1 ] || fail "no wall drawn folding in: ${UI[2]}"
+# Two seconds after the last of it landed, smoke still rises from the heap, thinning.
+[ "$(field "${UI[2]}" building_smokes)" -ge 1 ] || fail "no smoke left over the heap: ${UI[2]}"
 [ "$(field "${UI[2]}" skin_pieces)" -ge 1 ] || fail "its pieces were not drawn as pieces of its model: ${UI[2]}"
 # What stood of it was changed where it was drawn as each block went, its model not made again each time.
 [ "$(field "${UI[2]}" model_updates)" -ge 1 ] || fail "what stood of the house was not changed in place as it came down: ${UI[2]}"

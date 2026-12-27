@@ -43,6 +43,33 @@ public sealed partial class CombatSystem
         return u.Illusion[i] == 0 && u.Aboard[i] == 0 && !u.Subdued[i] && !Holding(i);
     }
 
+    /// <summary>
+    /// True if unit i is a soldier that changes places in its army's line (see <c>ArmySystem.Rotation.cs</c>): one that pulls
+    /// back to be patched up, fighting hand to hand, and not one of a kind (a hero or a colossus, which have their own ways).
+    /// </summary>
+    internal bool CanStepBack(int i)
+    {
+        var def = Def(i);
+        return !def.IsRanged && !def.OneOfAKind && U.Job[i] == UnitJob.None && U.Rout[i] == 0 && Patchable(i, def);
+    }
+
+    /// <summary>Where a wounded soldier stands by healer h: <see cref="PatchGap"/> behind it, away from enemy unit foe (-1 for none, by the healer).</summary>
+    internal (int X, int Z, int Y) BehindHealer(int h, int foe)
+    {
+        var u = U;
+        Fix64 near = Fix64.Max(Fix64.One, Def(h).HealRange - Fix64.One);
+        int gx = u.X[h].FloorToInt(), gz = u.Z[h].FloorToInt();
+        if (foe >= 0)
+        {
+            Fix64 dx = u.X[h] - u.X[foe], dz = u.Z[h] - u.Z[foe];
+            Fix64 len = Fix64.Sqrt(dx * dx + dz * dz);
+            Fix64 gap = Fix64.Min(Fix64.FromInt(PatchGap), near);
+            if (len > Fix64.Zero) (gx, gz) = ((u.X[h] + dx * gap / len).FloorToInt(), (u.Z[h] + dz * gap / len).FloorToInt());
+        }
+        if (gx < 0 || gz < 0 || gx >= _sim.World.SizeX || gz >= _sim.World.SizeZ) (gx, gz) = (u.X[h].FloorToInt(), u.Z[h].FloorToInt());
+        return _sim.StandingGoal(gx, gz, u.Y[h]);
+    }
+
     /// <summary>The nearest healer of unit i's side that i sees and that can tend it now (ties to the lowest id), or -1.</summary>
     internal int FieldHealer(int i)
     {
