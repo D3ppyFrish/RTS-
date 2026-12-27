@@ -35,6 +35,9 @@ ticks 2
 clickui army_plan_cautious
 ticks 2
 wait 2
+mouseworld 300,g,416
+ticks 2
+wait 2
 clickui army_plan_edit
 wait 2
 clickui army_rule_0_do
