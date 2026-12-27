@@ -35,10 +35,19 @@ that taken off it first (find_load): what is thin is not the beast's own body, a
 highest over its back, with everything in it and on it. It gets no bone: it goes with the forequarters in one piece,
 and none of it bends.
 
+A beast with more heads than one (the hydra: `heads` in BEASTS) has each on a neck of its own that stands on its back
+(find_necks). Going up from where it is thickest, the necks are what there is from the first level at which it is in
+as many pieces of about a size as it has heads. Each is followed up from its foot: its head is what there is past
+where it is last as thin as a neck, and the neck under that is cut in two half way along, so each neck has two bones
+and bends in the middle. The first neck is the one in the middle, the others follow from -x to +x. The rest of it
+(its trunk, tail and legs) is rigged as any beast's is.
+
 The file ("RIGB" version 1, gzipped, little endian): the height and the length (file voxels); the number of bones,
 and for each its kind (the order of BeastBone in game/scripts/Detail/Sculpted.Beasts.cs: hind 0, fore 1, neck 2,
 head 3, tail 4, then upper and lower of the foreleg on the -x side 5 6, on the +x side 7 8, of the hind leg on the -x
-side 9 10, on the +x side 11 12, a rider's body 13 and head 14), the bone above it (-1 for the hindquarters), its joint and its far end (file
+side 9 10, on the +x side 11 12, a rider's body 13 and head 14, and for one with more heads than one the upper half
+of its first neck 15 (its lower half is the neck, 2, and its head, 3, is on this), then the lower half, upper half and
+head of its second neck 16 17 18 and of its third 19 20 21), the bone above it (-1 for the hindquarters), its joint and its far end (file
 voxels); the voxel copy's size and a part for each of its voxels (a bone's kind plus 1, 0 for none; x fastest, then y,
 then z); then for the triangles close up and further out, in their files' order, a part each and a weight a corner.
 
@@ -51,7 +60,8 @@ Look at the map of every new rig: the hindquarters are white, the forequarters g
 the tail orange, the legs' upper bones blue and green and their lower bones the paler blue and green. Each leg should
 be one colour above its middle joint and one below, cut where it meets the belly; the head should be all of the head,
 ears, horns and antlers too. A rider is yellow, with all it holds, and its head red; its legs are the grey and white
-of the beast under them. Then see it move: the game's --lab=bend:NAME puts every joint through its range in the
+of the beast under them. Each neck of one with more heads than one is dark violet below and pale violet above, in a
+shade of its own, with its head pink. Then see it move: the game's --lab=bend:NAME puts every joint through its range in the
 same colours, --lab=reel:NAME through everything it does. Run it again for a model whenever its mesh or voxel copy
 is made again: the game refuses a rig that does not fit.
 """
@@ -72,14 +82,19 @@ low = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(low)
 LOW, S, EIGHT = low.LOW, low.S, low.EIGHT
 
-HIND, FORE, NECK, HEAD, TAIL, FUL, FLL, FUR, FLR, HUL, HLL, HUR, HLR, RIDER, RHEAD = range(15)
+(HIND, FORE, NECK, HEAD, TAIL, FUL, FLL, FUR, FLR, HUL, HLL, HUR, HLR, RIDER, RHEAD,
+ NECKUP, NECK2, NECK2UP, HEAD2, NECK3, NECK3UP, HEAD3) = range(22)
 NAMES = ['hind', 'fore', 'neck', 'head', 'tail', 'foreUpL', 'foreLoL', 'foreUpR', 'foreLoR', 'hindUpL', 'hindLoL', 'hindUpR', 'hindLoR',
-         'rider', 'riderHead']
+         'rider', 'riderHead', 'neckUp', 'neck2', 'neck2Up', 'head2', 'neck3', 'neck3Up', 'head3']
 # bone -> (the bone above it, how far its skin bends from the joint in joint radii)
 PARENT = {FORE: (HIND, 1.1), NECK: (FORE, 0.9), HEAD: (NECK, 0.7), TAIL: (HIND, 4.0),
           FUL: (FORE, 0.9), FLL: (FUL, 1.0), FUR: (FORE, 0.9), FLR: (FUR, 1.0),
           HUL: (HIND, 0.9), HLL: (HUL, 1.0), HUR: (HIND, 0.9), HLR: (HUR, 1.0),
           RIDER: (FORE, 0.8), RHEAD: (RIDER, 0.7)}
+# and of a beast with more heads than one: each neck is two bones, and its head is on the upper one
+MANY = {**PARENT, NECKUP: (NECK, 1.2), HEAD: (NECKUP, 0.7), NECK2: (FORE, 0.9), NECK2UP: (NECK2, 1.2), HEAD2: (NECK2UP, 0.7),
+        NECK3: (FORE, 0.9), NECK3UP: (NECK3, 1.2), HEAD3: (NECK3UP, 0.7)}
+NECKS = ((NECK, NECKUP, HEAD), (NECK2, NECK2UP, HEAD2), (NECK3, NECK3UP, HEAD3))
 LEGS = ((FUL, FLL), (FUR, FLR), (HUL, HLL), (HUR, HLR))
 
 # The beasts, and what a few need told about them (shares of the way from the front of the forelegs to the nose, or of
@@ -96,13 +111,15 @@ LEGS = ((FUL, FLL), (FUR, FLR), (HUL, HLL), (HUR, HLR))
 #               more by itself while the rider and the beast's head stay in one piece)
 #   load        it carries something on its back (a howdah and those in it), to be told from it (find_load): True, or
 #               the share of the height under which a thing is too thin to be the beast's own body (0.03 without)
+#   heads       it has this many heads, each on a neck of its own that stands on its back (find_necks); the game moves three
 BEASTS = {'wolf': {'tail_to': 0.33}, 'boar': {'head': 0.2}, 'deer': {'nose_under': 0.72, 'head': 0.55}, 'shade_stalker': {},
           'blight_hound': {}, 'blight_brute': {'head': 0.1}, 'blight_horror': {'head': 0.12}, 'pack_pony': {'tail_to': 0.15, 'head': 0.5},
           'rider': {'rider': True}, 'lancer': {'rider': True}, 'horselord': {'rider': True}, 'outrider': {'rider': True},
           'grave_rider': {'rider': True}, 'dune_captain': {'rider': True}, 'dune_lancer': {'rider': True}, 'dune_outrider': {'rider': True},
           'wolf_rider': {'rider': True}, 'tusker': {'rider': True}, 'wild_huntsman': {'rider': True},
           'centaur_archer': {'torso': True}, 'centaur_lancer': {'torso': True},
-          'war_mammoth': {'load': True, 'tail': 0.15}, 'swamp_leviathan': {'load': True, 'tail_to': 0.3}}
+          'war_mammoth': {'load': True, 'tail': 0.15}, 'swamp_leviathan': {'load': True, 'tail_to': 0.3},
+          'hydra': {'heads': 3}}
 
 
 def geodesic(mask, seeds):
@@ -308,6 +325,57 @@ def find_load(B, lo, h, hipz, shz, hints, say):
     return {'all': load, 'back': int(box[3])}
 
 
+def find_necks(Bt, count, hints, say):
+    """The necks of a beast with more heads than one (the hydra), each with its head, in Bt (its trunk without its tail).
+
+    They are what stands on its back from the level where that parts into as many as it has heads (a spike of its back
+    is much smaller, and stays on it). Each is measured along itself from where it stands. Its head is what is beyond
+    the last of its thinnest stretch (or BEASTS' `head` share of its length), turning where the neck goes into it, and
+    its nose the front of that. The neck is two bones of the same length along it, so that it bends in the middle
+    as a snake's does when it draws back to strike. The one in the middle comes first, then that on the -x side.
+    """
+    X, Y, Z = Bt.shape
+    y = int(np.argmax(Bt.sum((0, 2))))
+    while True:
+        if y >= Y: raise ValueError(f'its back does not part into {count} necks')
+        sl, sn = ndi.label(Bt[:, y, :], structure=EIGHT)
+        sz = np.sort(np.bincount(sl.ravel())[1:])[::-1]
+        if len(sz) >= count and sz[count - 1] >= 0.3 * sz[0]: break
+        y += 1
+    above = Bt.copy(); above[:, :y, :] = False
+    lab, n = ndi.label(above, structure=low.ALL26)
+    sizes = np.bincount(lab.ravel()); sizes[0] = 0
+    ids = [int(i) for i in np.argsort(-sizes)[:count]]
+    if sizes[ids[-1]] < 0.2 * sizes[ids[0]]: raise ValueError(f'{count} necks do not stand on its back')
+    xs = np.where(Bt.any((1, 2)))[0]
+    cx = (xs[0] + xs[-1]) / 2
+    zz = np.arange(Z)[None, None, :]
+    middle = lambda mask: np.array([v.mean() for v in np.nonzero(mask)], float)
+    found = []
+    for i in ids:
+        m = lab == i
+        base = m.copy(); base[:, y + 2:, :] = False
+        d = geodesic(m, base)
+        far = int(d.max())
+        # how thick it is along itself, three steps at a time
+        thick = np.bincount(d[m] // 3, minlength=far // 3 + 1).astype(float)
+        a, b = int(0.3 * len(thick)), int(0.8 * len(thick))
+        if 'head' in hints: d_head = hints['head'] * far
+        else: d_head = 3.0 * (a + int(np.nonzero(thick[a:b + 1] <= 1.15 * thick[a:b + 1].min())[0].max()) + 1)
+        d_mid = d_head / 2
+        ring = lambda at: middle(m & (np.abs(d - at) <= 1.5))
+        head = m & (d >= d_head)
+        zf = int(np.where(head.any((0, 1)))[0].max())
+        found.append({'all': m, 'low': m & (d < d_mid), 'up': m & (d >= d_mid) & (d < d_head), 'head': head,
+                      'base': middle(base), 'mid': ring(d_mid), 'skull': ring(d_head), 'nose': middle(head & (zz >= zf - 2))})
+    # the middle one first: how far each stands from the middle, in tenths of the width, then from -x to +x
+    found.sort(key=lambda nk: (round(abs(nk['base'][0] - cx) / (0.1 * (xs[-1] - xs[0] + 1))), nk['base'][0]))
+    say('necks from %.2f: ' % (y / Y) + ', '.join(
+        'at x %+.2f head from %.2f' % ((nk['base'][0] - cx) / (xs[-1] - xs[0] + 1), np.linalg.norm(nk['skull'] - nk['base']) /
+                                      max(1.0, np.linalg.norm(nk['nose'] - nk['base']))) for nk in found))
+    return found
+
+
 def segment(name, hints, say):
     T, C = low.loadmesh(f'{LOW}/{name}.msh.gz')
     cells, pal = low.load(f'{LOW}/{name}.vox.gz')
@@ -509,8 +577,17 @@ def segment(name, hints, say):
     if load is not None:
         # and behind what it carries, which stands on the forequarters
         zw = int(round(min(zw, max(hipz + 0.2 * (shz - hipz), load['back'] - 1))))
+    necks = find_necks(Bt, int(hints['heads']), hints, say) if hints.get('heads', 1) > 1 else None
     if torso:
         trunk = reach
+    elif necks:
+        trunk = reach.copy()
+        for nk, (lower, upper, skull) in zip(necks, NECKS):
+            trunk &= ~nk['all']
+            P[nk['low']] = lower + 1
+            P[nk['up']] = upper + 1
+            P[nk['head']] = skull + 1
+            J[lower] = (nk['base'], nk['mid']); J[upper] = (nk['mid'], nk['skull']); J[skull] = (nk['skull'], nk['nose'])
     else:
         front_edge = max(np.nonzero(seen[k][-1][1])[1].max() for k in (FUL, FUR))
         d_neck = at_z(min(front_edge, z1)) + hints.get('neck', 0.02) * length
@@ -544,6 +621,9 @@ def segment(name, hints, say):
         nose = middle(rider['head'] & (zz >= zf - 2))
         P[rider['all']] = NECK + 1
         P[rider['head']] = HEAD + 1
+    elif necks:
+        # its forequarters reach to where the neck in the middle stands on them
+        neck = necks[0]['base']
     else:
         ring = reach & (np.abs(D - d_neck) <= 1.5)
         neck = middle(ring)
@@ -560,9 +640,10 @@ def segment(name, hints, say):
     pelvis = np.array([(J[HUL][0][0] + J[HUR][0][0]) / 2, hipy, hipz], float)
     J[HIND] = (pelvis, waist)
     J[FORE] = (waist, neck)
-    J[NECK] = (neck, head)
-    J[HEAD] = (head, nose)
-    info = {'height': h, 'length': length, 'lo': lo, 'has_tail': has_tail}
+    if not necks:
+        J[NECK] = (neck, head)
+        J[HEAD] = (head, nose)
+    info = {'height': h, 'length': length, 'lo': lo, 'has_tail': has_tail, 'above': MANY if necks else PARENT}
     if load is not None:
         P[load['all']] = FORE + 1
         # its triangles are those on it: just inside it, or a hair off it, and not in the beast
@@ -645,7 +726,7 @@ def weights(T, part, inv, J, say, above=PARENT, names=NAMES):
     for child, (parent, soft) in above.items():
         if child not in J or not used[child].any(): continue
         shared = used[child] & used[parent]
-        if above is PARENT and child == RIDER:
+        if names is NAMES and child == RIDER:
             # wherever it meets its mount, not its forequarters alone: a coat's hem on the croup goes with the mount too
             for p in range(len(names)):
                 if p not in (RIDER, RHEAD): shared |= used[child] & used[p]
@@ -682,7 +763,7 @@ def export(name, out):
     for suffix in ('', '_lite'):
         T, C = low.loadmesh(f'{LOW}/{name}{suffix}.msh.gz')
         part, inv = tri_parts(T, P, near)
-        W, radius = weights(T, part, inv, J, notes.append)
+        W, radius = weights(T, part, inv, J, notes.append, info['above'])
         if 'stiff' in info:
             # what it carries bends nowhere: its walls would lean where they come down by the joint in its back
             W[inside(T, info['stiff'])] = 0
@@ -694,7 +775,7 @@ def export(name, out):
     b += struct.pack('<ff', info['height'] / S, info['length'] / S)
     b += struct.pack('<i', len(bones))
     for k in bones:
-        parent = PARENT[k][0] if k in PARENT else -1
+        parent = info['above'][k][0] if k in info['above'] else -1
         b += struct.pack('<ii', k, parent) + struct.pack('<3f', *f(J[k][0])) + struct.pack('<3f', *f(J[k][1]))
     # the voxel copy's voxels: the part most of each one's fine voxels have, else the nearest labelled voxel's
     blocks = P.reshape(X, S, Y, S, Z, S).transpose(0, 2, 4, 1, 3, 5).reshape(X, Y, Z, S ** 3)
@@ -724,7 +805,9 @@ def export(name, out):
 TINTS = {HIND: (235, 235, 235), FORE: (150, 150, 160), NECK: (170, 120, 255), HEAD: (255, 140, 200), TAIL: (255, 150, 40),
          FUL: (70, 110, 255), FLL: (70, 210, 255), FUR: (30, 60, 200), FLR: (0, 150, 200),
          HUL: (60, 190, 60), HLL: (190, 240, 90), HUR: (20, 130, 20), HLR: (140, 190, 40),
-         RIDER: (250, 220, 60), RHEAD: (230, 70, 60)}
+         RIDER: (250, 220, 60), RHEAD: (230, 70, 60),
+         NECKUP: (210, 180, 255), NECK2: (150, 90, 220), NECK2UP: (200, 160, 245), HEAD2: (255, 110, 170),
+         NECK3: (120, 70, 190), NECK3UP: (185, 150, 235), HEAD3: (235, 90, 150)}
 
 def picture(name, P, J, part, px=4):
     """The model from its side, the front and above, every triangle in its part's colour, its joints and bones drawn over it."""
