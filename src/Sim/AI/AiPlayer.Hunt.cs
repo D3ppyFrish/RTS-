@@ -85,7 +85,7 @@ public sealed partial class AiPlayer
         // A barrow's dead rise again however often they are killed: only a party with a unit that heals, to say the rite at
         // it, goes (see MonsterSystem.Barrows.cs).
         if (def.Barrow != null && !HasHealer(sim)) return false;
-        return !Smart || LairKnown(sim, lair) || Raider(lair); // a camp that raided it is known (AiPlayer.Raided.cs)
+        return !Smart || LairKnown(sim, lair) || Raider(lair) || Bountied(sim, lair); // a camp that raided it is known (AiPlayer.Raided.cs), and a posted bounty says where its beast was
     }
 
     /// <summary>
@@ -127,7 +127,7 @@ public sealed partial class AiPlayer
         foreach (var lair in sim.Monsters.Lairs)
         {
             if (!Huntable(sim, lair)) continue;
-            bool raider = Raider(lair);
+            bool raider = Raider(lair) || Smart && Bountied(sim, lair); // a bounty on one of its pack is gold for the taking (Units/BountySystem.cs)
             if (bestRaider && !raider) continue;
             long d = Dist2(hx, hz, lair.X, lair.Z);
             // Beyond its reach only a lair on its way to a far rival (AiPlayer.ClearWay.cs).
@@ -232,6 +232,15 @@ public sealed partial class AiPlayer
         _huntParty.Clear();
         _huntLair = 0;
         _huntAt = sim.Tick + HuntRetryTicks;
+    }
+
+    /// <summary>True if one of the lair's pack has a bounty on it (see <see cref="BountySystem"/>): rivals race for it, so it goes first.</summary>
+    private static bool Bountied(Simulation sim, Lair lair)
+    {
+        foreach (var b in sim.Bounties.Posted)
+            foreach (int id in lair.Pack)
+                if (id == b.Target) return true;
+        return false;
     }
 
     /// <summary>True if the player has a unit that heals (see <see cref="Healer"/>).</summary>

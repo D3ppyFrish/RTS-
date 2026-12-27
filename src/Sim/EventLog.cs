@@ -565,6 +565,22 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Subject"/> its id and <see cref="GameEvent.Def"/> its unit type.
     /// </summary>
     SwallowedFreed,
+    /// <summary>
+    /// A bounty was posted on a wild monster (see <c>Units/BountySystem.cs</c>); every player is told. (x, y, z) is where it
+    /// was, <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> the gold.
+    /// </summary>
+    BountyPosted,
+    /// <summary>
+    /// A bounty was claimed; every player is told. (x, y, z) is where the monster fell, <see cref="GameEvent.Def"/> its unit
+    /// type, <see cref="GameEvent.Subject"/> the gold and <see cref="GameEvent.Detail"/> the player who claimed it.
+    /// </summary>
+    BountyClaimed,
+    /// <summary>
+    /// A bounty was withdrawn, nobody having claimed it (the monster died to the wild, left, or a richer bounty took its
+    /// place); every player is told. (x, y, z) is where it was last seen, <see cref="GameEvent.Subject"/> its id,
+    /// <see cref="GameEvent.Def"/> its unit type.
+    /// </summary>
+    BountyWithdrawn,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -1011,6 +1027,15 @@ public sealed partial class EventLog
 
     internal void Kraken(int player, GameEventKind kind, int x, int y, int z, int subject, int def, int detail) =>
         Add(player, kind, x, y, z, subject, def, detail);
+
+    internal void BountyPosted(int player, int x, int y, int z, int id, int def, int gold) =>
+        Add(player, GameEventKind.BountyPosted, x, y, z, id, def, gold);
+
+    internal void BountyClaimed(int player, int x, int y, int z, int def, int by, int gold) =>
+        Add(player, GameEventKind.BountyClaimed, x, y, z, gold, def, by);
+
+    internal void BountyWithdrawn(int player, int x, int y, int z, int id, int def) =>
+        Add(player, GameEventKind.BountyWithdrawn, x, y, z, id, def);
 
     internal void DragonStirs(int player, Units.Lair lair, int seconds) =>
         Add(player, GameEventKind.DragonStirs, lair.X, lair.Y, lair.Z, lair.Id, lair.Monster.Index, seconds);
