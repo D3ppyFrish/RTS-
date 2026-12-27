@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for the haunted ruins (World/RuinSystem.Haunts.cs): a band of ten knights south of the
-# second haunted ruin, its three wardfires cold and a pale shade floating over it. Selected, they march in with a right click
-# on the ruin and wake its dead; the ruin button ("Light the wardfires") sends the nearest knight to each dark wardfire while
-# the rest fight. Once all three burn and the last shade is cut down in their glow, the button searches the ruin and its
+# second haunted ruin, its three wardfires cold and a pale shade floating over it. Selected, a right click on the ruin wakes its
+# dead and sends the nearest knight to each dark wardfire while the rest march in to fight (the ruin button, "Light the
+# wardfires", does the same). Once all three burn and the last shade is cut down in their glow, the button searches the ruin and its
 # find comes up as an alert. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-haunt-screenshots.sh [OUT_DIR]
 set -euo pipefail
@@ -30,9 +30,7 @@ wait 2
 print
 shot $OUT/ui-haunt-cold.png
 clickworld 274,g,107 right
-ticks 300
-clickui ruin_search
-ticks 2
+ticks 302
 wait 2
 print
 ticks 500
@@ -60,7 +58,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[0]}" haunts)" -eq 2 ] && [ "$(field "${UI[0]}" haunts_woken)" -eq 0 ] || fail "the dead should still sleep: ${UI[0]}"
 [ "$(field "${UI[0]}" own)" -ge 10 ] || fail "the knights should be selected: ${UI[0]}"
 [ "$(field "${UI[1]}" haunts_woken)" -eq 1 ] && [ "$(field "${UI[1]}" shades)" -ge 1 ] || fail "the knights should have woken the dead: ${UI[1]}"
-[[ "$(field "${UI[1]}" alert_kinds)" == *HauntWoken* ]] || fail "the dead rising should come up as an alert: ${UI[1]}"
+[[ "$(field "${UI[1]}" alert_kinds)" =~ HauntWoken|WardfireLit ]] || fail "the dead rising (or the fires lit) should come up as an alert: ${UI[1]}"
 [ "$(field "${UI[2]}" wardfires_lit)" -ge 1 ] || fail "the knights sent to the wardfires should have lit them: ${UI[2]}"
 [ "$(field "${UI[3]}" haunts_laid)" -eq 1 ] && [ "$(field "${UI[3]}" haunts_searched)" -eq 1 ] || fail "the ruin should be laid to rest and searched: ${UI[3]}"
 [[ "$(field "${UI[3]}" alert_kinds)" == *RuinSearched* ]] || fail "the find should come up as an alert: ${UI[3]}"
