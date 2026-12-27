@@ -344,8 +344,9 @@ public sealed partial class AutomationSystem
             return (def, x, z);
         if (WantsQuarry(p, s, cx, cz) && (def = QuarryFor(p, Good.Stone)) != null && Spot(p, def, hall, mode, out x, out z))
             return (def, x, z);
+        if (WantedCamp(p, mode, cx, cz) is { Def: not null } c) return c; // a storehouse by far work (AutomationSystem.GovernorCamps.cs)
 
-        bool threat = mode == GovernorMode.On && s.Workers >= ThreatWorkers && NearestThreat(p, cx, cz) != null;
+        bool threat =mode == GovernorMode.On && s.Workers >= ThreatWorkers && NearestThreat(p, cx, cz) != null;
         switch (focus)
         {
             case GovernorFocus.Growth:
