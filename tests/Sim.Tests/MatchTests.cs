@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Rts.Sim.Economy;
+using Rts.Sim.Units;
 using Rts.Sim.World;
 using Xunit;
 
@@ -72,6 +73,43 @@ public class MatchTests
         sim.Step();
         Assert.Equal(2, sim.Match.Winner);
         Assert.Equal(second, sim.Match.EndTick);
+    }
+
+    /// <summary>
+    /// A side beaten out of a match that goes on lays down its arms (issue #614): what is left of its army neither fights
+    /// nor is fought, and an order to attack it is not taken. Once the match is over, sides are as they were.
+    /// </summary>
+    [Fact]
+    public void ABeatenSideLaysDownItsArmsWhileTheMatchGoesOn()
+    {
+        var sim = WithStarts(0, 1, 2);
+        int mine = sim.SpawnUnit(0, "spearman", 40, 70);
+        int theirs = sim.SpawnUnit(1, "spearman", 41, 70);
+        Assert.True(sim.Truces.Hostile(0, 1));
+        Raze(sim, Hall(sim, 1));
+        sim.Step();
+        Assert.False(sim.Match.InPlay(1));
+        Assert.False(sim.Match.Over);
+        Assert.True(sim.Match.Beaten(1));
+        Assert.False(sim.Match.Beaten(0));
+        Assert.False(sim.Truces.Hostile(0, 1));
+        Assert.False(sim.Truces.Hostile(1, 2));
+        Assert.True(sim.Truces.Hostile(0, 2)); // the two still in fight on
+
+        var u = sim.Units;
+        int hp0 = u.Hp[u.IndexOf(mine)], hp1 = u.Hp[u.IndexOf(theirs)];
+        sim.Schedule(sim.Tick, new AttackCommand(0, new[] { mine }, theirs));
+        sim.Schedule(sim.Tick, new AttackCommand(1, new[] { theirs }, mine));
+        sim.Run(5 * Simulation.TicksPerSecond);
+        Assert.Equal(hp0, u.Hp[u.IndexOf(mine)]);
+        Assert.Equal(hp1, u.Hp[u.IndexOf(theirs)]);
+
+        // Over: nobody is beaten any more.
+        Raze(sim, Hall(sim, 0));
+        sim.Step();
+        Assert.True(sim.Match.Over);
+        Assert.False(sim.Match.Beaten(1));
+        Assert.True(sim.Truces.Hostile(0, 1));
     }
 
     [Fact]

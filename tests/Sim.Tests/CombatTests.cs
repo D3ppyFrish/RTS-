@@ -3,6 +3,7 @@ using System.Linq;
 using Rts.Sim.Economy;
 using Rts.Sim.Replay;
 using Rts.Sim.Units;
+using Rts.Sim.World;
 using Xunit;
 
 namespace Rts.Sim.Tests;
@@ -14,6 +15,32 @@ public class CombatTests
     private const int Tps = Simulation.TicksPerSecond;
 
     private static Simulation Flat(int size = 64) => TestWorlds.Sim(TestWorlds.Flat(size, 16, size, Ground));
+
+    /// <summary>
+    /// A unit sent at an enemy shut in the ground right under it gives up on it, as it gives up on any it cannot get to
+    /// (issue #614). The way there is to the enemy's column, so it gets there and stands over it, a level away, and used
+    /// to chase it for good: in a free-for-all 32 of a wave stood over a rider shut in the rock for twenty-five minutes,
+    /// and the wave never moved on.
+    /// </summary>
+    [Fact]
+    public void AUnitStandingOverAnEnemyItCannotGetToGivesUpOnIt()
+    {
+        var w = TestWorlds.Flat(48, 24, 48, 12);
+        var sim = TestWorlds.Sim(w);
+        int below = sim.SpawnUnit(1, "spearman", 20, 20, 7); // in the rock, five under the grass
+        int above = sim.SpawnUnit(0, "spearman", 30, 20);
+        var u = sim.Units;
+        sim.Schedule(0, new StanceCommand(1, new[] { below }, UnitStance.Hold));
+        sim.Schedule(0, new AttackCommand(0, new[] { above }, below));
+        sim.Run(2);
+        Assert.Equal(below, u.Target[u.IndexOf(above)]);
+        sim.Run(10 * Tps);
+        int i = u.IndexOf(above);
+        Assert.True(Math.Abs(u.X[i].FloorToInt() - 20) <= 2 && Math.Abs(u.Z[i].FloorToInt() - 20) <= 2, $"at {u.X[i].FloorToInt()},{u.Z[i].FloorToInt()}");
+        Assert.Equal(0, u.Target[i]);
+        Assert.NotEqual(UnitOrder.Chase, u.Order[i]);
+        Assert.Equal(below, u.Spurned[i]); // and not picked again on its own
+    }
 
     private static Building Place(Simulation sim, int owner, string def, int x, int z) =>
         sim.Economy.PlaceFinished(owner, sim.Content.Building(def), x, z) ?? throw new InvalidOperationException($"{def} does not fit");
