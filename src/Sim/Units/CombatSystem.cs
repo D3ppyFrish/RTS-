@@ -306,6 +306,7 @@ public sealed partial class CombatSystem
         HashElements(Mix);
         HashOil(Mix);
         HashDuels(Mix);
+        HashDodges(Mix);
         return h;
     }
 
@@ -417,6 +418,7 @@ public sealed partial class CombatSystem
         StepCombos(); // combo moves: reeling wearing off, archers aimed at and covered (CombatSystem.Combos.cs)
         MarkOpenings(); // who has left itself open this tick, for reading the fight (CombatSystem.Openings.cs)
         Scatter(tick); // soldiers stepping out of a big shot's splash (CombatSystem.Openings.cs)
+        StepDodges(tick); // soldiers diving out of powers, kegs and oozes they see coming (CombatSystem.Dodge.cs)
         for (int i = 0; i < u.Count; i++) StepUnit(i);
         for (int i = 0; i < u.Count; i++)
             if (u.Job[i] == UnitJob.Tunnel && u.Rout[i] == 0) StepTunnel(i);

@@ -262,6 +262,10 @@ public partial class UnitRenderer : Node3D
     /// <summary>Frames a caster was drawn working the ground it has just moved with a terrain spell: for scripted tests.</summary>
     public long Conjured => _conjured;
 
+    private long _rolling;
+    /// <summary>Frames a unit was drawn diving out of harm (see <c>DetailedUnits.Dodge.cs</c>): for scripted tests.</summary>
+    public long Rolling => _rolling;
+
     /// <summary>For scripted tests: the four-legged beasts drawn on their bones and what they were drawn doing (see <see cref="DetailedUnits.DescribeBeasts"/>).</summary>
     public string DescribeBeasts() => _detail.DescribeBeasts();
 
@@ -1174,6 +1178,18 @@ void fragment() {
                 cheer = 0.55f + 0.45f * Mathf.Sin(beat);
                 y += 0.22f * Mathf.Max(0f, Mathf.Sin(beat * 0.5f + 1f)) * (((id >> 1) & 1) == 0 ? 1f : 0.45f);
             }
+            // Diving out of harm it saw coming (CombatSystem.Dodge.cs): a forward roll the way it runs (DetailedUnits.Dodge.cs);
+            // seen too far off for its limbs, a hop.
+            float tumble = 0f;
+            if (u.Dived[i] > 0 && !asleep && !swallowed)
+            {
+                float t = (float)((_sim.Tick - 1 + (double)alpha - u.Dived[i]) / CombatSystem.DiveTicks);
+                if (t > 0f && t < 1f)
+                {
+                    tumble = t;
+                    _rolling++;
+                }
+            }
             if (u.CarryAmount[i] > 0) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
             var at = new Vector3(x * bs, y * bs, z * bs);
             string model = _modelByOwnerDef[LookOwner(i) & 7][LookDef(i)];
@@ -1314,6 +1330,7 @@ void fragment() {
                 mo.Flourish = Math.Max(_flourishes.GetValueOrDefault(id), cheer);
                 (mo.Kneel, mo.Bound) = _captiveById.TryGetValue(id, out var cap) ? (cap.Kneel, cap.Bound) : (0f, 0f);
                 if (mo.Kneel > 0f) at.Y += 0.35f * mo.Kneel * bs; // the detailed rig kneels on its own legs
+                mo.Tumble = tumble;
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
                 {
                     // A stroke of an axe at a tree bites into the trunk where its head comes down.
@@ -1333,6 +1350,7 @@ void fragment() {
                     CutTree(i, float.NaN, coarse: true);
                 }
             }
+            if (tumble > 0f) y += 0.5f * MathF.Sin(MathF.PI * tumble);
             // A siege tower with its bridge down is drawn as tall as the wall it reaches, the bridge level with the top.
             float tall = BridgeDown(i) is { } bridge ? bridge.Rungs * 8f / UnitModels.TowerBridgeVoxels : 1f;
             Write(b, c, s, x * bs, y * bs, z * bs, team, pale, sick, asleep, tall);

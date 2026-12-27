@@ -76,6 +76,8 @@ public partial class DetailedUnits
         public float Fly, Dive;
         /// <summary>A prisoner (see <c>DetailedUnits.Captive.cs</c>): how far down on one knee it is, and how far its hands are bound behind it rather than up (0..1).</summary>
         public float Kneel, Bound;
+        /// <summary>How far through a dive out of harm it is (0..1; 0 for none): a forward roll (see <c>DetailedUnits.Dodge.cs</c>).</summary>
+        public float Tumble;
         /// <summary>Dead: how it falls.</summary>
         public Death? Death;
     }
@@ -274,7 +276,7 @@ public partial class DetailedUnits
         }
         else if (puppet.Frame != _frameNo) Follow(puppet, ref want, in feel, _delta);
         puppet.Frame = _frameNo;
-        Place(rig, level, pos, yaw, team, in puppet.At, m.Death);
+        Place(rig, level, pos, yaw, team, in puppet.At, m.Death, m.Death == null ? m.Tumble : 0f);
         PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         return true;
     }
@@ -603,6 +605,7 @@ public partial class DetailedUnits
             j.Y += 0.03f * size * f;
         }
         if (m.Kneel > 0f || m.Bound > 0f) Captive(rig, in m, time, id, ref j, ref feel);
+        if (m.Tumble > 0f && m.Death == null) Dodge(rig, in m, ref j, ref feel);
         if (m.Death is { } death) Dying(rig, death, id, ref j, ref feel);
         if (Splay > 0f)
         {
@@ -838,7 +841,7 @@ public partial class DetailedUnits
     /// Writes the parts of <paramref name="rig"/> in pose <paramref name="j"/> standing at <paramref name="pos"/>
     /// facing <paramref name="yaw"/>; a dead one (<paramref name="death"/>) gone over about its feet as far as it has fallen.
     /// </summary>
-    private void Place(Rig rig, Level level, Vector3 pos, float yaw, Color team, in Joints j, Death? death)
+    private void Place(Rig rig, Level level, Vector3 pos, float yaw, Color team, in Joints j, Death? death, float tumble = 0f)
     {
         var waist = rig.Pivots[rig.Body];
         var heading = M3.Heading(yaw + j.Yaw);
@@ -863,6 +866,7 @@ public partial class DetailedUnits
             at += heading.Of(about.X, about.Y + rest, about.Z) - root.Of(about.X, about.Y, about.Z);
             if (d.HeadOff) headSeconds = d.Seconds;
         }
+        else if (tumble > 0f) { Roll(tumble, rig.Size, heading, ref root, ref at); sink = 0f; }
         at += heading.Of(j.X, j.Y - sink, j.Z);
         // The body about the waist, and where the waist is.
         var chest = root;

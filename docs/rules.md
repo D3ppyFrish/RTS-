@@ -645,6 +645,16 @@ All the numbers are first guesses for playtesting.
   locked in a melee of their own step out of the splash (its target is struck all the same). A soldier on an attack
   order or a guard keeps to its target, and none steps out holding ground, on the hold stance, in a shield wall, on a
   wall or walking where it was sent, as with a boss's ring. The numbers are first guesses for playtesting.
+- **Seeing it coming** (`CombatSystem.Dodge.cs`, `DodgeTests`): an alert soldier fighting on its own (in a fight or in
+  an army, a computer player's too) dives out of harm it sees coming: an enemy faction power that strikes (not a banner or the
+  forest) a second after it is called, if its side sees the spot; an enemy keg bomber within 3 columns of the building it runs
+  at, the soldiers round the spot it will blow at diving clear of the blast; and an ooze closing in on, or about to strike
+  again, a soldier small enough for it to swallow (that one dives back out of its reach, even from a melee). A soldier
+  standing about is taken by surprise; one holding its ground, on the hold stance, in a shield wall, on a wall, at work,
+  sent somewhere or locked in a melee of its own stays; one that cannot get clear before the harm lands at its pace stands
+  and takes it; and after a dive it is 4 seconds before it dives out of these again. Every step out of harm (these, a
+  boss's ring, a big shot's splash, boiling oil, a falling tower) is a dive: half a second at 160% of its pace, drawn as a
+  forward roll the way it runs (`DetailedUnits.Dodge.cs`), a hop when seen from far off.
 - **Skirmishing** (`CombatSystem.BattleSense.cs`, `StepBack`, `UnitStore.Kite`): a player's unit of the ranged role
   (archers, crossbowmen and the like; not casters, machines or ships) that has just shot an enemy unit, with a melee
   enemy within 3 columns that is no faster than it (its target, or the one that last hit it; not a worker), steps 4

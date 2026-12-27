@@ -421,7 +421,7 @@ public sealed partial class CombatSystem
                 if (len < Fix64.Half) (dx, dz, len) = ((u.Id[j] & 1) == 0 ? Fix64.One : -Fix64.One, Fix64.Zero, Fix64.One);
             }
             Fix64 reach = w.Move.Radius + DodgeMargin;
-            if (!StepOut(j, w.X, w.Z, dx / len, dz / len, reach)) continue;
+            if (!Dive(j, w.X, w.Z, dx / len, dz / len, reach)) continue;
             u.Kite[j] = (int)Math.Min(int.MaxValue, w.Lands - tick + 2);
             Dodges++;
         }

@@ -922,6 +922,7 @@ public partial class DetailedUnits
         if (fours) OnAllFours(sk, rig, in m, time, id, phase, in gait, ref j, ref g, ref feel);
         if (m.Fly > 0f) Flap(sk, rig, in m, time, id, ref j, ref feel);
         if ((m.Kneel > 0f || m.Bound > 0f) && !fours) CaptiveSkel(sk, rig, in m, time, id, ref j, ref feel);
+        if (m.Tumble > 0f && m.Death == null && !fours) DodgeSkel(sk, rig, in m, ref j, ref feel);
         if (sk.Winged) AimWings(sk, in m, time, id, gait.Run, ref j);
         if (m.Death is { } death) DyingSkel(sk, death, id, ref j, ref feel);
         if (Bend) Exercise(sk, time, ref j);
@@ -1434,7 +1435,7 @@ public partial class DetailedUnits
             puppet.MeetAt = pose.Meet < 0.03f ? meet : meet.Lerp(puppet.MeetAt, keep);
         }
         if (sk.Winged) Beat(sk, puppet, ref pose, again, fresh, id);
-        PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, puppet.HandAt, puppet.MeetAt, out var grip, out var blade, out var hands);
+        PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, puppet.HandAt, puppet.MeetAt, out var grip, out var blade, out var hands, m.Death == null && !rig.Fours ? m.Tumble : 0f);
         if (!again && blade != Vector3.Zero && sk.Item[sk.Weapon] == Held.Rod)
             (puppet.Tip, puppet.TipFrame) = (grip + blade * sk.ItemReach[sk.Weapon], _frameNo);
         if (!again) (puppet.Grip, puppet.Blade, puppet.Free, puppet.HandsFrame) = (grip, blade, hands.Free, _frameNo);
@@ -1460,7 +1461,7 @@ public partial class DetailedUnits
     /// nothing held), in the world, and where its fists and its chest are (<paramref name="hands"/>).
     /// </summary>
     private void PlaceSkel(Rig rig, Skel sk, Level level, Vector3 pos, float yaw, Color team, in Pose j, in Pose stand, Death? death,
-        Vector3 handAt, Vector3 meetAt, out Vector3 grip, out Vector3 blade, out Hands hands)
+        Vector3 handAt, Vector3 meetAt, out Vector3 grip, out Vector3 blade, out Hands hands, float tumble = 0f)
     {
         (grip, blade, hands) = (default, default, default);
         Span<Vector3> fist = stackalloc Vector3[2];
@@ -1486,6 +1487,7 @@ public partial class DetailedUnits
             at += heading.Of(about.X, about.Y + rest, about.Z) - root.Of(about.X, about.Y, about.Z);
             if (d.HeadOff) headSeconds = d.Seconds;
         }
+        else if (tumble > 0f) Roll(tumble, rig.Size, heading, ref root, ref at);
         int parts = rig.Roles.Length;
         Span<M3> turn = stackalloc M3[parts];
         Span<Vector3> joint = stackalloc Vector3[parts];
