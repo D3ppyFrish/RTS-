@@ -853,7 +853,8 @@ public sealed partial class ArmySystem
                 var march = new List<int>();
                 foreach (int i in body)
                     (target.ColumnDistance(u.X[i].FloorToInt(), u.Z[i].FloorToInt()) <= StageDistance + HoldRadius && !_sim.Content.Units[u.Def[i]].SiegeTower ? attack : march).Add(i);
-                if (attack.Count > 0) Issue(new AttackBuildingCommand(a.Owner, Ids(attack), target.Id));
+                // The town's defence broken: the soldiers there spread out over its buildings (ArmySystem.Sack.cs).
+                if (attack.Count > 0 && !Sack(a, target, attack)) Issue(new AttackBuildingCommand(a.Owner, Ids(attack), target.Id));
                 if (march.Count > 0) March(a, march, sx, sz, tx, tz);
                 break;
             }
@@ -1386,6 +1387,7 @@ public sealed partial class ArmySystem
         void Mix(long v) { h = (h ^ (ulong)v) * 0x100000001B3UL; }
         Mix(_nextId);
         Mix(_armies.Count);
+        Mix(SackSent);
         foreach (var (p, l) in _lessons) // what the sides have learned (ArmySystem.Lessons.cs)
             foreach (var t in l.Traps) { Mix(p); Mix(t.Rival); Mix(t.X); Mix(t.Z); Mix(t.Times); Mix(t.Last); }
         foreach (var a in _armies)
