@@ -72,15 +72,20 @@ public sealed partial class ArmySystem
     }
 
     /// <summary>
-    /// The army's main body's weight and the weight of the enemy soldiers its player sees within
-    /// <see cref="SizeUpRadius"/> of it (still fighting: not beaten, not running, not aboard a ship).
+    /// The weight of the army's main body and of its other soldiers within <see cref="SizeUpRadius"/> of it (riders off
+    /// hunting casters, archers kiting: in the fight as much as the enemy it counts there), and the weight of the enemy
+    /// soldiers its player sees within <see cref="SizeUpRadius"/> of it (still fighting: not beaten, not running, not aboard a ship).
     /// </summary>
     public (long Ours, long Theirs) Odds(Army a)
     {
         var u = U;
-        long ours = 0;
+        long ours = 0, r2 = (long)SizeUpRadius * SizeUpRadius;
         foreach (var m in a.Roll)
-            if (m.InBody && u.IndexOf(m.Id) is var i && i >= 0) ours += Power(i);
+        {
+            int i = u.IndexOf(m.Id);
+            if (i < 0 || m.Healing) continue;
+            if (m.InBody || Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.PosX, a.PosZ) <= r2) ours += Power(i);
+        }
         return (ours, Enemy(a.Owner, a.PosX, a.PosZ, out _, out _));
     }
 

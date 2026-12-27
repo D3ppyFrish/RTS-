@@ -136,11 +136,14 @@ public class ArmyApproachTests
     public void ABreachThatHoldsWhileTheArmyBleedsIsGivenUpForLadders()
     {
         var (sim, _) = Town("stone_wall", gate: (West + 4, North));
+        // The gate does not give at all (test mode: the town's buildings take no harm).
+        sim.TestMode = true;
+        sim.Schedule(sim.Tick, new SandboxCheatCommand(0, 1, SandboxCheat.Invulnerable, true));
         var (army, ids) = Raise(sim, null, "spearman", "spearman", "spearman", "spearman", "battering_ram", "sapper");
         Until(sim, () => army.Using != SiegeApproach.Auto, 60, "a way in picked");
         Assert.Equal(SiegeApproach.Breach, army.Using);
         Assert.Equal(SiegeWhy.RamsAtGate, army.Why);
-        // The ram is lost at once and the spearmen are cut down to a sliver: the gate barely gives.
+        // The ram is lost at once and the spearmen are cut down to a sliver: the army bleeds.
         sim.Units.Hp[I(sim, ids[4])] = 0;
         sim.Step();
         foreach (int id in ids[..4]) sim.Units.Hp[I(sim, id)] = 2;
