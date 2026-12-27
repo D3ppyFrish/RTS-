@@ -109,6 +109,7 @@ public sealed partial class AiPlayer
             if (u.Owner[i] != Player || u.Hp[i] <= 0) continue;
             var def = sim.Content.Units[u.Def[i]];
             if (!BoatSystem.Warship(def)) continue;
+            if (u.Id[i] == _marineShip) continue; // putting in for marines (AiPlayer.Marines.cs)
             var duty = sim.Boats.DutyOf(i);
             if (Bombarder(def))
             {

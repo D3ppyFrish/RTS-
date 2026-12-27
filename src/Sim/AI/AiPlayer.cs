@@ -1214,6 +1214,7 @@ public sealed partial class AiPlayer
         if (JointOut) list.RemoveAll(id => InJoint(sim, id)); // in the armies of a joint attack (see AiPlayer.Joint.cs)
         if (_ambushArmy != 0 || _ambushForming.Count > 0) list.RemoveAll(id => InAmbush(sim, id)); // lying in wait (AiPlayer.Ambush.cs)
         if (AidOut) list.RemoveAll(id => InAid(sim, id)); // out for an ally (AiPlayer.Allies.cs)
+        if (_marines.Count > 0) list.RemoveAll(_marines.Contains); // marines aboard its cruisers (AiPlayer.Marines.cs)
         return list;
     }
 

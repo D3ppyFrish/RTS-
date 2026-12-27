@@ -658,6 +658,7 @@ public sealed partial class AiPlayer
             }
         }
         home.RemoveAll(_escortCrew.Contains);
+        ManMarines(sim, home, hx, hz, issue); // its cruisers manned with marines to board and repel boarders (AiPlayer.Marines.cs)
 
         // Ships left with soldiers aboard (a ferry given up, a wave called home) put them ashore at home.
         if (_ferry != null) return;

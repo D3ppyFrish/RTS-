@@ -62,6 +62,37 @@ public class SeaWatchTests
         Assert.Equal(SeaDuty.Station, sim.Boats.DutyOf(Index(sim, ours)));
     }
 
+    /// <summary>
+    /// Repelling boarders: an enemy grappling one of its side's boats counts as hitting it, so a warship on watch goes for
+    /// it even when the enemy fleet round it outguns its side (it would let a plain enemy boat there be).
+    /// </summary>
+    [Fact]
+    public void AWarshipOnWatchGoesForAnEnemyGrapplingItsSidesBoat()
+    {
+        var sim = River();
+        int ours = sim.SpawnUnit(0, "schooner", 30, 8);
+        int ship = sim.SpawnUnit(0, "ship", 34, 20);
+        int grappler = sim.SpawnUnit(1, "schooner", 26, 24);
+        var fleet = new[] { sim.SpawnUnit(1, "schooner", 38, 30), sim.SpawnUnit(1, "schooner", 40, 32) };
+        for (int k = 0; k < 2; k++)
+        {
+            int b = sim.SpawnUnit(1, "spearman", 10, 24 + k);
+            sim.Units.Aboard[Index(sim, b)] = grappler;
+        }
+        sim.Schedule(0, new SeaWatchCommand(0, new[] { ours }, SeaDuty.Station));
+        Run(sim, 2 * Tps);
+        // Outgunned three to one: it lets the enemy fleet be.
+        Assert.Equal(0, sim.Units.Target[Index(sim, ours)]);
+        Assert.False(sim.Boats.Grappling(Index(sim, grappler), 0));
+
+        sim.Schedule(sim.Tick, new GrappleCommand(1, new[] { grappler }, ship));
+        sim.Step();
+        Assert.True(sim.Boats.Grappling(Index(sim, grappler), 0));
+        Assert.False(sim.Boats.Grappling(Index(sim, grappler), 1), "not a threat to its own side");
+        RunUntil(sim, () => sim.Units.Target[Index(sim, ours)] == grappler, 5 * Tps, "the warship to go for the grappler");
+        Assert.All(fleet, id => Assert.NotEqual(id, sim.Units.Target[Index(sim, ours)]));
+    }
+
     [Fact]
     public void APatrolOrderOnTheWaterSailsBackAndForth()
     {
