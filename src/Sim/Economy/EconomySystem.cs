@@ -1026,6 +1026,35 @@ public sealed partial class EconomySystem
         SpotBeside(b.X, b.Z, b.MaxX, b.MaxZ, b.Y, x, z, out sx, out sz, out sy, levels);
 
     /// <summary>
+    /// As <see cref="SpotBeside(Building, int, int, out int, out int, out int, int)"/>, but on the outer side of a wall: a
+    /// column no nearer to (<paramref name="insideX"/>, <paramref name="insideZ"/>), what the wall shuts in, than the wall
+    /// itself is, where there is one; otherwise the nearest as before. A soldier coming at a wall from outside so stands
+    /// where it can get to, not on the far side of the wall because that side is a column nearer.
+    /// </summary>
+    internal bool SpotOutside(Building b, int x, int z, int insideX, int insideZ, out int sx, out int sz, out int sy, int levels)
+    {
+        long wall = Sq(b.X + b.MaxX - 2 * insideX) + Sq(b.Z + b.MaxZ - 2 * insideZ); // doubled, so the middle of the footprint stays whole
+        sx = sz = sy = -1;
+        long best = long.MaxValue;
+        for (int d = 1; d <= 3 && best == long.MaxValue; d++)
+        for (int cz = b.Z - d; cz <= b.MaxZ + d; cz++)
+        for (int cx = b.X - d; cx <= b.MaxX + d; cx++)
+        {
+            int ddx = cx < b.X ? b.X - cx : cx > b.MaxX ? cx - b.MaxX : 0, ddz = cz < b.Z ? b.Z - cz : cz > b.MaxZ ? cz - b.MaxZ : 0;
+            if (Math.Max(ddx, ddz) != d || Sq(2 * (cx - insideX)) + Sq(2 * (cz - insideZ)) <= wall) continue;
+            int y = Walk.NearestStandLevel(World, cx, cz, b.Y, levels);
+            if (y < 0 || Buildings.AtColumn(cx, cz) != null) continue;
+            long score = Sq(cx - x) + Sq(cz - z);
+            if (score >= best) continue;
+            best = score;
+            (sx, sz, sy) = (cx, cz, y);
+        }
+        return best != long.MaxValue || SpotBeside(b, x, z, out sx, out sz, out sy, levels);
+    }
+
+    private static long Sq(long v) => v * v;
+
+    /// <summary>
     /// The standable column next to the footprint [x0, x1] by [z0, z1] (within 3 columns) nearest to (x, z),
     /// within <paramref name="levels"/> of level <paramref name="baseY"/>, not under a building.
     /// </summary>

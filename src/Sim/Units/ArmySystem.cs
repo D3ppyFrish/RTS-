@@ -184,6 +184,13 @@ public sealed class Army
     /// <summary>The wall section or gate it is breaking through (building id), or 0.</summary>
     public int Breach { get; internal set; }
     /// <summary>
+    /// When it took up <see cref="Breach"/> and when one of its soldiers last stood at it to strike it (ticks), and the sections
+    /// it gave up in this siege because nobody could get at them (ids).
+    /// </summary>
+    internal long BreachSince, BreachReached;
+    public IReadOnlyList<int> Unreached => UnreachedIds;
+    internal readonly List<int> UnreachedIds = new();
+    /// <summary>
     /// The way into a walled town the player wants (see <c>ArmySystem.Approach.cs</c>): <see cref="SiegeApproach.Auto"/>, the
     /// default, lets the army pick by what it has and what it sees, and try another way when one fails.
     /// </summary>
@@ -1477,7 +1484,7 @@ public sealed partial class ArmySystem
             Mix(a.StockOurs); Mix(a.StockTheirs); Mix(a.StockTick);
             Mix(a.Siege ? 1 : 0); Mix((int)a.Step); Mix(a.Breach); Mix(a.Tower); Mix(a.LadderX); Mix(a.LadderZ); Mix(a.LadderAt); Mix(a.LaddersRaised); Mix(a.PourUntil);
             Mix((int)a.Approach); Mix((int)a.Using); Mix((int)a.Why); Mix((int)a.Dropped); Mix((int)a.DroppedWhy); Mix(a.Changes); Mix(a.Tried);
-            Mix(a.WayTick); Mix(a.WayWeight); Mix(a.WayBreach); Mix(a.WayBreachHp); Mix((int)a.Dig); Mix(a.Digger); Mix(a.DigAt); Mix(a.TunnelsDug);
+            Mix(a.BreachSince); Mix(a.BreachReached); Mix(a.UnreachedIds.Count); foreach (int b in a.UnreachedIds) Mix(b); Mix(a.WayTick); Mix(a.WayWeight); Mix(a.WayBreach); Mix(a.WayBreachHp); Mix((int)a.Dig); Mix(a.Digger); Mix(a.DigAt); Mix(a.TunnelsDug);
             if (a.Crossing is { } cr) { Mix(cr.Mouth.X); Mix(cr.Mouth.Z); Mix(cr.Exit.X); Mix(cr.Exit.Z); Mix(cr.Deep); }
             Mix(a.Learns ? 1 : 0); Mix(a.Facing); Mix((int)a.LessonFoe); Mix((int)a.Learned); Mix(a.ToldLesson);
             Mix(a.Adapts ? 1 : 0); Mix((int)a.Tactics); Mix((int)a.DigKind); Mix(a.BigFoe); Mix(a.BraceX); Mix(a.BraceZ); Mix(a.WallsUp ? 1 : 0);

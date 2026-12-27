@@ -106,6 +106,11 @@ public sealed class RigDef
     /// <see cref="DetailedUnits.PlaceCrawler"/> has it.
     /// </summary>
     public CrawlerSkeleton? Crawler;
+    /// <summary>
+    /// The bones of a model on no legs (see <see cref="SerpentSkeleton"/>), if it has them: it then moves as
+    /// <see cref="DetailedUnits.PlaceSerpent"/> has it.
+    /// </summary>
+    public SerpentSkeleton? Serpent;
 }
 
 /// <summary>
@@ -201,6 +206,8 @@ public partial class DetailedUnits : Node3D
         public Beast? Beast;
         /// <summary>The bones of a model on many legs, if it has them: it then moves as <see cref="PlaceCrawler"/> has it.</summary>
         public Crawler? Crawler;
+        /// <summary>The bones of a model on no legs, if it has them: it then moves as <see cref="PlaceSerpent"/> has it.</summary>
+        public Serpent? Serpent;
         /// <summary>What it shoots, loading as a crossbow is loaded, is a dart put in a pipe, not a bolt laid on a stock.</summary>
         public bool Pipe;
     }
@@ -307,7 +314,7 @@ public partial class DetailedUnits : Node3D
     /// <summary>A level of a sculpted rig at <paramref name="step"/>: its low-poly meshes if it has them, else its voxels.</summary>
     private Level MakeLevel(RigDef def, int step, float reach, bool near, List<int> tris) =>
         def.Meshes?.Invoke(step) is { } m
-            ? MakeLevel(m.Parts, m.Triangles, Sculpt.UnitSize * step, reach, near, tris, skinned: def.Bones != null || def.Beast != null || def.Crawler != null)
+            ? MakeLevel(m.Parts, m.Triangles, Sculpt.UnitSize * step, reach, near, tris, skinned: def.Bones != null || def.Beast != null || def.Crawler != null || def.Serpent != null)
             : MakeLevel(def.Build(step), Sculpt.UnitSize * step, reach, near, tris);
 
     private Level MakeLevel(ArrayMesh[] meshes, int triangles, float voxelSize, float reach, bool near, List<int> tris, bool skinned = false)
@@ -358,6 +365,7 @@ public partial class DetailedUnits : Node3D
                 Skel = def.Bones is { } bones ? MakeSkel(bones) : null,
                 Beast = def.Beast is { } beast ? MakeBeast(beast) : null,
                 Crawler = def.Crawler is { } crawler ? MakeCrawler(crawler) : null,
+                Serpent = def.Serpent is { } serpent ? MakeSerpent(serpent) : null,
             };
         }
         else if (Hand(model) is { } grids)
@@ -385,7 +393,7 @@ public partial class DetailedUnits : Node3D
             float tall = 0f;
             foreach (var mesh in rig.Levels[Math.Min(1, rig.Levels.Length - 1)].Meshes)
                 if (mesh.GetSurfaceCount() > 0) tall = Math.Max(tall, mesh.GetAabb().End.Y);
-            rig.Size = rig.Skel is { } sk ? sk.Waist.Y : rig.Beast is { } four ? four.Waist.Y : rig.Crawler is { } many ? many.Middle.Y
+            rig.Size = rig.Skel is { } sk ? sk.Waist.Y : rig.Beast is { } four ? four.Waist.Y : rig.Crawler is { } many ? many.Middle.Y : rig.Serpent is { } none ? none.Size
                 : rig.Pivots[rig.Body].Y > 0f ? rig.Pivots[rig.Body].Y : Math.Max(0.1f, tall / 3f);
             // Imported models cut into limbs run with a stride in proportion to their legs: four and a half times the
             // hip's height a cycle, so at a run (four blocks a second) a person's legs go round about one and a half
@@ -431,6 +439,7 @@ public partial class DetailedUnits : Node3D
         Shafts.Clear();
         BeginBeasts();
         BeginCrawlers();
+        BeginSerpents();
         // Now and then, forget the units not drawn for a while.
         if (_frameNo % 600 == 0)
         {

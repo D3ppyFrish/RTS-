@@ -1026,7 +1026,10 @@ public sealed partial class CombatSystem
         if (b != null)
         {
             // Beside it, as high up as a blow still reaches it from: the rubble heaped against a tall wall counts.
-            if (!_sim.Economy.SpotBeside(b, x, z, out gx, out gz, out gy, Math.Max(3, b.Shape.Height)))
+            bool spot = ShutIn(i, b, x, z) is var (ix, iz)
+                ? _sim.Economy.SpotOutside(b, x, z, ix, iz, out gx, out gz, out gy, Math.Max(3, b.Shape.Height))
+                : _sim.Economy.SpotBeside(b, x, z, out gx, out gz, out gy, Math.Max(3, b.Shape.Height));
+            if (!spot)
             {
                 GiveUp(i);
                 return;
@@ -1043,6 +1046,36 @@ public sealed partial class CombatSystem
         u.OrderZ[i] = gz;
         u.Blocked[i] = 0;
         u.Field[i] = _sim.Paths.Request(gx, gz, gy, u.Owner[i]).Id;
+    }
+
+    /// <summary>How far (columns) from a wall or gate the town hall it shuts in may be (see <see cref="ShutIn"/>).</summary>
+    public const int ShutInRange = 48;
+
+    /// <summary>
+    /// Unit i at (x, z), outside wall or gate b, going at it: the middle of what b shuts in (the building it breaks through
+    /// for, else the nearest town hall of b's owner within <see cref="ShutInRange"/>), so it goes to b's outer side. Null for
+    /// any other building, or when i stands no further from that than b does (it is inside, or beside it).
+    /// </summary>
+    private (int X, int Z)? ShutIn(int i, Building b, int x, int z)
+    {
+        if (!b.Def.IsWall) return null;
+        var u = U;
+        Building? inner = u.BreachFor[i] != 0 && Buildings.Get(u.BreachFor[i]) is { Def.IsWall: false } f ? f : null;
+        if (inner == null)
+        {
+            int best = ShutInRange + 1;
+            foreach (var h in Buildings.All)
+            {
+                if (h.Owner != b.Owner || h.Def.Kind != BuildingKind.TownHall || h.Planned) continue;
+                int d = h.ColumnDistance((b.X + b.MaxX) / 2, (b.Z + b.MaxZ) / 2);
+                if (d < best) (inner, best) = (h, d);
+            }
+        }
+        if (inner == null) return null;
+        int ix = (inner.X + inner.MaxX) / 2, iz = (inner.Z + inner.MaxZ) / 2;
+        long wall = (long)((b.X + b.MaxX) / 2 - ix) * ((b.X + b.MaxX) / 2 - ix) + (long)((b.Z + b.MaxZ) / 2 - iz) * ((b.Z + b.MaxZ) / 2 - iz);
+        long me = (long)(x - ix) * (x - ix) + (long)(z - iz) * (z - iz);
+        return me > wall ? (ix, iz) : null;
     }
 
     /// <summary>How far (columns) from a unit that cannot get to a building it looks for a wall to break through.</summary>
