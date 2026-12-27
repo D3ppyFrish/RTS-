@@ -3566,6 +3566,38 @@ large bare tree in the hills about halfway between the starts, and a monster gua
   they stop short (beaten off, killed) they try again a minute later. Whoever bears the staff for them uses Dusk
   Bloom once the allies round it are owed 75 hit points or more, all together.
 
+### Bounties
+
+The wild monsters that menace the players get a price on their heads that everyone sees, and whoever lands the kill
+takes it, so rivals race for the same prize (`Units/BountySystem.cs`, `BountyTests`).
+- **Posted** (checked once a second): the leader of a lair's pack (the one with the most hit points) as it goes out
+  against a player: on a raid (gnolls, harpies, the rockmaw, skinchangers, oozes), on a rampage (the dragon, the hydra),
+  marching its risen dead (a necromancer) or brewing a curse (a witch coven). And any wild monster at all once it has
+  struck 120 hit points off the players' units (`PostAtHarm`; the kraken, a pirate captain, a bandit). It is posted at
+  20 gold and a gold for every 15 of its hit points (`BaseGold`, `GoldPerHp`): 366 for the dragon, 180 for the hydra, 28
+  for a gnoll. A city-state's guards are never posted. Every player is told (`GameEventKind.BountyPosted`).
+- **It grows** with the harm the monster does to the players' units, before it was posted too: a gold for every 4 hit
+  points it strikes off and 10 for each unit it kills (`HarmPerGold`, `GoldPerKill`), up to 600 (`MostGold`).
+- **Claimed** by the player whose unit kills it (or beats it, for a taming faction): the gold goes into their storage
+  nearest the kill, and every player is told who took it (`GameEventKind.BountyClaimed`). Killed by the wild, drowned,
+  or gone off the map, the bounty is withdrawn (`GameEventKind.BountyWithdrawn`).
+- At most 5 are up at once (`MostPosted`). A new one worth more than the cheapest one up takes its place, and that one
+  is withdrawn.
+- **Armies** take a hunt as a goal (*Hunt bounties*, `ArmyGoal.HuntBounties`, `ArmySystem.Bounties.cs`): the army waits
+  at its spot and goes after the wanted monsters within 64 columns of it (`BountyReach`), the richest it can beat first.
+  It weighs each before it goes: its soldiers that can reach the monster (only shots reach a flyer; a dragon wants 16 of
+  them) must outweigh the monster and the wild beasts within 10 columns of it by half again (`BountyOdds`, hit points
+  together times damage a second together, `CanBeat`); once on a hunt it keeps on while it outweighs them at all. It goes
+  where it sees the monster, else where the board says it was last seen; got there and seeing nothing, it gives that one
+  up until the monster is seen doing harm somewhere else. Monsters at sea and under the ground are not for it.
+- **Computer players** (Easy up) send their hunting parties at a lair with a bounty on one of its pack before any other
+  in reach, as at a camp that raided them, and know where it is from the board (`AiPlayer.Bountied` in `AiPlayer.Hunt.cs`).
+- **In the game** (`BountyBoard.cs`, `BountyRenderer.cs`): a gold *Wanted* button under the top bar names the richest
+  bounty ("Wanted: stone giant 212 gold, +1 more"), its tooltip is the whole board, and each click looks at the next
+  wanted monster. A gold coin turns over each wanted monster you can see, its price under it. A claim throws a burst of
+  gold coins up where the monster fell, with a flash and the sum rising over the spot; yours flies the *BOUNTY CLAIMED!*
+  banner. `untilbounty posted|claimed N` in scripted input waits for them.
+
 ## The Deepfolk
 
 The Deepfolk are the third faction, an insect hive (the design doc's "Deepfolk: the hive"): cheap insects hatched

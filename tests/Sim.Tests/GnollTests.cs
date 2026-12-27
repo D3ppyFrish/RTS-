@@ -149,7 +149,8 @@ public class GnollTests
         }, 180 * Tps, "the spearmen knock the camp down");
         Assert.Equal(Settlers, lair.ClearedBy);
         sim.Step();
-        Assert.Equal((120 + 75, 40, 40), (hall.Stock[(int)Good.Food] - 425, hall.Stock[(int)Good.Wood], hall.Stock[(int)Good.Gold]));
+        // The gold: the camp's, and the bounty posted on the raid's leader (Units/BountySystem.cs).
+        Assert.Equal((120 + 75, 40, 40 + sim.Bounties.GoldOf(Settlers)), (hall.Stock[(int)Good.Food] - 425, hall.Stock[(int)Good.Wood], hall.Stock[(int)Good.Gold]));
         Assert.Contains(new GoodAmount(Good.Food, 195), lair.Spoils);
         Assert.Equal(0, lair.Hoard[(int)Good.Food]);
         Assert.Equal(0, lair.NextRaid);

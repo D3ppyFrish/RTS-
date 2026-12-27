@@ -288,6 +288,7 @@ public partial class Main : Node3D
     private OreRenderer _oreRenderer = null!;
     private TownSiteRenderer _townSiteRenderer = null!;
     private SpecialityRenderer _specialityRenderer = null!;
+    private BountyRenderer _bountyRenderer = null!;
     private UnitIcons _unitIcons = null!;
     private FallingRenderer _fallingRenderer = null!;
     private SpellRenderer _spellRenderer = null!;
@@ -914,6 +915,9 @@ public partial class Main : Node3D
         _specialityRenderer = new SpecialityRenderer();
         _match.AddChild(_specialityRenderer);
         _specialityRenderer.Init(_sim, _fog);
+        _bountyRenderer = new BountyRenderer();
+        _match.AddChild(_bountyRenderer);
+        _bountyRenderer.Init(_sim, _fog);
         _unitIcons = new UnitIcons();
         _match.AddChild(_unitIcons);
         _unitIcons.Init(_sim, _rig, _fog);
@@ -1173,6 +1177,7 @@ public partial class Main : Node3D
         _oreRenderer.UpdateFrame((float)delta);
         _townSiteRenderer.UpdateFrame(_control, (float)delta);
         _specialityRenderer.UpdateFrame((float)delta);
+        _bountyRenderer.UpdateFrame((float)delta);
         _unitIcons.UpdateFrame(alpha);
         _fallingRenderer.UpdateFrame(alpha, (float)delta, (float)_clock.Scale(1.0));
         _spellRenderer.UpdateFrame(alpha);

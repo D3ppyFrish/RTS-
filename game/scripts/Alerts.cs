@@ -40,6 +40,7 @@ public partial class Alerts : VBoxContainer
     /// <summary>The omens of the waking (see <see cref="Rts.Sim.World.OmenSystem"/>): the dark power's violet.</summary>
     private static readonly Color OmenColour = new(0.42f, 0.22f, 0.58f);
     private static readonly Color WorldEventColour = new(0.62f, 0.44f, 0.12f);
+    private static readonly Color BountyColour = new(0.70f, 0.52f, 0.08f);
     // Scout reports (what your units came upon): a sandy gold, apart from the good news and the attacks.
     private static readonly Color ScoutColour = new(0.55f, 0.42f, 0.14f);
     /// <summary>A rival leader speaking (see <see cref="Rts.Sim.LeaderSystem"/>).</summary>
@@ -169,6 +170,8 @@ public partial class Alerts : VBoxContainer
 
     /// <summary>The pop-up a cleared lair's alert opens (see <see cref="LairClearedPopup"/>); set by the HUD.</summary>
     public LairClearedPopup? LairPopup { get; set; }
+    /// <summary>The bounty board (for <c>print</c> only).</summary>
+    public BountyBoard? Bounties { get; set; }
 
     /// <summary>The battle report panel the Battles button opens.</summary>
     public BattleReportPanel? BattlePanel { get; set; }
@@ -594,6 +597,11 @@ public partial class Alerts : VBoxContainer
                 : $"{e.Detail} {Lower(content.Units[e.Def].Name)}s from a war camp are coming to raid your town", AttackColour),
             GameEventKind.Swallowed => ($"An ooze has swallowed one of your {Many(content.Units[e.Def].Name)} whole and is digesting it: kill the ooze to cut it out alive", AttackColour),
             GameEventKind.SwallowedFreed => ($"Your {Lower(content.Units[e.Def].Name)} was cut out of the ooze alive", GoodColour),
+            GameEventKind.BountyPosted => ($"Wanted: a bounty of {e.Detail} gold is posted on a {Lower(content.Units[e.Def].Name)}. Whoever kills it takes the gold, and it grows with the harm it does", BountyColour),
+            GameEventKind.BountyClaimed => (e.Detail == e.Player
+                ? $"Bounty claimed! Your soldiers brought down the {Lower(content.Units[e.Def].Name)}: {e.Subject} gold is yours"
+                : $"The {Faction(e.Detail)} claimed the bounty on the {Lower(content.Units[e.Def].Name)}: {e.Subject} gold", e.Detail == e.Player ? BountyColour : Hud.PlainColour),
+            GameEventKind.BountyWithdrawn => ($"The bounty on the {Lower(content.Units[e.Def].Name)} is withdrawn: nobody claimed it", Hud.PlainColour),
             GameEventKind.Rumbling => ($"The ground rumbles under your town: {e.Detail} {Many(content.Units[e.Def].Name)} are about to burst up by your storage. Hold your ground there", AttackColour),
             GameEventKind.BurstUp => (e.Detail > 0
                 ? $"A {Lower(content.Units[e.Def].Name)} burst up out of the ground and threw down {e.Detail} of yours"
@@ -926,7 +934,8 @@ public partial class Alerts : VBoxContainer
         $"alert_kinds={(_alerts.Count > 0 ? string.Join(',', _alerts.ConvertAll(a => a.Event.Kind.ToString())) : "none")} " +
         $"leaders={LeadersNow()} " +
         (LairPopup?.Describe() ?? "lair_popup=0") +
-        $" battle_button={(_battleButton.Visible ? _battleFresh > 0 ? 2 : 1 : 0)} " + (BattlePanel?.Describe() ?? "battle_report=0");
+        $" battle_button={(_battleButton.Visible ? _battleFresh > 0 ? 2 : 1 : 0)} " + (BattlePanel?.Describe() ?? "battle_report=0") +
+        " " + (Bounties?.Describe() ?? "bounties=0");
 
     /// <summary>What a colossus is weak to, in words: the roles that hurt it more, then the kinds of blow (for the alerts).</summary>
     private static string ColossusBane(Rts.Sim.Units.UnitDef d)
