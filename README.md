@@ -758,10 +758,11 @@ is those pieces and nothing else.
   standing building that has been hit smokes from its breaches, more and blacker the worse off it is, and one of timber
   burns there once it has lost half of what it can take, or as soon as fire is what hit it (`Blazes`, the flames
   themselves `Ambience`'s). One that falls with that on it takes it into its wreck (`CarryFires`, from what its
-  `Scar` showed last): each flame rides down on what its column still holds up, lower as the building lands on it,
-  spits sparks when the last of it is down, gutters out in the heap within a few seconds, and the smoke thins away
-  where it hangs over 8 seconds (a `Blaze`'s `Fade`); a tower going over whole takes its fire with it and leaves
-  only its smoke to drift off.
+  `Scar` showed last): each flame stays under the rubble it burned under and rides down on what its column still
+  holds up (`FireLevel`), lower as the building lands on it, with a spit of sparks out of whatever lands on it
+  (`Spit`); once the last of it is down it licks out of the top of the heap and gutters out within a few seconds,
+  and the smoke thins away where it hangs over 8 seconds (a `Blaze`'s `Fade`). A tower going over whole takes its
+  fire with it and leaves only its smoke to drift off.
 - **The heap** is smoothed into a mound with the ground and strewn with what it was (`LowPolyFoliage.cs`): broken
   beams and boards lying down its sides and standing out of it, squared stones thrown about, straw.
 - **The camera** is jolted by a heavy landing near where it looks, less the further off and the further out it is

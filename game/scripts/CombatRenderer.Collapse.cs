@@ -151,16 +151,26 @@ public partial class CombatRenderer
         public uint Seed;
         public bool Live;
         /// <summary>
-        /// The fire it had on it when it fell (see <see cref="Scar"/>), which goes on in what is left of it: for each
-        /// spot the block it stood in, how high its flame (none if 0), its seed and how thick its smoke (none if
-        /// 0); and how black that smoke was. Nothing for one that had none.
+        /// The fire it had on it when it fell (see <see cref="Scar"/>), which goes on in what is left of it, and how
+        /// black its smoke was. Nothing for one that had none.
         /// </summary>
-        public List<(int X, int Y, int Z, float Size, float Seed, float Smoke)>? Fires;
+        public List<Carried>? Fires;
         public float Dark;
         public Vector3 Mid => new((X0 + X1) * 0.5f, Base, (Z0 + Z1) * 0.5f);
     }
 
-    /// <summary>A timber of a burning wreck that burned through (see <see cref="BurntBlock"/>).</summary>
+    /// <summary>
+    /// One of the fires a building had on it when it fell, in its wreck: the block it stood in, how many blocks of
+    /// rubble lay on it there, the level (blocks) of what lies on it now, how high its flame (none if 0), its seed
+    /// and how thick its smoke (none if 0).
+    /// </summary>
+    private struct Carried
+    {
+        public int X, Y, Z, Deep, Top;
+        public float Size, Seed, Smoke;
+    }
+
+    /// <summary>A timber of a burning wreck that burned through (see <see cref="BurntBlock"/>), or a spit of sparks out of a fire that something landed on.</summary>
     private struct Cinder
     {
         public Vector3 At;
@@ -227,8 +237,8 @@ public partial class CombatRenderer
     /// going out over the first part of it; and how long the smoke that one going over whole leaves behind hangs.
     /// </summary>
     private const float GutterLife = 8f * Tps, DriftLife = 3.5f * Tps;
-    /// <summary>Ticks in which a falling building's fire comes up out of the rubble it burned under.</summary>
-    private const float BreakOut = 8f;
+    /// <summary>Ticks in which the fire under a heap comes up to lick out of the top of it, once the last of the building is down.</summary>
+    private const float LickOut = 16f;
 
     // ---- the light of the hour, and the wind ----
 
@@ -457,8 +467,13 @@ public partial class CombatRenderer
                     {
                         var (at, h) = scar.Spots[k];
                         float r = (h >> 8 & 255) / 255f;
-                        f.Fires.Add(((int)MathF.Floor(at.X / bs), (int)MathF.Floor(at.Y / bs), (int)MathF.Floor(at.Z / bs),
-                            k < scar.Flames ? scar.Size * (0.8f + 0.5f * r) : 0f, r, k < scar.Smokes ? scar.Smoke : 0f));
+                        int x = (int)MathF.Floor(at.X / bs), y = (int)MathF.Floor(at.Y / bs), z = (int)MathF.Floor(at.Z / bs);
+                        int top = FireLevel(x, y, z);
+                        f.Fires.Add(new Carried
+                        {
+                            X = x, Y = y, Z = z, Deep = Math.Max(0, top - y), Top = top,
+                            Size = k < scar.Flames ? scar.Size * (0.8f + 0.5f * r) : 0f, Seed = r, Smoke = k < scar.Smokes ? scar.Smoke : 0f,
+                        });
                     }
                     _firesCarried++;
                     _blazedAt = -1; // looked at anew this tick: its fire is the wreck's from now on
@@ -479,16 +494,20 @@ public partial class CombatRenderer
                 f.Ended = tick - 1;
                 // The last of it down on its fire: a spit of sparks and a curl of black smoke out of the heap at each flame.
                 if (f.Fires == null || f.Style == CollapseStyle.Toppled) continue;
-                foreach (var (x, y, z, size, _, _) in f.Fires)
-                {
-                    if (size <= 0f || !_fog.Sees(x, z)) continue;
-                    _cinders.Add(new Cinder
-                    {
-                        At = new Vector3(x + 0.5f, FireLevel(x, y, z) + 0.2f, z + 0.5f) * bs, X = x, Z = z,
-                        Born = tick - 1, Seed = Mix(f.Seed ^ (uint)(x * 73856093) ^ (uint)(z * 83492791)),
-                    });
-                }
+                foreach (var c in f.Fires)
+                    if (c.Size > 0f) Spit(c.X, FireLevel(c.X, c.Y, c.Z), c.Z, tick, f.Seed);
             }
+    }
+
+    /// <summary>Sparks spat out of a fire at the top of column (x, z), at the level <paramref name="top"/> (blocks), by what landed on it.</summary>
+    private void Spit(int x, int top, int z, long tick, uint seed)
+    {
+        if (!_fog.Sees(x, z)) return;
+        _cinders.Add(new Cinder
+        {
+            At = new Vector3(x + 0.5f, top + 0.2f, z + 0.5f) * ChunkMesher.BlockSize, X = x, Z = z, Born = tick - 1,
+            Seed = Mix(seed ^ (uint)tick * 2654435761u ^ (uint)(x * 73856093) ^ (uint)(top * 19349663) ^ (uint)(z * 83492791)),
+        });
     }
 
     /// <summary>The pieces going over: each taken up when it is first seen.</summary>
@@ -680,11 +699,12 @@ public partial class CombatRenderer
     }
 
     /// <summary>
-    /// The fire a building had on it when it fell, going on in what is left of it: each flame breaks out of the
-    /// rubble it burned under, rides down on whatever its column still holds up, lower as more of the building lands
-    /// on it, and sits on the heap once that is down, where it gutters and goes out, each in its own time, and the
-    /// smoke thins away after it. One that goes over whole takes its fire with it, and only the smoke it left in the
-    /// air hangs where it stood and drifts off.
+    /// The fire a building had on it when it fell, going on in what is left of it. Each flame stays under the rubble
+    /// it burned under and rides down on whatever its column still holds up; what lands on it buries it as deep
+    /// again, and sparks spit out of what covers it; it gets lower as more of the building comes down on it. Once
+    /// the last of it is down the flame licks out of the top of the heap, gutters and goes out, each in its own
+    /// time, and the smoke thins away after it. One that goes over whole takes its fire with it, and only the smoke
+    /// it left in the air hangs where it stood and drifts off.
     /// </summary>
     private void CarryFires(Fall f, long tick)
     {
@@ -694,25 +714,40 @@ public partial class CombatRenderer
         float gone = over ? (float)(tick - f.Born) / DriftLife : f.Ended < 0 ? 0f : (float)(tick - f.Ended) / GutterLife;
         if (gone >= 1f) return;
         float left = 1f - gone;
-        // Buried as it comes down: the flames are two fifths lower by the time the last of it has landed on them.
+        // Smothered as it comes down: the flames are two fifths lower by the time the last of it has landed on them.
         float under = f.Wreck is { } w && w.Ends > f.Born ? Math.Clamp((float)((tick - f.Born) / (w.Ends - f.Born)), 0f, 1f) : 1f;
-        foreach (var (x, y, z, size, seed, smoke) in f.Fires!)
+        // As deep under the rubble as it burned, until the heap is down; then up through it.
+        float buried = f.Ended < 0 ? 1f : Math.Clamp(1f - (float)(tick - f.Ended) / LickOut, 0f, 1f);
+        var fires = f.Fires!;
+        for (int k = 0; k < fires.Count; k++)
         {
-            float flame = over ? 0f : size * (1f - 0.4f * under) * (1f - gone * (2.2f + 1.6f * seed));
+            var c = fires[k];
+            float flame = over ? 0f : c.Size * (1f - 0.4f * under) * (1f - gone * (2.2f + 1.6f * c.Seed));
             if (flame < 0.3f) flame = 0f;
-            if (flame <= 0f && smoke <= 0f) continue;
-            // Out of the rubble it burned under as the building opens up: on top of it within the first moments.
-            float level = (over ? y : Mathf.Lerp(y, FireLevel(x, y, z), Math.Clamp((float)(tick - f.Born) / BreakOut, 0f, 1f))) * bs;
+            if (flame <= 0f && c.Smoke <= 0f) continue;
+            float level = c.Y;
+            if (!over)
+            {
+                int top = FireLevel(c.X, c.Y, c.Z);
+                if (top != c.Top)
+                {
+                    // More of the building has landed on it: sparks out of what covers it now.
+                    if (top > c.Top && flame > 0f) Spit(c.X, top, c.Z, tick, f.Seed + (uint)k);
+                    c.Top = top;
+                    fires[k] = c;
+                }
+                level = top - c.Deep * buried;
+            }
             // Greyer as the fire under it dies, and thinner: slowly at first, gone at the end.
-            _blazes.Add(new Blaze(new Vector3((x + 0.5f) * bs, level + 0.05f * bs, (z + 0.5f) * bs), flame, seed, smoke,
+            _blazes.Add(new Blaze(new Vector3((c.X + 0.5f) * bs, (level + 0.05f) * bs, (c.Z + 0.5f) * bs), flame, c.Seed, c.Smoke,
                 Mathf.Lerp(f.Dark, f.Dark * 0.45f, gone), 0f, left * Mathf.Sqrt(left)));
         }
     }
 
     /// <summary>
-    /// The level (blocks) a fire that stood in the block (x, y, z) of a building stands at in its wreck: down on
-    /// whatever is left under it as that goes, and up on top of whatever has landed on it. Not the top of its
-    /// column, where a roof may still hang over the breach it burns in.
+    /// The level (blocks) of what a fire that stood in the block (x, y, z) of a building has to stand on in its
+    /// wreck: down on whatever is left under it as that goes, and the top of whatever lies on it. Not the top of
+    /// its column, where a roof may still hang over the breach it burns in.
     /// </summary>
     private int FireLevel(int x, int y, int z)
     {
