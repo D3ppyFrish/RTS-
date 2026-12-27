@@ -913,6 +913,17 @@ public sealed class InputScript
                     if (sim.Units.Owner[i] == PlayerControl.LocalPlayer && sim.Heroes.IsHero(i) && sim.GiveRelic(i, relic)) break;
                 return true;
             }
+            case "teach":
+            {
+                // teach RIVAL ROLE N: your side remembers N of its soldiers killed by that rival's troops of ROLE (ranged,
+                // cavalry, caster, siege, line_infantry, heavy_infantry), as if seen (ArmySystem.Learning.cs; scripted runs only).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 4) return true;
+                var role = Enum.Parse<Rts.Sim.Units.UnitRole>(parts[2].Replace("_", ""), ignoreCase: true);
+                sim.Armies.Teach(PlayerControl.LocalPlayer, int.Parse(parts[1], CultureInfo.InvariantCulture), role,
+                    int.Parse(parts[3], CultureInfo.InvariantCulture));
+                return true;
+            }
             case "renown":
             {
                 // renown N: your heroes earn N renown toward their hero levels (scripted runs only).

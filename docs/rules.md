@@ -2046,6 +2046,30 @@ give, right after automation each tick, so a replay gives the same orders again.
   - Lessons only change the orders armies are given through the commands a player could give, so a replay learns the same
     again. `--no-lessons` in the match runner turns learning off for a whole run, and `--lessons` prints what each side
     learned. All numbers are first guesses.
+- **Learning from past battles** (`ArmySystem.Learning.cs`, `ArmyLearningTests`): an army that learns (`Army.Learns`, on for a
+  new army; the Learns button beside Adapts, `ArmyLearnCommand`) fights each rival the way its side's losses to that rival
+  taught, every side's armies alike (computer players' too). The lesson is the rival's bane (see *Banes* above): the kind
+  of their troops that did most of the killing among the side's soldiers, as remembered and fading.
+  - *The rival it faces* (`Army.Facing`): once a second, as it adapts, the player whose soldiers weigh most among the enemy
+    it sees, or with none in sight the owner of the town it attacks.
+  - *What it does* (through adapting, so not with Fixed tactics; `Army.Learned` holds what only the lesson brought on):
+    their archers its bane, it rushes them once they are 35% of the enemy weight (`LessonRushPercent`, not 60%); their
+    riders, it braces for a charge once they are 15% (`LessonBracePercent`, not 30%); their spear lines or heavy infantry,
+    its archers keep away from slow foot once it is 40% (`LessonKitePercent`, not 60%); their mages or siege engines, it
+    goes spread out from the moment it faces them, before any is in sight, and spreads at 10% (`LessonSpreadPercent`).
+    Other banes (sappers, monsters, flyers) teach it nothing yet.
+  - *Counters*: a counter army that learns counts the soldiers lost to each hostile rival's bane as enemies met
+    (`CounterSeen`), so it trains against the bane when none is in sight, and the counter alert and panel say "met".
+  - *The player's word wins*: a battle plan's rules come first (a rule that forces a tactic or keeps one off decides it,
+    and what a rule forces is the plan's, not the lesson's), Fixed tactics turn lessons off with the rest of adapting, and
+    Ignores lessons turns them off for that army alone.
+  - *Telling*: the army panel's Learned line says what it remembers of each rival and what it does about it ("Learned: the
+    Orcs' riders killed 9 of yours, so it braces for their riders' charge sooner (doing so now)"). The first time an army
+    acts on a lesson about a rival it says so (`GameEventKind.ArmyUsesLesson`, a quiet alert: "Army 2 remembers the Orcs'
+    archers (they killed 8 of yours): it closes on their archers sooner"), and a new bane is told too ("Your armies
+    learned: the Orcs' riders did most of the killing").
+  - `ArmySystem.Teach` (test mode, tests and scripted screenshots) gives a side losses to remember. All numbers are first
+    guesses.
 
 Armies are part of the game state. The Army rows of the selection panel (F8, issue #344) form armies and give
 goals, setups and calls; see [Playing](playing.md). All the numbers

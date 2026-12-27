@@ -3796,6 +3796,14 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Turns learning from past battles on or off for the selected army (see <see cref="ArmyLearnCommand"/>).</summary>
+    public void SetArmyLearns(bool on)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmyLearnCommand(LocalPlayer, a.Id, on));
+        Changed?.Invoke();
+    }
+
     /// <summary>Turns reading the battle on or off for the selected army (see <see cref="ArmySenseCommand"/>).</summary>
     public void SetArmySense(bool on)
     {
@@ -5647,6 +5655,7 @@ public partial class PlayerControl : Node
                $"army_body={(a != null ? a.Members.Count(a.InBody) : 0)} army_goal={(a != null ? Lower(a.Goal) : "none")} " +
                $"army_state={(a != null ? Lower(a.State) : "none")} army_formation={(a?.Formation == true ? 1 : 0)} army_siege={(a?.Siege == true ? 1 : 0)} army_siege_step={(a != null ? Lower(a.Step) : "none")} " +
                $"army_counters={(a?.Counters == true ? 1 : 0)} army_counter={(a != null && _sim.Armies.CounterPlan(a).Unit is { } cu ? cu.Id : "none")} " +
+               $"army_learns={(a?.Learns == true ? 1 : 0)} army_learned={(a is { Learned: not ArmyTactic.None } ? Lower(a.Learned).Replace(", ", "+") : "none")} " +
                $"army_adapts={(a?.Adapts == true ? 1 : 0)} army_tactics={(a is { Tactics: not ArmyTactic.None } ? Lower(a.Tactics).Replace(", ", "+") : "none")} " +
                $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} army_kept={(a is { Keep: true } ? a.KeptAt : 0)} " +
                $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +

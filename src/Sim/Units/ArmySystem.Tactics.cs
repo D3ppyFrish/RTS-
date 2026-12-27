@@ -30,7 +30,8 @@ public enum ArmyTactic : ushort
 
 /// <summary>
 /// What an army makes of the enemy it faces (see <see cref="ArmySystem.ReadEnemy"/>): the enemy's weight in a fight
-/// (<see cref="ArmySystem.Power"/>) in all and by kind, and where the kinds that matter stand.
+/// (<see cref="ArmySystem.Power"/>) in all and by kind, where the kinds that matter stand, and the player (not the wilds)
+/// with the most weight there (<c>Lead</c>, -1 for none).
 /// </summary>
 public readonly record struct EnemyMix(
     long Total,
@@ -44,7 +45,8 @@ public readonly record struct EnemyMix(
     int RiderX,
     int RiderZ,
     int RangedX,
-    int RangedZ);
+    int RangedZ,
+    int Lead = -1);
 
 /// <summary>
 /// Adapting to the enemy (see "Adapting to the enemy" under Armies in docs/rules.md): once a second an army going about
@@ -140,6 +142,7 @@ public sealed partial class ArmySystem
         int soft = 0, nr = 0, ng = 0, big = -1;
         long bigP = 0;
         bool charging = false, home = false;
+        Array.Clear(_leadWeight);
         long r2 = (long)SizeUpRadius * SizeUpRadius, b2 = (long)BraceRadius * BraceRadius, n2 = (long)BraceNear * BraceNear;
         for (int t = 0; t < u.Count; t++)
         {
@@ -151,6 +154,7 @@ public sealed partial class ArmySystem
             if (p == 0) continue;
             var def = _sim.Content.Units[u.Def[t]];
             total += p;
+            if (APlayer(u.Owner[t])) _leadWeight[u.Owner[t]] += p;
             if (def.Splash > Fix64.Zero && !def.BuildingsOnly) area += p;
             if (Soft(def)) soft++;
             if (p > bigP || p == bigP && big >= 0 && u.Id[t] < u.Id[big]) (big, bigP) = (t, p);
@@ -174,10 +178,16 @@ public sealed partial class ArmySystem
         }
         // A great foe: much of the enemy's weight in one, and far tougher than the army's soldiers.
         if (big >= 0 && (bigP * 100 < total * BigPercent || _sim.MaxHpOf(big) < BigHpTimes * AverageHp(a))) big = -1;
+        int lead = -1;
+        for (int p = 0; p < _leadWeight.Length; p++)
+            if (_leadWeight[p] > 0 && (lead < 0 || _leadWeight[p] > _leadWeight[lead])) lead = p;
         return new EnemyMix(total, area, riders, ranged, slow, soft, big, charging && !home,
             nr > 0 ? (int)(rx / nr) : a.PosX, nr > 0 ? (int)(rz / nr) : a.PosZ,
-            ng > 0 ? (int)(gx / ng) : a.PosX, ng > 0 ? (int)(gz / ng) : a.PosZ);
+            ng > 0 ? (int)(gx / ng) : a.PosX, ng > 0 ? (int)(gz / ng) : a.PosZ, lead);
     }
+
+    /// <summary>The weight of each player's soldiers in sight, as <see cref="ReadEnemy"/> sums it.</summary>
+    private readonly long[] _leadWeight = new long[Simulation.WildPlayer];
 
     /// <summary>True if a unit of this kind is soft and worth riding down: a caster, a healer or a siege engine.</summary>
     private static bool Soft(UnitDef def) =>
@@ -261,15 +271,35 @@ public sealed partial class ArmySystem
                 && !Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), u.X[f].FloorToInt(), u.Z[f].FloorToInt(), BraceNear)) fighting++;
         bool engaged = fighting * 2 >= body.Count && body.Count > 0;
         var t = ArmyTactic.None;
+        // What the army learned of the rival it faces (ArmySystem.Learning.cs): the kind of their troops that kept killing
+        // its side's soldiers is met sooner. Learned holds the tactics that only the lesson brought on.
+        var foe = LessonFoeFor(a, mix);
+        var learned = ArmyTactic.None;
         if (mix.Total > 0 && ours > 0)
         {
-            if (mix.Area * 100 >= mix.Total * SpreadPercent) t |= ArmyTactic.Spread;
-            if (!a.Committed && !engaged && mix.Charging && mix.Riders * 100 >= mix.Total * BracePercent && riders * 2 < ours) t |= ArmyTactic.Brace;
+            if (Holds(mix.Area, mix.Total, SpreadPercent)) t |= ArmyTactic.Spread;
+            else if (foe is UnitRole.Caster or UnitRole.Siege && Holds(mix.Area, mix.Total, LessonSpreadPercent)) learned |= ArmyTactic.Spread;
+            if (!a.Committed && !engaged && mix.Charging && riders * 2 < ours)
+            {
+                if (Holds(mix.Riders, mix.Total, BracePercent)) t |= ArmyTactic.Brace;
+                else if (foe == UnitRole.Cavalry && Holds(mix.Riders, mix.Total, LessonBracePercent)) learned |= ArmyTactic.Brace;
+            }
             if (mix.Soft > 0 && riders > 0) t |= ArmyTactic.Hunt;
-            if ((t & ArmyTactic.Brace) == 0 && mix.Ranged * 100 >= mix.Total * RushPercent && melee * 100 >= ours * RushMeleePercent) t |= ArmyTactic.Rush;
-            if (!a.Committed && archers * 100 >= ours * KiteRangedPercent && mix.SlowMelee * 100 >= mix.Total * KitePercent) t |= ArmyTactic.Kite;
+            if (((t | learned) & ArmyTactic.Brace) == 0 && melee * 100 >= ours * RushMeleePercent)
+            {
+                if (Holds(mix.Ranged, mix.Total, RushPercent)) t |= ArmyTactic.Rush;
+                else if (foe == UnitRole.Ranged && Holds(mix.Ranged, mix.Total, LessonRushPercent)) learned |= ArmyTactic.Rush;
+            }
+            if (!a.Committed && archers * 100 >= ours * KiteRangedPercent)
+            {
+                if (Holds(mix.SlowMelee, mix.Total, KitePercent)) t |= ArmyTactic.Kite;
+                else if (foe is UnitRole.LineInfantry or UnitRole.HeavyInfantry && Holds(mix.SlowMelee, mix.Total, LessonKitePercent)) learned |= ArmyTactic.Kite;
+            }
             if (mix.Big >= 0) t |= ArmyTactic.GangUp;
         }
+        // Against a rival whose mages or engines kept killing its soldiers it goes spread out before any is in sight.
+        if (foe is UnitRole.Caster or UnitRole.Siege && ours > 0 && (t & ArmyTactic.Spread) == 0) learned |= ArmyTactic.Spread;
+        t |= learned;
         // Digging in where it holds, against the enemy in sight but not yet on it, or a camp in quiet times (ArmySystem.DigIn.cs).
         var dig = DigPlan(a, body, mix, engaged);
         if (dig != null) t |= ArmyTactic.DigIn;
@@ -289,6 +319,8 @@ public sealed partial class ArmySystem
         if ((t & (ArmyTactic.Brace | ArmyTactic.Rush)) != 0) t &= ~ArmyTactic.DigIn;
         if (!AdaptsNow(a)) t = ArmyTactic.None; // with adapting off, only what its plan forces
         t = (t | planOn) & ~planOff;
+        // What still holds of what only the lesson brought on (a rule of its plan forcing it is the plan's doing, not the lesson's).
+        learned &= t & ~planOn;
         // A spear wall with no riders faces the enemy's middle; a rush with no archers goes at it.
         if ((planOn & (ArmyTactic.Brace | ArmyTactic.Rush)) != 0)
         {
@@ -300,6 +332,7 @@ public sealed partial class ArmySystem
         if (a.Step is SiegeStep.Breaching or SiegeStep.Escalade or SiegeStep.Pouring) t &= ~(ArmyTactic.Rush | ArmyTactic.Brace | ArmyTactic.Kite);
         if ((was & ArmyTactic.Brace) != 0 && (t & ArmyTactic.Brace) == 0) EndBrace(a, fit);
         a.Tactics = t;
+        UseLesson(a, foe, learned & t);
         a.BigFoe = mix.Big >= 0 ? u.Id[mix.Big] : 0;
         // Spreading out, or done rushing: the main body takes fresh orders at once.
         if ((t & ~was & ArmyTactic.Spread) != 0 || (was & ~t & ArmyTactic.Rush) != 0) a.Fresh = true;
@@ -528,6 +561,8 @@ public sealed partial class ArmySystem
         if (a.Tactics == ArmyTactic.None && !a.WallsUp) return;
         if ((a.Tactics & ArmyTactic.Brace) != 0 || a.WallsUp) EndBrace(a, Fit(a));
         a.Tactics = ArmyTactic.None;
+        a.Learned = ArmyTactic.None;
+        a.LessonFoe = UnitRole.Worker;
         a.BigFoe = 0;
     }
 
