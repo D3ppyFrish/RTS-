@@ -54,6 +54,8 @@ public sealed partial class CombatSystem
     public Fix64 StructureMultiplier(UnitDef def, BuildingDef b)
     {
         if (b.Thick && def.Blast) return Fix64.One;
+        // An ooze eats through walls and buildings, thick or not (CombatSystem.Oozes.cs).
+        if (def.Ooze is { } ooze) return Rules.StructureMultiplier(def.Role) * ooze.Corrode / 100;
         var m = Rules.StructureMultiplier(def.Role);
         if (b.Thick && !def.IsRanged && !Rules.StrongAgainstStructures(def.Role)) m *= Rules.Thick;
         return m;

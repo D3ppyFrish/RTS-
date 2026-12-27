@@ -911,6 +911,28 @@ public static class ContentLoader
             return flight;
         }
 
+        /// <summary>An ooze's ways, from <c>"ooze": { "splits": "ooze", "pieces": 2, "engulf": 90, "digest": 4, "corrode": 400, "burns": 200, "feed": 40 }</c>.</summary>
+        private (string? Splits, OozeDef Def)? Ooze(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("ooze", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "ooze", $"{owner.Where}, ooze", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"splits\": \"ooze\", \"pieces\": 2, \"engulf\": 90, \"digest\": 4, \"corrode\": 400, \"burns\": 200 }");
+                return null;
+            }
+            o.Keys("splits", "pieces", "engulf", "digest", "corrode", "burns", "feed");
+            return (o.Str("splits", false), new OozeDef
+            {
+                Pieces = o.Int("pieces", 1, 4, 2),
+                Engulf = o.Int("engulf", 0, 10000, 0),
+                Digest = o.Int("digest", 1, 100, 4),
+                Corrode = o.Int("corrode", 0, 2000, 100),
+                Burns = o.Int("burns", 0, 1000, 100),
+                Feed = o.Int("feed", 0, 10000, 0),
+            });
+        }
+
         /// <summary>A dragon's ways, from <c>"dragon": { "hoard": 1500, "steal": 25, "reach": 7, "wake": 8, "warn": 60, "scorch": 30 }</c>.</summary>
         private DragonDef? Dragon(Obj owner)
         {
@@ -1828,7 +1850,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "befriend", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "incorporeal", "flies", "boss", "dragon", "colossus");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "befriend", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "incorporeal", "flies", "boss", "dragon", "colossus", "ooze");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -2030,8 +2052,19 @@ public static class ContentLoader
             if (def.Role != UnitRole.Hauler && def.Carry > 0 && !(def.Role == UnitRole.Boat && def.Seats > 0))
                 o.Error("only a cart (role hauler) or a ship with seats (a schooner) has a \"carry\"");
             var ride = Ride(o);
+            var ooze = Ooze(o);
+            if (ooze != null && def.Role != UnitRole.Monster) o.Error("only a monster is an \"ooze\"");
+            if (ooze != null && (def.Flies || def.IsRanged || !def.CanAttack)) o.Error("an \"ooze\" fights hand to hand on the ground: it needs \"damage\", no \"range\" over 2 and no \"flies\"");
             _resolve.Add(() =>
             {
+                if (ooze is { } oz)
+                {
+                    UnitDef? into = null;
+                    if (oz.Splits != null && !_db.TryGetUnit(oz.Splits, out into)) o.Error($"\"ooze\": \"splits\" is \"{oz.Splits}\", which is not a unit");
+                    else if (into == def) o.Error("\"ooze\": it cannot split into itself");
+                    else if (into != null && (into.Role != UnitRole.Monster || into.Lair != null)) o.Error($"\"ooze\": it splits into \"{oz.Splits}\", which should be a monster with no lair");
+                    def.Ooze = new OozeDef { Splits = into, Pieces = oz.Def.Pieces, Engulf = oz.Def.Engulf, Digest = oz.Def.Digest, Corrode = oz.Def.Corrode, Burns = oz.Def.Burns, Feed = oz.Def.Feed };
+                }
                 if (ride is { } r)
                 {
                     if (!_db.TryGetUnit(r.Rider, out var rider)) o.Error($"\"ride\": \"rider\" is \"{r.Rider}\", which is not a unit");
@@ -4973,6 +5006,12 @@ public static class ContentLoader
                     h.Add(gore.Run.Raw);
                     h.Add(gore.Blow);
                     h.Add(gore.DownTicks);
+                }
+                if (u.Ooze is { } oozeDef)
+                {
+                    h.Add(229);
+                    h.Add(oozeDef.Splits?.Index ?? -1); h.Add(oozeDef.Pieces); h.Add(oozeDef.Engulf); h.Add(oozeDef.Digest);
+                    h.Add(oozeDef.Corrode); h.Add(oozeDef.Burns); h.Add(oozeDef.Feed);
                 }
                 if (u.Flight is { } flight)
                 {

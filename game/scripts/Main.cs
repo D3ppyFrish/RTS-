@@ -273,6 +273,7 @@ public partial class Main : Node3D
     private WakeRenderer _wakeRenderer = null!;
     private GrappleRenderer _grappleRenderer = null!;
     private KrakenRenderer _krakenRenderer = null!;
+    private OozeRenderer _oozeRenderer = null!;
     private CorruptionRenderer _corruptionRenderer = null!;
     private IceRenderer _iceRenderer = null!;
     private SmokeRenderer _smokeRenderer = null!;
@@ -877,6 +878,9 @@ public partial class Main : Node3D
         _krakenRenderer = new KrakenRenderer();
         _match.AddChild(_krakenRenderer);
         _krakenRenderer.Init(_sim, _fog);
+        _oozeRenderer = new OozeRenderer();
+        _match.AddChild(_oozeRenderer);
+        _oozeRenderer.Init(_sim, _fog);
         _corruptionRenderer = new CorruptionRenderer();
         _match.AddChild(_corruptionRenderer);
         _corruptionRenderer.Init(_sim, _fog);
@@ -1156,6 +1160,7 @@ public partial class Main : Node3D
         _wakeRenderer.UpdateFrame(alpha, (float)delta);
         _grappleRenderer.UpdateFrame(alpha);
         _krakenRenderer.UpdateFrame(alpha, (float)delta);
+        _oozeRenderer.UpdateFrame((float)delta, alpha);
         _corruptionRenderer.UpdateFrame();
         _iceRenderer.UpdateFrame();
         _smokeRenderer.UpdateFrame();
@@ -1808,6 +1813,15 @@ public partial class Main : Node3D
     private static string DescribeOptions() =>
         $"options={(OptionsPanel.IsOpen ? 1 : 0)} hotkeys_page={(OptionsPanel.HotkeysShown ? 1 : 0)} {GameSettings.Describe()} {KeyBindings.Describe()} {HintPopup.Describe()}";
 
+    // Oozes alive now, of every size (CombatSystem.Oozes.cs).
+    private int OozeCount()
+    {
+        int n = 0;
+        for (int i = 0; i < _sim.Units.Count; i++)
+            if (_sim.Content.Units[_sim.Units.Def[i]].Ooze != null) n++;
+        return n;
+    }
+
     /// <summary>UI state for scripted tests.</summary>
     public string DescribeUi()
     {
@@ -1819,7 +1833,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} " +
-               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} conjured={_unitRenderer.Conjured} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 

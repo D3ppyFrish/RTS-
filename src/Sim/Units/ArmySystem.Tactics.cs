@@ -26,6 +26,8 @@ public enum ArmyTactic : ushort
     Escort = 128,
     /// <summary>Holding its ground with the enemy in sight but not yet on it: its soldiers throw up field works that suit the enemy (stakes against riders, trenches against archers, barricades otherwise), and pitch a camp in quiet times.</summary>
     DigIn = 256,
+    /// <summary>Oozes that split under blades: its shots and casters go at them, nobody gangs up on one with blades, and those near one holding a soldier of its side cut it out.</summary>
+    Scorch = 512,
 }
 
 /// <summary>
@@ -296,6 +298,13 @@ public sealed partial class ArmySystem
                 else if (foe is UnitRole.LineInfantry or UnitRole.HeavyInfantry && Holds(mix.SlowMelee, mix.Total, LessonKitePercent)) learned |= ArmyTactic.Kite;
             }
             if (mix.Big >= 0) t |= ArmyTactic.GangUp;
+            // Oozes (CombatSystem.Oozes.cs): blades only split them, so shots and casters take them, and a great ooze is no
+            // great foe to pile on.
+            if (OozesNear(a))
+            {
+                t |= ArmyTactic.Scorch;
+                if (mix.Big >= 0 && _sim.Combat.Splits(mix.Big)) t &= ~ArmyTactic.GangUp;
+            }
         }
         // Against a rival whose mages or engines kept killing its soldiers it goes spread out before any is in sight.
         if (foe is UnitRole.Caster or UnitRole.Siege && ours > 0 && (t & ArmyTactic.Spread) == 0) learned |= ArmyTactic.Spread;
@@ -339,6 +348,7 @@ public sealed partial class ArmySystem
         if ((t & (ArmyTactic.Brace | ArmyTactic.Rush)) == 0) KeepDigging(a, body, engaged);
         if (t == ArmyTactic.None) return false;
 
+        if ((t & ArmyTactic.Scorch) != 0) Scorch(a, body);
         if ((t & ArmyTactic.Hunt) != 0) HuntSoft(a, body);
         if ((t & ArmyTactic.Escort) != 0) EscortColossus(a, body, mine);
         if ((t & ArmyTactic.Topple) != 0) BringDownColossus(a, body, theirs);
@@ -377,6 +387,72 @@ public sealed partial class ArmySystem
             (bestD, best) = (d, (x, z));
         }
         return best;
+    }
+
+    /// <summary>How near (columns) an army's melee soldier goes for an ooze holding one of its side swallowed.</summary>
+    public const int RescueRadius = 12;
+
+    /// <summary>True if the army's player sees an ooze that splits within <see cref="SizeUpRadius"/> of its main body.</summary>
+    private bool OozesNear(Army a)
+    {
+        var u = U;
+        long r2 = (long)SizeUpRadius * SizeUpRadius;
+        for (int t = 0; t < u.Count; t++)
+        {
+            if (!_sim.Combat.Splits(t) || !Raider(a.Owner, t)) continue;
+            if (Dist2(u.X[t].FloorToInt(), u.Z[t].FloorToInt(), a.PosX, a.PosZ) > r2 || !_sim.Vision.SeesUnit(a.Owner, t)) continue;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Against oozes (see <see cref="ArmyTactic.Scorch"/>): each of the army's shooters and casters not on an ooze attacks
+    /// the nearest it sees (one holding a soldier of its side first), and each of its melee soldiers within
+    /// <see cref="RescueRadius"/> of an ooze holding one of its side attacks that ooze. The rest of its blades fight as
+    /// battle sense has them: the small ones first.
+    /// </summary>
+    private void Scorch(Army a, List<int> body)
+    {
+        var u = U;
+        var c = _sim.Combat;
+        long r2 = (long)SizeUpRadius * SizeUpRadius, h2 = (long)RescueRadius * RescueRadius;
+        foreach (int i in body)
+        {
+            if (_taken.Contains(u.Id[i])) continue;
+            var def = _sim.Content.Units[u.Def[i]];
+            bool shoots = (def.IsRanged || CombatSystem.Sears(def)) && def.CanAttack && !def.IsBoat;
+            if (shoots && u.Target[i] != 0 && u.IndexOf(u.Target[i]) is var on && on >= 0 && _sim.Content.Units[u.Def[on]].Ooze != null
+                && (c.HoldsOneOf(on, a.Owner) || !AnyHolding(a))) continue;
+            int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+            int best = -1;
+            long bestD = long.MaxValue;
+            for (int t = 0; t < u.Count; t++)
+            {
+                if (_sim.Content.Units[u.Def[t]].Ooze == null || !Raider(a.Owner, t)) continue;
+                int tx = u.X[t].FloorToInt(), tz = u.Z[t].FloorToInt();
+                if (Dist2(tx, tz, a.PosX, a.PosZ) > r2 || !_sim.Vision.SeesUnit(a.Owner, t)) continue;
+                bool holds = c.HoldsOneOf(t, a.Owner);
+                long d = Dist2(tx, tz, x, z);
+                if (!shoots && (!holds || d > h2)) continue;
+                if (holds) d /= 16; // get them out first
+                if (d >= bestD) continue;
+                best = t;
+                bestD = d;
+            }
+            if (best < 0 || u.Target[i] == u.Id[best]) continue;
+            Issue(new AttackCommand(a.Owner, new[] { u.Id[i] }, u.Id[best]));
+            _taken.Add(u.Id[i]);
+        }
+    }
+
+    /// <summary>True if any ooze holds one of the army's player's units swallowed now.</summary>
+    private bool AnyHolding(Army a)
+    {
+        var u = U;
+        foreach (int s in _sim.Combat.Swallowed)
+            if (u.IndexOf(s) is var t && t >= 0 && u.Owner[t] == a.Owner) return true;
+        return false;
     }
 
     /// <summary>Each of the army's riders attacks the nearest soft foe (caster, healer, engine) in sight, unless on one already.</summary>

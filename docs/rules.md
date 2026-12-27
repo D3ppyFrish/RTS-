@@ -2839,6 +2839,42 @@ areas, and Orcs who beat a wolf keep it.
   **Whoever knocks the pit down** gets 80 food, 120 stone and 60 iron and its whole hoard, and Orcs or Settlers take up
   the **maw tooth** (a relic: +30 hit points, +3 damage). A pit placed in test mode breeds up to raiding strength at once
   and sends its first raid within 5 seconds. All numbers are first guesses for playtesting.
+- **Oozes split and swallow** (`OozeTests`; `great_ooze`, `ooze` and `oozeling` in `data/units.json`, `ooze` on a unit,
+  `OozeDef`, `ooze_pool` in `data/buildings.json`, `CombatSystem.Oozes.cs`, `MonsterSystem.Oozes.cs`): a sunken **ooze
+  pool** of green slime lies in a swamp, ringed with slimed stones. Two **great oozes** keep it: heaps of jelly two
+  blocks across, 240 hit points, speed 2.5, crushing slaps of 12 every 1.6 seconds, sight 9, no blood; the pool breeds
+  another every 75 seconds while it stands, up to four, so only **knocking the pool down** clears it.
+  - **Blades only split them** (`splits`, `pieces`): a great ooze cut down, shot down or struck down splits into **two
+    oozes** (100 hit points, speed 3, slaps of 8) thrown apart where it fell, and each of those into **two oozelings**
+    (35 hit points, speed 4, slaps of 4) that do not split again. A pack of two great oozes is fourteen bodies to cut down
+    with blades.
+  - **Fire and magic burn them away whole** (`burns`, `CombatSystem.Sears`): units whose shots set things alight, lightning
+    and every caster deal **double** to an ooze, and an ooze killed by one boils away in steam with no pieces.
+  - **Swallowed whole** (`engulf`, `digest`, `feed`; `UnitStore.Engulfed`): an ooze's slap on a unit it can hold swallows
+    it: up to 90 hit points for a great ooze, 50 for an ooze, none for an oozeling. Never heroes, machines, boats, flyers,
+    bosses, colossi or other oozes, and one at a time. The swallowed is out of the fight (no blows, no orders, nothing
+    can strike it) and is **digested**, 4% of its hit points a second; one digested heals the ooze 60 (30 for an ooze).
+    **Killing the ooze lets it out alive** where it stood, however it was killed. The owner is told both ways ("An ooze
+    has swallowed one of your workers whole and is digesting it: kill the ooze to cut it out alive"; "Your worker was cut
+    out of the ooze alive").
+  - **They eat through walls** (`corrode`): a great ooze's slaps on buildings land four times as hard as a crushing blow
+    would (an oozeling's twice), however thick the wall.
+  - **Welling up** (`MonsterSystem.ComingPools`): the pool is only marked when the match starts; it wells up at
+    minute 22 and a half with its two great oozes, so until then a match plays as it would without oozes. Someone building
+    by the spot first keeps it from coming at all.
+  - **Raids** (`raid` in its lair): from minute 28, every 5 and a half minutes, two great oozes creep out at the storage
+    of the nearest player within 160 columns, carry off 20 goods each and creep home; the pieces of a raider that splits
+    keep raiding (`MonsterSystem.Split`). The first alert says what answers them.
+  - **Answers**: in every unit's **battle sense** (`TargetWeight`), shooters and casters go for oozes first, melee units
+    rather leave a great ooze or an ooze for others, and everyone goes hard for an ooze holding one of their own or an
+    ally's. Armies that see oozes within 12 columns take up **Scorch** (`ArmyTactic.Scorch`, `ArmySystem.Tactics`): their
+    shooters and casters on the nearest ooze, the holders first, melee only on an ooze holding someone and no longer
+    ganging up on a great ooze. A governed town hall sends up to 4 spare soldiers within its reach, shooters and casters
+    first, at an ooze holding one of its people (`AutomationSystem.Rescue`). Computer players from Easy up send the
+    soldiers at home within 30 columns at an ooze holding one of theirs (`AiPlayer.OozeStep`).
+  **Whoever knocks the pool down** gets 40 food, 60 wood, 40 iron and 80 gold, and Orcs or Settlers take up the **quivering core** (a
+  relic: +30 hit points, +2 damage). Oozes cannot be tamed. A pool placed in test mode breeds up to raiding strength at
+  once and sends its first raid within seconds. All numbers are first guesses for playtesting.
 - **Skinchangers walk in as one of yours** (`SkinchangerTests`; `skinchanger` in `data/units.json`, `guise` in its lair,
   `LairDef.Guise`/`GuiseDef`, `MonsterSystem.Skinchangers.cs`): one **skin hollow** for each 512 by 512 blocks of map lies
   deep in the forest, with forest 12 columns every way round it (`MonsterSystem.DeepIn`), a ring of stakes hung with

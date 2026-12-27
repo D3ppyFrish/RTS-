@@ -587,9 +587,13 @@ public partial class Alerts : VBoxContainer
                 ? $"A {Lower(content.Units[e.Def].Lair!.Sea!.Ship.Name)} is making for your shore with {e.Detail} {Lower(content.Units[e.Def].Name)}s aboard"
                 : content.Units[e.Def].Lair?.Burrow != null
                 ? $"{e.Detail} {Many(content.Units[e.Def].Name)} have dug in at their pit and are tunnelling at your town under the walls: watch for churned earth, and listening posts drive them up"
+                : content.Units[e.Def].Ooze != null
+                ? $"{e.Detail} {Many(content.Units[e.Def].Name)} have crept out of their pool at your town: they eat through walls and swallow whoever they catch. Fire and magic burn them away; blades only split them"
                 : content.Units[e.Def].Flies
                 ? $"{e.Detail} {Many(content.Units[e.Def].Name)} from an eyrie are flying at your town: they come over the walls, so keep archers and towers by your storage"
                 : $"{e.Detail} {Lower(content.Units[e.Def].Name)}s from a war camp are coming to raid your town", AttackColour),
+            GameEventKind.Swallowed => ($"An ooze has swallowed one of your {Many(content.Units[e.Def].Name)} whole and is digesting it: kill the ooze to cut it out alive", AttackColour),
+            GameEventKind.SwallowedFreed => ($"Your {Lower(content.Units[e.Def].Name)} was cut out of the ooze alive", GoodColour),
             GameEventKind.Rumbling => ($"The ground rumbles under your town: {e.Detail} {Many(content.Units[e.Def].Name)} are about to burst up by your storage. Hold your ground there", AttackColour),
             GameEventKind.BurstUp => (e.Detail > 0
                 ? $"A {Lower(content.Units[e.Def].Name)} burst up out of the ground and threw down {e.Detail} of yours"

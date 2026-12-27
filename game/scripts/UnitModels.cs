@@ -99,6 +99,7 @@ public static partial class UnitModels
     private static readonly Color SkinGrey = new(0.6f, 0.58f, 0.55f), SkinFold = new(0.45f, 0.42f, 0.41f);
     private static readonly Color SkinEye = new(0.82f, 0.9f, 0.62f), SkinWorn = new(0.73f, 0.58f, 0.46f), SkinApron = new(0.55f, 0.43f, 0.28f);
     private static readonly Color MawShell = new(0.42f, 0.41f, 0.38f), MawShellDark = new(0.27f, 0.26f, 0.25f);
+    private static readonly Color OozeGreen = new(0.36f, 0.78f, 0.24f), OozeDeep = new(0.18f, 0.5f, 0.12f), OozeLight = new(0.62f, 0.94f, 0.42f), OozeYellow = new(0.66f, 0.86f, 0.24f);
     private static readonly Color MawFlesh = new(0.66f, 0.5f, 0.42f), MawGullet = new(0.32f, 0.08f, 0.08f);
     private static readonly Color MawTooth = new(0.86f, 0.82f, 0.68f), MawDirt = new(0.36f, 0.25f, 0.15f), MawDirtDark = new(0.24f, 0.16f, 0.1f);
     private static readonly Color HarpyFeatherDark = new(0.21f, 0.22f, 0.27f);
@@ -1297,6 +1298,21 @@ public static partial class UnitModels
             .Box(-6, 10, -2, -2, 10, 0, HornetWing).Box(1, 10, -2, 5, 10, 0, HornetWing)        // wings
             .Box(-5, 10, -4, -2, 10, -3, HornetWing).Box(1, 10, -4, 4, 10, -3, HornetWing)
             .Box(-1, 9, -1, 0, 9, -1, TeamDark),                                                // a mark, once it is someone's
+        // The oozes (drawn in play as wobbling jelly by OozeRenderer.cs; these are their icons and their look where jelly is
+        // not drawn): a great ooze, a low dome of green with a dark heart and bubbles in it; an ooze, smaller; an oozeling, a
+        // yellow-green drop.
+        "great_ooze" => new Builder()
+            .Box(-7, 0, -7, 6, 4, 6, OozeGreen).Box(-6, 5, -6, 5, 8, 5, OozeGreen).Box(-4, 9, -4, 3, 10, 3, OozeLight)
+            .Box(-8, 0, -5, 7, 2, 4, OozeDeep).Box(-5, 0, -8, 4, 2, 7, OozeDeep)
+            .Box(-2, 3, -2, 1, 5, 1, OozeDeep).Box(3, 6, 1, 3, 6, 1, OozeLight).Box(-3, 7, -2, -3, 7, -2, OozeLight)
+            .Box(-1, 10, -1, 0, 10, 0, TeamDark),
+        "ooze" => new Builder()
+            .Box(-5, 0, -5, 4, 3, 4, OozeGreen).Box(-4, 4, -4, 3, 6, 3, OozeGreen).Box(-2, 7, -2, 1, 7, 1, OozeLight)
+            .Box(-6, 0, -3, 5, 1, 2, OozeDeep).Box(-1, 2, -1, 0, 3, 0, OozeDeep).Box(2, 5, 1, 2, 5, 1, OozeLight)
+            .Box(-1, 7, -1, 0, 7, 0, TeamDark),
+        "oozeling" => new Builder()
+            .Box(-3, 0, -3, 2, 2, 2, OozeYellow).Box(-2, 3, -2, 1, 4, 1, OozeYellow).Box(-1, 5, -1, 0, 5, 0, OozeLight)
+            .Box(-4, 0, -2, 3, 0, 1, OozeGreen),
         // A rockmaw: a burrowing grub as long as a cart, low and heavy, its back armoured in overlapping plates of grey
         // shell that narrow to the tail, soft pale flesh showing between them and underneath, stubby digging legs, and at the
         // front no face but a round mouth ringed with grinding teeth round a red gullet, earth caked on its plates.
@@ -2196,6 +2212,16 @@ public static partial class UnitModels
             .Box(-1, 9, -1, 0, 12, 0, DeadWood).Box(0, 11, 0, 2, 11, 0, DeadWood)                // the stump's top
             .Box(5, 4, 3, 6, 4, 4, HornetAmber).Box(-6, 1, -3, -6, 1, -2, HornetAmber),
 
+        // The oozes' pool: a ring of slimed stones round a sunken pool of green ooze, with a raised lip of mud and old bones
+        // half swallowed in it.
+        "ooze_pool_band" => new Builder()
+            .Box(-7, 0, -7, 6, 2, 6, Mud).Box(-8, 0, -5, 7, 1, 4, Mud).Box(-5, 0, -8, 4, 1, 7, Mud)
+            .Box(-7, 1, 3, -5, 3, 6, Rock).Box(4, 1, -7, 7, 3, -4, Rock).Box(-7, 3, 4, -6, 3, 5, OozeDeep)
+            .Box(-5, 2, -5, 4, 2, 4, Team),
+        "ooze_pool_head" => new Builder()
+            .Box(-7, 0, -7, 6, 1, 6, Mud)
+            .Clear(-5, 1, -5, 4, 1, 4).Box(-5, 0, -5, 4, 0, 4, OozeGreen).Box(-3, 1, -2, -2, 1, -1, OozeLight).Box(1, 1, 2, 1, 1, 2, OozeLight)
+            .Box(5, 1, -3, 6, 2, 2, Rock).Box(-6, 1, 2, -6, 2, 4, Bone).Box(2, 1, -6, 4, 1, -6, Bone),
         // The rockmaws' pit: a heap of churned earth and broken rock round a dark hole going down into the hill, shed
         // teeth and a cracked shell plate stuck in the rim.
         "maw_pit_band" => new Builder()

@@ -644,6 +644,23 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "untilooze" when parts.Length > 1:
+            {
+                // untilooze swallow|split|burn|free [N [FRAMES]]: until oozes (CombatSystem.Oozes.cs) have swallowed someone,
+                // split, been burnt away or let someone out alive N times in all, giving up after FRAMES frames.
+                var what = parts[1];
+                int want = Int(parts, 2, 1);
+                _until = () => main.Sim is { } sim && (what switch
+                {
+                    "swallow" => sim.Combat.UnitsSwallowed,
+                    "split" => sim.Combat.OozesSplit,
+                    "burn" => sim.Combat.OozesBurnt,
+                    _ => sim.Combat.SwallowedFreed,
+                }) >= want;
+                _untilWhat = $"oozes to {what} {want} times";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
             case "untilambush" when parts.Length > 1:
             {
                 // untilambush STEP [FRAMES]: until an army of yours setting an ambush is at that step (hiding, waiting,

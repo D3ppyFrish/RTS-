@@ -349,6 +349,12 @@ public sealed class UnitDef
     /// <summary>True if the unit flies (see <see cref="Flight"/>).</summary>
     public bool Flies => Flight != null;
     /// <summary>
+    /// An ooze's ways (<c>"ooze"</c>, see <c>CombatSystem.Oozes.cs</c>): it splits into smaller oozes when a blade, a shot
+    /// or a blow kills it (fire and magic burn it away whole), swallows those it strikes, eats through walls and buildings,
+    /// and burns. Null for every other unit.
+    /// </summary>
+    public OozeDef? Ooze { get; internal set; }
+    /// <summary>
     /// A boss's fight (<c>"boss"</c> on a monster, see <c>CombatSystem.Bosses.cs</c>): its telegraphed moves, how long it
     /// stands cracked open after one, and how it changes once wounded. Null for every other unit.
     /// </summary>
@@ -623,6 +629,28 @@ public sealed class FlightDef
     public int Ground { get; init; }
     /// <summary>Ticks it is held down on the ground once brought down (<c>"grounded"</c>, in seconds).</summary>
     public int GroundedTicks { get; init; }
+}
+
+/// <summary>
+/// An ooze's ways (<c>"ooze": { "splits": "ooze", "pieces": 2, "engulf": 90, "digest": 4, "corrode": 400, "burns": 200, "feed": 40 }</c>
+/// on a unit; see <c>CombatSystem.Oozes.cs</c>).
+/// </summary>
+public sealed class OozeDef
+{
+    /// <summary>What it splits into when killed by anything but fire or magic (<c>"splits"</c>); null if it does not split.</summary>
+    public UnitDef? Splits { get; internal set; }
+    /// <summary>How many of <see cref="Splits"/> it splits into (<c>"pieces"</c>).</summary>
+    public int Pieces { get; init; } = 2;
+    /// <summary>The most hit points (at full health) of a unit it swallows when it strikes it (<c>"engulf"</c>; 0 swallows nobody).</summary>
+    public int Engulf { get; init; }
+    /// <summary>Percent of a swallowed unit's most hit points it digests a second (<c>"digest"</c>).</summary>
+    public int Digest { get; init; } = 4;
+    /// <summary>Percent of its blow's usual damage to a building it deals as it eats through it (<c>"corrode"</c>); thick walls do not slow it.</summary>
+    public int Corrode { get; init; } = 100;
+    /// <summary>Percent of a hit's damage it takes from fire and magic (<c>"burns"</c>): torches, fire pots, lightning, casters.</summary>
+    public int Burns { get; init; } = 100;
+    /// <summary>Hit points it heals when someone it swallowed is digested (<c>"feed"</c>).</summary>
+    public int Feed { get; init; }
 }
 
 /// <summary>Where a boss's move lands (see <see cref="BossMoveDef.At"/>).</summary>

@@ -46,7 +46,7 @@ public static class LowPolyDens
         ["wolf"] = Wolf, ["boar"] = Boar, ["stone_giant"] = StoneGiant, ["bog_horror"] = BogHorror, ["giant_crab"] = GiantCrab,
         ["cave_crawler"] = CaveCrawler, ["cave_wyrm"] = CaveWyrm, ["shade_stalker"] = ShadeStalker, ["giant_spider"] = GiantSpider,
         ["giant_hornet"] = GiantHornet, ["gnoll"] = Gnoll, ["pirate"] = Pirate, ["werewolf"] = Werewolf, ["barrow_wight"] = Barrow,
-        ["hydra"] = Hydra, ["dragon"] = Dragon, ["necromancer"] = Necromancer, ["harpy"] = Harpy, ["warlord"] = Warlord, ["rockmaw"] = Rockmaw, ["witch"] = Witch,
+        ["hydra"] = Hydra, ["dragon"] = Dragon, ["necromancer"] = Necromancer, ["harpy"] = Harpy, ["warlord"] = Warlord, ["rockmaw"] = Rockmaw, ["witch"] = Witch, ["great_ooze"] = Ooze,
     };
 
     /// <summary>The den of <paramref name="id"/> ("den" for the plain one, else a monster's id) as a mesh; null if it has no low-poly look.</summary>
@@ -353,6 +353,19 @@ public static class LowPolyDens
         foreach (var (a, b) in new[] { (V(4.2f, 0.2f, 16.2f), V(4.8f, 1.9f, 16.8f)), (V(-8.6f, 0.2f, -17.4f), V(-8.2f, 1.6f, -18.2f)),
                      (V(-1.6f, 0.2f, 15.4f), V(-0.8f, 1.2f, 16.6f)) })
             k.Stick(a, b, 0.35f, 0.05f, MawTooth, 4);
+    }
+
+    private static readonly Color OozeGreen = C(0.36f, 0.78f, 0.24f), OozeDeep = C(0.18f, 0.5f, 0.12f);
+
+    // Oozes: puddles of green slime round the pool, slimed stones, the bones of what they ate.
+    private static void Ooze(LowPolyKit k)
+    {
+        k.Blob(V(-15.5f, 0.15f, -15f), V(3f, 0.25f, 2.4f), OozeGreen, sides: 9, rough: 0.2f);
+        k.Blob(V(15.5f, 0.15f, 14f), V(2.8f, 0.25f, 2.2f), OozeDeep, sides: 9, rough: 0.2f);
+        k.Rock(V(15.5f, 1.4f, -14.5f), V(2f, 1.6f, 1.8f), GiantStoneDark, 0.3f, OozeGreen);
+        k.Rock(V(-15.5f, 1f, 11.5f), V(1.8f, 1.2f, 1.6f), GiantStone, 0.3f, OozeDeep);
+        BoneAt(k, V(-3.5f, 0.3f, 15.5f), V(-0.5f, 0.3f, 16.2f));
+        BoneAt(k, V(-10f, 0.3f, -17.6f), V(-8f, 0.3f, -17f));
     }
 
     private static void Gnoll(LowPolyKit k)

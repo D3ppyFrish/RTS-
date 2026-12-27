@@ -523,6 +523,7 @@ public sealed partial class MonsterSystem
         MixCoves(Mix);
         HashBurrows(Mix);
         HashImpostors(Mix);
+        HashPools(Mix);
         HashBefriend(Mix);
         if (_comingKrakens.Count > 0) HashComingKrakens(Mix);
         if (_krakens.Count > 0) HashKrakens(Mix);
@@ -630,7 +631,14 @@ public sealed partial class MonsterSystem
     /// </summary>
     public List<Lair> PlaceSkinchangers() => PlaceWild(raiders: true, guisers: true);
 
-    private List<Lair> PlaceWild(bool raiders, bool burrowers = false, bool guisers = false)
+    /// <summary>
+    /// Match setup, last of all: the oozes' pools (<see cref="UnitDef.Ooze"/> on the lair's monster), spread as
+    /// <see cref="PlaceRaiders"/> spreads the raiding camps. Last, so everything else is where it was before them. Returns
+    /// the lairs placed.
+    /// </summary>
+    public List<Lair> PlaceOozes() => PlaceWild(raiders: true, oozes: true);
+
+    private List<Lair> PlaceWild(bool raiders, bool burrowers = false, bool guisers = false, bool oozes = false)
     {
         var placed = new List<Lair>();
         var monsters = _sim.Content.WildMonsters;
@@ -639,7 +647,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || (def.Guise != null) != guisers || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Coven != null || def.Warlord != null || def.Kraken != null) continue;
+            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || (def.Guise != null) != guisers || (monster.Ooze != null) != oozes || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Coven != null || def.Warlord != null || def.Kraken != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
@@ -674,6 +682,14 @@ public sealed partial class MonsterSystem
                         return true;
                     }
                     if (aim >= 0 && !InRaidReach(x, z, aim, def.Raid!)) continue;
+                    // An ooze pool is only marked now: it wells up in its swamp, the great oozes crawling out, a raid's wait before
+                    // its first raid (MonsterSystem.Oozes.cs), so until then the match is played as it would be without it.
+                    if (monster.Ooze != null)
+                    {
+                        if (_pools.Exists(h => IntMath.Distance(x, z, h.X, h.Z) < WildGap)) continue;
+                        _pools.Add((k, x, z, Math.Max(1, (def.Raid?.FirstTicks ?? 0) - (def.Raid?.EveryTicks ?? 0))));
+                        return true;
+                    }
                     // An eyrie goes up on the hilltop: the highest ground round where it would be (MonsterSystem.Flyers.cs).
                     if (def.Perch && !Perch(ref x, ref z, def.Biome!.Value, aim, def.Raid)) continue;
                     if (Place(monster, x, z) is { } lair)
@@ -1252,6 +1268,7 @@ public sealed partial class MonsterSystem
         // A bandit lying in wait that died or was beaten lies in wait no more.
         if (_waiting.Count > 0) _waiting.RemoveAll(id => U.IndexOf(id) is var i && (i < 0 || !IsWild(i)));
         if (_hollows.Count > 0) ComeHome(tick); // skin hollows coming into the world (MonsterSystem.Skinchangers.cs)
+        if (_pools.Count > 0) WellUp(tick); // ooze pools welling up in the swamps (MonsterSystem.Oozes.cs)
         _founded.Clear();
         foreach (var lair in _lairs)
         {
