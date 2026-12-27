@@ -3590,8 +3590,10 @@ takes it, so rivals race for the same prize (`Units/BountySystem.cs`, `BountyTes
   together times damage a second together, `CanBeat`); once on a hunt it keeps on while it outweighs them at all. It goes
   where it sees the monster, else where the board says it was last seen; got there and seeing nothing, it gives that one
   up until the monster is seen doing harm somewhere else. Monsters at sea and under the ground are not for it.
-- **Computer players** (Easy up) send their hunting parties at a lair with a bounty on one of its pack before any other
-  in reach, as at a camp that raided them, and know where it is from the board (`AiPlayer.Bountied` in `AiPlayer.Hunt.cs`).
+- **Computer players** (Easy up) send their hunting parties at a lair they know of with a bounty on one of its pack
+  sooner than at others: it counts as half as far (a camp that raided them still goes first; `AiPlayer.Bountied` in
+  `AiPlayer.Hunt.cs`). The board does not tell them where an unknown den is, so a bounty never draws them off after a
+  lair they would not otherwise hunt.
 - **In the game** (`BountyBoard.cs`, `BountyRenderer.cs`): a gold *Wanted* button under the top bar names the richest
   bounty ("Wanted: stone giant 212 gold, +1 more"), its tooltip is the whole board, and each click looks at the next
   wanted monster. A gold coin turns over each wanted monster you can see, its price under it. A claim throws a burst of
