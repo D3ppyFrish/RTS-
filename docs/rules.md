@@ -1489,6 +1489,13 @@ its commands played back ends the same. An order of the player's always comes fi
   most dry land (16 columns beyond). A side that is mostly water, or off the map, is left open. It lays a side
   only when it can pay for all of it, and the next once no wall site on the ring is still going up; a column
   that loses its wall is laid again the same way.
+  **Work camps** (issue #51, `AutomationSystem.GovernorCamps.cs`, `GovernorCampTests`): any governor watches where its
+  town's workers gather. When at least 3 of them (`CampWorkers`) cut, dig or pick within 12 columns of each other
+  (`CampGroup`), at least 18 columns from the nearest storage (`CampFar`) and within 48 columns of the hall, it puts a
+  storehouse by them (within 8 columns of the middle of their work, `CampSlack`), so they stop walking every load back
+  to the hall. In Zones mode it goes only where an industry zone has room there; in On mode anywhere but a keep-clear
+  zone. It comes after a house, a farm and a quarry, before what the focus wants, and a town has at most 4 storehouses
+  (`CampMost`). Its goods are carried out to it like any far site's. The numbers are first guesses for playtesting.
   **Strengthening the wall** (issue #423, `AutomationSystem.GovernorStrengthen.cs`): a governor that walls its
   town also upgrades that wall, the ring of a Defence governor, the side toward the enemy of another governor in
   On mode, or the wall zones in Zones mode; walls you laid anywhere else are left as they are. Once nothing else is
@@ -1514,7 +1521,8 @@ its commands played back ends the same. An order of the player's always comes fi
   wood, and 60 stone when it takes stone, stay in hand after paying. The automatic workers build it like any
   upgrade. All numbers are first guesses for playtesting.
   **Roads** (`AutomationSystem.GovernorRoads.cs`, `GovernorRoadTests`): once you have the Roads tech, a governor (Zones
-  or On) paves its town, every 20 seconds (`RoadTicks`) when nothing else was ordered that turn and you have 8 workers,
+  or On) paves its town, every 20 seconds (`RoadTicks`) when no building, blueprint or wall was ordered that turn and you have 8 workers
+  (ahead of upgrading the town and strengthening the wall, which would otherwise spend the stone down first),
   one road at a time, as your road tool would (1 stone a block). First a road from the hall to each finished storehouse
   of the town, then from the town's nearest storage to each quarry, mine and smelter, nearest the hall first; then a
   **link road** to your nearest other finished town hall within 192 columns (`LinkFar`), straight from hall to hall in

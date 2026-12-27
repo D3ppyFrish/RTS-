@@ -159,10 +159,11 @@ public sealed partial class AutomationSystem
             else if (mode == GovernorMode.Zones ? LayWallZones(p)
                 : focus == GovernorFocus.Defence ? LayWall(p, s, cx, cz)
                 : NearestThreat(p, cx, cz) != null && LayWall(p, s, cx, cz, threatOnly: true)) { Refresh(); Note(hall, s, GovernorTask.Walling); }
+            // A road on its turn comes before the upgrades and the wall: it is cheap, and those would spend the stone down first.
+            else if ((_sim.Tick + hall.Id) % RoadTicks == 0 && LayRoad(p, hall, s)) { Refresh(); Note(hall, s, GovernorTask.Paving); } // roads (GovernorRoads)
             else if (UpgradeTown(p, hall, s, focus, mode, cx, cz)) { Refresh(); Note(hall, s, GovernorTask.Upgrading); } // issue #445
             else if (StrengthenWall(p, s, focus, mode, cx, cz)) { Refresh(); Note(hall, s, GovernorTask.Strengthening); } // issue #423
             else if (GrowSpeciality(p, hall, s, mode, cx, cz) is { } grown) { Refresh(); Note(hall, s, GovernorTask.Building, grown); } // AutomationSystem.GovernorSpeciality.cs
-            else if ((_sim.Tick + hall.Id) % RoadTicks == 0 && LayRoad(p, hall, s)) { Refresh(); Note(hall, s, GovernorTask.Paving); } // roads (GovernorRoads)
         }
         else if (SiteGoingUp(p, cx, cz) is { } going) Note(hall, s, GovernorTask.Building, going);
 
@@ -344,8 +345,9 @@ public sealed partial class AutomationSystem
             return (def, x, z);
         if (WantsQuarry(p, s, cx, cz) && (def = QuarryFor(p, Good.Stone)) != null && Spot(p, def, hall, mode, out x, out z))
             return (def, x, z);
+        if (WantedCamp(p, mode, cx, cz) is { Def: not null } c) return c; // a storehouse by far work (AutomationSystem.GovernorCamps.cs)
 
-        bool threat = mode == GovernorMode.On && s.Workers >= ThreatWorkers && NearestThreat(p, cx, cz) != null;
+        bool threat =mode == GovernorMode.On && s.Workers >= ThreatWorkers && NearestThreat(p, cx, cz) != null;
         switch (focus)
         {
             case GovernorFocus.Growth:
