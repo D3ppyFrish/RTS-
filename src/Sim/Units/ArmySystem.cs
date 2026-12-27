@@ -230,6 +230,18 @@ public sealed class Army
     public int BraceZ { get; internal set; }
     /// <summary>It locked the shields of soldiers that can for this brace: they come down when the charge is over.</summary>
     internal bool WallsUp;
+    /// <summary>How many of its archers stand on the high ground over the enemy, or are on their way up (see <c>ArmySystem.Terrain.cs</c>), as of its last look.</summary>
+    public int Perched { get; internal set; }
+    /// <summary>The ground it draws a stronger enemy onto (column X, Z) and what makes it good (see <c>ArmySystem.Terrain.cs</c>).</summary>
+    public int BaitX { get; internal set; }
+    public int BaitZ { get; internal set; }
+    public GroundWhy BaitWhy { get; internal set; }
+    /// <summary>The enemy came on to it there, and it fights them on its ground.</summary>
+    public bool BaitSprung { get; internal set; }
+    /// <summary>How many times it has drawn an enemy onto good ground.</summary>
+    public int Baits { get; internal set; }
+    /// <summary>Until when it waits (or fights) on that ground, and before when it does not draw back again (ticks).</summary>
+    internal long BaitUntil, BaitNext;
     /// <summary>Its siege tower rolling up to the wall (unit id), or 0.</summary>
     public int Tower { get; internal set; }
     /// <summary>The foot of the ladder its sappers raise (column X, Z), or -1.</summary>
@@ -527,6 +539,10 @@ public sealed partial class ArmySystem
         if (a.Joint != JointStep.Helping) a.Joint = JointStep.None;
         EndSiege(a);
         (a.StandX, a.StandZ) = Holds(goal) ? GoodGround(a.X, a.Z) : (a.X, a.Z);
+        // A goal given now is the player's word: it does not draw back from it on its own for a while (ArmySystem.Terrain.cs).
+        a.Tactics &= ~ArmyTactic.Bait;
+        a.BaitSprung = false;
+        a.BaitNext = Math.Max(a.BaitNext, _sim.Tick + (long)BaitGraceSeconds * Tps);
         Resume(a);
         SetAmbush(a); // an ambush picks its cover (ArmySystem.Ambush.cs)
     }
@@ -1465,6 +1481,7 @@ public sealed partial class ArmySystem
             if (a.Crossing is { } cr) { Mix(cr.Mouth.X); Mix(cr.Mouth.Z); Mix(cr.Exit.X); Mix(cr.Exit.Z); Mix(cr.Deep); }
             Mix(a.Learns ? 1 : 0); Mix(a.Facing); Mix((int)a.LessonFoe); Mix((int)a.Learned); Mix(a.ToldLesson);
             Mix(a.Adapts ? 1 : 0); Mix((int)a.Tactics); Mix((int)a.DigKind); Mix(a.BigFoe); Mix(a.BraceX); Mix(a.BraceZ); Mix(a.WallsUp ? 1 : 0);
+            Mix(a.Perched); Mix(a.BaitX); Mix(a.BaitZ); Mix((int)a.BaitWhy); Mix(a.BaitSprung ? 1 : 0); Mix(a.Baits); Mix(a.BaitUntil); Mix(a.BaitNext);
             Mix(a.Host); Mix((int)a.Joint); Mix(a.SideX); Mix(a.SideZ); Mix(a.HelpFor);
             Mix((int)a.Plan); Mix(a.Acting); Mix(a.FaceX); Mix(a.FaceZ); Mix(a.Rules.Count);
             foreach (var r in a.Rules) Mix((int)r.When << 8 | (int)r.Do);

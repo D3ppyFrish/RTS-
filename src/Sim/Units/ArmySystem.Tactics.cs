@@ -28,6 +28,12 @@ public enum ArmyTactic : ushort
     DigIn = 256,
     /// <summary>Oozes that split under blades: its shots and casters go at them, nobody gangs up on one with blades, and those near one holding a soldier of its side cut it out.</summary>
     Scorch = 512,
+    /// <summary>The enemy in sight: its archers take the high ground over them (ArmySystem.Terrain.cs).</summary>
+    Perch = 1024,
+    /// <summary>A stronger enemy coming at it: it draws them onto good ground of its own (a hill, a narrow way, woods before it against riders) rather than meet them in the open.</summary>
+    Bait = 2048,
+    /// <summary>Its riders keep to the open: they leave foes in the woods and bog to the foot and step out of rough ground.</summary>
+    OpenGround = 4096,
 }
 
 /// <summary>
@@ -324,6 +330,17 @@ public sealed partial class ArmySystem
             t |= ArmyTactic.Brace;
             mix = mix with { RiderX = bx, RiderZ = bz };
         }
+        // Choosing the ground (ArmySystem.Terrain.cs): a stronger enemy drawn onto good ground of its own, its archers up on
+        // the high ground over the enemy, its riders kept to the open.
+        if ((t & (ArmyTactic.Brace | ArmyTactic.Rush)) == 0 && (planOn & (ArmyTactic.Brace | ArmyTactic.Rush)) == 0 && BaitNow(a, engaged, ours, was))
+            t |= ArmyTactic.Bait;
+        else if ((was & ArmyTactic.Bait) != 0) EndBait(a);
+        var field = archers > 0 || (t & ArmyTactic.Bait) != 0 ? ReadField(a, false) : default;
+        bool standing = (t & (ArmyTactic.Bait | ArmyTactic.Brace)) != 0 || fighting > 0
+                        || Holds(a.Goal) && !Far(a.PosX, a.PosZ, a.StandX, a.StandZ, HoldRadius);
+        if (archers > 0 && field.Count > 0 && standing) t |= ArmyTactic.Perch;
+        if (riders > 0 && mix.Total > 0 && RoughNear(a, body)) t |= ArmyTactic.OpenGround;
+        if ((t & ArmyTactic.Bait) != 0) t &= ~ArmyTactic.DigIn; // it is on its way to other ground
         // Bracing for a charge or rushing the archers, it has no time to dig.
         if ((t & (ArmyTactic.Brace | ArmyTactic.Rush)) != 0) t &= ~ArmyTactic.DigIn;
         if (!AdaptsNow(a)) t = ArmyTactic.None; // with adapting off, only what its plan forces
@@ -346,16 +363,24 @@ public sealed partial class ArmySystem
         // Spreading out, or done rushing: the main body takes fresh orders at once.
         if ((t & ~was & ArmyTactic.Spread) != 0 || (was & ~t & ArmyTactic.Rush) != 0) a.Fresh = true;
         if ((t & (ArmyTactic.Brace | ArmyTactic.Rush)) == 0) KeepDigging(a, body, engaged);
+        if ((t & ArmyTactic.Perch) == 0) a.Perched = 0;
         if (t == ArmyTactic.None) return false;
 
         if ((t & ArmyTactic.Scorch) != 0) Scorch(a, body);
         if ((t & ArmyTactic.Hunt) != 0) HuntSoft(a, body);
+        if ((t & ArmyTactic.OpenGround) != 0) KeepToOpen(a, body);
         if ((t & ArmyTactic.Escort) != 0) EscortColossus(a, body, mine);
         if ((t & ArmyTactic.Topple) != 0) BringDownColossus(a, body, theirs);
         if ((t & ArmyTactic.GangUp) != 0 && (mix.Big < 0 || mix.Big != theirs)) GangUp(a, body, mix.Big); // a colossus: only what hurts it
         if ((t & ArmyTactic.Kite) != 0) KeepAway(a, body, archerSpeed);
+        if ((t & ArmyTactic.Perch) != 0 && !Perch(a, body, field)) a.Tactics &= ~ArmyTactic.Perch;
         if ((t & ArmyTactic.Rush) != 0) Rush(a, body, mix, (was & ArmyTactic.Rush) == 0);
         if ((t & ArmyTactic.DigIn) != 0 && dig != null) DigIn(a, body, dig.Value);
+        if ((t & ArmyTactic.Bait) != 0)
+        {
+            HoldBait(a, body, field, (was & ArmyTactic.Bait) == 0);
+            return true;
+        }
         if ((t & ArmyTactic.Brace) != 0)
         {
             Brace(a, body, mix, (was & ArmyTactic.Brace) == 0);
@@ -636,6 +661,8 @@ public sealed partial class ArmySystem
     {
         if (a.Tactics == ArmyTactic.None && !a.WallsUp) return;
         if ((a.Tactics & ArmyTactic.Brace) != 0 || a.WallsUp) EndBrace(a, Fit(a));
+        if ((a.Tactics & ArmyTactic.Bait) != 0) EndBait(a);
+        a.Perched = 0;
         a.Tactics = ArmyTactic.None;
         a.Learned = ArmyTactic.None;
         a.LessonFoe = UnitRole.Worker;
