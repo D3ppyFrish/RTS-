@@ -104,6 +104,8 @@ public static partial class Sculpted
         ["boar"] = (BeastBlow.Gore, true, RiderBlow.None),
         ["deer"] = (BeastBlow.Gore, true, RiderBlow.None),
         ["pack_pony"] = (BeastBlow.Rear, true, RiderBlow.None),
+        // The blight brute walks on its knuckles and rears to hammer down with them.
+        ["blight_brute"] = (BeastBlow.Rear, false, RiderBlow.None),
         // Horses carry the blow in; a wolf, a boar and a stag strike with their riders.
         ["rider"] = (BeastBlow.Ridden, false, RiderBlow.Lance),
         ["lancer"] = (BeastBlow.Ridden, false, RiderBlow.Lance),

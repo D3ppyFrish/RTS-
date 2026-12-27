@@ -613,6 +613,12 @@ public sealed record ArmySenseCommand(int PlayerId, int Army, bool On) : Command
 public sealed record ArmySiegeCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
 /// <summary>
+/// How the player's army gets into a walled town under its siege plan (see <c>Units/ArmySystem.Approach.cs</c>): break
+/// through, over the wall, under it, or silence the towers first; <see cref="Units.SiegeApproach.Auto"/> leaves it to the army.
+/// </summary>
+public sealed record ArmySiegeApproachCommand(int PlayerId, int Army, Units.SiegeApproach Approach) : Command(PlayerId);
+
+/// <summary>
 /// Turns adapting to the enemy on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Tactics.cs): on,
 /// it reads the enemy in front of it and changes how it fights to suit; off, it fights the same way whatever it faces.
 /// </summary>
@@ -624,6 +630,20 @@ public sealed record ArmyTacticsCommand(int PlayerId, int Army, bool On) : Comma
 /// every rival alike.
 /// </summary>
 public sealed record ArmyLearnCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
+/// <summary>
+/// Turns swapping out the wounded on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Rotation.cs):
+/// on, a hurt soldier at the front changes places with a fresh one and rests behind the line until it is fit; off, each fights
+/// where it stands until it is badly hurt.
+/// </summary>
+public sealed record ArmyRotateCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
+/// <summary>
+/// Marks the player's soldiers as stepped back behind the line (on) or back in it (off): one stepped back chases nobody from
+/// where it rests (see ArmySystem.Rotation.cs). Computer players' waves swap out their wounded with it. Not a
+/// <see cref="UnitsCommand"/>, so the wave's order filters leave it alone.
+/// </summary>
+public sealed record StepBackCommand(int PlayerId, int[] Ids, bool On) : Command(PlayerId);
 
 /// <summary>
 /// Gives the player's army a battle plan (see <see cref="Units.ArmySystem"/>, ArmySystem.Plans.cs): its rules, "when this

@@ -90,7 +90,7 @@ LEGS = ((FUL, FLL), (FUR, FLR), (HUL, HLL), (HUR, HLR))
 #   thin        what is thinner than this share of the height is no body (a spear, a cloak, fur; 0.022 without, and
 #               more by itself while the rider and the beast's head stay in one piece)
 BEASTS = {'wolf': {'tail_to': 0.33}, 'boar': {'head': 0.2}, 'deer': {'nose_under': 0.72, 'head': 0.55}, 'shade_stalker': {},
-          'blight_hound': {}, 'pack_pony': {'tail_to': 0.15, 'head': 0.5},
+          'blight_hound': {}, 'blight_brute': {'head': 0.1}, 'blight_horror': {'head': 0.12}, 'pack_pony': {'tail_to': 0.15, 'head': 0.5},
           'rider': {'rider': True}, 'lancer': {'rider': True}, 'horselord': {'rider': True}, 'outrider': {'rider': True},
           'grave_rider': {'rider': True}, 'dune_captain': {'rider': True}, 'dune_lancer': {'rider': True}, 'dune_outrider': {'rider': True},
           'wolf_rider': {'rider': True}, 'tusker': {'rider': True}, 'wild_huntsman': {'rider': True},

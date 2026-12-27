@@ -23,6 +23,13 @@ public static partial class Sculpted
         return def;
     }
 
+    /// <summary>One with a fish's tail in place of legs (<see cref="RigDef.Tail"/>).</summary>
+    private static RigDef OnATail(RigDef def)
+    {
+        def.Tail = true;
+        return def;
+    }
+
     private static readonly FineMaterial OrcSkin = M(0.5f, 0.7f, 0.3f), OrcSkinDark = M(0.39f, 0.57f, 0.23f), OrcSkinLight = M(0.6f, 0.78f, 0.37f);
     private static readonly FineMaterial OrcEye = new(new Color(1f, 0.28f, 0.1f), Surface.Glow);
     private static readonly FineMaterial Bone = M(0.9f, 0.86f, 0.72f), BoneDark = M(0.74f, 0.69f, 0.55f);
@@ -179,11 +186,12 @@ public static partial class Sculpted
         ["swamp_leviathan"] = LowLit("swamp_leviathan", 5f, 2.5f, Color.Color8(255, 210, 40), Color.Color8(255, 245, 160)),
         ["shadow_oni"] = LowLit("shadow_oni", 4.5f, 2.5f, Color.Color8(190, 90, 255), Color.Color8(240, 200, 255)),
         ["erlking"] = LowLit("erlking", 4.5f, 2.5f, Color.Color8(150, 220, 255), Color.Color8(230, 248, 255)),
-        // The city-states' troops (issue #303, scripts/restyle/citystates.py): Sawyer's Settlers made a troll (grey-green,
-        // long-nosed, a mossy stone back) and merfolk (a scaled fish tail coiled under them, fins for ears); the centaurs
-        // Sawyer's horse rider grown into one beast. The goblins (small, big-headed, yellow-green, long-eared), ogres (half
-        // again as tall, broad, sallow, pot-bellied and tusked) and kobolds (small rust-scaled lizards with bone horns) are
-        // the rigged Meshy Orcs and Reptilians reshaped (scripts/restyle/reshape.py), so they move on bones. The goblins'
+        // The city-states' troops (issue #303): the centaurs are Sawyer's horse rider grown into one beast
+        // (scripts/restyle/citystates.py). The rest are rigged Meshy units reshaped (scripts/restyle/reshape.py), so they
+        // move on bones: the goblins (small, big-headed, yellow-green, long-eared), ogres (half again as tall, broad,
+        // sallow, pot-bellied and tusked) and troll (tall, stooped, long-armed, grey-green, long-nosed, moss and stones
+        // on its back) from the Orcs, the kobolds (small rust-scaled lizards with bone horns) from the Reptilians, the
+        // merfolk (cut at the waist and set on a scaled fish tail, fins for ears) from the Elves' worker. The goblins'
         // and kobolds' yellow eyes, the troll's pale ones, the bomb's fuse, the digger's candle and crystal lit.
         ["goblin_cutthroat"] = LowLit("goblin_cutthroat", GoblinEye),
         ["goblin_slinger"] = LowLit("goblin_slinger", GoblinEye),
@@ -195,8 +203,8 @@ public static partial class Sculpted
         ["kobold_digger"] = LowLit("kobold_digger", GoblinEye,
             Color.Color8(255, 236, 150), Color.Color8(150, 110, 255)),
         ["kobold_spear"] = LowLit("kobold_spear", GoblinEye),
-        ["merfolk_trident"] = LowLit("merfolk_trident"),
-        ["merfolk_harpooner"] = LowLit("merfolk_harpooner"),
+        ["merfolk_trident"] = OnATail(LowLit("merfolk_trident")),
+        ["merfolk_harpooner"] = OnATail(LowLit("merfolk_harpooner")),
         ["centaur_archer"] = LowLit("centaur_archer", 1.8f, 1.2f),
         ["centaur_lancer"] = LowLit("centaur_lancer", 1.8f, 1.2f),
         // The wild monsters most often met, low-poly as the factions are (designed with Meshy AI, scripts/meshy-lowpoly.py
@@ -261,8 +269,8 @@ public static partial class Sculpted
         // beat as the arms spread (Flap), as the harpy's do.
         ["glider"] = Low("glider"),
         ["skyreaver"] = LowLit("skyreaver", Color.Color8(255, 60, 30)),
-        // The pirates (scripts/restyle/pirates.py, no Meshy model): Sawyer's militia in a red headscarf, an eyepatch and a
-        // striped shirt, a cutlass in the fist (cut into limbs as a person is).
+        // The pirates (no Meshy model): the Settlers' rigged foreman reshaped (scripts/restyle/reshape.py) into a man in a
+        // red headscarf, an eyepatch and a striped shirt, a cutlass in the fist, so he moves on bones.
         ["pirate"] = LowLit("pirate"),
         // The rarer ones still sculpted (issue #303, scripts/restyle/monsters.py) at the Meshy models' scale in their noisy,
         // hand-painted way: the cave wyrm, the blight horror and the dusk tree's warden; the wyrm's crystals and the

@@ -470,7 +470,7 @@ public partial class Alerts : VBoxContainer
             GameEventKind.VaultFound => (e.Detail == 1
                 ? "The writing in the ruin tells of a sealed vault in the deep caves: click to look"
                 : "Your units found a sealed vault in the deep caves, its sentinels standing guard: click to look", ResearchColour),
-            GameEventKind.HauntWoken => ("The restless dead of the old ruin rise: blades pass through them until its three wardfires are lit. Stand a unit by each to light it", AttackColour),
+            GameEventKind.HauntWoken => ("The restless dead of the old ruin rise: blades pass through them until its three wardfires are lit. Right-click the ruin to send a unit to each", AttackColour),
             GameEventKind.WardfireLit => (e.Detail >= 3
                 ? "All three wardfires burn: the ruin's dead rise no more. Cut down the last of them and search it"
                 : $"Your units lit a wardfire ({e.Detail} of 3): the shades in its glow can be cut down", ResearchColour),
@@ -647,6 +647,8 @@ public partial class Alerts : VBoxContainer
             GameEventKind.ArmyUsesLesson => ($"Army {e.Subject} remembers {Possessive(_sim.FactionOf(e.Def).Name).Replace("The ", "the ")} " +
                 $"{ArmySystem.FoeWord((UnitRole)(e.Detail / 1000))} (they killed {e.Detail % 1000} of yours): " +
                 $"{ArmySystem.LessonDoes((UnitRole)(e.Detail / 1000))}", ScoutColour),
+            GameEventKind.ArmySiegeChange => ($"Army {e.Subject} changes its way in: {ArmySystem.DropText((SiegeWhy)(e.Detail % 256))}, " +
+                $"so it stops {ArmySystem.WayName((SiegeApproach)(e.Detail / 256))} and tries {ArmySystem.WayName((SiegeApproach)e.Def)}", ScoutColour),
             GameEventKind.ArmyCounters => ($"Army {e.Subject} now trains {ArmySystem.Many(content.Units[e.Def])} to replace its losses: " +
                 $"they beat the {e.Detail % 1000} {ArmySystem.FoeWord((UnitRole)(e.Detail / 1000))} you have met", ScoutColour),
             GameEventKind.PowerComing when e.Subject != e.Player =>

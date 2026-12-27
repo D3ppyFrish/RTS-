@@ -82,7 +82,7 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _armyBox = null!, _armyOrders = null!;
     private Label _armyLabel = null!;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyTacticsButton = null!, _armyLearnButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyWayButton = null!, _armyTacticsButton = null!, _armyLearnButton = null!, _armyRotateButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     // The general (ArmySystem.General.cs): the selected army under it or not, and the war it runs.
     private Button _armyGeneralButton = null!, _generalOffButton = null!;
@@ -2573,6 +2573,21 @@ public partial class Hud : CanvasLayer
                                        "from behind. Its siege towers roll up beside the breach, or its sappers raise a ladder, and soldiers climb over. Once the " +
                                        "breach falls the whole army pours through. Off: each soldier finds its own way in.";
         _armySiegeButton.Toggled += on => _control.SetArmySiege(on);
+        // The way in under the siege plan (ArmySystem.Approach.cs): left to the army, or the player's.
+        _armyWayButton = MakeToolButton("Way in: its choice");
+        _armyWayButton.Name = "army_way";
+        _armyWayButton.ToggleMode = false;
+        _armyWayButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
+        _armyWayButton.TooltipText = "How the army gets into a walled town. Its choice: it picks by what it has and sees, and tries another way when " +
+                                     "one fails, telling you why. With catapults and towers covering the way in it brings the towers down first, " +
+                                     "waiting out of their reach; with a siege tower, or sappers and no rams, it goes over the wall; with burrowers it " +
+                                     "tunnels under; otherwise it breaks through where the wall is weakest and least defended. Click to choose a way " +
+                                     "yourself (break through, over the wall, under the wall, towers first): it sticks to it. Right click steps back.";
+        _armyWayButton.Pressed += () => _control.CycleArmyWay();
+        _armyWayButton.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) _control.CycleArmyWay(back: true);
+        };
         _armyTacticsButton = MakeToolButton("Adapts");
         _armyTacticsButton.Name = "army_tactics";
         _armyTacticsButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
@@ -2591,6 +2606,16 @@ public partial class Hud : CanvasLayer
                                        "foot sooner. With Counter on, it also trains against them when none is in sight. It works through Adapts, and " +
                                        "your battle plan's rules come first. Off: it fights every rival alike.";
         _armyLearnButton.Toggled += on => _control.SetArmyLearns(on);
+        _armyRotateButton = MakeToolButton("Swaps wounded");
+        _armyRotateButton.Name = "army_rotate";
+        _armyRotateButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
+        _armyRotateButton.TooltipText = "On: in a long fight the army changes places in its line. A soldier at the front down to half its health steps " +
+                                        "back when a fresh one (out of the fight, four fifths whole or better) stands near: the fresh one takes on its " +
+                                        "foe, and the hurt one rests behind a healer, at your field hospital if one is near, or else a few steps behind " +
+                                        "the line, until it is fit again (or its rest is up, or the enemy reaches it), then goes back in. Two pairs at " +
+                                        "most change places a second, so the line holds. Badly hurt soldiers still leave to heal as before. " +
+                                        "Off: each soldier fights where it stands until it is badly hurt.";
+        _armyRotateButton.Toggled += on => _control.SetArmyRotates(on);
         // How it fights: formation, stance, fall back, kept strength and reading the battle, wrapped to the panel's width.
         var setupTitle = MakeLabel("How it fights:", 13);
         setupTitle.ThemeTypeVariation = UiStyle.Dim;
@@ -2637,8 +2662,10 @@ public partial class Hud : CanvasLayer
                                          "at the buildings you rally to it, while you can pay and have room. With no such enemy seen, losses are trained in kind.";
         _armyCounterButton.Toggled += on => _control.SetArmyCounters(on);
         goalFlow.AddChild(_armySiegeButton);
+        goalFlow.AddChild(_armyWayButton);
         goalFlow.AddChild(_armyTacticsButton);
         goalFlow.AddChild(_armyLearnButton);
+        goalFlow.AddChild(_armyRotateButton);
         goalFlow.AddChild(_armyCounterButton);
         // Battle calls and plans: the heading on the row itself, so each takes one row, not two.
         var calls = Row(_armyOrders);
@@ -3020,7 +3047,7 @@ public partial class Hud : CanvasLayer
         _armyLabel.Text = $"Army {army.Id}: {army.Count} soldiers, {GoalText(army)}{state}" +
                           $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
-                          KeepText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + PlanText(army) + GeneralText(army)
+                          KeepText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + RotationText(army) + PlanText(army) + GeneralText(army)
                           + (_sim.Armies.LessonText(army) is { } lesson ? "\n" + lesson : "")
                           + (_sim.Armies.LearningText(army) is { } learned ? "\n" + learned : "");
         var general = _sim.Armies.GeneralOf(PlayerControl.LocalPlayer);
@@ -3047,10 +3074,21 @@ public partial class Hud : CanvasLayer
         _armyCounterButton.Text = army.Counters ? "Counters" : "Counter";
         _armySiegeButton.SetPressedNoSignal(army.Siege);
         _armySiegeButton.Text = army.Siege ? "Siege plan" : "No siege plan";
+        _armyWayButton.Visible = army.Siege;
+        _armyWayButton.Text = army.Approach switch
+        {
+            SiegeApproach.Breach => "Way in: break through",
+            SiegeApproach.Escalade => "Way in: over the wall",
+            SiegeApproach.Tunnel => "Way in: under the wall",
+            SiegeApproach.Bombard => "Way in: towers first",
+            _ => "Way in: its choice",
+        };
         _armyTacticsButton.SetPressedNoSignal(army.Adapts);
         _armyTacticsButton.Text = army.Adapts ? "Adapts" : "Fixed tactics";
         _armyLearnButton.SetPressedNoSignal(army.Learns);
         _armyLearnButton.Text = army.Learns ? "Learns" : "Ignores lessons";
+        _armyRotateButton.SetPressedNoSignal(army.Rotates);
+        _armyRotateButton.Text = army.Rotates ? "Swaps wounded" : "Holds places";
         _armySenseButton.SetPressedNoSignal(army.ReadsBattle);
         _armySenseButton.Text = army.ReadsBattle ? "Reads battle" : "Fights on";
         // With a plan, its rules say when it falls back: reading the battle on its own waits.
@@ -3083,14 +3121,35 @@ public partial class Hud : CanvasLayer
         if (a.Goal != ArmyGoal.AttackTown || a.State != ArmyState.Advancing) return "";
         var breach = a.Breach != 0 ? _sim.Buildings.Get(a.Breach) : null;
         string what = breach == null ? "the wall" : breach.Def.Kind == BuildingKind.Gate ? $"the gate at {breach.X},{breach.Z}" : $"the wall at {breach.X},{breach.Z}";
-        return a.Step switch
+        // How it means to get in, and why (ArmySystem.Approach.cs).
+        string way = a.Step is SiegeStep.Breaching or SiegeStep.Escalade && ArmySystem.WaySays(a) is { Length: > 0 } says ? $"\nWay in: {says}" : "";
+        return way + a.Step switch
         {
             SiegeStep.WayIn => "\nSiege: a way in is open, going straight in",
-            SiegeStep.Breaching => $"\nSiege: walled out, breaking through {what}" + (a.Tower != 0 ? ", siege tower rolling up" : a.LadderX >= 0 ? ", raising a ladder" : ""),
+            SiegeStep.Breaching => a.Using switch
+            {
+                SiegeApproach.Bombard => $"\nSiege: walled out, catapults on the towers covering {what}, the rest waiting out of their reach",
+                SiegeApproach.Tunnel => $"\nSiege: walled out, digging under the wall by {what}, the rest waiting at the mouth",
+                SiegeApproach.Escalade => $"\nSiege: walled out, going over the wall by {what}" + (a.Tower != 0 ? ", siege tower rolling up" : a.LadderX >= 0 ? ", raising a ladder" : ", waiting for a ladder"),
+                _ => $"\nSiege: walled out, breaking through {what}" + (a.Tower != 0 ? ", siege tower rolling up" : a.LadderX >= 0 ? ", raising a ladder" : ""),
+            },
             SiegeStep.Escalade => $"\nSiege: over the wall by {(a.Tower != 0 ? "the siege tower" : "the ladder")}, still breaking {what}",
             SiegeStep.Pouring => "\nSiege: the way is open, pouring through",
             _ => "",
         };
+    }
+
+    /// <summary>For an army swapping out its wounded: who rests behind the line now, and where (see ArmySystem.Rotation.cs).</summary>
+    private string RotationText(Army a)
+    {
+        if (!a.Rotates || a.RestingCount == 0) return "";
+        int healer = a.Members.Count(id => a.Resting(id) == RestKind.Healer), hospital = a.Members.Count(id => a.Resting(id) == RestKind.Hospital);
+        int breather = a.RestingCount - healer - hospital;
+        var where = new List<string>();
+        if (healer > 0) where.Add($"{healer} by a healer");
+        if (hospital > 0) where.Add($"{hospital} at the field hospital");
+        if (breather > 0) where.Add($"{breather} catching breath");
+        return $"\nSwapping out the wounded: {a.RestingCount} resting behind the line ({string.Join(", ", where)}), fresh soldiers in their places";
     }
 
     /// <summary>For an army adapting to the enemy: the tactics it fights with now (see ArmySystem.Tactics.cs).</summary>
@@ -5736,6 +5795,8 @@ public partial class Hud : CanvasLayer
                     ? $"    digging in: {WorkName(_sim.Combat.Works[dw].Kind)} {_sim.Combat.Works[dw].Progress / 10}%"
                 : _sim.Combat.CoverOf(i) is { } cover ? (cover == FieldWorkKind.Trench ? "    in a trench" : "    behind a barricade")
                 : _sim.Combat.InFieldCamp(i) ? "    resting in camp"
+                : _sim.Armies.Of(u.Id[i]) is { } rested && rested.Resting(u.Id[i]) is not RestKind.None and var rest
+                    ? rest switch { RestKind.Healer => "    swapped out of the line: resting by a healer", RestKind.Hospital => "    swapped out of the line: resting at the field hospital", _ => "    swapped out of the line: catching its breath" }
                 : _sim.Combat.Spiked(i) ? "    on caltrops: cut and limping"
                 : u.Hobbled[i] > 0 ? $"    hobbled ({(u.Hobbled[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
                 : _sim.Monsters.IsHexed(i) ? $"    hexed by a witch coven, {u.HexCut[i]}% weaker and slower ({(u.HexUntil[i] - _sim.Tick + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"

@@ -386,6 +386,8 @@ public sealed class UnitStore
     public bool[] LosBlocked = Array.Empty<bool>();
     /// <summary>Badly wounded, it has pulled back to a healer of its side to be patched up (see CombatSystem.PatchUp.cs).</summary>
     public bool[] PatchingUp = Array.Empty<bool>();
+    /// <summary>Swapped out of its army's line, it rests behind it and chases nobody (see ArmySystem.Rotation.cs).</summary>
+    public bool[] SteppedBack = Array.Empty<bool>();
     public UnitStance[] Stance = Array.Empty<UnitStance>();
     /// <summary>The tick it last hit something or was hit, or 0 if it never has: once out of the fight for a while, it heals on its own.</summary>
     public long[] LastFight = Array.Empty<long>();
@@ -789,7 +791,7 @@ public sealed class UnitStore
         GuardUnit[i] = GuardBuilding[i] = 0;
         Cooldown[i] = Rout[i] = ChaseRetry[i] = CombatWait[i] = HitBy[i] = BreachFor[i] = Spurned[i] = 0;
         Morale[i] = CombatSystem.MaxMorale;
-        LosBlocked[i] = PatchingUp[i] = false;
+        LosBlocked[i] = PatchingUp[i] = SteppedBack[i] = false;
         Stance[i] = UnitStance.Aggressive;
         LastFight[i] = 0;
         Mending[i] = Fix64.Zero;
@@ -866,7 +868,7 @@ public sealed class UnitStore
         Kite[i] = 0;
         PatrolX[i] = PatrolZ[i] = PatrolY[i] = PatrolState[i] = AreaX[i] = AreaZ[i] = 0;
         GuardUnit[i] = GuardBuilding[i] = 0;
-        LosBlocked[i] = PatchingUp[i] = false;
+        LosBlocked[i] = PatchingUp[i] = SteppedBack[i] = false;
     }
 
     /// <summary>Ends the unit's job (what it carries stays with it).</summary>
@@ -931,7 +933,7 @@ public sealed class UnitStore
             Mix((int)Combat[i]); Mix(Target[i]); Mix(TargetBuilding[i]); Mix(DestX[i]); Mix(DestZ[i]); Mix(DestY[i]);
             Mix(PatrolX[i]); Mix(PatrolZ[i]); Mix(PatrolY[i]); Mix(PatrolState[i]); Mix(AreaX[i]); Mix(AreaZ[i]); Mix(GuardUnit[i]); Mix(GuardBuilding[i]);
             Mix(Cooldown[i]); Mix(Morale[i]); Mix(Rout[i]); Mix(ChaseRetry[i]); Mix(Spurned[i]); Mix(CombatWait[i]); Mix(HitBy[i]); Mix(BreachFor[i]);
-            Mix(LosBlocked[i] ? 1 : 0); Mix((int)Stance[i]); Mix(LastFight[i]); Mix(Mending[i].Raw); Mix(PatchingUp[i] ? 1 : 0);
+            Mix(LosBlocked[i] ? 1 : 0); Mix((int)Stance[i]); Mix(LastFight[i]); Mix(Mending[i].Raw); Mix(PatchingUp[i] ? 1 : 0); Mix(SteppedBack[i] ? 1 : 0);
             Mix(Auto[i] ? 1 : 0); Mix(Held[i] ? 1 : 0); Mix(AutoCast[i] ? 1 : 0); Mix((long)Priorities[i]);
             Mix(Xp[i]); Mix(Valor[i]); Mix(Renown[i]); Mix(Learned[i]); Mix(WindReady[i]); Mix(Subdued[i] ? 1 : 0); Mix(Town[i]); Mix(Company[i]); Mix(Relic[i]); Mix(Aboard[i]);
             if (Boldness[i] != HeroBoldness.Steady || Rejoin[i] != 0) { Mix((int)Boldness[i] + 77); Mix(Rejoin[i]); }
@@ -978,7 +980,7 @@ public sealed class UnitStore
         GuardUnit[to] = GuardUnit[from]; GuardBuilding[to] = GuardBuilding[from];
         Cooldown[to] = Cooldown[from]; Morale[to] = Morale[from]; Rout[to] = Rout[from];
         ChaseRetry[to] = ChaseRetry[from]; Spurned[to] = Spurned[from]; CombatWait[to] = CombatWait[from]; HitBy[to] = HitBy[from]; BreachFor[to] = BreachFor[from];
-        LosBlocked[to] = LosBlocked[from]; Stance[to] = Stance[from]; LastFight[to] = LastFight[from]; Mending[to] = Mending[from]; PatchingUp[to] = PatchingUp[from];
+        LosBlocked[to] = LosBlocked[from]; Stance[to] = Stance[from]; LastFight[to] = LastFight[from]; Mending[to] = Mending[from]; PatchingUp[to] = PatchingUp[from]; SteppedBack[to] = SteppedBack[from];
         Auto[to] = Auto[from]; Held[to] = Held[from]; AutoCast[to] = AutoCast[from]; Priorities[to] = Priorities[from];
         Xp[to] = Xp[from]; Valor[to] = Valor[from]; Renown[to] = Renown[from]; Boldness[to] = Boldness[from]; Rejoin[to] = Rejoin[from]; Learned[to] = Learned[from]; WindReady[to] = WindReady[from]; Subdued[to] = Subdued[from]; Town[to] = Town[from]; Company[to] = Company[from]; Relic[to] = Relic[from]; Aboard[to] = Aboard[from];
         Relic2[to] = Relic2[from]; Relic3[to] = Relic3[from]; HornLeft[to] = HornLeft[from];
@@ -1025,7 +1027,7 @@ public sealed class UnitStore
         Array.Resize(ref Cooldown, capacity); Array.Resize(ref Morale, capacity); Array.Resize(ref Rout, capacity);
         Array.Resize(ref ChaseRetry, capacity); Array.Resize(ref Spurned, capacity); Array.Resize(ref CombatWait, capacity); Array.Resize(ref HitBy, capacity);
         Array.Resize(ref BreachFor, capacity);
-        Array.Resize(ref LosBlocked, capacity); Array.Resize(ref PatchingUp, capacity); Array.Resize(ref Stance, capacity); Array.Resize(ref Boldness, capacity); Array.Resize(ref Rejoin, capacity);
+        Array.Resize(ref LosBlocked, capacity); Array.Resize(ref PatchingUp, capacity); Array.Resize(ref SteppedBack, capacity); Array.Resize(ref Stance, capacity); Array.Resize(ref Boldness, capacity); Array.Resize(ref Rejoin, capacity);
         Array.Resize(ref LastFight, capacity); Array.Resize(ref Mending, capacity);
         Array.Resize(ref Auto, capacity); Array.Resize(ref Held, capacity); Array.Resize(ref AutoCast, capacity); Array.Resize(ref Priorities, capacity);
         Array.Resize(ref Xp, capacity); Array.Resize(ref Valor, capacity);

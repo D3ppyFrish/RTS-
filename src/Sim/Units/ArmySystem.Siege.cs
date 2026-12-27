@@ -89,7 +89,7 @@ public sealed partial class ArmySystem
     }
 
     /// <summary>Forgets the siege: a new goal, the plan turned off, or nothing left to attack.</summary>
-    private static void EndSiege(Army a)
+    private static void EndSiege(Army a, bool keepWay = false)
     {
         a.Step = SiegeStep.None;
         a.Breach = 0;
@@ -99,6 +99,7 @@ public sealed partial class ArmySystem
         a.LaddersRaised = 0;
         a.PourUntil = 0;
         a.WalledTick = -1;
+        if (!keepWay) ForgetWay(a);
     }
 
     /// <summary>
@@ -107,9 +108,14 @@ public sealed partial class ArmySystem
     /// </summary>
     private bool Besiege(Army a, Building target, List<int> body)
     {
-        if (!a.Siege || target.ColumnDistance(a.PosX, a.PosZ) > SiegeReach)
+        // Bombarding, it waits further back, out of the towers' reach (ArmySystem.Approach.cs).
+        int reach = SiegeReach + (a.Using == SiegeApproach.Bombard ? BombardStandOff : 0);
+        int far = target.ColumnDistance(a.PosX, a.PosZ);
+        if (!a.Siege || far > reach)
         {
-            if (a.Step != SiegeStep.None) EndSiege(a);
+            if (a.Step != SiegeStep.None) EndSiege(a, keepWay: true);
+            // The way in it picked is kept while it stays near (its main body's middle wanders in and out of reach).
+            if ((!a.Siege || far > reach + WayMargin) && a.Using != SiegeApproach.Auto) ForgetWay(a);
             return false;
         }
         long tick = _sim.Tick;
@@ -125,23 +131,18 @@ public sealed partial class ArmySystem
             }
             else if (a.Step != SiegeStep.Pouring || tick >= a.PourUntil) a.Step = SiegeStep.WayIn;
             a.Breach = 0;
+            // Walled out again later (an inner wall), the way in it takes there is watched afresh (ArmySystem.Approach.cs).
+            a.WayTick = tick;
+            if (a.Dig == TunnelDig.Open) LoseTunnel(a, 0);
             return false;
         }
 
         var u = U;
-        bool rams = false;
-        int tower = 0;
-        foreach (var m in a.Roll)
-        {
-            if (m.Healing) continue;
-            int i = u.IndexOf(m.Id);
-            var def = _sim.Content.Units[u.Def[i]];
-            rams |= def.Ram && m.InBody;
-            // A siege tower is slow: it is set to the wall wherever it is, in the main body or still rolling up.
-            if (def.SiegeTower && (tower == 0 || m.Id == a.Tower)) tower = m.Id;
-        }
+        var kit = KitOf(a);
+        bool rams = kit.Rams;
 
-        var breach = a.Breach != 0 && _sim.Buildings.Get(a.Breach) is { } kept && !kept.Planned && kept.Owner == target.Owner ? kept : PickBreach(a, target, rams);
+        var breach = a.Breach != 0 && _sim.Buildings.Get(a.Breach) is { } kept && !kept.Planned && kept.Owner == target.Owner ? kept
+            : PickBreach(a, target, rams, a.Approach == SiegeApproach.Auto);
         if (breach == null)
         {
             // Walled out with nothing it knows of to break: attack as before, and let each soldier find its own way.
@@ -157,12 +158,25 @@ public sealed partial class ArmySystem
             a.Fresh = true;
         }
 
+        // How it means to get in (ArmySystem.Approach.cs): break through, over the wall, under it, or the towers first.
+        var way = Way(a, target, breach, kit, body);
+        bool bombard = way == SiegeApproach.Bombard, under = way == SiegeApproach.Tunnel, climbing = way == SiegeApproach.Escalade;
+        if (under) StepTunnel(a, breach, body);
+
         // A ladder or a siege tower's bridge of the army's own, up: the melee climb over.
-        var over = Escalade(a, breach, tower, body);
+        var over = bombard || under ? null : Escalade(a, breach, kit.Tower, body, climbing);
         a.Step = over != null ? SiegeStep.Escalade : SiegeStep.Breaching;
 
         int bx = (breach.X + breach.MaxX) / 2, bz = (breach.Z + breach.MaxZ) / 2;
         int tx = (target.X + target.MaxX) / 2, tz = (target.Z + target.MaxZ) / 2;
+        // Where the army waits while it does not break the wall: out of the towers' reach while bombarding, by the tunnel's
+        // mouth while tunnelling, at the foot of the wall while going over it.
+        var (wx, wz) = bombard ? Stage(a.PosX, a.PosZ, bx, bz, BombardStandOff)
+            : under && a.Crossing is { } cr ? Stage(a.PosX, a.PosZ, cr.Mouth.X, cr.Mouth.Z, WaitBack)
+            : Stage(a.PosX, a.PosZ, bx, bz, WaitBack);
+        (wx, wz) = (Math.Clamp(wx, 0, _sim.World.SizeX - 1), Math.Clamp(wz, 0, _sim.World.SizeZ - 1));
+        var wait = new List<int>();
+        var towers = bombard ? CoveringTowers(a, breach) : null;
         var threats = new List<int>();
         var hit = new List<int>();
         var shots = new SortedDictionary<int, List<int>>();
@@ -197,7 +211,18 @@ public sealed partial class ArmySystem
             }
             int foe = NearestFoe(a.Owner, x, z, ScreenRadius);
             if (foe >= 0 && !threats.Contains(foe)) threats.Add(foe);
-            int goal = CoveringTower(a, breach, x, z, def.Range.FloorToInt() + SiegeLook)?.Id ?? breach.Id;
+            // Bombarding, it goes for the covering tower nearest it, however far; otherwise one within reach first.
+            int goal = bombard && Nearest(towers!, x, z) is { } aim ? aim.Id : CoveringTower(a, breach, x, z, def.Range.FloorToInt() + SiegeLook)?.Id ?? breach.Id;
+            if (bombard && _sim.Buildings.Get(goal) is { } mark && mark.ColumnDistance(x, z) > def.Range.FloorToInt() - 1)
+            {
+                // Out of range of a tower behind the wall it cannot walk to: it rolls up to just inside its range first.
+                if (u.Order[i] != UnitOrder.Move)
+                {
+                    var (rx, rz) = Stage(x, z, (mark.X + mark.MaxX) / 2, (mark.Z + mark.MaxZ) / 2, Math.Max(1, def.Range.FloorToInt() - 2));
+                    Issue(new MoveCommand(a.Owner, new[] { m.Id }, Math.Clamp(rx, 0, _sim.World.SizeX - 1), Math.Clamp(rz, 0, _sim.World.SizeZ - 1)));
+                }
+                continue;
+            }
             if (u.TargetBuilding[i] == goal && u.Combat[i] == CombatOrder.Attack) continue;
             if (!shots.TryGetValue(goal, out var list)) shots[goal] = list = new List<int>();
             list.Add(m.Id);
@@ -216,8 +241,15 @@ public sealed partial class ArmySystem
             }
             if (def.Machine || def.Role is UnitRole.Sapper || def.Role is UnitRole.Siege)
             {
-                // Rams, sappers and siege soldiers break the breach (sappers raising a ladder are busy, see Escalade).
-                if (u.TargetBuilding[i] != breach.Id) hit.Add(i);
+                // Rams, sappers and siege soldiers break the breach (sappers raising a ladder are busy, see Escalade);
+                // bombarding, they wait out of the towers' reach.
+                if (bombard) wait.Add(i);
+                else if (u.TargetBuilding[i] != breach.Id) hit.Add(i);
+                continue;
+            }
+            if (def.IsRanged && bombard)
+            {
+                wait.Add(i);
                 continue;
             }
             if (def.IsRanged)
@@ -259,9 +291,12 @@ public sealed partial class ArmySystem
         foreach (int i in melee)
         {
             if (over != null) climb.Add(i);
+            else if (bombard || under || climbing) wait.Add(i);
             else if (u.TargetBuilding[i] != breach.Id) hit.Add(i);
         }
         if (hit.Count > 0) Issue(new AttackBuildingCommand(a.Owner, Ids(hit), breach.Id));
+        wait.RemoveAll(i => !Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), wx, wz, 3));
+        if (wait.Count > 0) Issue(new AttackMoveCommand(a.Owner, Ids(wait), wx, wz));
         if (climb.Count > 0 && over is var (fx2, fz2, top2)) Issue(new MoveCommand(a.Owner, Ids(climb), fx2, fz2, top2));
         if (onward.Count > 0) Issue(new AttackMoveCommand(a.Owner, Ids(onward), tx, tz));
         return true;
@@ -333,8 +368,10 @@ public sealed partial class ArmySystem
     /// (the least squared distance from the main body to it and from it to the target), then the lower id.
     /// Null if there is none.
     /// </summary>
-    public Building? PickBreach(Army a, Building target, bool rams)
+    public Building? PickBreach(Army a, Building target, bool rams, bool defenders = false)
     {
+        // Picking by itself (ArmySystem.Approach.cs), it counts the defenders it sees on and by each section, and goes round to a weaker one.
+        var foes = defenders ? Defenders(a, target) : null;
         Building? best = null;
         bool bestExposed = false;
         long bestCost = long.MaxValue, bestAhead = long.MaxValue;
@@ -351,10 +388,45 @@ public sealed partial class ArmySystem
             if (rams && w.Def.Kind == BuildingKind.Gate) cost -= 10L * GateBonus;
             foreach (var t in _sim.Buildings.All)
                 if (t.Def.Kind == BuildingKind.Tower && !t.Planned && t.Owner == w.Owner && t.ColumnDistance(w.X, w.Z) <= TowerCover) cost += 10L * TowerPenalty;
+            if (foes != null)
+                foreach (var (fx, fz) in foes)
+                    if (w.ColumnDistance(fx, fz) <= DefenderReach) cost += 10L * DefenderColumns;
             // Ties to the straighter way (not round a corner), then the lower id.
             long ahead = Dist2(w.X, w.Z, a.PosX, a.PosZ) + target.CentreDistance2(w.X, w.Z);
             if (exposed == bestExposed && (cost != bestCost ? cost > bestCost : ahead != bestAhead ? ahead > bestAhead : best != null && w.Id > best.Id)) continue;
             (best, bestExposed, bestCost, bestAhead) = (w, exposed, cost, ahead);
+        }
+        return best;
+    }
+
+    /// <summary>Where the enemy soldiers the player sees within <see cref="BreachReach"/> + <see cref="DefenderReach"/> of the target stand (columns).</summary>
+    private List<(int X, int Z)> Defenders(Army a, Building target)
+    {
+        var u = U;
+        var list = new List<(int X, int Z)>();
+        int r = BreachReach + DefenderReach;
+        for (int t = 0; t < u.Count; t++)
+        {
+            if (u.Hp[t] <= 0 || u.Aboard[t] != 0 || u.Subdued[t] || u.Rout[t] > 0 || u.Owner[t] != target.Owner) continue;
+            var def = _sim.Content.Units[u.Def[t]];
+            if (!def.CanAttack || def.Role == UnitRole.Worker || def.IsGame) continue;
+            int x = u.X[t].FloorToInt(), z = u.Z[t].FloorToInt();
+            if (target.ColumnDistance(x, z) > r || !_sim.Vision.SeesUnit(a.Owner, t)) continue;
+            list.Add((x, z));
+        }
+        return list;
+    }
+
+    /// <summary>The building of <paramref name="list"/> nearest (x, z) (ties to the lower id); null if the list is empty.</summary>
+    private static Building? Nearest(List<Building> list, int x, int z)
+    {
+        Building? best = null;
+        long bestD = long.MaxValue;
+        foreach (var b in list)
+        {
+            long d = b.CentreDistance2(x, z);
+            if (d > bestD || d == bestD && best != null && b.Id > best.Id) continue;
+            (best, bestD) = (b, d);
         }
         return best;
     }
@@ -381,7 +453,7 @@ public sealed partial class ArmySystem
     /// ram, up to <see cref="LadderSappers"/> idle sappers raise a ladder against one. Returns the face column and top level
     /// of a ladder or bridge of the army's own that is up, for its melee to climb; null if none is.
     /// </summary>
-    private (int X, int Z, int Top)? Escalade(Army a, Building breach, int tower, List<int> body)
+    private (int X, int Z, int Top)? Escalade(Army a, Building breach, int tower, List<int> body, bool climbing = false)
     {
         var u = U;
         var econ = _sim.Economy;
@@ -417,10 +489,12 @@ public sealed partial class ArmySystem
             a.LadderAt = tick + LadderAgainSeconds * Tps;
             return null;
         }
-        if (a.LaddersRaised >= ArmyLadders || tick < a.LadderAt) return null;
+        // Going over the wall (ArmySystem.Approach.cs) it raises more, rams or not.
+        if (a.LaddersRaised >= (climbing ? EscaladeLadders : ArmyLadders) || tick < a.LadderAt) return null;
         // Rams break the way in sooner: sappers raise a ladder only without one.
-        foreach (var m in a.Roll)
-            if (m.InBody && _sim.Content.Units[u.Def[u.IndexOf(m.Id)]].Ram) return null;
+        if (!climbing)
+            foreach (var m in a.Roll)
+                if (m.InBody && _sim.Content.Units[u.Def[u.IndexOf(m.Id)]].Ram) return null;
         var sappers = new List<int>();
         foreach (int i in body)
             if (_sim.Content.Units[u.Def[i]].Role == UnitRole.Sapper && u.Rout[i] == 0) sappers.Add(i);

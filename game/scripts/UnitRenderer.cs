@@ -268,6 +268,9 @@ public partial class UnitRenderer : Node3D
     /// <summary>For scripted tests: those on many legs drawn on their bones and what they were drawn doing (see <see cref="DetailedUnits.DescribeCrawlers"/>).</summary>
     public string DescribeCrawlers() => _detail.DescribeCrawlers();
 
+    /// <summary>For scripted tests: models with wings on their backs drawn with them on bones, and their wing beats (see <see cref="DetailedUnits.DescribeWings"/>).</summary>
+    public string DescribeWings() => _detail.DescribeWings();
+
     /// <summary>The way unit <paramref name="id"/> faces as drawn (level, length 1); false for one never drawn.</summary>
     public static bool Facing(int id, out Vector3 dir)
     {
@@ -319,9 +322,14 @@ public partial class UnitRenderer : Node3D
     private readonly Dictionary<int, (float X, float Z, float Up)> _knocks = new();
 
     /// <summary>Seconds a boarder takes to leap from one deck to another (see <see cref="Leap"/>).</summary>
-    private const float LeapTime = 0.6f;
+    private const float LeapTime = 0.8f;
     /// <summary>How high (blocks) over the line between the decks a leaping boarder's arc rises.</summary>
-    private const float LeapHeight = 1.6f;
+    private const float LeapHeight = 2.6f;
+    /// <summary>
+    /// Seconds between one boarder's leap and the next of those crossing together (they cross at one tick in the rules; a
+    /// ragged rush reads as a boarding, a row springing as one does not).
+    /// </summary>
+    private const float LeapStagger = 0.13f;
     // Per unit id aboard a boat: the boat it was on at the last frame, where it was drawn, and a leap under way from
     // there to its new deck (the time it began, -1 for none). The look only: the rules move it from deck to deck at once.
     private readonly Dictionary<int, (int Boat, float X, float Y, float Z, float FromX, float FromY, float FromZ, float Since)> _decks = new();
@@ -340,10 +348,11 @@ public partial class UnitRenderer : Node3D
             _decks[id] = (boat, x, y, z, 0f, 0f, 0f, -1f);
             return (x, y, z);
         }
-        if (d.Boat != boat) d = (boat, d.X, d.Y, d.Z, d.X, d.Y, d.Z, now);
+        if (d.Boat != boat) d = (boat, d.X, d.Y, d.Z, d.X, d.Y, d.Z, now + (int)((uint)id * 2654435761u >> 29) % 4 * LeapStagger);
         float t = d.Since < 0f ? 1f : (now - d.Since) / LeapTime;
         float dx = x, dy = y, dz = z;
-        if (t < 1f)
+        if (t <= 0f) (dx, dy, dz) = (d.FromX, d.FromY, d.FromZ); // waiting its turn on the rail
+        else if (t < 1f)
         {
             float e = t * t * (3f - 2f * t);
             dx = Mathf.Lerp(d.FromX, x, e);
@@ -1043,11 +1052,27 @@ void fragment() {
             var castKind = SpellRenderer.Kind.WallRise;
             var castAt = Vector3.Zero;
             bool conjuring = false;
+            int castBlow = -1;
             if (detailed && _spells != null && work == Strike.Jab && _spells.CastBy(id, out long castTick, out castKind, out castAt))
             {
                 Room(id);
                 castSince = (_sim.Tick - 1 - castTick + alpha) / Simulation.TicksPerSecond;
                 conjuring = castSince >= 0f && castSince < DetailedUnits.ConjureTime && _hitTickById[id] <= castTick && u.Rout[i] == 0 && u.Asleep[i] == 0;
+            }
+            // A mana spell cast at a stroke (CastWatch): thrown at its mark (a sleep, a pall, a curse), driven into the
+            // ground (a rune; and the crouch it comes out of the shadows in), or lifted to the sky (a glamour).
+            if (!conjuring && detailed && _spells != null && work == Strike.Jab && _spells.Casts.CastBy(id, out var mana))
+            {
+                Room(id);
+                castSince = (_sim.Tick - 1 - mana.Tick + alpha) / Simulation.TicksPerSecond;
+                conjuring = castSince >= 0f && castSince < DetailedUnits.ConjureTime && _hitTickById[id] <= mana.Tick && u.Rout[i] == 0 && u.Asleep[i] == 0;
+                castAt = mana.To;
+                castBlow = mana.Kind switch
+                {
+                    CastWatch.Kind.Sleep or CastWatch.Kind.Darkness or CastWatch.Kind.Curse => DetailedUnits.ConjureHurl,
+                    CastWatch.Kind.Glamour => 0,
+                    _ => 1,
+                };
             }
             tending &= !conjuring;
             bool stance = fighting || closing || work != Strike.Jab || tending || conjuring;
@@ -1107,7 +1132,9 @@ void fragment() {
                 pale = 0.35f + 0.3f * Mathf.Sin(Mathf.PosMod(_time + id * 0.37f, 7f) * Mathf.Pi * 4f);
             // Asleep under the Fey's enchanted sleep: it lies on its side where it fell, breathing slowly. A dragon asleep on
             // its hoard (MonsterSystem.Dragon.cs) is drawn standing over it, its wings folded, as it would be awake.
-            bool asleep = u.Asleep[i] > 0 && defs[u.Def[i]].Dragon == null;
+            bool asleep = u.Asleep[i] > 0 && defs[u.Def[i]].Dragon == null
+                // Struck by a thrown sleep: it drops as the spell lands on it, not as it is cast (CombatRenderer.Casts.cs).
+                && u.Asleep[i] <= _sim.Content.Combat.Slumber.Ticks - (int)(CastWatch.LandsAfter(CastWatch.Kind.Sleep) * Simulation.TicksPerSecond + 0.5f);
             if (asleep) y += 0.3f + 0.02f * Mathf.Sin(_time * 1.5f + id);
             // Staggered by a dwarf's hammer blow (the Dwarves' Staggering blows): it reels where it stands, swaying side to side.
             else if (u.Staggered[i] > 0) yaw += Mathf.Sin(_time * 14f + id) * 0.3f;
@@ -1194,11 +1221,14 @@ void fragment() {
                     mo.Period = DetailedUnits.ConjureTime;
                     mo.Since = castSince;
                     mo.Until = 0f;
-                    mo.Blow = castKind is SpellRenderer.Kind.ChasmOpen or SpellRenderer.Kind.FloodSink ? 1 : 0;
+                    mo.Blow = castBlow >= 0 ? castBlow : castKind is SpellRenderer.Kind.ChasmOpen or SpellRenderer.Kind.FloodSink ? 1 : 0;
                     mo.Finisher = -1;
                     // The light of the spell at its staff: there with the cast, and going out as the ground comes to rest.
                     float held = DetailedUnits.ConjurePlant + DetailedUnits.ConjureHeave;
-                    _gatherById[id] = Math.Clamp(1f - (castSince - held) / DetailedUnits.ConjureHold, 0f, 1f) * Math.Min(1f, castSince / 0.06f);
+                    _gatherById[id] = castBlow == DetailedUnits.ConjureHurl
+                        // Thrown: the light swells as it draws back and goes with the throw.
+                        ? castSince < CastWatch.Release ? castSince / CastWatch.Release : Math.Clamp(1f - (castSince - CastWatch.Release) / 0.12f, 0f, 1f)
+                        : Math.Clamp(1f - (castSince - held) / DetailedUnits.ConjureHold, 0f, 1f) * Math.Min(1f, castSince / 0.06f);
                     _conjured++;
                 }
                 else if (coaxing)
@@ -1392,7 +1422,7 @@ void fragment() {
                 // Struck at 0.5 s into the loop (rocked first by a blow that does not kill), dying at 0.8 s.
                 float u = Mathf.PosMod(t, FallLoopSeconds) - 0.8f;
                 if (u > -0.3f && u < 0f) (mo.Flinch, mo.FlinchZ) = (Envelope(u + 0.3f, 0.3f), -1f);
-                if (u > 0f) mo.Death = new DetailedUnits.Death(u, p.Kind == 1, p.Kind == 2 || Mounted(p.Model), p.Kind == 3);
+                if (u > 0f) mo.Death = new DetailedUnits.Death(u, p.Kind == 1, p.Kind == 2 || Mounted(p.Model) || OnATail(p.Model), p.Kind == 3);
                 return (mo, (int)MathF.Floor(t / FallLoopSeconds));
             }
             case "reel":
@@ -1425,7 +1455,7 @@ void fragment() {
                 if (front > 0f) (mo.Flinch, mo.FlinchZ) = (front, -1f);
                 else if (flank > 0f) (mo.Flinch, mo.FlinchX) = (flank, 1f);
                 mo.Flourish = Flourishing(u - Last);
-                if (u > 9.3f) mo.Death = new DetailedUnits.Death(u - 9.3f, p.Kind == 1, p.Kind == 2 || Mounted(p.Model), p.Kind == 3);
+                if (u > 9.3f) mo.Death = new DetailedUnits.Death(u - 9.3f, p.Kind == 1, p.Kind == 2 || Mounted(p.Model) || OnATail(p.Model), p.Kind == 3);
                 return (mo, (int)MathF.Floor(t / ReelSeconds));
             }
             default:
@@ -1700,8 +1730,9 @@ void fragment() {
                 Y = was.Seen ? was.Y : d.Y,
                 Z = was.Seen ? was.Z : z,
                 Was = doing,
-                // Beasts without arms of their own, and riders with their mounts, roll over onto their sides.
-                Side = (_strikeOfDef[d.Def] == Strike.Jab || Mounted(def.Model)) && !def.Machine,
+                // Beasts without arms of their own, and riders with their mounts, roll over onto their sides; so does
+                // one on a fish's tail.
+                Side = (_strikeOfDef[d.Def] == Strike.Jab || Mounted(def.Model) || OnATail(_modelByOwnerDef[d.Owner & 7][d.Def])) && !def.Machine,
                 // A sword or axe blow to the head takes it clean off.
                 HeadOff = !d.Ranged && d.Part == BodyPart.Head && style == Strike.Swing && def.Bleeds && !def.Machine,
                 Wreck = def.Machine || def.SiegeTower,
@@ -1750,6 +1781,12 @@ void fragment() {
         "rider", "lancer", "outrider", "horselord", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "raptor_rider", "giant_rider", "centaur_archer", "centaur_lancer", "pack_pony",
     };
     private static bool Mounted(string model) => MountedModels.Contains(model[(model.LastIndexOf('/') + 1)..]);
+
+    /// <summary>
+    /// Whether a model has a fish's tail for legs (<see cref="RigDef.Tail"/>): struck down it goes over onto its side,
+    /// where the tail lies along the ground. On its face or its back the tail behind it would stand up in the air.
+    /// </summary>
+    private static bool OnATail(string model) => Sculpted.Rigs.TryGetValue(model, out var def) && def.Tail;
 
     /// <summary>
     /// Draws the dead: each is rocked by the blow that killed it, goes over along it (thrown back a little), lands with

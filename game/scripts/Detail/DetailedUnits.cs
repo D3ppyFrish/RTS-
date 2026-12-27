@@ -78,6 +78,11 @@ public sealed class RigDef
     public float Blow = 1f;
     /// <summary>A wyvern rigged as a person whose arms are its wings: on the ground it goes on all fours (DetailedUnits.Wyvern.cs).</summary>
     public bool Fours;
+    /// <summary>
+    /// A fish's tail in place of legs, trailing behind it (the merfolk): struck down it goes over onto its side, the
+    /// tail left lying along the ground (UnitRenderer.OnATail).
+    /// </summary>
+    public bool Tail;
     /// <summary>Whether far out it is drawn in voxels four units across, for a model with no plain one (<see cref="UnitModels"/>).</summary>
     public bool Far;
     /// <summary>The file an imported model comes from, so it can be cut into limbs (see <see cref="Sculpted.CutLimbs"/>).</summary>

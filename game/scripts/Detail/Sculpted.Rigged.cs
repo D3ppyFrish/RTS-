@@ -13,6 +13,8 @@ public enum RigBone
     UpperArmL, ForearmL, HandL,
     UpperArmR, ForearmR, HandR,
     ThighL, ShinL, ThighR, ShinR,
+    /// <summary>Wings on the back (a fairy's), each side's turning about where it grows from the back.</summary>
+    WingL, WingR,
 }
 
 /// <summary>What a rigged unit has in a hand or on an arm.</summary>
@@ -31,11 +33,12 @@ public enum Held
 /// each leg as thigh and shin, with the joints they turn about. With joints in the right places the arms and legs
 /// bend, so a hand or a foot can be put where a motion wants it (<see cref="DetailedUnits"/>), and the tool also
 /// says how far each corner of each triangle follows the bone above its own, so the skin bends at a joint rather
-/// than opening.
+/// than opening. One with wings on its back (the Fey's) has a bone for each side's too, which the chest carries
+/// (<see cref="WingRoot"/>).
 /// </summary>
 public sealed class Skeleton
 {
-    public const int Bones = 13;
+    public const int Bones = 15;
 
     /// <summary>The part each bone is drawn from, -1 for none (a hand with nothing in it is part of its forearm; a robe hides the thighs).</summary>
     public int[] Part = new int[Bones];
@@ -47,6 +50,9 @@ public sealed class Skeleton
     public Vector3[] Shoulder = new Vector3[2], Elbow = new Vector3[2], Wrist = new Vector3[2], Tip = new Vector3[2];
     public Vector3[] Hip = new Vector3[2], Knee = new Vector3[2], Ankle = new Vector3[2];
     public bool[] HasArm = new bool[2], HasLeg = new bool[2];
+    /// <summary>Where each side's wings grow from the back, for one that has them (<see cref="HasWing"/>).</summary>
+    public Vector3[] WingRoot = new Vector3[2];
+    public bool[] HasWing = new bool[2];
 
     /// <summary>The side (0 for -x, 1 for +x) of the arm with the weapon.</summary>
     public int Weapon;
@@ -61,7 +67,7 @@ public sealed class Skeleton
     public static RigBone Parent(RigBone b) => b switch
     {
         RigBone.Pelvis => RigBone.Pelvis,
-        RigBone.Head or RigBone.UpperArmL or RigBone.UpperArmR => RigBone.Chest,
+        RigBone.Head or RigBone.UpperArmL or RigBone.UpperArmR or RigBone.WingL or RigBone.WingR => RigBone.Chest,
         RigBone.ForearmL => RigBone.UpperArmL, RigBone.ForearmR => RigBone.UpperArmR,
         RigBone.HandL => RigBone.ForearmL, RigBone.HandR => RigBone.ForearmR,
         RigBone.ShinL => RigBone.ThighL, RigBone.ShinR => RigBone.ThighR,
@@ -77,6 +83,7 @@ public sealed class Skeleton
         RigBone.UpperArmL => Shoulder[0], RigBone.ForearmL => Elbow[0], RigBone.HandL => Wrist[0],
         RigBone.UpperArmR => Shoulder[1], RigBone.ForearmR => Elbow[1], RigBone.HandR => Wrist[1],
         RigBone.ThighL => Hip[0], RigBone.ThighR => Hip[1],
+        RigBone.WingL => WingRoot[0], RigBone.WingR => WingRoot[1],
         // Boots under a robe have no thighs: they swing from the hips.
         RigBone.ShinL => Part[(int)RigBone.ThighL] >= 0 ? Knee[0] : Hip[0],
         _ => Part[(int)RigBone.ThighR] >= 0 ? Knee[1] : Hip[1],
@@ -85,13 +92,17 @@ public sealed class Skeleton
 
 public static partial class Sculpted
 {
-    /// <summary>A rig file as read (see <see cref="Skeleton"/>): parts are numbered as in the file, 1 to 13 in the order of <see cref="RigBone"/>, 0 for none.</summary>
+    /// <summary>A rig file as read (see <see cref="Skeleton"/>): parts are numbered as in the file, 1 to 15 in the order of <see cref="RigBone"/>, 0 for none.</summary>
     internal sealed class RigFile
     {
         public float Height;
         public int Weapon;
-        /// <summary>Joints in the file's voxels, NaN for none: waist, neck, then shoulder, elbow, wrist and hand's end of each arm, hip, knee and ankle of each leg.</summary>
-        public Vector3[] Joints = new Vector3[16];
+        /// <summary>
+        /// Joints in the file's voxels, NaN for none: waist, neck, then shoulder, elbow, wrist and hand's end of each
+        /// arm, hip, knee and ankle of each leg, and (a file of version 2) where each side's wings grow from the back.
+        /// </summary>
+        public Vector3[] Joints = new Vector3[JointCount];
+        public const int JointCount = 18, WingJoint = 16;
         public (int Kind, Vector3 Axis, float Reach)[] Items = new (int, Vector3, float)[2];
         public int X, Y, Z;
         public byte[] Part = Array.Empty<byte>();
@@ -102,19 +113,21 @@ public static partial class Sculpted
     public static int RiggedCount { get; private set; }
 
     /// <summary>
-    /// The rig file at <paramref name="path"/>: "RIGC", version 1, the height and the ground (file voxels), the weapon's
-    /// side, 16 joints, what each hand holds, a part for every voxel of the voxel copy, and for the triangles close
-    /// up and further out, in their files' order, a part each and a weight a corner. Null if there is none.
+    /// The rig file at <paramref name="path"/>: "RIGC", version 1 or 2, the height and the ground (file voxels), the
+    /// weapon's side, 16 joints (18 in version 2: the last two are where the wings on the back grow from), what each
+    /// hand holds, a part for every voxel of the voxel copy, and for the triangles close up and further out, in their
+    /// files' order, a part each and a weight a corner. Null if there is none.
     /// </summary>
     internal static RigFile? ReadRig(string path)
     {
         if (!Godot.FileAccess.FileExists(path)) return null;
         var d = Unzipped(path);
-        if (d == null || d.Length < 24 || d[0] != 'R' || d[1] != 'I' || d[2] != 'G' || d[3] != 'C' || BitConverter.ToInt32(d, 4) != 1)
+        if (d == null || d.Length < 24 || d[0] != 'R' || d[1] != 'I' || d[2] != 'G' || d[3] != 'C' || BitConverter.ToInt32(d, 4) is not (1 or 2))
         {
-            GD.PrintErr($"Rig {path} is not a RIGC file of version 1");
+            GD.PrintErr($"Rig {path} is not a RIGC file of version 1 or 2");
             return null;
         }
+        int joints = BitConverter.ToInt32(d, 4) == 2 ? RigFile.JointCount : RigFile.WingJoint;
         int o = 8;
         float F() { float v = BitConverter.ToSingle(d, o); o += 4; return v; }
         int I() { int v = BitConverter.ToInt32(d, o); o += 4; return v; }
@@ -122,7 +135,8 @@ public static partial class Sculpted
         var r = new RigFile { Height = F() };
         F(); // the ground: the voxel copy's own lowest voxel is used instead
         r.Weapon = I();
-        for (int j = 0; j < 16; j++) r.Joints[j] = V();
+        Array.Fill(r.Joints, new Vector3(float.NaN, float.NaN, float.NaN));
+        for (int j = 0; j < joints; j++) r.Joints[j] = V();
         for (int s = 0; s < 2; s++)
         {
             int kind = I();
@@ -188,6 +202,8 @@ public static partial class Sculpted
             sk.Item[s] = !sk.HasArm[s] ? Held.Nothing : kind == 2 ? Held.Shield : kind == 1 && hand ? Held.Rod : Held.Nothing;
             sk.ItemAxis[s] = axis.LengthSquared() > 0.01f ? axis.Normalized() : Vector3.Down;
             sk.ItemReach[s] = reach;
+            sk.HasWing[s] = Has(RigFile.WingJoint + s) && seen[(int)RigBone.WingL + s + 1];
+            if (sk.HasWing[s]) sk.WingRoot[s] = At(RigFile.WingJoint + s);
         }
         if (!sk.HasLeg[0] || !sk.HasLeg[1])
         {
@@ -207,6 +223,8 @@ public static partial class Sculpted
                 >= RigBone.UpperArmL and <= RigBone.HandL => sk.HasArm[0],
                 >= RigBone.UpperArmR and <= RigBone.HandR => sk.HasArm[1],
                 RigBone.ThighL or RigBone.ShinL => sk.HasLeg[0],
+                RigBone.WingL => sk.HasWing[0],
+                RigBone.WingR => sk.HasWing[1],
                 _ => sk.HasLeg[1],
             };
             if ((RigBone)b is RigBone.HandL && sk.Item[0] != Held.Rod || (RigBone)b is RigBone.HandR && sk.Item[1] != Held.Rod) has = false;
@@ -237,7 +255,7 @@ public static partial class Sculpted
         {
             Roles = roles, Pivots = pivots, Build = step => Fill(g, step, part, parts),
             Scenery = def.Scenery, StrideBlocks = def.StrideBlocks, Bob = def.Bob, Far = def.Far, Source = src,
-            Mesh = files, Bones = sk, Fours = def.Fours,
+            Mesh = files, Bones = sk, Fours = def.Fours, Tail = def.Tail,
         };
         rig.Meshes = step => step switch
         {

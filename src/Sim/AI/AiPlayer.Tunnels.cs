@@ -265,37 +265,13 @@ public sealed partial class AiPlayer
     /// </summary>
     private bool TunnelCrossing(Simulation sim, Building b, int wx, int wz, int dx, int dz)
     {
-        var w = sim.World;
-        int deep = b.Y - TunnelDepth;
-        if (deep < 2) return false;
-        // The far face: the last of the wall's columns along the line.
-        int thick = 0;
-        while (sim.Buildings.AtColumn(wx + (thick + 1) * dx, wz + (thick + 1) * dz) == b)
-            if (++thick > 4) return false;
-        int px = wx + (thick + 1) * dx, pz = wz + (thick + 1) * dz;
-        int ex = px + TunnelRise * dx, ez = pz + TunnelRise * dz;
-        int mx = wx - TunnelLead * dx, mz = wz - TunnelLead * dz;
-        if (!w.InBounds(mx, 1, mz) || !w.InBounds(ex, 1, ez)) return false;
-        for (int s = -TunnelLead; s <= thick + 1 + TunnelRise; s++)
-        {
-            if (s >= 0 && s <= thick) continue;
-            int x = wx + s * dx, z = wz + s * dz;
-            if (sim.Buildings.AtColumn(x, z) != null) return false;
-            for (int y = deep - 1; y <= deep + 1; y++)
-                if (w.Get(x, y, z) == BlockType.Water) return false;
-        }
-        int gm = Walk.GroundLevel(w, mx, mz), ge = Walk.GroundLevel(w, ex, ez);
-        // Down from the mouth to the depth by the column before the wall (TunnelLead - 1 columns); up from the
-        // column past it to the exit (TunnelRise columns).
-        if (gm < 0 || gm - deep > TunnelLead - 1 || gm < b.Y - 1) return false;
-        if (ge < 0 || ge - deep > TunnelRise || ge < b.Y - 1) return false;
-        if (KeepsOff(sim, mx, mz) || KeepsOff(sim, ex, ez)) return false;
-        _tunnelMouth = (mx, mz);
-        _tunnelBefore = (wx - dx, wz - dz);
-        _tunnelPast = (px, pz);
-        _tunnelExit = (ex, ez);
-        _tunnelDeep = deep;
-        _tunnelExitY = ge;
+        if (Units.TunnelCrossing.Across(sim, b, wx, wz, dx, dz, TunnelLead, TunnelRise, TunnelDepth, (x, z) => KeepsOff(sim, x, z)) is not { } c) return false;
+        _tunnelMouth = c.Mouth;
+        _tunnelBefore = c.Before;
+        _tunnelPast = c.Past;
+        _tunnelExit = c.Exit;
+        _tunnelDeep = c.Deep;
+        _tunnelExitY = c.ExitY;
         return true;
     }
 }

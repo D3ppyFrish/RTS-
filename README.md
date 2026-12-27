@@ -757,7 +757,12 @@ is those pieces and nothing else.
   smoke, with sparks where its timbers burn through (`PhysicsSystem.BurntOut`), and its heap smoulders after. A
   standing building that has been hit smokes from its breaches, more and blacker the worse off it is, and one of timber
   burns there once it has lost half of what it can take, or as soon as fire is what hit it (`Blazes`, the flames
-  themselves `Ambience`'s).
+  themselves `Ambience`'s). One that falls with that on it takes it into its wreck (`CarryFires`, from what its
+  `Scar` showed last): each flame stays under the rubble it burned under and rides down on what its column still
+  holds up (`FireLevel`), lower as the building lands on it, with a spit of sparks out of whatever lands on it
+  (`Spit`); once the last of it is down it licks out of the top of the heap and gutters out within a few seconds,
+  and the smoke thins away where it hangs over 8 seconds (a `Blaze`'s `Fade`). A tower going over whole takes its
+  fire with it and leaves only its smoke to drift off.
 - **The heap** is smoothed into a mound with the ground and strewn with what it was (`LowPolyFoliage.cs`): broken
   beams and boards lying down its sides and standing out of it, squared stones thrown about, straw.
 - **The camera** is jolted by a heavy landing near where it looks, less the further off and the further out it is
@@ -769,7 +774,8 @@ is those pieces and nothing else.
 `print` gives the rules' side (`falling`, `going_over`, `wrecks`, `collapses` (the buildings that have fallen by how:
 crumbled, caved in, blown apart, flattened, burnt, slumped, gone over), `toppled`, `tower_riders`, `tower_dodges`,
 `debris_hits`) and what was drawn (`broken_models`, `model_parts`, `skin_pieces`, `dust`, `thuds`, `crashes`, `falls`,
-`tips`, `cinders`, `collapse_fx`, `building_fires`, `building_smokes`, `blazes`, `jolt`), and what drawing it took:
+`tips`, `cinders`, `collapse_fx`, `building_fires`, `building_smokes`, `blazes`, `fires_carried` (buildings that
+fell with fire or smoke on them, which went on in their wrecks), `jolt`), and what drawing it took:
 `model_boxes` (box meshes made), `model_boxes_shared` (boxes drawn with a mesh made already) and `model_updates`
 (blocks sent again to a mesh in place), and the milliseconds a frame spent since the last `print`, on average and
 at worst, on falling pieces (`falling_ms`, `falling_worst_ms`), on buildings' dressing, cut models and wrecks
@@ -921,6 +927,13 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   start (for FRAMES frames at most, 1800 unless given), for a picture of it on its way (`scripts/ui-spell-screenshots.sh`,
   `scripts/ui-chasm-screenshots.sh`, `scripts/ui-ice-screenshots.sh`, `scripts/ui-grove-screenshots.sh`,
   `scripts/ui-reptilians-screenshots.sh`);
+  the mana spells cast at a stroke (enchanted sleep, glamour, blinding dark, curse of ruin, shadow step, runes of
+  warding) are drawn from the first gesture to the last spark: `CastWatch.cs` finds each caster after the tick by
+  its wait going up (the rules keep none), the caster throws the spell (`DetailedUnits.ConjureHurl`), drives its staff
+  down or lifts it (`Strike.Conjure`), and `CombatRenderer.Casts.cs` draws the gathering light, the bolt, the flash
+  and shock ring where it lands and each spell's own aftermath, `SmokeRenderer.cs` swelling what lies on the ground
+  as it lands (`CastWatch.LandsAfter`); `print` gives `mana_casts` (casts found) and `casts_drawn` (frames with one
+  in view), and `scripts/ui-casting-screenshots.sh` casts each and checks them;
   `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
   digging and building close up and checks those counts, `scripts/ui-archery-screenshots.sh` has an archer
   and a crossbowman shoot at a knight each and checks that they held arrows and bolts,
@@ -931,9 +944,26 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   (`--lab-speed=N` blocks a second), `strike`, `work`, `tend` (a healer's heal every two seconds), `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
   a rig through its joints with each part tinted, to see what goes with which bone; the scripted input's
   `lab YAW PITCH DISTANCE [SLOT [HEIGHT]]` aims the camera at the row.
+- **Wings on the back** (`DetailedUnits.Wings`): the Fey's sprite, wisp, thorn knight, enchanter, worker, healer and
+  sapper wear fairy wings, and a rig can carry them as two bones more, one for each side's, hinged where they join the
+  back (`RigBone.WingL`/`WingR`; a rig file of version 2). `scripts/rig-lowpoly.py` finds them for a model with the
+  `backwings` hint in its `HINTS`: thin sheets standing out behind the back and wide of the body, on the left and
+  the right. A cloak is a thin sheet behind the back too, and spreads as wide, but it hangs down to the knees or
+  the ground, where no wing goes, so a sheet that comes down past the thighs stays the back's (the enchanter's
+  cloak of leaves). In the game the wings turn on their hinges (`AimWings`): fanned slowly shut and open as
+  the unit stands, with a shiver now and then; beating fast on the move (`WingBeats`, 7.5 a second), wider the
+  faster it goes; drawn back as a blow is wound up and thrown open as it lands; tucked behind a raised shield,
+  thrown back by a blow that gets through, spread wide over a foe cut down; a last flutter as it dies, then still.
+  The wisp has no legs and is held up by its wings: a slow wide beat all the time (`HoverBeats`, 2.6 a second).
+  Each unit beats in its own time, so a crowd of sprites shimmers and does not flap as one. `--wings=off` holds them still as they were; `print` gives
+  `winged` (the most winged models drawn in a frame) and `wing_beats` (beats begun). The treant, the stone giant,
+  the dusk warden and the bog horror stand like people too, tall and long-armed, and have a rig file each now, so
+  they walk, strike and fall on bones as soldiers do. `scripts/ui-wings-screenshots.sh` puts the seven winged Fey
+  and then the big monsters through everything in turn and checks those counts, that the wings are still with
+  `--wings=off`, and which models stand on which bones.
 - **Beasts** (`Sculpted.Beasts`, `DetailedUnits.Beasts`): a four-legged beast with a beast rig beside its meshes
-  (`game/models/lowpoly/NAME.beast.gz`: the wolf, boar, deer (the elk too), shade stalker, blight hound and pack
-  pony) has bones of its own: hips, chest, neck, head and tail, and four legs of thigh, shin and foot, the skin
+  (`game/models/lowpoly/NAME.beast.gz`: the wolf, boar, deer (the elk too), shade stalker, blight hound, blight
+  brute, blight horror and pack pony) has bones of its own: hips, chest, neck, head and tail, and four legs of thigh, shin and foot, the skin
   bending at each joint. `scripts/rig-beast.py NAME` makes the file from the model's shape alone (numpy and scipy;
   `--all` for every beast in its `BEASTS` list, which also holds the few hints a shape needs, such as where a
   bushy tail ends; `--map=OUT.png` to draw each part in its own colour); run it again whenever the model is made
@@ -943,7 +973,8 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   head and tail following on springs. Standing, it shifts its weight, looks about, and a grazer puts its head
   down to the grass. It fights as its kind does (`BeastWays`): the wolf, shade stalker and blight hound lunge and
   bite, shaking what they have hold of; the boar and the stag lower their heads and hook upward; the pony rears
-  and strikes with its forefeet. Struck, it shies from the blow; killed, its legs buckle under it and it goes
+  and strikes with its forefeet, and the blight brute, which walks on its knuckles, rears and hammers down with
+  them; the blight horror bites. Struck, it shies from the blow; killed, its legs buckle under it and it goes
   over onto its side, legs limp (`DyingBeast`). `--beasts=off` draws them in one stiff piece as before;
   `--lab=paces:MODEL,...` takes beasts from a slow walk up to `--lab-speed` and back, a step up every two and a
   half seconds, and `--lab-gap=COLUMNS` and `--lab-turn=DEGREES` space a lab row and turn it (`--lab-turn=90`
@@ -1094,7 +1125,8 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   fin crest; the pitchfork a trident, a shield of shell, a barbed harpoon, a coil of line), and the centaur archer and
   lancer his horse rider grown into one beast (`centaurify`: the horse's neck and head gone, the rider's upper body set
   down over its chest; a short bow and quiver, a pale coat with a lance and hide shield);
-  `scripts/ui-restyle-citystates-screenshots.sh` stands the twelve in a row.
+  `scripts/ui-restyle-citystates-screenshots.sh` stands the twelve in a row. (Those are the voxel models; the low-poly
+  goblins, ogres, kobolds, troll and merfolk the game draws by default are `scripts/restyle/reshape.py`'s, below.)
   The monsters come from `scripts/restyle/monsters.py`, every one but Sawyer's stone giant sculpted at the Meshy scale
   with `mounts.py`'s Painter: the wolf and wild boar are the Orcs' wolf and war boar bare (`mounts.wolf`, `mounts.boar`;
   short tusks), the red deer a russet stag after the fey's, the shade stalker and blight hound bigger wolves (blue-black,
@@ -1116,8 +1148,8 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   edges), their surface taken and cut down to about 4000 faceted triangles, painted from a palette of 16 of the model's
   own colours, the owner's magenta and the lit colours kept (each lit speck keeps at least its nearest triangle). The
   voxel copy (`game/models/lowpoly/NAME.vox.gz`) stays as it is, cut into limbs as before and drawn far away; `MODELS`
-  in the script lists what each needs (lit colours, glowing boxes, triangles, smoothing). These are the pirate, the
-  city-states' troll, merfolk and centaurs, the delver, the catapult and battering ram, the caravan, pack pony and cart, the cave
+  in the script lists what each needs (lit colours, glowing boxes, triangles, smoothing). These are the
+  city-states' centaurs, the delver, the catapult and battering ram, the caravan, pack pony and cart, the cave
   wyrm, blight horror, dusk warden, stone giant and the hydra (`scripts/restyle/boxmodels.py` reads its boxes out of
   `UnitModels.cs` into a voxel copy four times finer first). The werewolf is the low-poly gnoll made over by
   `scripts/restyle/werewolf.py` (a third as tall again, the flail gone, grey fur, a dark mane, lit silver eyes) and
@@ -1135,6 +1167,27 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   orc worker made broad, tusked and sallow (the brute's hatchet a cleaver, the hurler a boulder and a sack of rocks);
   the kobold digger and spear are the lizardfolk sapper and scale guard made small, rust-scaled and horned (the
   digger's candle and crystal lit). Run `scripts/rig-lowpoly.py` on them afterwards, as on any remade model.
+  The troll, the two merfolk and the pirate are made the same way (they were the last people in the block look, and
+  stood stiff): the troll is the orc worker grown tall, long-legged and long-armed and bent forward from the hips (a
+  shape's `lean`), grey-green, with a long drooping nose, a heavy brow over small pale lit eyes, wide ears, its
+  topknot a tuft of moss, stones and moss on its back, the jerkin a hide wrap, the kilt kept in its owner's colour and
+  a maul of stone on a pole in its fist (a shape's `weld` eases a lengthened arm in from the shoulder, so the skin
+  there stays whole: torn, the model comes out hollow along the tear and the rig loses the arm); the merfolk are the
+  Elves' worker cut flat under the belt (`Build.cut_off`) and set on a scaled fish tail that runs down, back along the
+  ground and up into a fluke (`tube` along a `curve`), with sea-green skin, weed-dark hair, the long ears fins, a crest
+  of fin spines, fins at the hips and the belt a sash in the owner's colour; the trident has a trident of bright steel,
+  a shield of shell the rig takes for a shield and a cap of shell, the harpooner a barbed harpoon, a coil of line and a
+  string of pearls; the pirate is the Settlers' foreman with shirt and waistcoat cut into bands (`cut_bands`) and
+  striped red on white, a violet sash, a red headscarf knotted behind, an eyepatch, a gold earring and a cutlass. The
+  merfolk have no legs, so they glide on the tail, which goes with the hips, and struck down they go over onto their
+  side, where the tail lies along the ground (`OnATail` in `Sculpted.cs`, `RigDef.Tail`, `UnitRenderer.OnATail`: on
+  its face or its back the tail would stand up in the air). Two things to know when adding to a body. A shape set
+  against it should share no room with it: the models are filled with voxels by counting the skins a line crosses, and
+  where two closed shapes overlap the count comes out even, which is hollow. And a pole that reaches over the head
+  leans forward past the body's highest point (`pole_in_fist`): what stands over the head and behind its top the rig
+  takes for something worn on the back, which stays with the body when the arm moves, so the head of an upright
+  trident was left behind in the air on a thrust. `rig-lowpoly.py NAME --map=OUT.png` draws what the rig made of a
+  model.
   The coven witch is made the same way (`reshape.py witch`, while Meshy has no credits): the Settlers' healer bent,
   thinned and greyed, her red robe a dark green dress under a patched violet shawl and hood (the owner's colour only on
   the hem), a tall black hat with a crooked tip, a hooked nose, and green witch-fire in her eyes and the lantern on her

@@ -439,8 +439,8 @@ All the numbers are first guesses for playtesting.
   seats (a fishing boat, a bombard ship) has no deck to fight on: it **strikes its colours** as soon as the grapples
   hold, if the grappler has a melee fighter aboard; an empty grappler only holds it fast. Enemy boarders are never put
   ashore by the boat's owner, a grappling schooner does not shoot its crossbow while it hauls on the lines, and any
-  order to the grappler casts the grapples off. In the game boarders **leap from rail to rail** on a high arc
-  (`UnitRenderer.Leap`, a look only). All numbers are first guesses.
+  order to the grappler casts the grapples off. In the game boarders **leap from rail to rail** on a high arc,
+  one after another in a ragged rush rather than as one row (`UnitRenderer.Leap`, a look only). All numbers are first guesses.
   - **Pirates board too** (`PirateTests`, `MonsterSystem.Pirates.cs`): a pirate sloop going after a boat with a deck (a
     ship, a schooner) grapples it instead of shooting it when boarding wins (`BoatSystem.BoardingWins`: its raiders aboard
     have half again the crew's hit points, so an empty deck always), once a boat; a fishing boat it still sinks with its
@@ -1906,6 +1906,38 @@ give, right after automation each tick, so a replay gives the same orders again.
     of its on an enemy wall goes on at the target, climbing down inside, while the breach goes on.
   - **Pouring through**: when the target can be walked to again (the breach fell, a ladder or a way round opened), the whole
     army, not only the idle, is sent at it at once.
+  - **Its way in** (`ArmySystem.Approach.cs`, `ArmyApproachTests`; `Army.Approach`, `Using`, `Why`): walled out with its breach
+    picked, it decides how to get in, and says why in the army panel ("Way in: silencing the towers first: towers cover the way
+    in and it has catapults"):
+    - *Towers first* (`Bombard`): with catapults and enemy towers it has seen within 8 columns of the breach (`TowerCover`), its
+      catapults go for those towers, nearest first and from as far as they shoot (rolling up to just inside their range), while the
+      rest of the army, archers and rams too, waits 20 columns back from the breach (`BombardStandOff`), screening them. With the
+      towers down it breaks through ("the towers covering the way in are down").
+    - *Over the wall* (`Escalade`): with a siege tower, or with sappers and no rams, its siege tower rolls up or its sappers raise up
+      to 4 ladders (`EscaladeLadders`, rams or not), and its melee wait 4 columns back from the foot of the wall (`WaitBack`) and
+      climb as soon as one is up, rather than hacking stone.
+    - *Under the wall* (`Tunnel`): with burrowers (the Deepfolk's), or once the other ways failed with any sapper, a sapper (a
+      burrower first) digs a tunnel square across a wall section, gate or tower within 6 columns of the breach (`TunnelCrossing`,
+      shared with computer players' waves): from a mouth 5 columns out (`TunnelLead`) down to 3 levels under the wall's foot
+      (`TunnelDepth`, so the wall stands), under it, and up 4 columns past it (`TunnelRise`). Its melee wait by the mouth; its rams
+      keep at the breach. Once the tunnel is through the army can walk in, and it pours through. A digger lost or a leg stopped
+      short (water, bedrock) gives that tunnel up; another is tried 20 seconds later, 2 at most (`ArmyTunnels`).
+    - *Break through* (`Breach`): otherwise, as above. Picking its own breach it also counts the defenders it sees within 3 columns
+      of each section (`DefenderReach`), each 3 columns further (`DefenderColumns`), so it goes round to a weaker stretch.
+    - *Its own choice* (`Auto`, the default) takes the first that it has the means for and has not given up in this siege: towers
+      first, a siege tower, burrowers, rams at a gate, ladders (no rams), a breach, a tunnel dug by plain sappers, ladders with rams.
+      It gives a way up and takes the next when it fails: a breach that lost less than a tenth of its health in 30 seconds while the
+      army lost a quarter of its weight (`BreachTrySeconds`, `BreachGivePercent`, `BreachLossPercent`); ladders all thrown down or
+      never up, or no sapper left to raise one; tunnels lost or nowhere to dig; its catapults lost before the towers fell; or any way
+      but a breach that has not got it in after 150 seconds (`WaySeconds`). The player is told ("Army 2 changes its way in: its
+      ladders were thrown down, so it stops going over the wall and tries breaking through", `GameEventKind.ArmySiegeChange`), and
+      the panel says what it gave up and why. With every way tried it starts again with a breach. It keeps its way while its main
+      body stays within 16 columns past the siege's reach (`WayMargin`).
+    - *The player's choice* (`ArmySiegeApproachCommand`, the Way in button beside Siege plan: its choice, break through, over the
+      wall, under the wall, towers first; right click steps back): kept. When it fails the army says so and tries it again; one it
+      cannot do at all (no catapults, no sappers or siege tower, nowhere to dig) it breaks through instead, saying why.
+    - Computer players' armies break through, as their siege plan always did (they give their armies that way when they form
+      them); the other ways are the player's for now. All numbers are first guesses.
   - **On or off** (`ArmySiegeCommand`, `Army.Siege`, the Siege plan button beside Attack a town): on for a new army. Off, it
     attacks a town as before. The selection panel shows how it is getting in ("Siege: walled out, breaking through the gate at
     66,54, raising a ladder"). Like the rest of the army's orders it acts only through the commands a player could give, and
@@ -2004,6 +2036,25 @@ give, right after automation each tick, so a replay gives the same orders again.
 - **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.
+- **Swapping out the wounded** (`ArmyRotateCommand`, the Swaps wounded button; `ArmySystem.Rotation.cs`,
+  `ArmyRotationTests`): in a long fight an army changes places in its line, on unless the player turns it off (Holds places).
+  Once a second, a melee soldier of its main body that is in the fight at close quarters (it struck or was struck in the last
+  2 seconds, its foe within 3 columns) and down to half its hit points (`RotatePercent`), but not yet badly hurt (that still
+  sends it out of the army to heal, as above), steps back when a fresh soldier of the army stands within 10 columns of it
+  (`SwapReach`): a melee soldier at 80% or more (`FreshPercent`) out of the fight for 3 seconds, such as one waiting its turn
+  behind the front or just come up. The fresh one is sent at the wounded one's foe; the wounded one walks back behind a healer
+  of its side in sight (2 columns behind it, away from the foe), else into the reach of its side's field hospital within 24
+  columns (`HospitalReach`), else 6 columns straight back from its foe for a breather (`StepBack`). There it rests out of the
+  army's orders, striking only what comes into its reach and chasing nobody, until it is back to 80%, its rest is up (30
+  seconds by a healer or hospital, 8 for a breather), the enemy reaches it, it is given an order, or the army stops going
+  about its goal (falling back, regrouping, called home); then it is one of the line again, and does not step back again for
+  10 seconds (`SwapGapTicks`). The most hurt step back first, each with the fresh soldier nearest it, and at most 2 pairs of an
+  army change places a second (`MaxSwaps`), so the line holds rather than melting away. An army bracing for a charge holds its
+  ranks. Archers, casters, healers, machines, heroes and colossi do not swap (nor a soldier holding its ground, in a shield wall
+  or up on a wall). The army panel says how many rest behind the line and where, and a resting soldier's panel says it was
+  swapped out. Computer players from Easy up swap out the wounded of their waves the same way (`AiPlayer.Rotation.cs`): a
+  resting soldier still counts toward its wave's strength but the wave's attack orders pass it by until it is rested, and a
+  move of the whole wave (falling back, marching on) takes it along. All numbers are first guesses for playtesting.
 - **Taking the high ground** (`ArmySystem.Ground.cs`, `PatchUpTests`): an army holding a place, or waiting at its post
   (defend the towns, guard the caravans, clear the lairs, take the ancient sites), stands on the best ground near the
   spot rather than on the spot itself: within 8 columns each way, over ground it can walk to from the spot without
@@ -4798,7 +4849,8 @@ that rewards thinking about light and fire more than numbers.
   walk floats a pale shade instead of the stone tablet. The shades are drawn pale as mist and drifting off the ground, and
   thicken and sink in a wardfire's glow, where they can be cut down. With units selected near one, the ruin button says
   "Light the wardfires (1 of 3 lit)" and sends the selected unit nearest each dark wardfire to light it; once the dead are
-  gone it searches the ruin. Alerts say when the dead rise, when each wardfire is lit and what was found. All numbers are
+  gone it searches the ruin. A right click on a haunted ruin whose dead still walk does the same, and sends the rest of
+  the selection in to fight, so the first thing a player tries is the right one. Alerts say when the dead rise, when each wardfire is lit and what was found. All numbers are
   first guesses for playtesting.
 
 ## Lost bands

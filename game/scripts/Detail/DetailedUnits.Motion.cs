@@ -189,6 +189,9 @@ public partial class DetailedUnits
         /// </summary>
         public Vector3 Grip, Blade, Free;
         public int HandsFrame = -10;
+        /// <summary>For one with wings on its back: how far through a beat they are (radians), and whether the last beat counted was a downstroke.</summary>
+        public float WingPhase;
+        public bool WingDown;
     }
 
     private readonly Dictionary<int, Puppet> _puppets = new();

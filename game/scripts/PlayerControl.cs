@@ -962,6 +962,13 @@ public partial class PlayerControl : Node
                 if (own.Count == 0) return;
             }
         }
+        if (RuinUnder(screen) is { } haunt && haunt.Haunted && _sim.Ruins.Guarded(haunt) && !haunt.Laid)
+        {
+            // A haunted ruin whose dead still walk: the selected unit nearest each dark wardfire goes to light it (the
+            // shades can hardly be hurt until they burn), and the rest go on to fight at the ruin as a plain order does.
+            own.RemoveAll(SendToWardfires(haunt, own).Contains);
+            if (own.Count == 0) return;
+        }
         if (RuinUnder(screen) is { } ruin && !_sim.Ruins.Guarded(ruin)) // a guarded vault: a plain order, at its guardians
         {
             // An old ruin nobody has searched yet: the selected units walk in and search it.
@@ -3198,8 +3205,19 @@ public partial class PlayerControl : Node
     /// </summary>
     public void LightWardfires(AncientRuin ruin)
     {
+        SendToWardfires(ruin, OwnSelected());
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Of <paramref name="units"/>, the one (that can search) nearest each of the haunted ruin's dark wardfires walks to stand
+    /// by it; returns the ones sent.
+    /// </summary>
+    private List<int> SendToWardfires(AncientRuin ruin, List<int> units)
+    {
         var u = _sim.Units;
-        var free = OwnSelected().FindAll(id => _sim.Ruins.CanSearch(u.IndexOf(id)));
+        var free = units.FindAll(id => _sim.Ruins.CanSearch(u.IndexOf(id)));
+        var sent = new List<int>();
         float bs = ChunkMesher.BlockSize;
         foreach (var f in ruin.Wardfires)
         {
@@ -3214,9 +3232,10 @@ public partial class PlayerControl : Node
             }
             _sim.Schedule(_sim.Tick, new MoveCommand(LocalPlayer, [free[best]], f.X, f.Z, f.Y));
             _rings.ShowMarker(new Vector3(f.X + 0.5f, f.Y, f.Z + 0.5f) * bs, SelectionRenderer.Work);
+            sent.Add(free[best]);
             free.RemoveAt(best);
         }
-        Changed?.Invoke();
+        return sent;
     }
 
     /// <summary>
@@ -3804,6 +3823,19 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Steps how the selected army gets into a walled town (see <see cref="ArmySiegeApproachCommand"/>): its own choice, break
+    /// through, over the wall, under it, the towers first, and round again; <paramref name="back"/> steps the other way.
+    /// </summary>
+    public void CycleArmyWay(bool back = false)
+    {
+        if (SelectedArmy() is not { } a) return;
+        int n = Enum.GetValues<SiegeApproach>().Length;
+        var next = (SiegeApproach)(((int)a.Approach + (back ? n - 1 : 1)) % n);
+        _sim.Schedule(_sim.Tick, new ArmySiegeApproachCommand(LocalPlayer, a.Id, next));
+        Changed?.Invoke();
+    }
+
     /// <summary>Turns the siege plan on or off for the selected army (see <see cref="ArmySiegeCommand"/>).</summary>
     public void SetArmySiege(bool on)
     {
@@ -3836,6 +3868,14 @@ public partial class PlayerControl : Node
     {
         if (SelectedArmy() is not { } a) return;
         _sim.Schedule(_sim.Tick, new ArmyLearnCommand(LocalPlayer, a.Id, on));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Turns swapping out the wounded on or off for the selected army (see <see cref="ArmyRotateCommand"/>).</summary>
+    public void SetArmyRotates(bool on)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmyRotateCommand(LocalPlayer, a.Id, on));
         Changed?.Invoke();
     }
 
@@ -5693,8 +5733,11 @@ public partial class PlayerControl : Node
         return $"armies={_sim.Armies.All.Count(x => x.Owner == LocalPlayer)} army_id={a?.Id ?? 0} army_size={a?.Count ?? 0} " +
                $"army_body={(a != null ? a.Members.Count(a.InBody) : 0)} army_goal={(a != null ? Lower(a.Goal) : "none")} " +
                $"army_state={(a != null ? Lower(a.State) : "none")} army_formation={(a?.Formation == true ? 1 : 0)} army_siege={(a?.Siege == true ? 1 : 0)} army_siege_step={(a != null ? Lower(a.Step) : "none")} " +
+               $"army_way={(a != null ? Lower(a.Approach) : "none")} army_using={(a != null ? Lower(a.Using) : "none")} army_way_why={(a != null ? Lower(a.Why) : "none")} " +
+               $"army_way_dropped={(a is { DroppedWhy: not SiegeWhy.None } ? Lower(a.Dropped) + ":" + Lower(a.DroppedWhy) : "none")} army_way_changes={a?.Changes ?? 0} army_dig={(a != null ? Lower(a.Dig) : "none")} " +
                $"army_counters={(a?.Counters == true ? 1 : 0)} army_counter={(a != null && _sim.Armies.CounterPlan(a).Unit is { } cu ? cu.Id : "none")} " +
                $"army_learns={(a?.Learns == true ? 1 : 0)} army_learned={(a is { Learned: not ArmyTactic.None } ? Lower(a.Learned).Replace(", ", "+") : "none")} " +
+               $"army_rotates={(a?.Rotates == true ? 1 : 0)} army_resting={a?.RestingCount ?? 0} army_swaps={a?.Swaps ?? 0} " +
                $"army_adapts={(a?.Adapts == true ? 1 : 0)} army_tactics={(a is { Tactics: not ArmyTactic.None } ? Lower(a.Tactics).Replace(", ", "+") : "none")} " +
                $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} army_kept={(a is { Keep: true } ? a.KeptAt : 0)} " +
                $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +
