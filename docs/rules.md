@@ -5238,6 +5238,34 @@ fire runs through a forest. All the numbers are first guesses for playtesting.
 - Whether a block catches or goes out is a hash of the tick, the block and the seed; the burning blocks are part of the
   state hash, and the order is in the command log (`kindle`), so replays burn the same.
 
+## Sacking a town
+
+`src/Sim/Units/CombatSystem.Torches.cs`, `src/Sim/Units/ArmySystem.Sack.cs` and the stalled host in
+`src/Sim/AI/AiPlayer.Joint.cs` (`Unstick`); tests in `SackTests`. Once a town's defence is broken, a big army gets through
+what is left of it quickly. All the numbers are first guesses for playtesting.
+
+- **Torches.** A player's soldier (melee, not a machine or an illusion) whose blow lands on a rival's finished timber or
+  thatch building with **no fighter of that side or an ally within 10 columns** puts a torch to it (`Building.Ablaze`,
+  `AblazeBy`). Walls, gates, towers, bridges, posts, fields, pens, quarries and hive mounds never take one: breaching
+  is for rams, sappers and ladders. Nothing burns in rain or a storm, or within a well's reach.
+- **Burning.** A building burns for **40 seconds**, losing 3% of its hit points a second (at least 8, at most 25, so a
+  house burns down and a town hall loses about a third of its strength), through `CombatSystem.Scorch`, so it is
+  damage like a forest fire's and the attacker is credited. Rain or a storm can put it out, and so can a well in reach,
+  with the same chances as a forest fire. A burning building is lit afresh by the next blow once the fire is out.
+- **Spreading.** Each second a burning building has a **12% chance** to set alight each undefended timber neighbour
+  within 2 columns of it. Defenders coming back stop the spread but not the fire.
+- **A big army spreads out.** An army attacking a town with more than **12** soldiers and no enemy fighters left
+  within the town's 24 columns no longer queues at one building: at most half of it (at least 12) and all its machines
+  keep hitting the target, and the rest go **4 to a building** at the nearest other buildings of the town they have
+  seen (`ArmySystem.Sack`, `SackSent`). Smaller armies keep to one building as before.
+- **A stalled host.** A computer player's joint attack in its final push that has made no ground (8 columns or more)
+  toward its target for **3 minutes** while still more than 40 columns from it is broken up into an ordinary wave
+  attacking the same town (`AiPlayer.Unstick`), which finds its own way in.
+- Tests of other rules about blows on buildings turn torches off (`CombatSystem.Torching`).
+- In the game burning buildings show flames over the roof and thick smoke (`Ambience.AddBuildingFire`), catching for
+  the first 4 seconds and dying down over the last 8; `torches_lit`, `fires_spread`, `ablaze` and `sack_sent` in
+  `print`; `scripts/ui-sack-screenshots.sh`.
+
 ## Lightning
 
 `src/Sim/World/LightningSystem.cs` (stepped with the hazards; tests in `LightningTests`): in a storm, bolts of lightning
