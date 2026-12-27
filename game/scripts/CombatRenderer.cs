@@ -179,6 +179,9 @@ public partial class CombatRenderer : Node3D
             if (rank > 0) Chevrons(new Vector3(x, y + 3.05f, z) * bs, rank, Promoting(u.Id[i], alpha), right, up, back);
             int max = _sim.MaxHpOf(i);
             if (u.Hp[i] >= max && !_selected.Contains(u.Id[i])) continue;
+            // A prisoner is kept on its last hit points: its bound hands say it is out of the fight, and a row of
+            // near-empty bars over every prisoner at the town hall only cluttered the town. Shown when selected.
+            if (u.Subdued[i] && _sim.Prisoners.IsPrisoner(i) && !_selected.Contains(u.Id[i])) continue;
             Bar(new Vector3(x, y + 2.5f, z) * bs, 1.2f * bs, 0.18f * bs, (float)u.Hp[i] / Math.Max(1, max), right, up, back);
         }
         foreach (var b in _sim.Buildings.All)
