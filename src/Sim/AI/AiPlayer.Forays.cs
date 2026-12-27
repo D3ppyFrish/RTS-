@@ -19,6 +19,8 @@ namespace Rts.Sim.AI;
 /// far, its time counted afresh too: a beaten enemy's town is found that way), and comes home when there is none, when what it sees round it outweighs it, or after
 /// <see cref="ForayGiveUpTicks"/>; a soldier of it badly hurt comes home on its own. A building it broke off from
 /// is left alone for <see cref="ForayShunTicks"/>, and the next party sets out <see cref="ForayAgainTicks"/> after.
+/// No party leaves while a wave waits only for a look at their town (see the gathering in AiPlayer.HardArmy.cs): the
+/// soldiers it would take are the wave's.
 /// </summary>
 public sealed partial class AiPlayer
 {
@@ -136,7 +138,7 @@ public sealed partial class AiPlayer
         ready.RemoveAll(id => u.IndexOf(id) is var i && (i < 0 || EngineAt(sim, i) || Hurt(sim, i, HealedPercent)
             || sim.Content.Units[u.Def[i]] is var d && (d.Heal > 0 && !d.CanAttack || d.Role == UnitRole.Siege)));
         ready.RemoveAll(id => LeadsWave(sim, u.IndexOf(id))); // its champion is kept for the waves and the town's defence (hero duels)
-        int guard = Math.Max(LeastGuard, home.Count * HomeGuardPercent(sim) / 100);
+        int guard = Math.Max(LeastGuard, home.Count * HomeGuardPercent(sim, home) / 100);
         int spare = Math.Min(ForayMost, ready.Count - guard);
         if (spare < ForayParty) return;
 

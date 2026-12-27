@@ -177,6 +177,68 @@ public class PirateTests
     }
 
     /// <summary>
+    /// A boat with a deck that the raiders outfight is boarded, not shot: the sloop grapples it, the pirates cross and cut
+    /// down its crew, then strip it of its cargo, come back aboard and scuttle it.
+    /// </summary>
+    [Fact]
+    public void TheSloopBoardsAWeaklyCrewedSchoonerStripsItAndScuttlesIt()
+    {
+        var sim = Coast();
+        var (lair, cove) = PlaceCove(sim);
+        sim.Economy.PlaceFinished(Settlers, sim.Content.Building("house"), 5, 80);
+        int boat = sim.SpawnUnit(Settlers, "schooner", 100, 70);
+        int b = Index(sim, boat);
+        sim.Units.Carry[b] = Good.Wood;
+        sim.Units.CarryAmount[b] = 20;
+        int sailor = sim.SpawnUnit(Settlers, "spearman", 10, 70);
+        sim.Units.Aboard[Index(sim, sailor)] = boat;
+        RunUntil(sim, () => lair.Pack.Count > 4, 80 * Tps, "the cove takes in a fifth pirate");
+        sim.Monsters.CallRaid(cove);
+        RunUntil(sim, () => cove.State == CoveState.Hunting, 60 * Tps, "the sloop sets out after the schooner");
+        Assert.Equal(boat, cove.TargetBoat);
+        Assert.Equal(boat, cove.Prize);
+        sim.Step();
+        int s = Index(sim, cove.Ship);
+        Assert.Equal(UnitJob.Grapple, sim.Units.Job[s]);
+        Assert.Equal(boat, sim.Units.JobTarget[s]);
+
+        RunUntil(sim, () => Index(sim, boat) < 0, 120 * Tps, "the pirates take the schooner and scuttle it");
+        Assert.False(sim.Units.Exists(sailor), "its crew fell on its deck");
+        Assert.Equal(1, cove.PrizesTaken);
+        Assert.Equal(1, sim.Monsters.PrizesTaken);
+        Assert.True(sim.Boats.BoardersCrossed > 0);
+        Assert.Contains(sim.Events.All, e => e.Kind == GameEventKind.BoatLost && e.Player == Settlers);
+        s = Index(sim, cove.Ship);
+        Assert.Equal((Good.Wood, 20), (sim.Units.Carry[s], sim.Units.CarryAmount[s]));
+        // The raiders still standing came back aboard the sloop before the prize went down.
+        Assert.NotEmpty(lair.Raiders);
+        Assert.All(lair.Raiders, id => Assert.Equal(cove.Ship, sim.Units.Aboard[Index(sim, id)]));
+    }
+
+    /// <summary>A deck too well manned to take is shot at instead.</summary>
+    [Fact]
+    public void TheSloopGunsASchoonerTooStronglyCrewedToBoard()
+    {
+        var sim = Coast();
+        var (lair, cove) = PlaceCove(sim);
+        sim.Economy.PlaceFinished(Settlers, sim.Content.Building("house"), 5, 80);
+        int boat = sim.SpawnUnit(Settlers, "schooner", 100, 70);
+        for (int k = 0; k < 4; k++)
+        {
+            int guard = sim.SpawnUnit(Settlers, "spearman", 10, 70 + k);
+            sim.Units.Aboard[Index(sim, guard)] = boat;
+        }
+        RunUntil(sim, () => lair.Pack.Count > 4, 80 * Tps, "the cove takes in a fifth pirate");
+        sim.Monsters.CallRaid(cove);
+        RunUntil(sim, () => cove.State == CoveState.Hunting, 60 * Tps, "the sloop sets out after the schooner");
+        Assert.Equal(0, cove.Prize);
+        sim.Step();
+        int s = Index(sim, cove.Ship);
+        Assert.NotEqual(UnitJob.Grapple, sim.Units.Job[s]);
+        Assert.Equal(boat, sim.Units.Target[s]);
+    }
+
+    /// <summary>
     /// With no boat in reach the sloop lands the crew by a storehouse near the water: each carries off 30 of what it holds
     /// most of, walks back aboard and the sloop brings it home to the hoard.
     /// </summary>

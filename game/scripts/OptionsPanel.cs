@@ -15,7 +15,7 @@ public partial class OptionsPanel : CanvasLayer
 {
     private static OptionsPanel? _open;
 
-    private CheckButton _fullscreen = null!, _vsync = null!, _edge = null!, _softFocus = null!, _battleAlerts = null!, _hints = null!;
+    private CheckButton _fullscreen = null!, _vsync = null!, _edge = null!, _softFocus = null!, _shake = null!, _battleAlerts = null!, _hints = null!;
     private OptionButton _fps = null!, _scale = null!, _shadows = null!, _lighting = null!, _townLife = null!;
     private HSlider _volume = null!, _pan = null!, _rotate = null!;
     private Label _volumeText = null!, _panText = null!, _rotateText = null!;
@@ -109,11 +109,13 @@ public partial class OptionsPanel : CanvasLayer
         _rotateText = Row(column, "Turn speed", _rotate, "How fast Q, E, R, F and the middle mouse button turn and tilt the camera.");
         _edge = Check("options_edge", "Edge scrolling", "Move the camera when the mouse touches the edge of the window.", GameSettings.SetEdgeScroll);
         _softFocus = Check("options_soft_focus", "Soft focus up close", "With the camera brought in close, the land far behind what you look at goes softly out of focus, as through a lens; from the heights you play from everything stays sharp. Needs Lighting at High or Ultra.", GameSettings.SetSoftFocus);
-        // The two share a row, so the panel is no taller for the new one.
+        _shake = Check("options_shake", "Camera shake", "The camera is jolted when something heavy comes down near where you look: a building falling, a tower going over.", GameSettings.SetCameraShake);
+        // The three share a row, so the panel is no taller for the new ones.
         var lensRow = new HBoxContainer();
         lensRow.AddThemeConstantOverride("separation", 12);
         lensRow.AddChild(_edge);
         lensRow.AddChild(_softFocus);
+        lensRow.AddChild(_shake);
         column.AddChild(lensRow);
 
         Heading(column, "Alerts");
@@ -355,6 +357,7 @@ public partial class OptionsPanel : CanvasLayer
         _rotate.Value = GameSettings.RotateSpeed;
         _edge.ButtonPressed = GameSettings.EdgeScroll;
         _softFocus.ButtonPressed = GameSettings.SoftFocus;
+        _shake.ButtonPressed = GameSettings.CameraShake;
         _battleAlerts.ButtonPressed = GameSettings.BattleAlerts;
         _hints.ButtonPressed = GameSettings.Hints;
         _filling = false;

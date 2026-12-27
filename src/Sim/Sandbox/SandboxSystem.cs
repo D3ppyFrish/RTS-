@@ -72,8 +72,12 @@ public sealed class SandboxSystem
             case SandboxTimeCommand c: if (On && _sim.DayNight) _sim.SetClock(c.Minute); return true;
             case SandboxGoodsCommand c: if (On) Goods(c); return true;
             case SandboxDamageCommand c:
-                if (On && c.Damage > 0 && _sim.Buildings.AtColumn(c.X, c.Z) is { } hit)
-                    _sim.Combat.HitByTree(hit, Math.Min(c.Damage, 100000), c.X - 1, c.Z, hit.Owner); // as from the west, so what is knocked out flies off east
+                if (On && c.Damage > 0 && Enum.IsDefined(c.Kind) && _sim.Buildings.AtColumn(c.X, c.Z) is { } hit)
+                {
+                    // Left out: as from the west, so what is knocked out flies off east.
+                    bool from = c.FromX != int.MinValue && c.FromZ != int.MinValue && _sim.World.InBounds(c.FromX, 0, c.FromZ);
+                    _sim.Combat.HitForTest(hit, Math.Min(c.Damage, 100000), c.Kind, from ? c.FromX : c.X - 1, from ? c.FromZ : c.Z);
+                }
                 return true;
             case SandboxLightningCommand c:
                 if (On && _sim.World.InBounds(c.X, 0, c.Z)) _sim.Lightning.StrikeAt(c.X, c.Z);

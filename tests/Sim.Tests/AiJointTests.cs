@@ -125,6 +125,51 @@ public class AiJointTests
         Assert.True(Play(sim, ai, () => sim.Armies.All.Count == 0, 30 * Tps), string.Join(";", sim.Armies.All.Select(a => $"{a.Id} {a.Count} {a.Goal} {a.State}")));
     }
 
+    /// <summary>
+    /// Enemies at the town hall call a joint attack home while it is still near home: half its soldiers or more within
+    /// <see cref="AiPlayer.RecallRadius"/> columns of the town hall. One soldier of it back there (the last of an army
+    /// that fell back home to heal) is not the attack being near home: the rest, across the map, fight on.
+    /// </summary>
+    [Fact]
+    public void AJointAttackIsCalledHomeByItsSoldiersNearHomeNotByOneStraggler()
+    {
+        // Still by the town when a rival's soldier shows at the town hall: it comes back.
+        var (sim, ai) = Scene(AiLevel.Hard, 36, testMode: true);
+        Assert.True(Play(sim, ai, () => ai.JointArmies.Count == 2, 4 * 60 * Tps), Story(ai));
+        var hall = sim.Economy.TownHall(0)!;
+        var (hx, hz) = (hall.X + hall.Def.SizeX / 2, hall.Z + hall.Def.SizeZ / 2);
+        Play(sim, ai, () => false, 2 * Tps);
+        Assert.All(sim.Armies.All, a => Assert.True(IntMath.Distance(a.PosX, a.PosZ, hx, hz) <= AiPlayer.RecallRadius));
+        sim.SpawnUnit(1, "spearman", hx + 8, hz + 8);
+        Assert.True(Play(sim, ai, () => !ai.JointOut, 5 * Tps), Story(ai));
+        Assert.Contains(ai.Journal, j => j.Text == "calls its joint attack home to help");
+
+        // Well on its way, one army down to a soldier who is back at the town hall: the same soldier of theirs there
+        // is seen to by those at home, and the attack goes on.
+        (sim, ai) = Scene(AiLevel.Hard, 36, testMode: true);
+        Assert.True(Play(sim, ai, () => ai.JointArmies.Count == 2, 4 * 60 * Tps), Story(ai));
+        hall = sim.Economy.TownHall(0)!;
+        var u = sim.Units;
+        var armies = sim.Armies;
+        Assert.True(Play(sim, ai, () => armies.All.All(a => IntMath.Distance(a.PosX, a.PosZ, hx, hz) > AiPlayer.RecallRadius + 16), 2 * 60 * Tps), Story(ai));
+        var broken = armies.Get(ai.JointArmies.First())!;
+        int straggler = broken.Members.First();
+        sim.Schedule(sim.Tick, new SandboxUnitsCommand(0, broken.Members.Skip(1).ToArray(), SandboxAction.Kill));
+        bool Home() // kept by the town hall, whatever its army would have it do
+        {
+            int at = u.IndexOf(straggler);
+            (u.X[at], u.Z[at]) = (Fix64.FromInt(hx) + Fix64.Half, Fix64.FromInt(hall.MaxZ + 3) + Fix64.Half);
+            return broken.Count == 1 && IntMath.Distance(broken.PosX, broken.PosZ, hx, hz) <= AiPlayer.RecallRadius;
+        }
+        Assert.True(Play(sim, ai, Home, 10 * Tps), $"the straggler's army is at {broken.PosX},{broken.PosZ} with {broken.Count}");
+        Assert.True(ai.JointOut, Story(ai));
+        sim.SpawnUnit(1, "spearman", hx + 8, hz + 8);
+        Assert.True(Play(sim, ai, () => Home() && ai.Journal.Any(j => j.Text.StartsWith("defends its town")), 5 * Tps), Story(ai));
+        Play(sim, ai, () => !Home(), 10 * Tps);
+        Assert.True(ai.JointOut, Story(ai));
+        Assert.DoesNotContain(ai.Journal, j => j.Text == "calls its joint attack home to help");
+    }
+
     [Fact]
     public void JointAttacksReplayTheSame()
     {

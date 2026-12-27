@@ -55,6 +55,10 @@ public sealed class Cove
     public bool Manned { get; internal set; }
     /// <summary>The boat (a unit id) the ship hunts now, or 0.</summary>
     public int TargetBoat { get; internal set; }
+    /// <summary>The boat (a unit id) the ship has gone alongside to board, or 0: once its raiders take it, it is stripped and scuttled.</summary>
+    public int Prize { get; internal set; }
+    /// <summary>Prizes its raiders took by boarding, stripped and scuttled.</summary>
+    public int PrizesTaken { get; internal set; }
     /// <summary>The storage building (an id) the raiders are landed at or go for now, or 0.</summary>
     public int TargetStore { get; internal set; }
     /// <summary>Raids the ship came home from.</summary>
@@ -63,6 +67,8 @@ public sealed class Cove
     public bool Done { get; internal set; }
     // Seconds the ship has lain off the shore with the raiders still aboard, unable to land them.
     internal int Stuck;
+    // The last boat (a unit id) the ship went alongside to board: it boards each boat once, and after that uses its gun.
+    internal int Tried;
 }
 
 /// <summary>
@@ -81,6 +87,13 @@ public sealed class Cove
 /// the storage nearest the den within range that has water the ship reaches within <see cref="LandingReach"/> columns: it
 /// sails there and puts the raiders ashore. Each that reaches the storage carries off up to <see cref="SeaRaidDef.Carry"/> of
 /// the good it holds most of (as the gnolls do, see "Raids") and walks back aboard; one that finds it empty batters it.</item>
+/// <item><b>Boarding</b>: a boat with a deck (seats) the ship goes after that boarding wins against
+/// (<see cref="BoatSystem.BoardingWins"/>: the raiders aboard have half again the crew's hit points, so an empty deck always)
+/// it grapples instead of shooting, once a boat (one with no deck, a fishing boat, it still sinks with its gun); its raiders
+/// cross and fight the crew on its own deck. A prize they take is stripped (its goods into the ship's hold, as much as fits,
+/// the rest lost), the raiders come back aboard (if the ship lies within <see cref="PrizeReach"/> blocks of it, and has room)
+/// and it is scuttled: whoever is still aboard goes down with it. A grapple that comes to nothing (cast off, or given up)
+/// falls back on the gun.</item>
 /// <item><b>Home</b>: once every raider still alive is back aboard, or the raid has lasted <see cref="SeaRaidDef.GiveUpTicks"/>
 /// (those still ashore <see cref="StrandSeconds"/> after that are left behind), the ship sails to its berth; what it and the
 /// raiders carry goes on the cove's <see cref="Lair.Hoard"/>, and the raiders are put ashore to guard the cove again.</item>
@@ -108,10 +121,15 @@ public sealed partial class MonsterSystem
     public const int StrandSeconds = 45;
     /// <summary>Seconds the ship lies off a shore unable to land its raiders before it gives up and goes home.</summary>
     public const int StuckSeconds = 5;
+    /// <summary>Blocks (either way) from a prize its raiders took within which the ship takes them back aboard before scuttling it.</summary>
+    public const int PrizeReach = 10;
     /// <summary>Columns from its berth (either way) within which the ship is home.</summary>
     public const int BerthReach = 2;
 
     private readonly List<Cove> _coves = new();
+
+    /// <summary>Boats pirate raiders took by boarding (and scuttled) since the match began.</summary>
+    public long PrizesTaken { get; private set; }
     private readonly List<int> _coveIds = new(), _coveBoard = new(), _coveBatter = new(), _coveWalk = new();
 
     /// <summary>Every pirate cove, in the order they were placed.</summary>
@@ -283,6 +301,7 @@ public sealed partial class MonsterSystem
             if (cove.NextShip > 0 && tick >= cove.NextShip && _sim.Boats.Navigable(cove.BerthX, cove.BerthZ)) LaunchShip(cove, sea);
             return;
         }
+        if (cove.Prize != 0) StepPrize(cove, lair, sea, s);
         // Every raider gone (killed, or left ashore): the ship comes home.
         if (cove.State is CoveState.Hunting or CoveState.Landing or CoveState.Ashore && lair.RaiderIds.Count == 0 && u.CarryAmount[s] == 0)
             cove.State = CoveState.Returning;
@@ -303,6 +322,7 @@ public sealed partial class MonsterSystem
         lair.RaiderIds.Clear();
         cove.State = CoveState.Docked;
         cove.TargetBoat = cove.TargetStore = 0;
+        cove.Prize = 0;
         cove.RaidEnds = 0;
         cove.Stuck = 0;
         if (cove.NextRaid == 0) cove.NextRaid = _sim.Tick + lair.Monster.Lair!.Sea!.EveryTicks;
@@ -367,7 +387,7 @@ public sealed partial class MonsterSystem
         {
             cove.TargetBoat = u.Id[boat];
             cove.State = CoveState.Hunting;
-            _sim.Issue(new AttackCommand(Simulation.WildPlayer, new[] { cove.Ship }, cove.TargetBoat));
+            Engage(cove, s, boat);
             return;
         }
         if (lair.RaiderIds.Count > 0 && PreyStore(cove, lair, sea, -1) is { } store)
@@ -449,8 +469,61 @@ public sealed partial class MonsterSystem
             NextPrey(cove, lair, sea, s);
             return;
         }
-        // Lost hold of it (it sailed out of reach, or the gun picked another): after it again.
-        if (u.Target[s] != cove.TargetBoat) _sim.Issue(new AttackCommand(Simulation.WildPlayer, new[] { cove.Ship }, cove.TargetBoat));
+        // Alongside it, or closing to board: let be.
+        if (u.Job[s] == UnitJob.Grapple && u.JobTarget[s] == cove.TargetBoat) return;
+        // Lost hold of it (it sailed out of reach, the gun picked another, or the grapple came to nothing): after it again.
+        if (u.Target[s] != cove.TargetBoat) Engage(cove, s, t);
+    }
+
+    // The ship goes for boat t: alongside to board it the first time boarding wins against it (a boat with a deck), else with its gun.
+    private void Engage(Cove cove, int s, int t)
+    {
+        var u = U;
+        if (Def(t).Seats > 0 && cove.Prize != u.Id[t] && cove.Tried != u.Id[t] && _sim.Boats.BoardingWins(s, t))
+        {
+            cove.Tried = cove.Prize = u.Id[t];
+            _sim.Issue(new GrappleCommand(Simulation.WildPlayer, new[] { cove.Ship }, u.Id[t]));
+            return;
+        }
+        _sim.Issue(new AttackCommand(Simulation.WildPlayer, new[] { cove.Ship }, u.Id[t]));
+    }
+
+    /// <summary>
+    /// The boat the cove's raiders boarded: once they have taken it (it is the wild side's), it is stripped and scuttled
+    /// (see the top of this file); gone, or no longer boarded by anyone of the cove's, it is let be.
+    /// </summary>
+    private void StepPrize(Cove cove, Lair lair, SeaRaidDef sea, int s)
+    {
+        var u = U;
+        int p = u.IndexOf(cove.Prize);
+        if (p < 0 || u.Hp[p] <= 0) { cove.Prize = 0; return; }
+        if (u.Owner[p] != Simulation.WildPlayer)
+        {
+            // Still the player's: let be once the ship is no longer after it and none of the raiders is on its deck.
+            if (u.Job[s] == UnitJob.Grapple && u.JobTarget[s] == cove.Prize) return;
+            for (int j = 0; j < u.Count; j++)
+                if (u.Aboard[j] == cove.Prize && IsWild(j) && u.Hp[j] > 0) return;
+            cove.Prize = 0;
+            return;
+        }
+        // Taken: its goods into the hold (as much as fits, only more of the same good if the hold has some), the raiders
+        // back aboard, and down it goes.
+        if (u.CarryAmount[p] > 0 && (u.CarryAmount[s] == 0 || u.Carry[s] == u.Carry[p]))
+        {
+            int take = Math.Min(u.CarryAmount[p], sea.Ship.Carry - u.CarryAmount[s]);
+            if (take > 0)
+            {
+                u.Carry[s] = u.Carry[p];
+                u.CarryAmount[s] += take;
+            }
+        }
+        u.CarryAmount[p] = 0;
+        if (Fix64.Abs(u.X[p] - u.X[s]) <= Fix64.FromInt(PrizeReach) && Fix64.Abs(u.Z[p] - u.Z[s]) <= Fix64.FromInt(PrizeReach))
+            _sim.Boats.Recall(p, s);
+        cove.PrizesTaken++;
+        PrizesTaken++;
+        cove.Prize = 0;
+        _sim.Combat.Crush(p, Math.Max(1, u.Hp[p]));
     }
 
     private void Landing(Cove cove, Lair lair, SeaRaidDef sea, int s)
@@ -626,6 +699,7 @@ public sealed partial class MonsterSystem
         {
             mix(c.Lair); mix(c.BerthX); mix(c.BerthZ); mix(c.Ship); mix((int)c.State); mix(c.NextRaid); mix(c.NextShip);
             mix(c.RaidEnds); mix(c.BoardBy); mix(c.TargetBoat); mix(c.TargetStore); mix(c.Raids); mix(c.Done ? 1 : 0); mix(c.Stuck); mix(c.Manned ? 1 : 0);
+            mix(c.Prize); mix(c.Tried); mix(c.PrizesTaken);
         }
     }
 }

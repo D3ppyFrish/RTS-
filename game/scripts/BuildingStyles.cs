@@ -154,6 +154,9 @@ public static class BuildingStyles
                 key = key * 31 + (BuildingModels.Shows(sim, b) ? 1 : 0);
             }
         }
+        // What still stands of a building that has fallen keeps its look until the last of it is down.
+        foreach (var w in sim.Physics.Wrecks)
+            unchecked { key = key * 31 + w.Id * 7919 + 13; }
         if (key == _key) return;
         _key = key;
         var now = new Dictionary<int, Entry>();
@@ -171,6 +174,22 @@ public static class BuildingStyles
             for (int z = b.Z; z < b.Z + e.D; z++)
             for (int x = b.X; x < b.X + e.W; x++)
                 columns[Column(x, z)] = e;
+        }
+        foreach (var w in sim.Physics.Wrecks)
+        {
+            var src = w.Source;
+            if (now.ContainsKey(src.Building)) continue;
+            bool modelled = BuildingModels.PartsOf(sim, src) != null;
+            if (src.Look != BuildingLook.Standard && !modelled) continue;
+            var style = Of(src.Def.Id);
+            if (style == BuildingStyle.Plain && !modelled) continue;
+            // Under the building's own id, so the chunks it stood in are not drawn again for nothing as it falls.
+            var e = new Entry(src.X, src.Y, src.Z, src.Def.SizeX, src.Def.SizeZ, src.Def.WallHeight, src.Def.Roof, style, modelled);
+            now[src.Building] = e;
+            if (style.Gable && !modelled) Chunks(e, (cx, cy, cz) => gables.Add(ChunkKey(cx, cy, cz)));
+            for (int z = src.Z; z < src.Z + e.D; z++)
+            for (int x = src.X; x < src.X + e.W; x++)
+                columns.TryAdd(Column(x, z), e);
         }
         _columns = columns;
         _gableChunks = gables;

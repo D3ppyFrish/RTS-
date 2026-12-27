@@ -238,6 +238,34 @@ public sealed class InputScript
                 _untilLeft = 3600;
                 return false;
             }
+            case "untilcollapse":
+            {
+                // untilcollapse wreck [N] | over [N] | fallen N | down | hurt X,Z [PERCENT]: wait until N wrecks are coming
+                // down at once, N pieces are going over, N buildings have fallen in all, everything has come down, or the
+                // building on column X,Z has lost PERCENT (25) of what it can take (see PhysicsSystem.BringDown).
+                string what = parts.Length > 1 ? parts[1].ToLowerInvariant() : "wreck";
+                if (what == "hurt" && parts.Length > 2)
+                {
+                    var at = Point(parts[2]);
+                    int percent = parts.Length > 3 ? Int(parts, 3, 25) : 25;
+                    _until = () => main.Sim is { } sim && sim.Buildings.AtColumn((int)at.X, (int)at.Y) is { } b
+                        && (b.MaxHealth - b.Health) * 100 >= b.MaxHealth * percent;
+                }
+                else
+                {
+                    int n = parts.Length > 2 ? Int(parts, 2, 1) : 1;
+                    _until = () => main.Sim is { } sim && what switch
+                    {
+                        "over" => sim.Physics.Toppling.Count >= n,
+                        "fallen" => sim.Physics.Collapses.Sum() >= n,
+                        "down" => sim.Physics.Settled,
+                        _ => sim.Physics.Wrecks.Count >= n,
+                    };
+                }
+                _untilWhat = $"a collapse: {what}";
+                _untilLeft = 6000;
+                return false;
+            }
             case "untilmission" when parts.Length > 1:
             {
                 // untilmission stage N | force | won | over: a story mission's stage N started, one of the current stage's
@@ -480,6 +508,16 @@ public sealed class InputScript
                 main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
                 _waitFrames = 2;
+                return false;
+            }
+            case "untilcross":
+            {
+                // untilcross [N] [TICKS]: until N (1) boarders have crossed onto an enemy deck (BoatSystem.Grapple.cs), to catch
+                // them in mid-leap (UnitRenderer.Leap).
+                int most = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Boats.BoardersCrossed >= most;
+                _untilWhat = $"{most} boarder(s) to cross";
+                _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
             case "untilduelend":
@@ -886,12 +924,21 @@ public sealed class InputScript
             }
             case "damage":
             {
-                // damage x,z amount: test mode knocks blocks out of the building on that column, as a siege would.
+                // damage x,z amount [kind [fromx,fromz]]: test mode knocks blocks out of the building on that column, as a
+                // siege would; a blow of that kind (blow, blast, fire, crush, undermine) from that column, to see how it falls.
                 var sim = main.Sim;
                 if (sim == null || parts.Length < 3) return true;
                 var xz = parts[1].Split(',');
+                var kind = Rts.Sim.Economy.HitKind.Blow;
+                if (parts.Length > 3 && !Enum.TryParse(parts[3], true, out kind)) return true;
+                int fromX = int.MinValue, fromZ = int.MinValue;
+                if (parts.Length > 4)
+                {
+                    var from = parts[4].Split(',');
+                    (fromX, fromZ) = (int.Parse(from[0], CultureInfo.InvariantCulture), int.Parse(from[1], CultureInfo.InvariantCulture));
+                }
                 sim.Schedule(sim.Tick, new SandboxDamageCommand(PlayerControl.LocalPlayer, int.Parse(xz[0], CultureInfo.InvariantCulture),
-                    int.Parse(xz[1], CultureInfo.InvariantCulture), int.Parse(parts[2], CultureInfo.InvariantCulture)));
+                    int.Parse(xz[1], CultureInfo.InvariantCulture), int.Parse(parts[2], CultureInfo.InvariantCulture), kind, fromX, fromZ));
                 return true;
             }
             case "lightning":

@@ -19,6 +19,9 @@ public static class LowPolyPieces
     private const int S = VoxelWorld.ChunkSize, P = VoxelWorld.PaddedSize;
     private static int Pad(int x, int y, int z) => ((y + 1) * P + (z + 1)) * P + (x + 1);
 
+    // The chunk-sized box the blocks are copied into, kept from one piece to the next.
+    [ThreadStatic] private static BlockType[]? _padded;
+
     /// <summary>Whether a block is drawn here (not in fine voxels) while the low-poly look is on.</summary>
     public static bool Draws(BlockType t) =>
         LowPolyFoliage.Replaces(t) || LowPolyBuildings.On && LowPolyBuildings.IsLowPoly(t) || LowPolyMesher.IsSmooth(t);
@@ -35,22 +38,32 @@ public static class LowPolyPieces
         LowPolyFoliage.CutPart part = LowPolyFoliage.CutPart.Whole, TreeCuts.Notch? broken = null)
     {
         var chunks = new SortedSet<(int, int, int)>();
+        bool plants = false, built = false;
         foreach (var ((x, y, z), b) in blocks)
-            if (LowPolyFoliage.Replaces(b) || LowPolyBuildings.On && LowPolyBuildings.IsLowPoly(b))
-                chunks.Add((Floor(x), Floor(y), Floor(z)));
+        {
+            bool plant = LowPolyFoliage.Replaces(b), building = LowPolyBuildings.On && LowPolyBuildings.IsLowPoly(b);
+            if (!plant && !building) continue;
+            plants |= plant;
+            built |= building;
+            chunks.Add((Floor(x), Floor(y), Floor(z)));
+        }
         if (chunks.Count == 0) return;
-        var padded = new BlockType[P * P * P];
+        var padded = _padded ??= new BlockType[P * P * P];
         foreach (var (cx, cy, cz) in chunks)
         {
             Array.Fill(padded, BlockType.Air);
-            for (int y = -1; y <= S; y++)
-            for (int z = -1; z <= S; z++)
-            for (int x = -1; x <= S; x++)
-                if (blocks.TryGetValue((cx * S + x, cy * S + y, cz * S + z), out var b)) padded[Pad(x, y, z)] = b;
+            // Each block into the chunk's box, if it is in it or one out from it: a falling piece is a few blocks,
+            // the box some thousands, and a building blown apart is hundreds of pieces in one frame.
+            foreach (var ((x, y, z), b) in blocks)
+            {
+                int lx = x - cx * S, ly = y - cy * S, lz = z - cz * S;
+                if (lx >= -1 && lx <= S && ly >= -1 && ly <= S && lz >= -1 && lz <= S) padded[Pad(lx, ly, lz)] = b;
+            }
             var origin = new Vector3(cx, cy, cz) * S * ChunkMesher.BlockSize;
             int p0 = plain.Count, m0 = marked.Count;
-            if (LowPolyBuildings.On) LowPolyBuildings.Build(padded, cx, cy, cz, plain, draw);
-            LowPolyFoliage.BuildTrees(padded, cx, cy, cz, marked, part, broken);
+            // Neither draws anything but its own kind of block: with none of them in the piece there is nothing to look for.
+            if (built) LowPolyBuildings.Build(padded, cx, cy, cz, plain, draw);
+            if (plants) LowPolyFoliage.BuildTrees(padded, cx, cy, cz, marked, part, broken);
             for (int i = p0; i < plain.Count; i++) plain.Vertices[i] += origin;
             for (int i = m0; i < marked.Count; i++) marked.Vertices[i] += origin;
         }

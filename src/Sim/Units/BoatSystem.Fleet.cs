@@ -143,12 +143,17 @@ public sealed partial class BoatSystem
         return n;
     }
 
-    // Boards boat t if that wins (see the top of this file): true if it went to.
-    private bool Board(int i, UnitDef def, Watch w, int t)
+    /// <summary>
+    /// True if boat i boarding enemy boat t wins, by the odds alone: i has seats and melee fighters aboard, t is a boat
+    /// (not a kraken) that i is not already held by, and either t has no deck (it strikes its colours) or the boarders' hit
+    /// points are at least <see cref="BoardOdds"/> percent of its crew's. The sea watch (with the fleets round it) and
+    /// pirate sloops (MonsterSystem.Pirates.cs) go by it.
+    /// </summary>
+    public bool BoardingWins(int i, int t)
     {
         var u = U;
         var td = Def(t);
-        if (def.Seats == 0 || !td.IsBoat || td.Lair?.Kraken != null || w.Boarded == u.Id[t] || Held(i)) return false;
+        if (i == t || Def(i).Seats == 0 || !td.IsBoat || td.Lair?.Kraken != null || Held(i)) return false;
         long ours = 0, theirs = 0;
         int id = u.Id[i], tid = u.Id[t];
         for (int j = 0; j < u.Count; j++)
@@ -157,7 +162,16 @@ public sealed partial class BoatSystem
             if (u.Aboard[j] == id && u.Owner[j] == u.Owner[i] && IsBoarder(j)) ours += u.Hp[j];
             else if (u.Aboard[j] == tid && !_sim.Truces.Hostile(u.Owner[j], u.Owner[t])) theirs += u.Hp[j];
         }
-        if (ours == 0 || td.Seats > 0 && ours * 100 < theirs * BoardOdds) return false;
+        return ours > 0 && (td.Seats == 0 || ours * 100 >= theirs * BoardOdds);
+    }
+
+    // Boards boat t if that wins (see the top of this file): true if it went to.
+    private bool Board(int i, UnitDef def, Watch w, int t)
+    {
+        var u = U;
+        var td = Def(t);
+        if (w.Boarded == u.Id[t] || !BoardingWins(i, t)) return false;
+        int tid = u.Id[t];
         // Not alongside a boat its friends' guns cover.
         long cover = FleetHp(u.Owner[i], u.X[t], u.Z[t], ally: false) - (Warship(td) ? u.Hp[t] : 0);
         if (cover > FleetHp(u.Owner[i], u.X[i], u.Z[i], ally: true)) return false;

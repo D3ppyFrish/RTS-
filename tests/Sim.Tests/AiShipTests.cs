@@ -260,4 +260,37 @@ public class AiShipTests
             && sim.Boats.WatchPost(sim.Units.IndexOf(schooner), out int ax, out _, out _, out _) && ax > (SeaX0 + SeaX1) / 2,
             AiPlayer.SeaLookTicks * 3, null), "its schooner to blockade the rival dock");
     }
+
+    /// <summary>
+    /// From Normal up its cruisers take marines aboard: a schooner with nobody aboard puts in by the dock, two melee
+    /// soldiers from home walk aboard, and it goes back to its watch with them.
+    /// </summary>
+    [Fact]
+    public void ItsSchoonersTakeMarinesAboardAndGoBackOnWatch()
+    {
+        var sim = Strait(fleet: true);
+        int schooner = sim.SpawnUnit(0, "schooner", SeaX0 + 3, 46);
+        var ai = new AiPlayer(0, 1, AiLevel.Normal) { Bridging = false };
+        int Marines() => Enumerable.Range(0, sim.Units.Count).Count(i => sim.Units.Aboard[i] == schooner && sim.Units.Owner[i] == 0
+            && sim.Boats.IsBoarder(i));
+        Assert.True(Play(sim, ai, () => Marines() == AiPlayer.MarinesWanted, AiPlayer.MarineLookTicks + 60 * Tps, null),
+            $"two marines to come aboard: {Marines()} aboard; ship {ai.MarineShip}, marines {ai.Marines.Count}, tick {sim.Tick}; "
+            + string.Join(" | ", ai.Journal.Select(j => $"{j.Tick}: {j.Text}")));
+        Assert.Equal(AiPlayer.MarinesWanted, ai.Marines.Count);
+        Assert.True(Play(sim, ai, () => ai.MarineShip == 0 && sim.Boats.DutyOf(sim.Units.IndexOf(schooner)) == SeaDuty.Blockade,
+            AiPlayer.BoardWaitTicks + 2 * AiPlayer.WatchLookTicks + 10 * Tps, null), "the schooner to go back on watch");
+        Assert.Equal(AiPlayer.MarinesWanted, Marines());
+    }
+
+    /// <summary>The Classic and Easy levels send no marines.</summary>
+    [Fact]
+    public void EasyTakesNoMarines()
+    {
+        var sim = Strait(fleet: true);
+        int schooner = sim.SpawnUnit(0, "schooner", SeaX0 + 3, 46);
+        var ai = new AiPlayer(0, 1, AiLevel.Easy) { Bridging = false };
+        Play(sim, ai, () => false, AiPlayer.MarineLookTicks + 30 * Tps, null);
+        Assert.Empty(ai.Marines);
+        Assert.Equal(0, sim.Boats.Load(sim.Units.IndexOf(schooner)));
+    }
 }
