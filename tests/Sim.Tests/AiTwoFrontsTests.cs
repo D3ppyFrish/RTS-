@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Rts.Sim.AI;
+using Rts.Sim.Sandbox;
 using Rts.Sim.Units;
 using Rts.Sim.World;
 using Xunit;
@@ -58,7 +59,29 @@ public class AiTwoFrontsTests
         Assert.True(Play(sim, players, () => ai.Waves == 1 && ai.Wave.Count > 0, 2 * 60 * Tps), Story(ai));
         // Let it get well under way.
         Play(sim, players, () => false, 20 * Tps);
+        ThinHome(sim, ai, 12);
         return (sim, ai, players);
+    }
+
+    /// <summary>
+    /// Leaves only <paramref name="keep"/> of player 0's soldiers at home (those not in its wave), as if the rest had
+    /// fallen: these tests are about a raid on a town with a handful at home. (The guard a wave leaves is not sent after
+    /// it any more, AiJointTests.JointReinforcementsLeaveTheGuardTheWaveLeftAtHome.)
+    /// </summary>
+    private static void ThinHome(Simulation sim, AiPlayer ai, int keep)
+    {
+        var u = sim.Units;
+        var gone = new List<int>();
+        for (int i = 0; i < u.Count; i++)
+        {
+            if (u.Owner[i] != 0 || ai.Wave.Contains(u.Id[i])) continue;
+            var def = sim.Content.Units[u.Def[i]];
+            if (!def.CanAttack || def.Role is UnitRole.Worker or UnitRole.Trader) continue;
+            if (keep > 0) keep--;
+            else gone.Add(u.Id[i]);
+        }
+        sim.Schedule(sim.Tick, new SandboxUnitsCommand(0, gone.ToArray(), SandboxAction.Remove));
+        sim.Step();
     }
 
     [Fact]
@@ -72,8 +95,18 @@ public class AiTwoFrontsTests
         Assert.DoesNotContain(ai.Journal, j => j.Text.StartsWith("calls its wave"));
         Assert.InRange(ai.Wave.Count, AiPlayer.HardWave, before - 3);
         Assert.NotEmpty(ai.HomePartyIds);
-        // The party sees the raiders off, and those still out keep on to their town.
-        Assert.True(Play(sim, players, () => Alive(sim, 1) == 0, 60 * Tps), Story(ai));
+        // The party sees the raiders off (dead, or run off out of reach of the town), and those still out keep on to their town.
+        var hall = sim.Economy.TownHall(0)!;
+        bool SeenOff()
+        {
+            var u = sim.Units;
+            for (int i = 0; i < u.Count; i++)
+                if (u.Owner[i] == 1 && u.Hp[i] > 0 && u.Rout[i] == 0
+                    && IntMath.Distance(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), hall.X + hall.Def.SizeX / 2, hall.Z + hall.Def.SizeZ / 2) <= 40)
+                    return false;
+            return true;
+        }
+        Assert.True(Play(sim, players, SeenOff, 60 * Tps), Story(ai));
         Assert.True(ai.Wave.Count >= AiPlayer.HardWave, Story(ai));
     }
 

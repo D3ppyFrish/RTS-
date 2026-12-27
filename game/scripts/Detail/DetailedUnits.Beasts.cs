@@ -26,6 +26,10 @@ namespace Rts.Game.Detail;
 /// its whole body (<see cref="RiderBlow"/>) as its mount surges or bites or gores under it; struck, it is thrown
 /// about in the saddle, and killed, it slumps and goes down with its mount. A centaur (<see cref="Beast.Upright"/>)
 /// is a beast whose neck is a body: it carries that upright, and strikes or shoots with it.
+///
+/// One with more heads than one (the hydra: <see cref="Beast.Necks"/>) carries each on a neck of two bones, and each
+/// has a mind of its own (<see cref="AimNecks"/>): they weave and look about each in its own time, two of them fall
+/// out now and then, they bite one after the other, roar together over what they have killed, and die one at a time.
 /// </summary>
 public partial class DetailedUnits
 {
@@ -72,6 +76,25 @@ public partial class DetailedUnits
         /// bends from side to side as it walks and its tail swings after it.
         /// </summary>
         public float Waddle;
+        /// <summary>
+        /// The necks of one with more heads than one (the hydra), the one in the middle first. None for the rest,
+        /// whose one neck and head are <see cref="Neck"/> and <see cref="Head"/>.
+        /// </summary>
+        public NeckChain[] Necks = Array.Empty<NeckChain>();
+    }
+
+    /// <summary>
+    /// One neck of a beast with more heads than one: where it stands on the forequarters, where it bends in the
+    /// middle, where its head turns on it and the head's nose (metres, as the model stands), and its parts.
+    /// </summary>
+    private struct NeckChain
+    {
+        public Vector3 At, Mid, Skull, Nose;
+        public int Lower, Upper, Head;
+        /// <summary>The side of the beast it stands on: -1 (towards -x), 0 (the middle) or 1.</summary>
+        public float Side;
+        /// <summary>How long it is, from where it stands to its skull (metres).</summary>
+        public float Length;
     }
 
     private static Beast MakeBeast(BeastSkeleton s)
@@ -94,7 +117,28 @@ public partial class DetailedUnits
         }
         b.Above = new int[s.BoneOf.Length];
         for (int p = 0; p < b.Above.Length; p++)
-            b.Above[p] = s.BoneOf[p] == BeastBone.Hind ? -1 : s.Part[(int)BeastSkeleton.Parent(s.BoneOf[p])];
+            b.Above[p] = s.BoneOf[p] == BeastBone.Hind ? -1 : s.Part[(int)s.Parent(s.BoneOf[p])];
+        if (s.ManyHeaded)
+        {
+            b.Necks = new NeckChain[BeastSkeleton.Necks.Length];
+            for (int n = 0; n < b.Necks.Length; n++)
+            {
+                var (lower, upper, head) = BeastSkeleton.Necks[n];
+                var c = new NeckChain
+                {
+                    At = J(lower), Mid = J(upper), Skull = J(head), Nose = E(head),
+                    Lower = s.Part[(int)lower], Upper = s.Part[(int)upper], Head = s.Part[(int)head],
+                };
+                c.Length = c.At.DistanceTo(c.Mid) + c.Mid.DistanceTo(c.Skull);
+                b.Necks[n] = c;
+            }
+            // Which side each stands on: out from the one in the middle by more than a little.
+            for (int n = 0; n < b.Necks.Length; n++)
+            {
+                float off = b.Necks[n].At.X - b.Necks[0].At.X;
+                b.Necks[n].Side = MathF.Abs(off) < 0.1f * b.Necks[0].Length ? 0f : MathF.Sign(off);
+            }
+        }
         if (b.Tail >= 0)
         {
             b.TailAt = J(BeastBone.Tail);
@@ -166,8 +210,30 @@ public partial class DetailedUnits
         /// <summary>The waist moved in the unit's own frame (to its side, up, forward) and the whole unit turned.</summary>
         public float X, Y, Z, Yaw;
         public float RiderPitch, RiderYaw, RiderRoll, RiderHeadPitch, RiderHeadYaw;
-        public const int Count = 37;
-        public const int Body = 16, Head = 21, TailAt = 26, Root = 28, Rider = 32, RiderHead = 35;
+        /// <summary>The necks of one with more heads than one (<see cref="Beast.Necks"/>), each on top of the neck and head above, which are then only what its stride asks of them all.</summary>
+        public NeckPose Neck0, Neck1, Neck2;
+        public const int Count = 37 + 3 * NeckPose.Count;
+        public const int Body = 16, Head = 21, TailAt = 26, Root = 28, Rider = 32, RiderHead = 35, Necks = 37;
+    }
+
+    /// <summary>
+    /// How one neck of a beast with more heads than one is held (radians): its lower half on the forequarters
+    /// (pitch: tipped forward; yaw: turned towards +x; roll: leaning towards -x), its upper half on that, and its
+    /// head on that (pitch: nose down).
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NeckPose
+    {
+        public float Pitch, Yaw, Roll, UpPitch, UpRoll, HeadPitch, HeadYaw, HeadRoll;
+        public const int Count = 8;
+
+        /// <summary>This, <paramref name="t"/> of the way to <paramref name="to"/>.</summary>
+        public void Towards(in NeckPose to, float t)
+        {
+            Pitch = Mix(Pitch, to.Pitch, t); Yaw = Mix(Yaw, to.Yaw, t); Roll = Mix(Roll, to.Roll, t);
+            UpPitch = Mix(UpPitch, to.UpPitch, t); UpRoll = Mix(UpRoll, to.UpRoll, t);
+            HeadPitch = Mix(HeadPitch, to.HeadPitch, t); HeadYaw = Mix(HeadYaw, to.HeadYaw, t); HeadRoll = Mix(HeadRoll, to.HeadRoll, t);
+        }
     }
 
     private static void Follow(Puppet p, ref BeastPose want, in Feel feel, float dt)
@@ -186,7 +252,9 @@ public partial class DetailedUnits
             else if (k < BeastPose.Rider) (omega, damp) = (feel.Root, feel.RootDamp);
             // A rider is a body on a body: a little behind its mount in everything, and it rocks a little longer.
             else if (k < BeastPose.RiderHead) (omega, damp) = (feel.Body * 0.8f, feel.BodyDamp * 0.85f);
-            else (omega, damp) = (feel.Head, feel.HeadDamp);
+            else if (k < BeastPose.Necks) (omega, damp) = (feel.Head, feel.HeadDamp);
+            // Long necks are slower than a head on a short one, and sway on a little after they stop.
+            else (omega, damp) = (feel.Head * 0.85f, feel.HeadDamp * 0.9f);
             Spring(ref at[k], ref vel[k], to[k], omega, damp, dt);
         }
     }
@@ -327,6 +395,13 @@ public partial class DetailedUnits
                 hit = finisher
                     ? Bs(0.3f, 0.08f, -0.22f, -0.04f, 0.06f, 0.12f, 0.5f, 0.15f * side, 0f, 0.5f)
                     : Bs(0.3f, 0.02f, 0.04f, -0.06f, 0.26f, -0.18f, 0.1f, 0.2f * side, 0f, 0.35f);
+                return;
+            case BeastBlow.Heads:
+                // Its heads do the striking (AimNecks): it stands its ground under them, sat back a little as they
+                // draw back, and thrown forward and down on its forelegs as they go in.
+                ready = Bs(0f, -0.03f, 0.02f, 0.02f, 0f, 0f, tail: 0.1f);
+                wound = Bs(-0.07f, -0.04f, -0.05f, 0.05f, 0f, 0f, tail: 0.3f);
+                hit = finisher ? Bs(0.2f, -0.08f, 0.15f, -0.05f, 0f, 0f, tail: 0.6f) : Bs(0.14f, -0.06f, 0.11f, -0.04f, 0f, 0f, tail: 0.4f);
                 return;
             case BeastBlow.Thrust:
             {
@@ -634,6 +709,13 @@ public partial class DetailedUnits
                     j.Arch = Mix(j.Arch, -0.06f, f);
                     j.TailPitch += 0.35f * f;
                     break;
+                case BeastBlow.Heads:
+                    // Up on straight legs under its roaring heads (AimNecks), its tail lashing.
+                    j.Pitch = Mix(j.Pitch, -0.08f, f);
+                    j.Y += 0.03f * size * f;
+                    j.TailPitch += 0.4f * f;
+                    j.TailYaw += 0.5f * Mathf.Sin(time * 6f + id) * f;
+                    break;
                 case BeastBlow.Gore:
                     float toss = Mathf.Sin(time * 8f + id);
                     j.NeckPitch = Mix(j.NeckPitch, -0.3f + 0.3f * toss, f);
@@ -672,9 +754,209 @@ public partial class DetailedUnits
             }
         }
         if (m.Death is { } death) DyingBeast(b, death, id, ref j, ref feel);
+        if (b.Necks.Length > 0) AimNecks(b, in m, time, id, phase, ref j);
         if (Bend) Exercise(b, time, ref j);
         if (Splay > 0f)
             for (int k = 0; k < 4; k++) feet[3 * k] += MathF.Sign(b.Square[k].X) * Splay * 0.5f * leg;
+    }
+
+    /// <summary>How long after the head before it each head of a beast goes in at a blow (seconds), and when they all go in together.</summary>
+    private const float HeadsApart = 0.11f, HeadsTogether = 0.03f;
+
+    /// <summary>
+    /// Where head <paramref name="n"/> of a beast with <paramref name="heads"/> of them is in its blow: how far drawn
+    /// back for it and how far thrown into it (0..1 each), which blow that is (as <see cref="Motion.Blow"/> counts)
+    /// and how long since the head went in (seconds; negative before it has). A different head leads each blow and
+    /// the others follow it in turn, so each is that much behind the blow itself (see <see cref="BeastStriking"/>,
+    /// which has the same times for the body under them); a finishing blow they strike all but together.
+    /// </summary>
+    private static (float Wound, float Hit, int Blow, float Since) NeckBlow(in Motion m, int n, int heads, int id)
+    {
+        float period = Math.Max(0.3f, m.Period);
+        float wind = Math.Min(0.44f, 0.42f * period), follow = Math.Min(0.46f, 0.44f * period);
+        const float Lead = 0.07f, Hold = 0.12f;
+        int finisher = m.Finisher;
+        float Late(int blow) => Mathf.PosMod(n - blow - id, heads) * (blow == finisher ? HeadsTogether : HeadsApart);
+        float since = m.Since - Late(m.Blow), until = m.Until + Late(m.Blow + 1);
+        // The blow has landed and this head is not yet in: on its way, drawn back until just before it is.
+        if (since < 0f) return (-since <= Lead ? 0f : 1f, -since <= Lead ? 1f : 0f, m.Blow, since);
+        if (since < follow && (since < Hold || until > wind))
+            return (0f, since < Hold ? 1f : 1f - Ease(Seg(since, Hold, follow)), m.Blow, since);
+        if (m.Until <= 0f) return (0.55f, 0f, m.Blow + 1, -1f);
+        if (until <= Lead) return (0f, 1f, m.Blow + 1, -until);
+        if (until <= wind) return (Ease(Seg(wind - until, 0f, (wind - Lead) * 0.85f)), 0f, m.Blow + 1, -until);
+        return (0f, 0f, m.Blow + 1, -until);
+    }
+
+    /// <summary>
+    /// The quarrel among the heads of beast <paramref name="id"/> at <paramref name="time"/>: every so often (eleven
+    /// to seventeen seconds, by the beast), for a couple of seconds, one of the heads at its sides has had enough of
+    /// the one in the middle. How far into it they are (0..1), which neck starts it (<paramref name="who"/>, -1 for
+    /// a beast without three heads) and how hard it snaps just now (twice in a quarrel).
+    /// </summary>
+    private static float Quarrel(float time, int id, int heads, out int who, out float snap)
+    {
+        float every = 11f + 6f * Chance(id, 21);
+        float clock = time + Chance(id, 22) * every;
+        float into = clock % every;
+        who = heads == 3 ? 1 + ((int)(clock / every) & 1) : -1;
+        snap = MathF.Sin(MathF.PI * Seg(into, 0.9f, 1.2f)) + 0.7f * MathF.Sin(MathF.PI * Seg(into, 1.35f, 1.6f));
+        return who < 0 ? 0f : Ease(Seg(into, 0f, 0.5f)) * (1f - Ease(Seg(into, 1.8f, 2.3f)));
+    }
+
+    /// <summary>
+    /// The necks of a beast with more heads than one (<see cref="Beast.Necks"/>, the hydra) doing <paramref name="m"/>,
+    /// into <paramref name="j"/>, once the rest of it is aimed (<see cref="AimBeast"/>, <see cref="DyingBeast"/>).
+    /// Each head has a mind of its own. Standing, each neck weaves and each head looks where it likes, and now and
+    /// then one of the heads at its sides turns on the one in the middle and snaps at it, which jerks away while the
+    /// third looks on. On the march they are carried forward and low. In a fight each is held high over its foe,
+    /// drawn back in a coil and thrown down at it, one after the other (<see cref="NeckBlow"/>), the one that leads
+    /// going for what the beast faces and the others for what stands to either side; struck, they are all thrown
+    /// the way of the blow; over a kill they rear and roar at the sky together. Killed, they are thrown back and
+    /// then go slack one at a time, and sink to lie along the ground beside the body as it comes to rest on its side.
+    /// </summary>
+    private static void AimNecks(Beast b, in Motion m, float time, int id, float phase, ref BeastPose j)
+    {
+        // What a beast with one head does with it is not for these: only what its stride asks of them all is left there.
+        j.NeckPitch = j.NeckYaw = j.HeadPitch = j.HeadYaw = j.HeadRoll = 0f;
+        int heads = b.Necks.Length;
+        var necks = MemoryMarshal.CreateSpan(ref j.Neck0, 3);
+        float s = Math.Clamp(m.Stride, 0f, 1f), still = 1f - s;
+        float calm = still * (1f - m.Fight) * (1f - m.Flourish);
+        float u = phase / MathF.Tau;
+        float spat = Quarrel(time, id, heads, out int quarrels, out float snap) * calm;
+        for (int n = 0; n < heads; n++)
+        {
+            ref readonly var c = ref b.Necks[n];
+            ref var p = ref necks[n];
+            p = default;
+            float mine = id * 1.3f + n * 2.1f;
+            // A roll that leans it out to its own side (a roll is towards -x).
+            float outward = -c.Side;
+            // Never still: each neck weaves, its upper half a little behind its lower, and each head looks where it likes.
+            p.Roll = 0.07f * Mathf.Sin(time * 0.9f + mine);
+            p.UpRoll = -0.06f * Mathf.Sin(time * 0.9f + mine - 0.9f);
+            p.Pitch = 0.05f * Mathf.Sin(time * 0.7f + mine * 1.7f);
+            p.UpPitch = -0.04f * Mathf.Sin(time * 0.7f + mine * 1.7f - 0.8f);
+            float look = Mathf.Sin(time * 0.37f + id * 0.9f + n * 2.3f) + 0.6f * Mathf.Sin(time * 0.83f + id * 1.9f + n * 1.1f);
+            p.Yaw = 0.12f * look * calm;
+            p.HeadYaw = 0.32f * look * calm;
+            p.HeadPitch = (0.06f + 0.07f * Mathf.Sin(time * 0.51f + mine)) * calm;
+            p.HeadRoll = 0.09f * Mathf.Sin(time * 0.61f + mine * 0.7f) * calm;
+            if (s > 0f)
+            {
+                // On the march: carried forward, each nodding with the stride in its own time.
+                float nods = MathF.Sin(2f * MathF.Tau * u + n * 2.1f);
+                p.Pitch += (0.16f + 0.035f * nods) * s;
+                p.UpPitch += 0.08f * s;
+                p.HeadPitch += (-0.16f - 0.03f * nods) * s;
+            }
+            if (spat > 0f && quarrels > 0)
+            {
+                // Which side the quarrel is on: both lean away from it, one in over the other, which gives way.
+                float from = b.Necks[quarrels].Side;
+                if (n == quarrels)
+                {
+                    p.Roll += from * (0.2f + 0.16f * snap) * spat;
+                    p.UpRoll += from * (0.1f + 0.2f * snap) * spat;
+                    p.Pitch -= 0.06f * spat;
+                    p.HeadYaw = Mix(p.HeadYaw, -from * 0.95f, spat);
+                    p.HeadPitch += (0.12f - 0.2f * snap) * spat;
+                    p.HeadRoll += from * 0.2f * spat;
+                }
+                else if (n == 0)
+                {
+                    p.Roll += from * (0.08f + 0.15f * snap) * spat;
+                    p.Pitch -= 0.12f * snap * spat;
+                    p.HeadYaw = Mix(p.HeadYaw, from * 0.85f, spat);
+                    p.HeadPitch -= 0.14f * snap * spat;
+                }
+                else
+                {
+                    // The third watches them at it.
+                    p.HeadYaw = Mix(p.HeadYaw, from * 0.6f, 0.8f * spat);
+                    p.HeadRoll += 0.12f * spat;
+                }
+            }
+            if (m.Fight > 0f)
+            {
+                var (wound, hit, blow, since) = NeckBlow(in m, n, heads, id);
+                bool finisher = blow == m.Finisher, leads = Mathf.PosMod(blow + id, heads) == n;
+                float reach = finisher ? 1.12f : leads ? 1f : 0.82f;
+                // The one that leads goes for what the beast faces; the others for what is to either side of it.
+                float aim = leads ? -0.3f * c.Side : c.Side != 0f ? 0.2f * c.Side : (blow & 1) == 0 ? 0.24f : -0.24f;
+                // Held high over its foe and looking down at it; drawn back in a coil, its upper half forward of its
+                // lower; thrown down at it, nose first.
+                var stance = new NeckPose { Pitch = -0.04f, UpPitch = 0.1f, HeadPitch = 0.24f, Roll = 0.05f * outward, Yaw = 0.3f * aim };
+                var back = new NeckPose { Pitch = -0.42f, UpPitch = 0.26f, HeadPitch = 0.5f, Roll = 0.16f * outward, Yaw = 0.5f * aim, HeadYaw = 0.3f * aim };
+                var struck = new NeckPose { Pitch = 0.95f * reach, UpPitch = 0.62f * reach, HeadPitch = -0.72f * reach, Yaw = aim, HeadYaw = 0.2f * aim };
+                stance.Towards(in back, wound);
+                stance.Towards(in struck, hit);
+                // Still weaving as it waits, and its jaws worrying what they have closed on.
+                float alive = 1f - Math.Max(wound, hit);
+                stance.Roll += 0.6f * p.Roll * alive;
+                stance.UpRoll += 0.6f * p.UpRoll * alive;
+                stance.Pitch += 0.6f * p.Pitch * alive;
+                if (hit > 0f && since >= 0f) stance.HeadYaw += (finisher ? 0.32f : 0.2f) * MathF.Sin(since * 38f) * hit;
+                p.Towards(in stance, m.Fight);
+            }
+            if (m.Flinch > 0f)
+            {
+                // Thrown the way of the blow, each a little differently, their heads snapping back.
+                float f = m.Flinch * (0.8f + 0.2f * n);
+                p.Pitch -= (0.2f + 0.14f * m.FlinchZ) * f;
+                p.UpPitch -= 0.12f * f;
+                p.Roll -= 0.26f * f * m.FlinchX;
+                p.UpRoll -= 0.2f * f * m.FlinchX;
+                p.HeadPitch -= 0.3f * f;
+                p.HeadRoll += 0.25f * f * m.FlinchX;
+            }
+            if (m.Flourish > 0f)
+            {
+                // Reared up and spread, their heads thrown back, roaring at the sky.
+                var roar = new NeckPose
+                {
+                    Pitch = -0.24f, UpPitch = -0.2f, Roll = 0.3f * outward, UpRoll = 0.08f * outward,
+                    HeadPitch = -0.72f + 0.04f * Mathf.Sin(time * 19f + n * 2f), HeadRoll = 0.1f * Mathf.Sin(time * 7f + n * 2.4f),
+                };
+                p.Towards(in roar, m.Flourish);
+            }
+            if (m.Death is { } death && death.Seconds > 0f)
+            {
+                // They do not die together: each is thrown back by the blow, then goes slack in its own time, the
+                // last a good half second after the first, and hangs forward as the body goes over. Once that lies
+                // on its side each neck sinks to the ground beside it, as far as that is below where it stands out.
+                float t = death.Seconds, land = StaggerSeconds + FallSeconds;
+                float mineT = t - 0.26f * Mathf.PosMod(n + id, heads);
+                float rock = Ease(Seg(t, 0f, 0.1f)), limp = Ease(Seg(mineT, 0.12f, 0.6f)), down = Ease(Seg(mineT, land - 0.1f, land + 0.35f));
+                float side = FallsTo(id), r = Chance(id, 31 + n);
+                var thrown = new NeckPose { Pitch = -0.32f, UpPitch = -0.26f, HeadPitch = -0.6f, Roll = 0.28f * outward, HeadRoll = 0.3f * (r - 0.5f) };
+                p.Towards(in thrown, rock);
+                var slack = new NeckPose
+                {
+                    Pitch = 0.3f + 0.25f * r, UpPitch = 0.5f, HeadPitch = 0.35f, Yaw = 0.3f * (r - 0.5f),
+                    Roll = -0.2f * side, HeadYaw = 0.5f * (r - 0.5f), HeadRoll = 0.3f * side,
+                };
+                // Lying on its side its necks stand out of its back, and how high each is over the ground goes by
+                // which side of it that neck is on. Each sinks, from the lean it stands at, as far as lays its head in
+                // the grass, or hangs straight down where the ground is further off than it is long; and they fall
+                // apart: the lowest out along the ground behind its back, the next forward of that, the highest
+                // forward over its chest.
+                float rank = side * c.Side;
+                float reach = c.At.DistanceTo(c.Skull), cheek = 0.45f * c.Skull.DistanceTo(c.Nose);
+                float leans = MathF.Asin(Math.Clamp(side * (c.Skull.X - c.At.X) / Math.Max(1e-3f, reach), -1f, 1f));
+                float rests = MathF.Asin(Math.Clamp((cheek - (side * c.At.X + b.Flank)) / Math.Max(1e-3f, reach), -0.94f, 0.3f));
+                float sinks = leans - rests;
+                float forward = 0.3f + 0.75f * rank + 0.2f * (r - 0.5f);
+                var lying = new NeckPose
+                {
+                    Roll = side * sinks * 0.8f, UpRoll = side * sinks * 0.4f, HeadRoll = -side * sinks * (rank > 0f ? 0.7f : 1.1f),
+                    Pitch = 0.6f * forward, UpPitch = 0.4f * forward, HeadPitch = -0.75f * forward + 0.2f * (r - 0.5f), HeadYaw = 0.4f * (r - 0.5f),
+                };
+                slack.Towards(in lying, down);
+                p.Towards(in slack, limp);
+            }
+        }
     }
 
     /// <summary>The side (-1 or 1 along x) a dying beast goes down on: half of them on each.</summary>
@@ -772,6 +1054,18 @@ public partial class DetailedUnits
         j.Arch += 0.45f * bend;
         j.Bend += 0.4f * back * MathF.Sin(MathF.Tau * (t - 4f));
         j.Y -= 0.3f * leg * squat;
+        // More heads than one: each neck forward from where it stands and back, then from its middle, then from side to side.
+        var necks = MemoryMarshal.CreateSpan(ref j.Neck0, 3);
+        for (int n = 0; n < b.Necks.Length; n++)
+        {
+            float there = MathF.Sin(MathF.Tau * t);
+            necks[n].Pitch += 0.7f * neck * (t < 1f ? there : 0f);
+            necks[n].UpPitch += 0.7f * neck * (t >= 1f ? there : 0f);
+            necks[n].Roll += 0.5f * swing;
+            necks[n].UpRoll += 0.4f * wag * MathF.Sin(MathF.Tau * (t - 2f) * 2f);
+            necks[n].HeadYaw += 0.6f * swing;
+            necks[n].HeadPitch += 0.5f * back * MathF.Sin(MathF.Tau * (t - 4f));
+        }
         var feet = MemoryMarshal.CreateSpan(ref j.FootX0, 12);
         for (int k = 0; k < 4; k++)
         {
@@ -790,9 +1084,12 @@ public partial class DetailedUnits
     public int Riders { get; private set; }
     public int Centaurs { get; private set; }
 
-    private int _beastsNow, _ridersNow, _centaursNow;
+    /// <summary>For scripted tests: the heads on necks of their own (the hydra's three) drawn in the last frame.</summary>
+    public int BeastHeads { get; private set; }
+
+    private int _beastsNow, _ridersNow, _centaursNow, _headsNow;
     private readonly long[] _beastGaits = new long[4];
-    private long _beastBlows, _beastFalls, _riderBlows, _centaurBlows, _beastWaddles;
+    private long _beastBlows, _beastFalls, _riderBlows, _centaurBlows, _beastWaddles, _headBites, _headTurns, _headFalls, _headQuarrels;
 
     /// <summary>
     /// For scripted tests: <c>beast_rigs</c> (the beast rigs read), <c>beasts</c> (those drawn on their bones in the
@@ -802,18 +1099,23 @@ public partial class DetailedUnits
     /// (those of the beasts drawn in the last frame that carry a rider, and that are centaurs; not <c>riders</c>,
     /// which <c>print</c> already has for the tamed monsters being ridden), <c>rider_blows</c> and
     /// <c>centaur_blows</c> (the frames one of them was drawn winding up or landing a blow); <c>beast_waddles</c>
-    /// (the frames one whose feet stand far out to its sides was drawn walking as a lizard does).
+    /// (the frames one whose feet stand far out to its sides was drawn walking as a lizard does); <c>beast_heads</c>
+    /// (the heads on necks of their own, the hydra's three, drawn in the last frame), <c>head_bites</c> (the frames
+    /// one of those heads was drawn thrown into its bite), <c>head_turns</c> (the frames some of a beast's heads were
+    /// in their bite and others not: they bite one after the other), <c>head_quarrels</c> (the frames two of the
+    /// heads of one standing idle were drawn falling out) and <c>head_falls</c> (the frames one was drawn going slack, dead).
     /// </summary>
     public string DescribeBeasts() =>
         $"beast_rigs={Sculpted.BeastCount} beasts={Beasts} beast_walks={_beastGaits[0]} beast_trots={_beastGaits[1]} " +
         $"beast_canters={_beastGaits[2]} beast_gallops={_beastGaits[3]} beast_blows={_beastBlows} beast_falls={_beastFalls} " +
-        $"beast_riders={Riders} rider_blows={_riderBlows} centaurs={Centaurs} centaur_blows={_centaurBlows} beast_waddles={_beastWaddles}";
+        $"beast_riders={Riders} rider_blows={_riderBlows} centaurs={Centaurs} centaur_blows={_centaurBlows} beast_waddles={_beastWaddles} " +
+        $"beast_heads={BeastHeads} head_bites={_headBites} head_turns={_headTurns} head_quarrels={_headQuarrels} head_falls={_headFalls}";
 
     /// <summary>A frame begins: the beasts counted in the last one are those drawn.</summary>
     private void BeginBeasts()
     {
-        (Beasts, Riders, Centaurs) = (_beastsNow, _ridersNow, _centaursNow);
-        _beastsNow = _ridersNow = _centaursNow = 0;
+        (Beasts, Riders, Centaurs, BeastHeads) = (_beastsNow, _ridersNow, _centaursNow, _headsNow);
+        _beastsNow = _ridersNow = _centaursNow = _headsNow = 0;
     }
 
     private void AddBeast(Rig rig, Beast b, Level level, Vector3 pos, float yaw, Color team, in Motion m, float time, int id)
@@ -828,6 +1130,14 @@ public partial class DetailedUnits
             _beastsNow++;
             if (b.Rider >= 0) _ridersNow++;
             if (b.Upright) _centaursNow++;
+            int heads = b.Necks.Length, biting = 0;
+            _headsNow += heads;
+            for (int n = 0; n < heads; n++)
+                if (m.Death != null) _headFalls++;
+                else if (m.Fight > 0.5f && NeckBlow(in m, n, heads, id).Hit > 0.5f) biting++;
+            _headBites += biting;
+            if (biting > 0 && biting < heads) _headTurns++;
+            if (heads > 0 && m.Death == null && m.Fight <= 0f && m.Stride <= 0f && m.Flourish <= 0f && Quarrel(time, id, heads, out _, out _) > 0.5f) _headQuarrels++;
             if (m.Death != null) _beastFalls++;
             else if (m.Fight > 0.5f && (m.Since < 0.3f || (m.Until > 0f && m.Until < 0.3f)))
             {
@@ -983,18 +1293,50 @@ public partial class DetailedUnits
             joint[leg.Lower] = top + upperTurn.Of(leg.Mid - leg.Root);
         }
         // The neck on the forequarters, the head on the neck, the tail on the hindquarters.
-        var neck = fore;
-        neck.TurnY(j.NeckYaw);
-        neck.TurnX(j.NeckPitch);
-        var neckAt = waist + fore.Of(b.NeckAt - b.Waist);
-        turn[b.Neck] = neck;
-        joint[b.Neck] = neckAt;
-        var head = neck;
-        head.TurnY(j.HeadYaw);
-        head.TurnX(j.HeadPitch);
-        head.TurnZ(j.HeadRoll);
-        turn[b.Head] = head;
-        joint[b.Head] = neckAt + neck.Of(b.Skull - b.NeckAt);
+        if (b.Necks.Length > 0)
+        {
+            // More heads than one: each neck's lower half on the forequarters, its upper half on that, its head on that.
+            var poses = MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in j.Neck0), 3);
+            for (int n = 0; n < b.Necks.Length; n++)
+            {
+                ref readonly var c = ref b.Necks[n];
+                ref readonly var p = ref poses[n];
+                var lower = fore;
+                lower.TurnY(p.Yaw + j.NeckYaw);
+                lower.TurnX(p.Pitch + j.NeckPitch);
+                lower.TurnZ(p.Roll);
+                var stands = waist + fore.Of(c.At - b.Waist);
+                turn[c.Lower] = lower;
+                joint[c.Lower] = stands;
+                var upper = lower;
+                upper.TurnX(p.UpPitch);
+                upper.TurnZ(p.UpRoll);
+                var bends = stands + lower.Of(c.Mid - c.At);
+                turn[c.Upper] = upper;
+                joint[c.Upper] = bends;
+                var skull = upper;
+                skull.TurnY(p.HeadYaw + j.HeadYaw);
+                skull.TurnX(p.HeadPitch + j.HeadPitch);
+                skull.TurnZ(p.HeadRoll + j.HeadRoll);
+                turn[c.Head] = skull;
+                joint[c.Head] = bends + upper.Of(c.Skull - c.Mid);
+            }
+        }
+        else
+        {
+            var neck = fore;
+            neck.TurnY(j.NeckYaw);
+            neck.TurnX(j.NeckPitch);
+            var neckAt = waist + fore.Of(b.NeckAt - b.Waist);
+            turn[b.Neck] = neck;
+            joint[b.Neck] = neckAt;
+            var head = neck;
+            head.TurnY(j.HeadYaw);
+            head.TurnX(j.HeadPitch);
+            head.TurnZ(j.HeadRoll);
+            turn[b.Head] = head;
+            joint[b.Head] = neckAt + neck.Of(b.Skull - b.NeckAt);
+        }
         if (b.Tail >= 0)
         {
             var tail = hind;
@@ -1061,5 +1403,7 @@ public partial class DetailedUnits
         new(0.3f, 0.45f, 1f), new(0.3f, 0.85f, 1f), new(0.15f, 0.25f, 0.8f), new(0f, 0.6f, 0.8f),
         new(0.25f, 0.75f, 0.25f), new(0.75f, 0.95f, 0.35f), new(0.1f, 0.5f, 0.1f), new(0.55f, 0.75f, 0.15f),
         new(0.98f, 0.86f, 0.24f), new(0.9f, 0.27f, 0.24f),
+        new(0.82f, 0.7f, 1f), new(0.59f, 0.35f, 0.86f), new(0.78f, 0.63f, 0.96f), new(1f, 0.43f, 0.67f),
+        new(0.47f, 0.27f, 0.75f), new(0.73f, 0.59f, 0.92f), new(0.92f, 0.35f, 0.59f),
     };
 }

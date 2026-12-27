@@ -5954,7 +5954,10 @@ players on the west coast and odd ones on the east, each coast's starts spread e
 every one with the same flat clearing and resources and none of them in the hills or the swamp (a bigger map's
 further hill range and swamp are moved in toward the river to keep clear of them). Truces and trade deals are
 between two players at a time, each player has its own fog, and a player who goes out leaves the rest playing
-on until one is left. A town hall is twice as sturdy as other buildings (a great hall too, a castle keep three times;
+on until one is left. A side beaten out of a match that goes on lays down its arms (issue #614, `MatchSystem.Beaten`):
+what is left of its army and town no longer fights anyone and nobody fights it (an order to attack it is not taken), and
+computer players stop counting it as a rival, so the sides still in fight each other instead of the leftovers of one
+already out. Once the match is over, sides are as they were. A town hall is twice as sturdy as other buildings (a great hall too, a castle keep three times;
 issue #324), so a neighbour's first wave cannot raze it before the army gets home to defend it. A command log keeps the count as `players N`. With dominion on, a player who holds most of the ancient sites for 3
 minutes wins at once (see [Ancient sites and dominion](#ancient-sites-and-dominion)). A player whose great work stands finished in the deep caves for 5 minutes wins too
 (see [Ascendancy and great works](#ascendancy-and-great-works)). Who is out, who won (and

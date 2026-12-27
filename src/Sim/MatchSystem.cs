@@ -21,6 +21,8 @@ public sealed class MatchSystem
     // The tick each player went out on (by their place in _players), or -1 while they are in.
     private readonly List<long> _outAt = new();
     private readonly int[] _halls = new int[Simulation.WildPlayer];
+    // By player: out of the match (kept with _outAt, for Beaten, which every check of who fights whom asks).
+    private readonly bool[] _gone = new bool[Simulation.WildPlayer];
 
     public MatchSystem(Simulation sim)
     {
@@ -63,6 +65,21 @@ public sealed class MatchSystem
         return k >= 0 && _outAt[k] < 0;
     }
 
+    /// <summary>
+    /// True if the player has gone out of a match that goes on without them (issue #614). A beaten side lays down its
+    /// arms: what is left of its army and town no longer fights anyone and nobody fights it (<see cref="TruceSystem.Hostile"/>),
+    /// so the sides still in fight each other. In four-player matches the winner's armies used to spend minutes cutting
+    /// down the soldiers and houses of a side already out (28 of a wave of 70 in one free-for-all), while the last
+    /// rival rebuilt. Once the match is over, false again.
+    /// </summary>
+    public bool Beaten(int player) => !Over && (uint)player < (uint)_gone.Length && _gone[player];
+
+    private void GoOut(int k)
+    {
+        _outAt[k] = _sim.Tick;
+        if ((uint)_players[k] < (uint)_gone.Length) _gone[_players[k]] = true;
+    }
+
     /// <summary>The tick the player went out on, or -1 if they are still in (or never played).</summary>
     public long OutAt(int player)
     {
@@ -75,7 +92,7 @@ public sealed class MatchSystem
     {
         if (Over) return;
         int k = _players.IndexOf(c.PlayerId);
-        if (k >= 0 && _outAt[k] < 0) _outAt[k] = _sim.Tick;
+        if (k >= 0 && _outAt[k] < 0) GoOut(k);
     }
 
     /// <summary>The player held most of the ancient sites long enough: they win, and every other player still in goes out.</summary>
@@ -95,7 +112,7 @@ public sealed class MatchSystem
     {
         if (Over || !InPlay(player)) return false;
         for (int k = 0; k < _players.Count; k++)
-            if (_players[k] != player && _outAt[k] < 0 && !_sim.Allies.Allied(player, _players[k])) _outAt[k] = _sim.Tick;
+            if (_players[k] != player && _outAt[k] < 0 && !_sim.Allies.Allied(player, _players[k])) GoOut(k);
         Over = true;
         Winner = player;
         EndTick = _sim.Tick;
@@ -122,7 +139,7 @@ public sealed class MatchSystem
             // A Landfall camp still being built keeps its side in (see World.LandfallSystem).
             if (_halls[_players[k]] == 0 && (!_sim.Landfall || _sim.Landings.Camp(_players[k]) == null))
             {
-                _outAt[k] = _sim.Tick;
+                GoOut(k);
                 continue;
             }
             // Allies still in count as one side: the first of them stands for the team.
@@ -158,7 +175,7 @@ public sealed class MatchSystem
             return true;
         }
         if (!story.Failed && _outAt[k] < 0) return _players.Count < 2;
-        if (_outAt[k] < 0) _outAt[k] = _sim.Tick;
+        if (_outAt[k] < 0) GoOut(k);
         int left = 0, last = -1;
         for (int j = 0; j < _players.Count; j++)
             if (_outAt[j] < 0) (left, last) = (left + 1, _players[j]);
@@ -177,7 +194,7 @@ public sealed class MatchSystem
         int k = _players.IndexOf(_sim.Survival);
         if (k < 0) return;
         if (_outAt[k] < 0 && (_sim.Economy.TownHall(_sim.Survival) != null || _sim.Landfall && _sim.Landings.Camp(_sim.Survival) != null)) return;
-        if (_outAt[k] < 0) _outAt[k] = _sim.Tick;
+        if (_outAt[k] < 0) GoOut(k);
         Over = true;
         Winner = -1;
         EndTick = _sim.Tick;

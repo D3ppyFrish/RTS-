@@ -11,9 +11,24 @@ cd "$(dirname "$0")/.."
 mkdir -p "$OUT"
 dotnet build tools/MatchRunner -c Release -v q -nologo >/dev/null
 RUN=(dotnet run --no-build -c Release --project tools/MatchRunner --)
-PORT="${NET_PORT:-$((20000 + RANDOM % 20000))}"
-"${RUN[@]}" --net-host="$PORT" --peers="$PEERS" "$@" >"$OUT/peer-0.txt" 2>&1 &
+# The host takes any free port (NET_PORT picks one) and the others join once it says which: a port picked at random
+# here was now and then still taken ("Address already in use"), and the joiners then failed with "Connection refused".
+: >"$OUT/peer-0.txt"
+"${RUN[@]}" --net-host="${NET_PORT:-0}" --peers="$PEERS" "$@" >"$OUT/peer-0.txt" 2>&1 &
 pids=($!)
+PORT=""
+for ((t = 0; t < 600; t++)); do
+  PORT="$(sed -n 's/^Hosting on port \([0-9]*\).*/\1/p' "$OUT/peer-0.txt")"
+  [ -z "$PORT" ] || break
+  kill -0 "${pids[0]}" 2>/dev/null || break
+  sleep 0.1
+done
+if [ -z "$PORT" ]; then
+  cat "$OUT/peer-0.txt"
+  echo "The host never started listening (see above)" >&2
+  kill "${pids[0]}" 2>/dev/null || true
+  exit 1
+fi
 for ((k = 1; k < PEERS; k++)); do
   "${RUN[@]}" --net-join="127.0.0.1:$PORT" --name="runner$k" "$@" >"$OUT/peer-$k.txt" 2>&1 &
   pids+=($!)
