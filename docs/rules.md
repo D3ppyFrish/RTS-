@@ -5861,6 +5861,14 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   leads home), and its hunting parties go for that camp before any other lair within 200 columns. The gnolls
   out raiding are not counted in the camp's pack when it weighs the camp, so a party can go for it while they
   are away: a full camp of seven is too much for most armies to spare for, the three left at home are not.
+  A big raid, one worth what the computer player started with or more (a warlord's warband hunting it above all: he
+  alone is worth more than twenty spearmen), is a force to reckon with, not a few raiders (Hard). While one is out
+  against it, the soldiers a hunting party, a foray, a wave or the reinforcements of a joint attack leave at home are
+  worth at least 150% of the raiders (`RaidGuardPercent`; all of them, if all of them are not worth that), so nobody
+  sets out to be caught on the road a few at a time while he is about; and raiders by a building of its away from its
+  town hall are weighed as the whole raid from the first of them to show, and waited for by everyone in line by the
+  town hall, as a rival's army worth half its own would be. Once the raid is beaten or has gone home it leaves its
+  usual guard again.
   In Survival the monsters of every wave out are raiders to the survivor too (they come from no lair to hunt), so
   a computer survivor meets each wave at its buildings rather than leaving it to whoever happens to stand near.
 - **Cleared dens** (Easy, Normal and Hard; `AI/AiPlayer.Dens.cs`, tests in `AiDenTests`): once a lair it has seen

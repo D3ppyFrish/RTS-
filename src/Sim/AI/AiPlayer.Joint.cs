@@ -355,7 +355,7 @@ public sealed partial class AiPlayer
         if (sim.Tick % (5 * ArmyTicks) >= ArmyTicks) return;
         var ready = new List<int>(home);
         ready.RemoveAll(_mending.Contains);
-        int guard = Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim) / 100);
+        int guard = Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim, ready) / 100);
         if (ready.Count - guard < JoinSize) return;
         var (jx, jz) = _jointAt;
         if (ready.Count - guard < JoinSizeFor(sim, jx, jz)) return; // far off, they go as a body (AiPlayer.Finish.cs)

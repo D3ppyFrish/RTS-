@@ -166,23 +166,23 @@ public sealed partial class AiPlayer
         Hire(sim, issue);
         Companies(sim, hall, issue); // mercenary companies (AiPlayer.Companies.cs)
         Mend(sim, hall, issue);
-        RuinStep(sim, hall, home, HomeGuardPercent(sim), issue);
+        RuinStep(sim, hall, home, HomeGuardPercent(sim, home), issue);
         ScoutStep(sim, hall, home, issue);
         Explore(sim, hall, home, issue);
         DragonStep(sim, hall, home, issue); // a dragon over the town (AiPlayer.Dragon.cs)
         KrakenStep(sim, home, issue); // a kraken holding one of its ships (AiPlayer.Kraken.cs)
-        HuntStep(sim, hall, home, HomeGuardPercent(sim), issue);
-        DelveStep(sim, hall, home, HomeGuardPercent(sim), issue);
-        EventStep(sim, hall, home, HomeGuardPercent(sim), issue); // world events (AiPlayer.WorldEvents.cs)
+        HuntStep(sim, hall, home, HomeGuardPercent(sim, home), issue);
+        DelveStep(sim, hall, home, HomeGuardPercent(sim, home), issue);
+        EventStep(sim, hall, home, HomeGuardPercent(sim, home), issue); // world events (AiPlayer.WorldEvents.cs)
         DenStep(sim, hall, home, issue);
         ItemStep(sim, hall, home, issue);
         BandStep(sim, hall, home, issue);
-        DuskTreeStep(sim, hall, home, HomeGuardPercent(sim), issue);
+        DuskTreeStep(sim, hall, home, HomeGuardPercent(sim, home), issue);
         Groves(sim, hall, home, issue);
         BeastStep(sim, hall, home, issue); // druids winning beasts over with food (AiPlayer.Befriend.cs)
-        SiteStep(sim, hall, home, HomeGuardPercent(sim), issue);
-        HallGuardStep(sim, hall, home, HomeGuardPercent(sim), issue); // the guard at its own great work's hall (AiPlayer.Ascend.cs)
-        GreatWorkStep(sim, hall, home, HomeGuardPercent(sim), issue);
+        SiteStep(sim, hall, home, HomeGuardPercent(sim, home), issue);
+        HallGuardStep(sim, hall, home, HomeGuardPercent(sim, home), issue); // the guard at its own great work's hall (AiPlayer.Ascend.cs)
+        GreatWorkStep(sim, hall, home, HomeGuardPercent(sim, home), issue);
         LayAmbush(sim, hall, home, issue); // a party lying in wait on the way rivals come (AiPlayer.Ambush.cs)
         home.AddRange(engines);
         Fleet(sim, hall, home, issue);
@@ -279,7 +279,7 @@ public sealed partial class AiPlayer
         Doing = "gather";
         home.RemoveAll(_mending.Contains);
         var enemyHall = WeakestHall(sim, hx, hz); // the least guarded town hall it knows of (AiPlayer.Forays.cs)
-        int guard = Math.Max(LeastGuard, home.Count * HomeGuardPercent(sim) / 100);
+        int guard = Math.Max(LeastGuard, home.Count * HomeGuardPercent(sim, home) / 100);
         int ready = home.Count - guard;
         var target = enemyHall ?? KnownBuilding(hx, hz);
         var goal = target is { } t ? (t.AX, t.AZ) : SearchGoal(sim, hx, hz, hx, hz);
@@ -356,6 +356,10 @@ public sealed partial class AiPlayer
             long force = 0;
             foreach (var sp in _spotted.Values)
                 if (sim.Tick - sp.Tick <= ForceTicks && Dist2(sp.X, sp.Z, tx, tz) <= (long)ForceRadius * ForceRadius) force += sp.Power;
+            // A big raid by monsters (a warlord's warband) is a real force however few of it are in sight yet: weighed
+            // whole, and waited for in line like a rival's, not met by a party sized to the first of it to show
+            // (AiPlayer.Raided.cs).
+            if (BigRaid && _raidPower * 100 >= PowerOf(sim, home) * HoldPercent) force = Math.Max(force, _raidPower);
             if (force * 100 >= PowerOf(sim, home) * HoldPercent) point = Toward(hx, hz, tx, tz, HoldRadius, sim.World);
             else
             {
@@ -552,7 +556,7 @@ public sealed partial class AiPlayer
             int c = LeadsWave(sim, u.IndexOf(b)).CompareTo(LeadsWave(sim, u.IndexOf(a)));
             return c != 0 ? c : a.CompareTo(b);
         });
-        int guard = Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim) / 100);
+        int guard = Math.Max(LeastGuard, ready.Count * HomeGuardPercent(sim, ready) / 100);
         if (ready.Count - guard >= JoinSizeFor(sim, cx, cz)) _joining.AddRange(ready.GetRange(0, ready.Count - guard));
         // Across the water from the wave, they go by ship (see Lift).
         Lift(sim, issue);
