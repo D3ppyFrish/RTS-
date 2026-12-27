@@ -1125,7 +1125,8 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   fin crest; the pitchfork a trident, a shield of shell, a barbed harpoon, a coil of line), and the centaur archer and
   lancer his horse rider grown into one beast (`centaurify`: the horse's neck and head gone, the rider's upper body set
   down over its chest; a short bow and quiver, a pale coat with a lance and hide shield);
-  `scripts/ui-restyle-citystates-screenshots.sh` stands the twelve in a row.
+  `scripts/ui-restyle-citystates-screenshots.sh` stands the twelve in a row. (Those are the voxel models; the low-poly
+  goblins, ogres, kobolds, troll and merfolk the game draws by default are `scripts/restyle/reshape.py`'s, below.)
   The monsters come from `scripts/restyle/monsters.py`, every one but Sawyer's stone giant sculpted at the Meshy scale
   with `mounts.py`'s Painter: the wolf and wild boar are the Orcs' wolf and war boar bare (`mounts.wolf`, `mounts.boar`;
   short tusks), the red deer a russet stag after the fey's, the shade stalker and blight hound bigger wolves (blue-black,
@@ -1147,8 +1148,8 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   edges), their surface taken and cut down to about 4000 faceted triangles, painted from a palette of 16 of the model's
   own colours, the owner's magenta and the lit colours kept (each lit speck keeps at least its nearest triangle). The
   voxel copy (`game/models/lowpoly/NAME.vox.gz`) stays as it is, cut into limbs as before and drawn far away; `MODELS`
-  in the script lists what each needs (lit colours, glowing boxes, triangles, smoothing). These are the pirate, the
-  city-states' troll, merfolk and centaurs, the delver, the catapult and battering ram, the caravan, pack pony and cart, the cave
+  in the script lists what each needs (lit colours, glowing boxes, triangles, smoothing). These are the
+  city-states' centaurs, the delver, the catapult and battering ram, the caravan, pack pony and cart, the cave
   wyrm, blight horror, dusk warden, stone giant and the hydra (`scripts/restyle/boxmodels.py` reads its boxes out of
   `UnitModels.cs` into a voxel copy four times finer first). The werewolf is the low-poly gnoll made over by
   `scripts/restyle/werewolf.py` (a third as tall again, the flail gone, grey fur, a dark mane, lit silver eyes) and
@@ -1166,6 +1167,27 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   orc worker made broad, tusked and sallow (the brute's hatchet a cleaver, the hurler a boulder and a sack of rocks);
   the kobold digger and spear are the lizardfolk sapper and scale guard made small, rust-scaled and horned (the
   digger's candle and crystal lit). Run `scripts/rig-lowpoly.py` on them afterwards, as on any remade model.
+  The troll, the two merfolk and the pirate are made the same way (they were the last people in the block look, and
+  stood stiff): the troll is the orc worker grown tall, long-legged and long-armed and bent forward from the hips (a
+  shape's `lean`), grey-green, with a long drooping nose, a heavy brow over small pale lit eyes, wide ears, its
+  topknot a tuft of moss, stones and moss on its back, the jerkin a hide wrap, the kilt kept in its owner's colour and
+  a maul of stone on a pole in its fist (a shape's `weld` eases a lengthened arm in from the shoulder, so the skin
+  there stays whole: torn, the model comes out hollow along the tear and the rig loses the arm); the merfolk are the
+  Elves' worker cut flat under the belt (`Build.cut_off`) and set on a scaled fish tail that runs down, back along the
+  ground and up into a fluke (`tube` along a `curve`), with sea-green skin, weed-dark hair, the long ears fins, a crest
+  of fin spines, fins at the hips and the belt a sash in the owner's colour; the trident has a trident of bright steel,
+  a shield of shell the rig takes for a shield and a cap of shell, the harpooner a barbed harpoon, a coil of line and a
+  string of pearls; the pirate is the Settlers' foreman with shirt and waistcoat cut into bands (`cut_bands`) and
+  striped red on white, a violet sash, a red headscarf knotted behind, an eyepatch, a gold earring and a cutlass. The
+  merfolk have no legs, so they glide on the tail, which goes with the hips, and struck down they go over onto their
+  side, where the tail lies along the ground (`OnATail` in `Sculpted.cs`, `RigDef.Tail`, `UnitRenderer.OnATail`: on
+  its face or its back the tail would stand up in the air). Two things to know when adding to a body. A shape set
+  against it should share no room with it: the models are filled with voxels by counting the skins a line crosses, and
+  where two closed shapes overlap the count comes out even, which is hollow. And a pole that reaches over the head
+  leans forward past the body's highest point (`pole_in_fist`): what stands over the head and behind its top the rig
+  takes for something worn on the back, which stays with the body when the arm moves, so the head of an upright
+  trident was left behind in the air on a thrust. `rig-lowpoly.py NAME --map=OUT.png` draws what the rig made of a
+  model.
   The coven witch is made the same way (`reshape.py witch`, while Meshy has no credits): the Settlers' healer bent,
   thinned and greyed, her red robe a dark green dress under a patched violet shawl and hood (the owner's colour only on
   the hem), a tall black hat with a crooked tip, a hooked nose, and green witch-fire in her eyes and the lantern on her
