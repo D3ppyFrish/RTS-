@@ -978,7 +978,10 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   over onto its side, legs limp (`DyingBeast`). `--beasts=off` draws them in one stiff piece as before;
   `--lab=paces:MODEL,...` takes beasts from a slow walk up to `--lab-speed` and back, a step up every two and a
   half seconds, and `--lab-gap=COLUMNS` and `--lab-turn=DEGREES` space a lab row and turn it (`--lab-turn=90`
-  shows it side-on to a camera at yaw 0). `print` gives `beast_rigs` (rigs read), `beasts` (beasts drawn on their
+  shows it side-on to a camera at yaw 0). A lab row stands on the nearest level ground as wide as it is; a row
+  too long for any (big models far apart) on open ground within a block or two of level with nothing standing in
+  the 24 columns south of it, where it is looked at from, and failing that on the widest level ground there is
+  (`LevelNear` in `Main.cs`; the `Lab:` line says how wide a ground it found). `print` gives `beast_rigs` (rigs read), `beasts` (beasts drawn on their
   bones in the last frame), `beast_walks`, `beast_trots`, `beast_canters`, `beast_gallops` (frames one was drawn
   moving at each gait), `beast_blows` and `beast_falls` (frames one was drawn in a blow, and falling dead);
   `scripts/ui-beasts-screenshots.sh` has a wolf, a boar and a blight hound fight a spearman each and then runs
@@ -1007,6 +1010,23 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `crawler_blows` and `crawler_falls` (frames one was drawn in a blow, and going over dead);
   `scripts/ui-crawlers-screenshots.sh` has one of each fight a spearman, puts the six through everything in turn,
   and checks those counts, and that there are none with `--crawlers=off`.
+- **The biggest beasts.** The war mammoth and the swamp leviathan are beasts with a load on their backs, a howdah
+  and a cabin with their crews: `load` in `BEASTS` has `scripts/rig-beast.py` take that off the beast before it
+  looks for legs and a trunk (`find_load`: what is thin is not the beast's own body, and of that the load is what
+  stands highest over its back, with all that is in it and on it). The load gets no bone: it goes with the
+  forequarters in one stiff piece, so the tower stands whole on the shoulders while the legs, neck, head, trunk
+  and tail move under it. The mammoth lowers its head and hooks upward with its tusks as the boar does
+  (`BeastWays`). The leviathan's legs stand out to its sides as a crocodile's do, and a beast built so walks as a
+  lizard does (`Beast.Waddle`, 0 to 1, from how far out from its shoulders and hips its feet stand against the
+  length of its legs; of the beasts so far only the leviathan's is over 0): its back bends further from side to
+  side with every stride, and its tail swings wide against the bend instead of streaming out behind. The brood
+  mother drags herself along on two great arms, each ending in a bunch of claws: `bunch` in `CRAWLERS` has
+  `scripts/rig-crawler.py` take the claws of one arm for one leg, and `least` lets it rig what has fewer than
+  four legs (the game takes a crawler with two or more). Her arms stay on the ground when she bites: a side's
+  only leg is never one of the front legs a crawler lifts to strike. The cave crawler goes on twenty legs, the
+  most bones a crawler has (42; a crawler may have 48). `print` adds `beast_waddles` (frames a beast was drawn
+  walking as a lizard does); `scripts/ui-bigbeasts-screenshots.sh` puts the four through everything in turn and
+  checks which bones each is on, their legs, and those counts.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
   rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is

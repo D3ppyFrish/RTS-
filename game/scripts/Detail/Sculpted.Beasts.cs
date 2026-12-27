@@ -120,6 +120,8 @@ public static partial class Sculpted
         ["wild_huntsman"] = (BeastBlow.Gore, false, RiderBlow.Lance),
         ["centaur_lancer"] = (BeastBlow.Thrust, false, RiderBlow.None),
         ["centaur_archer"] = (BeastBlow.Loose, false, RiderBlow.None),
+        // The war mammoth throws its tusks up under what is in front of it; the swamp leviathan bites, as most do.
+        ["war_mammoth"] = (BeastBlow.Gore, false, RiderBlow.None),
     };
 
     /// <summary>Low-poly beasts given bones as the rigs were made (see <see cref="Limbed"/>).</summary>

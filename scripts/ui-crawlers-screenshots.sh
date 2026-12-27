@@ -40,7 +40,8 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 ! grep -q '^Input script' "$LOG" || fail "a scripted step failed: $(grep '^Input script' "$LOG")"
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 1 ] || fail "expected 1 UI line, got ${#UI[@]}"
-[ "$(field "${UI[0]}" crawler_rigs)" = "6" ] || fail "expected 6 crawler rigs read: ${UI[0]}"
+# The six here, and the brood mother and the cave crawler, which ui-bigbeasts-screenshots.sh sees move.
+[ "$(field "${UI[0]}" crawler_rigs)" = "8" ] || fail "expected 8 crawler rigs read: ${UI[0]}"
 [ "$(field "${UI[0]}" crawler_blows)" -gt 0 ] || fail "none was drawn striking on its bones: ${UI[0]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 1 ] || fail "missing screenshots"
 

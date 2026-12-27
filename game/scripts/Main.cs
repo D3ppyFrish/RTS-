@@ -2001,19 +2001,26 @@ public partial class Main : Node3D
         float bs = ChunkMesher.BlockSize;
         var team = UnitRenderer.TeamColors[1];
         int n = 0;
-        // On level ground if there is any near, so feet can be seen to stand on it; and looked at from close up.
+        // --lab-gap=COLUMNS apart along the row, --lab-turn=DEGREES turned from facing south (90 nose to tail along
+        // the row, to see beasts side on from the south).
+        _labGap = Math.Max(1f, ArgFloat(_args, "lab-gap", 2.5f));
+        float labTurn = Mathf.DegToRad(ArgFloat(_args, "lab-turn", 0f));
+        // On level ground if there is any near, so feet can be seen to stand on it; and looked at from close up. A row
+        // of big models far apart is a long one: where no level ground is as wide, on open ground within a block or
+        // two of level with nothing standing south of it, where it is looked at from; failing that, on the widest
+        // level ground there is.
         int across = (int)(Math.Min(models.Count, 12) * _labGap) + 4, deep = 6 + (models.Count - 1) / 12 * 7;
-        (fx, fz) = LevelNear(fx, fz, across, deep);
+        int found = 0;
+        for (int slack = 0; found == 0 && slack <= 2; slack++)
+            if (LevelNear(fx, fz, across, deep, slack) is { } open) ((fx, fz), found) = (open, across);
+        for (int wide = across * 3 / 4; found == 0 && wide >= 6; wide = wide * 3 / 4)
+            if (LevelNear(fx, fz, wide, deep, 0) is { } level) ((fx, fz), found) = (level, wide);
         _labAt = new Vector3(fx + 0.5f, _sim.World.SurfaceHeight(fx, fz + 4) + 1, fz + 4.5f) * bs;
         _labAcross = Math.Min(models.Count, 12);
         _rig.MinDistance = Math.Min(_rig.MinDistance, 1.2f);
         if (_args.TryGetValue("lab-speed", out var labSpeed) && float.TryParse(labSpeed, System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out float blocksASecond))
             UnitRenderer.LabSpeed = blocksASecond * bs;
-        // --lab-gap=COLUMNS apart along the row, --lab-turn=DEGREES turned from facing south (90 nose to tail along
-        // the row, to see beasts side on from the south).
-        _labGap = Math.Max(1f, ArgFloat(_args, "lab-gap", 2.5f));
-        float labTurn = Mathf.DegToRad(ArgFloat(_args, "lab-turn", 0f));
         var onBones = new List<string>();
         foreach (string model in models)
         {
@@ -2030,7 +2037,7 @@ public partial class Main : Node3D
             _unitRenderer.Posers.Add(new UnitRenderer.Poser(model, new Vector3(x, y, z) * bs, labTurn, team, style, def is { Shield: > 0 }, mode, period, n % 4));
             n++;
         }
-        GD.Print($"Lab: {n} models, {mode}, from {fx},{fz + 4}");
+        GD.Print($"Lab: {n} models, {mode}, from {fx},{fz + 4}, on ground for {found} of {across} columns");
         // For scripted checks: the models of the row that move on bones of a rig file (Sculpted.Rigged).
         GD.Print($"Lab on bones: {string.Join(",", onBones)}");
     }
@@ -2057,27 +2064,36 @@ public partial class Main : Node3D
     /// <summary>
     /// The column nearest (<paramref name="fx"/>, <paramref name="fz"/>), within 48 of it, south of which the ground is
     /// level and open for <paramref name="across"/> columns east to west and <paramref name="deep"/> north to south;
-    /// that column itself if there is none.
+    /// null if there is none. With <paramref name="slack"/>, the ground may be that many blocks higher or lower than
+    /// in the middle, and nothing (a tree, a building, a hill) may stand in the 24 columns south of it, where the
+    /// lab is looked at from.
     /// </summary>
-    private (int X, int Z) LevelNear(int fx, int fz, int across, int deep)
+    private (int X, int Z)? LevelNear(int fx, int fz, int across, int deep, int slack)
     {
         var world = _sim.World;
+        int view = slack > 0 ? 24 : 0;
         bool Level(int cx, int cz)
         {
             int x0 = cx - across / 2, x1 = x0 + across, z0 = cz + 1, z1 = cz + 2 + deep;
-            if (x0 < 1 || z0 < 1 || x1 >= WorldX - 1 || z1 >= WorldZ - 1) return false;
+            if (x0 < 1 || z0 < 1 || x1 >= WorldX - 1 || z1 + view >= WorldZ - 1) return false;
             int h = world.SurfaceHeight(cx, cz + 4);
             for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
-                if (world.SurfaceHeight(x, z) != h || world.Get(x, h, z) is not (BlockType.Grass or BlockType.Soil or BlockType.Sand)
-                    || world.Get(x, h + 1, z) != BlockType.Air) return false;
+            {
+                int top = world.SurfaceHeight(x, z);
+                if (Math.Abs(top - h) > slack || world.Get(x, top, z) is not (BlockType.Grass or BlockType.Soil or BlockType.Sand)
+                    || world.Get(x, top + 1, z) != BlockType.Air) return false;
+            }
+            for (int z = z1 + 1; z <= z1 + view; z++)
+            for (int x = x0; x <= x1; x++)
+                if (world.SurfaceHeight(x, z) > h + 2) return false;
             return true;
         }
         for (int r = 0; r <= 48; r++)
         for (int dz = -r; dz <= r; dz++)
         for (int dx = -r; dx <= r; dx++)
             if (Math.Max(Math.Abs(dx), Math.Abs(dz)) == r && Level(fx + dx, fz + dz)) return (fx + dx, fz + dz);
-        return (fx, fz);
+        return null;
     }
 
     /// <summary>

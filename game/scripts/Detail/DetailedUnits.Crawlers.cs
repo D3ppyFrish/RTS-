@@ -100,6 +100,9 @@ public partial class DetailedUnits
                 }
             }
         }
+        // The only leg of its side carries it: it is never lifted for a blow, or its body would hang in the air.
+        for (int n = 0; n < legs; n++)
+            if (onSide[c.Side[n] < 0f ? 0 : 1] < 2) c.Front[n] = 0f;
         c.Sweep = Math.Max(0.02f, Math.Min(0.55f * c.LegLength, 0.85f * nearest));
         if (c.Flank < 0.3f * c.HalfWidth) c.Flank = 0.3f * c.HalfWidth;
         return c;

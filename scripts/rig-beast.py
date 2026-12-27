@@ -30,6 +30,11 @@ The rider gets two bones of its own: its body, arms and weapon, turning where it
 the beast's, as they grip it, and the beast's back bends behind the saddle rather than under it. A centaur (`torso`)
 is found the same way, but its body from the waist up is the beast's own neck and its head the beast's head.
 
+A beast that carries a howdah or a cabin with its crew (the war mammoth, the swamp leviathan: `load` in BEASTS) has
+that taken off it first (find_load): what is thin is not the beast's own body, and of that the load is what stands
+highest over its back, with everything in it and on it. It gets no bone: it goes with the forequarters in one piece,
+and none of it bends.
+
 The file ("RIGB" version 1, gzipped, little endian): the height and the length (file voxels); the number of bones,
 and for each its kind (the order of BeastBone in game/scripts/Detail/Sculpted.Beasts.cs: hind 0, fore 1, neck 2,
 head 3, tail 4, then upper and lower of the foreleg on the -x side 5 6, on the +x side 7 8, of the hind leg on the -x
@@ -89,12 +94,15 @@ LEGS = ((FUL, FLL), (FUR, FLR), (HUL, HLL), (HUR, HLR))
 #   torso       it is a centaur: what stands on its shoulders is its own body
 #   thin        what is thinner than this share of the height is no body (a spear, a cloak, fur; 0.022 without, and
 #               more by itself while the rider and the beast's head stay in one piece)
+#   load        it carries something on its back (a howdah and those in it), to be told from it (find_load): True, or
+#               the share of the height under which a thing is too thin to be the beast's own body (0.03 without)
 BEASTS = {'wolf': {'tail_to': 0.33}, 'boar': {'head': 0.2}, 'deer': {'nose_under': 0.72, 'head': 0.55}, 'shade_stalker': {},
           'blight_hound': {}, 'blight_brute': {'head': 0.1}, 'blight_horror': {'head': 0.12}, 'pack_pony': {'tail_to': 0.15, 'head': 0.5},
           'rider': {'rider': True}, 'lancer': {'rider': True}, 'horselord': {'rider': True}, 'outrider': {'rider': True},
           'grave_rider': {'rider': True}, 'dune_captain': {'rider': True}, 'dune_lancer': {'rider': True}, 'dune_outrider': {'rider': True},
           'wolf_rider': {'rider': True}, 'tusker': {'rider': True}, 'wild_huntsman': {'rider': True},
-          'centaur_archer': {'torso': True}, 'centaur_lancer': {'torso': True}}
+          'centaur_archer': {'torso': True}, 'centaur_lancer': {'torso': True},
+          'war_mammoth': {'load': True, 'tail': 0.15}, 'swamp_leviathan': {'load': True, 'tail_to': 0.3}}
 
 
 def geodesic(mask, seeds):
@@ -257,6 +265,49 @@ def find_rider(B, lo, h, hipz, shz, hints, say):
             'top': np.array([tx, float(yt), tz]), 'back': int(np.nonzero(m1.any(0))[0].min())}
 
 
+def find_load(B, lo, h, hipz, shz, hints, say):
+    """What a beast carries on its back (a howdah, a cabin, and those who ride in it): {'all': its voxels, 'back': how
+    far back it starts}.
+
+    The beast's own body is the biggest thing left of it once everything thin is taken off (a howdah is walls, posts
+    and a roof; those in it are small). Of what was taken off, the load is the piece that stands highest over its back
+    between its hips and its shoulders, with every piece that is inside it or on it (its crew, who touch nothing, or
+    stand on the back itself). Tusks, ears, a tail and the plates along a back are pieces of their own, and stay the
+    beast's. It moves in one piece with the forequarters, and nothing of it bends (see export)."""
+    X, Y, Z = B.shape
+    span = shz - hipz
+    r = max(2, int(round((0.03 if hints['load'] is True else hints['load']) * h)))
+    Bo = opened(B, r)
+    lab, n = ndi.label(Bo, structure=low.ALL26)
+    if n == 0: raise ValueError('nothing of it is thick enough to be its body')
+    own = lab == int(np.bincount(lab.ravel())[1:].argmax()) + 1
+    # a hair's breadth off the body, so that what is left of its skin (the edges of its folds) joins nothing to anything
+    skin = max(2, r // 5)
+    rest = B & ~ndi.binary_dilation(own, low.ALL26, iterations=skin)
+    lab, n = ndi.label(rest, structure=low.ALL26)
+    # the highest of them over the back
+    za, zb = max(0, int(hipz - 0.1 * span)), min(Z - 1, int(shz + 0.1 * span))
+    over = rest.copy(); over[:, :, :za] = False; over[:, :, zb + 1:] = False
+    over &= np.maximum.accumulate(own, axis=1)        # the body is under it
+    ys = np.where(over.any((0, 2)))[0]
+    if not len(ys): raise ValueError('nothing found on its back')
+    seed = int(np.bincount(lab[:, int(ys[-1]), :][over[:, int(ys[-1]), :]]).argmax())
+    gx, gy, gz = np.nonzero(lab == seed)
+    box = (gx.min(), gx.max(), gy.min(), gz.min(), gz.max())
+    # in it or on it: a piece whose middle is within the load's walls, and that comes up as high as its floor
+    cents = np.array(ndi.center_of_mass(rest, lab, range(1, n + 1)))
+    tops = np.array(ndi.maximum(np.broadcast_to(np.arange(Y)[None, :, None], rest.shape), lab, range(1, n + 1)))
+    take = np.zeros(n + 1, bool)
+    take[1:] = (cents[:, 0] >= box[0]) & (cents[:, 0] <= box[1]) & (cents[:, 2] >= box[3]) & (cents[:, 2] <= box[4]) & (tops >= box[2])
+    take[seed] = True
+    # and back down to the body it stands on
+    load = ndi.binary_dilation(take[lab], low.ALL26, iterations=skin + 1, mask=B & ~own)
+    zs = np.nonzero(B.any((0, 1)))[0]
+    say(f'load from {(box[3] - zs[0]) / len(zs):.2f} to {(box[4] - zs[0]) / len(zs):.2f} of the length, '
+        f'{int(load.sum() / max(1, B.sum()) * 100)}% of the body, {int(take.sum()) - 1} things in it, thin under {r}')
+    return {'all': load, 'back': int(box[3])}
+
+
 def segment(name, hints, say):
     T, C = low.loadmesh(f'{LOW}/{name}.msh.gz')
     cells, pal = low.load(f'{LOW}/{name}.vox.gz')
@@ -388,6 +439,12 @@ def segment(name, hints, say):
     if hints.get('rider') or hints.get('torso'):
         rider = find_rider(B, lo, h, hipz, shz, hints, say)
         B = B & ~rider['all']
+    # What it carries on its back: taken off the same way, and its trunk is as thick as it is without it.
+    load = None
+    if hints.get('load'):
+        load = find_load(B, lo, h, hipz, shz, hints, say)
+        B = B & ~load['all']
+        whole = B
 
     # scraps of the legs' slices left behind (a tuft, a claw) go with the leg they touch
     lab, n = ndi.label(B, structure=low.ALL26)
@@ -449,6 +506,9 @@ def segment(name, hints, say):
     if rider is not None and not torso:
         # the back bends behind where the rider sits, as a horse's does, so the rider is on the forequarters alone
         zw = int(round(min(zw, max(hipz + 0.2 * (shz - hipz), rider['back'] - 1))))
+    if load is not None:
+        # and behind what it carries, which stands on the forequarters
+        zw = int(round(min(zw, max(hipz + 0.2 * (shz - hipz), load['back'] - 1))))
     if torso:
         trunk = reach
     else:
@@ -503,6 +563,10 @@ def segment(name, hints, say):
     J[NECK] = (neck, head)
     J[HEAD] = (head, nose)
     info = {'height': h, 'length': length, 'lo': lo, 'has_tail': has_tail}
+    if load is not None:
+        P[load['all']] = FORE + 1
+        # its triangles are those on it: just inside it, or a hair off it, and not in the beast
+        info['stiff'] = ndi.binary_dilation(load['all'], low.ALL26) & ~(F & ~load['all'])
     return F, P, J, info, cells
 
 
@@ -551,6 +615,15 @@ def tri_parts(T, P, near, count=len(NAMES)):
         part = newpart
         if not moved: break
     return part.astype(np.uint8), inv
+
+
+def inside(T, mask):
+    """The triangles of T that are of the fine voxels of mask: a point just inside each one's middle is in it (as tri_parts looks)."""
+    mid = T.mean(1)
+    nrm = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    nrm = nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9)
+    q = np.clip(np.floor((mid - nrm * (0.6 / S)) * S).astype(int), 0, np.array(mask.shape) - 1)
+    return mask[q[:, 0], q[:, 1], q[:, 2]]
 
 
 def weights(T, part, inv, J, say, above=PARENT, names=NAMES):
@@ -610,6 +683,9 @@ def export(name, out):
         T, C = low.loadmesh(f'{LOW}/{name}{suffix}.msh.gz')
         part, inv = tri_parts(T, P, near)
         W, radius = weights(T, part, inv, J, notes.append)
+        if 'stiff' in info:
+            # what it carries bends nowhere: its walls would lean where they come down by the joint in its back
+            W[inside(T, info['stiff'])] = 0
         meshes.append((part, W))
     f = lambda p: tuple((np.array(p, float) + 0.5) / S)
     bones = [k for k in range(len(NAMES)) if k in J]
