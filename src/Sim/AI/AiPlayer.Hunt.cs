@@ -104,7 +104,8 @@ public sealed partial class AiPlayer
             StepHunt(sim, hall, issue);
             return;
         }
-        if (sim.Tick < _huntAt || _wave.Count > 0) return;
+        // A witch coven brewing a curse on it is gone after at once, not only when the next hunt is due (MonsterSystem.Covens.cs).
+        if ((sim.Tick < _huntAt && !Brewed(sim)) || _wave.Count > 0) return;
 
         var (hx, hz) = Middle(hall);
         // Not while its town is under attack, or just was: those it would send are needed at home.

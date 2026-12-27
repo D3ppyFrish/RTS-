@@ -160,6 +160,7 @@ public sealed partial class UnitMovement
         if (u.Soft[i] > 0) full = full * _sim.Combat.MoltPace(i) / 100; // soft after molting
         if (u.Webbed[i] > 0) full = full * u.WebPace[i] / 100; // caught in a giant spider's silk
         if (u.Hobbled[i] > 0) full = full * u.HobblePace[i] / 100; // bitten in the leg by a raptor
+        if (u.HexUntil[i] > _sim.Tick) full = full * u.HexPace[i] / 100; // hexed by a witch coven (MonsterSystem.Covens.cs)
         if (u.Poisoned[i] > 0 && u.NumbPace[i] > 0) full = full * u.NumbPace[i] / 100; // numbed by the Reptilians' venom
         int dance = _sim.Combat.DanceOf(i); // caught in the Fey's Ring dance (CombatSystem.RingDance.cs)
         if (dance > 0) full = full * dance / 100;
@@ -178,6 +179,7 @@ public sealed partial class UnitMovement
         if (u.Winded[i] > 0) full = full * _sim.Combat.WindedPace(i) / 100; // winded after one
         int dash = _sim.Combat.DashOf(i); // darting off after shedding its tail (CombatSystem.ShedTail.cs)
         if (dash > 0) full = full * dash / 100;
+        if (u.Subdued[i] && _sim.Prisoners.IsPrisoner(i)) full = full * PrisonerSystem.MarchPace / 100; // a prisoner, hands bound (PrisonerSystem.cs)
         var speed = full;
         bool formation = u.Formation[i] && u.Order[i] == UnitOrder.Move;
         // A spurred formation keeps the slowest member's pace, a spurred one's faster (riders round the hero

@@ -41,7 +41,7 @@ dragworld 232,g,410 244,g,424
 ticks 2
 wait 2
 print
-ticks 120
+ticks 60
 wait 2
 shot $OUT/ui-scouts-patrol.png
 key f2

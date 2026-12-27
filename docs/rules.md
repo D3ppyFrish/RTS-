@@ -2746,6 +2746,32 @@ areas, and Orcs who beat a wolf keep it.
   hit points, +4 damage, blows taking 3 morale). So clean up after a battle near the swamps, or fight it far from them, and
   hunt him down before the dead pile up. A necromancer placed in test mode looks for a battlefield at once. All numbers
   are first guesses for playtesting.
+- **Witch covens curse towns and armies** (`CovenTests`; `witch` in `data/units.json`, `coven` in its lair, `LairDef.Coven`,
+  `CovenDef`, `MonsterSystem.Covens.cs`): one coven for each 512 by 512 blocks of map keeps a cauldron among thatched huts
+  deep in the forest, at least 150 columns from every start (`MonsterSystem.PlaceCovens`, `StartGap`; placed last of all, after the krakens, so every other lair lies where it did;
+  none in a story mission or in Survival). Three **witches** (150 hit points, speed 5, bolts of green witch-fire of 11
+  every 2 seconds at range 8, armour 1, sight 12) guard it like any lair (guard 12, leash 18).
+  - **The ritual** (`"coven": { "first": 600, "every": 300, "range": 160, "cast": 20, "break": 120, "hex": 120, "cut": 25,
+    "pace": 75, "radius": 14, "army": 6, "rot": 3, "rotEvery": 10 }`, `CovenState`): from the tenth minute, and 300
+    seconds after each ritual ends, the coven picks a target within 160 columns of its cauldron: the biggest knot of a
+    player's soldiers (6 or more within 14 columns of each other) first, else that player's storage nearest the cauldron.
+    The witches gather round the cauldron and brew for 20 seconds, a column of green light rising over it. The target's
+    player hears of it at once ("A witch coven is brewing a curse against your army/town", `GameEventKind.CurseBrewing`),
+    wherever the coven is.
+  - **Breaking the ritual**: 120 damage dealt to the witches in all while they brew, or one of them killed, breaks it
+    (`GameEventKind.CurseBroken`): nothing lands, and the coven waits 300 seconds again.
+  - **The hex**: a ritual that ends lands on its target (`GameEventKind.CurseLanded`). Every unit of the army within 14 of
+    where it now stands is **hexed for 120 seconds**: its blows 25% weaker (`HexedBlow`, at the end of `AttackOf`) and its
+    pace 75% (`UnitMovement.Steer`). A curse on a town lies on the storage for 120 seconds: the player's units within 14
+    of it are hexed while it lasts, and **3% of the food there rots every 10 seconds** (at least 1). Machines and boats
+    are never hexed.
+  - **Killing all three witches clears the lair and lifts every curse it laid** (`LiftCurses`, `GameEventKind.CurseLifted`).
+    Their killer gets 150 gold, 30 crystal and 80 food, and either faction takes up the **hag's charm** from the
+    cauldron (a relic: +20 hit points, +3 damage, armour 1). Armies clearing the lairs go for a coven brewing against them
+    first, even unseen; armies defending the towns march on one brewing against their side within 80 columns of their
+    post while no raid is on (`ArmySystem.Coven.cs`, `CovenThreat`); computer players hunt a coven brewing against them or
+    cursing them at once and first (`AiPlayer.Raided.cs`, `Brewed`). A coven placed in test mode looks for a target at
+    once. All numbers are first guesses for playtesting.
 - **The hydra roams the map** (`HydraTests`; `hydra` in `data/units.json`, `rampage` in its lair, `LairDef.Rampage`,
   `RampageDef`, `MonsterSystem.Rampage.cs`): the map's roaming boss. **One hydra lives on every map** big enough for a
   swamp lair (`MonsterSystem.PlaceRoamers`, placed after every other lair so the rest lie where they did), in a wallow in
@@ -7228,3 +7254,33 @@ after 20 seconds on screen, not counting time paused. Routine news (a building f
 research done, a hero's level, a rival leader's or the warlord's taunt, a band joined, tribute sent, an order posted or
 filled, a power or world event over) goes after 12 seconds, and is the first to drop off when the five are
 full, so it never pushes an attack or a warning off the column; news that comes to a column full of those is left out.
+
+## Prisoners and ransom
+
+`src/Sim/Units/PrisonerSystem.cs`: a soldier of a rival player (spearmen, archers, riders, sappers, casters and
+the like: not heroes, the undead, machines, boats or flyers) who is already routing and is struck a blow that would
+kill it throws down its weapons and gives up instead: it lives on at most 10% of its hit points, stops bleeding,
+and becomes its captor's prisoner. A unit gives up only once a match (taken again, it dies), only to a side with a
+town hall, and no side holds more than 12 prisoners at once; past that, or between allies or under a truce, the blow
+kills as before. So beaten armies still melt away and matches do not drag on. Town guard, mercenaries, illusions,
+units aboard a ship, disguised skinchangers and relic bearers never give up, and the Gravebound take no prisoners:
+they reap the dead.
+A prisoner kneels with its hands up for 2 seconds, then is marched, hands bound, at 60% pace to its captor's
+nearest town hall, and held there. It takes no orders, does not fight, is not attacked on its own, and does not
+count against housing. Its captor picks, from the prisoner buttons in the unit panel (a choice made on the march
+is carried out at the hall), or after 30 seconds held puts it to work by default:
+
+- **Ransom**: its own side pays half its training cost (a quarter more for each veteran rank) into the captor's
+  nearest storage, and it walks home. Only when that side is still in the match and can pay. Its own side can buy
+  it back the same way from its unit panel (Buy back).
+- **Put to work**: it hauls 2 wood or 2 stone (in turn) into the captor's nearest storage every 6 seconds.
+- **Win over**: after 45 seconds it joins its captor for good, at half its hit points at least.
+- **Let go**: it walks home.
+
+A prisoner with a soldier of its own side within 3 columns and none of the captor's fighters within 6 is freed on
+the spot; it runs home broken. Every few seconds its own side's idle automatic soldiers within 14 columns (not
+holding ground, not on a job) go to free it. A captor left with no town hall lets all its prisoners go.
+Computer players choose at once: win over while they have housing to spare, else ask a ransom of a side that can pay
+and has at most half their soldiers (so ransoms do not keep a war going), otherwise put to work; from Easy up they also buy back their own veterans, or anyone when they
+can pay twice over (`AI/AiPlayer.Prisoners.cs`). Captures count as the fallen in battle reports. Alerts tell
+both sides of a capture, a rescue, a ransom, a release and a soldier won over. `PrisonerTests` checks it.

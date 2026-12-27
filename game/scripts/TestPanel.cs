@@ -343,7 +343,7 @@ public partial class TestPanel : CanvasLayer
         foreach (var (label, action) in new[]
                  {
                      ("Heal", SandboxAction.Heal), ("Kill", SandboxAction.Kill), ("Remove", SandboxAction.Remove),
-                     ("Bleed", SandboxAction.Bleed), ("Veteran", SandboxAction.Veteran), ("Wound", SandboxAction.Wound),
+                     ("Bleed", SandboxAction.Bleed), ("Veteran", SandboxAction.Veteran), ("Wound", SandboxAction.Wound), ("Break", SandboxAction.Break),
                  })
         {
             var a = action;

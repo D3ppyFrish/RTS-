@@ -46,7 +46,7 @@ public static class LowPolyDens
         ["wolf"] = Wolf, ["boar"] = Boar, ["stone_giant"] = StoneGiant, ["bog_horror"] = BogHorror, ["giant_crab"] = GiantCrab,
         ["cave_crawler"] = CaveCrawler, ["cave_wyrm"] = CaveWyrm, ["shade_stalker"] = ShadeStalker, ["giant_spider"] = GiantSpider,
         ["giant_hornet"] = GiantHornet, ["gnoll"] = Gnoll, ["pirate"] = Pirate, ["werewolf"] = Werewolf, ["barrow_wight"] = Barrow,
-        ["hydra"] = Hydra, ["dragon"] = Dragon, ["necromancer"] = Necromancer, ["harpy"] = Harpy, ["warlord"] = Warlord, ["rockmaw"] = Rockmaw,
+        ["hydra"] = Hydra, ["dragon"] = Dragon, ["necromancer"] = Necromancer, ["harpy"] = Harpy, ["warlord"] = Warlord, ["rockmaw"] = Rockmaw, ["witch"] = Witch,
     };
 
     /// <summary>The den of <paramref name="id"/> ("den" for the plain one, else a monster's id) as a mesh; null if it has no low-poly look.</summary>
@@ -449,6 +449,32 @@ public static class LowPolyDens
             k.Blob(V(x, 0.8f, z), V(0.7f, 0.6f, 0.7f), Bone, sides: 6);
         BoneAt(k, V(6, 0.7f, 9), V(8.5f, 0.7f, 9.3f));
         BoneAt(k, V(-6, 0.7f, 3), V(-5.8f, 0.7f, 5.5f));
+    }
+
+    private static readonly Color CauldronIron = C(0.16f, 0.16f, 0.18f), Brew = C(0.45f, 1f, 0.35f), Thatch = C(0.45f, 0.38f, 0.22f);
+    private static readonly Color Charm = C(0.62f, 0.38f, 0.7f);
+
+    // A witch coven: a black iron cauldron over embers in a trampled clearing, its brew glowing green, three crooked huts of
+    // sticks and thatch leaning round it, and charms of bone and violet rag hung on stakes.
+    private static void Witch(LowPolyKit k)
+    {
+        k.Plate(V(-0.5f, 0, 0), 11.8f, 11.8f, 0.5f, MudWet, 10);
+        k.Plate(V(-0.5f, 0.3f, 0.5f), 5f, 5f, 0.3f, Mud, 9);
+        k.Plate(V(-0.5f, 0.5f, 0.5f), 2.8f, 2.8f, 0.5f, Dark, 7);
+        k.Blob(V(-0.5f, 3.6f, 0.5f), V(3f, 2.6f, 3f), CauldronIron, sides: 9, rough: 0.02f);
+        k.Plate(V(-0.5f, 5.6f, 0.5f), 2.3f, 2.3f, 0.6f, Brew, 9, 0.02f);
+        k.Blob(V(-0.1f, 6.5f, 0.8f), V(0.8f, 0.7f, 0.8f), Brew, sides: 6);
+        foreach (var (x, z, h, lx, lz) in new[] { (-8.5f, -8.5f, 9f, 0.8f, 0.6f), (8.5f, -8.5f, 8f, -0.7f, 0.7f), (-9f, 7f, 7f, 0.7f, -0.6f) })
+        {
+            k.Pillar(V(x, 0, z), 4.5f, 2.6f, 2.2f, BarkDark, V(lx * 0.3f, 0, lz * 0.3f), 6, 0.1f);
+            k.Pillar(V(x + lx * 0.6f, 4.2f, z + lz * 0.6f), h - 4f, 3.1f, 0.3f, Thatch, V(lx, 0, lz), 6, 0.15f);
+        }
+        foreach (var (x, z) in new[] { (8.5f, 5f), (-4f, 10.5f), (3.5f, 10.5f) })
+        {
+            k.Stick(V(x, 0, z), V(x + 0.2f, 6.5f, z), 0.25f, 0.18f, DeadWood, 5);
+            k.Blob(V(x + 0.2f, 6.7f, z), V(0.55f, 0.5f, 0.55f), Bone, sides: 6);
+            k.Stick(V(x + 0.2f, 5.6f, z + 0.1f), V(x + 0.3f, 4.4f, z + 0.3f), 0.2f, 0.1f, Charm, 4);
+        }
     }
 
     private static readonly Color WarRed = new(0.62f, 0.12f, 0.1f);
