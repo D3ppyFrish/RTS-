@@ -93,6 +93,7 @@ public sealed partial class ArmySystem
     {
         a.Step = SiegeStep.None;
         a.Breach = 0;
+        a.UnreachedIds.Clear();
         a.Tower = 0;
         a.LadderX = a.LadderZ = -1;
         a.LadderAt = 0;
@@ -143,6 +144,12 @@ public sealed partial class ArmySystem
 
         var breach = a.Breach != 0 && _sim.Buildings.Get(a.Breach) is { } kept && !kept.Planned && kept.Owner == target.Owner ? kept
             : PickBreach(a, target, rams, a.Approach == SiegeApproach.Auto);
+        if (breach != null && breach.Id == a.Breach && Unreachable(a, breach, tick))
+        {
+            // Nobody has struck it in all this while (rubble heaped or craters dug at its foot, nowhere to stand by it): another.
+            a.UnreachedIds.Add(breach.Id);
+            breach = PickBreach(a, target, rams, a.Approach == SiegeApproach.Auto);
+        }
         if (breach == null)
         {
             // Walled out with nothing it knows of to break: attack as before, and let each soldier find its own way.
@@ -155,6 +162,7 @@ public sealed partial class ArmySystem
             // A new breach (the last fell into a thick wall, or the siege starts): the whole army takes its place.
             if (a.Step != SiegeStep.Escalade) a.Step = SiegeStep.Breaching;
             a.Breach = breach.Id;
+            a.BreachSince = tick;
             a.Fresh = true;
         }
 
@@ -377,7 +385,7 @@ public sealed partial class ArmySystem
         long bestCost = long.MaxValue, bestAhead = long.MaxValue;
         foreach (var w in _sim.Buildings.All)
         {
-            if (!w.Def.IsWall || w.Planned || w.Owner != target.Owner || target.ColumnDistance(w.X, w.Z) > BreachReach) continue;
+            if (!w.Def.IsWall || w.Planned || w.Owner != target.Owner || target.ColumnDistance(w.X, w.Z) > BreachReach || a.UnreachedIds.Contains(w.Id)) continue;
             if (_sim.Vision.At(a.Owner, w.X, w.Z) == Sight.Unseen) continue;
             int d = w.ColumnDistance(a.PosX, a.PosZ);
             bool exposed = _sim.Combat.Exposed(w, a.PosX, a.PosZ, d);
@@ -397,6 +405,30 @@ public sealed partial class ArmySystem
             (best, bestExposed, bestCost, bestAhead) = (w, exposed, cost, ahead);
         }
         return best;
+    }
+
+    /// <summary>How long (seconds) an army breaking through goes without any of its soldiers getting to its breach before it gives that section up for another.</summary>
+    public const int UnreachedSeconds = 30;
+
+    /// <summary>
+    /// True if the army has broken at <paramref name="breach"/> (with nothing else to do: not bombarding, tunnelling or
+    /// climbing) for <see cref="UnreachedSeconds"/> and none of its soldiers sent at it has stood by it in that while (within
+    /// 2 columns): they cannot get at it.
+    /// </summary>
+    private bool Unreachable(Army a, Building breach, long tick)
+    {
+        var u = U;
+        foreach (var m in a.Roll)
+        {
+            int i = u.IndexOf(m.Id);
+            if (i >= 0 && u.TargetBuilding[i] == breach.Id && breach.ColumnDistance(u.X[i].FloorToInt(), u.Z[i].FloorToInt()) <= 2)
+            {
+                a.BreachReached = tick;
+                return false;
+            }
+        }
+        if (a.Using is SiegeApproach.Bombard or SiegeApproach.Tunnel or SiegeApproach.Escalade || a.Step == SiegeStep.Escalade) return false;
+        return tick - Math.Max(a.BreachSince, a.BreachReached) >= UnreachedSeconds * (long)Tps;
     }
 
     /// <summary>Where the enemy soldiers the player sees within <see cref="BreachReach"/> + <see cref="DefenderReach"/> of the target stand (columns).</summary>
