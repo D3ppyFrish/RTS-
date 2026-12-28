@@ -1170,6 +1170,34 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   begun), `hoverer_flights`, `hoverer_stabs`, `hoverer_falls` and `hoverer_down`;
   `scripts/ui-hornet-screenshots.sh` puts a hornet through everything, sets three on spearmen, and checks those
   counts, that no beat begins with `--wings=off` and that there are none on bones with `--hoverers=off`.
+- **The siege engines** (every faction's catapult, battering ram and siege tower) have no bones but moving parts, and a
+  crew. `python3 -B scripts/restyle/machines.py [NAME ...]` (numpy and scipy; `--preview=OUT.png`) builds each as it
+  would be built, every beam, plank, spoke, hide and chain link a convex piece of its own (`Kit.hull`), put together
+  into parts that turn, slide or hang on one another, and writes the meshes, the voxel copy for far away and
+  `game/models/lowpoly/NAME.machine.gz` (the crawler's layout under its own name, `RIGM`; `Detail/Sculpted.Machines.cs`,
+  `MachineBone`: frame, wheels, arm, stone, windlass drum, ropes, log, chains, storeys, bridge, flag). Instead of a
+  pose followed on springs each has a small mechanism of its own (`Detail/DetailedUnits.Machines.cs`, `StepMachine`,
+  `PoseMachine`). All of them roll: every wheel turns by the ground that goes by under it, less on the inside of a
+  turn, they turn slowly (`UnitRenderer.HeavyTurn`), tip with the slope under their wheels and jolt along on it. The
+  catapult's arm lies wound down with a stone in its cup; as the shot goes (`ThrowAt`) it slams up into its padded bar, the
+  stone leaves from there, the frame kicks up behind, and the windlass hauls the arm down again in five pulls. The
+  ram's log swings level on its chains (`SwingAt`), drawn back in two heaves and run home as the blow lands. A ram
+  stands where its log just reaches what it strikes: the rules let it come closer than it is long, so it is drawn
+  held back from the wall ahead (`Motion.Room` from `UnitRenderer.RoomAhead`, `MachineState.Back`). The tower's storeys wind up
+  out of one another to the height of the wall it stands at and its bridge falls on its hinge and bounces on the top (`StepTower`),
+  in the time the rules give it (`TowerDeployTicks`). Destroyed, they come apart: wheels fall off and roll, the
+  chains part one end after the other, the storeys come down with a run and the tower goes over (`Overturn`).
+  Their crew (`Detail/DetailedUnits.Crew.cs`, `CrewPlace`) are the owner's own faction's workers, drawn on their
+  bones with nothing in their hands and brought to what they work: two at the catapult, one hauling at the windlass's
+  handspikes and one who takes a stone from the rack, carries it round and lifts it into the cup; four swinging the
+  ram's log by its pegs with their whole weight; four pushing the tower, the outer two winding its storeys up. They walk
+  beside their engine as it goes, wait by it when it stands, and are struck down with it. They are a look only: no
+  units, not to be hit or counted. `--machines=off` draws the engines in one piece and `--crews=off` leaves
+  the crews out; `--lab-crew=MODEL` gives a lab row's engines another faction's workers. `print` adds `machine_rigs`,
+  `machines` and `machine_crew` (drawn in the last frame), `wheel_turns`, `arm_shots`, `log_blows`,
+  `winding_pulls`, `storeys_raised`, `bridges_dropped` and `machine_wrecks`; `scripts/ui-machines-screenshots.sh`
+  sets all three on a walled gate, wrecks them in the lab, and checks those counts and that there are none with both
+  switched off.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
   rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is
@@ -1326,8 +1354,8 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   own colours, the owner's magenta and the lit colours kept (each lit speck keeps at least its nearest triangle). The
   voxel copy (`game/models/lowpoly/NAME.vox.gz`) stays as it is, cut into limbs as before and drawn far away; `MODELS`
   in the script lists what each needs (lit colours, glowing boxes, triangles, smoothing). These are the
-  city-states' centaurs, the catapult and battering ram, the caravan, pack pony and cart, the cave
-  wyrm, blight horror, dusk warden, stone giant and the hydra (`scripts/restyle/boxmodels.py` reads its boxes out of
+  city-states' centaurs, the caravan, pack pony and cart, the cave wyrm,
+  blight horror, dusk warden, stone giant and the hydra (`scripts/restyle/boxmodels.py` reads its boxes out of
   `UnitModels.cs` into a voxel copy four times finer first). The werewolf is the low-poly gnoll made over by
   `scripts/restyle/werewolf.py` (a third as tall again, the flail gone, grey fur, a dark mane, lit silver eyes) and
   rigged as the gnoll is. Run `voxel-lowpoly.py` again whenever one of those voxel copies is made again.
@@ -1369,12 +1397,11 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   thinned and greyed, her red robe a dark green dress under a patched violet shawl and hood (the owner's colour only on
   the hem), a tall black hat with a crooked tip, a hooked nose, and green witch-fire in her eyes and the lantern on her
   staff. Her rig has the `hat` hint, so the hat and the hood under it go with the head.
-  The siege engines (every faction's catapult and battering ram) come from `scripts/restyle/siege.py`, sculpted at the
-  Meshy scale with the same Painter: planked timbers with grain, iron-shod spoked wheels, rope and riveted iron; the
-  catapult's arm drawn back in its torsion bundle with a stone in the cup and spares in a crate, the ram's iron-headed
-  log on chains under a gabled roof of stitched hides. Unlike the people they keep their owner's colour: voxels painted
-  magenta (green 0, red equal to blue) are drawn in it (`TeamImportedRig`, which also drops the bob so they roll);
-  `scripts/ui-restyle-siege-screenshots.sh` stands them between the worker and spearman.
+  The siege engines (every faction's catapult, battering ram and siege tower) are built beam by beam by
+  `scripts/restyle/machines.py` (see "The siege engines" above); `scripts/restyle/siege.py` has the voxel timbers,
+  wheels and iron the ships, the caravan and the cart are made of. Unlike the people they all keep their owner's colour: what
+  is painted magenta (green 0, red equal to blue) is drawn in it (`TeamImportedRig`, which also drops the bob so they roll);
+  `scripts/ui-restyle-siege-screenshots.sh` stands the engines between the worker and spearman.
   The last people in the block look are made the same way by `scripts/restyle/wildfolk.py [NAMES]`, which shares
   `reshape.py`'s tools: the warlord is the Settlers' breachmaster in black iron with a horned helm, lit eyes, a skull on
   his belt, a red cloak, a cleaver for the maul and his banner on a pole at his back; his marauders are the Orcs'

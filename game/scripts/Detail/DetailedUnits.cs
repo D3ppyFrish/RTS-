@@ -118,6 +118,11 @@ public sealed class RigDef
     /// it then moves as <see cref="DetailedUnits.PlaceHoverer"/> has it.
     /// </summary>
     public HovererSkeleton? Hoverer;
+    /// <summary>
+    /// The parts of a machine that moves (see <see cref="MachineParts"/>), if it has them: it then works as
+    /// <see cref="DetailedUnits.PoseMachine"/> has it.
+    /// </summary>
+    public MachineParts? Machine;
 }
 
 /// <summary>
@@ -219,6 +224,8 @@ public partial class DetailedUnits : Node3D
         public Serpent? Serpent;
         /// <summary>The bones of a model that hangs in the air on beating wings, if it has them: it then moves as <see cref="PlaceHoverer"/> has it.</summary>
         public Hoverer? Hoverer;
+        /// <summary>The parts of a machine, if it has them: it then works as <see cref="PoseMachine"/> has it.</summary>
+        public Machine? Machine;
         /// <summary>What it shoots, loading as a crossbow is loaded, is a dart put in a pipe, not a bolt laid on a stock.</summary>
         public bool Pipe;
     }
@@ -276,14 +283,14 @@ public partial class DetailedUnits : Node3D
     public static float Pop { get; set; } = 1f;
 
     // One material per voxel size: the shader shades each voxel a little on its own, so it has to know their size.
-    // Rigged units' skinned meshes have their own (negative keys).
-    private readonly Dictionary<float, ShaderMaterial> _materials = new();
+    // Rigged units' skinned meshes have their own.
+    // Machines too: their big flat sides would be lit all over by the rim of light that picks out a figure's edges.
+    private readonly Dictionary<(float Size, bool Skinned, bool Machine), ShaderMaterial> _materials = new();
 
-    private ShaderMaterial MaterialFor(float voxelSize, bool skinned = false)
+    private ShaderMaterial MaterialFor(float voxelSize, bool skinned = false, bool machine = false)
     {
-        float key = skinned ? -voxelSize : voxelSize;
-        if (!_materials.TryGetValue(key, out var m))
-            _materials[key] = m = DetailShader.Make(1f / voxelSize, pop: Pop, skinned: skinned);
+        if (!_materials.TryGetValue((voxelSize, skinned, machine), out var m))
+            _materials[(voxelSize, skinned, machine)] = m = DetailShader.Make(1f / voxelSize, pop: Pop, skinned: skinned, rim: machine ? 0.18f : 1f);
         return m;
     }
 
@@ -323,18 +330,20 @@ public partial class DetailedUnits : Node3D
     }
 
     /// <summary>A level of a sculpted rig at <paramref name="step"/>: its low-poly meshes if it has them, else its voxels.</summary>
-    private Level MakeLevel(RigDef def, int step, float reach, bool near, List<int> tris) =>
-        def.Meshes?.Invoke(step) is { } m
-            ? MakeLevel(m.Parts, m.Triangles, Sculpt.UnitSize * step, reach, near, tris, skinned: def.Bones != null || def.Beast != null || def.Crawler != null || def.Serpent != null || def.Hoverer != null)
-            : MakeLevel(def.Build(step), Sculpt.UnitSize * step, reach, near, tris);
+    private Level MakeLevel(RigDef def, int step, float reach, bool near, List<int> tris, bool bare = false)
+    {
+        if (def.Meshes?.Invoke(step) is not { } m) return MakeLevel(def.Build(step), Sculpt.UnitSize * step, reach, near, tris);
+        if (bare && def.Bones is { } bones) Empty(m.Parts, bones);
+        return MakeLevel(m.Parts, m.Triangles, Sculpt.UnitSize * step, reach, near, tris, skinned: def.Bones != null || def.Beast != null || def.Crawler != null || def.Serpent != null || def.Hoverer != null || def.Machine != null, machine: def.Machine != null);
+    }
 
-    private Level MakeLevel(ArrayMesh[] meshes, int triangles, float voxelSize, float reach, bool near, List<int> tris, bool skinned = false)
+    private Level MakeLevel(ArrayMesh[] meshes, int triangles, float voxelSize, float reach, bool near, List<int> tris, bool skinned = false, bool machine = false)
     {
         var parts = new Batch[meshes.Length];
         for (int p = 0; p < meshes.Length; p++)
         {
             // The finest level casts its shadows from the middle level's parts (see Level.Shadow).
-            Instance(meshes[p], MaterialFor(voxelSize, skinned), out var mm, near ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On);
+            Instance(meshes[p], MaterialFor(voxelSize, skinned, machine), out var mm, near ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On);
             parts[p] = new Batch { Mesh = mm };
         }
         tris.Add(triangles);
@@ -357,12 +366,14 @@ public partial class DetailedUnits : Node3D
     {
         if (_rigs.TryGetValue(model, out var rig)) return rig;
         var tris = new List<int>();
-        if (Sculpted.Rigs.TryGetValue(model, out var def))
+        // One of a machine's crew: a unit's own model, its hands empty (DetailedUnits.Crew.cs).
+        bool bare = model.EndsWith(BareHands, StringComparison.Ordinal);
+        if (Sculpted.Rigs.TryGetValue(bare ? model[..^BareHands.Length] : model, out var def))
         {
             var levels = new List<Level>
             {
-                MakeLevel(def, 1, float.NaN, true, tris),
-                MakeLevel(def, 2, float.NaN, false, tris),
+                MakeLevel(def, 1, float.NaN, true, tris, bare),
+                MakeLevel(def, 2, float.NaN, false, tris, bare),
             };
             levels[0].Shadow = ShadowsOf(levels[1], Sculpt.UnitSize * 2);
             if (def.Far) levels.Add(MakeLevel(def.Build(4), Sculpt.UnitSize * 4, float.PositiveInfinity, false, tris));
@@ -378,6 +389,7 @@ public partial class DetailedUnits : Node3D
                 Crawler = def.Crawler is { } crawler ? MakeCrawler(crawler) : null,
                 Serpent = def.Serpent is { } serpent ? MakeSerpent(serpent) : null,
                 Hoverer = def.Hoverer is { } hoverer ? MakeHoverer(hoverer) : null,
+                Machine = def.Machine is { } machine ? MakeMachine(machine) : null,
             };
         }
         else if (Hand(model) is { } grids)
@@ -454,6 +466,7 @@ public partial class DetailedUnits : Node3D
         BeginCrawlers();
         BeginSerpents();
         BeginHoverers();
+        BeginMachines();
         // Now and then, forget the units not drawn for a while.
         if (_frameNo % 600 == 0)
         {

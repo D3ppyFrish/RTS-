@@ -1397,8 +1397,9 @@ All the numbers are first guesses for playtesting.
   - with its bridge down it stands fast: it neither shoves the crowd round it nor is shoved (`UnitMovement._braced`).
   In the game a right click on a wall, a gate or a tower with siege towers selected rolls them up to its foot. Its unit
   panel says whether it is rolling, letting its bridge down (with the seconds left) or has it down, and how many
-  blocks up; it is drawn with its drawbridge up on chains while it rolls and let down forward onto the top once it is
-  down, stretched as tall as the wall it reaches (`UnitModels` `siege_tower`, `siege_tower_down`).
+  blocks up; it is drawn with its drawbridge up on ropes and its storeys down inside one another while it rolls, four of its
+  crew pushing; at the wall two of them wind the storeys up to the height of the top and the bridge drops onto it (`Detail/DetailedUnits.Machines.cs`;
+  far away `UnitModels` `siege_tower`, `siege_tower_down`).
   Computer players: from Easy up a player that knows of an enemy wall keeps one (`SiegeTowersWanted`; Classic trains
   none), it marches with the waves (it counts among the soldiers though it fights nothing), and a wave held up by a wall
   or a cliff that has one pushes it to the ladder spot instead of having its sappers raise a ladder; once its bridge is
