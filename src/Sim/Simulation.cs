@@ -58,6 +58,8 @@ public sealed class Simulation
     public MercenarySystem Mercs { get; }
     /// <summary>Bounties on the wild monsters that menace the players (Units/BountySystem.cs).</summary>
     public BountySystem Bounties { get; }
+    /// <summary>Big monsters that lived through a fight and come back stronger (Units/NemesisSystem.cs).</summary>
+    public NemesisSystem Nemeses { get; }
     /// <summary>The quests given by people met out in the wild (see <see cref="QuestSystem"/>).</summary>
     public QuestSystem Quests { get; }
     /// <summary>Dominion: holding most of the ancient sites (the ruins) to win, with <see cref="Dominion"/> on.</summary>
@@ -171,6 +173,7 @@ public sealed class Simulation
         Bands = new BandSystem(this);
         Mercs = new MercenarySystem(this);
         Bounties = new BountySystem(this);
+        Nemeses = new NemesisSystem(this);
         Quests = new QuestSystem(this);
         Sites = new DominionSystem(this);
         Ascendancy = new AscendancySystem(this);
@@ -722,6 +725,7 @@ public sealed class Simulation
         Combat.StepHeroTactics(); // heroes pulling out of a fight and going back (CombatSystem.HeroTactics.cs)
         Lap(12);
         Monsters.Step();
+        Nemeses.Step(); // big monsters that lived through a fight (Units/NemesisSystem.cs)
         Bounties.Step(); // bounties on the monsters that menace the players (Units/BountySystem.cs)
         Lap(13);
         DuskTree.Step();
@@ -777,6 +781,7 @@ public sealed class Simulation
         ^ Blood.ComputeHash() * 0x9E6C63D0676A9A99UL ^ DuskTree.ComputeHash() * 0x3C6EF372FE94F82BUL
         ^ Ruins.ComputeHash() * 0xC6BC279692B5C323UL
         ^ (Bounties.PostedCount > 0 ? Bounties.ComputeHash() * 0x8E3779B97F4A7C17UL : 0)
+        ^ (Nemeses.Any ? Nemeses.ComputeHash() * 0x6A09E667F3BCC909UL : 0)
         ^ (Heroes.Active ? Heroes.ComputeHash() * 0x2545F4914F6CDD1DUL : 0)
         ^ (Bands.Bands.Count > 0 ? Bands.ComputeHash() * 0xD6E8FEB86659FD93UL : 0)
         ^ (Mercs.Companies.Count > 0 ? Mercs.ComputeHash() * 0x9FB21C651E98DF25UL : 0)
@@ -1261,7 +1266,7 @@ public sealed class Simulation
     /// <summary>Unit i's most hit points: its type's for its owner, and the Dusk Staff's and its relic's if it bears them.</summary>
     public int MaxHpOf(int i) =>
         Economy.MaxHp(Units.Owner[i], Content.Units[Units.Def[i]]) + (DuskTree.HasStaff(i) ? DuskTreeSystem.StaffHp : 0)
-        + RelicHp(i);
+        + RelicHp(i) + (Nemeses.Any ? Nemeses.ExtraHp(i) : 0);
 
     /// <summary>The first relic unit i bears (a lair's prize, see <see cref="MonsterSystem"/>), or null. A hero may bear more: see <see cref="RelicsOf"/>.</summary>
     public Content.RelicDef? RelicOf(int i) => RelicIn(i, 0);

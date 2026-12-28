@@ -76,9 +76,28 @@ public sealed partial class ArmySystem
     /// </summary>
     public bool CanBeat(Army a, int i, int odds = BountyOdds)
     {
+        var w = Weigh(a, i);
+        return w.Why == HuntWhy.Weighed && w.Ours * 100 > w.Theirs * odds;
+    }
+
+    /// <summary>
+    /// The army weighed against monster i and the beasts round it (see <see cref="CanBeat"/>): its side and theirs (hit
+    /// points together times hundredths of hit points a second together), or why it does not weigh at all.
+    /// </summary>
+    public readonly record struct HuntWeight(HuntWhy Why, long Ours, long Theirs)
+    {
+        /// <summary>The army's weight in percent of theirs (0 if it does not weigh at all), at most 9999.</summary>
+        public int Percent => Why != HuntWhy.Weighed ? 0 : Theirs <= 0 ? 9999 : (int)Math.Min(9999, Ours * 100 / Theirs);
+    }
+
+    /// <summary>Weighs the army's soldiers that can reach monster i against it and the wild beasts round it (see <see cref="CanBeat"/>).</summary>
+    public HuntWeight Weigh(Army a, int i)
+    {
         var u = U;
         var def = _sim.Content.Units[u.Def[i]];
         bool flies = def.Flight != null;
+        // A nemesis (NemesisSystem.cs) takes less from every blow, least of all from the troops that scarred it, and strikes harder.
+        var nemesis = _sim.Nemeses.At(i);
         int shooters = 0, n = 0, melee = 0;
         long hp = 0, dps = 0, meleeDps = 0;
         var mine = new List<UnitDef>();
@@ -93,11 +112,13 @@ public sealed partial class ArmySystem
             n++;
             hp += u.Hp[j];
             long blows = BlowsOn(ours, def);
+            if (nemesis != null) blows = blows * (100 - NemesisSystem.GuardAgainst(nemesis.Rank, nemesis.Scar, ours)) / 100;
             if (shoots) dps += blows;
             else { melee++; meleeDps += blows; }
             if (mine.Count < WeighedAt) mine.Add(ours);
         }
-        if (n == 0 || def.Dragon != null && shooters < DragonShooters) return false;
+        if (n == 0) return new HuntWeight(flies ? HuntWhy.CannotReach : HuntWhy.NoSoldiers, 0, 0);
+        if (def.Dragon != null && shooters < DragonShooters) return new HuntWeight(HuntWhy.TooFewShooters, 0, 0);
         long theirHp = 0, theirDps = 0, regen = 0;
         int them = 0;
         int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
@@ -109,7 +130,9 @@ public sealed partial class ArmySystem
             if (!beast.CanAttack || beast.IsGame) continue;
             them++;
             theirHp += u.Hp[k];
-            theirDps += BlowsOnArmy(beast, mine, n);
+            long blows = BlowsOnArmy(beast, mine, n);
+            if (_sim.Nemeses.At(k) is { } nk) blows = blows * (100 + NemesisEdgeOn(nk, mine)) / 100;
+            theirDps += blows;
             regen += (long)beast.Regen * beast.MaxHp; // percent of its hit points a second, in hundredths
         }
         // Only so many can stand round a monster with a blade at once: the rest of a crowd waits its turn.
@@ -118,7 +141,48 @@ public sealed partial class ArmySystem
         // Their healing in the fight comes off the army's blows.
         dps = Math.Max(0, dps - regen);
         // Many at once: hit points together times damage a second together (a crowd outlasts a lone giant).
-        return hp * dps * 100 > theirHp * theirDps * odds;
+        return new HuntWeight(HuntWhy.Weighed, hp * dps, theirHp * theirDps);
+    }
+
+    /// <summary>Percent harder nemesis n strikes the army's soldiers like <paramref name="mine"/> on average (its scar's edge on those it scarred).</summary>
+    private static int NemesisEdgeOn(Nemesis n, List<UnitDef> mine)
+    {
+        if (mine.Count == 0) return 0;
+        int sum = 0;
+        foreach (var t in mine) sum += NemesisSystem.EdgeOn(n.Rank, n.Scar, t);
+        return sum / mine.Count;
+    }
+
+    /// <summary>
+    /// For the army's panel: every bounty the army hunting them could go after, and how it weighs up against each, in the
+    /// board's order: why it is or is not going after it.
+    /// </summary>
+    public List<HuntNote> HuntReport(Army a)
+    {
+        var u = U;
+        var notes = new List<HuntNote>();
+        if (a.Goal != ArmyGoal.HuntBounties) return notes;
+        foreach (var b in _sim.Bounties.Posted)
+        {
+            int i = u.IndexOf(b.Target);
+            if (i < 0) continue;
+            bool kept = b.Target == a.Target;
+            int needed = kept ? KeepOdds : BountyOdds;
+            var def = _sim.Content.Units[u.Def[i]];
+            if (u.Delving[i] || u.Aboard[i] != 0 || def.Lair?.Kraken != null || def.IsBoat)
+            {
+                notes.Add(new HuntNote(b, HuntWhy.OutOfReach, 0, needed, false));
+                continue;
+            }
+            var (x, z, seen) = WhereIs(a, b, i);
+            if (!kept && Far(x, z, a.X, a.Z, BountyReach)) { notes.Add(new HuntNote(b, HuntWhy.TooFar, 0, needed, false)); continue; }
+            if (!seen && !Far(x, z, a.PosX, a.PosZ, HoldRadius * 2)) { notes.Add(new HuntNote(b, HuntWhy.Lost, 0, needed, false)); continue; }
+            var w = Weigh(a, i);
+            bool beats = w.Why == HuntWhy.Weighed && w.Ours * 100 > w.Theirs * needed;
+            notes.Add(new HuntNote(b, beats ? (kept ? HuntWhy.Hunting : HuntWhy.CanBeat) : w.Why == HuntWhy.Weighed ? HuntWhy.TooStrong : w.Why,
+                w.Percent, needed, kept));
+        }
+        return notes;
     }
 
     /// <summary>How many soldiers fighting hand to hand can strike one monster at once (a ring round it).</summary>
@@ -195,3 +259,31 @@ public sealed partial class ArmySystem
         if (back.Count > 0) March(a, back, a.StandX, a.StandZ, a.StandX + a.StandX - a.PosX, a.StandZ + a.StandZ - a.PosZ);
     }
 }
+
+/// <summary>Why an army hunting the bounties is or is not going after one (see <see cref="ArmySystem.HuntReport"/>).</summary>
+public enum HuntWhy : byte
+{
+    /// <summary>Weighed up (for <see cref="ArmySystem.Weigh"/>; the report says which way it came out).</summary>
+    Weighed,
+    /// <summary>On the hunt for it now.</summary>
+    Hunting,
+    /// <summary>It outweighs it: it goes after it once it is the richest it can beat.</summary>
+    CanBeat,
+    /// <summary>It does not outweigh it by enough.</summary>
+    TooStrong,
+    /// <summary>Further from the army's spot than it hunts.</summary>
+    TooFar,
+    /// <summary>Not where the board says, and not seen since.</summary>
+    Lost,
+    /// <summary>At sea or under the ground.</summary>
+    OutOfReach,
+    /// <summary>A flyer, and the army has nothing that shoots.</summary>
+    CannotReach,
+    /// <summary>A dragon, and the army has too few shooters to bring it down.</summary>
+    TooFewShooters,
+    /// <summary>No soldiers fit to fight.</summary>
+    NoSoldiers,
+}
+
+/// <summary>A bounty as the army hunting them sees it: why it does or does not go after it, its weight in percent of the monster's, and the percent it needs.</summary>
+public readonly record struct HuntNote(Bounty Bounty, HuntWhy Why, int Percent, int Needed, bool Kept);
