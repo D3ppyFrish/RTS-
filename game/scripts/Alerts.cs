@@ -64,6 +64,10 @@ public partial class Alerts : VBoxContainer
         public double Age;
         /// <summary>For routine news rolled up into one line (see <see cref="RollsUp"/>): what it tells of, by name, newest first.</summary>
         public List<(string Name, int Count)>? Tally;
+        /// <summary>For rolled-up scout reports: each place found, newest first, so a click can look at each in turn.</summary>
+        public List<GameEvent>? Found;
+        /// <summary>Which of <see cref="Found"/> the next click looks at.</summary>
+        public int Cursor;
     }
 
     private Simulation _sim = null!;
@@ -79,6 +83,7 @@ public partial class Alerts : VBoxContainer
     private readonly List<Alert> _alerts = new(); // newest first
     private readonly List<Button> _buttons = new();
     private long _lastSeq;
+    private int _scoutReports; // scout reports taken in this match (for scripted tests)
     private bool _dirty = true;
 
     public void Init(Simulation sim, PlayerControl control)
@@ -231,7 +236,14 @@ public partial class Alerts : VBoxContainer
     private void Clicked(int index)
     {
         if (index >= _alerts.Count) return;
-        var e = _alerts[index].Event;
+        var alert = _alerts[index];
+        var e = alert.Event;
+        // Rolled-up scout reports: each click looks at the next place found, newest first, round again after the oldest.
+        if (alert.Found is { Count: > 1 } found)
+        {
+            e = found[alert.Cursor % found.Count];
+            alert.Cursor = (alert.Cursor + 1) % found.Count;
+        }
         if (e.Kind == GameEventKind.ResearchRecommended)
         {
             _control.OpenTechTreeOn(_sim.Content.Techs[e.Def]);
@@ -297,7 +309,7 @@ public partial class Alerts : VBoxContainer
             b.AutowrapMode = wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
             b.CustomMinimumSize = new Vector2(wrap ? WrapWidth : 0, 0);
             Hud.Frame(b, a.Colour);
-            b.TooltipText = (a.Event.Kind == GameEventKind.LairCleared ? "Click to look there and read what your units found"
+            b.TooltipText = a.Found is { Count: > 1 } ? ScoutTooltip(a) : (a.Event.Kind == GameEventKind.LairCleared ? "Click to look there and read what your units found"
                 : a.Event.Kind == GameEventKind.ResearchRecommended ? "Click to open the tech tree on it"
                 : a.More != null ? $"{a.More}\nClick to look there" : "Click to look there") + "; right-click to dismiss";
             b.Disabled = a.Event.X < 0 && a.Event.Kind != GameEventKind.ResearchRecommended;
@@ -309,9 +321,10 @@ public partial class Alerts : VBoxContainer
         var (text, colour) = Describe(e);
         if (text == null) return;
         _dirty = true;
+        if (e.Kind == GameEventKind.Sighted) _scoutReports++;
         // Routine news of one kind (units trained, buildings finished, promotions) shares one line, whatever it tells of: a
         // town run by a governor turns out dozens a minute, and a line for each pushed everything else off the column.
-        string? name = RollsUp(e.Kind) ? RollName(e) : null;
+        string? name = RollsUp(e) ? RollName(e) : null;
         if (name != null && _alerts.Find(a => a.Event.Kind == e.Kind && a.Tally != null) is { } roll)
         {
             var tally = roll.Tally!;
@@ -324,6 +337,12 @@ public partial class Alerts : VBoxContainer
             roll.LastTick = e.Tick;
             roll.Age = 0;
             roll.Event = e;
+            if (roll.Found != null)
+            {
+                roll.Found.Insert(0, e);
+                if (roll.Found.Count > MaxFound) roll.Found.RemoveAt(roll.Found.Count - 1);
+                roll.Cursor = 0;
+            }
             _alerts.Remove(roll);
             _alerts.Insert(0, roll);
             return;
@@ -348,8 +367,9 @@ public partial class Alerts : VBoxContainer
             _alerts.Insert(0, a);
             return;
         }
-        _alerts.Insert(0, new Alert { Event = e, Text = text, Colour = colour, LastTick = e.Tick, More = MoreOf(e), Minor = IsMinor(e.Kind),
-            Tally = name != null ? new List<(string, int)> { (name, 1) } : null });
+        _alerts.Insert(0, new Alert { Event = e, Text = text, Colour = colour, LastTick = e.Tick, More = MoreOf(e), Minor = IsMinor(e),
+            Tally = name != null ? new List<(string, int)> { (name, 1) } : null,
+            Found = name != null && e.Kind == GameEventKind.Sighted ? new List<GameEvent> { e } : null });
         // Over the limit, routine news (a house finished, a unit trained, a rival's taunt) goes first, oldest first, so
         // it never pushes an attack or a warning off the column (news that comes to a column full of those is left out);
         // then the oldest of the rest that is not urgent (see IsUrgent), so a storm warning or a call for help stays up
@@ -362,13 +382,23 @@ public partial class Alerts : VBoxContainer
         }
     }
 
-    /// <summary>Routine news whose alerts of one kind share one line, counted by what they tell of (see <see cref="RollText"/>).</summary>
-    public static bool RollsUp(GameEventKind kind) => kind is GameEventKind.UnitTrained or GameEventKind.BuildingFinished or GameEventKind.UnitPromoted;
+    /// <summary>
+    /// Routine news whose alerts of one kind share one line, counted by what they tell of (see <see cref="RollText"/>): units
+    /// trained, buildings finished, promotions, and scout reports of lairs, city-states and town sites (issue #687; an enemy
+    /// town found keeps a line of its own).
+    /// </summary>
+    public static bool RollsUp(GameEvent e) => e.Kind is GameEventKind.UnitTrained or GameEventKind.BuildingFinished or GameEventKind.UnitPromoted
+        || e.Kind == GameEventKind.Sighted && (Sighting)e.Detail != Sighting.EnemyTown;
 
-    /// <summary>What a rolled-up alert tells of: the unit trained or promoted, or the building finished; null if unknown.</summary>
+    /// <summary>Places a rolled-up scout report keeps for clicking through and its tooltip.</summary>
+    private const int MaxFound = 12;
+
+    /// <summary>What a rolled-up alert tells of: the unit trained or promoted, the building finished, or the place your
+    /// scouts found ("harpy lair"); null if unknown.</summary>
     private string? RollName(GameEvent e)
     {
         var content = _sim.Content;
+        if (e.Kind == GameEventKind.Sighted) return ScoutFind(e);
         return e.Kind == GameEventKind.BuildingFinished
             ? e.Def >= 0 && e.Def < content.Buildings.Count ? content.Buildings[e.Def].Name : null
             : e.Def >= 0 && e.Def < content.Units.Count ? content.Units[e.Def].Name : null;
@@ -382,7 +412,10 @@ public partial class Alerts : VBoxContainer
         for (int k = 0; k < tally.Count && k < named; k++)
             parts.Add(tally[k].Count > 1 ? $"{tally[k].Name} x{tally[k].Count}" : tally[k].Name);
         string more = tally.Count > named ? $" and {tally.Count - named} more" : "";
-        string what = kind switch { GameEventKind.UnitTrained => "Trained", GameEventKind.BuildingFinished => "Finished", _ => "Promoted" };
+        string what = kind switch
+        {
+            GameEventKind.UnitTrained => "Trained", GameEventKind.BuildingFinished => "Finished", GameEventKind.Sighted => "Scouts found", _ => "Promoted",
+        };
         return $"{what}: {string.Join(", ", parts)}{more}";
     }
 
@@ -394,12 +427,18 @@ public partial class Alerts : VBoxContainer
         or GameEventKind.TownHallDestroyed or GameEventKind.TownHallCaptured or GameEventKind.WeatherComing or GameEventKind.WorldEventComing
         or GameEventKind.PowerComing or GameEventKind.OmenCame or GameEventKind.WaveComing or GameEventKind.AwakeningNear
         or GameEventKind.AwakeningStage or GameEventKind.ColossusComes or GameEventKind.DragonStirs or GameEventKind.BossRampage
-        or GameEventKind.CurseBrewing or GameEventKind.AllyCalled or GameEventKind.TruceOffered or GameEventKind.DealOffered;
+        or GameEventKind.CurseBrewing or GameEventKind.LairRaid or GameEventKind.AllyCalled or GameEventKind.TruceOffered or GameEventKind.DealOffered;
 
     /// <summary>
     /// Routine news: good to see, never urgent. It shows for <see cref="MinorSeconds"/> rather than <see cref="ShowSeconds"/>,
     /// and is the first to go when the column is full.
     /// </summary>
+    public static bool IsMinor(GameEvent e) => IsMinor(e.Kind)
+        // Scout reports of lairs, city-states and town sites (an enemy town found stays a normal alert), and a bounty a rival claimed.
+        || e.Kind == GameEventKind.Sighted && (Sighting)e.Detail != Sighting.EnemyTown
+        || e.Kind == GameEventKind.BountyClaimed && e.Detail != e.Player;
+
+    /// <summary>Kinds of event that are always routine news (see <see cref="IsMinor(GameEvent)"/>).</summary>
     public static bool IsMinor(GameEventKind kind) => kind is GameEventKind.BuildingFinished or GameEventKind.UnitTrained
         or GameEventKind.UnitPromoted or GameEventKind.ResearchDone or GameEventKind.HeroLevelled or GameEventKind.LeaderSays
         or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.BeastBefriended or GameEventKind.CompanyLeft or GameEventKind.TributeSent or GameEventKind.OrderPosted
@@ -893,6 +932,34 @@ public partial class Alerts : VBoxContainer
         };
     }
 
+    /// <summary>A scout report's find in a few words, for a rolled-up line: "harpy lair", "the hydra's lair", "the troll bridge".</summary>
+    private string ScoutFind(GameEvent e)
+    {
+        var content = _sim.Content;
+        return (Sighting)e.Detail switch
+        {
+            Sighting.Lair => $"{Lower(content.Units[e.Def].Name)} lair",
+            Sighting.BossLair => $"the {Lower(content.Units[e.Def].Name)}'s lair",
+            Sighting.CityState => $"the {Lower(content.CityStates[e.Def].Name)}",
+            Sighting.TownSite => "a town site",
+            _ => "something",
+        };
+    }
+
+    /// <summary>The tooltip of a rolled-up scout report: every place it holds, newest first, and how to look at each.</summary>
+    private string ScoutTooltip(Alert a)
+    {
+        var lines = new List<string> { "Your scouts found, newest first:" };
+        foreach (var e in a.Found!)
+        {
+            string what = Sighted(e);
+            lines.Add("  " + (what.StartsWith("Scouts found ") ? what["Scouts found ".Length..] : what));
+        }
+        int next = a.Cursor % a.Found!.Count;
+        lines.Add($"Click to look at each in turn (next: {ScoutFind(a.Found[next])}); right-click to dismiss");
+        return string.Join('\n', lines);
+    }
+
     private string Faction(int player) => _sim.Economy.Player(player).Faction.Name;
 
     private static int Minutes(int ticks) => ticks / (60 * Simulation.TicksPerSecond);
@@ -1095,10 +1162,18 @@ public partial class Alerts : VBoxContainer
         return ids.Count > 0 ? string.Join(',', ids) : "none";
     }
 
+    /// <summary>For scripted tests: the button of the newest alert of this kind on the column, or null.</summary>
+    public Button? ButtonOf(GameEventKind kind)
+    {
+        int at = _alerts.FindIndex(a => a.Event.Kind == kind);
+        return at >= 0 && at < _buttons.Count && _buttons[at].Visible ? _buttons[at] : null;
+    }
+
     /// <summary>For scripted tests: how many alerts show, and the newest one's kind.</summary>
     public string Describe() =>
         $"alerts={_alerts.Count} alert0={(_alerts.Count > 0 ? _alerts[0].Event.Kind.ToString() : "none")} " +
         $"alert_kinds={(_alerts.Count > 0 ? string.Join(',', _alerts.ConvertAll(a => a.Event.Kind.ToString())) : "none")} " +
+        $"scout_reports={_scoutReports} scout_roll={(_alerts.Find(a => a.Found != null)?.Found!.Count ?? 0)} " +
         $"leaders={LeadersNow()} " +
         (LairPopup?.Describe() ?? "lair_popup=0") +
         $" battle_button={(_battleButton.Visible ? _battleFresh > 0 ? 2 : 1 : 0)} " + (BattlePanel?.Describe() ?? "battle_report=0") +

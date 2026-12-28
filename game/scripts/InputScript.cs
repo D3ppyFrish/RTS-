@@ -1057,6 +1057,31 @@ public sealed class InputScript
                 Button(at, ButtonOf(parts), false, parts);
                 return false;
             }
+            case "hoveralert" when parts.Length > 1:
+            {
+                // hoveralert KIND: the mouse resting on the newest alert of that GameEventKind on the alerts column, wherever
+                // it is in the column (clickalert WORDS below clicks one by its text).
+                var feed = main.FindChild("idle_button", recursive: true, owned: false)?.GetParent() as Alerts;
+                var b = Enum.TryParse<GameEventKind>(parts[1], out var kind) ? feed?.ButtonOf(kind) : null;
+                if (b == null)
+                {
+                    GD.PrintErr($"Input script: no {parts[1]} alert on the column");
+                    return true;
+                }
+                MoveMouse(b.GetGlobalRect().GetCenter());
+                return false;
+            }
+            case "hoverui":
+            {
+                // hoverui NAME: the mouse rests on the middle of the visible control NAME (to show its tooltip).
+                if (main.FindChild(parts[1], recursive: true, owned: false) is not Control { } hovered || !hovered.IsVisibleInTree())
+                {
+                    GD.PrintErr($"Input script: no visible control named '{parts[1]}'");
+                    return true;
+                }
+                MoveMouse(hovered.GetGlobalRect().GetCenter());
+                return false;
+            }
             case "clickui":
             {
                 if (main.FindChild(parts[1], recursive: true, owned: false) is not Control { } control || !control.IsVisibleInTree())
