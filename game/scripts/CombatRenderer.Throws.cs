@@ -10,47 +10,53 @@ namespace Rts.Game;
 /// <c>UnitRenderer.Moves.cs</c> and the poses of <c>Detail/DetailedUnits.Moves.cs</c>): the boulder a stone giant or a rune
 /// golem tears out of the ground, heaves over its head and throws, breaking up where it lands; the fire of the iron
 /// colossus's furnace and of the dragon's breath, gathering first and then pouring out; and the fire the dragon spits at
-/// the sky, coming down on the ring. Each arrives on the tick the move lands.
+/// the sky, coming down on the ring. Each arrives on the tick the move lands. (What comes out of the beasts and the brood
+/// mother is in <c>CombatRenderer.Spouts.cs</c>, what comes up out of the ground in <c>CombatRenderer.Upheavals.cs</c>.)
 /// </summary>
 public partial class CombatRenderer
 {
-    /// <summary>Where the boulder in the hands of each boss last was, for one let go of to fly from (metres).</summary>
+    /// <summary>Where the boulder in the hands of each boss last was (or a beast's snout, or the tower on its back), for what is let go of to come from (metres).</summary>
     private readonly Dictionary<int, Vector3> _boulderAt = new();
     private long _bouldersThrown, _streams, _rains;
     /// <summary>What fire is at its edges and as it goes out.</summary>
     private static readonly Color FireRed = new(0.86f, 0.17f, 0.04f);
-    /// <summary>The boss's moves whose throw has been counted: the boss and the seconds still to go as last seen.</summary>
-    private readonly Dictionary<int, float> _throwing = new();
+    /// <summary>The seconds each boss's move had gone past its landing (or still had to go) as last seen, to tell when one lets go.</summary>
+    private readonly Dictionary<(int, MoveLook), float> _throwing = new();
 
     /// <summary>For scripted tests: boulders thrown, fires poured out and rains of fire called down by bosses, as drawn.</summary>
-    public string DescribeThrows() => $"boss_boulders={_bouldersThrown} boss_fires={_streams} boss_firerains={_rains}";
+    public string DescribeThrows() => $"boss_boulders={_bouldersThrown} boss_fires={_streams} boss_firerains={_rains} {DescribeSpouts()} {DescribeUpheavals()}";
 
     private void DrawThrows()
     {
         if (_units == null || !DetailedUnits.Moves) return;
         foreach (var act in _units.Acts)
         {
-            if (act.Look is not (MoveLook.Hurl or MoveLook.Blast or MoveLook.Breath or MoveLook.FireRain)) continue;
+            bool calls = CallsUp(act.Look, out float before, out _);
+            if (!calls && act.Look is not (MoveLook.Hurl or MoveLook.Blast or MoveLook.Breath or MoveLook.FireRain or MoveLook.Spit or MoveLook.Spray or MoveLook.Churn or MoveLook.Volley)) continue;
             float bs = ChunkMesher.BlockSize;
             int k = _sim.Units.IndexOf(act.Id);
             if (!_fog.Sees((int)MathF.Floor(act.At.X / bs), (int)MathF.Floor(act.At.Z / bs)) && (k < 0 || !_fog.Shows(k))) continue;
             _detail = _eye.DistanceSquaredTo(act.At) > 45f * 45f ? 0.5f : 1f;
             _fade = 1f;
-            switch (act.Look)
+            if (calls) DrawCalling(in act, before);
+            else switch (act.Look)
             {
                 case MoveLook.Hurl: DrawHurl(in act); break;
                 case MoveLook.FireRain: DrawFireRain(in act); break;
+                case MoveLook.Spit or MoveLook.Spray: DrawSpew(in act); break;
+                case MoveLook.Churn: DrawMudWave(in act); break;
+                case MoveLook.Volley: DrawVolley(in act); break;
                 default: DrawPouring(in act); break;
             }
         }
-        (_detail, _fade) = (1f, 1f);
+        DrawUpheavals();
     }
 
     /// <summary>True once for each throw: as <paramref name="act"/> passes the moment <paramref name="at"/> seconds from its landing.</summary>
     private bool Passes(in UnitRenderer.Act act, float at)
     {
-        bool was = _throwing.TryGetValue(act.Id, out float last) && last < at && act.Since - last < 1f;
-        _throwing[act.Id] = act.Since;
+        bool was = _throwing.TryGetValue((act.Id, act.Look), out float last) && last < at && act.Since - last < 1f;
+        _throwing[(act.Id, act.Look)] = act.Since;
         return was && act.Since >= at;
     }
 
@@ -230,7 +236,7 @@ public partial class CombatRenderer
             // Each tongue licks up, wavers and sinks over and over, the ones at the edge dying first.
             float lick = 0.55f + 0.45f * Mathf.Sin(_time * (9f + 7f * r) + r1 * Mathf.Tau), full = Seg01(left * 1.6f - 0.6f * out_ / radius, 0f, 0.6f);
             var foot = at + new Vector3(Mathf.Cos(turn) * out_, 0f, Mathf.Sin(turn) * out_);
-            foot.Y = GroundAt(foot.X, foot.Z, (int)MathF.Round(at.Y / bs));
+            foot.Y = LandAt(foot.X, foot.Z, (int)MathF.Round(at.Y / bs));
             Tongue(foot, (1.2f + 1.9f * r) * bs * lick * full * up, (0.7f + 0.5f * r1) * bs * (0.6f + 0.4f * full), new Vector3(Mathf.Sin(_time * 5f + r * 9f), 0f, Mathf.Cos(_time * 4.3f + r1 * 9f)) * (0.16f * bs), full);
             if (k % 4 == 0)
             {
@@ -311,13 +317,16 @@ public partial class CombatRenderer
     }
 
     /// <summary>A tongue of flame standing <paramref name="high"/> metres up from <paramref name="foot"/>, its tip blown aside by <paramref name="lean"/>.</summary>
-    private void Tongue(Vector3 foot, float high, float wide, Vector3 lean, float full)
+    private void Tongue(Vector3 foot, float high, float wide, Vector3 lean, float full) => Tongue(foot, high, wide, lean, full, FireRed, Ember, Hot);
+
+    /// <summary>The same in other colours, from its edges in.</summary>
+    private void Tongue(Vector3 foot, float high, float wide, Vector3 lean, float full, Color edge, Color middle, Color core)
     {
         if (high < 0.04f || full <= 0f) return;
         var sunk = foot - Vector3.Up * (0.12f * high);
-        Streak(foot + Vector3.Up * high + lean, sunk, wide * 1.5f, With(FireRed, 0.8f * full), 0f, 1.1f);
-        Streak(foot + Vector3.Up * (0.72f * high) + lean * 0.7f, sunk, wide, With(Ember, 0.8f * full), 0.4f, 0.9f);
-        Streak(foot + Vector3.Up * (0.4f * high) + lean * 0.3f, sunk, wide * 0.55f, With(Hot, 0.7f * full), 1f, 0.4f);
+        Streak(foot + Vector3.Up * high + lean, sunk, wide * 1.5f, With(edge, 0.8f * full), 0f, 1.1f);
+        Streak(foot + Vector3.Up * (0.72f * high) + lean * 0.7f, sunk, wide, With(middle, 0.8f * full), 0.4f, 0.9f);
+        Streak(foot + Vector3.Up * (0.4f * high) + lean * 0.3f, sunk, wide * 0.55f, With(core, 0.7f * full), 1f, 0.4f);
     }
 
     /// <summary>A gout of fire at p going along <paramref name="way"/>, a tongue of it behind.</summary>
