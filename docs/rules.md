@@ -598,7 +598,9 @@ All the numbers are first guesses for playtesting.
   unit chased and let go (it got out of the leash, or out of reach, say up a cliff) is that unit's spurned foe
   (`UnitStore.Spurned`): it does not pick that one again on its own, only answers it if it is hit by it, so an army
   no longer turns back and forth between such a foe and where it was going. Once it takes on another enemy it forgets
-  the spurned one, which can be picked again later. An attack order on it still stands.
+  the spurned one, which can be picked again later; but the first it gave up on as out of its reach stays let be
+  until it lands a blow on any enemy (`Spurned2`), so it does not turn back and forth between two out of its reach
+  either (two giant spiders in a cave under a hill). An attack order on one still stands.
 - **Orders**: an attack order (`AttackCommand`, `AttackBuildingCommand`) sends units after their
   target wherever it goes; an attack-move (`AttackMoveCommand`) walks somewhere and fights what it meets
   on the way, then carries on; a plain move walks past enemies. A patrol (`PatrolCommand`) is an
@@ -6381,7 +6383,11 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   - That look goes even when its guard is holding every soldier at home (monsters raiding it) or it has too few to
     spare a wave, as long as it has at least a wave's number at home. With nobody fast enough to scout, its fastest
     soldier goes, however slow, and has twice as long to get there. A scout hurt with no rival's soldier or building
-    within 16 columns (the wild on the way) does not count as chased off.
+    within 16 columns (the wild on the way) does not count as chased off, nor as the look done: another scout goes as
+    soon as one can, not 3 minutes on.
+  - Late on, any of its own that sees a rival's town hall (its caravans trading there, a watchtower, a foray) is as
+    good a look as its scout's (`SeenTheirTown`): on CI seed 3 its scouts were mauled by shade stalkers on the way
+    every time while its own caravans stood in the Classic player's empty town.
   - Making its final push, it sends no hunting parties at lairs (a witch coven brewing a curse on it aside).
   - A wave or joint attack that is beaten counts for 6 minutes as what the rival has (see "Hard's army") only by the
     share of its losses the rival made: soldiers last fighting wild monsters count as lost to the wild.

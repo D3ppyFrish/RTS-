@@ -135,6 +135,28 @@ public class AiFinishTests
         }
     }
 
+    /// <summary>
+    /// Late on, any of its own that sees a rival's town hall (a caravan trading there, say) is a look: with its scouts all
+    /// gone it still finds the town unguarded and sends its wave (CI seed 3, issue #614).
+    /// </summary>
+    [Fact]
+    public void LateOnAnyOfItsOwnSeeingTheirTownHallIsALook()
+    {
+        foreach (bool late in new[] { false, true })
+        {
+            var sim = WithStarts(192, (20, 96), (170, 96));
+            sim.Fog = true;
+            var (ai, players) = Hard(sim, 16, late);
+            // Nobody to scout with: its soldiers are all spearmen. A watchtower of its own looks into their town.
+            for (int i = sim.Units.Count - 1; i >= 0; i--)
+                if (sim.Units.Owner[i] == 0 && sim.Content.Units[sim.Units.Def[i]].Id == "rider") sim.Units.RemoveAt(i);
+            Assert.NotNull(sim.Economy.PlaceFinished(0, sim.Content.Building("watchtower"), 158, 90));
+            Play(sim, players, () => ai.Waves == 1, 60 * Tps);
+            Assert.Equal(late, ai.Journal.Any(j => j.Text.StartsWith("sees their town hall")));
+            Assert.True(late == (ai.Waves == 1), Story(ai));
+        }
+    }
+
     [Fact]
     public void AWaveWaitingForItsLookKeepsTheSoldiersAForayWouldTake()
     {

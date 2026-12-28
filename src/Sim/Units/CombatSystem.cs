@@ -555,6 +555,7 @@ public sealed partial class CombatSystem
             if (u.Cooldown[i] == 0 && Hit(i, def, t, b))
             {
                 u.Cooldown[i] = BossPace(i, def.AttackTicks); // a wounded boss strikes faster (CombatSystem.Bosses.cs)
+                u.Spurned2[i] = 0; // fighting: the first it could not get to may be picked again later (UnitStore.Spurned2)
                 if (def.Flight is { } flight) Swooped(i, flight, t, b); // stays down a moment, and may snatch a load (CombatSystem.Flight.cs)
                 if (def.Ooze is { } ooze && b == null) Engulf(i, ooze, t); // an ooze swallows whom it strikes (CombatSystem.Oozes.cs)
                 if (b == null) StepBack(i, def, t); // skirmishing: out of a melee enemy's reach before the next shot
@@ -767,7 +768,7 @@ public sealed partial class CombatSystem
                     Fix64 d = dx * dx + dz * dz;
                     if (d > s * s || d < closest) continue;
                     // Not the one it last gave up chasing: it answers that one only if it hits it (UnitStore.Spurned).
-                    if (u.Id[j] == u.Spurned[i]) continue;
+                    if (u.Id[j] == u.Spurned[i] || u.Id[j] == u.Spurned2[i]) continue;
                     // A monster lying in the water goes unnoticed until it is close (see MonsterSystem.Submerged).
                     // Blood in the water (CombatSystem.Scent.cs): a bleeding enemy its owner scents is gone after as far as it sees.
                     if (d > Spot2 && (lying || _sim.Monsters.Hidden(j) || Lurking(j)) && !(scent && Scents(u.Owner[i], j))) continue;
@@ -1161,7 +1162,11 @@ public sealed partial class CombatSystem
     private void GiveUp(int i)
     {
         var u = U;
-        if (u.Target[i] != 0) u.Spurned[i] = u.Target[i]; // out of reach: not picked again on its own (UnitStore.Spurned)
+        if (u.Target[i] != 0)
+        {
+            u.Spurned[i] = u.Target[i]; // out of reach: not picked again on its own (UnitStore.Spurned)
+            if (u.Spurned2[i] == 0) u.Spurned2[i] = u.Target[i]; // nor until it has fought another (UnitStore.Spurned2)
+        }
         u.Target[i] = u.TargetBuilding[i] = u.BreachFor[i] = 0;
         u.ChaseRetry[i] = 0;
         u.LosBlocked[i] = false;
