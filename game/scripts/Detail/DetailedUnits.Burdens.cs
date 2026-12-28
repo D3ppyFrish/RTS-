@@ -87,12 +87,13 @@ public partial class DetailedUnits
     private static bool Before(Skel sk, Burden kind) => kind is Burden.Block or Burden.Ingots || sk.Winged && kind != Burden.None;
     private static bool Worn(Skel sk, Burden kind) => kind == Burden.Basket && !sk.Winged;
 
-    private static bool Burdened(Puppet puppet, in Motion m) => m.Burden != Burden.None || puppet.Burden is { } s && (s.Kind != Burden.None || s.Loose != null || s.Heaved < 1f);
+    private static bool Burdened(Puppet puppet, in Motion m) =>
+        Sculpted.Machines && (m.Burden != Burden.None || puppet.Burden is { } s && (s.Kind != Burden.None || s.Loose != null || s.Heaved < 1f));
 
     /// <summary>Whether one with bones <paramref name="sk"/> has to put away what is in its hands for what it carries.</summary>
     private bool HandsFull(Skel sk, in Motion m, int id)
     {
-        if (m.Burden == Burden.None && m.Death == null) return false;
+        if (!Sculpted.Machines || m.Burden == Burden.None && m.Death == null) return false;
         var s = _puppets.TryGetValue(id, out var puppet) && puppet.Frame >= _frameNo - 1 ? puppet.Burden : null;
         var kind = s?.Kind ?? m.Burden;
         if (kind == Burden.None || Worn(sk, kind) || !Before(sk, kind) && sk.Item[1 - sk.Weapon] != Held.Rod) return false;
@@ -159,7 +160,8 @@ public partial class DetailedUnits
     private void StepBurden(Skel sk, Puppet puppet, in Motion m, Vector3 pos, float yaw, float phase, int id, bool fresh, bool again, ref Pose j, ref Feel feel)
     {
         var s = puppet.Burden ??= new BurdenState();
-        fresh |= s.Frame < _frameNo - 1;
+        // One with nothing to carry till now has it still to lift.
+        if (!fresh && s.Frame < _frameNo - 1) (s.Kind, s.Loose, s.Heaved, s.Resting, s.HoldFree, s.HoldWeapon, s.Was) = (Burden.None, null, 9f, false, 0f, 0f, pos);
         s.Frame = _frameNo;
         float k = SizeFor(sk), dt = _delta, x = SideOf(1 - sk.Weapon);
         if (!again && m.Death != null)
