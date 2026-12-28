@@ -288,6 +288,10 @@ public sealed class Army
     internal long ViaBest, ViaTick;
     /// <summary>How many dangers its player knew of when its route was last planned (ArmySystem.Route.cs).</summary>
     internal int PerilsKnown;
+    /// <summary>The toll town on its way it last chose about (its id, 0 for none), what it chose, and whether it lit firebrands for it (ArmySystem.Tolls.cs).</summary>
+    public int TollTown { get; internal set; }
+    public TollChoice Toll { get; internal set; }
+    internal bool TollLit;
     /// <summary>Where it is closing ranks against wild beasts on the march, and until when (tick; 0 when it is not): ArmySystem.Route.cs.</summary>
     internal int BesetX, BesetZ;
     internal long BesetUntil, BesetSince = -(1L << 40);
@@ -891,6 +895,8 @@ public sealed partial class ArmySystem
         // The rule of its plan it acts on may hold it where it is, or send it after the enemy that runs (ArmySystem.Plans.cs).
         if (ActingRule(a) is { Do: BattleDo.Chase }) Chase(a, body);
         if (PlanHolds(a)) return;
+        // Pay, fight or go round a toll town on the way (ArmySystem.Tolls.cs).
+        if (TollStep(a, fit, body, fresh)) return;
         // Helping an ally that is losing, or gathering on its side for a joint attack (ArmySystem.Joint.cs).
         // Or coming to the rescue of another of its player's armies (ArmySystem.Rescue.cs).
         if (GoHelp(a, body) || GoRescue(a, body) || GoRelief(a, body) || Gather(a, body)) return;
@@ -1605,6 +1611,7 @@ public sealed partial class ArmySystem
         MixSightings(Mix);
         MixGenerals(Mix);
         MixRoutes(Mix);
+        MixTolls(Mix);
         MixRescues(Mix);
         MixReliefs(Mix);
         return h;

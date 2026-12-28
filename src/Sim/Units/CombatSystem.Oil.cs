@@ -136,6 +136,7 @@ public sealed partial class CombatSystem
             if (d <= 0) continue;
             _pending[j] += d;
             if (_hitBy[j] == 0) _hitBy[j] = by;
+            Sear(j); // burning oil sears (CombatSystem.Searing.cs)
             OilBurns++;
         }
     }
