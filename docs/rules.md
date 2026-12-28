@@ -50,7 +50,9 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   **Prospecting:** a Settler foreman or Master Builder (an Orc or Deepfolk worker, twice as slowly) is ordered to
   sound the ground at a spot. It walks there, works 8 seconds (16) and then every iron ore, coal, gold and crystal
   block within 12 columns, at any depth, is known to its player: the game draws it through the ground in its
-  own colour until it is dug out, and the ground round the spot comes out of the fog as seen. An alert says how
+  own colour until it is dug out, while you look into the ground (the height slice) or plan work in it (the dig,
+  tunnel, sound the ground and cave-in tools, or a mine or quarry to place; drawn all the time, a town that sounded the
+  ground a few times lay under a cloud of thousands of glowing cubes), and the ground round the spot comes out of the fog as seen. An alert says how
   many blocks were found. Other players learn nothing. Computer players (Easy and up) sound the ground once by
   each storage building of theirs (town hall and storehouses) once they have the tech, with the nearest unit
   that can. They fell trees onto their rivals too (Easy and up): when a unit of theirs that can fell stands within
@@ -3141,7 +3143,10 @@ areas, and Orcs who beat a wolf keep it.
   not seen as a unit by anyone, so no unit, tower, army, automatic worker or computer player fights it unbidden;
   `VisionSystem.SeesUnit`).
   - **Opening a chest**: right click it with units that can search ruins; the first to reach it pries it open in 2
-    seconds (`OpenChestCommand`, `PryTicks`). A real chest's goods (50 gold, 40 wood, 20 iron) go into the opener's
+    seconds (`OpenChestCommand`, `PryTicks`). Units sent together open it together: the first there waits by the chest
+    for the rest of them still on their way, up to 20 seconds (`PartyWaitTicks`), so a fast rider does not reach into a
+    mimic's jaws alone, and while it waits it looks the chest over (below); if that finds a mimic out, the whole party
+    falls on it instead, catching it napping. A real chest's goods (50 gold, 40 wood, 20 iron) go into the opener's
     nearest storage ("Your units have opened a treasure chest"). A mimic **springs** on the opener instead: its first bite
     deals 250% and holds the bitten fast for 1.5 seconds ("The treasure chest was a mimic!"). It also springs when hurt.
   - **Telling them apart**: every 7 to 11 seconds a mimic's lid lifts a crack as it breathes and the tip of a tongue
@@ -7951,8 +7956,17 @@ same alert again while it still shows is counted on it ("x3") and moves to the t
 columns of each other share one "Your buildings are under attack" alert, so one long fight stays one line. An alert goes
 after 20 seconds on screen, not counting time paused. Routine news (a building finished, a unit trained or promoted,
 research done, a hero's level, a rival leader's or the warlord's taunt, a band joined, tribute sent, an order posted or
-filled, a power or world event over) goes after 12 seconds, and is the first to drop off when the five are
+filled, a power or world event over, a bounty posted or withdrawn, the ground sounded, a trade deal begun or ended, a
+prisoner ransomed, a town's speciality) goes after 12 seconds, and is the first to drop off when the five are
 full, so it never pushes an attack or a warning off the column; news that comes to a column full of those is left out.
+Units trained, buildings finished and promotions each share one line however many there are and whatever they are
+("Trained: Spearman x3, Archer, Worker x2", the newest first, past three "and 2 more"), since a town run by a governor
+turns out dozens a minute. With the column full of news that is not routine, the oldest that is not urgent goes before
+an urgent one: attacks on you, a town hall lost, warnings of weather, world events, rivals' powers, omens, survival
+waves, a dragon stirring, a boss on the rampage, a colossus, the waking, a curse brewing, and an ally's call or a rival's
+offer that wants an answer. An alert longer than 64 characters wraps onto a second line, 520 pixels wide, rather than
+reaching across the middle of the screen. (A playtest of whole matches with a governor running the town counted up to
+50 new alert lines a minute in the late game, the column full for 50 seconds of each minute.)
 
 ## Prisoners and ransom
 

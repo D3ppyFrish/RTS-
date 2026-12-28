@@ -1205,7 +1205,7 @@ public partial class Main : Node3D
         _construction.UpdateFrame(alpha); // before the dressing, so a model settles the frame it first shows
         _dressing.UpdateFrame((float)delta);
         BuildingStyles.Update(_sim, _chunks.MarkDirty);
-        _oreRenderer.UpdateFrame((float)delta);
+        _oreRenderer.UpdateFrame((float)delta, OreRenderer.Wanted(_control, _slice.CutHeight != null));
         _townSiteRenderer.UpdateFrame(_control, (float)delta);
         _specialityRenderer.UpdateFrame((float)delta);
         _bountyRenderer.UpdateFrame((float)delta);
