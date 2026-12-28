@@ -362,7 +362,7 @@ public class HardAiTests
     }
 
     /// <summary>
-    /// Leaves only <paramref name="keep"/> of player 0's soldiers at home (those not in its wave), as if the rest had
+    /// Leaves only <paramref name="keep"/> of player 0's soldiers at home (those not out with its wave, its reserve or on their way to it), as if the rest had
     /// fallen: these tests are about a raid on a town with a handful at home. (The guard a wave leaves is not sent after
     /// it any more, AiJointTests.JointReinforcementsLeaveTheGuardTheWaveLeftAtHome.)
     /// </summary>
@@ -372,7 +372,7 @@ public class HardAiTests
         var gone = new List<int>();
         for (int i = 0; i < u.Count; i++)
         {
-            if (u.Owner[i] != 0 || ai.Wave.Contains(u.Id[i])) continue;
+            if (u.Owner[i] != 0 || ai.Wave.Contains(u.Id[i]) || ai.Joining.Contains(u.Id[i]) || ai.ReserveIds.Contains(u.Id[i])) continue;
             var def = sim.Content.Units[u.Def[i]];
             if (!def.CanAttack || def.Role is UnitRole.Worker or UnitRole.Trader) continue;
             if (keep > 0) keep--;
@@ -1034,7 +1034,7 @@ public class HardAiTests
             Play(sim, players, () => false, 1); // it takes stock of what it starts with
             for (int k = 0; k < 40; k++) sim.SpawnUnit(player, "spearman", hall.X - 7 + k % 10, hall.MaxZ + 11 + k / 10);
             Assert.True(Play(sim, players, () => ai.Waves == 1, 4 * 60 * Tps), $"player {player}'s wave to set out");
-            int left = 60 - ai.Wave.Count;
+            int left = 60 - ai.Wave.Count - ai.ReserveIds.Count; // a reserve following the wave is out with it
             int share = player == 0 ? AiPlayer.KeepGuardPercent : AiPlayer.HardGuardPercent;
             Assert.InRange(left, 60 * share / 100 - 1, 60 * share / 100 + 1); // 15 of the Settlers', 9 of the Orcs', give or take the rider
         }

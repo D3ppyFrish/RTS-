@@ -18,8 +18,8 @@ public sealed partial class AiPlayer
     /// <summary>Hard: the share (percent) of a single wave it holds back as its reserve, and the fewest soldiers that makes one.</summary>
     public const int ReservePercent = 22, LeastReserve = 3;
 
-    /// <summary>Hard: a single wave of at least this many soldiers holds a reserve back.</summary>
-    public const int ReserveFrom = 12;
+    /// <summary>Hard: a single wave of at least this many soldiers (a big one, as big as a joint attack takes) holds a reserve back.</summary>
+    public const int ReserveFrom = 16;
 
     /// <summary>How far (columns) behind the wave's middle the reserve follows it.</summary>
     public const int ReserveTrail = 30;

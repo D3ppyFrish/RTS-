@@ -6477,9 +6477,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   journal says why when a group calls and none goes. Classic and Easy send none. In matches between computer players it seldom
   fires (their waves fight far from home, and they rarely lose a fight near it); against a person it is a party caught near
   their town that brings it.
-- **Reserve** (Hard, issue #681; `AI/AiPlayer.Reserve.cs`, tests in `AiReserveTests`): a single wave of 12 or more (one that
-  is not split into a joint attack, going on foot for a building it knows of (not to where it guesses their town is: Hard's
-  first waves are of that kind, and without a fifth of them lost one more match of the 20-seed check), and not its final push) holds back 22% of its
+- **Reserve** (Hard, issue #681; `AI/AiPlayer.Reserve.cs`, tests in `AiReserveTests`): a single wave of 16 or more (one that
+  is not split into a joint attack, going on foot for a building it knows of, and not its final push; not one sent to where
+  it guesses their town is: Hard's first waves are of that kind, and without a fifth of them it won one match of the 20-seed
+  check fewer) holds back 22% of its
   soldiers, at least 3 (`ReservePercent`, `LeastReserve`, `ReserveFrom`): its fastest that are not machines or heroes. They
   follow the wave 30 columns behind its middle, on the way it came (`ReserveTrail`), fighting what they meet. The wave calls
   on them sooner than on anyone else: once the rival soldiers it is at grips with weigh as much as it does
