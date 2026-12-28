@@ -97,6 +97,8 @@ public partial class BuildingDressing : Node3D
             }
             // Hurt but whole yet: what it is drawn in once a block goes is made ahead.
             if (modelled && !cut && b.Damage > 0) WarmBoxes(b, d);
+            // Just finished, or made into the next of its kind: it settles into place (see BuildingDressing.Sites.cs).
+            StepSettle(delta, b, d, modelled && !cut);
             if (d.Mesh != null || d.Cut != null)
             {
                 count++;
@@ -166,7 +168,7 @@ public partial class BuildingDressing : Node3D
             BuildingModels.Warm(_sim, b); // cut up ahead of the first stone that hits it
             return;
         }
-        if (site) Scaffold(at, b);
+        if (site) Scaffold(at, b, _sim);
         else Dress(at, b.Def.Id);
         if (kit.Out.Count == 0) return;
         var mesh = LowPolyPieces.ToMesh(kit.Out, new LowPolyMesher.Triangles(), _material);
@@ -261,53 +263,5 @@ public partial class BuildingDressing : Node3D
 
         /// <summary>A hash for the k-th thing put down, so each building's are a little different.</summary>
         public uint Hash(int k) => DressingKit.Hash(Seed, (uint)k);
-    }
-
-    /// <summary>Scaffolding round a site: poles at the corners and along the sides, and boards at each level, up to the work so far.</summary>
-    private static void Scaffold(Place p, Building b)
-    {
-        var blocks = b.Shape.Blocks;
-        if (b.Placed <= 0 || blocks.Count == 0) return;
-        int top = blocks[Math.Min(b.Placed, blocks.Count) - 1].Y + 1;
-        if (top < 1) return;
-        int levels = Math.Min(top, p.H);
-        float hgt = levels + 0.9f;
-        const float off = 0.32f;
-        var k = p.K;
-        // Poles every two blocks round the outside.
-        var poles = new List<Vector3>();
-        for (int x = 0; x <= p.W; x += 2)
-        {
-            poles.Add(new Vector3(Math.Min(x, p.W) + (x == 0 ? -off : x >= p.W ? off : 0), 0, -off));
-            poles.Add(new Vector3(Math.Min(x, p.W) + (x == 0 ? -off : x >= p.W ? off : 0), 0, p.D + off));
-        }
-        for (int z = 2; z < p.D; z += 2)
-        {
-            poles.Add(new Vector3(-off, 0, z));
-            poles.Add(new Vector3(p.W + off, 0, z));
-        }
-        poles.Add(new Vector3(p.W + off, 0, -off));
-        poles.Add(new Vector3(p.W + off, 0, p.D + off));
-        foreach (var at in poles)
-        {
-            var g = p.Ground(at.X, at.Z) ?? 0f;
-            k.Rod(new Vector3(at.X, g, at.Z), new Vector3(at.X, hgt, at.Z), 0.05f, 5, DressingKit.Vary(DressingKit.Bark, p.Hash((int)(at.X * 7 + at.Z * 13))));
-        }
-        // Ledgers and boards at each level, and a brace up each side.
-        for (int y = 1; y <= levels; y++)
-        {
-            float h = y - 0.05f;
-            var c = DressingKit.Vary(DressingKit.Wood, p.Hash(100 + y), 0.12f);
-            const float bw = 0.14f;
-            k.Box(new Vector3(-off - bw, h, -off - bw), new Vector3(p.W + off + bw, h + 0.05f, -off + bw), c);
-            k.Box(new Vector3(-off - bw, h, p.D + off - bw), new Vector3(p.W + off + bw, h + 0.05f, p.D + off + bw), c);
-            k.Box(new Vector3(-off - bw, h, -off), new Vector3(-off + bw, h + 0.05f, p.D + off), c);
-            k.Box(new Vector3(p.W + off - bw, h, -off), new Vector3(p.W + off + bw, h + 0.05f, p.D + off), c);
-        }
-        k.Beam(new Vector3(-off, 0.1f, -off - 0.05f), new Vector3(Math.Min(p.W, levels + 1f) - off, hgt - 0.2f, -off - 0.05f), 0.06f, DressingKit.Bark);
-        k.Beam(new Vector3(p.W + off, 0.1f, p.D + off + 0.05f), new Vector3(p.W - Math.Min(p.W, levels + 1f) + off, hgt - 0.2f, p.D + off + 0.05f), 0.06f, DressingKit.Bark);
-        // Timber and stone waiting by the site.
-        if (p.Foot(p.W + 0.9f, p.D * 0.3f, out var pile)) k.Logs(pile, 1.3f, false, 2, 0.1f, p.Hash(7));
-        if (p.Foot(-0.8f, p.D * 0.6f, out var stones)) k.Heap(stones, 0.35f, DressingKit.Stone, p.Hash(8), 5);
     }
 }

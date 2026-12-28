@@ -53,6 +53,8 @@ namespace Rts.Game;
 ///   tree X,Z [KIND]   test mode: grow a tree (broadleaf, or that kind) on column (X, Z)
 ///   building ID X,Z [OWNER]   test mode: put down that building, finished, for OWNER (you), its corner at column (X, Z)
 ///   site ID X,Z          all your workers start building that building, its corner at column (X, Z)
+///   repair X,Z           all your workers mend the building on column (X, Z)
+///   upgrade X,Z          all your workers make the building on column (X, Z) into the next of its kind, paid for
 ///   camera X,Z [YAW PITCH DISTANCE]   move the camera focus to block column (X, Z); for X,Z also a place by name, as
 ///                        --focus takes (start0, lava, swamp, cavern, dusk, centre), or here (where the camera is)
 ///   lab YAW PITCH DISTANCE [SLOT [HEIGHT]]   look at the lab's row (--lab) from DISTANCE metres: at the model SLOT places
@@ -77,8 +79,8 @@ namespace Rts.Game;
 ///   untilstones N        wait (up to 3600 frames) until N stones in all have dropped through gates' murder holes
 ///   untilwave [warned|out|beaten N]  wait (up to 20000 frames) until Survival's next wave is told of, a wave is out, or
 ///                        N waves are beaten
-///   untilbuilt           wait (up to 3600 frames) until none of your buildings is a site still being built (plans
-///                        not yet started do not count)
+///   untilbuilt [upgrades]  wait (up to 3600 frames) until none of your buildings is a site still being built (plans
+///                        not yet started do not count; with upgrades, none being made into the next of its kind)
 ///   untilspell rise|fall|open|close [N [FRAMES]]   wait (up to FRAMES frames, 1800 if not given) until the ground
 ///                        magic moves has begun, N times in all (1 if not given), to rise as an earth wall, to fall
 ///                        back as one crumbles, to open as a chasm or to close over one: for a picture of it on its way
@@ -359,17 +361,22 @@ public sealed class InputScript
                 return false;
             }
             case "untilbuilt":
+            {
                 // How long a site takes goes by when its builders set out, which a script cannot time to the tick.
+                // "untilbuilt upgrades": your buildings being made into the next of their kind too.
+                bool upgrades = parts.Length > 1 && parts[1] == "upgrades";
                 _until = () =>
                 {
                     if (main.Sim is not { } sim) return false;
                     foreach (var site in sim.Buildings.All)
-                        if (site.Owner == PlayerControl.LocalPlayer && !site.Planned && site.State == Rts.Sim.Economy.BuildingState.Site) return false;
+                        if (site.Owner == PlayerControl.LocalPlayer && !site.Planned
+                            && (site.State == Rts.Sim.Economy.BuildingState.Site || (upgrades && site.Active && site.Upgrade != null))) return false;
                     return true;
                 };
-                _untilWhat = "your building sites to be finished";
+                _untilWhat = upgrades ? "your building sites and upgrades to be finished" : "your building sites to be finished";
                 _untilLeft = 3600;
                 return false;
+            }
             case "untilspell":
             {
                 // When a wall crumbles or a chasm closes goes by when its casters were in reach to cast it; so with ice
@@ -1269,6 +1276,23 @@ public sealed class InputScript
                     if (u.Owner[i] == PlayerControl.LocalPlayer && sim.Content.Units[u.Def[i]].Role == Rts.Sim.Units.UnitRole.Worker) workers.Add(u.Id[i]);
                 sim.Schedule(sim.Tick, new BuildCommand(PlayerControl.LocalPlayer, workers.ToArray(), parts[1],
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture)));
+                return true;
+            }
+            case "repair" or "upgrade":
+            {
+                // repair x,z: your workers mend the building on that column; upgrade x,z: they make it into the next
+                // of its kind, paying for it (see ConstructionRenderer: blocks set back, scaffolding rising round it).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                var xz = parts[1].Split(',');
+                if (sim.Buildings.AtColumn(int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture)) is not { } target) return true;
+                var u = sim.Units;
+                var workers = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < u.Count; i++)
+                    if (u.Owner[i] == PlayerControl.LocalPlayer && sim.Content.Units[u.Def[i]].Role == Rts.Sim.Units.UnitRole.Worker) workers.Add(u.Id[i]);
+                sim.Schedule(sim.Tick, cmd == "repair"
+                    ? new RepairCommand(PlayerControl.LocalPlayer, workers.ToArray(), target.Id)
+                    : new UpgradeCommand(PlayerControl.LocalPlayer, workers.ToArray(), target.Id, Stretch: false));
                 return true;
             }
             case "lookomen":

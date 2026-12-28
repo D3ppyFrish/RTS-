@@ -669,7 +669,16 @@ planks and saw blade, a mason's cut blocks and banker, a market's striped stalls
 standing stones, a mine's timber portal and ore cart on rails, and the lodges, huts, hospital and great works
 their own. Banners and flags are in the owner's colour. Each piece stands on a block of the building or on open
 ground beside it, as the player remembers the world, so a knocked-out block takes its pieces with it; sites
-stand in scaffolding rising with the work. It is a look only (units walk through it), drawn with the terrain's
+stand in scaffolding rising with the work, in their people's style (BuildingDressing.Sites.cs: the Settlers' lashed
+timber, the Dwarves' and Deepfolk's iron frames by a brazier, the Elves' and Fey's living stems leafing at the top,
+the Orcs' and Reptilians' crossed logs with skulls, the Gravebound's bones with green lamps, the Kage's bamboo),
+marked out with stakes and a line. ConstructionRenderer.cs draws building as it happens: each block set drops into
+place and settles with a knock of dust, a hoist swings loads of the next block's stuff over the wall while the
+builders work, a building being upgraded stands in scaffolding rising with the work, blocks a repair puts back are
+set the same way, and when it is done the scaffolding topples, sparks go up off the roof, a new tier gets a column
+of light, and the model settles into place. It reads the rules and changes nothing (`--construction=off` for the
+old look; `print` gives `hoists`, `blocks_set`, `scaffold_falls`, `finishes`, `tier_flares` and
+`construction_ms`); `scripts/ui-construction-screenshots.sh` photographs it (`RECORD=1` films it). It is a look only (units walk through it), drawn with the terrain's
 material so fog, the height slice and lamplight work on it; `--dressing=off` leaves it out, and `print` gives
 `dressed`, `dressing_tris` and `scaffolds`. Building windows count only the sides open to the outside, so room
 walls get their windows.
