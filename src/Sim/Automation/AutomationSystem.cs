@@ -587,8 +587,12 @@ public sealed partial class AutomationSystem
                     if (!ColumnHas(w, cx >> 4, cz >> 4, need, have)) continue;
                     for (int y = Math.Max(1, uy - SearchHeight); y <= Math.Min(w.SizeY - 1, uy + SearchHeight); y++)
                     {
-                        int k = KindOf(w.Get(cx, y, cz));
+                        var found = w.Get(cx, y, cz);
+                        int k = KindOf(found);
                         if (k < 0 || need[k] == 0 || have[k]) continue;
+                        // A buried block (no open side) is never sent to (see CanSend): passed over here, before the
+                        // sort, as most stone and ore within reach is underground. A shortcut only: the same is found.
+                        if (!Harvest.Exposed(w, cx, y, cz, GatherBlock(k, found))) continue;
                         _ring.Add(new Candidate(k, (long)dx * dx + (long)dz * dz + 2L * (y - uy) * (y - uy), cx, y, cz));
                     }
                 }
@@ -665,6 +669,9 @@ public sealed partial class AutomationSystem
         return -1;
     }
 
+    /// <summary>The block a worker gathers kind k from at a block of type found: the kind's own, or a charred stump, dug from beside or on top.</summary>
+    private static BlockType GatherBlock(int k, BlockType found) => found == BlockType.CharredWood ? BlockType.CharredWood : Gatherable[k].Block;
+
     /// <summary>
     /// True if a worker at (ux, uy, uz) can be sent to gather candidate c: the base of a trunk if it is a
     /// tree, open to the air, not under a building, not claimed or given up on, and with somewhere to stand
@@ -674,8 +681,7 @@ public sealed partial class AutomationSystem
     private bool CanSend(Candidate c, int ux, int uy, int uz, long tick)
     {
         var w = World;
-        var block = Gatherable[c.Kind].Block;
-        if (w.Get(c.X, c.Y, c.Z) == BlockType.CharredWood) block = BlockType.CharredWood; // a stump, dug from beside or on top
+        var block = GatherBlock(c.Kind, w.Get(c.X, c.Y, c.Z));
         if (BlockInfo.IsTrunk(block) && BlockInfo.IsTrunk(w.Get(c.X, c.Y - 1, c.Z))) return false;
         if (!Harvest.Exposed(w, c.X, c.Y, c.Z, block) || Buildings.AtColumn(c.X, c.Z) != null) return false;
         if (Economy.Claimed(c.X, c.Y, c.Z) || Avoided(Harvest.Key(w, c.X, c.Y, c.Z), tick)) return false;
