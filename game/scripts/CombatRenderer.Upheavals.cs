@@ -29,14 +29,17 @@ public partial class CombatRenderer
     /// <summary>For scripted tests: what bosses' moves have called up, as drawn: rings of dead hands, of roots, shadow claws, rings of briars, moonfires, and blows that broke the ground.</summary>
     public string DescribeUpheavals() => $"boss_hands={_hands} boss_roots={_roots} boss_claws={_claws} boss_briars={_briars} boss_moonfires={_moonfires} boss_breaks={_breaks}";
 
-    /// <summary>Whether a move of this look calls something up, how long before it lands that starts, and how long after it lands that is gone (seconds).</summary>
+    /// <summary>
+    /// Whether a move of this look calls something up, how long before it lands that starts, and how long after it lands
+    /// that is gone (seconds): what holds soldiers down goes about when they get up (<c>down</c> in the data).
+    /// </summary>
     private static bool CallsUp(MoveLook look, out float before, out float life)
     {
         (before, life) = look switch
         {
-            MoveLook.Drag => (0.16f, 2.3f),
-            MoveLook.Roots => (0.2f, 2.5f),
-            MoveLook.Grip => (0.3f, 1.9f),
+            MoveLook.Drag => (0.16f, 3.1f),
+            MoveLook.Roots => (0.2f, 3.6f),
+            MoveLook.Grip => (0.3f, 3.1f),
             MoveLook.Thorns => (0.06f, 1.7f),
             MoveLook.CallDown => (0.12f, 1.5f),
             MoveLook.Slam or MoveLook.Hammer or MoveLook.Quake or MoveLook.Stamp or MoveLook.Trample => (0f, 1.9f),
