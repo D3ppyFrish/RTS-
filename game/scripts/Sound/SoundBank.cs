@@ -119,6 +119,13 @@ public enum Sfx
     EnemyHorn,
     /// <summary>A leg pushed through water: a soft slosh.</summary>
     Wade,
+    // The rockmaws and the ground they go through (MonsterSystem.Burrows.cs).
+    /// <summary>One digging itself in: claws raking earth and stones, and the dirt landing behind it.</summary>
+    MawDig,
+    /// <summary>One going by under the turf: the ground grumbling, its plates grinding on stones, grass tearing.</summary>
+    MawChurn,
+    /// <summary>One bursting up out of the ground: a boom, clods raining down, and the roar out of its rings of teeth.</summary>
+    MawBurst,
 }
 
 /// <summary>The weapons a hit on a unit is heard by (an arrow or bolt counts on its own).</summary>
@@ -672,6 +679,61 @@ public static class SoundBank
                     var stone = Synth.BandPass(Synth.Noise(rng, 0.06f, 0, 0.0005f, 0.01f), 700 + 1800 * (float)rng.NextDouble(), 2f);
                     Synth.Mix(b, stone, 0.35f * (1.2f - at), at);
                 }
+                return b;
+            }
+            case Sfx.MawDig:
+            {
+                // Three claws after one another through earth and grit, then the dirt they threw pattering down.
+                var b = Synth.Buffer(0.62f);
+                for (int k = 0; k < 3; k++)
+                {
+                    float at = 0.055f * k + 0.015f * (float)rng.NextDouble();
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.2f, 0, 0.025f, 0.045f), (820 + 260 * k) * v, 1.1f), 0.8f, at);
+                    Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.07f, 0, 0.004f, 0.014f), 2600), 0.2f, at + 0.03f);
+                }
+                Synth.Tone(b, 0.02f, 105 * v, 58 * v, 0.5f, 0.01f, 0.08f, 0.1f);
+                for (int k = 0; k < 16; k++)
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.04f, 0, 0.0005f, 0.007f), 450 + 1300 * (float)rng.NextDouble(), 2f), 0.3f, 0.24f + 0.3f * (float)rng.NextDouble());
+                return b;
+            }
+            case Sfx.MawChurn:
+            {
+                // A low grumble that swells and goes, shell grating over stones in it, and turf tearing along the top.
+                var b = Synth.Shape(Synth.LowPass(Synth.Brown(rng, 1.15f), 210 * v), 0.3f, 0.32f, 0.02f);
+                var grate = Synth.BandPass(Synth.Noise(rng, 1.0f, 0, 0.25f, 0.28f), 620 * v, 1.6f);
+                float beat = 15f + 5f * (float)rng.NextDouble();
+                for (int i = 0; i < grate.Length; i++) grate[i] *= 0.35f + 0.65f * MathF.Pow(0.5f + 0.5f * MathF.Sin(MathF.Tau * beat * Synth.T(i)), 3f);
+                Synth.Mix(b, grate, 0.5f, 0.05f);
+                for (int k = 0; k < 12; k++)
+                    Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.05f, 0, 0.002f, 0.009f), 1700 + 1500 * (float)rng.NextDouble()), 0.12f, 0.12f + 0.7f * (float)rng.NextDouble());
+                return b;
+            }
+            case Sfx.MawBurst:
+            {
+                // The ground blown open: a thud from below and a crack through the turf, then the clods coming down.
+                var b = Synth.Buffer(2.1f);
+                Synth.Tone(b, 0, 88 * v, 30 * v, 1.5f, 0.004f, 0.36f, 0.1f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 1.2f, 0, 0.004f, 0.26f), 620 * v), 0.95f);
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.7f, 0, 0.03f, 0.16f), 1900, 0.7f), 0.3f, 0.02f);
+                for (int k = 0; k < 34; k++)
+                {
+                    float at = 0.35f + 0.95f * MathF.Sqrt((float)rng.NextDouble());
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.07f, 0, 0.0006f, 0.014f), 260 + 900 * (float)rng.NextDouble(), 1.8f), 0.4f * (1.5f - at), at);
+                }
+                // The roar: two rough voices a hair apart, chopped fast as its rings of teeth turn against each other,
+                // hoarse with breath, rising as it comes out of the hole and sinking away.
+                var roar = Synth.Buffer(1.5f);
+                float low = (74 + 9 * (float)rng.NextDouble()) * v;
+                Synth.Saw(roar, 0, low, low * 1.35f, 0.55f, 0.16f, 0.4f, 0.75f, 0.05f);
+                Synth.Saw(roar, 0, low * 2.03f, low * 2.5f, 0.35f, 0.2f, 0.35f, 0.7f, 0.07f);
+                Synth.Mix(roar, Synth.BandPass(Synth.Noise(rng, 1.4f, 0, 0.22f, 0.4f), 1150 * v, 0.9f), 0.75f);
+                float turn = 27f + 6f * (float)rng.NextDouble();
+                for (int i = 0; i < roar.Length; i++)
+                {
+                    float t = Synth.T(i);
+                    roar[i] *= 0.45f + 0.55f * MathF.Abs(MathF.Sin(MathF.PI * turn * t * (1f - 0.18f * t)));
+                }
+                Synth.Mix(b, Synth.LowPass(roar, 1900), 0.8f, 0.3f);
                 return b;
             }
             case Sfx.Conduct:

@@ -137,7 +137,7 @@ public partial class UnitRenderer : Node3D
     /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot;
     /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "climb" goes up a face, over the edge and
     /// back down off it; "wade" goes through water to its waist and "swim" lies down in it and swims, both now and then
-    /// standing still (there is no water to see); "drift" is a shade's way of going;
+    /// standing still (there is no water to see); "drift" is a shade's way of going; "burrow" a rockmaw digging in and coming up;
     /// "sleep" lies down asleep and gets up again;
     /// "fly" flies, diving now and then; "land" comes down, walks and takes off again (a flyer: <see cref="DetailedUnits.Motion.Fly"/>);
     /// "moves" winds up and lands a boss's telegraphed moves in turn: its own (<see cref="Moves"/>), or one of each of
@@ -1044,13 +1044,14 @@ void fragment() {
             if (defs[u.Def[i]].Ooze != null) continue;
             // A mimic is drawn as the chest it poses as, and the chest with teeth it is, by MimicRenderer.cs.
             if (defs[u.Def[i]].Mimic != null) continue;
-            // A burrower under the ground is not drawn: the churned earth over it is (BurrowRenderer.cs). Coming up, it
-            // rises out of the ground.
+            // A burrower under the ground: the churned earth over it is drawn by BurrowRenderer.cs, and near enough the
+            // rocks on its back cutting the turf (UnitRenderer.Burrows.cs). Coming up, it rises out of the ground.
             if (u.Delving[i])
             {
                 int did = u.Id[i];
                 if (did >= _burrowedById.Length) Array.Resize(ref _burrowedById, Math.Max(did + 1, _burrowedById.Length * 2));
                 _burrowedById[did] = true;
+                DrawUnder(i, alpha, eye, detailed);
                 continue;
             }
             var b = BatchOf(i);
@@ -1087,7 +1088,10 @@ void fragment() {
             // A burrower digging in sinks into the ground as it digs; one just come up rises out of it, fast after a burst.
             if (_sim.Monsters.DelveOf(id) is { Under: false } digging && defs[u.Def[i]].Lair?.Burrow is { } burrow)
                 sinkTo = BurrowSink * Math.Clamp((float)(_sim.Tick - digging.Since) / Math.Max(1, burrow.DigTicks), 0f, 1f);
-            if (id < _burrowedById.Length && _burrowedById[id])
+            // Near enough to be drawn in its pieces, it digs and comes up with its own body (UnitRenderer.Burrows.cs).
+            bool digsItself = DigsItself(i, new Vector3(x, y, z) * bs, eye, detailed);
+            if (digsItself) _sinkById[id] = sinkTo = 0f;
+            else if (id < _burrowedById.Length && _burrowedById[id])
             {
                 _burrowedById[id] = false;
                 _sinkById[id] = BurrowSink;
@@ -1468,6 +1472,7 @@ void fragment() {
                     mo.AtWork = u.Job[i] == UnitJob.Fish && u.Phase[i] == JobPhase.Working;
                 }
                 if (def.Boss != null) BossMove(id, ref mo);
+                if (digsItself) BurrowMotion(i, id, alpha, def, ref mo);
                 (mo.Kneel, mo.Bound) = _captiveById.TryGetValue(id, out var cap) ? (cap.Kneel, cap.Bound) : (0f, 0f);
                 if (mo.Kneel > 0f) at.Y += 0.35f * mo.Kneel * bs; // the detailed rig kneels on its own legs
                 mo.Tumble = tumble;
@@ -1709,6 +1714,12 @@ void fragment() {
                 mo.Climb = climb;
                 mo.Lifted = feet;
                 return (mo, 0);
+            }
+            case "burrow":
+            {
+                // A burrower digging itself in, going along under the turf and coming up again.
+                int round = LabBurrow(t, k, ref mo);
+                return (mo, round);
             }
             case "drift":
             {

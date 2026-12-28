@@ -321,6 +321,7 @@ public static partial class Sculpted
         // The ships (scripts/restyle/ships.py): sculpted a sixteenth of a block to the voxel in the same hand-painted
         // way, planked hulls with a wale, sails and pennants in their owner's colour and their lanterns lit; each hull's
         // keel sits its sink below the water line and its deck at UnitModels.DeckHeight, where those aboard stand.
+        ["rockmaw"] = MawRig(),
         ["ship"] = ShipImportedRig("ship", "res://models/ship.vox.gz", 12, 2, ShipLamp),
         ["fishing_boat"] = ShipImportedRig("fishing_boat", "res://models/fishing_boat.vox.gz", 7, 2, ShipLamp),
         ["schooner"] = ShipImportedRig("schooner", "res://models/schooner.vox.gz", 10, 2, ShipLamp),
