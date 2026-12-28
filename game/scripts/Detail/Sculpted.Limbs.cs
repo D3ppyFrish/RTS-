@@ -42,14 +42,15 @@ public static partial class Sculpted
     /// beast with a rig of its own (<c>NAME.beast.gz</c>, see <see cref="Beast"/>) moves on its four legs, and one on
     /// many legs with one (<c>NAME.crawler.gz</c>, see <see cref="Crawler"/>) on all of them, and one on no legs with
     /// one (<c>NAME.serpent.gz</c>, see <see cref="Serpent"/>) winds along, and one that hangs in the air with one
-    /// (<c>NAME.hoverer.gz</c>, see <see cref="Hoverer"/>) beats its wings; the rest are drawn as one piece.
+    /// (<c>NAME.hoverer.gz</c>, see <see cref="Hoverer"/>) beats its wings, and a machine with one
+    /// (<c>NAME.machine.gz</c>, see <see cref="Machine"/>) works; the rest are drawn as one piece.
     /// </summary>
     private static readonly HashSet<string> Unlimbed = new()
     {
         "rider", "lancer", "outrider", "horselord", "grave_rider", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "tusker", "raptor_rider", "wild_huntsman",
         "centaur_archer", "centaur_lancer", "skitterling", "spitter", "burrower", "brood_champion",
         "wolf", "boar", "deer", "shade_stalker", "blight_hound", "blight_brute", "blight_horror", "giant_spider", "giant_hornet", "cave_crawler", "giant_crab",
-        "cave_wyrm", "catapult", "battering_ram",
+        "cave_wyrm", "catapult", "battering_ram", "siege_tower",
         "caravan", "pack_pony", "cart", "hydra", "war_mammoth", "brood_mother", "swamp_leviathan",
         "ship", "fishing_boat", "schooner", "bombard_ship", "pirate_sloop",
     };
@@ -117,6 +118,12 @@ public static partial class Sculpted
                 if (Hoverers && Prepared(src.Path, src.Glows, src.Lit, lift: src.Lift) is { } aloft && Hoverer(name, def, src, aloft) is { } hoverer)
                 {
                     rigs[name] = hoverer;
+                    continue;
+                }
+                // A machine with moving parts (scripts/restyle/machines.py): its wheels turn, its arm, log or storeys work.
+                if (Machines && Prepared(src.Path, src.Glows, src.Lit, lift: src.Lift) is { } built && Machine(def, src, built) is { } machine)
+                {
+                    rigs[name] = machine;
                     continue;
                 }
                 // A low-poly beast or rider drawn as one piece.
