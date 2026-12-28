@@ -6492,13 +6492,19 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   check fewer) holds back 22% of its soldiers, at least 3 (`ReservePercent`, `LeastReserve`, `ReserveFrom`): its fastest that
   are not machines or heroes. A joint attack is planned for the whole wave, the reserve taken out of its host. They follow the
   wave (or the armies of the joint attack) 30 columns behind its middle, on the way it came (`ReserveTrail`), fighting what
-  they meet. The wave calls on them sooner than on anyone else: once the rival soldiers it is at grips with weigh as much as
-  it does (`ReserveCallPercent`), and they go if the wave (worn down until they get there) and they together would weigh 75%
-  of the enemy (`ReserveMatchPercent`), for their blow on the flank or rear shakes the enemy too. They go as any relief does
+  they meet. The wave calls on them sooner than on anyone else: as soon as the rival soldiers it is at grips with weigh 40% of
+  it (`ReserveCallPercent`), a real fight even if it is winning, for they are held back to fall on the enemy once drawn in
+  (each army of a joint attack calls for itself, for they come at the town from different sides). They are called too once
+  what they follow, within 100 columns of the building it went for, is worn down below 75% of the most it has weighed
+  (`ReserveWornPercent`, `ReserveNear`): a wave bleeding under towers and walls or to shooters it cannot see meets no even
+  fight that would call them, and would die short of them; they go in on the building's side. Called by a fight, they go
+  if the wave (worn down until they get there) and they together would weigh 75% of the enemy (`ReserveMatchPercent`), for
+  their blow on the flank or rear shakes the enemy too. They go as any relief does
   (formed into an army, round the enemy's flank or rear, the horn heard by the side they fall on), soonest first, and join
   the wave (a joint attack's first army) when it is over. A joint attack calls on its reserve only: help from home goes to it
   as reinforcements, as before. A wave so outweighed that it falls back does not call; its reserve comes home with it. If the
-  wave wins on its own (the building it was sent at has fallen, and no rival soldier is within 20 columns of it) the reserve walks up and joins it; set upon on its way by rivals weighing 120% of it, it runs to the wave. A person who
+  wave wins on its own, or has nothing to fall on (the building it was sent at has fallen, or the wave is within 40 columns
+  of it; and no rival soldier is within 20 columns of the wave) the reserve walks up and joins it in the assault; set upon on its way by rivals weighing 120% of it, it runs to the wave. A person who
   sees it trailing the wave can pick it off or screen it before it gets to strike.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog

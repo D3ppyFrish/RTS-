@@ -25,13 +25,21 @@ public sealed partial class AiPlayer
     public const int ReserveTrail = 30;
 
     /// <summary>
-    /// Hard: a wave with its reserve behind it calls on it once the rival soldiers it is at grips with weigh this share (percent)
-    /// of it, an even fight (other groups call at <see cref="CallPercent"/>), and the reserve goes if the wave (worn down until
-    /// it gets there) and it together would weigh <see cref="ReserveMatchPercent"/> of the enemy: less than an even match, for
-    /// its blow on the enemy's flank or rear shakes them too. A wave so outweighed that it falls back (<see cref="LosingPercent"/>)
-    /// does not call: its reserve comes home with it.
+    /// Hard: the reserve also goes in once what it follows, within <see cref="ReserveNear"/> columns of the building it was
+    /// sent at, is worn down below this share (percent) of the most it has weighed: a wave bleeding under towers and walls, or
+    /// to shooters it cannot see, never meets the even fight that would call it, and would die short of it.
     /// </summary>
-    public const int ReserveCallPercent = 100, ReserveMatchPercent = 75;
+    public const int ReserveWornPercent = 75, ReserveNear = 100;
+
+    /// <summary>
+    /// Hard: a wave with its reserve behind it calls on it as soon as the rival soldiers it is at grips with weigh this share
+    /// (percent) of it, a real fight though it is winning (other groups call at <see cref="CallPercent"/>): the reserve is held
+    /// back to fall on the enemy's flank once they are drawn into the fight, not to wait until the wave is in trouble (at 100%
+    /// it hardly ever went, and the wave fought short of it). It goes if the wave (worn down until it gets there) and it
+    /// together would weigh <see cref="ReserveMatchPercent"/> of the enemy. A wave so outweighed that it falls back
+    /// (<see cref="LosingPercent"/>) does not call: its reserve comes home with it.
+    /// </summary>
+    public const int ReserveCallPercent = 40, ReserveMatchPercent = 75;
 
     /// <summary>The reserve's soldiers, by id (empty with no reserve out).</summary>
     private readonly List<int> _reserve = new();
@@ -39,6 +47,9 @@ public sealed partial class AiPlayer
     // Where the wave it trails was going when it set out (for the way it came), and how many reserves it has held back.
     private (int X, int Z) _reserveGoal;
     private int _reserveFor; // the building (id) the wave it follows was sent at
+    private long _reservePeak; // the most what it follows has weighed since it set out
+    private bool _reserveWorn; // what it follows is worn down near the building (ReserveWornPercent): it calls on the reserve
+    private (int X, int Z) _reserveAt; // where that building is, for that call
 
     /// <summary>Hard: the soldiers of the reserve following its wave, by id.</summary>
     public IReadOnlyList<int> ReserveIds => _reserve;
@@ -73,6 +84,8 @@ public sealed partial class AiPlayer
         wave.RemoveAll(_reserve.Contains);
         _reserveGoal = (gx, gz);
         _reserveFor = building;
+        _reservePeak = 0;
+        _reserveWorn = false;
         Reserves++;
         Note(sim, $"holds back {n} of the wave as its reserve, to follow {ReserveTrail} columns behind it");
         return n;
@@ -109,14 +122,17 @@ public sealed partial class AiPlayer
         var (gx, gz) = JointOut ? (Target(sim, _jointBuilding) is { } jt ? (jt.AX, jt.AZ) : _jointAt)
             : Target(sim, _waveBuilding) is { } t ? (t.AX, t.AZ) : _waveGuess ?? _reserveGoal;
         string what = JointOut ? (_joint.Count == 1 && _feint == 0 ? "siege" : "joint attack") : "wave";
-        // Won on its own: the building it was sent at has fallen (or been taken; as the wave at it finds, AiPlayer.StepWave), and no rival soldier is round it. Only then:
-        // a wave at the foot of a wall with nobody out to meet it has not won yet, and its reserve stays back for its call.
-        // Set upon by more than it can take: to the wave.
-        bool won = (sim.Buildings.Get(_reserveFor) is not { } aim || !Rival(aim.Owner)) && NearestEnemy(sim, wx, wz, ArmySystem.SizeUpRadius, soldiersOnly: true) < 0;
+        // Won on its own, or nothing to fall on: the building it was sent at has fallen (or been taken; as the wave at it finds,
+        // AiPlayer.StepWave), or the wave is at it (JointThere) with no rival soldier out to meet it. With nobody round the wave
+        // there is no flank to fall on, and the reserve is more use in the assault than behind it (held back until the
+        // building fell, it lost Hard matches its wave would have won). Set upon by more than it can take: to the wave.
+        bool clear = NearestEnemy(sim, wx, wz, ArmySystem.SizeUpRadius, soldiersOnly: true) < 0;
+        bool fallen = sim.Buildings.Get(_reserveFor) is not { } aim || !Rival(aim.Owner);
+        bool won = clear && (fallen || Dist2(wx, wz, gx, gz) <= (long)JointThere * JointThere);
         bool beset = !won && Losing(sim, _reserve, CallPercent, out _, out _, out _, out _);
         if (won || beset)
         {
-            Note(sim, won ? $"its {what} has won at {gx},{gz}: its reserve of {_reserve.Count} joins it" : $"its reserve is set upon at {cx},{cz}: the {_reserve.Count} run to its {what}");
+            Note(sim, won ? (fallen ? $"its {what} has won at {gx},{gz}: its reserve of {_reserve.Count} joins it" : $"its {what} is at {gx},{gz} with nobody out to meet it: its reserve of {_reserve.Count} joins it") : $"its reserve is set upon at {cx},{cz}: the {_reserve.Count} run to its {what}");
             if (JointOut && _joint.Count > 0)
             {
                 // Into the host's first army, which they walk out to (as soldiers sent from home do: JointReinforce).
@@ -133,6 +149,10 @@ public sealed partial class AiPlayer
             _reserve.Clear();
             return;
         }
+        long weighs = PowerOf(sim, lead);
+        _reservePeak = Math.Max(_reservePeak, weighs);
+        _reserveAt = (gx, gz);
+        _reserveWorn = Dist2(wx, wz, gx, gz) <= (long)ReserveNear * ReserveNear && weighs * 100 < _reservePeak * ReserveWornPercent;
         if (sim.Tick % (3 * ArmyTicks) >= ArmyTicks) return;
         // Behind the wave, on the way it came: away from where it is going.
         var w = sim.World;

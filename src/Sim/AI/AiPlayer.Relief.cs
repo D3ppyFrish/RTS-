@@ -113,7 +113,16 @@ public sealed partial class AiPlayer
             // A wave with its reserve behind it calls sooner, in an even fight, and the reserve goes if with it the wave would
             // be near a match: its blow on the flank does the rest (AiPlayer.Reserve.cs).
             bool reserve = name is "wave" or "joint attack" && _reserve.Count >= LeastRelief;
-            if (!Losing(sim, group, reserve ? ReserveCallPercent : CallPercent, out long threat, out long dps, out int fx, out int fz)) continue;
+            if (!Losing(sim, group, reserve ? ReserveCallPercent : CallPercent, out long threat, out long dps, out int fx, out int fz))
+            {
+                // Worn down at the building it went for by what it does not see as a fight (towers, walls, shooters out of
+                // sight): the reserve goes in on the building's side (AiPlayer.Reserve.cs).
+                // Weighed as if the enemy matched the wave and the reserve together, so that it is the reserve that goes.
+                if (!reserve || !_reserveWorn) continue;
+                (fx, fz) = _reserveAt;
+                threat = PowerOf(sim, group) + PowerOf(sim, _reserve);
+                dps = 0;
+            }
             // A wave so outweighed that it falls back this second takes its reserve home with it, rather than sending it in.
             if (reserve && PowerOf(sim, group) * 100 < threat * LosingPercent) continue;
             string? why = SendRelief(sim, hall, home, guard, name, group, threat, dps, fx, fz, issue, reserve ? ReserveMatchPercent : ArmySystem.EvenPercent);
@@ -140,7 +149,10 @@ public sealed partial class AiPlayer
         }
         if (_waveLair == 0 && !JointOut) Add("wave", _wave);
         // A joint attack (or siege army) calls on its reserve only: its armies help each other (ArmySystem.Joint.cs).
-        if (JointOut && _reserve.Count >= LeastRelief) Add("joint attack", JointMembers(sim));
+        // Each of its armies on its own: they come at the town from different sides, so the middle of them all is in neither fight.
+        if (JointOut && _reserve.Count >= LeastRelief)
+            foreach (int id in _joint)
+                if (sim.Armies.Get(id) is { } joint) Add("joint attack", joint.Members);
         Add("foray party", _foray);
         Add("hunting party", _huntParty);
         Add("ruin party", _ruinParty);

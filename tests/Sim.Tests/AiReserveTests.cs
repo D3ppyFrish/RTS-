@@ -95,20 +95,30 @@ public class AiReserveTests
     public void TheReserveJoinsAWaveThatWinsOnItsOwn()
     {
         var (sim, ai) = Scene(AiLevel.Hard, 30);
+        Assert.True(Play(sim, ai, () => ai.ReserveIds.Count > 0, 4 * 60 * Tps), Story(ai));
+        var reserve = ai.ReserveIds.ToList();
+        // Four holding spearmen are no match for it: once the wave is at their town hall with nobody left round it, there is no
+        // flank to fall on, and the reserve walks up and joins it.
+        Assert.True(Play(sim, ai, () => ai.ReserveIds.Count == 0, 4 * 60 * Tps), Story(ai));
+        Assert.Contains(ai.Journal, j => j.Text.Contains("its reserve of") && j.Text.Contains("joins it"));
+        Assert.Equal(0, ai.Reliefs);
+        // They walk up to the wave and are part of it.
+        Assert.True(Play(sim, ai, () => reserve.Where(sim.Units.Exists).All(ai.Wave.Contains), 60 * Tps), Story(ai));
+    }
+
+    [Fact]
+    public void TheReserveJoinsAWaveOnceTheBuildingItWasSentAtHasFallen()
+    {
+        var (sim, ai) = Scene(AiLevel.Hard, 30);
         // A second town of theirs away from the first, so that the match goes on once the first town hall falls.
         Assert.NotNull(sim.Economy.PlaceFinished(1, sim.Content.Building("town_hall"), 176, 176));
         Assert.True(Play(sim, ai, () => ai.ReserveIds.Count > 0, 4 * 60 * Tps), Story(ai));
-        var reserve = ai.ReserveIds.ToList();
-        // At their town it stays back while the town hall stands, nobody out to meet the wave though there is.
-        Assert.True(Play(sim, ai, () => Middle(sim, ai.Wave).X >= 150, 3 * 60 * Tps), Story(ai));
-        Play(sim, ai, () => false, 20 * Tps);
-        Assert.True(reserve.Count(sim.Units.Exists) == ai.ReserveIds.Count, Story(ai));
-        // The town hall brought down (as if by the wave): with nobody left round the wave, the reserve joins it.
-        KnockDownTheirHall(sim, Middle(sim, ai.Wave));
-        Assert.True(Play(sim, ai, () => ai.ReserveIds.Count == 0, 2 * 60 * Tps), Story(ai));
-        Assert.Contains(ai.Journal, j => j.Text.Contains("its reserve of") && j.Text.Contains("joins it"));
-        // They walk up to the wave and are part of it.
-        Assert.True(Play(sim, ai, () => reserve.Where(sim.Units.Exists).All(ai.Wave.Contains), 60 * Tps), Story(ai));
+        // Still out on the march, far from it: its town hall knocked down (as if by someone else), and the reserve joins.
+        Assert.True(Play(sim, ai, () => Middle(sim, ai.Wave).X >= 80, 2 * 60 * Tps), Story(ai));
+        Assert.NotEmpty(ai.ReserveIds);
+        KnockDownTheirHall(sim, (176, 176));
+        Assert.True(Play(sim, ai, () => ai.ReserveIds.Count == 0, 10 * Tps), Story(ai));
+        Assert.Contains(ai.Journal, j => j.Text.Contains("has won at") && j.Text.Contains("joins it"));
     }
 
     /// <summary>The town hall of player 1's nearest the spot falls at once (test mode's damage; the scene is in test mode).</summary>
@@ -145,6 +155,24 @@ public class AiReserveTests
     }
 
     [Fact]
+    public void TheReserveGoesInWhenTheWaveIsWornDownNearItsGoalByWhatItDoesNotSee()
+    {
+        var (sim, ai) = Scene(AiLevel.Hard, 30);
+        Assert.True(Play(sim, ai, () => ai.Wave.Count > 0 && Middle(sim, ai.Wave).X >= 100, 6 * 60 * Tps), Story(ai));
+        var reserve = ai.ReserveIds.ToList();
+        Assert.NotEmpty(reserve);
+        Play(sim, ai, () => false, 2 * Tps);
+        Assert.Equal(0, ai.Reliefs);
+        // A third of the wave lost to nothing it sees (as to towers, or shooters out of sight): no fight calls the reserve,
+        // but the wave worn down this near its goal does.
+        var lost = ai.Wave.Take(ai.Wave.Count / 3).ToArray();
+        sim.Schedule(sim.Tick, new SandboxUnitsCommand(0, lost, SandboxAction.Remove));
+        Assert.True(Play(sim, ai, () => ai.Reliefs > 0, 10 * Tps), Story(ai));
+        Assert.Contains(ai.Journal, j => j.Text.StartsWith("its wave is losing") && j.Text.Contains("(its reserve among them)"));
+        Assert.Empty(ai.ReserveIds);
+    }
+
+    [Fact]
     public void OnlyHardHoldsAReserve()
     {
         var (sim, ai) = Scene(AiLevel.Normal, 30);
@@ -174,12 +202,9 @@ public class AiReserveTests
         Assert.True(Play(sim, ai, () => Lead() >= 80, 3 * 60 * Tps), Story(ai));
         Play(sim, ai, () => false, 5 * Tps);
         Assert.True(Lead() - Middle(sim, reserve).X >= 12, $"{Lead()} and {Middle(sim, reserve).X}\n{Story(ai)}");
-        // Four holding spearmen are no match for it: their town hall down with nobody left, the reserve joins its host's first army.
+        // Four holding spearmen are no match for it: at their town hall with nobody left round it, the reserve joins its host's first army.
         Assert.True(Play(sim, ai, () => Lead() >= 150, 3 * 60 * Tps), Story(ai));
-        Play(sim, ai, () => false, 20 * Tps);
-        Assert.Equal(reserve.Count(sim.Units.Exists), ai.ReserveIds.Count);
-        KnockDownTheirHall(sim, Middle(sim, ai.JointArmies.SelectMany(a => sim.Armies.Get(a)?.Members ?? Enumerable.Empty<int>())));
-        Assert.True(Play(sim, ai, () => ai.Journal.Any(j => j.Text.Contains("has won at") && j.Text.Contains("joins it")), 30 * Tps), Story(ai));
+        Assert.True(Play(sim, ai, () => ai.Journal.Any(j => j.Text.Contains("joins it")), 3 * 60 * Tps), Story(ai));
         Assert.Empty(ai.ReserveIds);
         Assert.Contains(sim.Armies.Get(ai.JointArmies[0])!.Members, reserve.Contains);
     }

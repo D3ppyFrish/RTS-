@@ -331,12 +331,11 @@ public class HauntTests
     }
 
     /// <summary>
-    /// A delving party sent with some of it standing by a dark wardfire already: those are left at the fire, the rest sent at
-    /// the dead, and the party is kept whole. (Taking them out of the party while going through it threw, and stopped the
-    /// match.)
+    /// A delving party sent with some of it standing by a dark wardfire already: those are left to tend the fire, out of the
+    /// party, and the rest go on. (Taking them out of the party while going through it threw, and stopped the match.)
     /// </summary>
     [Fact]
-    public void ADelvingPartySentWithSomeAtAWardfireKeepsThemInTheParty()
+    public void ADelvingPartySentWithSomeAtAWardfireLeavesThemAtTheFire()
     {
         var sim = WithHaunt();
         var ruin = TheHaunt(sim);
@@ -354,9 +353,12 @@ public class HauntTests
             sim.Step();
         }
         Assert.True(ai.DelveTarget >= 0, string.Join(" | ", ai.Journal.Select(j => j.Text).TakeLast(8)));
-        int sent = ai.DelvePartyIds.Count;
-        Assert.True(ai.DelvePartyIds.Any(atFire.Contains), $"party {string.Join(',', ai.DelvePartyIds)}, at the fire {string.Join(',', atFire)}: " + string.Join(",", atFire.Select(id => sim.Units.IndexOf(id) is var i && i >= 0 ? $"{sim.Units.X[i]},{sim.Units.Z[i]} t{sim.Units.Target[i]}" : "dead")) + $" fire {fire.X},{fire.Z}");
-        sim.Step();
-        Assert.Equal(sent, ai.DelvePartyIds.Count);
+        Assert.NotEmpty(ai.DelvePartyIds);
+        Assert.DoesNotContain(ai.DelvePartyIds, atFire.Contains);
+        for (int t = 0; t < 5 * Tps; t++)
+        {
+            ai.Think(sim, c => sim.Schedule(sim.Tick, c));
+            sim.Step();
+        }
     }
 }
