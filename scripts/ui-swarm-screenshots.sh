@@ -50,6 +50,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 NEW=$(( $(field "${UI[1]}" frenzied) - $(field "${UI[0]}" frenzied) ))
 [ "$NEW" -ge 6 ] || fail "the swarm is not in a frenzy ($NEW new frenzied): ${UI[1]}"
 [ "$NEW" -le 8 ] || fail "the lone skitterling is in a frenzy ($NEW new frenzied): ${UI[1]}"
+[ "$(field "${UI[1]}" units_washed)" -ge 6 ] || fail "the frenzied are not drawn flushed on their bones: ${UI[1]}"
 [ "$(field "${UI[1]}" frenzied_blows)" -eq 0 ] || fail "frenzied blows before the fight: ${UI[1]}"
 [ "$(field "${UI[2]}" frenzied_blows)" -ge 1 ] || fail "no frenzied blow landed in the fight: ${UI[2]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 2 ] || fail "missing screenshots"

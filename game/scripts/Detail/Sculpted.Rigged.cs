@@ -287,7 +287,7 @@ public static partial class Sculpted
         {
             Roles = roles, Pivots = pivots, Build = step => Fill(g, step, part, parts),
             Scenery = def.Scenery, StrideBlocks = def.StrideBlocks, Bob = def.Bob, Far = def.Far, Source = src,
-            Mesh = files, Bones = sk, Fours = def.Fours, Tail = def.Tail,
+            Mesh = files, Bones = sk, Fours = def.Fours, Tail = def.Tail, Shambles = def.Shambles,
         };
         rig.Meshes = step => step switch
         {
