@@ -23,6 +23,7 @@ scripts/screenshot.sh out.png       # render the game to a PNG on a virtual scre
 scripts/ui-screenshots.sh [DIR]     # scripted mouse and keyboard: box select, pause, height slice
 scripts/ui-economy-screenshots.sh   # scripted economy: gather, research, build, train, road
 scripts/ui-combat-screenshots.sh    # scripted battle: attack-move, tunnel under a house
+scripts/ui-badges-screenshots.sh    # type badges over troops in a fight at the usual distance, the badge key held, far out
 scripts/ui-automation-screenshots.sh  # scripted automation: automatic workers, repeat, a house put up on its own
 scripts/ui-supply-screenshots.sh      # scripted supply rules: a storehouse told to keep stone and wood is stocked from the town hall
 scripts/ui-cart-screenshots.sh        # scripted carts: a cart trained at the town hall stocks a storehouse with stone, 20 a load

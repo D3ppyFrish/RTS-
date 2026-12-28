@@ -978,6 +978,14 @@ public sealed class InputScript
             case "key":
                 PressKey(parts[1]);
                 return false;
+            case "keydown":
+            case "keyup":
+            {
+                // keydown KEY / keyup KEY: holds a key down until its keyup (the badge key, say).
+                var held = KeyFromName(parts[1].ToLowerInvariant());
+                Input.ParseInputEvent(new InputEventKey { Keycode = held, PhysicalKeycode = held, Pressed = parts[0] == "keydown" });
+                return false;
+            }
             case "type":
             {
                 // Types the rest of the step into the focused text box, letter by letter (the chat line).
@@ -1837,6 +1845,7 @@ public sealed class InputScript
         "semicolon" or ";" => Key.Semicolon,
         "slash" or "/" => Key.Slash,
         "backslash" => Key.Backslash,
+        "backtick" or "`" => Key.Quoteleft,
         "f1" => Key.F1,
         "f2" => Key.F2,
         "f3" => Key.F3,

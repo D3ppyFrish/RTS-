@@ -24,6 +24,19 @@ public enum TownLifeLevel
 }
 
 /// <summary>
+/// When the type badges over units show (see <see cref="UnitIcons"/>): never, only with the camera far out, also over
+/// troops in a fight at the usual distance (the default), or over every unit at the usual distance. Holding the badge
+/// key shows them over everyone whatever this says. The look only: the game plays the same.
+/// </summary>
+public enum UnitBadgeMode
+{
+    Off,
+    FarOut,
+    InFights,
+    Always,
+}
+
+/// <summary>
 /// How much the lighting does (see <see cref="WorldLighting"/>). Low: the sun's shadows, soft corner shading and glow.
 /// Medium adds light shafts and glowing haze, light bleeding between nearby surfaces, and shadows cast by the lamps
 /// nearest where the camera looks (lanterns, torches, fires, spells: 4, then 8 at High and 12 at Ultra, see
@@ -64,6 +77,8 @@ public static class GameSettings
     public static LightingQuality Lighting { get; private set; } = LightingQuality.High;
     /// <summary>Townsfolk, animals and goods piles in towns (the look only, see <see cref="TownLife"/>).</summary>
     public static TownLifeLevel TownLife { get; private set; } = TownLifeLevel.Full;
+    /// <summary>When the type badges over units show (<see cref="UnitBadgeMode"/>).</summary>
+    public static UnitBadgeMode UnitBadges { get; private set; } = UnitBadgeMode.InFights;
     /// <summary>How fast the keys and the screen edge pan the camera, in percent of the usual speed.</summary>
     public static int PanSpeed { get; private set; } = 100;
     /// <summary>How fast Q, E, R, F and the middle mouse turn the camera, in percent of the usual speed.</summary>
@@ -155,6 +170,7 @@ public static class GameSettings
                 LightingChosen = true;
             }
             TownLife = (TownLifeLevel)Math.Clamp((int)cfg.GetValue("graphics", "town_life", (int)TownLife), 0, 2);
+            UnitBadges = (UnitBadgeMode)Math.Clamp((int)cfg.GetValue("graphics", "unit_badges", (int)UnitBadges), 0, 3);
             PanSpeed = Math.Clamp((int)cfg.GetValue("camera", "pan_speed", PanSpeed), 25, 300);
             RotateSpeed = Math.Clamp((int)cfg.GetValue("camera", "rotate_speed", RotateSpeed), 25, 300);
             EdgeScroll = (bool)cfg.GetValue("camera", "edge_scroll", EdgeScroll);
@@ -175,6 +191,7 @@ public static class GameSettings
     public static void SetShadows(ShadowQuality q) { Shadows = q; Done(); }
     public static void SetLighting(LightingQuality q) { Lighting = q; LightingChosen = true; _lightingForced = false; Done(); }
     public static void SetTownLife(TownLifeLevel level) { TownLife = level; Done(); }
+    public static void SetUnitBadges(UnitBadgeMode mode) { UnitBadges = mode; Done(); }
     /// <summary>The town life for this run whatever is saved (<c>--town-life=off|low|full</c>), for screenshots and timing.</summary>
     public static void ForceTownLife(TownLifeLevel level) { TownLife = level; Changed?.Invoke(); }
     public static void SetPanSpeed(int percent) { PanSpeed = Math.Clamp(percent, 25, 300); Done(); }
@@ -228,6 +245,7 @@ public static class GameSettings
         Lighting = UseSaved ? SuitedLighting() : LightingQuality.High;
         LightingChosen = false;
         TownLife = TownLifeLevel.Full;
+        UnitBadges = UnitBadgeMode.InFights;
         PanSpeed = RotateSpeed = 100;
         EdgeScroll = true;
         SoftFocus = true;
@@ -264,6 +282,7 @@ public static class GameSettings
         cfg.SetValue("graphics", "shadows", (int)Shadows);
         if (LightingChosen && !_lightingForced) cfg.SetValue("graphics", "lighting", (int)Lighting);
         cfg.SetValue("graphics", "town_life", (int)TownLife);
+        cfg.SetValue("graphics", "unit_badges", (int)UnitBadges);
         cfg.SetValue("camera", "pan_speed", PanSpeed);
         cfg.SetValue("camera", "rotate_speed", RotateSpeed);
         cfg.SetValue("camera", "edge_scroll", EdgeScroll);
