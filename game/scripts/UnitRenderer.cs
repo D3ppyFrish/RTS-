@@ -841,6 +841,10 @@ void fragment() {
             return batch;
         }
         _staff = Totem("dusk_staff_bearer");
+        // Gargoyles by day (MonsterSystem.Gargoyles.cs): the same unit drawn as its weathered statue while it is stone.
+        _stoneByDef = new Batch?[defs.Count];
+        for (int d = 0; d < defs.Count; d++)
+            if (defs[d].Stone != null) _stoneByDef[d] = _batches.TryGetValue(defs[d].Model + "_stone", out var sb) ? sb : Totem(defs[d].Model + "_stone");
         _towerDown = Totem("siege_tower_down");
         foreach (var city in sim.Content.CityStates)
             if (city.Totem is { } t && !_totems.ContainsKey(t.Id)) _totems[t.Id] = (Totem(t.Id + "_band", true), Totem(t.Id + "_head", true));
@@ -882,7 +886,7 @@ void fragment() {
         for (; _densSeen < lairs.Count; _densSeen++)
         {
             var lair = lairs[_densSeen];
-            if (lair.Monster.Lair!.DuskTree || lair.Monster.Lair.Vault) continue; // the tree, or the vault, is its den
+            if (lair.Monster.Lair!.DuskTree || lair.Monster.Lair.Vault || lair.Monster.Stone != null) continue; // the tree, the vault or the plinths are its den
             string id = lair.Monster.Id;
             if (!_denMeshes.TryGetValue(id, out var mesh))
             {
@@ -1167,7 +1171,8 @@ void fragment() {
                 pale = 0.35f + 0.3f * Mathf.Sin(Mathf.PosMod(_time + id * 0.37f, 7f) * Mathf.Pi * 4f);
             // Asleep under the Fey's enchanted sleep: it lies on its side where it fell, breathing slowly. A dragon asleep on
             // its hoard (MonsterSystem.Dragon.cs) is drawn standing over it, its wings folded, as it would be awake.
-            bool asleep = u.Asleep[i] > 0 && defs[u.Def[i]].Dragon == null
+            // A gargoyle turned to stone is still in the core's sleep, but drawn as a statue, not lying down.
+            bool asleep = u.Asleep[i] > 0 && defs[u.Def[i]].Dragon == null && u.Stone[i] == 0
                 // Struck by a thrown sleep: it drops as the spell lands on it, not as it is cast (CombatRenderer.Casts.cs).
                 && u.Asleep[i] <= _sim.Content.Combat.Slumber.Ticks - (int)(CastWatch.LandsAfter(CastWatch.Kind.Sleep) * Simulation.TicksPerSecond + 0.5f);
             // Lying down in full detail it rests on the ground; the plain figure tipped over about its feet is lifted onto it.
@@ -1220,6 +1225,7 @@ void fragment() {
             if (u.CarryAmount[i] > 0) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
             var at = new Vector3(x * bs, y * bs, z * bs);
             string model = _modelByOwnerDef[LookOwner(i) & 7][LookDef(i)];
+            if (u.Stone[i] > 0 && _stoneByDef[u.Def[i]] != null) model += "_stone";
             float d2 = at.DistanceSquaredTo(eye);
             if (detailed && camera != null && !_sim.DuskTree.HasStaff(i) && _detail.Covers(model, d2) && InView(at))
             {
@@ -1366,6 +1372,7 @@ void fragment() {
                 mo.Asleep = Lying(id, asleep, swallowed || !drawnBefore, def.Role == UnitRole.Monster ? 0.45f : 1f, delta) > 0f;
                 if (mo.Asleep)
                     mo.Death = new DetailedUnits.Death(_lyingById[id], false, !def.Undead, false);
+                if (def.Stone != null) GargoyleMotion(i, id, alpha, delta, def, ref mo);
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
                 {
                     // A stroke of an axe at a tree bites into the trunk where its head comes down.
@@ -1446,6 +1453,33 @@ void fragment() {
         for (int k = 0; k < _frustumCount; k++)
             if (_frustum[k].DistanceTo(at) > ViewMargin) return false;
         return true;
+    }
+
+    /// <summary>
+    /// A gargoyle up close (DetailedUnits.Perch.cs): crouched on its plinth while it is stone, trembling as it cracks
+    /// awake, and the stretch it wakes with, timed from the core's note of its waking (MonsterSystem.Changes).
+    /// </summary>
+    private void GargoyleMotion(int i, int id, float alpha, float delta, UnitDef def, ref DetailedUnits.Motion mo)
+    {
+        var u = _sim.Units;
+        if (id >= _perchById.Length) Array.Resize(ref _perchById, Math.Max(id + 1, _perchById.Length * 2));
+        bool stone = u.Stone[i] > 0;
+        // Into the crouch on its springs over half a second; out of it at once as the stone bursts.
+        _perchById[id] = stone ? Mathf.MoveToward(_perchById[id], 1f, delta * 2.2f) : 0f;
+        mo.Perch = Mathf.SmoothStep(0f, 1f, _perchById[id]);
+        int crackTicks = def.Stone!.CrackTicks;
+        mo.Crack = stone && u.Crack[i] > 0 && crackTicks > 0 ? Math.Clamp(1f - (u.Crack[i] - alpha) / crackTicks, 0f, 1f) : 0f;
+        mo.Wake = 0f;
+        if (stone) { (mo.Fly, mo.Dive, mo.Stride) = (0f, 0f, 0f); return; }
+        double now = _sim.Tick - 1 + (double)alpha;
+        foreach (var change in _sim.Monsters.Changes)
+            if (change.Id == id && change.Kind == StoneChangeKind.Woke)
+            {
+                float t = (float)((now - change.Tick) / Simulation.TicksPerSecond) / DetailedUnits.WakeSeconds;
+                if (t >= 0f && t < 1f) mo.Wake = t;
+            }
+        // The stretch is done standing: it takes to the wing as it ends.
+        if (mo.Wake > 0f) mo.Fly *= Mathf.SmoothStep(0.6f, 1f, mo.Wake);
     }
 
     /// <summary>What poser <paramref name="k"/> is doing now (see <see cref="Poser"/>), and which round of its loop it is on.</summary>
@@ -1987,6 +2021,7 @@ void fragment() {
     private Batch BatchOf(int i) =>
         _sim.DuskTree.HasStaff(i) ? _staff
         : BridgeDown(i) != null ? _towerDown
+        : _sim.Units.Stone[i] > 0 && _stoneByDef[_sim.Units.Def[i]] is { } stone ? stone
         : _batchByOwnerDef[LookOwner(i) & 7][LookDef(i)];
 
     // Whose and what unit i looks like: a skinchanger in disguise looks like a worker of the side it poses as.
@@ -2018,6 +2053,9 @@ void fragment() {
 
     /// <summary>A siege tower with its bridge let down (see "siege_tower_down" in <see cref="UnitModels"/>).</summary>
     private Batch _towerDown = null!;
+    private Batch?[] _stoneByDef = Array.Empty<Batch?>();
+    // A gargoyle drawn up close: how far it is crouched as a statue, followed smoothly so it settles into its stone.
+    private float[] _perchById = new float[1024];
 
     /// <summary>
     /// Adds an instance turned by yaw (sine s, cosine c) at (x, y, z) metres, tinted <paramref name="tint"/>; a negative

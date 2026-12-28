@@ -2550,6 +2550,7 @@ public partial class PlayerControl : Node
     // The bandit hideouts not yet cleared (MonsterSystem.Bandits.cs).
     /// <summary>The units alive that fly (the harpies), by index.</summary>
     private IEnumerable<int> Flyers() => Enumerable.Range(0, _sim.Units.Count).Where(i => _sim.Content.Units[_sim.Units.Def[i]].Flies);
+    private IEnumerable<int> Gargoyles() => Enumerable.Range(0, _sim.Units.Count).Where(i => _sim.Units.Hp[i] > 0 && _sim.Content.Units[_sim.Units.Def[i]].Stone != null);
 
     private IEnumerable<Rts.Sim.Units.Lair> Hideouts() => _sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Waylay != null && !l.Cleared);
 
@@ -5395,6 +5396,7 @@ public partial class PlayerControl : Node
                $"hollows={_sim.Monsters.Lairs.Count(l => l.Monster.Lair!.Guise != null && !l.Cleared)} impostors={_sim.Monsters.Impostors.Count(m => m.State != GuiseState.Unmasked)} in_disguise={Enumerable.Range(0, _sim.Units.Count).Count(i => _sim.Units.Guise[i] != 0)} unmasked={_sim.Monsters.Unmaskings} skin_mischiefs={_sim.Monsters.Mischiefs} impostor_state={_sim.Monsters.Impostors.Select(m => m.State.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} " +
                $"burrows={_sim.Monsters.Lairs.Count(l => l.Monster.Lair!.Burrow != null && !l.Cleared)} burrowers_under={_sim.Monsters.Delves.Count(d => d.Under)} digging_in={_sim.Monsters.Delves.Count(d => !d.Under)} churn={_sim.Monsters.Churn.Count} bursts={_sim.Monsters.Bursts} driven_up={_sim.Monsters.DrivenUp} rumbles={_sim.Events.All.Count(e => e.Kind == GameEventKind.Rumbling)} burrow_loads={_sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Burrow != null).Sum(l => l.Loads.Count)} " +
                $"flyers={Flyers().Count()} flying={Flyers().Count(_sim.Combat.Aloft)} player_flyers={Flyers().Count(i => _sim.Units.Owner[i] < Simulation.WildPlayer)} player_flying={Flyers().Count(i => _sim.Units.Owner[i] < Simulation.WildPlayer && _sim.Combat.Aloft(i))} snatched={_sim.Monsters.Lairs.Sum(l => l.Snatched)} flyer_loads={_sim.Monsters.Lairs.Where(l => l.Monster.Flies).Sum(l => l.Loads.Count)} flyers_raiding={_sim.Monsters.Lairs.Where(l => l.Monster.Flies).Sum(l => l.Raiders.Count)} " +
+               $"gargoyles={Gargoyles().Count()} gargoyles_stone={Gargoyles().Count(_sim.Monsters.IsStone)} gargoyles_cracking={Gargoyles().Count(i => _sim.Units.Crack[i] > 0)} stoops={_sim.Monsters.Stoops} stranded={_sim.Monsters.Stranded} " +
                $"coves={_sim.Monsters.Coves.Count} cove_state={PirateState()} cove_raids={_sim.Monsters.Coves.Sum(c => c.Raids)} " +
                $"cursers={OwnCursers().Count} curses={_sim.Combat.CursesCast} cursed={_sim.Buildings.All.Count(b => b.Cursed > 0)} " +
                $"saboteurs={OwnSaboteurs().Count} sabotaging={Jobs(UnitJob.Sabotage)} sabotages={_sim.Economy.Sabotages} goods_spoiled={_sim.Economy.GoodsSpoiled} stalled={_sim.Buildings.All.Count(b => _sim.Economy.Stalled(b))} " +

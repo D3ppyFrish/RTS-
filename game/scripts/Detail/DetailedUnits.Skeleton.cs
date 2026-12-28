@@ -959,6 +959,7 @@ public partial class DetailedUnits
             Whirled(sk, move, since, 1f, ref g);
         }
         if ((m.Kneel > 0f || m.Bound > 0f) && !fours) CaptiveSkel(sk, rig, in m, time, id, ref j, ref feel);
+        if ((m.Perch > 0f || m.Wake > 0f) && !fours) PerchSkel(sk, rig, in m, time, id, ref j, ref feel);
         // (One with a rider on its shoulders does not roll: it lurches out of the way, see AimRider.)
         if (m.Tumble > 0f && m.Death == null && !fours && sk.Rider < 0) DodgeSkel(sk, rig, in m, ref j, ref feel);
         if (sk.Winged) AimWings(sk, in m, time, id, gait.Run, ref j);

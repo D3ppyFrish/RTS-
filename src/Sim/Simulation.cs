@@ -576,6 +576,9 @@ public sealed class Simulation
             if (Mission == null && Survival < 0) Monsters.PlaceCovens();
             // The oozes' pools after even those, for the same reasons (MonsterSystem.Oozes.cs).
             if (Mission == null && Survival < 0) Monsters.PlaceOozes();
+            // The gargoyle roosts after even those, and only with day and night on: they are creatures of the night
+            // (MonsterSystem.Gargoyles.cs), and a match without it plays as it did before them.
+            if (Mission == null && Survival < 0 && DayNight) Monsters.PlaceRoosts();
         }
         return towns;
     }

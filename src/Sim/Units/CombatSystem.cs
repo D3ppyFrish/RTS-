@@ -751,6 +751,8 @@ public sealed partial class CombatSystem
                     if (spareCaravans && Def(j).IsTrader) continue;
                     // Nobody goes after wild game on their own: hunters shoot it, and an explicit order still attacks it.
                     if (Def(j).IsGame) continue;
+                    // A gargoyle in stone looks like any statue: only those whose blows break stone pick it (MonsterSystem.Gargoyles.cs).
+                    if (u.Stone[j] > 0 && def.Attack != AttackKind.Crush) continue;
                     if (guard ? !_sim.Cities.Repels(i, j) : u.Town[j] != 0 && u.Owner[j] == Simulation.WildPlayer) continue;
                     if (monster ? _sim.Monsters.Spares(i, j) : _sim.Monsters.LeavesBe(i, j)) continue;
                     int dy = u.Y[i] - u.Y[j];
@@ -1460,6 +1462,9 @@ public sealed partial class CombatSystem
         // A shade of a haunted ruin: weapons pass through it, but for a caster's or in the light (World/RuinSystem.Haunts.cs).
         if (target.Incorporeal > 0 && def.Role != UnitRole.Caster && !_sim.Ruins.Bared(U.X[t].FloorToInt(), U.Z[t].FloorToInt()))
             m = m * target.Incorporeal / 100;
+        // A gargoyle in stone: blades and arrows chip it, hammers break it; one stooping from a dive strikes harder (MonsterSystem.Gargoyles.cs).
+        if (target.Stone is { } stone && U.Stone[t] > 0) m = m * (def.Attack == AttackKind.Crush ? stone.Crush : stone.Blades) / 100;
+        if (MonsterSystem.Stooping(U, i, def)) m = m * (100 + def.Stone!.Dive) / 100;
         if (Chilled(i)) m = m * ColdPercent / 100; // cold-blooded in the cold (CombatSystem.Swamp.cs)
         if (target.Ooze is { } ooze && Sears(def)) m = m * ooze.Burns / 100; // fire and magic burn an ooze (CombatSystem.Oozes.cs)
         if (def.Shadowborn) m = m * ShadowPercent(i) / 100; // Clan Kage, out in the light or in the wilds (CombatSystem.Shadows.cs)
@@ -1686,7 +1691,8 @@ public sealed partial class CombatSystem
                 _dead.Add(i);
                 continue;
             }
-            if (u.Asleep[i] > 0) Wake(i); // anything that hurts a sleeper wakes it (CombatSystem.Slumber.cs)
+            if (u.Stone[i] > 0) _sim.Monsters.Disturb(i); // a gargoyle in stone cracks awake, slowly (MonsterSystem.Gargoyles.cs)
+            else if (u.Asleep[i] > 0) Wake(i); // anything that hurts a sleeper wakes it (CombatSystem.Slumber.cs)
             if (_pending[i] > 0)
             {
                 Fought(i);
@@ -2462,7 +2468,7 @@ public sealed partial class CombatSystem
     /// </summary>
     private bool Foes(int i, int t) => Hostile(U.Owner[i], U.Owner[t]) || (U.Owner[i] == U.Owner[t] && _sim.Monsters.Feuds(i, t));
 
-    private void Near(Fix64 x, int y, Fix64 z, Fix64 radius, int height, int owner, bool allies, List<int> result)
+    internal void Near(Fix64 x, int y, Fix64 z, Fix64 radius, int height, int owner, bool allies, List<int> result)
     {
         result.Clear();
         var u = U;

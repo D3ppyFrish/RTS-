@@ -78,6 +78,12 @@ public partial class DetailedUnits
         public float Kneel, Bound;
         /// <summary>A restless shade, which does not walk but hangs in the air: how far it drifts (0..1; see <c>DetailedUnits.Dead.cs</c>).</summary>
         public float Drift;
+        /// <summary>
+        /// A gargoyle (see <c>DetailedUnits.Perch.cs</c>): how far it is crouched on its plinth as a statue (0..1), how far
+        /// through cracking awake out of its stone it is (0..1, trembling harder as it goes), and how far through the
+        /// stretch it wakes with (0..1: rising, wings flung wide, a roar, and settling).
+        /// </summary>
+        public float Perch, Crack, Wake;
         /// <summary>How far through a dive out of harm it is (0..1; 0 for none): a forward roll (see <c>DetailedUnits.Dodge.cs</c>).</summary>
         public float Tumble;
         /// <summary>

@@ -142,7 +142,7 @@ public sealed class PlayerEconomy
     // The research queue (issue #431): techs (by index) to research next, in order.
     internal readonly List<int> ResearchQueue = new();
     // Bonuses from the techs had, recomputed when one is added (see EconomySystem.UpdateBonuses).
-    internal bool Roads, SpareWorkers, MurderHoles, Salvage, FieldRepairs, CutWebs, Thorns, FairyPaths, ForcedMarch, ReturnToWood, Starsight;
+    internal bool Roads, SpareWorkers, WallGargoyles, MurderHoles, Salvage, FieldRepairs, CutWebs, Thorns, FairyPaths, ForcedMarch, ReturnToWood, Starsight;
     /// <summary>The most beasts the player's workers may win over and keep at once, 0 if they cannot (<see cref="TechEffectType.Befriend"/>).</summary>
     internal int BefriendMost;
     /// <summary>The type of its units that win beasts over (a <see cref="TechEffectType.Befriend"/> tech's unit), or null.</summary>

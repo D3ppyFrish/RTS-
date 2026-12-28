@@ -349,6 +349,11 @@ public sealed class UnitDef
     /// <summary>True if the unit flies (see <see cref="Flight"/>).</summary>
     public bool Flies => Flight != null;
     /// <summary>
+    /// Living stone (<c>"stone"</c>, the gargoyles; see <c>MonsterSystem.Gargoyles.cs</c>): by day it is a statue on its
+    /// perch, hard to hurt but for a hammer, and it wakes by night or when someone comes too close. Null for every other unit.
+    /// </summary>
+    public StoneDef? Stone { get; init; }
+    /// <summary>
     /// An ooze's ways (<c>"ooze"</c>, see <c>CombatSystem.Oozes.cs</c>): it splits into smaller oozes when a blade, a shot
     /// or a blow kills it (fire and magic burn it away whole), swallows those it strikes, eats through walls and buildings,
     /// and burns. Null for every other unit.
@@ -629,6 +634,30 @@ public sealed class FlightDef
     public int Ground { get; init; }
     /// <summary>Ticks it is held down on the ground once brought down (<c>"grounded"</c>, in seconds).</summary>
     public int GroundedTicks { get; init; }
+}
+
+/// <summary>
+/// Living stone (<c>"stone": { "blades": 25, "crush": 150, "wake": 3, "crack": 30, "mend": 4, "dive": 60, "down": 10, "prowl": 80 }</c>
+/// on a unit; see <c>MonsterSystem.Gargoyles.cs</c>).
+/// </summary>
+public sealed class StoneDef
+{
+    /// <summary>Percent of a slashing or piercing blow's damage it takes while it is stone (<c>"blades"</c>): blades and arrows chip it.</summary>
+    public int Blades { get; init; } = 25;
+    /// <summary>Percent of a crushing blow's damage it takes while it is stone (<c>"crush"</c>): hammers, clubs and siege stones break it.</summary>
+    public int Crush { get; init; } = 150;
+    /// <summary>Columns within which a foe that comes near stirs it while it is stone (<c>"wake"</c>).</summary>
+    public int Wake { get; init; } = 3;
+    /// <summary>Ticks it takes to crack awake once stirred (<c>"crack"</c>, tenths of a second); it is still stone meanwhile.</summary>
+    public int CrackTicks { get; init; } = 3 * Simulation.TicksPerSecond;
+    /// <summary>Hit points a second it mends while it is stone (<c>"mend"</c>).</summary>
+    public int Mend { get; init; }
+    /// <summary>Percent more its first blow from a dive deals (<c>"dive"</c>, the stoop).</summary>
+    public int Dive { get; init; }
+    /// <summary>Ticks the stoop knocks its prey down for (<c>"down"</c>, tenths of a second).</summary>
+    public int DownTicks { get; init; }
+    /// <summary>Columns from its roost it hunts by night (<c>"prowl"</c>); 0 for one that only guards (the wall wardens).</summary>
+    public int Prowl { get; init; }
 }
 
 /// <summary>

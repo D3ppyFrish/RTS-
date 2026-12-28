@@ -218,6 +218,9 @@ public static class Codex
         }
         if (u.Bounty.Length > 0) facts.Add(new("Bounty", Goods(u.Bounty) + " for each one killed"));
         if (u.Game.Length > 0) facts.Add(new("Hunted for", Goods(u.Game)));
+        if (u.Stone is { } stone)
+            facts.Add(new("Stone", $"a statue by day: {stone.Blades}% from blades and arrows, {stone.Crush}% from crushing blows; "
+                + $"cracks awake in {Seconds(stone.CrackTicks)}" + (stone.Dive > 0 ? $"; its first blow from a dive deals {stone.Dive}% more and knocks its prey down" : "")));
 
         // How it fights.
         facts.Add(new("Hit points", Int(u.MaxHp)));
@@ -461,6 +464,7 @@ public static class Codex
         Discovery.Giant => "opens once your units have beaten a stone giant guarding a pass",
         Discovery.Deeps => "opens once one of your units has set foot in the deep caves",
         Discovery.Crystal => "opens once one of your units has dug crystal",
+        Discovery.Gargoyles => "opens once your units have cleared a gargoyle roost",
         _ => "",
     };
 

@@ -268,6 +268,11 @@ public static partial class Sculpted
         // The harpy (scripts/restyle/harpy.py, no Meshy model): a lean bird-woman sculpted at the Meshy scale, her arms her
         // wings (grey feathers hanging behind each arm), rigged as a person is so the wings beat as the arms spread (Flap).
         ["harpy"] = Low("harpy"),
+        // The gargoyle (scripts/restyle/gargoyle.py, no Meshy model): living stone, ram-horned, its wings of stone membrane
+        // behind its arms (rigged so they beat as the arms spread, as the harpy's), its eyes and the cracks in its hide
+        // glowing like embers; by day the same shape weathered pale with lichen and dead eyes (DetailedUnits.Perch.cs).
+        ["gargoyle"] = LowLit("gargoyle", Color.Color8(255, 122, 30), Color.Color8(255, 184, 74)),
+        ["gargoyle_stone"] = Low("gargoyle_stone"),
         // The dragon, a wyvern sculpted in scripts/restyle/dragon.py: amber eyes and the fire in its throat lit; long, slow
         // strides. On the ground it goes on all fours, its folded wings its forelegs (DetailedUnits.Wyvern.cs, issue #578).
         ["dragon"] = OnAllFours(LowLit("dragon", 2.6f, 1.6f, Color.Color8(255, 196, 54), Color.Color8(255, 112, 28))),

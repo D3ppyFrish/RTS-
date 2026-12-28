@@ -109,6 +109,14 @@ public sealed class Lair
     /// </summary>
     public IReadOnlyList<(int X, int Y, int Z)> Pools => PoolSpots;
     internal readonly List<(int X, int Y, int Z)> PoolSpots = new();
+    /// <summary>
+    /// For a gargoyle roost (its monster <see cref="UnitDef.Stone"/>; see <c>MonsterSystem.Gargoyles.cs</c>): the plinth each
+    /// of its pack perches on, where its feet are (the k-th of <see cref="Pack"/> spawned on the k-th).
+    /// </summary>
+    public IReadOnlyList<(int X, int Y, int Z)> Perches => PerchSpots;
+    internal readonly List<(int X, int Y, int Z)> PerchSpots = new();
+    /// <summary>For a gargoyle roost: true once night has fallen on it and until the next dawn (see <c>MonsterSystem.Gargoyles.cs</c>).</summary>
+    public bool RoostNight { get; internal set; }
 
     /// <summary>
     /// For a lair that raids (see <see cref="LairDef.Raid"/>): the tick it next sends a raiding party out, or 0 if it
@@ -479,6 +487,11 @@ public sealed partial class MonsterSystem
             }
             foreach (int n in lair.Hoard) Mix(n);
             Mix(lair.Sleeping ? 1 : 0); Mix(lair.RousedUntil);
+            if (lair.Monster.Stone != null)
+            {
+                Mix(lair.RoostNight ? 1 : 0);
+                foreach (var (px, py, pz) in lair.PerchSpots) { Mix(px); Mix(py); Mix(pz); }
+            }
             Mix((int)lair.Rampage); Mix(lair.RampageTick); Mix(lair.RampagePlayer); Mix(lair.RampageTarget); Mix(lair.Rampages);
             if (lair.Monster.Dragon != null) { Mix(lair.Stolen); Mix(lair.Thief); Mix(lair.Stirred ? 1 : 0); }
             if (lair.Monster.Lair!.Waylay != null)
@@ -638,7 +651,7 @@ public sealed partial class MonsterSystem
     /// </summary>
     public List<Lair> PlaceOozes() => PlaceWild(raiders: true, oozes: true);
 
-    private List<Lair> PlaceWild(bool raiders, bool burrowers = false, bool guisers = false, bool oozes = false)
+    private List<Lair> PlaceWild(bool raiders, bool burrowers = false, bool guisers = false, bool oozes = false, bool roosts = false)
     {
         var placed = new List<Lair>();
         var monsters = _sim.Content.WildMonsters;
@@ -647,7 +660,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || (def.Guise != null) != guisers || (monster.Ooze != null) != oozes || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Coven != null || def.Warlord != null || def.Kraken != null) continue;
+            if ((monster.Stone != null) != roosts || (def.Raid != null) != raiders || (def.Burrow != null) != burrowers || (def.Guise != null) != guisers || (monster.Ooze != null) != oozes || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Coven != null || def.Warlord != null || def.Kraken != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
@@ -1116,6 +1129,7 @@ public sealed partial class MonsterSystem
         if (y < 0) return null;
         var lair = new Lair(_nextId++, monster, x, y, z);
         if (def.Totem is { } totem) RaiseTotem(lair, totem);
+        if (monster.Stone != null && pack) { RaisePlinths(lair); return Perched(lair, monster); } // a gargoyle roost (MonsterSystem.Gargoyles.cs)
         if (def.Lurk)
         {
             FindPools(lair, def.Guard, def.Pack);
@@ -1254,6 +1268,7 @@ public sealed partial class MonsterSystem
     /// </summary>
     public void Step()
     {
+        if (_sim.Content.AnyStone) StepStone(); // gargoyles cracking awake and turning to stone (MonsterSystem.Gargoyles.cs)
         StepBefriend(); // workers winning beasts over with food (MonsterSystem.Befriend.cs)
         if (_delves.Count > 0 || _churn.Count > 0 || _ups.Count > 0) StepBurrows(); // burrowers under the ground (MonsterSystem.Burrows.cs)
         if (_impostors.Count > 0) StepImpostors(); // skinchangers in disguise (MonsterSystem.Skinchangers.cs)
@@ -1565,6 +1580,7 @@ public sealed partial class MonsterSystem
         int p = lair.ClearedBy;
         Economy.Discover(p, Rts.Sim.Content.Discovery.Lair);
         if (lair.Monster.Lair!.Pass) Economy.Discover(p, Rts.Sim.Content.Discovery.Giant);
+        if (lair.Monster.Stone != null) Economy.Discover(p, Rts.Sim.Content.Discovery.Gargoyles); // gargoyles for the walls (MonsterSystem.Gargoyles.cs)
         // Emptied by a rival kind: the victors may take the den (MonsterSystem.Wilds.cs).
         if (p == Simulation.WildPlayer) TakeOver(lair);
         if (p < 0 || p == Simulation.WildPlayer) return;
@@ -1602,6 +1618,8 @@ public sealed partial class MonsterSystem
         var def = lair.Monster.Lair!;
         // A pack that hunts by night sleeps by day and hunts by night (see MonsterSystem.Night.cs).
         if (def.Hunt > 0 && KeepHours(lair)) return;
+        // A gargoyle roost is stone by day and hunts by night (see MonsterSystem.Gargoyles.cs).
+        if (lair.Monster.Stone is { } stone && KeepRoost(lair, stone)) return;
         // A barrow's dead lie still by day and walk on a town by night (see MonsterSystem.Barrows.cs).
         if (def.Barrow != null && KeepBarrowHours(lair, def.Barrow)) return;
         // A necromancer out raising the dead goes where that takes him (see MonsterSystem.Necromancers.cs), not home.
