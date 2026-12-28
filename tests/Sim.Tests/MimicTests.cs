@@ -157,6 +157,68 @@ public class MimicTests
     }
 
     [Fact]
+    public void APartySentToAChestOpensItTogether()
+    {
+        // A rider gets to the chest long before the spearmen sent with it: it waits for them before it reaches for the lid.
+        var sim = Flat();
+        var chest = Chest(sim, mimic: false);
+        int rider = Spawn(sim, P0, "rider", ChestX - 3, ChestZ);
+        int a = Spawn(sim, P0, "spearman", ChestX - 30, ChestZ), b = Spawn(sim, P0, "spearman", ChestX - 30, ChestZ + 2);
+        sim.Schedule(sim.Tick, new OpenChestCommand(P0, new[] { rider, a, b }, chest.Index));
+        RunUntil(sim, () => sim.Monsters.AtChest(Index(sim, rider), chest), 10 * Tps, "the rider to reach the chest");
+        Run(sim, 2 * Tps);
+        Assert.False(chest.Opened); // the spearmen are still on their way
+        Assert.True(sim.Monsters.Opening(Index(sim, rider)));
+        RunUntil(sim, () => chest.Opened, 40 * Tps, "the chest to be opened");
+        // By then the spearmen are there too.
+        Assert.True(sim.Monsters.AtChest(Index(sim, a), chest) || sim.Monsters.AtChest(Index(sim, b), chest)
+            || Near(sim, a, 3) || Near(sim, b, 3));
+    }
+
+    [Fact]
+    public void APartyWaitingAtAMimicFindsItOutAndFallsOnIt()
+    {
+        // The first of a party there looks the chest over while it waits for the rest, sees it breathe, and the party strikes it
+        // while it still poses: nobody reaches into its jaws.
+        var sim = Flat();
+        var chest = Chest(sim, mimic: true);
+        int rider = Spawn(sim, P0, "rider", ChestX - 3, ChestZ);
+        int a = Spawn(sim, P0, "spearman", ChestX - 34, ChestZ), b = Spawn(sim, P0, "spearman", ChestX - 34, ChestZ + 2);
+        sim.Schedule(sim.Tick, new OpenChestCommand(P0, new[] { rider, a, b }, chest.Index));
+        RunUntil(sim, () => chest.Knows(P0), 15 * Tps, "the mimic to be found out");
+        Assert.Contains(sim.Events.All, e => e.Kind == GameEventKind.MimicSpotted && e.Player == P0);
+        Assert.Equal(-1, chest.SprungAt); // found out before anyone reached for it
+        Run(sim, 2);
+        foreach (int id in new[] { rider, a, b })
+        {
+            Assert.Equal(chest.Mimic, sim.Units.Target[Index(sim, id)]);
+            Assert.False(sim.Monsters.Opening(Index(sim, id)));
+        }
+    }
+
+    [Fact]
+    public void APartyWaitsForItsStragglersOnlySoLong()
+    {
+        var sim = Flat();
+        var chest = Chest(sim, mimic: false);
+        int rider = Spawn(sim, P0, "rider", ChestX - 3, ChestZ);
+        int slow = Spawn(sim, P0, "spearman", ChestX - 3, ChestZ - 40);
+        sim.Schedule(sim.Tick, new OpenChestCommand(P0, new[] { rider, slow }, chest.Index));
+        Run(sim, 2);
+        // The straggler is held where it is, still on its way: the rider at the chest gives up waiting and opens it.
+        int s = Index(sim, slow);
+        sim.Units.Stunned[s] = 60 * Tps;
+        RunUntil(sim, () => chest.Opened, MonsterSystem.PartyWaitTicks + 10 * Tps, "the chest to be opened");
+        Assert.True(sim.Tick >= MonsterSystem.PartyWaitTicks);
+    }
+
+    private static bool Near(Simulation sim, int id, int columns)
+    {
+        int i = Index(sim, id);
+        return Math.Abs(sim.Units.X[i].FloorToInt() - ChestX) <= columns && Math.Abs(sim.Units.Z[i].FloorToInt() - ChestZ) <= columns;
+    }
+
+    [Fact]
     public void NobodyFightsAPosingMimicUntilTheyKnowWhatItIs()
     {
         var sim = Flat();

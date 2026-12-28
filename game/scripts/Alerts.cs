@@ -21,7 +21,8 @@ namespace Rts.Game;
 /// <see cref="ShowSeconds"/> seconds on screen, not counting time paused (so it does not flash by at 4x
 /// speed), or <see cref="MinorSeconds"/> for routine news (see <see cref="IsMinor"/>), which also goes first when the column is
 /// full; the same alert again while it shows is counted on it instead of added, and buildings under attack near each
-/// other share one alert.
+/// other share one alert. Units trained, buildings finished and promotions each roll up into one line (see <see cref="RollsUp"/>),
+/// urgent alerts (see <see cref="IsUrgent"/>) outlast the rest when the column is full, and a long alert wraps.
 /// </summary>
 public partial class Alerts : VBoxContainer
 {
@@ -31,6 +32,9 @@ public partial class Alerts : VBoxContainer
     public const int MaxShown = 5;
     /// <summary>Seconds routine news (see <see cref="IsMinor"/>) stays on screen while the game runs.</summary>
     public const double MinorSeconds = 12;
+    /// <summary>Alerts longer than this many characters wrap, at <see cref="WrapWidth"/> pixels wide.</summary>
+    private const int WrapChars = 64;
+    private const float WrapWidth = 520;
     /// <summary>Columns apart within which two of your buildings under attack are counted as one fight, on one alert.</summary>
     private const int SameFightColumns = 40;
 
@@ -58,6 +62,8 @@ public partial class Alerts : VBoxContainer
         public int Count = 1;
         public long LastTick;
         public double Age;
+        /// <summary>For routine news rolled up into one line (see <see cref="RollsUp"/>): what it tells of, by name, newest first.</summary>
+        public List<(string Name, int Count)>? Tally;
     }
 
     private Simulation _sim = null!;
@@ -285,7 +291,11 @@ public partial class Alerts : VBoxContainer
             b.Visible = k < _alerts.Count;
             if (!b.Visible) continue;
             var a = _alerts[k];
-            b.Text = a.Count > 1 ? $"{a.Text}  x{a.Count}" : a.Text;
+            b.Text = a.Count > 1 && a.Tally is not { Count: > 1 } ? $"{a.Text}  x{a.Count}" : a.Text;
+            // A long alert wraps onto a second line at WrapWidth rather than reaching across the middle of the screen.
+            bool wrap = b.Text.Length > WrapChars;
+            b.AutowrapMode = wrap ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
+            b.CustomMinimumSize = new Vector2(wrap ? WrapWidth : 0, 0);
             Hud.Frame(b, a.Colour);
             b.TooltipText = (a.Event.Kind == GameEventKind.LairCleared ? "Click to look there and read what your units found"
                 : a.Event.Kind == GameEventKind.ResearchRecommended ? "Click to open the tech tree on it"
@@ -299,6 +309,25 @@ public partial class Alerts : VBoxContainer
         var (text, colour) = Describe(e);
         if (text == null) return;
         _dirty = true;
+        // Routine news of one kind (units trained, buildings finished, promotions) shares one line, whatever it tells of: a
+        // town run by a governor turns out dozens a minute, and a line for each pushed everything else off the column.
+        string? name = RollsUp(e.Kind) ? RollName(e) : null;
+        if (name != null && _alerts.Find(a => a.Event.Kind == e.Kind && a.Tally != null) is { } roll)
+        {
+            var tally = roll.Tally!;
+            int at = tally.FindIndex(t => t.Name == name);
+            int n = at >= 0 ? tally[at].Count + 1 : 1;
+            if (at >= 0) tally.RemoveAt(at);
+            tally.Insert(0, (name, n));
+            roll.Text = tally.Count == 1 ? text : RollText(e.Kind, tally);
+            roll.Count++;
+            roll.LastTick = e.Tick;
+            roll.Age = 0;
+            roll.Event = e;
+            _alerts.Remove(roll);
+            _alerts.Insert(0, roll);
+            return;
+        }
         foreach (var a in _alerts)
         {
             // The same alert again while it still shows is counted on it, not added: one fight's "under attack" stays one
@@ -319,16 +348,53 @@ public partial class Alerts : VBoxContainer
             _alerts.Insert(0, a);
             return;
         }
-        _alerts.Insert(0, new Alert { Event = e, Text = text, Colour = colour, LastTick = e.Tick, More = MoreOf(e), Minor = IsMinor(e.Kind) });
+        _alerts.Insert(0, new Alert { Event = e, Text = text, Colour = colour, LastTick = e.Tick, More = MoreOf(e), Minor = IsMinor(e.Kind),
+            Tally = name != null ? new List<(string, int)> { (name, 1) } : null });
         // Over the limit, routine news (a house finished, a unit trained, a rival's taunt) goes first, oldest first, so
         // it never pushes an attack or a warning off the column (news that comes to a column full of those is left out);
-        // only then the oldest of the rest.
+        // then the oldest of the rest that is not urgent (see IsUrgent), so a storm warning or a call for help stays up
+        // through a busy minute; only then the oldest of all.
         while (_alerts.Count > MaxShown)
         {
             int drop = _alerts.FindLastIndex(a => a.Minor);
+            if (drop < 0) drop = _alerts.FindLastIndex(a => !IsUrgent(a.Event.Kind));
             _alerts.RemoveAt(drop >= 0 ? drop : _alerts.Count - 1);
         }
     }
+
+    /// <summary>Routine news whose alerts of one kind share one line, counted by what they tell of (see <see cref="RollText"/>).</summary>
+    public static bool RollsUp(GameEventKind kind) => kind is GameEventKind.UnitTrained or GameEventKind.BuildingFinished or GameEventKind.UnitPromoted;
+
+    /// <summary>What a rolled-up alert tells of: the unit trained or promoted, or the building finished; null if unknown.</summary>
+    private string? RollName(GameEvent e)
+    {
+        var content = _sim.Content;
+        return e.Kind == GameEventKind.BuildingFinished
+            ? e.Def >= 0 && e.Def < content.Buildings.Count ? content.Buildings[e.Def].Name : null
+            : e.Def >= 0 && e.Def < content.Units.Count ? content.Units[e.Def].Name : null;
+    }
+
+    /// <summary>A rolled-up line: "Trained: Spearman x3, Archer, Worker x2", the newest first, the rest counted.</summary>
+    private static string RollText(GameEventKind kind, List<(string Name, int Count)> tally)
+    {
+        const int named = 3;
+        var parts = new List<string>();
+        for (int k = 0; k < tally.Count && k < named; k++)
+            parts.Add(tally[k].Count > 1 ? $"{tally[k].Name} x{tally[k].Count}" : tally[k].Name);
+        string more = tally.Count > named ? $" and {tally.Count - named} more" : "";
+        string what = kind switch { GameEventKind.UnitTrained => "Trained", GameEventKind.BuildingFinished => "Finished", _ => "Promoted" };
+        return $"{what}: {string.Join(", ", parts)}{more}";
+    }
+
+    /// <summary>
+    /// What must not slip off the column unseen while it is busy: attacks on you, warnings of what is coming (weather, world
+    /// events, rivals' powers, omens, waves, a dragon or a colossus), your town halls lost, and offers and calls that want an answer.
+    /// </summary>
+    public static bool IsUrgent(GameEventKind kind) => kind is GameEventKind.UnitsAttacked or GameEventKind.BuildingAttacked
+        or GameEventKind.TownHallDestroyed or GameEventKind.TownHallCaptured or GameEventKind.WeatherComing or GameEventKind.WorldEventComing
+        or GameEventKind.PowerComing or GameEventKind.OmenCame or GameEventKind.WaveComing or GameEventKind.AwakeningNear
+        or GameEventKind.AwakeningStage or GameEventKind.ColossusComes or GameEventKind.DragonStirs or GameEventKind.BossRampage
+        or GameEventKind.CurseBrewing or GameEventKind.AllyCalled or GameEventKind.TruceOffered or GameEventKind.DealOffered;
 
     /// <summary>
     /// Routine news: good to see, never urgent. It shows for <see cref="MinorSeconds"/> rather than <see cref="ShowSeconds"/>,
@@ -337,7 +403,9 @@ public partial class Alerts : VBoxContainer
     public static bool IsMinor(GameEventKind kind) => kind is GameEventKind.BuildingFinished or GameEventKind.UnitTrained
         or GameEventKind.UnitPromoted or GameEventKind.ResearchDone or GameEventKind.HeroLevelled or GameEventKind.LeaderSays
         or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.BeastBefriended or GameEventKind.CompanyLeft or GameEventKind.TributeSent or GameEventKind.OrderPosted
-        or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded or GameEventKind.ArmyLearned or GameEventKind.ArmyUsesLesson;
+        or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded or GameEventKind.ArmyLearned or GameEventKind.ArmyUsesLesson
+        or GameEventKind.BountyPosted or GameEventKind.BountyWithdrawn or GameEventKind.Prospected or GameEventKind.DealStarted
+        or GameEventKind.DealEnded or GameEventKind.PrisonerRansomed or GameEventKind.TownSpeciality;
 
     /// <summary>The troops a nemesis's scar is from, in plain words (NemesisSystem.cs).</summary>
     private static string NemesisFoe(Rts.Sim.Units.WarbandFoe scar) => Rts.Sim.Units.MonsterSystem.FoeWords(scar);

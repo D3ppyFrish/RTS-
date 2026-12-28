@@ -9,6 +9,9 @@ namespace Rts.Game;
 /// each block of iron ore, coal, gold or crystal still there as a small glowing cube in its own colour, seen through
 /// the ground (drawn over it), so you can plan mines and dig areas without digging blind. Blocks above the height
 /// slice are hidden, as the ground there is. Brought up to date twice a second.
+/// It shows only while you look into the ground or plan work in it (see <see cref="Wanted"/>): drawn over everything all
+/// the time, a town that had sounded the ground a few times lay under a cloud of thousands of glowing cubes (a playtest
+/// of a whole match found one of 7,000 over a Dwarf town by the twelfth minute).
 /// </summary>
 public partial class OreRenderer : Node3D
 {
@@ -20,6 +23,14 @@ public partial class OreRenderer : Node3D
 
     /// <summary>Found blocks shown now (for the screenshot checks).</summary>
     public int Shown { get; private set; }
+
+    /// <summary>
+    /// True if the ore found is worth showing now: the height slice cuts the land away, or the player is working out where to
+    /// dig, tunnel, sound the ground, cave the ground in or put up a mine or quarry.
+    /// </summary>
+    public static bool Wanted(PlayerControl control, bool sliced) => sliced || control.Tool is PlayerControl.ToolMode.Dig
+        or PlayerControl.ToolMode.Tunnel or PlayerControl.ToolMode.Prospect or PlayerControl.ToolMode.CaveIn
+        || control.Tool == PlayerControl.ToolMode.Build && control.BuildDef is { Kind: Rts.Sim.Economy.BuildingKind.Quarry };
 
     public void Init(Simulation sim)
     {
@@ -55,8 +66,10 @@ public partial class OreRenderer : Node3D
         _ => new Color(0.6f, 0.85f, 1f, 0.85f), // crystal
     };
 
-    public void UpdateFrame(float delta)
+    /// <summary>Brings the cubes up to date; <paramref name="show"/> says whether they are drawn at all (see <see cref="Wanted"/>).</summary>
+    public void UpdateFrame(float delta, bool show)
     {
+        _instance.Visible = show;
         _wait -= delta;
         if (_wait > 0 && _version >= 0) return;
         _wait = 0.5f;
