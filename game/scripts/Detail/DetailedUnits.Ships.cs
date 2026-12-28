@@ -100,6 +100,12 @@ public partial class DetailedUnits
     /// <summary>How the deck of boat <paramref name="id"/> lies as last drawn: nose down, its +x side up (radians), and how far it is thrown ahead of its place (metres).</summary>
     public static (float Pitch, float Roll, float Surge) TiltOf(int id) => Tilts.TryGetValue(id, out var tilt) ? tilt : default;
 
+    // Where each ship was last drawn: its middle at the water line, tilted as it lay, and its parts.
+    private static readonly Dictionary<int, (Transform3D Lie, ShipParts Parts)> Berths = new();
+
+    /// <summary>How boat <paramref name="id"/> lies as last drawn (from its own frame, its middle at the water line and z ahead, to the world), and its parts; null if it is not one that sails, or was not drawn.</summary>
+    public static (Transform3D Lie, ShipParts Parts)? BerthOf(int id) => Berths.TryGetValue(id, out var berth) ? berth : null;
+
     /// <summary>Whether <paramref name="model"/> is a ship that sails.</summary>
     public bool IsShip(string model) => RigOf(model)?.Ship != null;
 
@@ -116,7 +122,11 @@ public partial class DetailedUnits
         if (_frameNo % 512 != 0) return;
         _oldTilts.Clear();
         foreach (int id in Tilts.Keys) if (!_puppets.ContainsKey(id)) _oldTilts.Add(id);
-        foreach (int id in _oldTilts) Tilts.Remove(id);
+        foreach (int id in _oldTilts)
+        {
+            Tilts.Remove(id);
+            Berths.Remove(id);
+        }
     }
     private readonly List<int> _oldTilts = new();
 
@@ -171,12 +181,13 @@ public partial class DetailedUnits
             pitch += down;
             roll += over;
             where += heading.Of(0f, -under, along);
-            if (!m.Dragged) Foundering.Add((id, pos, yaw, c.Length, c.Beam, dead, Math.Clamp(1f - under / (c.Deck + 0.35f * c.Length * MathF.Abs(MathF.Sin(down))), 0f, 1f)));
+            Foundering.Add((id, pos, yaw, c.Length, c.Beam, dead, Math.Clamp(1f - under / (c.Deck + 0.35f * c.Length * MathF.Abs(MathF.Sin(down))), 0f, 1f)));
         }
         where += heading.Of(0f, 0f, s.Surge);
         root.TurnX(pitch);
         root.TurnZ(roll);
         Tilts[id] = (pitch, roll, s.Surge);
+        Berths[id] = (new Transform3D(new Basis(new Vector3(root.Xx, root.Yx, root.Zx), new Vector3(root.Xy, root.Yy, root.Zy), new Vector3(root.Xz, root.Yz, root.Zz)), where), c);
 
         int parts = c.Kind.Length;
         Span<M3> turn = stackalloc M3[parts];
@@ -302,6 +313,10 @@ public partial class DetailedUnits
         float pitch = sea * small * (0.062f * MathF.Sin(s.Swell) + 0.03f * MathF.Sin(1.7f * s.Swell + id)) - 0.022f * Math.Min(2f, s.Way) - 0.07f * Math.Clamp(lag, -1.2f, 1.2f);
         float roll = sea * small * (0.085f * MathF.Sin(0.73f * s.Swell + 2f * id) + 0.035f * MathF.Sin(1.9f * s.Swell))
             - 0.07f * across * s.Set * blows * Math.Min(1f, 2.6f / big + 0.25f) + Math.Clamp(0.11f * s.Rate * Math.Min(2.5f, m.Speed), -0.2f, 0.2f);
+        // In a kraken's arms it is dragged down on the side it is held from, and wrung.
+        var haul = KrakenRenderer.Haul(id, yaw);
+        pitch += haul.Pitch;
+        roll += haul.Roll;
         if (fresh) (s.Pitch, s.PitchVel, s.Roll, s.RollVel, s.Surge, s.SurgeVel) = (pitch, 0f, roll, 0f, 0f, 0f);
 
         bool struck = m.Blow != s.Blow && m.Since < 0.3f && s.Blow >= 0;
@@ -367,7 +382,13 @@ public partial class DetailedUnits
         float side = Chance(id, 5) < 0.5f ? -1f : 1f, end = Chance(id, 8) < 0.5f ? -1f : 1f;
         // The lurch as it is holed, then over and down, faster and faster.
         float lurch = 0.13f * (1f - MathF.Exp(-4f * t) * MathF.Cos(5f * t));
-        if (m.Dragged) return (0.12f * end * lurch, side * (lurch + 0.3f * Ease(Math.Clamp(t / 2.5f, 0f, 1f))), 0f, 0f);
+        if (m.Dragged)
+        {
+            // Heaved at twice, a little lower each time, then down in one go, masts and all, on the side the arms pull from.
+            float heave = 0.2f * Ease(Math.Clamp((t - 0.1f) / 0.2f, 0f, 1f)) + 0.28f * Ease(Math.Clamp((t - 0.75f) / 0.2f, 0f, 1f));
+            float gone = Math.Max(0f, (t - 1.25f) / (KrakenRenderer.DragSeconds - 1.25f));
+            return (0f, 0f, heave + (c.Tall + 0.6f) * gone * gone, 0f);
+        }
         if (MathF.Abs(m.WaterFore - m.WaterAft) > 0.4f) end = MathF.Sign(m.WaterFore - m.WaterAft);
         float deep = Math.Max(0f, end > 0f ? m.WaterFore : m.WaterAft);
         float steep = MathF.Asin(Math.Clamp((deep + 0.4f * c.Deck) / (0.5f * c.Length), 0.1f, 0.66f)), lies = 0.42f + 0.35f * (0.72f - steep);
@@ -419,7 +440,7 @@ public partial class DetailedUnits
         (turn[0], at[0]) = (M3.Identity, c.Joint[0]);
         float k = Mix(Bundle, 1f, Ease(s.Set)), rest = 1f - k;
         bool heavy = Heavy(c);
-        int breaks = dead > MastBreaks && !m.Dragged ? Array.LastIndexOf(c.Kind, ShipBone.Mast) : -1;
+        int breaks = dead > MastBreaks ? Array.LastIndexOf(c.Kind, ShipBone.Mast) : -1;
         if (breaks >= 0 && !s.Broken)
         {
             s.Broken = true;

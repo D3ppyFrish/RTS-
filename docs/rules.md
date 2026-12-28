@@ -3342,11 +3342,11 @@ areas, and Orcs who beat a wolf keep it.
     (`BoatSystem.Watch.cs`). **Computer players** (`AiPlayer.Kraken.cs`) sail their other boats out of a rising ring and,
     when it grips a boat of theirs or an ally's, send their warships within 40 and the archers, casters and siege engines
     on the shore in reach at it (`KrakenStep`).
-  The game draws it whole (`KrakenRenderer.cs`): the shadow and wake under the water, the warning ring, eight arms rising
-  in a rippling wave round the ring, swaying and curling inward over it, the mantle heaving up with its great yellow
-  eyes on its prey, the arms sliding in to wrap the hull, over the rail and down onto the deck, squeezing as two free arms
-  rear up and lash about; the held boat shakes and is pulled lower (`KrakenRenderer.Hold`), and goes down fast in the arms
-  under a whirl of foam when it is dragged under. All numbers are first guesses for playtesting.
+  The game draws it whole (`KrakenRenderer.cs`, `KrakenBody.cs`, `KrakenSkin.cs`; see README): it glides to its prey under
+  the water, its rings glowing faintly, its arms rise in a ring round the boat and rear back before they close, go round the
+  hull and up the mast, and pull it over and lower (`KrakenRenderer.Hold`, `Haul`), while the free ones come down with the
+  rules' lashes; a boat dragged under loses its mast and goes down in its arms, and beaten off it flees in a cloud of ink.
+  All numbers are first guesses for playtesting.
 - **The warlord hunts you** (`WarlordTests`; `warlord` in `data/units.json`, `warlord` in its lair, `LairDef.Warlord`,
   `WarlordDef`, `MonsterSystem.Warlord.cs`): a named raider chief with a war camp in the grassland, one on every map but in
   Survival (`MonsterSystem.PlaceWarlords`, after every other lair). Unlike the hydra he does not visit every town in turn: he picks

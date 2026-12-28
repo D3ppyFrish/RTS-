@@ -3,592 +3,936 @@ using System.Collections.Generic;
 using Godot;
 using Rts.Sim;
 using Rts.Sim.Units;
+using Rts.Game.Detail;
+using static Rts.Game.KrakenBody;
 
 namespace Rts.Game;
 
 /// <summary>
-/// Draws the krakens (see <c>MonsterSystem.Kraken.cs</c>) in place of their unit model, all in boxes on one MultiMesh:
+/// Draws the krakens (see <c>MonsterSystem.Kraken.cs</c>) in place of their unit model, each a <see cref="KrakenBody"/>
+/// moving under its <see cref="KrakenSkin"/>. What the rules say it is doing is turned into what its arms and its mantle do:
 /// <list type="bullet">
-/// <item>Under the water (asleep, hunting, diving, resting) a dark shape gliding just under the surface, with a wake of
-/// foam behind it while it swims.</item>
-/// <item>Rising: the warning ring of churned, reddened foam round the prey, closing in as the time runs out, and its
-/// arms breaking the surface round the ring's edge, climbing and swaying, curling inward over the ring as they close. Its
-/// mantle and great yellow eyes come up out of the water.</item>
-/// <item>Gripping: the arms slide in from the ring and wrap the hull, coiling up over the rail and down onto the deck,
-/// squeezing in time with the crush; two free arms rear up and lash at the boats round it. The held boat shakes and is
-/// pulled lower and lower (<see cref="Hold"/>, read by <see cref="UnitRenderer.DeckOffset"/>).</item>
-/// <item>Dragged under: the arms stay wrapped round the hull as it goes down, and a whirl of foam closes over it.</item>
-/// <item>Thrashing: the arms whip about the mantle and the water boils white before it sinks out of sight.</item>
+/// <item>Under the water (asleep, hunting, resting) it swims as a squid does, mantle first, its arms trailing, spread and
+/// snapped together at every stroke, the rings on its skin glowing faintly up through the water.</item>
+/// <item>Rising: a whirl of foam closes round the prey as the time runs out; the arms break the surface one after
+/// another round it, tips first, and stand swaying over it, its mantle heaves up behind them, and they rear back before
+/// they close.</item>
+/// <item>Gripping: they are thrown over the deck, slide down the far side, round the keel and round again, and one winds
+/// up the mast. It squeezes in long pulls, muscle running along the arms, the boat heeling over to it lower at
+/// each (<see cref="Hold"/>, <see cref="Haul"/>), while the two arms left free rear back and come down on whoever comes
+/// to help, in time with the rules' blows.</item>
+/// <item>Dragged under: it heaves at the boat twice, the mast goes, and it takes it down in one go.</item>
+/// <item>Thrashing: it recoils, arms flung wide in a cloud of ink if it was beaten off, then beats the water white.</item>
+/// <item>Killed: it stiffens, its arms fall slack on the water one by one, its mantle rolls over, the colour goes out of
+/// it, and it floats there a while before it sinks, turning slowly, for the last time.</item>
 /// </list>
-/// Every change is eased over a few frames, so nothing pops. Only a look: the simulation does not know about it.
+/// Only a look: the simulation does not know about it.
 /// </summary>
 public partial class KrakenRenderer : Node3D
 {
-    private const int FloatsPerInstance = 16; // 12 transform + 4 colour
-    private const int Arms = 8;
-    private const int Segments = 14;
-    /// <summary>How much bigger than a man's scale the kraken is drawn, to stand beside the boats (drawn
-    /// <see cref="UnitModels.BoatScale"/> times larger).</summary>
-    private const float Size = 2.8f;
     /// <summary>Seconds a boat dragged under is drawn going down in the arms.</summary>
-    public const float DragSeconds = 2.6f;
+    public const float DragSeconds = 3f;
+    /// <summary>Seconds from one pull at a boat it holds to the next.</summary>
+    private const float PullEvery = 1.7f;
+    /// <summary>Seconds a dead one floats before it starts to sink, and until nothing is left to see.</summary>
+    private const float FloatsFor = 7f, DeadFor = 14f;
+    /// <summary>Seconds before the arms close that they rear back, and before a free arm's blow that it does.</summary>
+    private const float Rears = 0.55f, WindUp = 0.75f;
+    private const float Bs = ChunkMesher.BlockSize;
 
-    private static readonly Color Skin = new(0.30f, 0.11f, 0.15f);
-    private static readonly Color SkinDark = new(0.16f, 0.05f, 0.09f);
-    private static readonly Color SkinLight = new(0.48f, 0.24f, 0.25f);
-    private static readonly Color Sucker = new(0.82f, 0.62f, 0.55f);
-    private static readonly Color Eye = new(1.0f, 0.84f, 0.18f);
-    private static readonly Color Pupil = new(0.05f, 0.03f, 0.03f);
-    private static readonly Color Foam = new(0.90f, 0.94f, 0.96f);
-    private static readonly Color WarnFoam = new(0.95f, 0.52f, 0.46f);
-    private static readonly Color Shadow = new(0.04f, 0.07f, 0.10f);
+    private enum Act : byte { Deep, Rising, Gripping, Dragging, Thrashing, Diving, Dying }
+
+    private const string PoolCode = @"
+shader_type spatial;
+render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float slice_y = 100000.0;
+// How far the ring has closed, how plain it is to see, and whether it is a warning (0) or the hole a boat went down by (1).
+uniform float closing = 0.0;
+uniform float strength = 1.0;
+uniform float whirl = 0.0;
+varying float v_world_y;
+float hash(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void vertex() { v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
+void fragment() {
+    if (v_world_y > slice_y) discard;
+    // 1 is where the arms stand.
+    vec2 d = (UV * 2.0 - 1.0) * 1.35;
+    float r = length(d), spin = TIME * (0.5 + 1.1 * closing);
+    // The same point of the water, carried round: faster the nearer the middle.
+    float turn = spin / max(r, 0.25);
+    vec2 q = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * d;
+    float n = 0.6 * noise(q * 5.0) + 0.4 * noise(q * 11.0 + 4.0);
+    // Arms of foam winding in to the middle.
+    float a = atan(d.y, d.x);
+    float wound = sin(a * 4.0 + 6.0 * log(max(r, 0.02)) + spin * 3.4 + 1.5 * n);
+    float arms = smoothstep(0.35, 0.95, wound * 0.75 + n * 0.45) * smoothstep(0.04, 0.22, r) * smoothstep(1.02, 0.7, r);
+    // The ring the arms stand in: churned foam, heavier as it closes.
+    float wide = mix(0.045, 0.1, closing);
+    float rim = smoothstep(wide * 1.6, wide * 0.3, abs(r - 1.0 + 0.05 * (n - 0.5))) * (0.35 + 0.9 * n) * (1.0 - whirl);
+    // A second ring drawing in: when it reaches the middle they close.
+    float at = mix(0.98, 0.12, closing);
+    float soon = smoothstep(0.055, 0.015, abs(r - at)) * (0.65 + 0.35 * sin(a * 24.0 + spin * 8.0)) * (1.0 - whirl);
+    // The water dark over what is coming up, or down the hole of the whirl.
+    float hole = smoothstep(1.0, 0.1, r) * mix(0.35 + 0.35 * closing, 0.75, whirl);
+    float foam = clamp(max(arms * mix(0.35 + 0.45 * closing, 0.95, whirl), rim), 0.0, 1.0);
+    vec3 red = vec3(0.95, 0.20, 0.12), white = vec3(0.80, 0.88, 0.94);
+    vec3 c = mix(vec3(0.004, 0.012, 0.025), mix(white, red, 0.6 * rim * (1.0 - whirl)), foam);
+    float alpha = max(foam * 0.9, hole);
+    c = mix(c, red, soon);
+    alpha = max(alpha, soon * 0.85);
+    EMISSION = red * (soon * 0.5 + 0.22 * rim * (1.0 - whirl) * (0.6 + 0.4 * sin(TIME * (5.0 + 9.0 * closing))));
+    ALBEDO = c;
+    ALPHA = clamp(alpha * strength * smoothstep(1.34, 1.15, r), 0.0, 1.0);
+    ROUGHNESS = 0.5;
+}
+";
+
+    /// <summary>What one kraken (by unit id) looks like now.</summary>
+    private sealed class Look
+    {
+        public int Id, Unit;
+        public KrakenBody Body = null!;
+        public KrakenSkin Skin = null!;
+        public MeshInstance3D Pool = null!;
+        public ShaderMaterial PoolLook = null!;
+        public Act Act;
+        /// <summary>Seconds it has been at that, and at all.</summary>
+        public float T, Age;
+        /// <summary>Where its mantle sits (on the water), the way it faces and the way it swims.</summary>
+        public Vector3 Place, Front = Vector3.Back, Way = Vector3.Back;
+        /// <summary>How far its mantle is up out of the water (0..1).</summary>
+        public float Up;
+        public float Water;
+        /// <summary>The middle of the ring its arms stand in, and how wide that is (metres).</summary>
+        public Vector3 Ring;
+        public float Radius;
+        /// <summary>The boat in its arms (a unit id), or the one it is taking down.</summary>
+        public int Held;
+        public bool Masted;
+        public int Hp;
+        public float Hurt, Swims, Whirl, Churn;
+        /// <summary>How much further down than it swims it still is (metres), after going under.</summary>
+        public float Sunk;
+        public Vector3 WhirlAt;
+        /// <summary>Which of the rules' lashes comes next, and where it falls.</summary>
+        public int Lash = -1;
+        public Vector3 LashAt;
+        public bool Inked, Shown, WasIn;
+        public readonly float[] Foam = new float[Arms], Ripple = new float[Arms], Drops = new float[Arms];
+        public readonly bool[] Broke = new bool[Arms];
+    }
 
     private Simulation _sim = null!;
     private FogOfWar _fog = null!;
-    private MultiMesh _mesh = null!;
-    private float[] _buffer = Array.Empty<float>();
-    private int _count;
-    private float _time;
-
-    // What each kraken (by unit id) looks like now, eased toward what it is doing.
-    private sealed class Look
-    {
-        public float Up;      // the mantle out of the water: 0 under, 1 up
-        public float Arms;    // how far the arms are out of the water: 0 to 1
-        public float Wrap;    // how far round the held hull they are: 0 to 1
-        public float Thrash;  // how wildly they whip about: 0 to 1
-        public Vector2 Ring;  // the middle the arms rise round (blocks)
-        public float Radius;  // the ring's radius (blocks)
-        public Vector2 Held;  // the held boat's middle (blocks) and its hull's half width
-        public float HeldWidth;
-        public float HeldY;
-        public int HeldId;
-        public bool Seen;
-    }
-
+    private SplashRenderer _water = null!;
     private readonly Dictionary<int, Look> _looks = new();
-    // Boats going down in a kraken's arms: where, how wide, since when (seconds of _time).
-    private readonly List<(int Id, Vector2 At, float Width, float Y, float Water, float Since)> _sinking = new();
-    private readonly HashSet<int> _sinkingIds = new();
+    private readonly List<int> _over = new();
+    private readonly HashSet<int> _done = new();
+    private readonly RandomNumberGenerator _random = new();
+    private static readonly Dictionary<int, (float Down, Vector2 Pull, float Wring)> Holds = new();
+    private float _slice = 100000f, _time;
+    private int _breached, _wraps, _masts, _pulls, _lashes, _slaps, _inked, _dragged, _died, _limp;
 
-    /// <summary>The renderer the game draws with, for <see cref="Hold"/> and <see cref="DraggedDown"/>.</summary>
+    /// <summary>The renderer the game draws with.</summary>
     public static KrakenRenderer? Current { get; private set; }
 
-    public void Init(Simulation sim, FogOfWar fog)
+    /// <summary>For the scripted <c>print</c>: krakens drawn, arms that broke the surface, arms thrown round hulls and masts, pulls at a boat, lashes and slaps come down, clouds of ink, boats taken under, krakens killed and arms gone slack.</summary>
+    public string Describe()
     {
-        _sim = sim;
-        _fog = fog;
+        int up = 0;
+        foreach (var l in _looks.Values) if (l.Shown) up++;
+        return $"krakens_drawn={up} kraken_arms={_breached} kraken_wraps={_wraps} kraken_masts={_masts} kraken_pulls={_pulls} kraken_lashed={_lashes} kraken_slaps={_slaps} kraken_ink={_inked} kraken_drags={_dragged} kraken_deaths={_died} kraken_slack={_limp}";
+    }
+
+    public void Init(Simulation sim, FogOfWar fog, SplashRenderer water)
+    {
+        (_sim, _fog, _water) = (sim, fog, water);
+        _random.Seed = 5;
+        Holds.Clear();
         Current = this;
-        var material = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.55f };
-        _mesh = new MultiMesh
-        {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            UseColors = true,
-            Mesh = new BoxMesh { Size = Vector3.One },
-        };
-        var worldBox = new Aabb(new Vector3(-8, -8, -8),
-            new Vector3(sim.World.SizeX + 16, sim.World.SizeY + 16, sim.World.SizeZ + 16) * ChunkMesher.BlockSize);
-        AddChild(new MultiMeshInstance3D
-        {
-            Multimesh = _mesh, MaterialOverride = material, CustomAabb = worldBox,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
     }
 
     public override void _ExitTree()
     {
-        if (Current == this) Current = null;
+        if (Current != this) return;
+        Current = null;
+        Holds.Clear();
     }
 
-    /// <summary>
-    /// How far down (blocks) a boat held in a kraken's arms is pulled, with its shaking: a little at first, more as the
-    /// grip goes on. 0 for a boat nobody holds.
-    /// </summary>
-    public static float Hold(Simulation sim, int i)
+    /// <summary>Cuts away everything above world height <paramref name="y"/> (metres).</summary>
+    public void SetSlice(float y)
     {
-        if (sim.Monsters.Krakens.Count == 0 || sim.Monsters.GripOn(i) is not { } k) return 0f;
-        var def = k.Lair.Monster.Lair!.Kraken!;
-        float t = Math.Clamp((sim.Tick - k.Since) / (float)Math.Max(1, def.GripTicks), 0f, 1f);
-        float ms = Time.GetTicksMsec() * 0.001f;
-        float shake = (0.05f + 0.07f * t) * Mathf.Sin(ms * 23f + sim.Units.Id[i]) + 0.03f * Mathf.Sin(ms * 37f);
-        return -0.15f - 0.55f * t * t + shake;
+        _slice = y;
+        foreach (var l in _looks.Values)
+        {
+            l.Skin.SetSlice(y);
+            l.PoolLook.SetShaderParameter("slice_y", y);
+        }
     }
 
-    /// <summary>True if boat id is one going down in a kraken's arms: its wreck sinks fast instead of settling.</summary>
-    public static bool DraggedDown(int id) => Current != null && Current._sinkingIds.Contains(id);
+    /// <summary>How far down (blocks; negative) a boat held in a kraken's arms is pulled: a little at first, lower with every pull. 0 for a boat nobody holds.</summary>
+    public static float Hold(Simulation sim, int i) => Holds.Count > 0 && Holds.TryGetValue(sim.Units.Id[i], out var h) ? h.Down : 0f;
 
-    public void UpdateFrame(float alpha, float delta)
+    /// <summary>How far a boat held in a kraken's arms, heading <paramref name="yaw"/>, is heeled over (nose down, its +x side up: radians).</summary>
+    public static (float Pitch, float Roll) Haul(int id, float yaw)
     {
-        _count = 0;
-        _time += delta;
-        var krakens = _sim.Monsters.Krakens;
-        if (krakens.Count == 0 && _sinking.Count == 0)
-        {
-            Flush();
-            return;
-        }
-        var u = _sim.Units;
-        float bs = ChunkMesher.BlockSize;
-        float ease = 1f - Mathf.Exp(-delta * 5f);
-        foreach (var k in krakens)
-        {
-            int i = u.IndexOf(k.Unit);
-            if (k.Done || i < 0) { _looks.Remove(k.Unit); continue; }
-            var def = k.Lair.Monster.Lair!.Kraken!;
-            if (!_looks.TryGetValue(k.Unit, out var look)) _looks[k.Unit] = look = new Look();
-            var at = new Vector2(Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha), Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha));
-            float water = u.Y[i] - LowPolyMesher.WaterDrop;
-            bool up = MonsterSystem.Surfaced(k);
-            float since = (_sim.Tick - k.Since + alpha) / Simulation.TicksPerSecond;
-
-            // Where the arms rise and what they hold.
-            var ring = new Vector2(k.RiseX.ToFloat(), k.RiseZ.ToFloat());
-            if (!look.Seen || look.Arms < 0.02f) look.Ring = up ? ring : at;
-            look.Ring = look.Ring.Lerp(up ? ring : at, ease);
-            look.Seen = true;
-            int held = k.Gripped != 0 ? u.IndexOf(k.Gripped) : -1;
-            if (held >= 0)
-            {
-                var h = new Vector2(Mathf.Lerp(u.PrevX[held].ToFloat(), u.X[held].ToFloat(), alpha), Mathf.Lerp(u.PrevZ[held].ToFloat(), u.Z[held].ToFloat(), alpha));
-                if (look.HeldId != k.Gripped) (look.Held, look.HeldId) = (h, k.Gripped);
-                look.Held = look.Held.Lerp(h, ease);
-                look.HeldWidth = HalfWidth(_sim.Content.Units[u.Def[held]].Model) / bs;
-                look.HeldY = u.Y[held] + UnitRenderer.DeckOffset(_sim, held) + UnitModels.DeckHeight(_sim.Content.Units[u.Def[held]].Model);
-            }
-            // A boat it held is gone: if it was dragged under, it goes down wrapped in the arms.
-            if (look.HeldId != 0 && held < 0)
-            {
-                if (WasDragged(look.HeldId) && _sinkingIds.Add(look.HeldId))
-                    _sinking.Add((look.HeldId, look.Held, look.HeldWidth, look.HeldY, water, _time));
-                look.HeldId = 0;
-            }
-
-            float armsTo = k.State switch
-            {
-                KrakenState.Rising => Mathf.SmoothStep(0f, 1f, Math.Min(1f, since / Math.Max(0.1f, def.RiseTicks / (float)Simulation.TicksPerSecond))),
-                KrakenState.Gripping or KrakenState.Thrashing => 1f,
-                _ => 0f,
-            };
-            look.Up = Mathf.MoveToward(look.Up, up ? 1f : 0f, delta * (up ? 0.9f : 1.4f));
-            look.Arms = Mathf.MoveToward(look.Arms, armsTo, delta * (armsTo > look.Arms ? 2.5f : 1.6f));
-            look.Wrap = Mathf.MoveToward(look.Wrap, k.State == KrakenState.Gripping && held >= 0 ? 1f : 0f, delta * 1.8f);
-            look.Thrash = Mathf.MoveToward(look.Thrash, k.State == KrakenState.Thrashing ? 1f : 0f, delta * 3f);
-            look.Radius = def.Radius;
-
-            if (!_fog.Shows(i) && !_fog.Sees((int)MathF.Floor(look.Ring.X), (int)MathF.Floor(look.Ring.Y))) continue;
-
-            if (look.Up < 0.98f) DrawShadow(i, at, water, 1f - look.Up);
-            if (k.State == KrakenState.Rising) DrawWarning(look.Ring, water, def.Radius, since, def.RiseTicks / (float)Simulation.TicksPerSecond);
-            if (look.Up > 0.01f) DrawMantle(at, look.Ring, look.Wrap > 0.05f ? look.Held : look.Ring, water, look.Up, look.Thrash, k.Unit);
-            if (look.Arms > 0.01f) DrawArms(look, at, water, k.Unit, since);
-            if (look.Up > 0.05f || look.Arms > 0.05f) DrawChurn(at, water, Math.Max(look.Up, look.Arms) * (0.6f + look.Thrash), k.Unit);
-        }
-
-        // Boats going down in the arms.
-        for (int s = _sinking.Count - 1; s >= 0; s--)
-        {
-            var (id, at, width, y, sea, since) = _sinking[s];
-            float t = _time - since;
-            if (t > DragSeconds + 4f)
-            {
-                _sinking.RemoveAt(s);
-                _sinkingIds.Remove(id);
-                continue;
-            }
-            if (t > DragSeconds || !_fog.Sees((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y))) continue;
-            float down = t / DragSeconds;
-            float deck = y - 2.2f * down * down;
-            DrawWrapped(at, width, deck, sea, 1f, id, 0.6f, 1f - down * 0.3f);
-            DrawWhirl(at, sea, width + 1f, t, 1f - down * 0.5f);
-        }
-        Flush();
+        if (Holds.Count == 0 || !Holds.TryGetValue(id, out var h)) return default;
+        float s = MathF.Sin(yaw), c = MathF.Cos(yaw);
+        return (h.Pull.X * s + h.Pull.Y * c + 0.4f * h.Wring, -1.4f * (h.Pull.X * c - h.Pull.Y * s) + h.Wring);
     }
 
-    private bool WasDragged(int id)
+    /// <summary>Whether the boat that was unit <paramref name="id"/> went down in a kraken's arms.</summary>
+    public static bool DraggedDown(Simulation sim, int id)
     {
-        foreach (var d in _sim.Monsters.DraggedUnder)
-            if (d.Boat == id) return true;
+        foreach (var d in sim.Monsters.DraggedUnder) if (d.Boat == id) return true;
         return false;
     }
 
-    // A dark shape gliding just under the surface, and a wake behind it while it swims.
-    private void DrawShadow(int i, Vector2 at, float water, float strength)
+    private float R(float from, float to) => _random.RandfRange(from, to);
+    private static Vector3 Level(Vector3 v) => new(v.X, 0f, v.Z);
+    private static float Toward(float a, float b, float by) => Mathf.MoveToward(a, b, by);
+
+    public void UpdateFrame(float alpha, float delta)
+    {
+        _time += delta;
+        var krakens = _sim.Monsters.Krakens;
+        Holds.Clear();
+        if (krakens.Count == 0 && _looks.Count == 0) return;
+        var u = _sim.Units;
+        foreach (var k in krakens)
+        {
+            if (_done.Contains(k.Unit)) continue;
+            int i = u.IndexOf(k.Unit);
+            bool dead = k.Done || i < 0 || u.Hp[i] <= 0;
+            if (!_looks.TryGetValue(k.Unit, out var l))
+            {
+                if (dead) { _done.Add(k.Unit); continue; }
+                _looks[k.Unit] = l = Make(k.Unit);
+            }
+            Step(l, k, i, dead, alpha, delta);
+        }
+        _over.Clear();
+        foreach (var (id, l) in _looks) if (l.Act == Act.Dying && l.T > DeadFor) _over.Add(id);
+        foreach (int id in _over)
+        {
+            _looks[id].Skin.QueueFree();
+            _looks[id].Pool.QueueFree();
+            _looks.Remove(id);
+            _done.Add(id);
+        }
+    }
+
+    private Look Make(int id)
+    {
+        var l = new Look { Id = id, Unit = id, Body = new KrakenBody(id), Skin = new KrakenSkin(id), PoolLook = new ShaderMaterial { Shader = _poolShader ??= new Shader { Code = PoolCode }, RenderPriority = 10 } };
+        l.Pool = new MeshInstance3D { Mesh = new PlaneMesh { Size = Vector2.One * 2f }, MaterialOverride = l.PoolLook, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        AddChild(l.Skin);
+        AddChild(l.Pool);
+        l.Skin.SetSlice(_slice);
+        l.PoolLook.SetShaderParameter("slice_y", _slice);
+        return l;
+    }
+    private static Shader? _poolShader;
+
+    // ---- What it is doing ----------------------------------------------------------------------------------------
+
+    private void Step(Look l, Kraken k, int i, bool dead, float alpha, float delta)
     {
         var u = _sim.Units;
-        float bs = ChunkMesher.BlockSize;
-        float fx = u.FaceX[i].ToFloat(), fz = u.FaceZ[i].ToFloat();
-        float f = Mathf.Sqrt(fx * fx + fz * fz);
-        if (f < 1e-5f) (fx, fz, f) = (1f, 0f, 1f);
-        var dir = new Vector2(fx / f, fz / f);
-        var side = new Vector2(-dir.Y, dir.X);
-        float y = (water - 0.35f) * bs;
-        float pulse = 1f + 0.08f * Mathf.Sin(_time * 1.6f + u.Id[i]);
-        // The body: an elongated dark mass, its arms trailing behind in a fan.
-        AddFlat(at, dir, y, 3.2f * Size * pulse * strength, 2.2f * Size * strength, Shadow);
-        AddFlat(at - dir * 2.2f * Size, dir, y - 0.02f, 3.6f * Size * strength, 1.4f * Size * strength, Shadow);
-        for (int a = -2; a <= 2; a++)
+        var def = k.Lair.Monster.Lair!.Kraken!;
+        var at = l.Place;
+        float speed = 0f;
+        if (i >= 0)
         {
-            float wave = 0.4f * Mathf.Sin(_time * 3f + a * 1.3f);
-            var tip = at - dir * (5f + Math.Abs(a) * 0.4f) * Size + side * (a * 0.9f + wave) * Size;
-            var from = at - dir * 2.5f * Size;
-            AddSegment(new Vector3(from.X * bs, y - 0.03f, from.Y * bs), new Vector3(tip.X * bs, y - 0.03f, tip.Y * bs), 0.28f * Size * strength, Shadow, flat: true);
+            l.Water = (u.Y[i] - LowPolyMesher.WaterDrop) * Bs;
+            at = new Vector3(Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha) * Bs, l.Water, Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha) * Bs);
+            var gone = new Vector3((u.X[i] - u.PrevX[i]).ToFloat(), 0f, (u.Z[i] - u.PrevZ[i]).ToFloat());
+            speed = gone.Length() * Bs * Simulation.TicksPerSecond;
+            var way = speed > 0.05f ? gone.Normalized() : l.Way;
+            // It comes about in a curve.
+            l.Way = Level(l.Way.Lerp(way, 1f - MathF.Exp(-3f * delta)));
+            l.Way = l.Way.LengthSquared() > 1e-3f ? l.Way.Normalized() : way;
         }
-        // Swimming: a V of foam behind it on the surface.
-        float speed = new Vector2(u.X[i].ToFloat() - u.PrevX[i].ToFloat(), u.Z[i].ToFloat() - u.PrevZ[i].ToFloat()).Length();
-        if (speed < 0.01f) return;
-        float ws = (water + 0.02f) * bs;
-        for (int n = 0; n < 6; n++)
+        l.Age += delta;
+        float since = (_sim.Tick - k.Since + alpha) / Simulation.TicksPerSecond;
+
+        // From one thing to the next.
+        var act = l.Act;
+        if (dead) act = Act.Dying;
+        else if (l.Held != 0 && k.Gripped != l.Held && l.Act == Act.Gripping && DraggedDown(_sim, l.Held)) act = Act.Dragging;
+        else if (l.Act == Act.Dragging && l.T < DragSeconds && k.State != KrakenState.Rising) act = Act.Dragging;
+        else act = k.State switch
         {
-            float back = (1.5f + n * 1.1f) * Size;
-            float spread = 0.5f + n * 0.45f;
-            float fade = 1f - n / 6f;
-            var c = Foam.Lerp(Shadow, 0.35f + 0.5f * (1f - fade));
-            foreach (int sgn in new[] { -1, 1 })
+            KrakenState.Rising => Act.Rising,
+            KrakenState.Gripping => Act.Gripping,
+            KrakenState.Thrashing => Act.Thrashing,
+            _ => l.Act is Act.Deep or Act.Dragging || l.Act == Act.Diving && l.T > 2.6f || !l.Body.Placed ? Act.Deep : Act.Diving,
+        };
+        if (act == Act.Dying && l.Act != Act.Dying && (l.Act == Act.Deep || !l.Body.Placed)) l.T = l.Up = 0f; // killed where nobody saw it: it comes up to float
+        if (act != l.Act || l.Age <= delta)
+        {
+            var was = l.Act;
+            (l.Act, l.T) = (act, 0f);
+            Begin(l, k, was, at);
+        }
+        else l.T += delta;
+        // The rules' clock where what it does is over at a set time.
+        if (act is Act.Rising or Act.Gripping or Act.Thrashing) l.T = since;
+
+        bool seen = _fog.Sees((int)MathF.Floor(l.Ring.X / Bs), (int)MathF.Floor(l.Ring.Z / Bs)) && act != Act.Deep || i >= 0 && _fog.Shows(i) || act == Act.Dying && _fog.Sees((int)MathF.Floor(l.Place.X / Bs), (int)MathF.Floor(l.Place.Z / Bs));
+        if (!seen) l.Body.Placed = false;
+        l.Shown = seen;
+
+        // Struck: it flinches, pale for a moment.
+        if (i >= 0)
+        {
+            int hp = u.Hp[i];
+            if (hp < l.Hp - 2 && act is not (Act.Deep or Act.Diving) && seen)
             {
-                var p = at - dir * back + side * (sgn * spread);
-                AddBox(new Vector3(p.X * bs, ws, p.Y * bs), new Vector3(0.35f * fade + 0.1f, 0.03f, 0.5f), c);
+                float hard = Math.Clamp((l.Hp - hp) / 60f, 0.25f, 1f);
+                if (l.Hurt < 0.5f)
+                {
+                    l.Body.Jolt(-l.Front * 0.4f + Vector3.Up * 0.3f, 2.4f * hard, _sim.Units.Hp[i]);
+                    _water.Blooded(l.Place + new Vector3(R(-1f, 1f), 0.012f, R(-1f, 1f)) * 1.3f, 0.4f, 1.6f, 6f, 0.7f);
+                }
+                l.Hurt = Math.Max(l.Hurt, hard);
             }
+            l.Hp = hp;
+        }
+        l.Hurt = Math.Max(0f, l.Hurt - 2.4f * delta);
+
+        // Out of sight in the deep there is nothing to work out.
+        if (!seen && act == Act.Deep)
+        {
+            l.Skin.Visible = l.Pool.Visible = false;
+            l.Ring = at;
+            return;
+        }
+        float swim = 0f;
+        switch (act)
+        {
+            case Act.Deep: Deep(l, at, speed, delta); swim = 1f; break;
+            case Act.Rising: Rising(l, def, delta); break;
+            case Act.Gripping: Gripping(l, k, def, i, alpha, delta); break;
+            case Act.Dragging: Dragging(l, delta); break;
+            case Act.Thrashing: Thrashing(l, def, delta); break;
+            case Act.Diving: Diving(l, at, delta); break;
+            case Act.Dying: Dying(l, delta); break;
+        }
+        // Swimming, its eyes are on top; up in the water, ahead.
+        var front = swim > 0f ? Vector3.Up : l.Front;
+        l.Body.Front = l.Body.Placed ? l.Body.Front.Lerp(front, 1f - MathF.Exp(-2.6f * delta)).Normalized() : front;
+        l.Body.Full = 1f + 0.05f * MathF.Sin(1.35f * _time + l.Id) + 0.12f * l.Hurt;
+
+        l.Skin.Visible = seen;
+        Pool(l, def, seen);
+        if (!seen) return;
+        l.Body.Move(delta);
+        Splashes(l, delta);
+        Face(l, k, i, delta);
+        l.Skin.Cover(l.Body, delta, _time);
+    }
+
+    /// <summary>What it does the moment it turns to something else.</summary>
+    private void Begin(Look l, Kraken k, Act was, Vector3 at)
+    {
+        switch (l.Act)
+        {
+            case Act.Deep:
+                // Gone from sight down there: it comes back up into view swimming.
+                if (was != Act.Deep) (l.Sunk, l.Up, l.Body.Placed) = (4.5f, 0f, false);
+                break;
+            case Act.Rising:
+                l.Ring = new Vector3(k.RiseX.ToFloat() * Bs, l.Water, k.RiseZ.ToFloat() * Bs);
+                Stand(l, at, l.Ring, l.Radius + 0.4f);
+                l.Up = 0f;
+                l.Inked = false;
+                Array.Clear(l.Broke);
+                break;
+            case Act.Gripping:
+                l.Held = k.Gripped;
+                if (Boat(l.Held) is { } boat) TakeHold(l, boat, at);
+                l.Lash = -1;
+                break;
+            case Act.Dragging:
+                _dragged++;
+                l.WhirlAt = Boat(l.Held) is { } sunk ? sunk.Lie.Origin with { Y = l.Water } : l.Ring;
+                break;
+            case Act.Thrashing:
+                foreach (var arm in l.Body.Arm8) (arm.Blow, arm.Landed) = (-1, false);
+                // Beaten off a boat it held, it lets go in a cloud of ink.
+                if (was == Act.Gripping) Squirt(l);
+                l.Held = 0;
+                if (was is Act.Deep or Act.Diving) Stand(l, at, l.Ring, 2.6f);
+                break;
+            case Act.Diving:
+                if (was == Act.Gripping) Squirt(l);
+                l.Held = 0;
+                break;
+            case Act.Dying:
+                _died++;
+                l.Held = 0;
+                if (was is Act.Deep) l.Place = l.Ring = at with { Y = l.Water };
+                l.Body.Jolt(Vector3.Up * 0.6f, 5f, l.Id);
+                break;
         }
     }
 
-    // The warning: a ring of reddened churned foam on the water round the prey, its gaps closing as the arms come up.
-    private void DrawWarning(Vector2 middle, float water, int radius, float since, float rise)
+    private void Squirt(Look l)
     {
-        float bs = ChunkMesher.BlockSize;
-        float left = Math.Clamp(1f - since / Math.Max(0.1f, rise), 0f, 1f);
-        float y = (water + 0.03f) * bs;
-        int dots = 48;
-        float spin = _time * 0.6f;
-        for (int d = 0; d < dots; d++)
+        if (l.Inked) return;
+        l.Inked = true;
+        _inked++;
+        var on = l.Place + Vector3.Up * 0.012f;
+        for (int n = 0; n < 26; n++)
         {
-            float a = d * Mathf.Tau / dots + spin;
-            // The ring fills in as the time runs out: at first every other dot, at the end all of them.
-            if (left > 0.5f && d % 2 == 1) continue;
-            float wob = 0.15f * Mathf.Sin(_time * 4f + d * 0.7f);
-            var p = middle + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (radius + wob);
-            float s = 0.35f + 0.25f * (1f - left) + 0.1f * Mathf.Sin(_time * 7f + d);
-            AddBox(new Vector3(p.X * bs, y, p.Y * bs), new Vector3(s, 0.05f, s), WarnFoam.Lerp(Foam, 0.3f * left));
-        }
-        // An inner ring, pulsing faster as it closes, so the danger reads at a glance.
-        float pulse = 0.5f + 0.5f * Mathf.Sin(_time * (4f + 10f * (1f - left)));
-        for (int d = 0; d < 24; d++)
-        {
-            float a = d * Mathf.Tau / 24f - spin * 1.5f;
-            var p = middle + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (radius * (0.55f + 0.3f * left));
-            AddBox(new Vector3(p.X * bs, y, p.Y * bs), new Vector3(0.22f, 0.04f, 0.22f), WarnFoam.Lerp(Shadow, 0.5f * (1f - pulse)));
+            float a = n * MathF.Tau / 13f + R(-0.3f, 0.3f);
+            var out_ = new Vector3(MathF.Cos(a), 0f, MathF.Sin(a));
+            // Out in jets first, then rolling on by itself.
+            _water.Squirt(on + out_ * R(0.3f, 1.4f), out_ * (n < 13 ? R(1.8f, 3.2f) : R(0.4f, 1.4f)), R(0.6f, 1.1f), R(1.8f, 3.6f), 13f, 0.92f);
         }
     }
 
-    // The mantle: a great rounded dome of mottled skin heaving out of the water, its bulbous crown leaning back, two huge
-    // yellow eyes low on its front turned on its prey.
-    private void DrawMantle(Vector2 at, Vector2 ring, Vector2 looking, float water, float up, float thrash, int id)
+    /// <summary>Picks where its mantle sits to reach <paramref name="over"/> from: <paramref name="off"/> metres away at least, on the side it came from, or else where there is water.</summary>
+    private void Stand(Look l, Vector3 at, Vector3 over, float off)
     {
-        const float S = Size;
-        float bs = ChunkMesher.BlockSize;
-        float lift = Mathf.SmoothStep(0f, 1f, up);
-        float breathe = 0.05f * Mathf.Sin(_time * 1.1f + id);
-        float heave = 0.15f * Mathf.Sin(_time * 1.3f + id) + thrash * 0.35f * Mathf.Sin(_time * 9f);
-        // Rising out of the water: from wholly under to the eyes and the dome above it, the rest of it below.
-        float baseY = water - 2.8f * S + 2.5f * S * lift + heave;
-        var look = looking - at;
-        if (look.LengthSquared() < 0.01f) look = ring - at;
-        if (look.LengthSquared() < 0.01f) look = new Vector2(1, 0);
-        var dir = look.Normalized();
-        var side = new Vector2(-dir.Y, dir.X);
-        // The head: a rounded dome in thin layers (each an octagon, two slabs turned 45 degrees apart), and behind it the
-        // crown, the long bag of its body swelling up and back.
-        const int layers = 9;
-        float tall = 2.2f * S, wide = 1.45f * S;
-        for (int l = 0; l < layers; l++)
+        var from = Level(at - over);
+        from = from.LengthSquared() > 0.05f ? from.Normalized() : -l.Way;
+        off = Math.Max(off, Level(at - over).Length());
+        for (int n = 0; n < 13; n++)
         {
-            float h = (l + 0.5f) / layers;
-            float y = (baseY + h * tall) * bs;
-            if (y < (water - 0.5f * S) * bs) continue;
-            float r = wide * Mathf.Sqrt(Math.Max(0.05f, 1f - h * h)) * (1f + breathe);
-            var mid = at + dir * (0.25f * S * (1f - h));
-            var c = h < 0.3f ? SkinDark.Lerp(Skin, 0.7f) : Skin.Lerp(SkinLight, 0.35f * h);
-            AddSlab(mid, dir, y, r * 2f, r * 1.8f, tall / layers + 0.02f, c);
-            AddSlab(mid, dir.Rotated(Mathf.Pi / 4f), y, r * 1.9f, r * 1.9f, tall / layers + 0.02f, c);
+            float a = (n + 1) / 2 * (n % 2 == 0 ? 1f : -1f) * MathF.PI / 6f;
+            var way = from.Rotated(Vector3.Up, a);
+            var place = over + way * off;
+            if (!Wet(place) || !Wet(place + way * 1.4f) || !Wet(place + way.Cross(Vector3.Up) * 1.2f) || !Wet(place - way.Cross(Vector3.Up) * 1.2f)) continue;
+            (l.Place, l.Front) = (place with { Y = l.Water }, -way);
+            return;
         }
-        for (int l = 0; l < layers; l++)
+        (l.Place, l.Front) = ((over + from * off) with { Y = l.Water }, -from);
+    }
+
+    private bool Wet(Vector3 at) => _sim.Boats.Surface((int)MathF.Floor(at.X / Bs), (int)MathF.Floor(at.Z / Bs)) >= 0;
+
+    // ---- The boat it holds ---------------------------------------------------------------------------------------
+
+    /// <summary>A boat as its arms find it: how it lies, its length, width and deck, and its mast.</summary>
+    private readonly record struct Hull(Transform3D Lie, float Length, float Beam, float Deck, Vector3 Foot, Vector3 Top, bool HasMast);
+
+    private Hull? Boat(int id)
+    {
+        if (DetailedUnits.BerthOf(id) is { } berth)
         {
-            // The bag rises steeply up and back from behind the eyes, rounded at the top, tapering to its tip.
-            float h = (l + 0.5f) / layers;
-            float r = 1.2f * S * Mathf.Sqrt(Math.Max(0.04f, 1f - h * h * 0.85f)) * (1f - 0.35f * h) * (1f + breathe * 1.5f);
-            var mid = at - dir * ((0.5f + 1.3f * h) * S);
-            float y = (baseY + (0.8f + 2.6f * h) * S) * bs;
-            if (y < (water - 0.5f * S) * bs) continue;
-            var c = Skin.Lerp(SkinLight, 0.15f + 0.3f * h);
-            AddSlab(mid, dir, y, r * 2.1f, r * 1.8f, 0.42f * S, c);
-            AddSlab(mid, dir.Rotated(Mathf.Pi / 4f), y, r * 1.9f, r * 1.9f, 0.42f * S, c);
+            var c = berth.Parts;
+            int mast = Array.IndexOf(c.Kind, ShipBone.Mast);
+            return new Hull(berth.Lie, c.Length, c.Beam, c.Deck, mast >= 0 ? c.Joint[mast] : default, mast >= 0 ? c.End[mast] : default, mast >= 0);
         }
-        // Mottles over its crown.
-        for (int m = 0; m < 9; m++)
+        // Drawn in one piece: as big as its model.
+        var u = _sim.Units;
+        int i = u.IndexOf(id);
+        if (i < 0) return null;
+        string model = _sim.Content.Units[u.Def[i]].Model;
+        if (!Sizes.TryGetValue(model, out var size)) Sizes[model] = size = UnitModels.Build(model).GetAabb().Size;
+        float fx = u.FaceX[i].ToFloat(), fz = u.FaceZ[i].ToFloat(), yaw = MathF.Atan2(fx, fz);
+        var at = new Vector3(u.X[i].ToFloat() * Bs, (u.Y[i] - LowPolyMesher.WaterDrop) * Bs, u.Z[i].ToFloat() * Bs);
+        return new Hull(new Transform3D(new Basis(Vector3.Up, yaw), at), Math.Max(size.X, size.Z), Math.Min(size.X, size.Z), UnitModels.DeckHeight(model) * Bs, default, default, false);
+    }
+    private static readonly Dictionary<string, Vector3> Sizes = new();
+
+    /// <summary>Shares its arms out: two by its mantle stay free, one takes the mast, the rest go round the hull side by side, each over the side it stands on.</summary>
+    private void TakeHold(Look l, in Hull boat, Vector3 at)
+    {
+        var middle = boat.Lie.Origin with { Y = l.Water };
+        // Far enough off for the hull to lie before it.
+        var way = Level(l.Place - middle);
+        way = way.LengthSquared() > 0.05f ? way.Normalized() : -l.Front;
+        float reach = 0.5f * (MathF.Abs(way.Dot(boat.Lie.Basis.Z)) * boat.Length + MathF.Abs(way.Dot(boat.Lie.Basis.X)) * boat.Beam) + 1.75f;
+        Stand(l, l.Place, middle, reach);
+        way = -l.Front;
+        var back = boat.Lie.AffineInverse();
+        var order = new List<(float Near, int Arm)>();
+        for (int a = 0; a < Arms; a++) order.Add((-Level(l.Body.Arm8[a].Root - middle).Normalized().Dot(way), a));
+        order.Sort();
+        foreach (var arm in l.Body.Arm8) (arm.Doing, arm.Blow, arm.Landed) = (Doing.Standing, -1, false);
+        // As many round it as it has room for.
+        int round = Math.Clamp((int)MathF.Round(boat.Length / 1.15f), 2, 5);
+        var rest = new List<(float Z, float X, int Arm)>();
+        for (int n = 2; n < Arms; n++)
         {
-            float h = DeterministicHash(id, m), h2 = DeterministicHash(m, id + 7);
-            var p = at - dir * ((0.6f + h * 1.4f) * S) + side * ((h2 * 1.4f - 0.7f) * S * (1f - 0.4f * h));
-            AddBox(new Vector3(p.X * bs, (baseY + (1.4f + h * 2.2f) * S) * bs, p.Y * bs), new Vector3(0.4f, 0.12f, 0.35f) * S, SkinDark);
+            var p = back * l.Body.Arm8[order[n].Arm].Root;
+            rest.Add((p.Z, p.X, order[n].Arm));
         }
-        // The eyes, low on the front of the dome under heavy brows, each with its slot of a pupil, blinking now and then.
-        float blink = (Mathf.PosMod(_time + id * 0.37f, 4.3f) < 0.12f) ? 0.15f : 1f;
-        foreach (int sgn in new[] { -1, 1 })
+        l.Masted = boat.HasMast;
+        if (boat.HasMast)
         {
-            var e = at + dir * (1.55f * S) + side * (sgn * 0.8f * S);
-            float ey = (baseY + 0.7f * S) * bs;
-            if (ey < (water - 0.1f) * bs) continue;
-            var brow = at + dir * (1.5f * S) + side * (sgn * 0.8f * S);
-            AddOriented(new Vector3(brow.X * bs, ey + 0.32f * S * bs, brow.Y * bs), dir.Rotated(sgn * 0.25f), new Vector3(0.65f, 0.2f, 0.4f) * S, SkinDark);
-            AddOriented(new Vector3(e.X * bs, ey, e.Y * bs), dir.Rotated(sgn * 0.35f), new Vector3(0.5f, 0.4f * blink, 0.16f) * S, Eye);
-            var pp = e + dir * (0.07f * S);
-            AddOriented(new Vector3(pp.X * bs, ey, pp.Y * bs), dir.Rotated(sgn * 0.35f), new Vector3(0.12f, 0.4f * blink, 0.18f) * S, Pupil);
+            int best = 0;
+            for (int n = 1; n < rest.Count; n++) if (MathF.Abs(rest[n].Z - boat.Foot.Z) < MathF.Abs(rest[best].Z - boat.Foot.Z)) best = n;
+            var arm = l.Body.Arm8[rest[best].Arm];
+            (arm.Doing, arm.Side, arm.Along) = (Doing.Masted, rest[best].X >= 0f ? 1f : -1f, 0.25f);
+            rest.RemoveAt(best);
+            _masts++;
+        }
+        // Too many for a small boat: those furthest off stay up.
+        rest.Sort((a, b) => MathF.Abs(a.X).CompareTo(MathF.Abs(b.X)));
+        while (rest.Count > round) rest.RemoveAt(rest.Count - 1);
+        rest.Sort();
+        for (int n = 0; n < rest.Count; n++)
+        {
+            var arm = l.Body.Arm8[rest[n].Arm];
+            float along = rest.Count == 1 ? 0f : Mix(-0.72f, 0.72f, n / (rest.Count - 1f));
+            (arm.Doing, arm.Side, arm.Along, arm.Slant) = (Doing.Wrapped, rest[n].X >= 0f ? 1f : -1f, along, along > 0f ? -0.24f : 0.24f);
+            _wraps++;
         }
     }
 
-    // A steady pseudo-random number in [0, 1) for (a, b): the same every frame.
-    private static float DeterministicHash(int a, int b)
+    /// <summary>How hard it pulls, <paramref name="t"/> seconds into its grip (0..1): a long heave, and slack.</summary>
+    private static float Pull(float t)
     {
-        uint h = (uint)(a * 73856093) ^ (uint)(b * 19349663);
-        h ^= h >> 13;
-        h *= 0x5bd1e995;
-        h ^= h >> 15;
-        return (h & 0xFFFF) / 65536f;
+        float p = t / PullEvery % 1f;
+        return p < 0.55f ? Ease(p / 0.55f) : 1f - Ease((p - 0.55f) / 0.45f);
     }
 
-    // The arms: rising round the ring, wrapping the held hull, or whipping about the mantle.
-    private void DrawArms(Look look, Vector2 at, float water, int id, float since)
+    /// <summary>Its arms round the boat it has, <paramref name="t"/> seconds since they closed on it.</summary>
+    private void Hug(Look l, in Hull boat, float t, float tight)
     {
-        if (look.Wrap > 0.01f)
+        float round = Ease((t - 0.2f) / 0.45f);
+        foreach (var arm in l.Body.Arm8)
         {
-            // Six arms wrap the hull; two free ones rear up behind and lash about.
-            float squeeze = 0.5f + 0.5f * Mathf.Sin(_time * 3.2f);
-            DrawWrapped(look.Held, look.HeldWidth, look.HeldY, water, look.Wrap, id, squeeze, look.Arms);
-            for (int a = 0; a < 2; a++)
-            {
-                var side = new Vector2(-(look.Held - at).Normalized().Y, (look.Held - at).Normalized().X);
-                var root = at + side * (a == 0 ? -1.6f : 1.6f) * Size;
-                DrawFree(root, water, look.Arms, id * 7 + a, 1f, look.Held);
-            }
-            if (look.Wrap > 0.95f) return;
+            if (arm.Doing is not (Doing.Wrapped or Doing.Masted)) continue;
+            arm.Drive = t < 0.7f ? 1.9f : 1.35f;
+            arm.Out = Mix(arm.Out, Mix(6.6f, 8.7f, Ease(t / 3f)), 0.2f);
+            arm.Grip = Ease(t / 0.8f) * (0.35f + 0.65f * tight);
+            arm.Root = (boat.Lie * new Vector3(arm.Side * (0.5f * boat.Beam + 0.3f), 0f, arm.Doing == Doing.Masted ? boat.Foot.Z : arm.Along * 0.5f * boat.Length)) with { Y = l.Water };
+            if (arm.Doing == Doing.Masted) l.Body.Climb(arm, boat.Lie, boat.Beam, boat.Deck, boat.Foot, boat.Top, Ease((t - 0.25f) / 0.8f), tight, _time);
+            else l.Body.Wrap(arm, boat.Lie, boat.Length, boat.Beam, boat.Deck, round, tight);
         }
-        float rise = look.Arms * (1f - look.Wrap);
-        if (rise < 0.01f) return;
-        float bs = ChunkMesher.BlockSize;
+    }
+
+    // ---- What its arms do ----------------------------------------------------------------------------------------
+
+    /// <summary>Under the water, on its way or lying in its deep.</summary>
+    private void Deep(Look l, Vector3 at, float speed, float delta)
+    {
+        float going = Math.Clamp(speed / 2.5f, 0f, 1f);
+        l.Swims += delta / Mix(3.4f, 1.5f, going);
+        // Arms opening slowly, then snapped together: each stroke throws it ahead.
+        float beat = l.Swims % 1f, open = beat < 0.68f ? Ease(beat / 0.68f) : 1f - Ease((beat - 0.68f) / 0.32f);
+        float surge = going * 0.35f * MathF.Sin(MathF.Tau * (beat - 0.05f));
+        l.Up = 0f;
+        // It catches up with where it is after going down somewhere else.
+        l.Sunk = Toward(l.Sunk, 0f, 1.1f * delta);
+        var to = at with { Y = l.Water - 1.05f - l.Sunk } + l.Way * surge;
+        if (l.Body.Placed) l.Place = l.Place.Lerp(to, 1f - MathF.Exp(-Mix(1.2f, 7f, Ease(l.T / 2f)) * delta));
+        else l.Place = l.Sunk > 1f ? l.Place with { Y = to.Y } : to;
+        l.Ring = at;
+        l.Body.Swim(l.Place, l.Way, _time);
+        var crown = l.Place - l.Way * 1.9f + Vector3.Down * 0.15f;
         for (int a = 0; a < Arms; a++)
         {
-            float ang = a * Mathf.Tau / Arms + id * 0.31f;
-            var outward = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
-            // Thrashing, the arms come in round the mantle; rising, they stand on the ring's edge.
-            var middle = look.Ring.Lerp(at, look.Thrash);
-            float radius = Mathf.Lerp(look.Radius * 0.95f, 2.4f * Size, look.Thrash);
-            var root = middle + outward * radius;
-            float height = rise * (5.5f + 1.0f * Mathf.Sin(a * 2.1f)) * Size;
-            // Each arm breaks the surface a little after the one before, so they come up in a rippling wave.
-            float stagger = Math.Clamp(rise * 1.4f - a * 0.05f, 0f, 1f);
-            height *= stagger;
-            if (height < 0.05f) continue;
-            float curl = Mathf.Lerp(0.6f, 3.2f, rise) * (1f - look.Thrash * 0.5f);
-            float whip = look.Thrash * 1.6f;
-            DrawArm(new Vector3(root.X, water - 0.4f, root.Y), -outward, height, curl, whip, id * 13 + a, 0.8f * Size * (0.7f + 0.3f * stagger));
-            // Water streaming off it where it breaks the surface.
-            AddBox(new Vector3(root.X * bs, (water + 0.03f) * bs, root.Y * bs), new Vector3(0.6f, 0.05f, 0.6f) * (0.7f + 0.3f * Mathf.Sin(_time * 6f + a)), Foam);
+            var arm = l.Body.Arm8[a];
+            (arm.Doing, arm.Drive, arm.Out, arm.Grip, arm.Wet) = (Doing.Trailing, Mix(0.55f, 0.8f, going), 0f, 0f, 0f);
+            arm.Root = crown;
+            l.Body.Trail(arm, crown, -l.Way, (a + 0.5f) * MathF.Tau / Arms, 0.35f + (0.5f + 0.6f * going) * open, 1f - going, l.Water - 0.4f, _time);
         }
+        l.Front = l.Way;
     }
 
-    // One arm: from its root straight up out of the water, bending over more and more toward inward along its length so
-    // its tip curls over in a hook, thinning to the tip and swaying; pale suckers down its inner side.
-    private void DrawArm(Vector3 root, Vector2 inward, float height, float curl, float whip, int seed, float thick)
+    /// <summary>The arm's place in the ring, and the order they come up in.</summary>
+    private static (Vector3 Out, int Turn) InRing(Look l, int a)
     {
-        float bs = ChunkMesher.BlockSize;
-        var side = new Vector2(-inward.Y, inward.X);
-        float length = height * 1.2f, step = length / Segments;
-        float bendTo = 0.25f + curl * 0.55f; // radians from the upright at the tip
-        var p = root;
-        var prev = new Vector3(p.X * bs, p.Y * bs, p.Z * bs);
-        for (int n = 1; n <= Segments; n++)
+        float turn = a * MathF.Tau / Arms + l.Id * 0.31f;
+        return (new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn)), a * 3 % Arms);
+    }
+
+    private void Rising(Look l, KrakenDef def, float delta)
+    {
+        l.Radius = def.Radius * Bs;
+        float all = def.RiseTicks / (float)Simulation.TicksPerSecond, left = all - l.T;
+        float rear = Ease((Rears - left) / (0.7f * Rears));
+        for (int a = 0; a < Arms; a++)
         {
-            float s = n / (float)Segments;
-            float bend = 0.1f + bendTo * s * s;
-            float sway = (0.25f + whip * 0.6f) * Mathf.Sin(_time * (1.5f + whip * 4f) + seed * 1.7f + s * 2.6f) * s;
-            float lift = Mathf.Cos(bend), over = Mathf.Sin(bend);
-            var flat = inward * over * Mathf.Cos(sway) + side * Mathf.Sin(sway) * over + side * sway * 0.3f;
-            p += new Vector3(flat.X, lift, flat.Y) * step;
-            var q = new Vector3(p.X * bs, p.Y * bs, p.Z * bs);
-            float w = thick * (1f - 0.82f * s);
-            AddSegment(prev, q, w, n % 3 == 0 ? SkinDark : n % 3 == 1 ? Skin : Skin.Lerp(SkinLight, 0.3f));
-            if (n % 2 == 0 && n < Segments)
+            var arm = l.Body.Arm8[a];
+            var (out_, turn) = InRing(l, a);
+            arm.Root = l.Ring + out_ * (0.97f * l.Radius);
+            float up = Ease((l.T - 0.12f - 0.1f * turn) / 1.05f);
+            (arm.Doing, arm.Drive, arm.Grip, arm.Out) = (Doing.Standing, Mix(1f, 1.5f, rear), 0f, up * (6f + 0.9f * arm.Chance));
+            // Leaning in over what they are round, curled; then back, opening, before they come down.
+            l.Body.Stand(arm, -out_, Mix(-0.12f, -0.62f, rear), Mix(0.95f, 0.2f, rear), Mix(3.4f, 1.3f, rear), 0.17f, _time);
+        }
+        l.Up = Toward(l.Up, l.T > 0.8f ? 1f : 0f, delta * 0.85f);
+        l.Body.Sit(l.Place, l.Front, Ease(l.Up), 0.1f + 0.22f * rear, 0f, _time);
+    }
+
+    private void Gripping(Look l, Kraken k, KrakenDef def, int i, float alpha, float delta)
+    {
+        if (Boat(l.Held) is not { } boat) return;
+        float t = l.T, pull = Pull(t) * Ease(t / 1.2f), share = Math.Clamp(t * Simulation.TicksPerSecond / Math.Max(1, def.GripTicks), 0f, 1f);
+        if ((int)(t / PullEvery) != (int)((t - delta) / PullEvery)) _pulls++;
+        Hug(l, boat, t, pull);
+        var to = Level(l.Place - boat.Lie.Origin).Normalized();
+        // Heeled over to it, lower at every pull, and wrung a little all the time.
+        float hard = Ease(t / 0.6f) * (0.045f + 0.075f * share + 0.065f * pull);
+        Holds[l.Held] = (-(0.08f + 0.42f * share * share + 0.13f * pull) * Ease(t / 0.5f), new Vector2(to.X, to.Z) * hard, 0.02f * MathF.Sin(17f * _time) * pull);
+
+        Lashing(l, k, def, i, alpha, delta);
+        l.Up = Toward(l.Up, 1f, delta * 1.2f);
+        l.Body.Sit(l.Place, l.Front, Ease(l.Up) + 0.04f * pull, 0.08f + 0.16f * pull, 0f, _time);
+    }
+
+    /// <summary>The two arms left free: up and swaying, until the rules' next lash is due; then one rears back and comes down as it lands.</summary>
+    private void Lashing(Look l, Kraken k, KrakenDef def, int i, float alpha, float delta)
+    {
+        float every = Math.Max(1, def.LashTicks) / (float)Simulation.TicksPerSecond;
+        int next = (int)(l.T / every);
+        float until = (next + 1) * every - l.T, since = l.T - next * every;
+        if (next != l.Lash)
+        {
+            // It has just come down (or it has only just closed on the boat).
+            if (l.Lash >= 0) Slap(l, l.LashAt, true);
+            l.Lash = next;
+        }
+        if (until > 0.12f || l.LashAt == Vector3.Zero) l.LashAt = LashSpot(l, i, def);
+        int free = 0;
+        var side = new Vector3(-l.Front.Z, 0f, l.Front.X);
+        for (int a = 0; a < Arms; a++)
+        {
+            var arm = l.Body.Arm8[a];
+            if (arm.Doing is Doing.Wrapped or Doing.Masted) continue;
+            float which = free % 2 == 0 ? 1f : -1f;
+            bool near = free < 2, mine = near && (next & 1) == free, lately = near && (next & 1) != free && next > 0;
+            if (near)
             {
-                // Suckers on the inside of the curl: toward inward and down as the arm bends over.
-                var under = new Vector3(inward.X * lift, -over, inward.Y * lift) * w * 0.5f * bs;
-                AddBox((prev + q) / 2f + under, Vector3.One * (w * 0.42f), Sucker);
+                // By its mantle, one either side.
+                var root = l.Place + l.Front * 0.5f + side * (1.55f * which);
+                arm.Root = arm.Root.Lerp(root, 1f - MathF.Exp(-4f * delta));
             }
-            prev = q;
+            free++;
+            (arm.Doing, arm.Drive, arm.Grip) = (Doing.Standing, 1f, 0f);
+            arm.Out = Toward(arm.Out, 6.8f, 3f * delta);
+            var to = Level(l.LashAt - arm.Root).Normalized();
+            if (mine && until < 0.2f || lately && since < 0.4f)
+            {
+                arm.Doing = Doing.Thrown;
+                arm.Drive = since < 0.4f && !mine ? 1.6f : 2.6f;
+                l.Body.Throw(arm, l.LashAt, l.Water, _time);
+                continue;
+            }
+            float wind = mine ? Ease((WindUp - until) / (0.6f * WindUp)) : 0f;
+            arm.Drive = 1f + 0.6f * wind;
+            var lean = near ? to : Level(l.Ring - arm.Root).Normalized();
+            l.Body.Stand(arm, lean, Mix(0.12f, -0.85f, wind), Mix(0.55f, -0.35f, wind), Mix(3.1f, -1.2f, wind), 0.3f, _time);
         }
     }
 
-    // Arms wrapped round a hull: each from the water by the hull, up over the rail and down across the deck.
-    private void DrawWrapped(Vector2 boat, float width, float deck, float water, float wrap, int id, float squeeze, float rise)
+    /// <summary>Where its free arm comes down next: on the nearest boat the rules would lash (not the one it holds), or else on the water beside it.</summary>
+    private Vector3 LashSpot(Look l, int i, KrakenDef def)
     {
-        float bs = ChunkMesher.BlockSize;
-        int arms = 6;
-        for (int a = 0; a < arms; a++)
+        var u = _sim.Units;
+        int best = -1;
+        float near = def.LashReach * def.LashReach;
+        for (int j = 0; j < u.Count; j++)
         {
-            float ang = a * Mathf.Tau / arms + id * 0.31f + 0.2f * Mathf.Sin(_time * 0.7f + a);
-            var outward = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
-            // Sliding in from the ring onto the hull as they take hold.
-            float reach = Mathf.Lerp(6f, width + 1.6f, wrap);
-            var root = boat + outward * reach;
-            float squeezeIn = 0.15f * squeeze;
-            var rail = boat + outward * (width * (1.05f - squeezeIn));
-            var over = boat + outward * (width * 0.25f) + new Vector2(-outward.Y, outward.X) * 0.6f;
-            float top = deck + 1.2f * Size * rise + 0.2f * Mathf.Sin(_time * 2f + a);
-            var p0 = new Vector3(root.X * bs, (water - 0.5f) * bs, root.Y * bs);
-            var p1 = new Vector3(rail.X * bs, top * bs, rail.Y * bs);
-            var p2 = new Vector3(over.X * bs, (deck + 0.25f) * bs, over.Y * bs);
-            // A smooth curve through the three: from the water up over the rail and down onto the deck.
-            var prev = p0;
-            for (int n = 1; n <= Segments; n++)
+            int p = u.Owner[j];
+            if (u.Id[j] == l.Held || p < 0 || p >= Simulation.WildPlayer || u.Hp[j] <= 0 || !_sim.Content.Units[u.Def[j]].IsBoat || !_sim.Truces.Hostile(Simulation.WildPlayer, p)) continue;
+            float dx = (u.X[j] - u.X[i]).ToFloat(), dz = (u.Z[j] - u.Z[i]).ToFloat(), d = dx * dx + dz * dz;
+            if (d <= near) (best, near) = (j, d);
+        }
+        if (best >= 0 && Boat(u.Id[best]) is { } boat) return boat.Lie * new Vector3(0f, boat.Deck, 0.2f * boat.Length);
+        var side = new Vector3(-l.Front.Z, 0f, l.Front.X) * ((l.Lash & 1) == 0 ? -1f : 1f);
+        return (l.Place + side * 4.2f + l.Front * 0.6f) with { Y = l.Water };
+    }
+
+    /// <summary>An arm coming down: on a deck, or flat on the water.</summary>
+    private void Slap(Look l, Vector3 at, bool lash)
+    {
+        if (lash) _lashes++;
+        else _slaps++;
+        if (!l.Shown) return;
+        var on = at with { Y = l.Water + 0.015f };
+        _water.Burst(on, 0.5f, 1.2f, 26, 0.034f);
+        var way = Level(at - l.Place);
+        if (way.LengthSquared() > 0.1f) _water.Burst(on + way.Normalized() * 1.5f, 0.35f, 0.8f, 14, 0.026f);
+    }
+
+    private void Dragging(Look l, float delta)
+    {
+        float t = l.T, heave = Math.Max(Bump((t - 0.1f) / 0.45f), Bump((t - 0.75f) / 0.45f)), down = Ease((t - 1.15f) / 1.5f);
+        if (Boat(l.Held) is { } boat)
+        {
+            Hug(l, boat, 9f, Math.Max(heave, down));
+            var to = Level(l.Place - boat.Lie.Origin).Normalized();
+            Holds[l.Held] = (0f, new Vector2(to.X, to.Z) * (0.16f + 0.1f * heave + 0.5f * down), 0.03f * MathF.Sin(19f * _time) * (1f - down));
+        }
+        foreach (var arm in l.Body.Arm8)
+        {
+            if (arm.Doing is Doing.Wrapped or Doing.Masted) continue;
+            // The free ones come down over it as it goes.
+            (arm.Doing, arm.Drive) = (Doing.Standing, 1.2f);
+            arm.Out = Mix(6.8f, 0f, Ease((t - 1.3f) / 1.4f));
+            l.Body.Stand(arm, Level(l.WhirlAt - arm.Root).Normalized(), Mix(0.05f, 0.6f, down), 0.9f, 2.6f, 0.25f, _time);
+        }
+        l.Up = Toward(l.Up, t < 1.2f ? 1f : 0f, delta * 0.75f);
+        l.Body.Sit(l.Place + l.Front * (0.5f * down), l.Front, Ease(l.Up), 0.1f + 0.3f * heave - 0.25f * down, 0f, _time);
+    }
+
+    private static float Bump(float t) => t is <= 0f or >= 1f ? 0f : MathF.Sin(MathF.PI * t);
+
+    /// <summary>Beating the water after a miss or after being beaten off.</summary>
+    private void Thrashing(Look l, KrakenDef def, float delta)
+    {
+        float all = def.ThrashTicks / (float)Simulation.TicksPerSecond, t = l.T, ends = Ease((t - (all - 0.9f)) / 0.9f);
+        float wide = 1f - Ease((t - 0.55f) / 0.35f);
+        for (int a = 0; a < Arms; a++)
+        {
+            var arm = l.Body.Arm8[a];
+            var (out_, turn) = InRing(l, a);
+            var root = l.Place + out_ * 1.3f;
+            arm.Root = arm.Root.Lerp(root, 1f - MathF.Exp(-5f * delta));
+            arm.Grip = 0f;
+            arm.Out = Toward(arm.Out, Mix(7f, 0f, ends), 9f * delta);
+            // Each beats to its own time.
+            float every = 1.15f + 0.45f * arm.Chance, beat = (t - 0.5f) / every + arm.Chance;
+            int blow = (int)MathF.Floor(beat);
+            float p = beat - blow;
+            if (blow != arm.Blow) (arm.Blow, arm.Landed) = (blow, false);
+            if (wide > 0.3f || ends > 0.1f)
             {
-                float s = n / (float)Segments * Mathf.Lerp(0.55f, 1f, wrap);
-                var q = Bezier(p0, p1 + Vector3.Up * 0.3f, p2, s);
-                float w = 0.75f * Size * (1f - 0.7f * s) * (1f + 0.15f * squeeze);
-                AddSegment(prev, q, w, n % 3 == 0 ? SkinDark : Skin);
-                if (n % 2 == 1)
+                // Flung wide open.
+                (arm.Doing, arm.Drive) = (Doing.Standing, Mix(1f, 1.8f, wide));
+                l.Body.Stand(arm, out_, Mix(0.15f, 0.5f, wide), Mix(0.5f, 0.25f, wide), Mix(2.8f, -0.9f, wide), Mix(0.25f, 0.4f, wide), 1.7f * _time);
+                continue;
+            }
+            var way = out_.Rotated(Vector3.Up, 1.1f * (Chance(l.Id + blow * 7, a) - 0.5f));
+            if (p is > 0.52f and < 0.86f)
+            {
+                (arm.Doing, arm.Drive) = (Doing.Thrown, p < 0.68f ? 2.6f : 1.4f);
+                var target = (l.Place + way * 4.4f) with { Y = l.Water };
+                l.Body.Throw(arm, target, l.Water, _time);
+                if (p > 0.63f && !arm.Landed)
                 {
-                    var toBoat = new Vector3(-outward.X, 0f, -outward.Y) * w * 0.45f * bs;
-                    AddBox((prev + q) / 2f + toBoat, Vector3.One * (w * 0.38f), Sucker);
+                    arm.Landed = true;
+                    Slap(l, target, false);
                 }
-                prev = q;
+                continue;
             }
-            AddBox(new Vector3(root.X * bs, (water + 0.03f) * bs, root.Y * bs), new Vector3(0.7f, 0.05f, 0.7f), Foam);
+            float wind = p >= 0.86f ? 0f : Ease(p / 0.4f);
+            (arm.Doing, arm.Drive) = (Doing.Standing, 1.4f);
+            l.Body.Stand(arm, way, Mix(0.25f, -0.6f, wind), Mix(0.4f, -0.35f, wind), Mix(1.8f, -1.2f, wind), 0.3f, 1.5f * _time);
         }
+        l.Up = Toward(l.Up, ends > 0.3f ? 0f : 1f, delta * 1.3f);
+        l.Body.Sit(l.Place, l.Front.Rotated(Vector3.Up, 0.2f * (1f - wide) * MathF.Sin(3.1f * t)), Ease(l.Up) + 0.1f * wide, 0.12f + 0.4f * wide + 0.12f * MathF.Sin(5.3f * t) * (1f - wide), 0f, _time);
     }
 
-    // A free arm rearing up out of the water and lashing about (at the boats coming to the rescue).
-    private void DrawFree(Vector2 root, float water, float rise, int seed, float whip, Vector2 away)
+    /// <summary>Going under: the mantle first, its arms after it, the last of them waving.</summary>
+    private void Diving(Look l, Vector3 at, float delta)
     {
-        var inward = (away - root).LengthSquared() > 0.01f ? -(away - root).Normalized() : new Vector2(1, 0);
-        float swing = Mathf.Sin(_time * 2.3f + seed);
-        var dir = inward.Rotated(swing * 1.2f);
-        DrawArm(new Vector3(root.X, water - 0.4f, root.Y), dir, 6f * Size * rise, 2.5f + 1.5f * swing, whip, seed, 0.8f * Size);
-    }
-
-    // White water churning round it while it is up.
-    private void DrawChurn(Vector2 at, float water, float strength, int id)
-    {
-        float bs = ChunkMesher.BlockSize;
-        float y = (water + 0.04f) * bs;
-        int bits = 14;
-        for (int n = 0; n < bits; n++)
+        for (int a = 0; a < Arms; a++)
         {
-            float a = n * Mathf.Tau / bits + _time * 0.8f + id;
-            float r = (2.4f + 0.6f * Mathf.Sin(_time * 2.5f + n * 1.9f)) * Size;
-            var p = at + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
-            float s = (0.3f + 0.3f * Mathf.Abs(Mathf.Sin(_time * 3f + n))) * strength;
-            if (s < 0.05f) continue;
-            AddBox(new Vector3(p.X * bs, y + 0.05f * Mathf.Sin(_time * 5f + n), p.Y * bs), new Vector3(s, 0.05f, s), Foam);
+            var arm = l.Body.Arm8[a];
+            var (out_, turn) = InRing(l, a);
+            arm.Root = arm.Root.Lerp(l.Place + out_ * 1.1f, 1f - MathF.Exp(-3f * delta));
+            (arm.Doing, arm.Drive, arm.Grip) = (Doing.Standing, 1.1f, 0f);
+            arm.Out = Toward(arm.Out, 0f, delta * (l.T > 0.1f * turn ? 5f : 0f));
+            l.Body.Stand(arm, out_, 0.12f, 0.4f, 2.8f, 0.3f, 1.4f * _time);
         }
+        l.Up = Toward(l.Up, 0f, delta * 0.9f);
+        l.Body.Sit(l.Place, l.Front, Ease(l.Up), -0.1f, 0f, _time);
     }
 
-    // A whirl of foam closing over a boat going down.
-    private void DrawWhirl(Vector2 at, float water, float radius, float t, float strength)
+    /// <summary>Killed.</summary>
+    private void Dying(Look l, float delta)
     {
-        float bs = ChunkMesher.BlockSize;
-        float y = (water + 0.04f) * bs;
-        for (int n = 0; n < 20; n++)
+        float t = l.T, sinks = Math.Max(0f, t - FloatsFor), under = 0.16f * sinks * sinks, slow = 0.09f * sinks;
+        // Turning slowly as it goes down.
+        l.Front = l.Front.Rotated(Vector3.Up, slow * delta);
+        for (int a = 0; a < Arms; a++)
         {
-            float a = n * Mathf.Tau / 20f + t * 2.5f + n * 0.15f;
-            float r = radius * (1f - 0.6f * (n % 4) / 4f) * (1f - 0.3f * Math.Min(1f, t / DragSeconds));
-            var p = at + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
-            float s = 0.4f * strength;
-            AddBox(new Vector3(p.X * bs, y, p.Y * bs), new Vector3(s, 0.05f, s * 1.6f), Foam);
+            var arm = l.Body.Arm8[a];
+            var (out_, turn) = InRing(l, a);
+            arm.Root = arm.Root.Lerp(l.Place + out_.Rotated(Vector3.Up, 0.05f * sinks * sinks) * 1.05f, 1f - MathF.Exp(-1.6f * delta)) with { Y = l.Water - under };
+            arm.Grip = 0f;
+            float falls = 0.75f + 0.2f * turn;
+            if (t < falls)
+            {
+                // Stiff, straight up, shaking.
+                (arm.Doing, arm.Drive) = (Doing.Standing, 1.7f);
+                arm.Out = Toward(arm.Out, 7f, 9f * delta);
+                l.Body.Stand(arm, out_, 0.12f, 0.15f, 0.5f, 0.22f, 9f * _time);
+                continue;
+            }
+            if (arm.Doing != Doing.Limp)
+            {
+                (arm.Doing, arm.Landed) = (Doing.Limp, false);
+                _limp++;
+            }
+            arm.Drive = Mix(1.5f, 1f, Ease((t - falls) / 1.2f));
+            if (!arm.Landed && t > falls + 0.62f)
+            {
+                arm.Landed = true;
+                if (l.Shown) _water.Burst((arm.Root + out_ * 4f) with { Y = l.Water + 0.015f }, 0.45f, 0.8f, 16, 0.028f);
+            }
+            l.Body.Lie(arm, out_.Rotated(Vector3.Up, 0.5f * (arm.Chance - 0.5f)), l.Water - 0.9f * under, 0.5f * Ease(sinks / 2f), _time);
         }
+        l.Up = Toward(l.Up, 1f, delta * 0.8f);
+        float over = Ease((t - 0.9f) / 1.9f);
+        l.Body.Sit(l.Place + Vector3.Down * (under + 0.25f * over), l.Front, Mix(Ease(l.Up) + 0.06f * Bump(t / 0.9f), 0.9f, over), Mix(-0.05f, 0.2f, over), over, 0.4f * _time);
     }
 
-    private static Vector3 Bezier(Vector3 a, Vector3 b, Vector3 c, float t)
+    // ---- Its face, and the water round it ------------------------------------------------------------------------
+
+    private void Face(Look l, Kraken k, int i, float delta)
     {
-        float m = 1f - t;
-        return a * (m * m) + b * (2f * m * t) + c * (t * t);
-    }
-
-    // Half a hull's drawn width (metres), from its model's size.
-    private static readonly Dictionary<string, float> HalfWidths = new();
-
-    private static float HalfWidth(string model)
-    {
-        if (HalfWidths.TryGetValue(model, out float w)) return w;
-        var box = UnitModels.Build(model).GetAabb();
-        return HalfWidths[model] = Math.Max(0.4f, Math.Min(box.Size.X, box.Size.Z) / 2f);
-    }
-
-    // --- Boxes ---------------------------------------------------------------------------------------
-
-    // A flat oval-ish patch (two crossed slabs) at height y (metres), long along dir (blocks).
-    private void AddFlat(Vector2 at, Vector2 dir, float y, float length, float width, Color colour)
-    {
-        float bs = ChunkMesher.BlockSize;
-        var fwd = new Vector3(dir.X, 0f, dir.Y);
-        var x = Vector3.Up.Cross(fwd).Normalized();
-        Put(new Transform3D(new Basis(x * width * bs, Vector3.Up * 0.04f, fwd * length * bs), new Vector3(at.X * bs, y, at.Y * bs)), colour);
-        Put(new Transform3D(new Basis(x * width * 0.7f * bs, Vector3.Up * 0.04f, fwd * length * 1.2f * bs), new Vector3(at.X * bs, y - 0.01f, at.Y * bs)), colour);
-    }
-
-    // A slab (blocks across) turned to face dir, at height y (metres).
-    private void AddSlab(Vector2 at, Vector2 dir, float y, float length, float width, float tall, Color colour)
-    {
-        float bs = ChunkMesher.BlockSize;
-        var fwd = new Vector3(dir.X, 0f, dir.Y);
-        var x = Vector3.Up.Cross(fwd).Normalized();
-        Put(new Transform3D(new Basis(x * width * bs, Vector3.Up * tall * bs, fwd * length * bs), new Vector3(at.X * bs, y, at.Y * bs)), colour);
-    }
-
-    private void AddOriented(Vector3 at, Vector2 dir, Vector3 size, Color colour)
-    {
-        float bs = ChunkMesher.BlockSize;
-        var fwd = new Vector3(dir.X, 0f, dir.Y);
-        var x = Vector3.Up.Cross(fwd).Normalized();
-        Put(new Transform3D(new Basis(x * size.X * bs, Vector3.Up * size.Y * bs, fwd * size.Z * bs), at), colour);
-    }
-
-    private void AddSegment(Vector3 from, Vector3 to, float thick, Color colour, bool flat = false)
-    {
-        var d = to - from;
-        float len = d.Length();
-        if (len < 1e-4f) return;
-        var z = d / len;
-        var up = Math.Abs(z.Y) > 0.95f ? Vector3.Right : Vector3.Up;
-        var x = up.Cross(z).Normalized();
-        var y = z.Cross(x);
-        float bs = ChunkMesher.BlockSize;
-        var basis = new Basis(x * thick * bs, y * (flat ? 0.04f : thick * bs), z * (len + thick * bs * 0.3f));
-        Put(new Transform3D(basis, (from + to) / 2f), colour);
-    }
-
-    // A box at (metres), its size in blocks.
-    private void AddBox(Vector3 at, Vector3 size, Color colour) =>
-        Put(new Transform3D(Basis.Identity.Scaled(size * ChunkMesher.BlockSize), at), colour);
-
-    private void Put(Transform3D t, Color colour)
-    {
-        int need = (_count + 1) * FloatsPerInstance;
-        if (_buffer.Length < need)
+        var skin = l.Skin;
+        float open = 1f, wide = 0.3f, anger = 0.35f, glow = 0.12f, gone = 0f, calm = 1f - MathF.Exp(-6f * delta);
+        var looks = l.Ring;
+        switch (l.Act)
         {
-            int cap = Math.Max(256, 1 << (int)Math.Ceiling(Math.Log2(_count + 1)));
-            Array.Resize(ref _buffer, cap * FloatsPerInstance);
+            case Act.Deep: (glow, looks, anger) = (0.35f, l.Place + l.Way * 4f + Vector3.Up * 3f, 0.6f); break;
+            case Act.Rising: (glow, anger) = (0.55f, 0.8f); break;
+            case Act.Gripping:
+                (glow, anger, wide) = (0.5f + 0.5f * Pull(l.T), 1f, 0.12f);
+                if (Boat(l.Held) is { } boat) looks = boat.Lie.Origin + Vector3.Up * boat.Deck;
+                // An eye for where the next blow goes.
+                float until = MathF.IEEERemainder(l.T, def_(k)) * -1f;
+                if (until is > 0f and < 0.9f) looks = l.LashAt;
+                break;
+            case Act.Dragging: (glow, anger, wide) = (1f, 1f, 0.12f); looks = l.WhirlAt; break;
+            case Act.Thrashing: (glow, anger, wide) = (0.7f, 0.9f, 0.5f); looks = l.Place + l.Front * 6f; break;
+            case Act.Dying:
+                (glow, anger, looks) = (Math.Max(0f, 1f - l.T) * (MathF.Sin(40f * l.T) > 0f ? 1f : 0.2f), 0f, l.Place + l.Front * 6f + Vector3.Up * 2f);
+                (open, wide, gone) = (Mix(1.15f, 0.42f, Ease((l.T - 1.6f) / 2.2f)), Mix(0.1f, 1f, Ease((l.T - 0.6f) / 1.5f)), Ease((l.T - 1f) / 3.5f));
+                break;
         }
-        int o = _count * FloatsPerInstance;
-        var b = t.Basis;
-        _buffer[o + 0] = b.X.X; _buffer[o + 1] = b.Y.X; _buffer[o + 2] = b.Z.X; _buffer[o + 3] = t.Origin.X;
-        _buffer[o + 4] = b.X.Y; _buffer[o + 5] = b.Y.Y; _buffer[o + 6] = b.Z.Y; _buffer[o + 7] = t.Origin.Y;
-        _buffer[o + 8] = b.X.Z; _buffer[o + 9] = b.Y.Z; _buffer[o + 10] = b.Z.Z; _buffer[o + 11] = t.Origin.Z;
-        _buffer[o + 12] = colour.R; _buffer[o + 13] = colour.G; _buffer[o + 14] = colour.B; _buffer[o + 15] = 1f;
-        _count++;
+        if (l.Act != Act.Dying)
+        {
+            // Blinking now and then, and shut tight as it is struck.
+            float blink = Mathf.PosMod(_time + l.Id * 0.37f, 4.6f);
+            if (blink < 0.22f) open = MathF.Abs(blink - 0.11f) / 0.11f;
+            open = Math.Min(open, 1f - 0.9f * Math.Min(1f, 1.6f * l.Hurt));
+            skin.Open += (open - skin.Open) * (1f - MathF.Exp(-28f * delta));
+        }
+        else skin.Open += (open - skin.Open) * calm;
+        skin.Wide += (wide - skin.Wide) * calm;
+        skin.Anger += (anger - skin.Anger) * calm;
+        skin.Glow += (glow - skin.Glow) * calm;
+        skin.Hurt = l.Hurt;
+        skin.Gone = gone;
+        skin.Looks = looks;
+
+        static float def_(Kraken k) => Math.Max(1, k.Lair.Monster.Lair!.Kraken!.LashTicks) / (float)Simulation.TicksPerSecond;
     }
 
-    private void Flush()
+    /// <summary>The ring it warns with as it rises, and the whirl left where a boat (or it) went down.</summary>
+    private void Pool(Look l, KrakenDef def, bool seen)
     {
-        int cap = _buffer.Length / FloatsPerInstance;
-        if (_mesh.InstanceCount != cap) _mesh.InstanceCount = cap;
-        if (cap > 0) RenderingServer.MultimeshSetBuffer(_mesh.GetRid(), _buffer);
-        _mesh.VisibleInstanceCount = _count;
+        float strong = 0f, closing = 0f, whirl = 0f, wide = def.Radius * Bs;
+        var at = l.Ring;
+        if (l.Act == Act.Rising)
+        {
+            closing = Math.Clamp(l.T * Simulation.TicksPerSecond / Math.Max(1, def.RiseTicks), 0f, 1f);
+            strong = Ease(l.T / 0.35f);
+        }
+        else if (l.Act == Act.Gripping && l.T < 0.4f) (strong, closing) = (1f - Ease(l.T / 0.4f), 1f);
+        else if (l.Act == Act.Dragging && l.T > 0.9f) (strong, whirl, closing, at, wide) = (Ease((l.T - 0.9f) / 1.2f), 1f, 1f, l.WhirlAt, 0.8f * wide);
+        if (whirl > 0f) l.Whirl = 1f;
+        else if (l.Whirl > 0f)
+        {
+            // It closes over by itself.
+            l.Whirl -= (float)GetProcessDeltaTime() / 2.2f;
+            if (strong <= 0f) (strong, whirl, closing, at, wide) = (Ease(l.Whirl), 1f, 0.6f, l.WhirlAt, 0.8f * wide);
+        }
+        l.Pool.Visible = seen && strong > 0.01f;
+        if (!l.Pool.Visible) return;
+        l.Pool.Transform = new Transform3D(Basis.FromScale(new Vector3(1.35f * wide, 1f, 1.35f * wide)), at with { Y = l.Water + 0.035f });
+        l.PoolLook.SetShaderParameter("closing", closing);
+        l.PoolLook.SetShaderParameter("strength", strong);
+        l.PoolLook.SetShaderParameter("whirl", whirl);
+    }
+
+    /// <summary>The water where its arms and its mantle go through it: thrown up as they break it, churned round them, running off them.</summary>
+    private void Splashes(Look l, float delta)
+    {
+        if (l.Act == Act.Deep || delta <= 0f) return;
+        float top = l.Water + 0.012f;
+        bool slack = l.Act == Act.Dying && l.T > 2.5f;
+        for (int a = 0; a < Arms; a++)
+        {
+            var arm = l.Body.Arm8[a];
+            // Where it comes out of the water, going along it from the root.
+            int out_ = -1;
+            for (int n = 1; n < Points; n++)
+                if (arm.At[n - 1].Y <= l.Water && arm.At[n].Y > l.Water) { out_ = n; break; }
+            if (out_ < 0)
+            {
+                arm.Wet = 0f;
+                l.Broke[a] = false;
+                continue;
+            }
+            Vector3 lo = arm.At[out_ - 1], hi = arm.At[out_];
+            var at = lo.Lerp(hi, (l.Water - lo.Y) / Math.Max(1e-4f, hi.Y - lo.Y)) with { Y = top };
+            float thick = Radius((out_ - 1) / (Points - 1f));
+            if (!l.Broke[a])
+            {
+                l.Broke[a] = true;
+                arm.Wet = 1f;
+                if (l.Act == Act.Rising)
+                {
+                    _breached++;
+                    _water.Burst(at, 0.4f, 0.9f, 18, 0.03f);
+                }
+            }
+            if (slack) continue;
+            l.Foam[a] -= delta;
+            if (l.Foam[a] <= 0f)
+            {
+                l.Foam[a] = R(0.09f, 0.18f);
+                float turn = R(0f, MathF.Tau);
+                var way = new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn));
+                _water.Churn(at + way * thick, way * R(0.05f, 0.25f), 1.2f, 0.13f, 0.25f, 0.65f);
+            }
+            l.Ripple[a] -= delta;
+            if (l.Ripple[a] <= 0f)
+            {
+                l.Ripple[a] = R(0.45f, 0.8f);
+                _water.Ripple(at, 1.1f * thick, 0.9f, 1.6f, 0.55f);
+            }
+            // Water off whatever of it is up: streaming at first, then a drip.
+            arm.Wet = Math.Max(0.06f, arm.Wet - 0.45f * delta);
+            l.Drops[a] += delta * 70f * arm.Wet * arm.Wet;
+            while (l.Drops[a] >= 1f)
+            {
+                l.Drops[a] -= 1f;
+                int n = out_ + (int)(R(0f, 0.999f) * (Points - out_));
+                float r = Radius(n / (Points - 1f)), turn = R(0f, MathF.Tau);
+                if (arm.At[n].Y < l.Water + 0.1f) continue;
+                _water.Shed(arm.At[n] + new Vector3(MathF.Cos(turn) * r, -0.6f * r, MathF.Sin(turn) * r), arm.Speed[n] * 0.35f, R(0.014f, 0.032f), top);
+            }
+        }
+        // Round the mantle, wherever it is through the surface.
+        var ribs = l.Body.Rib;
+        for (int n = 1; n < Ribs; n++)
+        {
+            if (ribs[n - 1].Y > l.Water || ribs[n].Y <= l.Water) continue;
+            l.Churn += delta * (slack ? 5f : l.Up is > 0.03f and < 0.97f ? 60f : 16f);
+            var middle = ribs[n - 1].Lerp(ribs[n], (l.Water - ribs[n - 1].Y) / Math.Max(1e-4f, ribs[n].Y - ribs[n - 1].Y)) with { Y = top };
+            while (l.Churn >= 1f)
+            {
+                l.Churn -= 1f;
+                float turn = R(0f, MathF.Tau);
+                var way = new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn));
+                _water.Churn(middle + way * R(1.05f, 1.35f), way * R(0.1f, 0.4f), 1.5f, 0.2f, 0.4f, 0.6f);
+                if (l.Up < 0.97f && !slack) _water.Shed(middle + way * R(0.4f, 1.2f) + Vector3.Up * R(0.2f, 1.6f), way * R(0.1f, 0.5f), R(0.016f, 0.036f), top);
+                if (R(0f, 1f) < 0.12f) _water.Ripple(middle, 1.2f, 1.8f, 2.2f, 0.5f);
+            }
+            break;
+        }
     }
 }
