@@ -21,7 +21,7 @@ public sealed partial class CombatSystem
     public bool IsStaggered(int i) => (uint)i < (uint)U.Count && U.Staggered[i] > 0;
 
     /// <summary>True if unit t can be staggered at all: no machine, ship, hero or illusion.</summary>
-    private bool Staggerable(int t)
+    internal bool Staggerable(int t)
     {
         var target = Def(t);
         return !target.Machine && !target.IsBoat && !target.Hero && U.Illusion[t] == 0;

@@ -1110,6 +1110,18 @@ public static class UiIcons
             "..........k.", ".........ksk", "........kslk", ".......kslsk", "......kslsk.", ".....kslsk..",
             "....kSlsk...", "...kSlsk....", "..kSlsk..t..", ".kSsk...ttt.", ".kk......t..", "k...........",
         },
+        // A gargoyle: a horned stone head over spread bat wings, its eyes burning ember-orange.
+        ["gargoyle"] = new[]
+        {
+            "............", "k...k..k...k", "kk.kSkkSk.kk", "kSkkssssskSk", "kSSksfssfkSk", "kSSkssssskSk",
+            "kSkSkswwskSk", "kk.kSskkSk.k", "k...kssssk..", "....kSkkSk..", "...kk....kk.", "............",
+        },
+        // The heartstone: a gargoyle's heart, a knot of grey stone split by a seam of ember light.
+        ["gargoyle_heart"] = new[]
+        {
+            "............", "..kkk..kkk..", ".kslSkkslSk.", "kslsSSfsSSSk", "kssSSffSSSSk", "kSSSSfSSSSSk",
+            ".kSSSffSSSk.", "..kSSSfSSk..", "...kSSfSk...", "....kSSk....", ".....kk.....", "............",
+        },
         // The face of many: a pale borrowed face, dried thin, with empty eyes.
         ["face_of_many"] = new[]
         {

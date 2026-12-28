@@ -335,6 +335,7 @@ public partial class TechTreePanel : PanelContainer
         Discovery.Giant => "Beat a stone giant in a mountain pass",
         Discovery.Deeps => "Set foot in the deep caves",
         Discovery.Crystal => "Dig a block of crystal",
+        Discovery.Gargoyles => "Clear a gargoyle roost",
         _ => "",
     };
 

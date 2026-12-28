@@ -13,6 +13,7 @@
 //   reveal        { what }                once researched, every ruin, lair or town (what: ruins, lairs or
 //                                         towns) on the map shows through the fog as seen ground
 //   spare_workers                         wild monsters leave the player's workers alone
+//   wall_gargoyles                        a gargoyle of the player's own carved on each finished tower, 8 at most (MonsterSystem.Gargoyles.cs)
 //   shield_wall   { role or unit }        those units can take up a shield wall (numbers: shieldWall in roles.json)
 //   felling       { role or unit, faction, time, crush }  those units (of that faction's players, if given) can fell a
 //                                         tree the way they choose, in time seconds; it does crush damage to each unit and
@@ -640,6 +641,10 @@
   { "id": "cave_guides", "icon": "delver", "name": "Cave guides", "discovery": "deeps",
     "description": "Your people have walked the deep caves and come back. The town hall trains the delver: it sees in the dark and twice as far underground, hears units underground near it like a listening post, and walks past lava's heat and the deep nests unharmed.",
     "cost": { "food": 80, "wood": 40 }, "researchTime": 40, "effects": [] },
+  { "id": "wall_gargoyles", "icon": "gargoyle", "name": "Gargoyle wardens", "discovery": "gargoyles",
+    "description": "Your masons learned from the roost you cleared how the old builders carved gargoyles that wake. A gargoyle of your own is carved on each of your finished towers, eight at most: stone by day, it cracks awake when a foe comes within 8 blocks of its tower or night falls, falls on foes within 16 blocks, stooping to knock them flat, and flies back to its tower to turn to stone again.",
+    "cost": { "stone": 150, "gold": 60 }, "researchTime": 45,
+    "effects": [ { "type": "wall_gargoyles" } ] },
   { "id": "crystal_lens", "icon": "lens", "name": "Crystal lens", "discovery": "crystal",
     "description": "Crystal dug from the cavern walls, ground into a great lens. Unlocks the crystal lens: once every 3 minutes, for 25 mana, aim it anywhere on the map to see 30 columns round that spot through the fog for 20 seconds.",
     "cost": { "stone": 60, "wood": 40 }, "researchTime": 45, "effects": [] }

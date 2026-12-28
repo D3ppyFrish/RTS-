@@ -104,6 +104,8 @@ public sealed partial class EconomySystem
 
     /// <summary>True if wild monsters leave the player's workers alone (a <see cref="TechEffectType.SpareWorkers"/> tech).</summary>
     public bool SparesWorkers(int player) => Find(player)?.SpareWorkers ?? false;
+    /// <summary>True if the player's towers have gargoyles carved on them (a <see cref="TechEffectType.WallGargoyles"/> tech).</summary>
+    public bool HasWallGargoyles(int player) => Find(player)?.WallGargoyles ?? false;
 
     /// <summary>
     /// How near a tree trunk (columns) the player's units standing still are hidden, 0 if they are not (a
@@ -778,7 +780,7 @@ public sealed partial class EconomySystem
     private void UpdateBonuses(PlayerEconomy p)
     {
         var units = Content.Units;
-        p.Roads = p.SpareWorkers = p.MurderHoles = p.Salvage = p.FieldRepairs = p.CutWebs = p.Thorns = p.FairyPaths = p.ForcedMarch = p.ReturnToWood = p.Starsight = false;
+        p.Roads = p.SpareWorkers = p.WallGargoyles = p.MurderHoles = p.Salvage = p.FieldRepairs = p.CutWebs = p.Thorns = p.FairyPaths = p.ForcedMarch = p.ReturnToWood = p.Starsight = false;
         p.BefriendBy = null;
         p.BindTicks = p.BefriendMost = p.GrudgePercent = p.AmbushPercent = p.WildWoodsPercent = p.VeilRadius = 0;
         p.Bell = null;
@@ -877,6 +879,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Housing: p.HousingBonus[e.Building!.Index] += e.Amount + e.Building.Housing * e.Percent / 100; break;
                     case TechEffectType.Roads: p.Roads = true; break;
                     case TechEffectType.SpareWorkers: p.SpareWorkers = true; break;
+                    case TechEffectType.WallGargoyles: p.WallGargoyles = true; break;
                     case TechEffectType.MurderHoles: p.MurderHoles = true; break;
                     case TechEffectType.Salvage: p.Salvage = true; break;
                     case TechEffectType.ForcedMarch: p.ForcedMarch = true; break;

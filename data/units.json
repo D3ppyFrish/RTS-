@@ -920,6 +920,35 @@
       "raid": { "first": 720, "every": 240, "party": 3, "range": 180, "carry": 20, "give": 150 },
       "prizes": { "orcs": { "relic": "storm_pinion" }, "settlers": { "relic": "storm_pinion" } } } },
 
+  // Gargoyles (see "stone" on a unit; MonsterSystem.Gargoyles.cs): living stone roosting three to a hilltop, each on a
+  // plinth of the broken watch-post there ("perch"). By day each is a statue: blades and arrows deal it "blades" percent,
+  // hammers, clubs and siege stones "crush" percent, and it mends "mend" hit points a second. It cracks awake ("crack"
+  // tenths of a second, still stone meanwhile) at nightfall, or by day when a foe comes within "wake" columns or anything
+  // hurts one, and then the whole roost cracks. By night it glides down on the easiest prey within "prowl" columns of the
+  // roost; its first blow from a dive (a stoop) deals "dive" percent more and knocks its prey down for "down" tenths of a
+  // second, then it stays down on the ground "low" tenths of a second where swords reach it. At dawn it flies home and turns
+  // to stone; one caught out when the sun is up turns to stone where it is. Only placed with day and night on.
+  // First guesses for playtesting.
+  { "id": "gargoyle", "name": "Gargoyle", "role": "monster",
+    "description": "A hunched, horned thing of grey stone with bat wings, perched on the broken plinths of an old watch-post on the hilltops. By day it is a statue: blades and arrows barely chip it, but hammers, clubs and catapult stones break it, and it does not stir until someone comes within a few steps or strikes it, and even then it takes three seconds to crack awake. At nightfall the roost wakes and glides down on workers and stragglers within 70 blocks, stooping from the dark to knock its prey flat, then fighting on the ground where swords reach it. At dawn it flies home and turns to stone; one caught out when the sun comes up is stone wherever it is. Each one killed is worth stone and gold, and whoever clears a roost learns to carve wardens of their own.",
+    "speed": 6.5, "hp": 160, "model": "gargoyle", "damage": 13, "attackTime": 2.4, "range": 1.5, "sight": 13,
+    "attack": "crush", "body": "beast", "armor": { "body": 2 }, "bleeds": false,
+    "flies": { "height": 5, "low": 35 },
+    "stone": { "blades": 25, "crush": 150, "wake": 3, "crack": 30, "mend": 4, "dive": 75, "down": 12, "prowl": 70 },
+    "bounty": { "stone": 30, "gold": 20 },
+    "lair": { "lore": "The last of them cracks apart in mid-air and falls in pieces among the plinths. At the foot of the old column, under centuries of moss and droppings, lies what the watch-post's last garrison left: a strongbox of coin, cut stone for repairs that never came, and, set in a niche where the gargoyles always perched closest, a heart of grey stone with a seam of ember light still glowing in it.",
+      "pack": 3, "guard": 8, "leash": 20, "reward": { "stone": 120, "gold": 80, "crystal": 20 }, "biome": "hills", "count": 1, "perch": true,
+      "prizes": { "orcs": { "relic": "gargoyle_heart" }, "settlers": { "relic": "gargoyle_heart" } } } },
+  // The players' own gargoyles, carved on their towers by Gargoyle wardens (wall_gargoyles in data/techs.json): stone by day,
+  // waking when a foe comes near the tower or night falls, falling on foes round the walls and flying back to stone.
+  { "id": "warden_gargoyle", "name": "Warden gargoyle", "role": "flyer",
+    "description": "A gargoyle carved on one of your towers by masons who learned the art from a roost they cleared. By day it is stone on its tower, chipped by blades and arrows but broken by hammers; when a foe comes within 8 blocks of the tower, or night falls, it cracks awake and falls on foes within 16 blocks, stooping from the dark to knock them flat, then flies back to its tower and turns to stone again. One for each finished tower, eight at most.",
+    "speed": 6.5, "hp": 140, "model": "gargoyle", "damage": 12, "attackTime": 2.4, "range": 1.5, "sight": 13,
+    "attack": "crush", "body": "beast", "armor": { "body": 2 }, "bleeds": false,
+    "flies": { "height": 5, "low": 30 },
+    "stone": { "blades": 25, "crush": 150, "wake": 0, "crack": 20, "mend": 3, "dive": 60, "down": 10 },
+    "start": false },
+
   // The warlord: a named raider chief in a war camp out in the grassland, one on every map. He musters a warband at the
   // camp ("band" recruits, one every "muster" seconds while the camp stands), and from the "first" second on hunts a rival
   // player with it: the player whose storage is nearest his camp at first, after that whoever beat him last. Hurt to "flee"
