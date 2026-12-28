@@ -242,7 +242,7 @@ SOUL = 'a65cff,e2c4ff'
 # models, so they have bones), and the siege engines, which have moving parts, by scripts/restyle/machines.py.
 MODELS = {
     'centaur_archer': {}, 'centaur_lancer': {},
-    'caravan': {}, 'pack_pony': {}, 'cart': {},
+    'caravan': {}, 'pack_pony': {}, 'ox': {},
     'cave_wyrm': {'glow': 'b478ff,e2c4ff', 'tris': 4500},
     'blight_horror': {'glow': 'ff521a,aa46e8,d696ff', 'tris': 4500, 'smooth': 0.9},
     'dusk_warden': {'glow': '4de6f2,d696f0', 'tris': 4500, 'smooth': 0.8},

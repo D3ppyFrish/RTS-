@@ -2106,22 +2106,23 @@ public static partial class UnitModels
             .Box(-1, 5, -6, 0, 6, -6, Dark)                                              // tail
             .Box(-2, 8, -3, 1, 8, 1, Leather)                                            // pack saddle
             .Box(-4, 4, -3, -3, 7, 1, TeamDark).Box(2, 4, -3, 3, 7, 1, TeamDark),        // saddlebags
-        // A cart for hauling between storage: an ox pulling a plank cart on two big wheels, its load under a cloth in
+        // A cart for hauling between storage: an ox pulling a plank cart on two big wheels, its sides in
         // its owner's colour.
         "cart" => new Builder()
-            .Box(-2, 4, 3, 1, 7, 10, Mule)                                               // the ox's body
-            .Box(-2, 0, 3, -1, 3, 4, Mule).Box(0, 0, 3, 1, 3, 4, Mule)                   // hind legs
-            .Box(-2, 0, 9, -1, 3, 10, Mule).Box(0, 0, 9, 1, 3, 10, Mule)                 // forelegs
-            .Box(-1, 5, 11, 0, 7, 13, Mule).Box(-1, 5, 14, 0, 5, 14, Dark)               // head and muzzle
-            .Box(-3, 8, 11, -2, 8, 11, Bone).Box(1, 8, 11, 2, 8, 11, Bone)               // horns
-            .Box(-2, 8, 8, 1, 8, 9, Wood)                                                // the yoke
-            .Box(-1, 5, -1, -1, 5, 2, Wood).Box(0, 5, -1, 0, 5, 2, Wood)                 // the shafts
-            .Box(-4, 4, -9, 3, 4, -1, Wood)                                              // the cart's bed
-            .Box(-4, 5, -9, -4, 6, -1, Wood).Box(3, 5, -9, 3, 6, -1, Wood)               // its sides
-            .Box(-4, 5, -9, 3, 6, -9, Wood)                                              // and tailboard
-            .Box(-3, 5, -8, 2, 7, -2, Leather).Box(-3, 8, -7, 2, 8, -3, Team)            // the load under a cloth
-            .Box(-5, 0, -7, -5, 4, -3, Dark).Box(4, 0, -7, 4, 4, -3, Dark)               // the wheels
-            .Box(-5, 1, -8, -5, 3, -2, Dark).Box(4, 1, -8, 4, 3, -2, Dark),
+            .Box(-3, 5, 3, 2, 10, 13, Mule)                                              // the ox's body
+            .Box(-3, 0, 3, -2, 4, 4, Mule).Box(1, 0, 3, 2, 4, 4, Mule)                   // hind legs
+            .Box(-3, 0, 11, -2, 4, 12, Mule).Box(1, 0, 11, 2, 4, 12, Mule)               // forelegs
+            .Box(-1, 8, 14, 0, 11, 16, Mule).Box(-1, 8, 17, 0, 9, 17, Dark)              // head and muzzle
+            .Box(-4, 12, 14, -2, 12, 14, Bone).Box(1, 12, 14, 3, 12, 14, Bone)           // horns
+            .Box(-4, 11, 10, 3, 11, 10, Wood)                                            // the yoke
+            .Box(-4, 6, -2, -4, 6, 3, Wood).Box(3, 6, -2, 3, 6, 3, Wood)                 // the shafts, rising to it
+            .Box(-4, 8, 4, -4, 8, 7, Wood).Box(3, 8, 4, 3, 8, 7, Wood)
+            .Box(-4, 10, 8, -4, 10, 10, Wood).Box(3, 10, 8, 3, 10, 10, Wood)
+            .Box(-4, 5, -16, 3, 5, -3, Wood)                                             // the cart's bed
+            .Box(-4, 6, -16, -4, 7, -3, Team).Box(3, 6, -16, 3, 7, -3, Team)             // its sides
+            .Box(-4, 6, -16, 3, 7, -16, Wood).Box(-4, 6, -3, 3, 7, -3, Wood)             // front and tail boards
+            .Box(-6, 0, -11, -6, 7, -7, Dark).Box(5, 0, -11, 5, 7, -7, Dark)             // the wheels
+            .Box(-6, 2, -13, -6, 5, -5, Dark).Box(5, 2, -13, 5, 5, -5, Dark),
         // A pack pony (Handcarts): small and quick, with a mane, panniers on both flanks and a cloth in its owner's colour.
         "pack_pony" => new Builder()
             .Box(-2, 4, -4, 1, 6, 3, Horse)                                              // body

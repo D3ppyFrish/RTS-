@@ -321,13 +321,16 @@ public static partial class Sculpted
         // The pirates' sloop (scripts/restyle/ships.py): tarred black, a black sail with a bone-white skull.
         ["pirate_sloop"] = ShipImportedRig("pirate_sloop", "res://models/pirate_sloop.vox.gz", 9, 2, ShipLamp),
         // The last units in the old block look: the delver (scripts/restyle/wildfolk.py) is the archer dressed for the deep
-        // caves, his brow lamp and crystal staff lit; the caravan's mule, the pack pony and the ox cart
-        // (scripts/restyle/haulers.py) are sculpted in the same hand-painted way and keep their owner's colour on bags,
-        // cloth and cover.
+        // caves, his brow lamp and crystal staff lit; the caravan's mule, the pack pony and the carts' ox
+        // (scripts/restyle/haulers.py) are sculpted in the same hand-painted way and keep their owner's colour on bags
+        // and cloth.
         ["delver"] = LowLit("delver", Color.Color8(255, 236, 150), Color.Color8(180, 120, 255)),
         ["caravan"] = LowLit("caravan", 1.3f, 1f),
         ["pack_pony"] = LowLit("pack_pony", 1.2f, 1f),
-        ["cart"] = LowLit("cart", 1.6f, 0.4f),
+        // The cart is built of moving parts (scripts/restyle/machines.py) and drawn by an ox (DetailedUnits.Carts.cs).
+        ["cart"] = LowLit("cart", 1.6f, 0f),
+        ["ox"] = LowLit("ox", 1.4f, 1f),
+        ["pack"] = LowLit("pack", 1f, 0f), // what a mule or a pony carries, on its back
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },

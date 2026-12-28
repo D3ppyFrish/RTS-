@@ -3820,13 +3820,26 @@ takes it, so rivals race for the same prize (`Units/BountySystem.cs`, `BountyTes
   at its spot and goes after the wanted monsters within 64 columns of it (`BountyReach`), the richest it can beat first.
   It weighs each before it goes: its soldiers that can reach the monster (only shots reach a flyer; a dragon wants 16 of
   them) must outweigh the monster and the wild beasts within 10 columns of it by half again (`BountyOdds`, hit points
-  together times damage a second together, `CanBeat`). Damage is weighed as the blows land (`BlowsOn`): through the
-  other side's armour, with the role table and weaknesses (a shade lets most of a weapon through); a monster's sweeping
-  blow strikes 1 soldier plus 2 for every column it sweeps (`SplashHits`), and each boss move strikes everyone in its
-  ring as often as it comes round (those kept for when it is wounded count half); the monsters' healing in the fight
-  comes off the army's damage, and no more than 10 soldiers a monster strike it hand to hand at once (`MeleeRoom`; all
-  shots count). Weighed by bare damage, 14 spearmen took on a stone giant and none came home; now spearmen alone never
-  take it on, and an army of about 110 spearmen and archers does, and wins. Once on a hunt it keeps on while it weighs
+  together times damage a second together, `CanBeat`). Each side's blows fall away as its bodies fall, one at a time, so a
+  crowd of n weighs at (n + 1) / 2n of its blows and a lone monster at all of its own: at 100% it is an even fight.
+  Damage is weighed as the blows land (`BlowsOn`): through the other side's armour, with the role table and weaknesses (a
+  shade lets most of a weapon through). A monster's sweeping blow strikes 1 soldier plus 2 for every column it sweeps in
+  the crowd at grips with it (`SplashHits`), 1 plus 1 a column among shooters standing apart (`SpreadHits`). A monster
+  fighting hand to hand that is slower than the soldiers on average is stepped back from and run rings round: it lands
+  its blows and its moves round itself or its foe for its pace over theirs, cubed, of the fight (`ChasePercent`; a stone
+  giant, pace 3, against spearmen and archers, pace 4, swung at a fifth of its rate in headless fights). A boss strikes no
+  one while it winds up a move or stands spent after one (`BossBusyPermille`); each move strikes the soldiers standing in
+  its ring (those at grips with it for a move round itself or its foe, the shooters for one at the back line) who cannot
+  step out of it before it lands at their pace, at least a quarter of them (`CaughtPercent`, `CaughtLeast`), as often as
+  it comes round (those kept for when it is wounded count half); a boss that calls up others once wounded (the cave
+  wyrm's brood) has them counted too, striking for half the fight. The monsters' healing in the fight comes off the
+  army's damage, and no more than 10 soldiers a monster strike it hand to hand at once (`MeleeRoom`; all shots count).
+  Weighed by bare damage, 14 spearmen took on a stone giant and none came home (#666); weighed with every ring landing on
+  everyone, 48 spearmen and archers that beat a giant every time were weighed at a third of it and never went (#675).
+  In about a thousand headless fights since, every army that weighed 150% won but spearmen alone against the warlord,
+  whose blows break their nerve (morale is not weighed); a giant is taken on by 64 knights and longbowmen or 96 spearmen
+  and archers, a cave wyrm by 16, a hydra by 48 to 96, and spearmen alone never take on a giant or a hydra. Once on a
+  hunt it keeps on while it weighs
   at least 60% of them (`KeepOdds`): an army walking off a fight at grips is chased down. It goes
   where it sees the monster, else where the board says it was last seen; got there and seeing nothing, it gives that one
   up until the monster is seen doing harm somewhere else. Monsters at sea and under the ground are not for it.
