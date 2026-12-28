@@ -446,6 +446,7 @@ public partial class DetailedUnits : Node3D
     {
         Drawn = 0;
         DrawnFine = 0;
+        _washedNow = _asleepNow = 0;
         _delta = Math.Clamp(delta, 0.0001f, 0.1f);
         _frameNo++;
         Shafts.Clear();
@@ -506,7 +507,7 @@ public partial class DetailedUnits : Node3D
         }
     }
 
-    private static void Write(Batch b, float m00, float m01, float m02, float ox, float m10, float m11, float m12, float oy,
+    private void Write(Batch b, float m00, float m01, float m02, float ox, float m10, float m11, float m12, float oy,
         float m20, float m21, float m22, float oz, Color tint)
     {
         // Capacity from our own buffer: asking the MultiMesh is a call into the engine, costly per part.
@@ -522,7 +523,7 @@ public partial class DetailedUnits : Node3D
         buf[o + 4] = m10; buf[o + 5] = m11; buf[o + 6] = m12; buf[o + 7] = oy;
         buf[o + 8] = m20; buf[o + 9] = m21; buf[o + 10] = m22; buf[o + 11] = oz;
         buf[o + 12] = 1; buf[o + 13] = 1; buf[o + 14] = 1; buf[o + 15] = 1;
-        buf[o + 16] = tint.R; buf[o + 17] = tint.G; buf[o + 18] = tint.B; buf[o + 19] = 1;
+        buf[o + 16] = tint.R; buf[o + 17] = tint.G; buf[o + 18] = tint.B; buf[o + 19] = _wash;
     }
 
     // ---- Models -------------------------------------------------------------------------------------

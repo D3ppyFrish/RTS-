@@ -550,7 +550,7 @@ public partial class ItemRenderer : Node3D
             var label = _names[shown++];
             var chief = MonsterSystem.ChiefOf(camp);
             label.Text = chief?.FullName ?? "Warlord";
-            label.Position = new Vector3(u.X[i].ToFloat() * s, (u.Y[i] + 3.2f) * s, u.Z[i].ToFloat() * s);
+            label.Position = new Vector3(u.X[i].ToFloat() * s, (u.Y[i] + 4.9f) * s, u.Z[i].ToFloat() * s); // clear of the banner at his back
             label.Visible = true;
         }
         for (int k = shown; k < _names.Count; k++) _names[k].Visible = false;

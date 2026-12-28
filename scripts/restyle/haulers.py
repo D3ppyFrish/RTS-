@@ -1,20 +1,17 @@
-"""The last units in the old block look restyled to match Sawyer's Meshy models: the delver (Cave guides), the
-caravan's pack mule, the hauling cart and its ox, and the pack pony (Handcarts).
+"""The hauling beasts restyled to match Sawyer's Meshy models: the caravan's pack mule, the hauling cart and its ox, and
+the pack pony (Handcarts). (The delver, once made here too, is now wildfolk.py's, so that it has bones.)
 
-The delver is Sawyer's pathfinder dressed for the deep caves: a dark slate cloak and hood, a lamp on the brow, a
-coil of rope on the back and a crystal-tipped staff for the spear (the lamp and crystal lit in the game). The beasts
-and the cart are sculpted voxel by voxel at the Meshy models' own scale (a thirty-second of a block) in their noisy,
+The beasts and the cart are sculpted voxel by voxel at the Meshy models' own scale (a thirty-second of a block) in their noisy,
 hand-painted way (mounts.py's Painter), like the deer and the siege engines. The beasts keep their owner's colour in
 saddlebags, saddle cloths and the cart's cover through the magenta TEAM tones (siege.py), and face +z. The game puts
 what a hauler carries on its back (UnitRenderer's load, behind the middle), so each one's back is there to take it.
 Run through build.py.
 """
-import colorsys
 import numpy as np
 import kb
 from mounts import blank, Painter, kb_trim
 from monsters import glow, surface
-from siege import team, timber, wheel, rivets, stone, WOOD, WOOD_D, WOOD_L, BEAM, BEAM_D, BEAM_L, IRON, IRON_D, \
+from siege import team, timber, wheel, rivets, stone, WOOD, WOOD_D, BEAM, BEAM_D, BEAM_L, IRON, IRON_D, \
     IRON_L, ROPE, ROPE_D, LEATHER, LEATHER_D, HIDE, HIDE_D, STONE, STONE_D
 
 M = kb.__file__.rsplit('/', 1)[0] + '/../../game/models/'
@@ -30,10 +27,6 @@ OX, OX_D, OX_L = (170, 140, 102), (128, 102, 72), (196, 170, 130)
 OX_DARK = (96, 74, 52)
 HORN, HORN_D = (226, 214, 180), (150, 136, 110)
 PLANK, PLANK_D = (176, 132, 78), (128, 92, 50)
-# the delver's lamp and crystal glow in the game (Sculpted.cs lists these exact colours)
-LAMP = (255, 236, 150)
-CRYSTAL, CRYSTAL_L = (176, 120, 255), (222, 196, 255)
-SLATE, SLATE_D = (84, 84, 96), (56, 56, 66)
 
 
 # ---- the beasts ---------------------------------------------------------------------------------------------
@@ -265,65 +258,7 @@ def cart():
     return kb_trim(m)
 
 
-# ---- the delver ---------------------------------------------------------------------------------------------
-
-tan_cloak = lambda h, s, v: 0.085 < h < 0.135 and 0.22 < s < 0.4 and v > 0.58
-skin = lambda h, s, v: 0.03 < h < 0.09 and 0.2 < s < 0.45 and v > 0.85
-
-
-def delver():
-    """Sawyer's pathfinder made a guide of the deep caves: the tan cloak and hood dyed dark slate, a lamp on the brow,
-    the spear swapped for a staff tipped with a glowing crystal, and a coil of rope with an iron hook on its back."""
-    from kage import _cut
-    m = kb.Model(M + 'pathfinder.vox.gz')
-    hand = _cut(m, 0, 5)                                       # the spear goes, the right hand stays
-    m.recolour(tan_cloak, SLATE)
-    # the spyglass at its eye goes too: a delver goes by lamplight, not by looking far
-    m.erase(6, 38, 0, m.shape[0] - 1, 52, m.shape[2] - 1,
-            where=lambda c: colorsys.rgb_to_hsv(*(v / 255 for v in c))[1] > 0.6 and 0.1 < colorsys.rgb_to_hsv(*(v / 255 for v in c))[0] < 0.16)
-    m.erase(6, 40, 25, m.shape[0] - 1, 50, m.shape[2] - 1)   # and its lens, left floating before the face
-    m.grow(nx0=3, ny1=10, nz0=6, nz1=2)
-    xs, ys, zs = np.indices(m.shape)
-    hx, hy, hz = (hand[0] + 3, hand[1], hand[2] + 6) if hand else (5, 29, 26)
-    P = Painter(m, 19)
-    # the staff: a gnarled shaft from the ground up past the head, a crystal cluster held in iron claws on top
-    P.limb((hx, 1, hz + 1), (hx, 58, hz - 1), 1.3, 1.1, WOOD, WOOD_D, WOOD_L)
-    for i in range(3):
-        P.put(hx + (i % 2), 50 + i * 3, hz - 1, WOOD_D)
-    for dx, dz in ((-1, -1), (1, -1), (0, 1)):
-        P.limb((hx, 57, hz - 1), (hx + dx * 2, 61, hz - 1 + dz * 2), 0.8, 0.6, IRON, IRON_D)
-    for (dx, dy, dz, h) in ((0, 0, 0, 7), (-2, -1, 1, 4), (2, -1, -1, 4), (0, -1, -2, 3)):
-        for k in range(h):
-            r = 1.5 if k < h - 2 else 0.6
-            for x in range(-2, 3):
-                for z in range(-2, 3):
-                    if x * x + z * z <= r * r + 0.5:
-                        glow(m, hx + dx + x, 60 + dy + k, hz - 1 + dz + z, CRYSTAL_L if (k == h - 1 or x == 0 == z) else CRYSTAL)
-    # the lamp on its brow: a brass band round the hood's front, the lamp glowing in a brass cup
-    hood_top = max(y for y in range(m.shape[1]) if m.c[hx + 4:, y, :].any())
-    head = [(x, z) for x in range(hx + 4, m.shape[0]) for z in range(m.shape[2]) if m.c[x, hood_top - 6, z]]
-    cxh = int(round(np.mean([p[0] for p in head])))
-    zf = kb.front_z(m, hood_top - 5, cxh - 3, cxh + 3)
-    ly = hood_top - 5
-    m.box(cxh - 2, ly - 1, zf + 1, cxh + 2, ly + 2, zf + 1, (176, 136, 64))
-    m.box(cxh - 1, ly, zf + 2, cxh + 1, ly + 1, zf + 2, LAMP)
-    glow(m, cxh, ly, zf + 3, LAMP); glow(m, cxh, ly + 1, zf + 3, LAMP)
-    # a coil of rope on its back with an iron grapnel hanging from it
-    zb = kb.back_z(m, 30, cxh - 6, cxh + 6)
-    for x in range(cxh - 8, cxh + 9):
-        for y in range(18, 38):
-            d = ((x - cxh) ** 2 + (y - 28) ** 2) ** 0.5
-            if 4.5 < d < 8.5:
-                tone = ROPE if int(np.degrees(np.arctan2(y - 28, x - cxh)) // 20) % 2 else ROPE_D
-                m.box(x, y, zb - 3, x, y, zb - 1, tone)
-    m.box(cxh - 1, 10, zb - 2, cxh, 18, zb - 2, IRON)
-    for i in range(4):
-        m.box(cxh - 4 + i, 10 - (1 if i in (0, 3) else 0), zb - 2, cxh - 4 + i, 10, zb - 2, IRON_D)
-        m.box(cxh + 1 + i, 10 - (1 if i in (0, 3) else 0), zb - 2, cxh + 1 + i, 10, zb - 2, IRON_D)
-    return kb_trim(m)
-
-
-HAULERS = {'delver': delver, 'caravan': caravan, 'pack_pony': pack_pony, 'cart': cart}
+HAULERS = {'caravan': caravan, 'pack_pony': pack_pony, 'cart': cart}
 
 
 if __name__ == '__main__':

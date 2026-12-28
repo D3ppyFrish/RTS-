@@ -112,6 +112,7 @@ public partial class UnitRenderer : Node3D
     /// A model put through its motions where it stands (--poses, --falls, --lab): scenery, to look at how units move.
     /// <see cref="Mode"/>: "strike" strikes over and over, a blow every <see cref="Period"/> seconds, one with a
     /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot; "drift" is a shade's way of going;
+    /// "sleep" lies down asleep and gets up again;
     /// "fly" flies, diving now and then; "land" comes down, walks and takes off again (a flyer: <see cref="DetailedUnits.Motion.Fly"/>);
     /// "moves" winds up and lands a boss's telegraphed moves in turn: its own (<see cref="Moves"/>), or one of each of
     /// the three kinds (<see cref="MoveLoopSeconds"/> each);
@@ -286,8 +287,8 @@ public partial class UnitRenderer : Node3D
     /// <summary>For scripted tests: models with wings on their backs drawn with them on bones, and their wing beats (see <see cref="DetailedUnits.DescribeWings"/>).</summary>
     public string DescribeWings() => _detail.DescribeWings();
 
-    /// <summary>For scripted tests: the walking dead drawn shambling and the shades drawn adrift (see <see cref="DetailedUnits.DescribeDead"/>).</summary>
-    public string DescribeDead() => _detail.DescribeDead();
+    /// <summary>For scripted tests: the walking dead drawn shambling and the shades drawn adrift, the units drawn washed over with a colour and those lying asleep (see <see cref="DetailedUnits.DescribeDead"/>).</summary>
+    public string DescribeDead() => $"{_detail.DescribeDead()} {_detail.DescribeWashed()}";
 
     /// <summary>For scripted tests: riders astride a neck drawn on their bones and what they were drawn doing (see <see cref="DetailedUnits.DescribeAstride"/>).</summary>
     public string DescribeAstride() => _detail.DescribeAstride();
@@ -1169,6 +1170,8 @@ void fragment() {
             bool asleep = u.Asleep[i] > 0 && defs[u.Def[i]].Dragon == null
                 // Struck by a thrown sleep: it drops as the spell lands on it, not as it is cast (CombatRenderer.Casts.cs).
                 && u.Asleep[i] <= _sim.Content.Combat.Slumber.Ticks - (int)(CastWatch.LandsAfter(CastWatch.Kind.Sleep) * Simulation.TicksPerSecond + 0.5f);
+            // Lying down in full detail it rests on the ground; the plain figure tipped over about its feet is lifted onto it.
+            float lift = 0f;
             if (swallowed)
             {
                 asleep = true;
@@ -1178,7 +1181,11 @@ void fragment() {
                 x += c * 0.75f;
                 z -= s * 0.75f;
             }
-            else if (asleep) y += 0.3f + 0.02f * Mathf.Sin(_time * 1.5f + id);
+            else if (asleep)
+            {
+                lift = 0.3f;
+                y += 0.02f * Mathf.Sin(_time * 1.5f + id);
+            }
             // Staggered by a dwarf's hammer blow (the Dwarves' Staggering blows): it reels where it stands, swaying side to side.
             else if (u.Staggered[i] > 0) yaw += Mathf.Sin(_time * 14f + id) * 0.3f;
             // Reeling from a combo's set-up (CombatSystem.Combos.cs): it sways off balance, wider and slower, wide open.
@@ -1214,8 +1221,7 @@ void fragment() {
             var at = new Vector3(x * bs, y * bs, z * bs);
             string model = _modelByOwnerDef[LookOwner(i) & 7][LookDef(i)];
             float d2 = at.DistanceSquaredTo(eye);
-            if (detailed && camera != null && pale == 0f && sick == 0f && !asleep && !_sim.DuskTree.HasStaff(i) && _detail.Covers(model, d2)
-                && InView(at))
+            if (detailed && camera != null && !_sim.DuskTree.HasStaff(i) && _detail.Covers(model, d2) && InView(at))
             {
                 if (id >= _phaseById.Length)
                 {
@@ -1333,6 +1339,7 @@ void fragment() {
                     if (mo.Style == Strike.Cast)
                         _gatherById[id] = mo.Since < 0.1f ? 0f : Mathf.MoveToward(_gatherById[id], GatherOf(in mo), delta * 5f);
                 }
+                bool drawnBefore = drawn.Detailed >= _frame - 2;
                 drawn.X = x;
                 drawn.Z = z;
                 drawn.Detailed = _frame;
@@ -1353,6 +1360,12 @@ void fragment() {
                 if (mo.Kneel > 0f) at.Y += 0.35f * mo.Kneel * bs; // the detailed rig kneels on its own legs
                 mo.Tumble = tumble;
                 mo.Drift = def.Incorporeal > 0 ? 1f : 0f;
+                mo.Wash = def.Incorporeal > 0 ? DetailShader.Ghostly + Math.Clamp(pale, 0.01f, 1f) : WashOf(pale, sick, 0f);
+                // Put to sleep it drops where it stands and curls up on its side, and gets up again as it wakes; swallowed,
+                // it is curled up already. The dead lie still on their backs.
+                mo.Asleep = Lying(id, asleep, swallowed || !drawnBefore, def.Role == UnitRole.Monster ? 0.45f : 1f, delta) > 0f;
+                if (mo.Asleep)
+                    mo.Death = new DetailedUnits.Death(_lyingById[id], false, !def.Undead, false);
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
                 {
                     // A stroke of an axe at a tree bites into the trunk where its head comes down.
@@ -1375,7 +1388,7 @@ void fragment() {
             if (tumble > 0f) y += 0.5f * MathF.Sin(MathF.PI * tumble);
             // A siege tower with its bridge down is drawn as tall as the wall it reaches, the bridge level with the top.
             float tall = BridgeDown(i) is { } bridge ? bridge.Rungs * 8f / UnitModels.TowerBridgeVoxels : 1f;
-            Write(b, c, s, x * bs, y * bs, z * bs, team, pale, sick, asleep, tall);
+            Write(b, c, s, x * bs, (y + lift) * bs, z * bs, team, pale, sick, asleep, tall);
         }
         DrawCorpses(alpha, detailed && camera != null, eye);
         foreach (var town in _sim.Cities.Towns)
@@ -1473,6 +1486,14 @@ void fragment() {
                 mo.Drift = 1f;
                 mo.Stride = Mathf.SmoothStep(1.5f, 2.1f, u) * (1f - Mathf.SmoothStep(5f, 5.6f, u));
                 mo.Speed = LabSpeed * mo.Stride;
+                return (mo, 0);
+            }
+            case "sleep":
+            {
+                // Awake, asleep (curled up on its side; Kind 1 laid out on its back as the dead are), then up again.
+                float u = Mathf.PosMod(t, 8f), down = DetailedUnits.StaggerSeconds + DetailedUnits.FallSeconds;
+                float lying = u < 1f ? 0f : u < 7f ? u - 1f : Math.Max(0f, down - (u - 7f) * 0.9f);
+                if (lying > 0f) (mo.Asleep, mo.Death) = (true, new DetailedUnits.Death(lying, false, p.Kind != 1, false));
                 return (mo, 0);
             }
             case "paces":
@@ -1815,6 +1836,8 @@ void fragment() {
                 turn = Math.Clamp(Mathf.Wrap((forward ? Mathf.Atan2(ax, az) : Mathf.Atan2(-ax, -az)) - yaw, -Mathf.Pi, Mathf.Pi), -1.1f, 1.1f);
             var doing = posed ? _motionById[d.Id] : new DetailedUnits.Motion { Since = 100f };
             (doing.Flinch, doing.Flourish, doing.Guard, doing.Jolt, doing.Finisher) = (0f, 0f, 0f, 0f, -1);
+            doing.Asleep = false;
+            if (def.Incorporeal == 0) doing.Wash = 0f; // a shade goes out as it was, a cold light
             (doing.Fly, doing.Dive) = (0f, 0f); // a flyer shot down falls limp, its wings no longer beating
             _corpses.Add(new Corpse
             {
@@ -1829,7 +1852,7 @@ void fragment() {
                 Was = doing,
                 // Beasts without arms of their own, and riders with their mounts, roll over onto their sides; so does
                 // one on a fish's tail.
-                Side = (_strikeOfDef[d.Def] == Strike.Jab || Mounted(def.Model) || OnATail(_modelByOwnerDef[d.Owner & 7][d.Def])) && !def.Machine,
+                Side = FallsOnItsSide(d.Def, _modelByOwnerDef[d.Owner & 7][d.Def]) && !def.Machine,
                 // A sword or axe blow to the head takes it clean off.
                 HeadOff = !d.Ranged && d.Part == BodyPart.Head && style == Strike.Swing && def.Bleeds && !def.Machine,
                 Wreck = def.Machine || def.SiegeTower,
@@ -1871,6 +1894,31 @@ void fragment() {
             c.Slow = (DetailedUnits.StaggerSeconds + DetailedUnits.FallSeconds) / Math.Max(0.2f, colossus.FallTicks / (float)Simulation.TicksPerSecond);
             return;
         }
+    }
+
+    /// <summary>Whether units of <paramref name="def"/>, drawn as <paramref name="model"/>, go over onto their sides rather than their backs or faces.</summary>
+    private bool FallsOnItsSide(int def, string model) => _strikeOfDef[def] == Strike.Jab || Mounted(_sim.Content.Units[def].Model) || OnATail(model);
+
+    // How far units put to sleep are into going over (seconds; see DetailedUnits.Toppled), by unit id.
+    private float[] _lyingById = new float[1024];
+
+    /// <summary>
+    /// How far unit <paramref name="id"/> is into lying down asleep (seconds into its fall; 0 up on its feet): it goes over
+    /// at <paramref name="pace"/> as sleep takes it, or lies there already if it has only now come into view
+    /// (<paramref name="atOnce"/>), and gets up again the way it went once it wakes.
+    /// </summary>
+    private float Lying(int id, bool asleep, bool atOnce, float pace, float delta)
+    {
+        const float Down = DetailedUnits.StaggerSeconds + DetailedUnits.FallSeconds, Still = Down + 2f;
+        if (id >= _lyingById.Length)
+        {
+            if (!asleep) return 0f;
+            Array.Resize(ref _lyingById, Math.Max(id + 1, _yawById.Length));
+        }
+        ref float at = ref _lyingById[id];
+        if (asleep) at = atOnce ? Still : Math.Min(Still, at + delta * pace);
+        else at = atOnce || at <= 0f ? 0f : Math.Max(0f, Math.Min(at, Down) - delta * 0.9f);
+        return at;
     }
 
     /// <summary>The models of riders on their mounts (and centaurs), who go over sideways rather than backwards.</summary>
@@ -2002,6 +2050,13 @@ void fragment() {
             buf[o + 8] = -s; buf[o + 9] = 0; buf[o + 10] = c; buf[o + 11] = z;
         }
         buf[o + 12] = 1; buf[o + 13] = 1; buf[o + 14] = 1; buf[o + 15] = 1;
-        buf[o + 16] = tint.R; buf[o + 17] = tint.G; buf[o + 18] = tint.B; buf[o + 19] = sick < 0f ? 6f - sick : sick > 0f ? 4f + sick : pale > 0f ? 2f + pale : 1f;
+        buf[o + 16] = tint.R; buf[o + 17] = tint.G; buf[o + 18] = tint.B; buf[o + 19] = WashOf(pale, sick, 1f);
     }
+
+    /// <summary>
+    /// The colour washed over a unit as both unit shaders take it (see <see cref="DetailShader.Pale"/>): pale by
+    /// <paramref name="pale"/>, a sickly green by <paramref name="sick"/> or, below 0, flushed red; else <paramref name="none"/>.
+    /// </summary>
+    private static float WashOf(float pale, float sick, float none) =>
+        sick < 0f ? DetailShader.Flushed - sick : sick > 0f ? DetailShader.Sick + sick : pale > 0f ? DetailShader.Pale + pale : none;
 }

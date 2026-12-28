@@ -964,6 +964,7 @@ public partial class DetailedUnits
         if (sk.Winged) AimWings(sk, in m, time, id, gait.Run, ref j);
         if (sk.Rider >= 0) AimRider(sk, in m, time, id, phase, ref j);
         if (m.Death is { } death) DyingSkel(sk, death, id, ref j, ref feel);
+        if (m.Asleep && m.Death is { } bed) SleepSkel(bed, time, id, ref j);
         if (Bend) Exercise(sk, time, ref j);
         if (Splay > 0f)
         {
@@ -1162,6 +1163,39 @@ public partial class DetailedUnits
         j.AimA = Mix(j.AimA, 0f, rock);
         j.AimB = Mix(j.AimB, 0f, rock);
         (j.LegA, j.LegB, j.LegSpread, j.KneeA, j.KneeB) = (legA, legB, legSpread, kneeA, kneeB);
+    }
+
+    /// <summary>
+    /// One asleep rather than dead, once it is down: on its side it curls up, knees drawn in and an arm under its head;
+    /// on its back (the dead lying still in their barrow by day) it is laid out straight, its hands on its breast.
+    /// Its chest rises and falls.
+    /// </summary>
+    private static void SleepSkel(Death bed, float time, int id, ref Pose j)
+    {
+        const float Land = StaggerSeconds + FallSeconds;
+        float s = Ease(Seg(bed.Seconds, Land - 0.2f, Land + 0.8f));
+        if (s <= 0f) return;
+        float r1 = Chance(id, 1), r2 = Chance(id, 2), breath = MathF.Sin(time * 1.5f + id);
+        bool curled = bed.Side;
+        j.Lean = Mix(j.Lean, (curled ? 0.38f + 0.2f * r1 : 0f) + 0.035f * breath, s);
+        j.HipLean = Mix(j.HipLean, curled ? -0.1f : 0f, s);
+        j.Nod = Mix(j.Nod, curled ? 0.35f + 0.2f * r2 : 0.1f, s);
+        j.Turn = Mix(j.Turn, 0f, s);
+        j.Twist = Mix(j.Twist, curled ? 0.12f * (r2 - 0.5f) : 0f, s);
+        j.Roll = Mix(j.Roll, 0f, s);
+        j.ArmA = Mix(j.ArmA, curled ? -2.0f : -0.75f, s);
+        j.ArmB = Mix(j.ArmB, curled ? -1.05f - 0.3f * r1 : -0.7f, s);
+        j.SpreadA = Mix(j.SpreadA, curled ? 0.15f : 0.1f, s);
+        j.SpreadB = Mix(j.SpreadB, 0.1f, s);
+        j.SweepA = Mix(j.SweepA, curled ? -0.3f : -0.75f, s);
+        j.SweepB = Mix(j.SweepB, curled ? -0.35f : -0.65f, s);
+        j.ReachA = Mix(j.ReachA, 0.5f, s);
+        j.ReachB = Mix(j.ReachB, 0.55f + 0.02f * breath, s);
+        j.LegA = Mix(j.LegA, curled ? -1.2f - 0.25f * r2 : 0f, s);
+        j.LegB = Mix(j.LegB, curled ? -0.85f - 0.3f * r1 : 0.02f, s);
+        j.LegSpread = Mix(j.LegSpread, 0.03f, s);
+        j.KneeA = Mix(j.KneeA, curled ? 1f : 0.02f, s);
+        j.KneeB = Mix(j.KneeB, curled ? 0.95f : 0.02f, s);
     }
 
     // ---- Placing the bones -------------------------------------------------------------------------------
@@ -1827,7 +1861,7 @@ public partial class DetailedUnits
             {
                 // Looking at how a model is cut (--lab=cut): each part in a colour of its own.
                 bool tinted = Splay > 0f || Bend;
-                WriteSkinned(level.Parts[p], in m, o, tinted ? BoneTints[(int)sk.BoneOf[p]] : team, q, tinted ? 2f : 1f);
+                WriteSkinned(level.Parts[p], in m, o, tinted ? BoneTints[(int)sk.BoneOf[p]] : team, q, tinted);
                 if (level.Shadow != null) WriteSkinned(level.Shadow[p], in m, o, team, q);
             }
             else
@@ -1859,10 +1893,10 @@ public partial class DetailedUnits
     /// <summary>
     /// Adds an instance of a skinned part turned by <paramref name="m"/> with its joint at <paramref name="o"/>;
     /// <paramref name="q"/> is the turn that takes it back onto the part above it, which its skin follows as far as
-    /// each corner says (see <see cref="DetailShader.SkinnedCode"/>). <paramref name="whole"/> 2 colours all of it
+    /// each corner says (see <see cref="DetailShader.SkinnedCode"/>). <paramref name="whole"/> colours all of it
     /// with <paramref name="tint"/>, not only what is in its side's colour.
     /// </summary>
-    private static void WriteSkinned(Batch b, in M3 m, Vector3 o, Color tint, Quaternion q, float whole = 1f)
+    private void WriteSkinned(Batch b, in M3 m, Vector3 o, Color tint, Quaternion q, bool whole = false)
     {
         if ((b.Count + 1) * FloatsPerInstance > b.Buffer.Length)
         {
@@ -1876,6 +1910,6 @@ public partial class DetailedUnits
         buf[k + 4] = m.Yx; buf[k + 5] = m.Yy; buf[k + 6] = m.Yz; buf[k + 7] = o.Y;
         buf[k + 8] = m.Zx; buf[k + 9] = m.Zy; buf[k + 10] = m.Zz; buf[k + 11] = o.Z;
         buf[k + 12] = q.X; buf[k + 13] = q.Y; buf[k + 14] = q.Z; buf[k + 15] = q.W;
-        buf[k + 16] = tint.R; buf[k + 17] = tint.G; buf[k + 18] = tint.B; buf[k + 19] = whole;
+        buf[k + 16] = tint.R; buf[k + 17] = tint.G; buf[k + 18] = tint.B; buf[k + 19] = whole ? DetailShader.Whole : _wash;
     }
 }

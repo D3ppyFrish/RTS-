@@ -54,5 +54,6 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[1]}" slept)" -ge 2 ] || fail "the spearmen did not fall asleep: ${UI[1]}"
 [ "$(field "${UI[1]}" asleep)" -ge 2 ] || fail "nobody asleep: ${UI[1]}"
 [ "$(field "${UI[2]}" asleep)" -ge 2 ] || fail "the spearmen woke too soon: ${UI[2]}"
+[ "$(field "${UI[2]}" units_lying_asleep)" -ge 2 ] || fail "the sleepers are not drawn lying down on their bones: ${UI[2]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 2 ] || fail "missing screenshots"
 echo "UI slumber screenshot test OK: $OUT"

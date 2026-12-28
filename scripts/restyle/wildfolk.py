@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The last wild people in the block look, reshaped from rigged low-poly units as reshape.py's are (no Meshy model):
-the warlord and his four marauders, and more below.
+the warlord and his four marauders, the necromancer and his risen dead, the skinchanger and the vaults' sentinel; and the
+delver, who had a low-poly look but no bones.
 
 Each is a unit that already rigs well, its triangles moved and repainted, what it held taken away and its own gear
 built on. What is hung on a body here (`drape`: a cloak; `panel`: a banner's cloth) is a thin closed sheet laid just
@@ -15,15 +16,15 @@ import numpy as np
 from reshape import (Build, Donor, Shape, blob, box, cone, cut_bands, held_line, horn, lit_faces, paint, shaded, surface_z, tube,
                      ARMS, BONE, BONE_D, CHEST, FARM_L, FARM_R, HAND_L, HAND_R, HEAD, IRON, IRON_D, LEATHER, LEGS, PELVIS, UARM_L, UARM_R)
 
-RED, RED_D = (124, 27, 23), (84, 18, 16)                   # the warlord's rust red
-WAR_IRON, WAR_IRON_D, WAR_IRON_DD = (62, 62, 70), (44, 44, 52), (29, 29, 35)
+RED, RED_D = (138, 31, 26), (98, 21, 18)                   # the warlord's rust red
+WAR_IRON, WAR_IRON_D, WAR_IRON_DD = (94, 94, 106), (68, 68, 79), (46, 46, 56)
 WAR_STEEL, WAR_STEEL_D = (146, 150, 160), (98, 102, 112)
 HIDE, HIDE_D, HIDE_DD = (122, 92, 64), (94, 69, 47), (66, 48, 33)
 PELT, PELT_L, PELT_D = (84, 60, 44), (112, 82, 60), (54, 38, 29)
 TAN, TAN_D = (158, 114, 88), (130, 90, 68)
 WAR_EYE = (255, 140, 38)                                   # lit in the game: the warlord's eyes
 LEATHER_D = (72, 48, 30)
-ROBE, ROBE_D, ROBE_L = (72, 57, 94), (50, 39, 67), (108, 84, 136)     # the necromancer's
+ROBE, ROBE_D, ROBE_L = (72, 57, 94), (50, 39, 67), (108, 84, 136)   # the necromancer's
 DEAD, DEAD_D, DEAD_DD = (150, 160, 132), (118, 128, 104), (84, 92, 76)
 WITCH_LIGHT = (115, 255, 128)                              # lit: the necromancer's eyes and his staff's, the risen dead's
 RAG, RAG_D = (116, 108, 92), (86, 80, 68)

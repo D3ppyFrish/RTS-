@@ -95,8 +95,15 @@ public partial class DetailedUnits
         /// </summary>
         public MoveLook Look, LandedLook;
         public float WindFor, Spent;
-        /// <summary>Dead: how it falls.</summary>
+        /// <summary>
+        /// The colour a spell or a sickness washes over it, and how strongly, as the shader takes it (see
+        /// <see cref="DetailShader.Pale"/> and those after it); 0 for none.
+        /// </summary>
+        public float Wash;
+        /// <summary>Dead, or asleep (<see cref="Asleep"/>): how it falls.</summary>
         public Death? Death;
+        /// <summary>Not dead but asleep where it lies, breathing (see <c>UnitRenderer.Lying</c>).</summary>
+        public bool Asleep;
     }
 
     /// <summary>
@@ -263,6 +270,15 @@ public partial class DetailedUnits
         }
     }
 
+    /// <summary>The wash of the unit being written (see <see cref="Motion.Wash"/>), as its instances carry it: 1 for none.</summary>
+    private float _wash = 1f;
+
+    // The most units drawn in full detail in one frame with a colour washed over them, and lying asleep.
+    private int _washed, _washedNow, _asleep, _asleepNow;
+
+    /// <summary>For scripted tests: the most units drawn in one frame washed over with a colour, and lying asleep.</summary>
+    public string DescribeWashed() => $"units_washed={_washed} units_lying_asleep={_asleep}";
+
     /// <summary>
     /// Draws one unit of <paramref name="model"/> standing at <paramref name="pos"/> (metres) facing
     /// <paramref name="yaw"/>, <paramref name="distanceSquared"/> (metres, squared) from the camera, doing
@@ -276,6 +292,9 @@ public partial class DetailedUnits
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         Drawn++;
         if (level.Near) DrawnFine++;
+        _wash = m.Wash > 0f ? m.Wash : 1f;
+        if (m.Wash > 0f) _washed = Math.Max(_washed, ++_washedNow);
+        if (m.Asleep) _asleep = Math.Max(_asleep, ++_asleepNow);
         if (rig.Skel is { } sk)
         {
             AddSkel(rig, sk, level, pos, yaw, team, in m, time, id);

@@ -42,6 +42,7 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 1 ] || fail "expected 1 UI line by day, got ${#UI[@]}"
 [ "$(field "${UI[0]}" dens_asleep)" -ge 1 ] || fail "the werewolves are not asleep by day: ${UI[0]}"
+[ "$(field "${UI[0]}" units_lying_asleep)" -ge 2 ] || fail "the pack is not drawn curled up asleep on its bones: ${UI[0]}"
 [ "$(field "${UI[0]}" night_hunters)" -eq 0 ] || fail "the werewolves hunt by day: ${UI[0]}"
 
 NIGHT_STEPS="$PLACE
