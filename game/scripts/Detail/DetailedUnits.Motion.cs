@@ -106,6 +106,8 @@ public partial class DetailedUnits
         /// <see cref="DetailShader.Pale"/> and those after it); 0 for none.
         /// </summary>
         public float Wash;
+        /// <summary>Inside an ooze that has swallowed it (see <c>DetailedUnits.Jelly.cs</c>).</summary>
+        public JellyMotion Jelly;
         /// <summary>Dead, or asleep (<see cref="Asleep"/>): how it falls.</summary>
         public Death? Death;
         /// <summary>

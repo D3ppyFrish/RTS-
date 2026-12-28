@@ -1665,6 +1665,19 @@ public sealed class InputScript
                 _waitFrames = 2;
                 return false;
             }
+            case "looklair" when parts.Length > 1:
+            {
+                // looklair MONSTER [YAW PITCH DISTANCE]: the camera on the newest den of that kind of monster still in the world.
+                if (main.Sim is not { } sim) return true;
+                Rts.Sim.Units.Lair? last = null;
+                foreach (var l in sim.Monsters.Lairs)
+                    if (l.Monster.Id == parts[1] && !l.Cleared) last = l;
+                if (last == null) return true;
+                main.FocusCamera(last.X, last.Z, parts.Length > 4 ? (float?)Float(parts[2]) : null,
+                    parts.Length > 4 ? Float(parts[3]) : 0, parts.Length > 4 ? Float(parts[4]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
             case "looknecro":
             {
                 // looknecro [YAW PITCH DISTANCE]: the camera on the newest necromancer's marching dead (their middle), else on him.
