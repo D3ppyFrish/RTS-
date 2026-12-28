@@ -160,6 +160,7 @@ namespace Rts.Game;
 ///                         --beasts=off draws the beasts on four legs in one stiff piece, as before they had bones
 ///                         --wings=off holds wings on the back (the Fey's) still, as before they had bones
 ///                         --moves=off shows bosses' telegraphed moves only as the ring on the ground, not in their bodies
+///                         --maws=off draws the rockmaws as the plain model sinking into the ground (Detail/DetailedUnits.Maws.cs)
 ///                         --astride=off holds a rider astride a neck (the giant rider's orc) as the model has him
 ///                         --crawlers=off does the same for those on many legs (the Deepfolk, the giant spider and crab)
 ///                         (see Detail/DetailedUnits.Beasts.cs)
@@ -2047,7 +2048,7 @@ public partial class Main : Node3D
     /// and a half columns apart facing south (+z), four columns south of the camera focus, twelve to a row: MODE is
     /// idle, walk, paces (from a slow walk up to the lab's speed in four steps, each gait of a beast in turn), fly, land, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
     /// healer's heal every two seconds), carry (every kind of goods in turn lifted, borne, laid by and thrown off), climb (up a face, over the edge and down again, slowly and fast), wade and swim (through water to the waist, none of it to be seen), moves (a boss's telegraphed moves, each kind wound up and landed in turn), die,
-    /// reel (everything in turn, see UnitRenderer.Poser), cut or bend (how a model is cut into limbs and rigged); with
+    /// burrow (a rockmaw digging itself in, going along under the turf, bursting up or driven up), reel (everything in turn, see UnitRenderer.Poser), cut or bend (how a model is cut into limbs and rigged); with
     /// no models named, every fighting unit type's model. A model striking strikes as its unit type does, at its own pace.
     /// --lab-gap=COLUMNS sets how far apart they stand and --lab-turn=DEGREES turns each where it stands.
     /// </summary>

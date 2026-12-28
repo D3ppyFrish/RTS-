@@ -1288,6 +1288,27 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `nets_hauled`, `ships_foundered`, `masts_broken`, `hands_overboard` and `ships_under` (the water closed over them);
   `scripts/ui-sailing-screenshots.sh` checks them. The camera sent to a spot at sea (an alert, the minimap) looks at the
   water's top and not at the bed under it.
+- **Rockmaws that dig** (`LowPolyMaw.cs`, `Detail/Sculpted.Maws.cs`, `Detail/DetailedUnits.Maws.cs`): built in code in
+  forty-seven stiff pieces (`MawParts`, a piece a `MawBone`): seven rings of body, each with a plate of rock hinged on its
+  back, a mouth that is all of its head with five jaws and two rings of teeth turning against each other in it, two
+  digging claws, eight stub legs, a tail spike and feelers. Its body is a chain of points on the ground: the front goes
+  where the unit does and rears, lunges and turns on springs (`MawPose`), and each ring is dragged after the one ahead
+  (`Behind`), bending no more than its plates let it and keeping its length over the edge of a crater (`KeepLength`).
+  Digging in it rears, drives its maw down and is drawn after it over the lip of the hole a heave at a time, its claws
+  flinging the dirt back, the tail last. Under the ground it is still drawn, so shallow that the rocks on its back cut
+  the turf in a row (`UnitRenderer.DrawUnder`). Bursting up it comes straight out its own height and more, turning, its jaws
+  wide, and falls forward full length; driven up by a listening post it flops out and lies reeling. It bites from above
+  and from the side and tears with its claws, roars over a kill, and dies thrashing, curling up on its back.
+  What it does to the ground is `BurrowRenderer.cs`: dirt out of the hole and the hole itself, turf shouldered aside
+  over its back, slabs of turf thrown open round where it comes up, clods in the air (`Throw`, `Fly`), and the furrow it
+  leaves, in the colours of the ground there (`TurfRound`: the turf from before the crater); the dust and the jolt are
+  `CombatRenderer.Burrows.cs`, and its sounds `Sfx.MawDig`, `MawChurn` and `MawBurst` (`Sounds.Burrowers`). All of it is
+  look only: when it digs, how fast it goes and where it comes up are the rules'. Far off, or with `--maws=off`, it is the
+  plain model sinking into the ground, with a mound going along over it. `--lab=burrow:rockmaw,rockmaw` digs two in and
+  brings the first up bursting and the second driven, then the other way about. `print` adds `maws` (drawn at most),
+  `maw_crawls`, `maw_digs`, `maw_crests` (its back broken through the turf), `maw_bursts`, `maw_flops`, `maw_reels`,
+  `maw_bites`, `maw_slams`, `maw_roars`, `maw_falls`, `dirt_flung`, `burrow_clods` (drawn now), `burst_clods`,
+  `turf_ploughed`, `turf_slabs`, `burst_dusts` and `slam_dusts`; `scripts/ui-rockmaw-screenshots.sh` checks them.
 - The kraken is drawn as one moving animal (`KrakenRenderer.cs`): eight arms and a mantle, each a chain of points that
   follow on springs where what it is doing would have them (`KrakenBody.cs`: `Stand`, `Throw`, `Wrap`, `Climb`, `Lie`,
   `Trail`, `Sit`, `Swim`), covered anew every frame in one skin with suckers, eyes, lids and barnacles (`KrakenSkin.cs`).
