@@ -2144,6 +2144,43 @@ give, right after automation each tick, so a replay gives the same orders again.
     it, toward going back in.
   - The selection panel says who it fights with and where it stands ("With army 1: in place on its side, waiting for the others
     (1 of 2 in place)", "striking together", "marching to help army 2, which is losing"). Computer players from Normal up attack this way too (see "Joint attacks" under Winning and computer players). All numbers are first guesses.
+- **Calls for help** (`ArmySystem.Rescue.cs`, `ArmyRescueTests`): once a second, an army of a person's (not a computer player's)
+  with a goal calls for help when it is *losing* (fighting, with the enemy within 20 columns at 120% of its main body or more),
+  *pinned* (the same, when it will not fall back: reading the battle off, called to charge, or a battle plan), or has *fallen
+  back* outmatched and is regrouping (not lying in wait). The player's other armies weigh the call:
+  - *Who can come*: Answers calls on (`ArmyAnswerCommand`, the Answers calls button; on for a new army), reading the battle (a
+    Manual army never answers), not called to charge, going about its goal, its main body within 96 columns of the fight
+    (`RescueReach`; where the army calling stands, or where it fled from), not fighting, set upon or in trouble itself, not in a
+    siege, a joint attack, another rescue or the caller's host (its host helps it, see Fighting as one), not setting an ambush,
+    and not seeing off a raid on a town or caravan it guards.
+  - *In time*: each reckons when it would get there: the straight way and a quarter more (`WayPercent`) at the pace of its
+    slowest soldier. An army losing or pinned lasts twice its main body's hit points over the damage a second of the enemy round
+    it (`LastsPercent`; it hits back, and the enemy thins as it fights), and only those that get there sooner count. An army
+    that fell back is not being beaten now: all in reach count.
+  - *Can win*: soonest there first, they go until with the army calling (beaten down evenly until the last of them gets there)
+    they would weigh 150% of the enemy (`ReengagePercent`). If even all of them would not be a match (100%, `EvenPercent`),
+    nobody goes. The answer is coming, none in time, no match, or none free.
+  - *Round the flank*: the enemy's front faces the army it fights (with the two mixed up in one melee, it is reckoned across
+    the rescuer's way in). A rescuer goes for the spot 12 columns past the enemy's middle (`FlankDistance`) on their rear or
+    on either flank, whichever is nearest without walking through them, the rear let be 12 columns further (`RearBonus`). It
+    marches there without picking a fight (in formation if it marches in one), following the enemy as they move. Set upon on
+    the way, it fights at once.
+  - *The blow*: once its main body is within 6 columns of the spot (`FlankRadius`) it falls on them, its whole main body
+    marching on their middle, and every enemy within 10 columns of it (`FlankShakeRadius`; not monsters, heroes, ships or
+    machines) loses 20 morale from the rear or 10 from a flank (`RearMorale`, `SideMorale`). Called to help an army that fell
+    back, it waits there until that army goes back in (counting the rescuers round the enemy toward its odds), and they strike
+    together.
+  - *Fighting together*: a rescuer reading the battle counts the army it came for and the other rescuers as its own (they were
+    sent because together they win), and the army rescued counts the rescuers within 20 columns.
+  - *Back to its goal*: once the army it came for is out of trouble with no enemy round either of them for 8 seconds, or that
+    army fell back and the enemy it fled has gone, it takes up its own goal again ("Army 3 saved army 2"). It gives up after 150
+    seconds (`RescueSeconds`), if it falls back itself, if the army it came for is gone, or when given a new goal, a charge or
+    a retreat, or Answers calls is turned off.
+  - The player hears a horn and is told ("Army 2 is losing its fight and calls for help: army 3 is coming, there in about 9s,
+    round the enemy's flank"; again at most every 30 seconds unless the answer changes, `CallGapSeconds`), hears a horn when a
+    rescuer falls on them and when the army is saved. The panel says who is coming or why none is, and for a rescuer, who it
+    came for, from which side and when it gets there; a gold flag marks where it comes round. Computer players do not call yet.
+    All numbers are first guesses.
 - **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.
@@ -3759,6 +3796,52 @@ takes it, so rivals race for the same prize (`Units/BountySystem.cs`, `BountyTes
   wanted monster. A gold coin turns over each wanted monster you can see, its price under it. A claim throws a burst of
   gold coins up where the monster fell, with a flash and the sum rising over the spot; yours flies the *BOUNTY CLAIMED!*
   banner. `untilbounty posted|claimed N` in scripted input waits for them.
+
+
+### Nemeses
+
+A big monster that lives through a real fight with the players remembers it and comes back stronger
+(`Units/NemesisSystem.cs`, `NemesisTests`). All numbers are first guesses.
+- **Who**: a beast of a lair's pack with at least 300 hit points to its kind (`BigHp`: the stone giant, the cave wyrm,
+  the hydra, the dragon, the rockmaw, the dusk warden, a vault sentinel). Not the warlord, who keeps his own score, nor the
+  kraken; a wave's or an event's monster has no den and never becomes one.
+- **A fight** on it lasts while the players' units keep hurting it (blows, shots and the bleeding of the wounds they cut)
+  and is over once nothing has for 15 seconds (`FightOverTicks`). If it lost at least a quarter of its hit points in it
+  (`ScarPercent`) and still lives, it lived through it: it becomes a nemesis, or rises a rank, up to 3 (`MaxRank`). Every
+  player is told (`GameEventKind.NemesisRose`).
+- **Its name**: one of 16 (`Names`, picked by its id and the map's seed, never one another nemesis bears) and its scars:
+  "Gorrath the Arrow-Scarred" at rank 1 (Arrow, Spear or Hoof by what scarred it), "Gorrath Twice-Scarred" at 2, "Gorrath
+  the Unbroken" at 3.
+- **Stronger**, for each rank: 10% more hit points (`RankHp`, in `Simulation.MaxHpOf`; they come as wounds to heal),
+  10% harder blows (`RankAttack`) and 5% less from every hit (`RankGuard`), in `CombatSystem.Damage`.
+- **It learns** from each fight it lives through: the kind of troops that hurt it most (foot, bowmen and casters, or
+  riders: `MonsterSystem.FoeOf`) is its scar. It takes 25% less from them (`ScarGuard`, at most 45% in all: `GuardMost`),
+  strikes them 20% harder (`ScarEdge`), and in a fight goes for the nearest of them it sees within 8 columns first
+  (`ScarReach`): scarred by arrows, it wades through the spears to the archers. The next fight it lives through teaches it
+  again.
+- **A bigger bounty**: it is posted at once, and its bounty pays 50% more for each rank (`BountySystem.NemesisGold`) and
+  may go 200 gold past the usual most for each (`NemesisMost`).
+- **It comes back** for the player who hurt it most (its grudge). A plain lair's nemesis (the stone giant: not a roaming
+  boss, a raider, a lurker, a burrower, a flyer, the deep caves' or a vault's; `Vengeful`) rests at its den: 150 seconds
+  after it got home (`RestTicks`), healed to 80% (`ReadyPercent`), it sets out alone for that player's storage nearest its
+  den (`GameEventKind.NemesisVendetta`), fighting what it meets on the way and battering what it reaches, the player's
+  next building within 20 columns after that, and goes home after 3 minutes (`OutTicks`). Hurt below 30% on the way
+  (`FleePercent`), short of the highest rank, it runs home fighting nobody, to come back stronger. A roaming boss's next
+  rampage goes for that player instead of the next in turn (`MonsterSystem.NextTown`).
+- **Armies** hunting the bounties weigh a nemesis with its scars: each soldier's blows count less by what the nemesis
+  takes from its kind, and the nemesis's blows more by its edge on the army's soldiers (`ArmySystem.Weigh`). The army's
+  panel lists every wanted monster and why the army is or is not going after it: hunting it, can beat it, too strong (its
+  weight in percent of the monster's against what it needs), too far, lost, out of reach (`ArmySystem.HuntReport`,
+  `HuntWhy`).
+- **Computer players** weigh a nemesis as worth more by its ranks and half its scar (`NemesisSystem.WorthPercent`, in
+  `AiPlayer.PowerOf`), so their hunting parties take enough soldiers, or leave it be.
+- **In the game** (`NemesisRenderer.cs`): its name hangs over it in blood red with NEMESIS and a claw mark for each rank;
+  it wears a claw mark of three glowing ember-red slashes on its body for each rank, on the side turned to you; a dark red
+  ring of menace beats round its feet, faster and brighter while it is out for someone. When it rises, a red shock ring
+  bursts out, it flashes red, its scars flare white-hot and "NEMESIS" rises over it. The unit panel names it and says what
+  it is ready for and whom it hunts; the bounty board names it with its rank. `untilnemesis`, `untilscarred`,
+  `looknemesis` and `removeowner` in scripted input; `nemeses`, `nemesis_rank`, `nemesis_scar`, `nemesis_doing`,
+  `nemesis_bounty`, `nemeses_drawn` in `print`.
 
 ## The Deepfolk
 
@@ -6905,7 +6988,9 @@ use (the design doc's "Shape with magic"). A unit type has its spells in `data/u
   (a chasm is not a channel from the river). Loose ground around it may still fall in, as when digging. A line
   with nothing to open costs nothing.
 - **Closing**: after 30 seconds the ground closes as it was (stone back as stone, ore as ore), bottom up,
-  wherever it is open again; ground that fell in stays. Units in it are lifted back out onto the top, unhurt.
+  wherever it is open again; ground that fell in stays. Units in it are lifted back out onto the top, unhurt,
+  however deep they are: a chasm opened in the floor of another (a quake called down twice in one place) leaves
+  nobody in the rock when the last of them closes.
 - **Grow Forest** (`GrowForestCommand`, `"growForest": true`: the mage): full-grown trees spring up along a line
   (the line a wall is laid along, as long as an earth wall) on every other square of the tree grid (one column, or
   2 by 2 on the default map), so the line becomes a row of trees with a gap between each two. Trunks stop arrows

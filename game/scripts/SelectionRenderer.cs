@@ -70,7 +70,7 @@ void fragment() {
     private double _markerAge = double.MaxValue;
     private const double MarkerSeconds = 0.7;
     private MeshInstance3D _frame = null!;
-    private Node3D _goalFlag = null!, _roadFlag = null!;
+    private Node3D _goalFlag = null!, _roadFlag = null!, _rescueFlag = null!;
     private Node3D _rally = null!;
     private StandardMaterial3D _frameMaterial = null!;
     private int _frameBuilding;
@@ -131,6 +131,8 @@ void fragment() {
         AddChild(_goalFlag);
         _roadFlag = RallyFlag(GoalCloth);
         AddChild(_roadFlag);
+        _rescueFlag = RallyFlag(RescueCloth);
+        AddChild(_rescueFlag);
         _road = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -214,6 +216,9 @@ void fragment() {
         PlaceFlag(_goalFlag, goal, goal ? army!.X : 0, goal ? army!.Z : 0);
         bool guard = army is { Goal: ArmyGoal.GuardRoad };
         PlaceFlag(_roadFlag, guard, guard ? army!.X2 : 0, guard ? army!.Z2 : 0);
+        // Coming to a rescue (ArmySystem.Rescue.cs): a gold pennant where it comes round the enemy's flank or rear.
+        bool rescue = army is { RescueFor: not 0, Rescue: RescueStep.Flanking or RescueStep.Waiting };
+        PlaceFlag(_rescueFlag, rescue, rescue ? army!.FlankX : 0, rescue ? army!.FlankZ : 0);
 
         var road = control.RoadPreview;
         int needed = Math.Max(16, road.Count);
@@ -496,6 +501,9 @@ void fragment() {
         b[o + 12] = color.R; b[o + 13] = color.G; b[o + 14] = color.B; b[o + 15] = 1;
         return count + 1;
     }
+
+    /// <summary>A rescuer's flag, where it comes round the enemy: a bright gold.</summary>
+    private static readonly Color RescueCloth = new(0.95f, 0.75f, 0.15f);
 
     /// <summary>The army goal flags' pennant: a war red.</summary>
     private static readonly Color GoalCloth = new(0.85f, 0.2f, 0.15f);

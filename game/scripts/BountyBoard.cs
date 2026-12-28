@@ -61,9 +61,15 @@ public partial class BountyBoard : Node
         BannerBox.AddChild(_bannerSub);
     }
 
+    private static string Capital(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+
     private static string Lower(string name) => name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name[1..];
 
     private string NameOf(int def) => Lower(_sim.Content.Units[def].Name);
+
+    /// <summary>A wanted monster's name on the board: a nemesis by its own ("Gorrath the Arrow-Scarred, stone giant").</summary>
+    private string WantedName(Bounty b) =>
+        _sim.Nemeses.Of(b.Target) is { } n ? $"{Rts.Sim.Units.NemesisSystem.NameOf(n)}, {NameOf(b.Def)}" : NameOf(b.Def);
 
     private string Faction(int player) => (uint)player < Simulation.WildPlayer ? _sim.Economy.Player(player).Faction.Name : "free folk";
 
@@ -89,13 +95,13 @@ public partial class BountyBoard : Node
             Bounty top = posted[0];
             foreach (var b in posted)
                 if (b.Gold > top.Gold) top = b;
-            Button.Text = $"Wanted: {NameOf(top.Def)} {top.Gold} gold" + (posted.Count > 1 ? $", +{posted.Count - 1} more" : "");
+            Button.Text = $"Wanted: {WantedName(top)} {top.Gold} gold" + (posted.Count > 1 ? $", +{posted.Count - 1} more" : "");
             var board = new StringBuilder("The bounty board: whoever kills a wanted monster takes its gold, into their storage nearest the kill. ");
             board.Append("A bounty grows with the harm its monster does. Armies set to Hunt the bounties go after those they can beat.\n");
             foreach (var b in posted)
             {
                 long ago = Math.Max(0, (_sim.Tick - b.Seen) / Simulation.TicksPerSecond);
-                board.Append($"\n  {_sim.Content.Units[b.Def].Name}: {b.Gold} gold" +
+                board.Append($"\n  {Capital(WantedName(b))}: {b.Gold} gold" + (b.Rank > 0 ? $" (a nemesis, rank {b.Rank})" : "") +
                              (b.Kills > 0 ? $", has killed {b.Kills}" : "") + $" (last seen {ago / 60}:{ago % 60:00} ago)");
             }
             board.Append("\n\nClick to look at the next wanted monster.");

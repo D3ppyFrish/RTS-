@@ -210,6 +210,8 @@ public sealed partial class MonsterSystem
         int lead = U.IndexOf(lair.PackIds[0]);
         int x = U.X[lead].FloorToInt(), z = U.Z[lead].FloorToInt();
         if (lair.Monster.Dragon != null && lair.Thief < 0 && RichestTown(lair, x, z) is { } hoard) return hoard;
+        // A nemesis comes back for the player who hurt it most (NemesisSystem.cs).
+        if (_sim.Nemeses.GrudgeOf(lead) is var grudge and >= 0 && StorageNearest(x, z, grudge) is { } owed) return owed;
         if (lair.RampagePlayer < 0) return StorageNearest(lair.X, lair.Z, -1);
         for (int k = 1; k <= Simulation.WildPlayer; k++)
         {
