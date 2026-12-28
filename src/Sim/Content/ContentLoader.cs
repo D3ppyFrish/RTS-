@@ -1983,7 +1983,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "befriend", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "incorporeal", "flies", "stone", "mimic", "boss", "dragon", "colossus", "ooze");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "seared", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "befriend", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "incorporeal", "flies", "stone", "mimic", "boss", "dragon", "colossus", "ooze");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -2058,6 +2058,7 @@ public static class ContentLoader
                 HealRange = o.Decimal("healRange", Fix64.One, Fix64.FromInt(32), Fix64.FromInt(5), required: false),
                 Regen = o.Int("regen", 0, 100, 0),
                 NightRegen = o.Bool("nightRegen"),
+                SearTicks = o.Int("seared", 0, MaxSeconds, 0) * Tps,
                 Rooted = o.Int("rooted", 0, 100, 0),
                 FallsAsTree = o.Bool("fallsAsTree"),
                 Hero = o.Bool("hero"),
@@ -5076,6 +5077,7 @@ public static class ContentLoader
                 h.Add(u.GrowForest ? 1 : 0);
                 h.Add(u.Heal);
                 h.Add(u.NightRegen ? 1 : 0);
+                h.Add(u.SearTicks);
                 h.Add(u.HealTicks);
                 h.Add(u.HealRange.Raw);
                 h.Add(u.Regen);

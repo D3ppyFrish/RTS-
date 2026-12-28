@@ -307,6 +307,7 @@ public sealed partial class CombatSystem
         HashOil(Mix);
         HashDuels(Mix);
         HashDodges(Mix);
+        HashSearing(Mix);
         return h;
     }
 
@@ -428,6 +429,7 @@ public sealed partial class CombatSystem
         _smitten.Clear();
         StepHeals();
         StepSoulMending(); // the Gravebound's gravecallers (CombatSystem.SoulMending.cs)
+        StepSearing();
         StepRecovery();
         DrainBlocks();
         for (int i = 0; i < u.Count; i++)
@@ -1421,6 +1423,7 @@ public sealed partial class CombatSystem
             EarnValor(i, t, taken); // veteran ranks (CombatSystem.Veterancy.cs)
             _sim.Nemeses.Struck(i, t, taken); // a big monster remembers who hurt it (NemesisSystem.cs)
             _pending[t] += damage;
+            if (damage > 0 && SearsWith(i, def)) Sear(t); // fire stops a troll's wounds closing (CombatSystem.Searing.cs)
             if (!splash) PrickBack(i, def, t, damage); // a hero relic's thorns (CombatSystem.Relics.cs)
             if (!splash && damage > 0 && _sim.Content.Units[U.Def[t]].Flight is { Ground: > 0 }) Ground(i, def, t); // shot down out of the air (CombatSystem.Dragon.cs)
             int w = t * Body.Parts + (int)part;
@@ -2060,6 +2063,8 @@ public sealed partial class CombatSystem
             int regen = def.Regen;
             // Trolls' wounds close only out of the daylight.
             if (regen > 0 && def.NightRegen && _sim.Conditions.InDaylight(u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt())) regen = 0;
+            // Nor while seared by fire (CombatSystem.Searing.cs).
+            if (regen > 0 && def.SearTicks > 0 && Seared(i)) regen = 0;
             // The Reptilians' wounds close twice as fast in the water, and not at all in the cold (CombatSystem.Swamp.cs).
             if (regen > 0 && (def.Amphibious || def.ColdBlooded)) regen = SwampRegen(i, def, regen);
             // Treants heal while they stand rooted, even in a fight (CombatSystem.Treants.cs).
