@@ -920,6 +920,22 @@
       "raid": { "first": 720, "every": 240, "party": 3, "range": 180, "carry": 20, "give": 150 },
       "prizes": { "orcs": { "relic": "storm_pinion" }, "settlers": { "relic": "storm_pinion" } } } },
 
+  // Mimics (see "mimic" on a unit; MonsterSystem.Mimics.cs): "chests" treasure chests lie out in the wilds for each 512 by
+  // 512 blocks, and "share" percent of them are mimics posing as chests. A real chest holds "chest"; a mimic's hoard is its
+  // "bounty", paid to whoever kills it. Posing, it neither moves nor fights, nobody sees it as anything but a chest, and it
+  // takes "unwary" percent of a blow and mends "mend" a second. It springs on the first to come and open it, or whoever hurts
+  // it: its first bite deals "bite" percent and holds its prey "hold" tenths of a second. Awake, it goes for foes within
+  // "guard" columns of its spot, chases them no further than "leash", and after "settle" seconds with nobody to fight it goes
+  // home and poses again. A player's units within "spot" columns look a chest over; after "notice" seconds of that, all told
+  // (keen eyes twice as fast), the player knows whether it is a mimic. First guesses for playtesting.
+  { "id": "mimic", "name": "Mimic", "role": "monster",
+    "description": "A treasure chest with teeth. It lies out in the wilds among real chests, iron-bound and tempting, and waits for someone to come and open it: then the lid flies up on rows of fangs and a long tongue, and its first bite holds its victim fast. Look before you reach: a scout who watches a chest for a few seconds sees it breathe, and a chest known for a mimic can be shot from afar while it still pretends, taking half again the harm. It scuttles after those who run on stubby legs, but never far from its spot, and if it is left alone it shuts its lid and waits again. Killed, it coughs up the hoard of everyone it ate: far more than any real chest holds.",
+    "speed": 4, "hp": 220, "model": "mimic", "damage": 15, "attackTime": 1.6, "range": 1.3, "sight": 9,
+    "attack": "pierce", "body": "beast", "armor": { "body": 2 },
+    "mimic": { "bite": 250, "hold": 15, "unwary": 150, "spot": 7, "notice": 6, "guard": 6, "leash": 14, "settle": 20, "mend": 3,
+      "chests": 5, "share": 35, "chest": { "gold": 50, "wood": 40, "iron": 20 } },
+    "bounty": { "gold": 150, "crystal": 30, "iron": 40 } },
+
   // The warlord: a named raider chief in a war camp out in the grassland, one on every map. He musters a warband at the
   // camp ("band" recruits, one every "muster" seconds while the camp stands), and from the "first" second on hunts a rival
   // player with it: the player whose storage is nearest his camp at first, after that whoever beat him last. Hurt to "flee"

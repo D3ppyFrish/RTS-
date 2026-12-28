@@ -51,7 +51,7 @@ print
 [ "$(field "${UI[0]}" ox_carts)" = "1" ] || fail "the cart was not drawn behind its ox: ${UI[0]}"
 # (The town's own animals may be drawn too.)
 [ "$(field "${UI[0]}" beasts)" -ge 4 ] || fail "the ox, the mule, the pony and the boar were not on their bones: ${UI[0]}"
-[ "$(field "${UI[0]}" leaders)" = "3" ] || fail "somebody should lead each of the three: ${UI[0]}"
+[ "$(field "${UI[0]}" beast_leaders)" = "3" ] || fail "somebody should lead each of the three: ${UI[0]}"
 [ "$(field "${UI[0]}" lead_ropes)" = "3" ] || fail "each should be led by a rope: ${UI[0]}"
 [ "$(field "${UI[0]}" wheel_turns)" -gt 0 ] || fail "the cart's wheels did not turn: ${UI[0]}"
 [ "$(field "${UI[0]}" loads_dropped)" -ge 1 ] || fail "nothing dropped into the cart's bed: ${UI[0]}"
@@ -81,7 +81,7 @@ shot $OUT/ui-oxcart-nobody.png
 print
 " --crews=off
 [ "$(field "${UI[0]}" ox_carts)" = "1" ] || fail "the cart was not drawn behind its ox with --crews=off: ${UI[0]}"
-[ "$(field "${UI[0]}" leaders)" = "0" ] || fail "somebody leads a beast with --crews=off: ${UI[0]}"
+[ "$(field "${UI[0]}" beast_leaders)" = "0" ] || fail "somebody leads a beast with --crews=off: ${UI[0]}"
 
 lab walk "$OUT/ui-oxcart-off.log" "
 wait 20

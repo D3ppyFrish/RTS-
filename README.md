@@ -1211,7 +1211,7 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `BackTurn`; `BeastSkeleton.Back` finds the top of it in the model). Somebody of the owner's leads every ox, caravan's mule and pack pony
   (`AddLeader`, `LeadStand`): walking at its head on its left with its rope in hand, going round it on their own feet as
   it turns, half turned to it while it waits, and struck down with it. They are a look only, as the engines' crews are,
-  and `--crews=off` leaves them out. `print` adds `ox_carts`, `packs_on`, `leaders` and `lead_ropes` (drawn in the last
+  and `--crews=off` leaves them out. `print` adds `ox_carts`, `packs_on`, `beast_leaders` and `lead_ropes` (drawn in the last
   frame), `loads_dropped` and `loads_shot`; `scripts/ui-oxcart-screenshots.sh` checks them in the lab
   (`--lab=walk:cart,caravan,pack_pony,boar`), `scripts/ui-cart-screenshots.sh` in a match.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`

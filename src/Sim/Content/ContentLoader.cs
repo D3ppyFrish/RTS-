@@ -936,6 +936,40 @@ public static class ContentLoader
             };
         }
 
+        /// <summary>
+        /// A mimic's ways, from <c>"mimic": { "bite": 250, "hold": 15, "unwary": 150, "spot": 7, "notice": 6, "guard": 6, "leash": 14,
+        /// "settle": 20, "mend": 3, "chests": 5, "share": 35, "chest": { "gold": 60 } }</c>.
+        /// </summary>
+        private MimicDef? Mimic(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("mimic", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "mimic", $"{owner.Where}, mimic", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"bite\": 250, \"hold\": 15, \"unwary\": 150, \"spot\": 7, \"notice\": 6, \"guard\": 6, \"leash\": 14, \"settle\": 20, \"mend\": 3, \"chests\": 5, \"share\": 35, \"chest\": { \"gold\": 60 } }");
+                return null;
+            }
+            o.Keys("bite", "hold", "unwary", "spot", "notice", "guard", "leash", "settle", "mend", "chests", "share", "chest");
+            var def = new MimicDef
+            {
+                Bite = o.Int("bite", 100, 1000, 250),
+                HoldTicks = o.Int("hold", 0, 100, 15) * Tps / 10,
+                Unwary = o.Int("unwary", 100, 500, 150),
+                Spot = o.Int("spot", 1, 32, 7),
+                NoticeTicks = o.Int("notice", 1, 120, 6) * Tps,
+                Guard = o.Int("guard", 1, 32, 6),
+                Leash = o.Int("leash", 1, 64, 14),
+                SettleTicks = o.Int("settle", 1, 600, 20) * Tps,
+                Mend = o.Int("mend", 0, 100, 0),
+                Chests = o.Int("chests", 0, 64, 0),
+                Share = o.Int("share", 0, 100, 0),
+                Chest = o.Cost("chest"),
+            };
+            if (def.Leash < def.Guard) o.Error("\"leash\" should be at least \"guard\": it chases no further than it guards");
+            if (def.Chests > 0 && def.Chest.Length == 0) o.Error("chests on the map need something in them (\"chest\")");
+            return def;
+        }
+
         /// <summary>An ooze's ways, from <c>"ooze": { "splits": "ooze", "pieces": 2, "engulf": 90, "digest": 4, "corrode": 400, "burns": 200, "feed": 40 }</c>.</summary>
         private (string? Splits, OozeDef Def)? Ooze(Obj owner)
         {
@@ -1949,7 +1983,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "befriend", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "incorporeal", "flies", "stone", "boss", "dragon", "colossus", "ooze");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "befriend", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "incorporeal", "flies", "stone", "mimic", "boss", "dragon", "colossus", "ooze");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -2055,6 +2089,7 @@ public static class ContentLoader
                 Befriend = Befriend(o),
                 Flight = Flight(o),
                 Stone = Stone(o),
+                Mimic = Mimic(o),
                 Dragon = Dragon(o),
                 Boss = Boss(o, o.Enum("attack", AttackKind.Slash, required: false)),
                 Colossus = Colossus(o),
@@ -2082,6 +2117,8 @@ public static class ContentLoader
                 o.Error("a ship, machine or hero does not fly (\"flies\")");
             if (def.Flight is { Snatch: true } && def.Role != UnitRole.Monster)
                 o.Error("only a monster snatches (\"snatch\" in \"flies\"): it takes what it carries home to its lair");
+            if (def.Mimic != null && (def.Role != UnitRole.Monster || !def.CanAttack || def.IsRanged || def.Flies || def.Lair != null))
+                o.Error("a mimic (\"mimic\") is a monster that bites close up: it needs \"damage\", and no \"range\" over 2, \"flies\" or \"lair\"");
             if (def.Gore != null && (!def.CanAttack || def.IsRanged))
                 o.Error("only a unit that fights hand to hand can gore (\"gore\")");
             if (def.Pennable && def.Role != UnitRole.Monster)
@@ -4866,6 +4903,9 @@ public static class ContentLoader
             _db.LairMonsters = monsters.ToArray();
             _db.WildMonsters = wild.ToArray();
             foreach (var u in _db.Units) if (u.Stone != null) _db.AnyStone = true;
+            var mimics = new List<UnitDef>();
+            foreach (var u in _db.Units) if (u.Mimic != null) mimics.Add(u);
+            _db.Mimics = mimics;
             _db.CavernMonsters = cavern.ToArray();
             _db.GameAnimals = game.ToArray();
             _db.VaultGuards = vaultGuards.ToArray();
@@ -5108,6 +5148,13 @@ public static class ContentLoader
                     h.Add(gore.Run.Raw);
                     h.Add(gore.Blow);
                     h.Add(gore.DownTicks);
+                }
+                if (u.Mimic is { } mimicDef)
+                {
+                    h.Add(231);
+                    h.Add(mimicDef.Bite); h.Add(mimicDef.HoldTicks); h.Add(mimicDef.Unwary); h.Add(mimicDef.Spot); h.Add(mimicDef.NoticeTicks);
+                    h.Add(mimicDef.Guard); h.Add(mimicDef.Leash); h.Add(mimicDef.SettleTicks); h.Add(mimicDef.Mend); h.Add(mimicDef.Chests);
+                    h.Add(mimicDef.Share); h.Add(mimicDef.Chest);
                 }
                 if (u.Ooze is { } oozeDef)
                 {

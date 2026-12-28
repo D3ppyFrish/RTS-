@@ -354,6 +354,11 @@ public sealed class UnitDef
     /// </summary>
     public StoneDef? Stone { get; init; }
     /// <summary>
+    /// A mimic (<c>"mimic"</c>; see <c>MonsterSystem.Mimics.cs</c>): it lies out in the wilds posing as a treasure chest, and
+    /// bites whoever comes to open it. Null for every other unit.
+    /// </summary>
+    public MimicDef? Mimic { get; init; }
+    /// <summary>
     /// An ooze's ways (<c>"ooze"</c>, see <c>CombatSystem.Oozes.cs</c>): it splits into smaller oozes when a blade, a shot
     /// or a blow kills it (fire and magic burn it away whole), swallows those it strikes, eats through walls and buildings,
     /// and burns. Null for every other unit.
@@ -658,6 +663,39 @@ public sealed class StoneDef
     public int DownTicks { get; init; }
     /// <summary>Columns from its roost it hunts by night (<c>"prowl"</c>); 0 for one that only guards (the wall wardens).</summary>
     public int Prowl { get; init; }
+}
+
+/// <summary>
+/// A mimic's ways (<c>"mimic": { "bite": 250, "hold": 15, "unwary": 150, "spot": 7, "notice": 6, "guard": 6, "leash": 14,
+/// "settle": 20, "mend": 3, "chests": 5, "share": 35, "chest": { "gold": 60, "wood": 40 } }</c> on a unit; see
+/// <c>MonsterSystem.Mimics.cs</c>).
+/// </summary>
+public sealed class MimicDef
+{
+    /// <summary>Percent of its damage its first bite deals once it springs (<c>"bite"</c>).</summary>
+    public int Bite { get; init; } = 250;
+    /// <summary>Ticks its first bite holds its prey fast in its jaws, unable to move or strike (<c>"hold"</c>, tenths of a second).</summary>
+    public int HoldTicks { get; init; } = 15;
+    /// <summary>Percent of a blow's damage it takes while it still poses as a chest (<c>"unwary"</c>): caught napping.</summary>
+    public int Unwary { get; init; } = 150;
+    /// <summary>Columns within which a player's unit looks a chest over (<c>"spot"</c>).</summary>
+    public int Spot { get; init; } = 7;
+    /// <summary>Ticks of looking a chest over, all told, before a player knows whether it is a mimic (<c>"notice"</c>, seconds).</summary>
+    public int NoticeTicks { get; init; } = 6 * Simulation.TicksPerSecond;
+    /// <summary>Columns from its chest's spot within which an awake mimic goes for a foe (<c>"guard"</c>).</summary>
+    public int Guard { get; init; } = 6;
+    /// <summary>Columns from its chest's spot it chases a foe at most before it scuttles home (<c>"leash"</c>).</summary>
+    public int Leash { get; init; } = 14;
+    /// <summary>Ticks with nobody to fight, home on its spot, before it shuts its lid and poses again (<c>"settle"</c>, seconds).</summary>
+    public int SettleTicks { get; init; } = 20 * Simulation.TicksPerSecond;
+    /// <summary>Hit points a second it mends while it poses (<c>"mend"</c>).</summary>
+    public int Mend { get; init; }
+    /// <summary>Treasure chests on the map for each 512 by 512 blocks (<c>"chests"</c>), mimics among them.</summary>
+    public int Chests { get; init; }
+    /// <summary>Percent of the chests that are mimics (<c>"share"</c>).</summary>
+    public int Share { get; init; }
+    /// <summary>What a real chest holds (<c>"chest"</c>); a mimic's hoard is its <see cref="UnitDef.Bounty"/>.</summary>
+    public GoodAmount[] Chest { get; init; } = Array.Empty<GoodAmount>();
 }
 
 /// <summary>
