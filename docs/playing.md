@@ -199,6 +199,7 @@ Controls:
 | Ctrl+N | sabotage (also the Sabotage button; Clan Kage's kunoichi and shinobi, needs Saboteurs): click an enemy building and the ready saboteurs selected slip up to it and work 6 seconds while no soldier of its owner's stands within 3 columns; then it trains, researches, smelts and makes nothing for 45 seconds and a quarter of the goods in it spoil. Not walls, gates, towers or bridges. Each saboteur then needs 60 seconds (see [Clan Kage](rules.md#clan-kage)) |
 | Ctrl+K | climb (also the Climb button; Clan Kage's kunoichi, shinobi and shuriken throwers, needs Wall climbing): click the top of a wall, gate, tower or cliff 2 to 10 levels high and the selected climbers walk to the foot of it and climb its face, a second a level, with no ladder; click the ground under one to climb down. Up on a wall they fight from there, and sent on they climb down the side they are going to. One that is hit while climbing lets go and fights (see [Clan Kage](rules.md#clan-kage)) |
 | Ctrl+D | cut road (also the Cut road button; Clan Kage's kunoichi and shinobi, needs Cut roads): click a road and the ready cutters selected walk onto it and work 5 seconds while no enemy soldier stands within 3 columns; then the road 2 columns round them is torn up into stone rubble, walked at half pace until workers clear it and the road is laid again. Each cutter then needs 30 seconds (see [Clan Kage](rules.md#clan-kage)) |
+| Ctrl+Shift+F | light a firebrand for each selected soldier (also the Firebrands button, shown while a troll is in sight near them or a brand is lit; every faction, 1 wood each): for 60 seconds their blows sear, and a seared troll's wounds stop closing for 10 seconds; rain or wading puts them out (see [City-states](rules.md#city-states)) |
 | Ctrl+W | push the selected soldiers on a forced march (also the Forced march button; Settlers, needs Forced march): for 20 seconds they march half as fast again, keeping their orders, then they are winded for 20 seconds, walking at 70% and striking at 75%; each can be pushed again 90 seconds after it set off (see [Combat](rules.md#combat)) |
 | Ctrl+C | the selected war drummers beat the charge (also the Beat the charge button; Orcs, needs War drums): for 6 seconds your units within 14 columns of a drummer run 40% faster and their first blow lands half as hard again, then the drum needs a minute; rivals within 40 columns see a drumming drummer through the fog (see [Combat](rules.md#combat)) |
 | Ctrl+E | ring the watch bell of the selected town hall of yours, or of your first one (also the Ring the bell button on the hall's panel; Settlers, needs Watch bell): your workers within 24 columns of it are called to arms for 40 seconds, defending the town with blows twice as hard and never breaking, then go back to work; the bell then rests 2 minutes from the ringing (see [Economy](rules.md#economy)) |
@@ -269,6 +270,11 @@ starts, so its fight can begin a second or two before you see it arrive.
 Water a block deep can be waded: soldiers push through it to their waists, slower than on land, with their weapons held up
 out of it, and drip on the far bank. The Reptilians and the merfolk lie down in it and swim. A fight in the water throws it
 about and clouds it with blood.
+
+Boats are worked by their crews: sails go up when a ship gets under way and are furled where it lies to, swing round with
+the wind, and the hull heels and pitches in the swell. A bombard ship is thrown back by its own shot and its gunners carry
+the next stone round to the muzzle; a fishing boat throws its net out and hauls it in full of fish. A ship sunk takes a few
+seconds to go down, its mast over the side and everyone aboard in the water: they are lost with it.
 
 **The action camera** (`src/Sim/ActionDirector.cs` picks, `game/scripts/ActionCamera.cs` films; Shift+C or the
 **Action cam** button beside Encyclopedia) hands the camera to the game, for watching fights that run themselves or a

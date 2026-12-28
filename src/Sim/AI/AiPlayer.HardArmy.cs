@@ -183,6 +183,7 @@ public sealed partial class AiPlayer
         Companies(sim, hall, issue); // mercenary companies (AiPlayer.Companies.cs)
         Mend(sim, hall, issue);
         RuinStep(sim, hall, home, HomeGuardPercent(sim, home), issue);
+        ChestStep(sim, hall, home, HomeGuardPercent(sim, home), issue); // treasure chests (AiPlayer.Chests.cs)
         ScoutStep(sim, hall, home, issue);
         Explore(sim, hall, home, issue);
         DragonStep(sim, hall, home, issue); // a dragon over the town (AiPlayer.Dragon.cs)
@@ -285,7 +286,7 @@ public sealed partial class AiPlayer
                 RotateWave(sim, issue); // swapping out the wounded at the front (AiPlayer.Rotation.cs)
                 Micro(sim, _wave, issue);
                 Reinforce(sim, home, issue);
-                if (IceCross(sim, issue) || Ferry(sim, issue) || ShadowStepWave(sim, issue) || Marching(sim, issue) || Seeking(sim, hall, issue)) return;
+                if (TollWave(sim, issue) || IceCross(sim, issue) || Ferry(sim, issue) || ShadowStepWave(sim, issue) || Marching(sim, issue) || Seeking(sim, hall, issue)) return;
             }
             else Doing = "lair";
             StepWave(sim, hall, issue);

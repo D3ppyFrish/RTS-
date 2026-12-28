@@ -81,6 +81,7 @@ public sealed partial class ArmySystem
             list.Add(new Peril(x, z, TownPeril));
         }
         AddTraps(player, list); // ambushes it has learned of (ArmySystem.Lessons.cs)
+        AddShunned(player, list); // toll towns it chose to go round (ArmySystem.Tolls.cs)
         return list;
     }
 

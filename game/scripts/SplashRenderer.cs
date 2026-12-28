@@ -59,7 +59,7 @@ void fragment() {
 }
 ";
 
-    private static readonly Color Foam = new(0.93f, 0.97f, 1f), Drop = new(0.82f, 0.92f, 1f), Blood = new(0.42f, 0.02f, 0.03f);
+    private static readonly Color Foam = new(0.93f, 0.97f, 1f), Drop = new(0.82f, 0.92f, 1f), Blood = new(0.42f, 0.02f, 0.03f), Ink = new(0.012f, 0.008f, 0.02f);
 
     private const int MaxMarks = 6000;
     /// <summary>Metres from the camera beyond which a unit's splashes are too small to be worth drawing.</summary>
@@ -67,7 +67,7 @@ void fragment() {
     /// <summary>How fast drops fall (metres a second a second): units are half a man's height.</summary>
     private const float Gravity = 6f;
 
-    private enum Kind : byte { Foam, Ring, Drop, Blood }
+    private enum Kind : byte { Foam, Ring, Drop, Blood, Ink }
 
     private struct Mark
     {
@@ -99,7 +99,7 @@ void fragment() {
     public ShaderMaterial Material => _material;
 
     /// <summary>For the scripted <c>print</c>: steps through water, plunges into it, blows landing on those in it, bodies falling into it, drops thrown up, drops off those just out of it, and clouds of blood.</summary>
-    public string Describe() => $"water_steps={_steps} water_plunges={_plunges} water_strikes={_strikes} water_falls={_falls} water_blood={_clouds} water_drops={_drops} water_drips={_drips} water_marks={_marks.Count}";
+    public string Describe() => $"water_steps={_steps} water_plunges={_plunges} water_strikes={_strikes} water_falls={_falls} water_blood={_clouds} water_drops={_drops} water_drips={_drips} water_marks={_marks.Count} ships_under={_shipsUnder}";
 
     /// <summary>
     /// What is to be heard of it since the sounds last took it (see <c>Sounds.Follow</c>): where, and how hard someone
@@ -171,9 +171,71 @@ void fragment() {
             Hear(on, Math.Min(1f, 0.6f * Math.Min(1.6f, big)));
             if (w.Bleeds) Bleed(on, 0.8f * w.Wide, 2.6f * w.Wide, 9f, 0.8f);
         }
+        // Thrown off a ship's deck into it.
+        foreach (var (at, hard) in _units.Plunges)
+        {
+            if (at.DistanceSquaredTo(eye) > Reach * Reach) continue;
+            _plunges++;
+            Splash(at with { Y = at.Y + 0.012f }, 0.16f, hard, 16);
+            Hear(at, 0.7f * hard);
+        }
+        foreach (var ship in _units.Foundering) Founder(in ship, delta);
         Move(delta);
         Draw(eye);
     }
+
+    /// <summary>The water round a ship going down: foam where it washes in over its sides, a boil of it as the last of the hull goes under, and bubbles after that.</summary>
+    private void Founder(in (int Id, Vector3 At, float Yaw, float Length, float Beam, float Seconds, float Up) ship, float delta)
+    {
+        if (!_founders.TryGetValue(ship.Id, out var f)) _founders[ship.Id] = f = new Founderer();
+        if (ship.Seconds > 11.5f)
+        {
+            _founders.Remove(ship.Id);
+            return;
+        }
+        var way = new Vector3(MathF.Sin(ship.Yaw), 0f, MathF.Cos(ship.Yaw));
+        var side = new Vector3(way.Z, 0f, -way.X);
+        var on = ship.At with { Y = ship.At.Y + 0.012f };
+        float big = ship.Length / 5f;
+        if (!f.Hit)
+        {
+            f.Hit = true;
+            Hear(on, 1f);
+        }
+        // Less and less of it left to wash round, until it closes over.
+        float half = 0.5f * ship.Length * Mix(0.35f, 1f, ship.Up), beam = 0.5f * ship.Beam;
+        f.Foam += delta * (ship.Up > 0f ? 16f + 22f * (1f - ship.Up) : 9f * Math.Max(0f, 11.5f - ship.Seconds) / 6f) * big;
+        while (f.Foam >= 1f)
+        {
+            f.Foam -= 1f;
+            float along = R(-1f, 1f), out_ = ship.Up > 0f ? (R(0f, 1f) < 0.5f ? -1f : 1f) * MathF.Sqrt(1f - 0.8f * along * along) : R(-0.8f, 0.8f);
+            var at = on + way * (along * half) + side * (out_ * beam);
+            AddFoam(at, side * (out_ * R(0.05f, 0.3f)), R(1.2f, 2.4f), R(0.08f, 0.2f) * big, R(0.2f, 0.5f) * big, R(0.35f, 0.75f), churned: R(0f, 1f) < 0.6f);
+            if (R(0f, 1f) < 0.3f) Throw(at, side * (out_ * 0.3f), 2, R(0.6f, 1.3f), 0.05f, 0.016f, on.Y);
+        }
+        f.Ring -= delta;
+        if (f.Ring <= 0f)
+        {
+            f.Ring = R(0.5f, 1f);
+            AddRing(on + way * (R(-0.7f, 0.7f) * half), 0.6f * beam, R(0.8f, 1.6f) * big, 2.4f, 0.4f, Vector3.Zero);
+        }
+        if (ship.Up <= 0f && !f.Under)
+        {
+            f.Under = true;
+            _shipsUnder++;
+            for (int k = -1; k <= 1; k++) Splash(on + way * (0.5f * k * half), beam, 1.1f, (int)(18 * big));
+            for (int k = 0; k < 10; k++) AddFoam(on + way * (R(-1f, 1f) * half) + side * (R(-1f, 1f) * beam), Vector3.Zero, R(2f, 3.5f), 0.4f * beam, 0.9f * beam, 0.7f, churned: true);
+            Hear(on, 1f);
+        }
+    }
+
+    private sealed class Founderer
+    {
+        public float Foam, Ring;
+        public bool Hit, Under;
+    }
+    private readonly Dictionary<int, Founderer> _founders = new();
+    private int _shipsUnder;
 
     /// <summary>What one unit in the water, or just out of it, did to it since last frame.</summary>
     private void Step(in UnitRenderer.Wet w, Wader was, float delta)
@@ -268,6 +330,46 @@ void fragment() {
             }
         }
     }
+
+    // ---- What something as big as a kraken does to it (KrakenRenderer.cs) ---------------------------------------
+
+    /// <summary>A burst of water thrown up round <paramref name="on"/>, <paramref name="n"/> drops of it each <paramref name="size"/> metres; heard, too.</summary>
+    public void Burst(Vector3 on, float wide, float hard, int n, float size)
+    {
+        Splash(on, wide, hard, 0);
+        for (int k = 0; k < n; k++)
+        {
+            float a = (k + R(0f, 1f)) * MathF.Tau / n;
+            var out_ = new Vector3(MathF.Cos(a), 0f, MathF.Sin(a));
+            AddDrop(on + out_ * (wide * R(0.3f, 1f)), out_ * (R(0.3f, 1.3f) * (0.5f + hard)) + Vector3.Up * (R(1.2f, 3.1f) * (0.5f + 0.7f * hard)), on.Y, size * R(0.6f, 1.5f), wet: true);
+        }
+        for (int k = 0; k < 4; k++)
+        {
+            float a = R(0f, MathF.Tau);
+            var out_ = new Vector3(MathF.Cos(a), 0f, MathF.Sin(a));
+            AddFoam(on + out_ * (wide * R(0.2f, 0.9f)), out_ * R(0.1f, 0.5f), R(1.4f, 2.6f), wide * 0.5f, wide * 0.9f, 0.75f, churned: true);
+        }
+        Hear(on, Math.Min(1f, hard));
+    }
+
+    /// <summary>Water churned white.</summary>
+    public void Churn(Vector3 at, Vector3 way, float life, float from, float grow, float strength) => AddFoam(at, way, life * R(0.8f, 1.2f), from * R(0.8f, 1.2f), grow, strength, churned: true);
+
+    /// <summary>A ring running out.</summary>
+    public void Ripple(Vector3 at, float from, float grow, float life, float strength) => AddRing(at, from, grow, life, strength, Vector3.Zero);
+
+    /// <summary>A drop running or thrown off something, back into the water at <paramref name="floor"/>.</summary>
+    public void Shed(Vector3 at, Vector3 way, float size, float floor) => AddDrop(at, way, floor, size, wet: true);
+
+    /// <summary>A cloud of ink spreading in the water, longer than blood does and black.</summary>
+    public void Squirt(Vector3 at, Vector3 way, float from, float grow, float life, float strength)
+    {
+        if (_marks.Count >= MaxMarks) return;
+        _marks.Add(new Mark { Kind = Kind.Ink, At = at - Vector3.Up * 0.004f, Way = way, Life = life * R(0.85f, 1.15f), Size = from, Grow = grow, Strength = strength, Turn = R(0f, MathF.Tau) });
+    }
+
+    /// <summary>A cloud of blood in the water round something hurt.</summary>
+    public void Blooded(Vector3 at, float from, float grow, float life, float strength) => Bleed(at, from, grow, life, strength);
 
     /// <summary>A splash of <paramref name="n"/> drops all round, with rings and a patch of foam.</summary>
     private void Splash(Vector3 on, float wide, float hard, int n)
@@ -390,7 +492,7 @@ void fragment() {
             // Bright as it is thrown up, fading as it spreads.
             float size = m.Size + m.Grow * MathF.Sqrt(t), a = m.Strength * (1f - t) * (m.Kind == Kind.Ring ? 1f - 0.5f * t : 1f) * Math.Min(1f, m.Age * 12f);
             // Each a hair above the last, so that none flickers through another.
-            Flat(m.At + Vector3.Up * (k * 1e-6f), size, size, m.Turn, m.Kind == Kind.Blood ? Blood : Foam, a, m.Kind, m.Kind == Kind.Ring ? m.Thick * (1f - 0.6f * t) : m.Thick, m.Turn, m.Bow);
+            Flat(m.At + Vector3.Up * (k * 1e-6f), size, size, m.Turn, m.Kind == Kind.Blood ? Blood : m.Kind == Kind.Ink ? Ink : Foam, a, m.Kind, m.Kind == Kind.Ring ? m.Thick * (1f - 0.6f * t) : m.Thick, m.Turn, m.Bow);
         }
         RenderingServer.MultimeshSetBuffer(_mesh.GetRid(), _buffer);
         _mesh.VisibleInstanceCount = _n;

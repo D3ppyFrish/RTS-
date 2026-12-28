@@ -962,6 +962,7 @@ public sealed class Simulation
             case UnpenCommand up: Combat.Apply(up); break;
             case FellCommand fl: Economy.Apply(fl); break;
             case KindleCommand kc: Economy.Apply(kc); break;
+            case FirebrandCommand fb: Combat.Apply(fb); break;
             case ProspectCommand pr: Economy.Apply(pr); break;
             case RepairCommand rp: Economy.Apply(rp); break;
             case SalvageCommand sv: Economy.Apply(sv); break;

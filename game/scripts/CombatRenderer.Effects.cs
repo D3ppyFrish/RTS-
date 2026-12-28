@@ -377,7 +377,7 @@ void fragment() {
         $"mana_casts={_spells?.Casts.Found ?? 0} casts_drawn={_castsDrawn} " +
         $"held_arrows={_held[(int)Detail.DetailedUnits.Shaft.Arrow]} held_bolts={_held[(int)Detail.DetailedUnits.Shaft.Bolt]} " +
         $"held_darts={_held[(int)Detail.DetailedUnits.Shaft.Dart]} bowstrings={_held[(int)Detail.DetailedUnits.Shaft.String]} " +
-        TreeCuts.Describe() + " " + DescribeCombos() + " " + DescribeTeamwork() + " " + DescribeCollapses() + " " + DescribeBossFalls();
+        TreeCuts.Describe() + " " + DescribeCombos() + " " + DescribeTeamwork() + " " + TrollLooks + " " + DescribeCollapses() + " " + DescribeBossFalls();
 
     /// <summary>Lets the effects ask where a unit's staff or blade is as drawn (see <see cref="UnitRenderer.WeaponTip"/>).</summary>
     public void Follow(UnitRenderer units) => _units = units;
@@ -535,8 +535,10 @@ void fragment() {
                 // A ship's gun: from its mouth over the bow, the way the ship lies.
                 var (ahead, up) = UnitModels.BombardMouth;
                 var bow = UnitRenderer.Facing(s.Attacker, out var facing) ? facing : way;
-                from = new Vector3(s.FromX.ToFloat(), s.FromY + up, s.FromZ.ToFloat()) * bs + bow * (ahead * bs);
+                from = _units != null && _units.WeaponTip(s.Attacker, out var mouth) ? mouth : new Vector3(s.FromX.ToFloat(), s.FromY + up, s.FromZ.ToFloat()) * bs + bow * (ahead * bs);
             }
+            // The gun or the crossbow on the deck of a smaller one.
+            else if (by is { IsBoat: true } && _units != null && _units.WeaponTip(s.Attacker, out var bore)) from = bore;
             // A catapult's stone: out of the cup, over the bar its arm slams up against.
             else if (by is { Machine: true, Lobs: true } && _units != null && _units.WeaponTip(s.Attacker, out var cup)) from = cup;
             else if (by is { Machine: true }) from += new Vector3(0, 0.9f * bs, 0) + way * 0.5f * bs;
@@ -624,6 +626,7 @@ void fragment() {
         DrawCasts(now); // mana spells cast at a stroke, from the gesture to the last spark (CombatRenderer.Casts.cs)
         DrawLoaded();
         DrawPowers(); // faction powers coming down and landing (CombatRenderer.Powers.cs)
+        DrawTrolls(now); // firebrands, seared trolls, trolls' wounds closing and the bridge's toll changing hands (CombatRenderer.Trolls.cs)
         DrawCovens(); // witch covens brewing, their curses landing and lying on towns, the hexed (CombatRenderer.Coven.cs)
         DrawColossi(); // colossi coming and toppling (CombatRenderer.Colossi.cs)
         DrawBossFalls(alpha); // bosses brought down: shock, dust, debris, what they are made of (CombatRenderer.BossFalls.cs)

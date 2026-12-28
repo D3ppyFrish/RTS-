@@ -44,7 +44,12 @@ public partial class UnitRenderer : Node3D
     {
         var u = sim.Units;
         if (u.Aboard[i] != 0 && u.IndexOf(u.Aboard[i]) is int b and >= 0)
-            return UnitModels.DeckHeight(sim.Content.Units[u.Def[b]].Model) + Bob(u.Id[b]) + KrakenRenderer.Hold(sim, b);
+        {
+            // The deck tilts with the boat (DetailedUnits.Ships.cs): higher towards the end or the side that is up.
+            var (pitch, roll, _) = DetailedUnits.TiltOf(u.Id[b]);
+            var (along, across) = SeatOn(sim, i, b, u.X[i].ToFloat() - u.X[b].ToFloat(), u.Z[i].ToFloat() - u.Z[b].ToFloat());
+            return UnitModels.DeckHeight(sim.Content.Units[u.Def[b]].Model) + Bob(u.Id[b]) + KrakenRenderer.Hold(sim, b) - along * Mathf.Sin(pitch) - across * Mathf.Sin(roll);
+        }
         // A boat held in a kraken's arms shakes and is pulled lower and lower (KrakenRenderer.cs).
         if (sim.Content.Units[u.Def[i]].IsBoat) return Bob(u.Id[i]) + KrakenRenderer.Hold(sim, i);
         return sim.Economy.WallUnder(i) is { Def.Walkway: true } ? -StructureDetail.DeckSink / (float)StructureDetail.Size : 0f;
@@ -72,20 +77,28 @@ public partial class UnitRenderer : Node3D
         if (u.Aboard[i] == 0 || u.IndexOf(u.Aboard[i]) is not (int b and >= 0)) return (x, z);
         float bx = Mathf.Lerp(u.PrevX[b].ToFloat(), u.X[b].ToFloat(), alpha);
         float bz = Mathf.Lerp(u.PrevZ[b].ToFloat(), u.Z[b].ToFloat(), alpha);
-        // The seat along and across the boat as the simulation lays it out (BoatSystem.SeatOffset: on the way the boat
-        // faces, or +X before it has moved), turned to the way the boat is drawn facing and spread out with its size.
-        float fx = u.FaceX[b].ToFloat(), fz = u.FaceZ[b].ToFloat();
-        float f = Mathf.Sqrt(fx * fx + fz * fz);
-        if (f < 1e-6f) (fx, fz, f) = (1f, 0f, 1f);
-        fx /= f;
-        fz /= f;
-        float ox = x - bx, oz = z - bz;
-        float along = ox * fx + oz * fz, across = -ox * fz + oz * fx;
+        // Turned to the way the boat is drawn facing.
+        var (along, across) = SeatOn(sim, i, b, x - bx, z - bz);
         int id = u.Id[b];
         float yaw = id < _yawById.Length ? _yawById[id] : 0f;
         float s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
-        float k = UnitModels.BoatScaleOf(sim.Content.Units[u.Def[b]].Model);
-        return (bx + (s * along - c * across) * k, bz + (c * along + s * across) * k);
+        along += DetailedUnits.TiltOf(id).Surge / ChunkMesher.BlockSize;
+        return (bx + (s * along - c * across), bz + (c * along + s * across));
+    }
+
+    /// <summary>
+    /// The seat of unit <paramref name="i"/> aboard boat <paramref name="b"/>, standing (<paramref name="ox"/>, <paramref name="oz"/>)
+    /// from its middle: ahead of it and to its side as it is drawn (blocks). The simulation lays the seats out
+    /// (BoatSystem.SeatOffset) on the way the boat faces, or +X before it has moved; they are spread out with its drawn size.
+    /// </summary>
+    private static (float Along, float Across) SeatOn(Simulation sim, int i, int b, float ox, float oz)
+    {
+        var u = sim.Units;
+        float fx = u.FaceX[b].ToFloat(), fz = u.FaceZ[b].ToFloat();
+        float f = Mathf.Sqrt(fx * fx + fz * fz);
+        if (f < 1e-6f) (fx, fz, f) = (1f, 0f, 1f);
+        float k = UnitModels.BoatScaleOf(sim.Content.Units[u.Def[b]].Model) / f;
+        return ((ox * fx + oz * fz) * k, (-ox * fz + oz * fx) * k);
     }
 
     // 12 transform + 4 colour (always white) + 4 custom data (team colour). The colour slot is unused but
@@ -435,6 +448,8 @@ public partial class UnitRenderer : Node3D
         /// <summary>The way it faced, and how far it turns as it falls so it goes over along the blow.</summary>
         public float Yaw, Turn;
         public bool Forward, Side, HeadOff, Wreck, Boat;
+        /// <summary>One who was aboard a boat, struck down on its deck or gone down with it: over the side (see DetailedUnits.AddOverboard).</summary>
+        public bool Overboard;
         /// <summary>Where it stood as last drawn (blocks), and what it was doing then: so it falls from where it was, as it was.</summary>
         public float X, Y, Z;
         public DetailedUnits.Motion Was;
@@ -1446,6 +1461,12 @@ void fragment() {
                     (mo.Cargo, mo.LoadColor) = u.CarryAmount[i] > 0 ? CargoOf(u.Carry[i]) : (DetailedUnits.Cargo.None, default);
                     mo.Load = u.CarryAmount[i] / (float)Math.Max(1, def.Carry);
                 }
+                else if (_detail.IsShip(model))
+                {
+                    // A ship: its crew, and whether they are fishing.
+                    mo.Crew = SailorOf(i, def);
+                    mo.AtWork = u.Job[i] == UnitJob.Fish && u.Phase[i] == JobPhase.Working;
+                }
                 if (def.Boss != null) BossMove(id, ref mo);
                 (mo.Kneel, mo.Bound) = _captiveById.TryGetValue(id, out var cap) ? (cap.Kneel, cap.Bound) : (0f, 0f);
                 if (mo.Kneel > 0f) at.Y += 0.35f * mo.Kneel * bs; // the detailed rig kneels on its own legs
@@ -1462,6 +1483,10 @@ void fragment() {
                 ClimbMotion(climb, at.Y, model, ref mo);
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
                 {
+                    // A ship drawn in its parts from too far off for its crew to be: they are still seen aboard.
+                    foreach (var (sailor, stands, faces) in _detail.FarCrew)
+                        if (_batches.TryGetValue(sailor, out var hands)) Write(hands, Mathf.Cos(faces), Mathf.Sin(faces), stands.X, stands.Y, stands.Z, team);
+                    _detail.FarCrew.Clear();
                     // A stroke of an axe at a tree bites into the trunk where its head comes down.
                     if (work is Strike.Hammer or Strike.Chop or Strike.Hoe && Struck(id, work, in mo, at, yaw, alpha) && work == Strike.Chop)
                         CutTree(i, Strokes[^1].Tipped ? Strokes[^1].Tip.Y / bs : float.NaN, coarse: false);
@@ -2016,6 +2041,7 @@ void fragment() {
             if (def.FallsAsTree) continue; // a treant falls as a tree
             if (def.Ooze != null) continue; // an ooze splashes or boils away (OozeRenderer.cs)
             if (def.Mimic != null) continue; // a mimic flops open on its hoard (MimicRenderer.cs)
+            if (def.Lair?.Kraken != null) continue; // a kraken goes slack and sinks (KrakenRenderer.cs)
             float x = d.X.ToFloat(), z = d.Z.ToFloat();
             float ax = x - d.FromX.ToFloat(), az = z - d.FromZ.ToFloat();
             float away = Mathf.Sqrt(ax * ax + az * az);
@@ -2044,9 +2070,12 @@ void fragment() {
             if (away > 0.05f && !d.Bled && !IsEngine(def) && !IsCart(def))
                 turn = Math.Clamp(Mathf.Wrap((forward ? Mathf.Atan2(ax, az) : Mathf.Atan2(-ax, -az)) - yaw, -Mathf.Pi, Mathf.Pi), -1.1f, 1.1f);
             var doing = posed ? _motionById[d.Id] : new DetailedUnits.Motion { Since = 100f };
+            bool aboard = !def.IsBoat && _decks.Remove(d.Id);
+            bool ship = def.IsBoat && _detail.IsShip(_modelByOwnerDef[d.Owner & 7][d.Def]);
             (doing.Flinch, doing.Flourish, doing.Guard, doing.Jolt, doing.Finisher) = (0f, 0f, 0f, 0f, -1);
             doing.Asleep = false;
             if (def.Incorporeal == 0) doing.Wash = 0f; // a shade goes out as it was, a cold light
+            if (ship) (doing.WaterFore, doing.WaterAft) = WaterUnder(x, z, yaw, 0.38f * _detail.ShipLength(_modelByOwnerDef[d.Owner & 7][d.Def]) / ChunkMesher.BlockSize);
             (doing.Fly, doing.Dive) = (0f, 0f); // a flyer shot down falls limp, its wings no longer beating
             _corpses.Add(new Corpse
             {
@@ -2066,6 +2095,9 @@ void fragment() {
                 HeadOff = !d.Ranged && d.Part == BodyPart.Head && style == Strike.Swing && def.Bleeds && !def.Machine,
                 Wreck = def.Machine || def.SiegeTower,
                 Boat = def.IsBoat,
+                Overboard = aboard,
+                // A ship takes its time to go down, and what floats up is left there a while.
+                Stay = ship ? DetailedUnits.FounderSeconds + 3f : CorpseSeconds,
                 Slow = FallPace(def.Model),
                 PushX = away > 0.05f && !def.SiegeTower && !IsCart(def) ? ax / away * push : 0f,
                 PushZ = away > 0.05f && !def.SiegeTower && !IsCart(def) ? az / away * push : 0f,
@@ -2184,7 +2216,9 @@ void fragment() {
             float dropT = t - c.Reel;
             if (c.Drop > 0f) y -= Math.Min(c.Drop, dropT <= 0f ? 0f : 0.5f * 19.6f * dropT * dropT);
             // A boat dragged under by a kraken goes down fast in its arms; any other settles slowly.
-            if (c.Boat) y += Bob(d.Id) - (KrakenRenderer.DraggedDown(d.Id) ? 2.2f * Mathf.Pow(Math.Max(0f, t) / KrakenRenderer.DragSeconds, 2f) : Math.Max(0f, t) * 0.5f);
+            // (a ship goes down as DetailedUnits.Ships.cs has it).
+            bool dragged = c.Boat && KrakenRenderer.DraggedDown(_sim, d.Id);
+            if (c.Boat) y += Bob(d.Id) - (detailed && _detail.IsShip(c.Model) ? 0f : dragged ? 5f * Mathf.Pow(Math.Max(0f, t) / KrakenRenderer.DragSeconds, 2f) : Math.Max(0f, t) * 0.5f);
             else if (t > c.Stay) y -= (t - c.Stay) / SinkSeconds * c.Sink;
             var at = new Vector3(x * bs, y * bs, z * bs);
             var team = TeamColors[d.Owner & 7];
@@ -2192,12 +2226,35 @@ void fragment() {
             if (c.HeadOff && t > 0) HeadsOff++;
             var mo = c.Was;
             Throes(c, t, ref mo, ref yaw);
+            mo.Dragged = dragged;
+            if (c.Overboard && detailed)
+            {
+                // Off the deck, away from the boat's middle.
+                var away = new Vector3(c.X - d.X.ToFloat(), 0f, c.Z - d.Z.ToFloat());
+                away = away.LengthSquared() > 1e-4f ? away.Normalized() : new Vector3(Mathf.Sin(c.Yaw), 0f, Mathf.Cos(c.Yaw));
+                var stood = new Vector3(c.X, c.Y, c.Z) * bs;
+                if (!_detail.AddOverboard(c.Model, stood, d.Y * bs, away, d.Killer == 0, stood.DistanceSquaredTo(eye), c.Yaw, team, in mo, _time, d.Id, Math.Max(0f, t), out var feet))
+                    Write(_batchByOwnerDef[d.Owner & 7][d.Def], Mathf.Cos(c.Yaw), Mathf.Sin(c.Yaw), feet.X, feet.Y, feet.Z, team);
+                continue;
+            }
             mo.Death = new DetailedUnits.Death(Math.Max(0f, falling), c.Forward, c.Side || c.Wreck || c.Boat, c.HeadOff && t > 0, lie);
             if (detailed && _detail.Add(c.Model, at, at.DistanceSquaredTo(eye), yaw, team, in mo, _time, d.Id)) continue;
             var b = _batchByOwnerDef[d.Owner & 7][d.Def];
             float topple = DetailedUnits.Toppled(Math.Max(0f, falling), lie);
             Write(b, Mathf.Cos(yaw), Mathf.Sin(yaw), at.X, at.Y, at.Z, team, tip: c.Forward ? topple : -topple);
         }
+    }
+
+    /// <summary>How much water there is under a ship's bow and stern (metres), <paramref name="half"/> blocks either way of its middle; none on land.</summary>
+    private (float Fore, float Aft) WaterUnder(float x, float z, float yaw, float half)
+    {
+        float Deep(float along)
+        {
+            int cx = (int)MathF.Floor(x + MathF.Sin(yaw) * along), cz = (int)MathF.Floor(z + MathF.Cos(yaw) * along);
+            int top = _sim.Boats.Surface(cx, cz);
+            return top < 0 ? 0f : (top - _sim.World.SurfaceHeight(cx, cz)) * ChunkMesher.BlockSize;
+        }
+        return (Math.Min(Deep(half), Deep(0.5f * half)), Math.Min(Deep(-half), Deep(-0.5f * half)));
     }
 
     private Batch BatchOf(int i) =>
@@ -2228,6 +2285,20 @@ void fragment() {
             return _workerDef;
         }
     }
+
+    /// <summary>The model of the crew of boat i: its owner's workers, and pirates on a sloop of theirs.</summary>
+    private string SailorOf(int i, UnitDef def) =>
+        _sim.Units.Owner[i] == Simulation.WildPlayer && def.Model == "pirate_sloop" ? "pirate" : _crewByOwner[_sim.Units.Owner[i] & 7];
+
+    /// <summary>The wind (see <see cref="DetailedUnits.Wind"/>).</summary>
+    public Vector2 Wind { set => _detail.Wind = value; }
+
+    /// <summary>Those who went over a ship's side into the water, and the ships going down, this frame (for SplashRenderer).</summary>
+    public List<(Vector3 At, float Hard)> Plunges => _detail.Plunges;
+    public List<(int Id, Vector3 At, float Yaw, float Length, float Beam, float Seconds, float Up)> Foundering => _detail.Foundering;
+
+    /// <summary>For the scripted <c>print</c>.</summary>
+    public string DescribeShips() => _detail.DescribeShips();
 
     /// <summary>The bridge a siege tower has let down onto a wall, or null (not a tower, or its bridge is up).</summary>
     private Rts.Sim.Economy.Ladder? BridgeDown(int i) =>

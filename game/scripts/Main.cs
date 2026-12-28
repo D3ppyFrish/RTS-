@@ -831,6 +831,8 @@ public partial class Main : Node3D
         // --machines=off: the siege engines in one piece, as they were; --crews=off: nobody at them.
         Detail.Sculpted.Machines = !(_args.TryGetValue("machines", out var machinesArg) && machinesArg == "off");
         Detail.DetailedUnits.Crews = !(_args.TryGetValue("crews", out var crewsArg) && crewsArg == "off");
+        // --sailing=off: ships in one piece, as they were, with nobody at the helm.
+        Detail.Sculpted.Sailing = !(_args.TryGetValue("sailing", out var sailingArg) && sailingArg == "off");
         if (_args.TryGetValue("lab-crew", out var labCrew)) UnitRenderer.LabCrew = labCrew;
         // --wings=off: wings on the back (the Fey's) held as the model has them, not fanned and beaten.
         Detail.DetailedUnits.Wings = !(_args.TryGetValue("wings", out var wingsArg) && wingsArg == "off");
@@ -906,7 +908,7 @@ public partial class Main : Node3D
         _grappleRenderer.Init(_sim, _fog);
         _krakenRenderer = new KrakenRenderer();
         _match.AddChild(_krakenRenderer);
-        _krakenRenderer.Init(_sim, _fog);
+        _krakenRenderer.Init(_sim, _fog, _splashRenderer);
         _oozeRenderer = new OozeRenderer();
         _match.AddChild(_oozeRenderer);
         _oozeRenderer.Init(_sim, _fog);
@@ -1184,6 +1186,7 @@ public partial class Main : Node3D
             if (_sim.StateHash() != before) _lifeChanged++;
         }
         else _townLife.UpdateFrame((float)_clock.Scale(delta), (float)delta);
+        _unitRenderer.Wind = Ambience.WindTo * _lighting.Look.Wind;
         _unitRenderer.UpdateInstances(alpha, (float)delta);
         if (_canopy != null)
         {
@@ -1200,9 +1203,9 @@ public partial class Main : Node3D
         _burrowRenderer.UpdateFrame((float)delta, alpha);
         _waveBlastRenderer.UpdateFrame(alpha);
         _wakeRenderer.UpdateFrame(alpha, (float)delta);
+        _krakenRenderer.UpdateFrame(alpha, (float)delta);
         _splashRenderer.UpdateFrame((float)delta, _rig.Camera.GlobalPosition);
         _grappleRenderer.UpdateFrame(alpha);
-        _krakenRenderer.UpdateFrame(alpha, (float)delta);
         _oozeRenderer.UpdateFrame((float)delta, alpha);
         _mimicRenderer.UpdateFrame((float)delta, alpha);
         _corruptionRenderer.UpdateFrame();
@@ -1845,6 +1848,8 @@ public partial class Main : Node3D
         int top = _sim.World.SurfaceHeight(x, z);
         if (_slice.On)
             for (top = Math.Min(top, _slice.Level - 1); top > 0 && !BlockInfo.IsSolid(_sim.World.Get(x, top, z)); top--) { }
+        // Out at sea, the water the ships ride on, not the bed under it.
+        else if (_sim.Boats.Surface(x, z) is >= 0 and var sea) top = sea;
         _rig.Position = new Vector3(x, Mathf.Max(0, top), z) * ChunkMesher.BlockSize;
         if (yaw != null) _rig.SetView(yaw.Value, pitch, distance);
     }
@@ -1880,7 +1885,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} {NemesisState()} " +
-               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeShips()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_krakenRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 
@@ -1948,6 +1953,7 @@ public partial class Main : Node3D
         _bloodRenderer.Material.SetShaderParameter("slice_y", y);
         _wakeRenderer.Material.SetShaderParameter("slice_y", y);
         _splashRenderer.Material.SetShaderParameter("slice_y", y);
+        _krakenRenderer.SetSlice(y);
         _corruptionRenderer.Material.SetShaderParameter("slice_y", y);
         _iceRenderer.Material.SetShaderParameter("slice_y", y);
         _smokeRenderer.Material.SetShaderParameter("slice_y", y);

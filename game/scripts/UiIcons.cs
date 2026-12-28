@@ -256,6 +256,12 @@ public static class UiIcons
             "............", "....kkk.....", "....kbk..ll.", "....kbk.....", "....kbk.lll.", "...kbbk.....",
             "..kbbbk..ll.", ".kbbbbbk....", ".kBBBBBBk...", ".kkkkkkkk...", "sSsSsSsSsSsS", "SsSsSsSsSsSs",
         },
+        // Firebrands: a torch of pitch-soaked rags on a stick, flaring, sparks flying off it.
+        ["firebrand"] = new[]
+        {
+            "......y..f..", ".....fyf....", "....fyyyf.f.", "...fyywyyf..", "...fywwyrf..", "....frryrf.y",
+            ".....kRRk...", "....kbBk....", "...kbBk.....", "..kbBk......", ".kbBk.......", ".kkk........",
+        },
         // Caltrops: three four-pointed iron spikes scattered on the ground, a drop of blood on one.
         ["caltrops"] = new[]
         {

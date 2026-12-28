@@ -737,6 +737,12 @@ public sealed record FellCommand(int PlayerId, int[] Units, int X, int Z, int Di
 /// <see cref="World.FireSystem"/>). Workers and soldiers on foot or horseback can; machines, boats, carts and caravans
 /// cannot, and nobody can in rain or a storm.
 /// </summary>
+/// <summary>
+/// The player lights a firebrand for each of the units (soldiers on foot or horseback) for 1 wood each: for a minute their
+/// blows sear, stopping a troll's wounds from closing (see <c>Units/CombatSystem.Searing.cs</c>). None are lit in rain or a storm.
+/// </summary>
+public sealed record FirebrandCommand(int PlayerId, int[] Units) : UnitsCommand(PlayerId, Units);
+
 public sealed record KindleCommand(int PlayerId, int[] Units, int X, int Z) : UnitsCommand(PlayerId, Units)
 {
     public bool Equals(KindleCommand? other) => base.Equals(other) && X == other!.X && Z == other.Z;

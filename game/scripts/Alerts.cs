@@ -452,6 +452,19 @@ public partial class Alerts : VBoxContainer
             : $"You cannot pay the {name}'s toll ({town?.Def.TollGold ?? 0} gold a unit): its guards fight your units there";
     }
 
+    /// <summary>What an army of the player's chose at a toll town on its way: pay, storm it or go round.</summary>
+    private (string, Color) ArmyTollText(GameEvent e)
+    {
+        string name = Lower(_sim.Content.CityStates[e.Def].Name);
+        int toll = e.Detail % 100000;
+        return (Rts.Sim.Units.TollChoice)(e.Detail / 100000) switch
+        {
+            Rts.Sim.Units.TollChoice.Fight => ($"Your army storms the {name}: strong enough to break its stone and take the crossing", AttackColour),
+            Rts.Sim.Units.TollChoice.Pay => ($"Your army pays the {name}'s toll as it crosses (about {toll} gold)", Hud.PlainColour),
+            _ => ($"Your army goes round the {name}: too strong to fight and its toll too dear", Hud.PlainColour),
+        };
+    }
+
     /// <summary>Survival: what the next wave is, where it comes from and how soon.</summary>
     private string WaveComingText(GameEvent e)
     {
@@ -563,6 +576,7 @@ public partial class Alerts : VBoxContainer
             GameEventKind.BoatLost => ($"Your {Lower(content.Units[e.Def].Name)} was taken by boarders", AttackColour),
             GameEventKind.TownLost => ($"Your {Lower(content.CityStates[e.Def].Name)} was taken", AttackColour),
             GameEventKind.TollUnpaid => (TollUnpaid(e), AttackColour),
+            GameEventKind.ArmyToll => ArmyTollText(e),
             GameEventKind.OrderPosted => (OrderText(e, "wants", "the first to bring it by caravan gets"), ResearchColour),
             GameEventKind.OrderFilled => e.Detail == e.Player
                 ? ($"You filled the {Lower(content.CityStates[e.Def].Name)}'s order: {OrderGold(e)} gold paid into your storage", GoodColour)
