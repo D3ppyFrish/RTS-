@@ -1,17 +1,18 @@
-"""The hauling beasts restyled to match Sawyer's Meshy models: the caravan's pack mule, the hauling cart and its ox, and
-the pack pony (Handcarts). (The delver, once made here too, is now wildfolk.py's, so that it has bones.)
+"""The hauling beasts restyled to match Sawyer's Meshy models: the caravan's pack mule, the ox that draws the hauling cart
+(the cart itself is built by machines.py), and the pack pony (Handcarts). (The delver, once made here too, is now
+wildfolk.py's, so that it has bones.)
 
-The beasts and the cart are sculpted voxel by voxel at the Meshy models' own scale (a thirty-second of a block) in their noisy,
+The beasts are sculpted voxel by voxel at the Meshy models' own scale (a thirty-second of a block) in their noisy,
 hand-painted way (mounts.py's Painter), like the deer and the siege engines. The beasts keep their owner's colour in
-saddlebags, saddle cloths and the cart's cover through the magenta TEAM tones (siege.py), and face +z. The game puts
-what a hauler carries on its back (UnitRenderer's load, behind the middle), so each one's back is there to take it.
+saddlebags and saddle cloths through the magenta TEAM tones (siege.py), and face +z. The game puts
+what a hauler carries on its back (UnitRenderer's load, behind the middle), so the mule's and the pony's backs are there to take it.
 Run through build.py.
 """
 import numpy as np
 import kb
 from mounts import blank, Painter, kb_trim
 from monsters import glow, surface
-from siege import team, timber, wheel, rivets, stone, WOOD, WOOD_D, BEAM, BEAM_D, BEAM_L, IRON, IRON_D, \
+from siege import team, timber, rivets, stone, WOOD, WOOD_D, BEAM, BEAM_D, BEAM_L, IRON, IRON_D, \
     IRON_L, ROPE, ROPE_D, LEATHER, LEATHER_D, HIDE, HIDE_D, STONE, STONE_D
 
 M = kb.__file__.rsplit('/', 1)[0] + '/../../game/models/'
@@ -31,9 +32,9 @@ PLANK, PLANK_D = (176, 132, 78), (128, 92, 50)
 
 # ---- the beasts ---------------------------------------------------------------------------------------------
 
-def quadruped(m, P, cx, z0, back, length, girth, coat, legs=None, neck_rise=12, head_len=10, head_r=4.6):
+def quadruped(m, P, cx, z0, back, length, girth, coat, legs=None, neck_rise=12, head_len=10, head_r=4.6, neck_out=0):
     """A hoofed beast facing +z, its middle at (cx, z0), its back `back` voxels up: barrel, chest and haunches, four
-    legs with hooves, a neck rising forward and a long head. Returns the head's front (x, y, z) and the withers."""
+    legs with hooves, a neck rising forward (and held out `neck_out` further) and a long head. Returns the head's front (x, y, z) and the withers."""
     base, dark, light = coat
     lb, ld = legs or (dark, base)
     by = back - girth                                      # the barrel's middle
@@ -50,7 +51,7 @@ def quadruped(m, P, cx, z0, back, length, girth, coat, legs=None, neck_rise=12, 
             P.ellipsoid((x, 1.2, zf + 0.5), (girth * 0.27, 1.3, girth * 0.32), HOOF)
     # the neck up and forward, the head on it pointing forward and down
     nb = (cx, by + girth * 0.4, z0 + length * 0.8)
-    nt = (cx, back + neck_rise, z0 + length * 0.8 + neck_rise * 0.55)
+    nt = (cx, back + neck_rise, z0 + length * 0.8 + neck_rise * 0.55 + neck_out)
     P.limb(nb, nt, girth * 0.62, girth * 0.42, base, dark, light)
     hb = (cx, nt[1] + 1, nt[2] + 1)
     hf = (cx, nt[1] - head_len * 0.45, nt[2] + head_len)
@@ -126,9 +127,9 @@ def caravan():
     saddlebag(m, P, cx - 12, cx - 9, 16, 29, z0 - 11, z0 + 1)
     saddlebag(m, P, cx + 9, cx + 12, 16, 29, z0 - 11, z0 + 1)
     for x in range(cx - 7, cx + 8):
-        for y in range(33, 37):
-            for z in range(z0 - 1, z0 + 3):
-                if (y - 35) ** 2 + (z - z0 - 1) ** 2 <= 4.5:
+        for y in range(30, 36):
+            for z in range(z0 - 2, z0 + 4):
+                if (y - 33) ** 2 + (z - z0 - 1) ** 2 <= 6.5 and m.c[x, y, z] == 0:
                     P.put(x, y, z, (190, 170, 128) if (x // 3) % 2 else (150, 120, 84))
     # a halter and lead rope
     for y in range(int(hf[1]) - 2, int(hb[1]) + 2):
@@ -187,78 +188,43 @@ def pack_pony():
     return kb_trim(m)
 
 
-def cart():
-    """The cart (hauling between storage): a cream-dun ox with dark legs and pale horns under a wooden yoke, pulling a
-    planked cart on two big iron-shod wheels, its load bundled under a cover in its owner's colour."""
-    X, Y, Z = 60, 64, 128
+def ox():
+    """The ox that draws the cart (which is built of moving parts by machines.py): cream-dun, deep in the chest, with a
+    hump over its shoulders, a dewlap, dark legs and muzzle, pale horns, and a wooden yoke across its neck with bows
+    down round its throat. The cart's shafts come up to the yoke's ends."""
+    X, Y, Z = 64, 74, 96
     m = blank(X, Y, Z)
     P = Painter(m, 77)
-    cx = X // 2
-    oz = 78                                                   # the ox's middle
-    hb, hf, w = quadruped(m, P, cx, oz, back=34, length=14, girth=8.6, coat=(OX, OX_D, OX_L),
-                          legs=(OX_DARK, OX_D), neck_rise=3, head_len=10, head_r=5.0)
+    cx, oz = X // 2, 42
+    hb, hf, w = quadruped(m, P, cx, oz, back=42, length=18, girth=10.6, coat=(OX, OX_D, OX_L),
+                          legs=(OX_DARK, OX_D), neck_rise=4, head_len=15, head_r=6.2, neck_out=8)
     xs, ys, zs = np.indices(m.shape)
-    P.ellipsoid((cx, w[1] - 2, w[2] + 1), (6, 5, 5), OX, OX_D, OX_L)                              # the hump
-    P.ellipsoid((cx, 13, oz + 12), (4.5, 5, 6), OX_L, OX)                                          # dewlap
-    P.paint((m.c > 0) & (zs > hf[2] - 4), OX_DARK, OX_D)                                           # dark muzzle
-    P.ellipsoid((cx, hf[1] - 0.5, hf[2] + 0.5), (3, 2, 1.2), DARK)
-    eyes(m, hb, 5)
+    P.ellipsoid((cx, w[1] - 2, w[2] - 1), (7, 6.4, 6), OX, OX_D, OX_L)                             # the hump
+    P.ellipsoid((cx, 29, oz + 23), (2.6, 8, 7), OX_L, OX)                                          # dewlap
+    P.paint((m.c > 0) & (ys < 26) & (ys > 16) & (abs(zs - oz) < 15) & (abs(xs - cx) < 7), OX_L, OX)   # pale belly
+    P.paint((m.c > 0) & (zs > hf[2] - 5), OX_DARK, OX_D)                                           # dark muzzle
+    P.ellipsoid((cx, hf[1] - 0.5, hf[2] + 0.5), (3.8, 2.6, 1.6), DARK)
+    P.paint((m.c > 0) & (zs > hb[2] + 3) & (zs < hf[2] - 4) & (ys > hb[1] - 1) & (abs(xs - cx) < 3), OX_L, (226, 212, 184))   # a pale blaze
+    eyes(m, hb, 6)
     for sd in (-1, 1):                                                                            # horns out and up
-        P.limb((cx + sd * 4, hb[1] + 3, hb[2]), (cx + sd * 10, hb[1] + 5, hb[2] + 1), 1.8, 1.4, HORN, HORN_D)
-        P.limb((cx + sd * 10, hb[1] + 5, hb[2] + 1), (cx + sd * 12, hb[1] + 10, hb[2] + 3), 1.4, 0.8, HORN, HORN_D)
-        P.limb((cx + sd * 4, hb[1] + 2, hb[2] - 2), (cx + sd * 8, hb[1] + 1, hb[2] - 4), 1.2, 0.8, OX, OX_D)  # ears
-    tail(P, cx, (27, oz - 16), (26, oz - 20), (10, oz - 23), 1.3, 1.0, OX_D)
-    P.ellipsoid((cx, 9, oz - 23), (1.8, 2.6, 1.8), OX_DARK)
-    # the yoke across the neck, its bows down round the throat
-    yz = int(w[2] + 4)
-    timber(m, P, cx - 13, w[1] + 3, yz - 1, cx + 13, w[1] + 5, yz + 1, 0, BEAM, BEAM_D, BEAM_L)
+        P.limb((cx + sd * 4.5, hb[1] + 4, hb[2]), (cx + sd * 12, hb[1] + 6, hb[2] + 1), 2.2, 1.8, HORN, HORN_D)
+        P.limb((cx + sd * 12, hb[1] + 6, hb[2] + 1), (cx + sd * 15, hb[1] + 13, hb[2] + 4), 1.8, 1.0, HORN, HORN_D)
+        P.limb((cx + sd * 5, hb[1] + 1.5, hb[2] - 2), (cx + sd * 11, hb[1] - 0.5, hb[2] - 3), 1.7, 1.2, OX, OX_D)   # ears
+    tail(P, cx, (34, oz - 20), (33, oz - 25), (12, oz - 28.5), 1.7, 1.2, OX_D)
+    P.ellipsoid((cx, 11, oz - 28.5), (2.2, 3.4, 2.2), OX_DARK)
+    # the yoke across the neck before the hump, its bows down round the throat, iron rings at its ends for the shafts
+    yz, yy = int(w[2] + 7), int(w[1] + 3)
+    timber(m, P, cx - 17, yy, yz - 2, cx + 17, yy + 3, yz + 1, 0, BEAM, BEAM_D, BEAM_L)
     for sd in (-1, 1):
-        for y in range(int(w[1]) - 8, int(w[1]) + 4):
-            P.put(cx + sd * 9, y, yz, WOOD_D)
-    # the shafts from the yoke back along both flanks to the cart
-    bz1 = 50                                                  # the cart bed's front
-    for sd in (-1, 1):
-        x = cx + sd * 12
-        for z in range(bz1 - 2, yz + 1):
-            y = 18 + (z - bz1) * (w[1] + 3 - 18) / (yz - bz1)
-            P.put(x, int(y), z, BEAM, BEAM_D, BEAM_L)
-            P.put(x, int(y) + 1, z, BEAM, BEAM_D, BEAM_L)
-    # the cart: a planked bed on two crossbeams, low planked sides, an axle and two big spoked wheels
-    bz0 = 10
-    bx0, bx1 = cx - 14, cx + 14
-    timber(m, P, bx0, 16, bz0, bx1, 17, bz1, 2, PLANK, PLANK_D, BEAM_L, seams=5)                   # the bed
-    for zc in (bz0 + 4, bz1 - 4):
-        timber(m, P, bx0 - 1, 14, zc - 1, bx1 + 1, 15, zc + 1, 0)
-    for x in (bx0, bx1):
-        timber(m, P, x, 18, bz0, x, 25, bz1, 2, PLANK, PLANK_D, BEAM_L)
-        timber(m, P, x, 21, bz0, x, 21, bz1, 2, BEAM_D, BEAM_D, BEAM_D)
-    for z in (bz0, bz1):
-        timber(m, P, bx0, 18, z, bx1, 25, z, 0, PLANK, PLANK_D, BEAM_L)
-    for z in range(bz0, bz1 + 1, 10):                                                             # stakes
-        for x in (bx0, bx1):
-            timber(m, P, x, 14, z, x, 27, z, 1, BEAM, BEAM_D, BEAM_L)
-            rivets(m, [(x + (-1 if x == bx0 else 1), 23, z)], IRON_L)
-    az = (bz0 + bz1) // 2
-    timber(m, P, bx0 - 4, 10, az - 1, bx1 + 4, 12, az + 1, 0, IRON_D, IRON_D, IRON)                # axle
-    wheel(m, P, bx0 - 5, bx0 - 3, 11.5, az + 0.5, 11.5)
-    wheel(m, P, bx1 + 3, bx1 + 5, 11.5, az + 0.5, 11.5)
-    # the load: sacks and a barrel heaped in the bed, bundled under a cover in its owner's colour, roped down
-    P.ellipsoid((cx, 26, az + 3), (12, 9, 17), (200, 180, 140), (160, 140, 104))
-    m.c[(ys < 18)] = m.c[(ys < 18)]                                                               # (bed kept)
-    sel = (ys >= 25) & (abs(xs - cx) <= 13) & (abs(zs - az - 3) <= 16)
-    cover = np.argwhere(sel & (m.c > 0))
-    for x, y, z in cover:
-        if y >= 28 or abs(x - cx) >= 12:
-            team(m, x, y, z, x, y, z, dark=((z - az) % 9 == 0))
-    for zc in (az - 6, az + 4, az + 13):                                                          # ropes over it
-        for x in range(bx0, bx1 + 1):
-            s = surface(m, x, 45, zc, 'y+')
-            if s and s[1] >= 25: m.c[s] = m.colour(ROPE)
-    P.ellipsoid((cx, 25, bz0 + 4), (6, 4, 3), LEATHER, LEATHER_D, only_empty=True)               # a sack at the tail
+        P.limb((cx + sd * 10, yy, yz), (cx + sd * 9.5, yy - 14, yz + 1), 1.1, 1.1, WOOD_D, WOOD)
+        P.limb((cx + sd * 9.5, yy - 14, yz + 1), (cx, yy - 19, yz + 2), 1.1, 1.1, WOOD_D, WOOD)
+        for y in range(yy - 1, yy + 5):
+            for z in range(yz - 3, yz + 3):
+                P.put(cx + sd * 15, y, z, IRON, IRON_D)
     return kb_trim(m)
 
 
-HAULERS = {'caravan': caravan, 'pack_pony': pack_pony, 'cart': cart}
+HAULERS = {'caravan': caravan, 'pack_pony': pack_pony, 'ox': ox}
 
 
 if __name__ == '__main__':

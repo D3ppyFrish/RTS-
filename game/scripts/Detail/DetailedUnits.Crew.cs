@@ -178,7 +178,7 @@ public partial class DetailedUnits
             if (m.Flinch > 0f) (mo.Flinch, mo.FlinchX, mo.FlinchZ) = (0.5f * m.Flinch, m.FlinchX, m.FlinchZ);
             if (falls >= 0f) mo.Death = new Death(falls, Chance(id, 40 + k) < 0.4f, Chance(id, 50 + k) < 0.3f, false);
             else if (dead >= 0f) (mo.Flinch, mo.FlinchZ) = (0.8f, -1f);
-            Add(model, feet, distanceSquared, yaw + one.Yaw, team, in mo, time, -1_000_000_000 + id * 8 + k);
+            Add(model, feet, distanceSquared, yaw + one.Yaw, team, in mo, time, With(id, k));
             if (carries && dead < 0f && one.Hold0 > 0.6f) stone = (one.Hand0 + one.Hand1) / 2f;
         }
         return stone;

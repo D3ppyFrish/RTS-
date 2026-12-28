@@ -230,8 +230,8 @@ public partial class DetailedUnits : Node3D
         public bool Pipe;
     }
 
-    /// <summary>What a shooter has ready for its next shot; and a stretch of a bow's string.</summary>
-    public enum Shaft { Arrow, Bolt, Dart, String }
+    /// <summary>What a shooter has ready for its next shot; and a stretch of a bow's string, or of the rope a beast is led by.</summary>
+    public enum Shaft { Arrow, Bolt, Dart, String, Rope }
 
     /// <summary>
     /// An arrow, bolt or dart in a shooter's hand, on its string or laid on its stock, or a stretch of bowstring: its
@@ -440,7 +440,9 @@ public partial class DetailedUnits : Node3D
     /// the plain model is drawn otherwise.
     /// </summary>
     public bool Covers(string model, float distanceSquared) =>
-        RigOf(model) is { } rig && LevelAt(rig, distanceSquared) != null;
+        RigOf(model) is { } rig && LevelAt(rig, distanceSquared) != null
+        // A cart in one piece (--machines=off) has no ox: its plain model does.
+        && (rig.Machine != null || model != "cart");
 
     private static Level? LevelAt(Rig rig, float d2)
     {
@@ -467,6 +469,7 @@ public partial class DetailedUnits : Node3D
         BeginSerpents();
         BeginHoverers();
         BeginMachines();
+        BeginCarts();
         // Now and then, forget the units not drawn for a while.
         if (_frameNo % 600 == 0)
         {

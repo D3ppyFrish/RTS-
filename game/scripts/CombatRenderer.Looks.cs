@@ -728,13 +728,13 @@ public partial class CombatRenderer
     }
 
     /// <summary>A bowstring's pale cord, and the wood of a crossbow bolt: darker than an arrow's, pale enough to show on the stock.</summary>
-    private static readonly Color Bowstring = new(0.82f, 0.78f, 0.66f), BoltWood = new(0.5f, 0.38f, 0.26f);
+    private static readonly Color Bowstring = new(0.82f, 0.78f, 0.66f), BoltWood = new(0.5f, 0.38f, 0.26f), LeadRope = new(0.72f, 0.6f, 0.42f);
 
     /// <summary>
     /// How many times each kind of thing a shooter has ready has been drawn so far, one a frame it shows (see
     /// <see cref="DrawLoaded"/>; a bowstring is two stretches): for scripted tests.
     /// </summary>
-    private readonly long[] _held = new long[4];
+    private readonly long[] _held = new long[5];
 
     /// <summary>
     /// The arrow in a bowman's draw hand and on its string, the bolt a crossbowman lays on its stock, the dart a
@@ -750,6 +750,11 @@ public partial class CombatRenderer
             if (s.Kind == Detail.DetailedUnits.Shaft.String)
             {
                 Stick(s.At, s.Dir, s.Length, 0.009f, Bowstring);
+                continue;
+            }
+            if (s.Kind == Detail.DetailedUnits.Shaft.Rope)
+            {
+                Stick(s.At, s.Dir, s.Length, 0.02f, LeadRope);
                 continue;
             }
             var (thick, shaft, head, tail) = s.Kind switch
