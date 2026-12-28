@@ -905,6 +905,20 @@ public partial class DetailedUnits
             // Its own blow stopped: hand and blade come onto the place as fast as the blow does.
             if (m.Stopped != 0 && m.HandTo > 0f) feel.Arms = Math.Max(feel.Arms, StopSnap);
         }
+        // At work on a siege engine (DetailedUnits.Crew.cs): stooped to it, knees bent, one foot before the other.
+        if (m.Hold0 > 0f || m.Hold1 > 0f || m.Stoop != 0f || m.Crouch != 0f)
+        {
+            float hold = Math.Max(m.Hold0, m.Hold1);
+            j.Lean += m.Stoop * 0.7f;
+            j.HipLean += m.Stoop * 0.3f;
+            j.Nod -= m.Stoop * 0.55f;
+            j.Turn *= 1f - hold;
+            j.Y -= m.Crouch * 0.34f * leg;
+            j.Z += m.Shift;
+            j.FootAZ += (0.16f * hold + 0.12f * m.Crouch) * leg * still;
+            j.FootBZ -= (0.20f * hold + 0.10f * m.Crouch) * leg * still;
+            (j.ElbowA, j.ElbowB) = (j.ElbowA - 0.15f * hold, j.ElbowB - 0.15f * hold);
+        }
         // The shield raised square in front against a blow, its shoulder turned to it; one it stops knocks it back towards
         // the body, and the body with it.
         if (guard > 0f)
@@ -1544,6 +1558,7 @@ public partial class DetailedUnits
         if (!again) CountMove(puppet, in m);
         if (sk.Winged) Beat(sk, puppet, ref pose, again, fresh, id);
         if (sk.Rider >= 0) CountRider(sk, puppet, ref pose, in m, again, fresh);
+        _held = (m.Held0, m.Held1, m.Death == null ? m.Hold0 : 0f, m.Death == null ? m.Hold1 : 0f);
         PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, puppet.HandAt, puppet.MeetAt, out var grip, out var blade, out var hands, m.Death == null && !rig.Fours ? m.Tumble : 0f);
         if (!again && blade != Vector3.Zero && sk.Item[sk.Weapon] == Held.Rod)
             (puppet.Tip, puppet.TipFrame) = (grip + blade * sk.ItemReach[sk.Weapon], _frameNo);
@@ -1560,6 +1575,12 @@ public partial class DetailedUnits
         if (!again && Streaks && level.Skinned && sk.Item[sk.Weapon] == Held.Rod && blade != Vector3.Zero)
             Streaking(puppet, in m, grip, blade, sk.ItemReach[sk.Weapon], sk.Height, fresh);
     }
+
+    /// <summary>
+    /// Where the fists of the unit being placed are at work, on its -x and its +x side (in the world), and how far they are
+    /// brought there (0..1; see <see cref="Motion.Hold0"/>).
+    /// </summary>
+    private (Vector3 At0, Vector3 At1, float Hold0, float Hold1) _held;
 
     /// <summary>
     /// Writes the parts of rigged <paramref name="rig"/> in pose <paramref name="j"/> standing at <paramref name="pos"/>
@@ -1742,16 +1763,21 @@ public partial class DetailedUnits
             if (j.Plant > 0.001f) Planted(sk, side, a, in j, in chest, waist, ref way, ref reach);
             float raise = a ? j.ElbowA : j.ElbowB;
             float aim = Math.Clamp(a ? j.AimA : j.AimB, 0f, 1f);
-            if (!a && parry > 0.001f)
+            float work = side == 0 ? _held.Hold0 : _held.Hold1;
+            if (work > 0.001f || !a && parry > 0.001f)
             {
-                // Warding: the hand to the place given, as far as the arm reaches.
-                var to = chest.T().Of(handAt - (waist + chest.Of(arm.Root - sk.Waist)));
+                // Warding, or at work on a machine: the hand (the fist, for that) to the place given, as far as the arm reaches.
+                bool holds = work > 0.001f;
+                float bring = holds ? work : parry;
+                var goal = holds ? heading.T().Of((side == 0 ? _held.At0 : _held.At1) - pos) : handAt;
+                var to = chest.T().Of(goal - (waist + chest.Of(arm.Root - sk.Waist)));
                 float far = to.Length();
-                var mixed = far > 1e-4f ? way.Lerp(to / far, parry) : way;
+                var mixed = far > 1e-4f ? way.Lerp(to / far, bring) : way;
                 if (mixed.LengthSquared() > 1e-4f)
                 {
                     way = mixed.Normalized();
-                    reach = Mix(reach, Math.Clamp(far / length, 0.3f, 0.98f), parry);
+                    if (holds) far -= FistAlong * sk.Height;
+                    reach = Mix(reach, Math.Clamp(far / length, 0.3f, 0.98f), bring);
                 }
             }
             var other = new Vector3(x, 0f, -0.3f);

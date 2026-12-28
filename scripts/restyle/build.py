@@ -397,8 +397,6 @@ from citystates import CITYSTATES
 BUILD.update(CITYSTATES)
 from monsters import MONSTERS
 BUILD.update(MONSTERS)
-from siege import SIEGE
-BUILD.update(SIEGE)
 from haulers import HAULERS
 BUILD.update(HAULERS)
 from ships import SHIPS

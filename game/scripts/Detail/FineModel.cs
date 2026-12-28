@@ -239,6 +239,8 @@ uniform vec4 team_tint = vec4(0.0);
 // Units get some punch (0 for scenery): colours pushed richer, and a rim of light in the owner's colour round the
 // edges, so a unit stands out against the ground and its side reads at a glance.
 uniform float pop = 0.0;
+// How strong the rim of light in the owner's colour is.
+uniform float rim_light = 1.0;
 varying vec3 v_team;
 varying vec4 v_col;
 varying float v_world_y;
@@ -336,7 +338,7 @@ void fragment() {
         col *= 1.0 + pop * (0.22 * max(v_nrm.y, 0.0) - 0.25 * max(-v_nrm.y, 0.0));
         // A rim of light in the owner's colour on the faces turned away from the camera.
         float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
-        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop * (1.0 - v_ghost);
+        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop * rim_light * (1.0 - v_ghost);
         // A shade is lit from within by a cold light, brightest where its edges thin out, that runs up it in bands.
         if (v_ghost > 0.0) emit += vec3(0.42, 0.72, 0.70) * v_washed * (0.10 + rim * (0.75 + 0.35 * sin(v_world_y * 7.0 - TIME * 2.6)));
     }
@@ -369,11 +371,12 @@ void fragment() {
         .Replace("    ALBEDO = linear_of(col);", @"    if (!FRONT_FACING) { col *= 0.25; emit = vec3(0.0); NORMAL = -NORMAL; }
     ALBEDO = linear_of(col);");
 
-    public static ShaderMaterial Make(float voxelsPerMetre, float footShadow = 0f, float pop = 0f, bool skinned = false)
+    public static ShaderMaterial Make(float voxelsPerMetre, float footShadow = 0f, float pop = 0f, bool skinned = false, float rim = 1f)
     {
         string code = skinned ? SkinnedCode : Code;
         var m = new ShaderMaterial { Shader = new Shader { Code = code } };
         m.SetShaderParameter("pop", pop);
+        m.SetShaderParameter("rim_light", rim);
         m.SetShaderParameter("voxels_per_m", voxelsPerMetre);
         m.SetShaderParameter("foot_shadow_m", footShadow);
         return m;

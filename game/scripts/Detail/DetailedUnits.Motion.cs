@@ -108,6 +108,22 @@ public partial class DetailedUnits
         public float Wash;
         /// <summary>Dead, or asleep (<see cref="Asleep"/>): how it falls.</summary>
         public Death? Death;
+        /// <summary>
+        /// One of a siege engine's crew (see <c>DetailedUnits.Crew.cs</c>): where its fists are on its -x and its +x side (in
+        /// the world, metres) and how far they are brought there (0..1), how far it stoops (radians), how deep it bends
+        /// its knees (0..1), and how far its hips are thrown forward over its feet (metres).
+        /// </summary>
+        public Vector3 Held0, Held1;
+        public float Hold0, Hold1, Stoop, Crouch, Shift;
+        /// <summary>For a siege engine: the model of the workers who crew it, null for none.</summary>
+        public string? Crew;
+        /// <summary>
+        /// For a siege tower at a wall: how high (metres) the top its bridge goes onto is, 0 when it stands at none, and how
+        /// far it is through letting the bridge down (0..1, 1 once it is down).
+        /// </summary>
+        public float Reach, Lower;
+        /// <summary>For a battering ram: how far ahead of its middle (metres) the face of what stands in its way is, 0 when nothing near does.</summary>
+        public float Room;
         /// <summary>Not dead but asleep where it lies, breathing (see <c>UnitRenderer.Lying</c>).</summary>
         public bool Asleep;
     }
@@ -201,6 +217,8 @@ public partial class DetailedUnits
         public SerpentPose Serpent, SerpentVel;
         /// <summary>For a model that hangs in the air: its pose and how fast each number of it is moving.</summary>
         public HovererPose Hoverer, HovererVel;
+        /// <summary>For a machine: how far each of its parts is through what it does, and its crew.</summary>
+        public MachineState? Machine;
         public float Phase;
         public int Frame;
         public Rig? Rig;
@@ -329,6 +347,14 @@ public partial class DetailedUnits
         {
             AddHoverer(rig, hoverer, level, pos, yaw, team, in m, time, id);
             PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            return true;
+        }
+        if (rig.Machine is { } machine)
+        {
+            // Its crew are counted in with it: they are added from in here.
+            double before = PlaceMs;
+            AddMachine(rig, machine, level, pos, yaw, team, in m, distanceSquared, time, id);
+            PlaceMs = before + (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             return true;
         }
         var want = default(Joints);
