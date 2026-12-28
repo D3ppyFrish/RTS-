@@ -494,6 +494,54 @@ public sealed class InputScript
                 sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, new[] { top.Target }, SandboxAction.Wound));
                 return true;
             }
+            case "untilnemesis":
+            {
+                // untilnemesis [N [FRAMES]]: until N monsters have become nemeses since the match began (Units/NemesisSystem.cs).
+                int want = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Nemeses.Risen >= want;
+                _untilWhat = $"{want} nemeses to rise";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilscarred":
+            {
+                // untilscarred PERCENT [FRAMES]: until the newest lair's biggest beast has lost PERCENT of its hit points.
+                int percent = Int(parts, 1, 30);
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    for (int k = sim.Monsters.Lairs.Count - 1; k >= 0; k--)
+                    {
+                        var lair = sim.Monsters.Lairs[k];
+                        if (lair.Pack.Count == 0 || sim.Units.IndexOf(lair.Pack[0]) is not (>= 0 and var g)) continue;
+                        return sim.Units.Hp[g] * 100 <= sim.MaxHpOf(g) * (100 - percent);
+                    }
+                    return false;
+                };
+                _untilWhat = $"a lair's beast to lose {percent}% of its hit points";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "removeowner":
+            {
+                // removeowner OWNER [UNIT]: test mode takes all that player's units (of that kind) off the field at once.
+                if (main.Sim is not { } sim || parts.Length < 2) return true;
+                int owner = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                var ids = new List<int>();
+                for (int k = 0; k < sim.Units.Count; k++)
+                    if (sim.Units.Owner[k] == owner && (parts.Length < 3 || sim.Content.Units[sim.Units.Def[k]].Id == parts[2])) ids.Add(sim.Units.Id[k]);
+                if (ids.Count > 0) sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, ids.ToArray(), SandboxAction.Remove));
+                return true;
+            }
+            case "looknemesis":
+            {
+                // looknemesis [YAW PITCH DISTANCE]: the camera on the first nemesis (Units/NemesisSystem.cs).
+                if (main.Sim is not { } sim || sim.Nemeses.All.Count == 0 || sim.Units.IndexOf(sim.Nemeses.All[0].Target) is not (>= 0 and var at)) return true;
+                main.FocusCamera(sim.Units.X[at].FloorToInt(), sim.Units.Z[at].FloorToInt(), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
             case "hurtwarlord":
             {
                 // hurtwarlord: the newest warlord down to a fifth of his hit points, so he runs (test mode scripts only).

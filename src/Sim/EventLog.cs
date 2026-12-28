@@ -613,6 +613,18 @@ public enum GameEventKind : byte
     /// </summary>
     BountyWithdrawn,
     /// <summary>
+    /// A big wild monster lived through a fight with the players and became a nemesis, or rose a rank (see
+    /// <c>Units/NemesisSystem.cs</c>); every player is told. (x, y, z) is where it was, <see cref="GameEvent.Subject"/> its
+    /// id, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> its rank times 16, plus twice the player
+    /// it bears the grudge against, plus 1 if it rose (0 if it was at its highest rank already).
+    /// </summary>
+    NemesisRose,
+    /// <summary>
+    /// A nemesis set out for the player it bears a grudge against; that player is told. (x, y, z) is the storage it goes for,
+    /// <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> its rank.
+    /// </summary>
+    NemesisVendetta,
+    /// <summary>
     /// The player's units opened a treasure chest out in the wilds (see <c>Units/MonsterSystem.Mimics.cs</c>): (x, y, z) is the
     /// chest, <see cref="GameEvent.Subject"/> the unit (id) that opened it, <see cref="GameEvent.Def"/> the chest's index in
     /// <see cref="Units.MonsterSystem.Chests"/>.
@@ -1105,6 +1117,12 @@ public sealed partial class EventLog
 
     internal void BountyClaimed(int player, int x, int y, int z, int def, int by, int gold) =>
         Add(player, GameEventKind.BountyClaimed, x, y, z, gold, def, by);
+
+    internal void NemesisRose(int player, int x, int y, int z, int id, int def, int detail) =>
+        Add(player, GameEventKind.NemesisRose, x, y, z, id, def, detail);
+
+    internal void NemesisVendetta(int player, int x, int y, int z, int id, int def, int rank) =>
+        Add(player, GameEventKind.NemesisVendetta, x, y, z, id, def, rank);
 
     internal void BountyWithdrawn(int player, int x, int y, int z, int id, int def) =>
         Add(player, GameEventKind.BountyWithdrawn, x, y, z, id, def);

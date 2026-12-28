@@ -339,6 +339,26 @@ public partial class Alerts : VBoxContainer
         or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.BeastBefriended or GameEventKind.CompanyLeft or GameEventKind.TributeSent or GameEventKind.OrderPosted
         or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded or GameEventKind.ArmyLearned or GameEventKind.ArmyUsesLesson;
 
+    /// <summary>The troops a nemesis's scar is from, in plain words (NemesisSystem.cs).</summary>
+    private static string NemesisFoe(Rts.Sim.Units.WarbandFoe scar) => Rts.Sim.Units.MonsterSystem.FoeWords(scar);
+
+    /// <summary>A big monster lived through a fight and became a nemesis, or rose a rank (see GameEventKind.NemesisRose).</summary>
+    private (string, Color) NemesisText(GameEvent e)
+    {
+        string kind = Lower(_sim.Content.Units[e.Def].Name);
+        int rank = e.Detail / 16, grudge = e.Detail % 16 / 2;
+        bool rose = e.Detail % 2 == 1;
+        var n = _sim.Nemeses.Of(e.Subject);
+        string name = n != null ? Rts.Sim.Units.NemesisSystem.NameOf(n) : $"the {kind}";
+        string scar = n != null ? NemesisFoe(n.Scar) : "soldiers";
+        if (grudge == e.Player)
+            return (rank == 1 && rose
+                ? $"The {kind} got away from your {scar}. It will remember: {name} is a nemesis now, harder to hurt, readier for your {scar}, and it will come back for you"
+                : rose ? $"{name} lived through your {scar} again and grew stronger (rank {rank}). It will come back for you"
+                : $"{name} lived through your {scar} again. It cannot grow any stronger, but it will come back for you", AttackColour);
+        return ($"A {kind} lived through a fight with the {Faction(grudge)} and became {name}, a nemesis (rank {rank}): its bounty grows", Hud.PlainColour);
+    }
+
     /// <summary>How a duel of the player's hero ended (see GameEventKind.DuelEnded).</summary>
     private string DuelText(GameEvent e)
     {
@@ -605,6 +625,10 @@ public partial class Alerts : VBoxContainer
             GameEventKind.BountyClaimed => (e.Detail == e.Player
                 ? $"Bounty claimed! Your soldiers brought down the {Lower(content.Units[e.Def].Name)}: {e.Subject} gold is yours"
                 : $"The {Faction(e.Detail)} claimed the bounty on the {Lower(content.Units[e.Def].Name)}: {e.Subject} gold", e.Detail == e.Player ? BountyColour : Hud.PlainColour),
+            GameEventKind.NemesisRose => NemesisText(e),
+            GameEventKind.NemesisVendetta => (_sim.Nemeses.Of(e.Subject) is { } vn
+                ? $"{Rts.Sim.Units.NemesisSystem.NameOf(vn)}, the {Lower(content.Units[e.Def].Name)}, has come back for you: it is marching on your storage, stronger and readier for your {NemesisFoe(vn.Scar)} than before"
+                : $"A nemesis {Lower(content.Units[e.Def].Name)} has come back for you", AttackColour),
             GameEventKind.BountyWithdrawn => ($"The bounty on the {Lower(content.Units[e.Def].Name)} is withdrawn: nobody claimed it", Hud.PlainColour),
             GameEventKind.Rumbling => ($"The ground rumbles under your town: {e.Detail} {Many(content.Units[e.Def].Name)} are about to burst up by your storage. Hold your ground there", AttackColour),
             GameEventKind.BurstUp => (e.Detail > 0
