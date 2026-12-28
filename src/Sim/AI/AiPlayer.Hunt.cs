@@ -106,6 +106,9 @@ public sealed partial class AiPlayer
         }
         // A witch coven brewing a curse on it is gone after at once, not only when the next hunt is due (MonsterSystem.Covens.cs).
         if ((sim.Tick < _huntAt && !Brewed(sim)) || _wave.Count > 0) return;
+        // Making its final push, its soldiers are for the rival's town, not the lairs on the way (AiPlayer.FinalPush.cs): on CI
+        // seed 3 a hunting party of 31 left in the middle of a push, and the push, weighing those left at home, ended.
+        if (Pushing && !Brewed(sim)) return;
 
         var (hx, hz) = Middle(hall);
         // Not while its town is under attack, or just was: those it would send are needed at home.
