@@ -42,7 +42,7 @@ public partial class DetailedUnits
     /// who led a beast and the ropes they led it by; and since the start the pieces of a load dropped into a cart or onto a
     /// back, and those gone out of one or off it.
     /// </summary>
-    public string DescribeCarts() => $"ox_carts={_carts} packs_on={_packs} leaders={_leaders} lead_ropes={_ropes} loads_dropped={_loadsDropped} loads_shot={_loadsShot}";
+    public string DescribeCarts() => $"ox_carts={_carts} packs_on={_packs} beast_leaders={_leaders} lead_ropes={_ropes} loads_dropped={_loadsDropped} loads_shot={_loadsShot}";
 
     private void BeginCarts()
     {
