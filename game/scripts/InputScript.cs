@@ -528,25 +528,50 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 1, 1800);
                 return false;
             }
+            case "hurtboss":
+            {
+                // hurtboss: every wild boss down to a fifth of its hit points, so that it is wounded and changes (test mode scripts only).
+                if (main.Sim is not { } sim) return true;
+                var bosses = Enumerable.Range(0, sim.Units.Count).Where(i => sim.Combat.IsBoss(i) && sim.Units.Owner[i] >= Simulation.WildPlayer).Select(i => sim.Units.Id[i]).ToArray();
+                if (bosses.Length > 0) sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, bosses, SandboxAction.Wound));
+                return true;
+            }
+            case "lookboss":
+            {
+                // lookboss [YAW PITCH DISTANCE]: the camera on the last boss winding up a move, or with none, on the last boss alive (CombatSystem.Bosses.cs).
+                if (main.Sim is not { } sim) return true;
+                int at = -1;
+                for (int i = 0; i < sim.Units.Count; i++)
+                    if (sim.Units.Hp[i] > 0 && sim.Combat.IsBoss(i)) at = i;
+                foreach (var w in sim.Combat.Windups)
+                    if (sim.Units.IndexOf(w.Boss) is >= 0 and var k) at = k;
+                if (at < 0) return true;
+                main.FocusCamera(sim.Units.X[at].FloorToInt(), sim.Units.Z[at].FloorToInt(), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
             case "untilboss" when parts.Length > 1:
             {
                 // untilboss STATE [TICKS]: until a boss winds up a move (windup), a move has just landed (landed), a boss stands
-                // cracked open (open) or is wounded (wounded) (CombatSystem.Bosses.cs).
-                string state = parts[1].ToLowerInvariant();
+                // cracked open (open) or is wounded (wounded) (CombatSystem.Bosses.cs). windup:MOVE and landed:MOVE wait for
+                // the move of that id (boulder, breath, ...).
+                string[] asked = parts[1].ToLowerInvariant().Split(':', 2);
+                string state = asked[0], which = asked.Length > 1 ? asked[1] : "";
                 _until = () =>
                 {
                     if (main.Sim is not { } sim) return false;
                     var c = sim.Combat;
                     return state switch
                     {
-                        "windup" => c.Windups.Count > 0,
-                        "landed" => c.Landings.Count > 0,
+                        "windup" => c.Windups.Any(w => which == "" || w.Move.Id == which),
+                        "landed" => c.Landings.Any(l => which == "" || l.Move.Id == which),
                         "open" => Enumerable.Range(0, sim.Units.Count).Any(c.IsOpen),
                         "wounded" => Enumerable.Range(0, sim.Units.Count).Any(i => c.IsBoss(i) && c.IsWounded(i)),
                         _ => true,
                     };
                 };
-                _untilWhat = $"a boss to be '{state}'";
+                _untilWhat = $"a boss to be '{parts[1]}'";
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }

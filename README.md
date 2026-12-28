@@ -1087,17 +1087,35 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   (`SerpentStriking`). Struck, it is shoved, its neck whipped the other way; over a kill it rears as tall as it
   goes and roars at the sky. Killed, it shrieks with its head thrown back, lashes its whole length, and comes
   down with its neck laid out along the ground and its body over on its side (`DyingSerpent`).
-  **A boss's telegraphed moves now show in its body**, not only in the ring on the ground: `UnitRenderer.BossMove`
+  **A boss's telegraphed moves show in its body** (see below for those on two legs): `UnitRenderer.BossMove`
   reads the core's `CombatSystem.Windups` and `Landings` into `Motion.Move`/`Wind`/`LandedMove`/`Landed` (1 a
   move round itself, 2 on a foe, 3 thrown far). For its tail sweep the wyrm draws its whole length round to one
   side, held taut, and whips it across to the other; for its crystal shards it rears with its crowned head
-  thrown back and throws it forward. Every boss is given those fields; the wyrm is the first to use them.
-  `--lab=moves:MODELS` puts models through the three kinds in turn, every four seconds. `--serpents=off` draws
+  thrown back and throws it forward. `--lab=moves:MODELS` puts bosses through their own moves in turn (and
+  models that are none through the three kinds, every four seconds). `--serpents=off` draws
   it in one piece as before. All of it is look only. `print` adds `serpent_rigs`, `serpents`, `serpent_bones`,
   `serpent_winds`, `serpent_blows`, `serpent_gapes`, `serpent_moves` and `serpent_falls`;
   `scripts/ui-wyrm-screenshots.sh` puts a wyrm through everything and through a boss's moves, sets a wild one
   on knights until it winds up its tail sweep, and checks those counts, and that there are none with
   `--serpents=off`.
+- **The bosses' telegraphed moves in their bodies** (`UnitRenderer.Moves.cs`, `Detail/DetailedUnits.Moves.cs`,
+  `CombatRenderer.Throws.cs`): the stone giant, the six colossi on two legs and the dragon wind up every move of
+  `data/units.json` for as long as the rules make it, land it on the tick the rules land it, and stand slumped,
+  heaving for breath, for as long as they are cracked open. `UnitRenderer.Acts` holds every move wound up or just
+  landed; `DetailedUnits.LookOf` says what a move's id looks like (`MoveLook`: a sweep right round itself, a slam of
+  both fists, a hammer brought down, a leap that lands on both fists, a stamp, a lunge behind the point, a hand driven
+  into the ground and torn up, a claw closed on a foe far off, a butt driven down, a sword swept down out of the sky,
+  a furnace thrown open, fire breathed, a tail swung round, fire spat at the sky, a boulder thrown), and each look has
+  three poses (gathered, wound up, landed: `MovePoses`) that the body is thrown between on its springs. **A new move
+  in the data gets its look in `LookOf`**; one it does not know goes by its kind (round itself, on a foe, far). The
+  dragon has its own on all fours (`WyvernMove`) and in the air (`AloftMove`). What is thrown comes from the hands,
+  the mouth or the breast as drawn (`DetailedUnits.Fists`, `MouthOf`, `BreastOf`) and arrives as the move lands: a
+  boulder torn out of the ground, shedding earth, that breaks up where it hits; a stream of fire and the ground
+  burning after it; fire falling out of the sky. A boss turns to where its move lands and not to the one it fights.
+  All of it is look only. `--moves=off` shows the rings alone, as before; `print` gives `moves_wound` and
+  `moves_landed` (`LOOK:COUNT,...`), `boss_boulders`, `boss_fires` and `boss_firerains`. In scripts `untilboss
+  windup:MOVE` and `landed:MOVE` wait for the move of that id, `hurtboss` wounds every wild boss (some moves come only
+  then) and `lookboss` puts the camera on the one winding up. `scripts/ui-boss-moves-screenshots.sh` checks them all.
 - **The giant hornet**, the one model that hangs in the air, is a hoverer, on bones of a fourth kind
   (`game/models/lowpoly/NAME.hoverer.gz`, the crawler's layout under its own name; `Detail/Sculpted.Hoverers.cs`,
   `HovererSkeleton`). `scripts/rig-hoverer.py NAME` makes the file from the model's shape (run it again whenever
