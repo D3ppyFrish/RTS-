@@ -6267,7 +6267,13 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   - Under the fog it takes a rival it has not seen lately to have at least a starting army. From the 20th minute,
     when that is all that keeps its wave at home, it sends its scout for a look at their town (not within 6 minutes
     of a scout being lost or chased off). A scout that gets there unchased sets the starting army aside for 3
-    minutes: it reckons with what it saw, and the wave sets out.
+    minutes: it reckons with what it saw, and the wave sets out. A final push that began on such a look keeps setting
+    the starting army aside for as long as the push lasts.
+  - That look goes even when its guard is holding every soldier at home (monsters raiding it) or it has too few to
+    spare a wave, as long as it has at least a wave's number at home. With nobody fast enough to scout, its fastest
+    soldier goes, however slow, and has twice as long to get there. A scout hurt with no rival's soldier or building
+    within 16 columns (the wild on the way) does not count as chased off.
+  - Making its final push, it sends no hunting parties at lairs (a witch coven brewing a curse on it aside).
   - A wave or joint attack that is beaten counts for 6 minutes as what the rival has (see "Hard's army") only by the
     share of its losses the rival made: soldiers last fighting wild monsters count as lost to the wild.
   - It makes its final push with as few as 24 soldiers when they are worth five times what it reckons the rival has.

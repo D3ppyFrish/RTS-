@@ -75,6 +75,7 @@ public sealed partial class AiPlayer
             // Far enough ahead of a beaten rival, it pushes with fewer (FinishLeast, FinishPercent).
             bool enough = all.Count >= PushLeast || all.Count >= FinishLeast && mine * 100 >= theirs * FinishPercent;
             if (sim.Tick < PushFromTick || !enough || mine * 100 < theirs * PushPercent) return;
+            _pushOnLook = EmptyLook(sim); // AiPlayer.Finish.cs
             _pushSince = sim.Tick;
             _pushOn = against;
             _pushes++;
@@ -86,6 +87,7 @@ public sealed partial class AiPlayer
         Note(sim, $"has lost its edge ({mine / 1000}k against {theirs / 1000}k of {Whose(against)}) and ends its final push");
         _pushSince = -1;
         _pushOn = -1;
+        _pushOnLook = false;
         _charged.Clear();
     }
 

@@ -119,6 +119,23 @@ public class AiFinishTests
     }
 
     [Fact]
+    public void LateOnWithNobodyFastEnoughItsLookGoesWithASlowSoldier()
+    {
+        foreach (bool late in new[] { false, true })
+        {
+            // As above, but its rider is gone: only spearmen, none fast enough to scout (CI seed 3).
+            var sim = WithStarts(192, (20, 96), (170, 96));
+            sim.Fog = true;
+            var (ai, players) = Hard(sim, 16, late);
+            for (int i = sim.Units.Count - 1; i >= 0; i--)
+                if (sim.Units.Owner[i] == 0 && sim.Content.Units[sim.Units.Def[i]].Id == "rider") sim.Units.RemoveAt(i);
+            Play(sim, players, () => ai.Waves == 1, 4 * 60 * Tps);
+            Assert.True(late == (ai.Waves == 1), Story(ai));
+            Assert.Equal(late, ai.Journal.Any(j => j.Text.StartsWith("its scout gets a look at their town unchased")));
+        }
+    }
+
+    [Fact]
     public void AWaveWaitingForItsLookKeepsTheSoldiersAForayWouldTake()
     {
         foreach (bool late in new[] { false, true })
