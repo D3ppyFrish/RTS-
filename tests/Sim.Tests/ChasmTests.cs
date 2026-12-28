@@ -95,6 +95,34 @@ public class ChasmTests
     }
 
     [Fact]
+    public void ChasmsOpenedOneUnderAnotherLiftThemAllTheWayOut()
+    {
+        // Three chasms on one line, each opened in the floor of the last (a dwarf's Crack the Earth called down
+        // where it had been called before), close oldest first. The deepest closing last lifted those in it only
+        // a chasm's depth, into the ground the others had closed: they stood in the rock for the rest of the
+        // match, and the side whose town they were by defended it against them for 20 minutes (issue #614).
+        const int deep = 12;
+        var sim = TestWorlds.Sim(TestWorlds.Flat(64, 24, 64, deep));
+        int stand = deep + 1, bottom = stand - 3 * SpellSystem.ChasmDepth;
+        sim.Economy.Player(P).Mana = 1000; // spells cost mana: plenty for every cast here
+        var mages = new[] { sim.SpawnUnit(P, "mage", 20, 28, stand), sim.SpawnUnit(P, "mage", 20, 30, stand), sim.SpawnUnit(P, "mage", 20, 32, stand) };
+        int spear = sim.SpawnUnit(P, "spearman", 26, 30, stand);
+        foreach (int mage in mages)
+        {
+            Open(sim, new[] { mage }, 26, 27, 26, 33);
+            sim.Run(Tps);
+        }
+        Assert.Equal(3, sim.Spells.Chasms.Count);
+        Assert.Equal(bottom, sim.Units.Y[sim.Units.IndexOf(spear)]);
+        sim.Run(SpellSystem.ChasmLastsTicks + 5 * Tps);
+        Assert.Empty(sim.Spells.Chasms);
+        Assert.Equal(BlockType.Grass, sim.World.Get(26, deep, 30));
+        int i = sim.Units.IndexOf(spear);
+        Assert.True(i >= 0, "nobody is buried by the ground closing");
+        Assert.Equal(stand, sim.Units.Y[i]);
+    }
+
+    [Fact]
     public void NotBesideWaterNorUnderABuilding()
     {
         var w = TestWorlds.Flat(64, 16, 64, Ground);

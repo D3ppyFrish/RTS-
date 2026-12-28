@@ -1408,6 +1408,7 @@ public sealed partial class CombatSystem
             int taken = Math.Min(damage, Math.Max(0, u.Hp[t] - _pending[t]));
             _sim.Evolution.Damaged(i, taken);
             EarnValor(i, t, taken); // veteran ranks (CombatSystem.Veterancy.cs)
+            _sim.Nemeses.Struck(i, t, taken); // a big monster remembers who hurt it (NemesisSystem.cs)
             _pending[t] += damage;
             if (!splash) PrickBack(i, def, t, damage); // a hero relic's thorns (CombatSystem.Relics.cs)
             if (!splash && damage > 0 && _sim.Content.Units[U.Def[t]].Flight is { Ground: > 0 }) Ground(i, def, t); // shot down out of the air (CombatSystem.Dragon.cs)
@@ -1474,6 +1475,12 @@ public sealed partial class CombatSystem
         if (_sim.Monsters.AnyWarlord)
         {
             int edge = _sim.Monsters.WarbandEdge(i, def, t, target);
+            if (edge != 0) m = m * (100 + edge) / 100;
+        }
+        // A nemesis: harder to hurt and striking harder for every fight it lived through, most of all the troops that scarred it (NemesisSystem.cs).
+        if (_sim.Nemeses.Any)
+        {
+            int edge = _sim.Nemeses.Edge(i, def, t, target);
             if (edge != 0) m = m * (100 + edge) / 100;
         }
         // Faction powers: the Hour of Legends' banner, the Beast-King's roar, the Night of Blades (PowerSystem.cs).
@@ -1711,6 +1718,7 @@ public sealed partial class CombatSystem
                 int lost = Math.Min(bled, Math.Max(0, u.Hp[i] - _pending[i]));
                 _sim.Evolution.Damaged(cutter, lost);
                 EarnValor(cutter, i, lost); // veteran ranks (CombatSystem.Veterancy.cs)
+                _sim.Nemeses.Struck(cutter, i, lost); // the wounds it bled count too (NemesisSystem.cs)
             }
             // A broken soldier struck down throws down its weapon and gives up instead (Units/PrisonerSystem.cs).
             if (_pending[i] > 0 && u.Hp[i] - _pending[i] - bled <= 0 && _hitBy[i] != 0 && _sim.Prisoners.Yields(i, _hitBy[i]))
@@ -1769,6 +1777,7 @@ public sealed partial class CombatSystem
             BurstAcid(d); // the Deepfolk's Acid blood (CombatSystem.AcidBlood.cs)
             _sim.Evolution.Bequeath(d); // the Settlers' Heirs of the fallen (EvolutionSystem.cs)
             if (monsters.IsWild(d)) _sim.Bounties.Fell(d, killer); // its bounty claimed or withdrawn (BountySystem.cs)
+            if (monsters.IsWild(d)) _sim.Nemeses.Fell(d); // a nemesis is no more (NemesisSystem.cs)
             if (killer < 0)
             {
                 if (monsters.IsWild(d)) _sim.Items.Felled(d); // a hero relic a monster's fall drops (DroppedItemSystem)

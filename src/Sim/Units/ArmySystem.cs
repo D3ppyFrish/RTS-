@@ -311,6 +311,31 @@ public sealed class Army
     public int HelpFor { get; internal set; }
 
     /// <summary>
+    /// Answers its player's other armies' calls for help (see <c>ArmySystem.Rescue.cs</c>): on unless the player turns it off
+    /// (<see cref="ArmyAnswerCommand"/>).
+    /// </summary>
+    public bool AnswersCalls { get; internal set; } = true;
+    /// <summary>The army it is coming to the rescue of (army id), or 0; where it stands with that, and which way it comes at the enemy.</summary>
+    public int RescueFor { get; internal set; }
+    public RescueStep Rescue { get; internal set; }
+    public FlankSide Flank { get; internal set; }
+    /// <summary>The spot round the enemy's flank or rear it marches to (column X, Z).</summary>
+    public int FlankX { get; internal set; }
+    public int FlankZ { get; internal set; }
+    /// <summary>The way the enemy's front faced when it set out (times 1024): its flanks and rear are reckoned from it.</summary>
+    internal int FaceDX, FaceDZ;
+    /// <summary>Since when the army it came for has had no enemy round it (tick), or 0.</summary>
+    internal long RescueClear;
+    /// <summary>When it reckoned, setting out, it would get there (seconds after <see cref="RescueSince"/>), and when it set out (tick).</summary>
+    public int RescueEta { get; internal set; }
+    public long RescueSince { get; internal set; }
+    /// <summary>Why it calls for help now (None while it does not), and what came of its call.</summary>
+    public CallWhy Calling { get; internal set; }
+    public CallAnswer Answer { get; internal set; }
+    /// <summary>When its call was last made heard (tick).</summary>
+    internal long CalledTick;
+
+    /// <summary>
     /// The army's battle plan (see <c>ArmySystem.Plans.cs</c>): which ready-made plan its rules are, Custom for rules the player
     /// put together or changed, or None for no plan (it reads the battle and adapts on its own).
     /// </summary>
@@ -543,12 +568,14 @@ public sealed partial class ArmySystem
         if (c.Goal != ArmyGoal.None && !OnMap(c.X1, c.Z1)) return;
         if (c.Goal == ArmyGoal.GuardRoad && (!OnMap(c.X2, c.Z2) || c.X1 == c.X2 && c.Z1 == c.Z2)) return;
         TakeCharge(a); // the player's order wins over the general's (ArmySystem.General.cs)
+        StopRescue(a); // and over a rescue (ArmySystem.Rescue.cs)
         SetGoal(a, c.Goal, c.X1, c.Z1, c.X2, c.Z2);
         ShareGoal(a); // an attack on a town goes to the whole host (ArmySystem.Joint.cs)
     }
 
     private void SetGoal(Army a, ArmyGoal goal, int x1, int z1, int x2, int z2)
     {
+        if (goal != a.Goal || x1 != a.X || z1 != a.Z) StopRescue(a); // a new goal (the general's) ends a rescue
         a.Goal = goal;
         (a.X, a.Z) = (x1, z1);
         (a.X2, a.Z2) = goal == ArmyGoal.GuardRoad ? (x2, z2) : (0, 0);
@@ -581,7 +608,11 @@ public sealed partial class ArmySystem
         Prune(a);
         var fit = Fit(a);
         if (fit.Count == 0) return;
-        if (c.Call != ArmyCall.Abilities) TakeCharge(a); // a charge or a retreat is the player's say over where it goes
+        if (c.Call != ArmyCall.Abilities)
+        {
+            TakeCharge(a); // a charge or a retreat is the player's say over where it goes
+            StopRescue(a);
+        }
         switch (c.Call)
         {
             case ArmyCall.Charge:
@@ -656,6 +687,7 @@ public sealed partial class ArmySystem
         StepLessons(); // what each side learns from its battles (ArmySystem.Lessons.cs)
         if (_armies.Count == 0) return;
         StepHosts(); // joint attacks and help between armies (ArmySystem.Joint.cs)
+        StepRescues(); // calls for help between a person's armies (ArmySystem.Rescue.cs)
         StepSightings(); // enemies seen, for armies training counters (ArmySystem.Counter.cs)
         ForgetFelt(); // dangers felt on the march long enough ago (ArmySystem.Route.cs)
         long tick = _sim.Tick;
@@ -836,7 +868,8 @@ public sealed partial class ArmySystem
         if (ActingRule(a) is { Do: BattleDo.Chase }) Chase(a, body);
         if (PlanHolds(a)) return;
         // Helping an ally that is losing, or gathering on its side for a joint attack (ArmySystem.Joint.cs).
-        if (GoHelp(a, body) || Gather(a, body)) return;
+        // Or coming to the rescue of another of its player's armies (ArmySystem.Rescue.cs).
+        if (GoHelp(a, body) || GoRescue(a, body) || Gather(a, body)) return;
         if (body.Count > 0 || a.Goal == ArmyGoal.AttackTown && a.Siege || a.Goal == ArmyGoal.Ambush) Pursue(a, body);
     }
 
@@ -1528,6 +1561,7 @@ public sealed partial class ArmySystem
         MixSightings(Mix);
         MixGenerals(Mix);
         MixRoutes(Mix);
+        MixRescues(Mix);
         return h;
     }
 }

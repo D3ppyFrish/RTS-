@@ -294,6 +294,7 @@ public partial class Main : Node3D
     private TownSiteRenderer _townSiteRenderer = null!;
     private SpecialityRenderer _specialityRenderer = null!;
     private BountyRenderer _bountyRenderer = null!;
+    private NemesisRenderer _nemesisRenderer = null!;
     private UnitIcons _unitIcons = null!;
     private FallingRenderer _fallingRenderer = null!;
     private SpellRenderer _spellRenderer = null!;
@@ -937,6 +938,9 @@ public partial class Main : Node3D
         _bountyRenderer = new BountyRenderer();
         _match.AddChild(_bountyRenderer);
         _bountyRenderer.Init(_sim, _fog);
+        _nemesisRenderer = new NemesisRenderer();
+        _match.AddChild(_nemesisRenderer);
+        _nemesisRenderer.Init(_sim, _fog);
         _unitIcons = new UnitIcons();
         _match.AddChild(_unitIcons);
         _unitIcons.Init(_sim, _rig, _fog);
@@ -1198,6 +1202,7 @@ public partial class Main : Node3D
         _townSiteRenderer.UpdateFrame(_control, (float)delta);
         _specialityRenderer.UpdateFrame((float)delta);
         _bountyRenderer.UpdateFrame((float)delta);
+        _nemesisRenderer.UpdateFrame((float)delta);
         _unitIcons.UpdateFrame(alpha);
         _fallingRenderer.UpdateFrame(alpha, (float)delta, (float)_clock.Scale(1.0));
         _spellRenderer.UpdateFrame(alpha);
@@ -1857,9 +1862,18 @@ public partial class Main : Node3D
         return $"tick={_sim.Tick} hash={_sim.StateHash():X16} computers={_computer.Count} paused={(_clock.Paused ? 1 : 0)} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} " +
-               $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} " +
+               $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} {NemesisState()} " +
                $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
+    }
+
+    /// <summary>For scripted tests: nemeses alive, the first one's rank, scar and what it is doing, and how many are drawn (NemesisSystem.cs).</summary>
+    private string NemesisState()
+    {
+        var all = _sim.Nemeses.All;
+        var first = all.Count > 0 ? all[0] : null;
+        return $"nemeses={all.Count} nemeses_risen={_sim.Nemeses.Risen} nemesis_rank={first?.Rank ?? 0} nemesis_scar={first?.Scar.ToString().ToLowerInvariant() ?? "none"} " +
+               $"nemesis_doing={first?.Vendetta.ToString().ToLowerInvariant() ?? "none"} nemesis_bounty={(first != null ? _sim.Bounties.On(first.Target)?.Gold ?? 0 : 0)} nemeses_drawn={NemesisRenderer.Shown}";
     }
 
     /// <summary>

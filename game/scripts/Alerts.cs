@@ -339,6 +339,26 @@ public partial class Alerts : VBoxContainer
         or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.BeastBefriended or GameEventKind.CompanyLeft or GameEventKind.TributeSent or GameEventKind.OrderPosted
         or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded or GameEventKind.ArmyLearned or GameEventKind.ArmyUsesLesson;
 
+    /// <summary>The troops a nemesis's scar is from, in plain words (NemesisSystem.cs).</summary>
+    private static string NemesisFoe(Rts.Sim.Units.WarbandFoe scar) => Rts.Sim.Units.MonsterSystem.FoeWords(scar);
+
+    /// <summary>A big monster lived through a fight and became a nemesis, or rose a rank (see GameEventKind.NemesisRose).</summary>
+    private (string, Color) NemesisText(GameEvent e)
+    {
+        string kind = Lower(_sim.Content.Units[e.Def].Name);
+        int rank = e.Detail / 16, grudge = e.Detail % 16 / 2;
+        bool rose = e.Detail % 2 == 1;
+        var n = _sim.Nemeses.Of(e.Subject);
+        string name = n != null ? Rts.Sim.Units.NemesisSystem.NameOf(n) : $"the {kind}";
+        string scar = n != null ? NemesisFoe(n.Scar) : "soldiers";
+        if (grudge == e.Player)
+            return (rank == 1 && rose
+                ? $"The {kind} got away from your {scar}. It will remember: {name} is a nemesis now, harder to hurt, readier for your {scar}, and it will come back for you"
+                : rose ? $"{name} lived through your {scar} again and grew stronger (rank {rank}). It will come back for you"
+                : $"{name} lived through your {scar} again. It cannot grow any stronger, but it will come back for you", AttackColour);
+        return ($"A {kind} lived through a fight with the {Faction(grudge)} and became {name}, a nemesis (rank {rank}): its bounty grows", Hud.PlainColour);
+    }
+
     /// <summary>How a duel of the player's hero ended (see GameEventKind.DuelEnded).</summary>
     private string DuelText(GameEvent e)
     {
@@ -601,6 +621,10 @@ public partial class Alerts : VBoxContainer
             GameEventKind.BountyClaimed => (e.Detail == e.Player
                 ? $"Bounty claimed! Your soldiers brought down the {Lower(content.Units[e.Def].Name)}: {e.Subject} gold is yours"
                 : $"The {Faction(e.Detail)} claimed the bounty on the {Lower(content.Units[e.Def].Name)}: {e.Subject} gold", e.Detail == e.Player ? BountyColour : Hud.PlainColour),
+            GameEventKind.NemesisRose => NemesisText(e),
+            GameEventKind.NemesisVendetta => (_sim.Nemeses.Of(e.Subject) is { } vn
+                ? $"{Rts.Sim.Units.NemesisSystem.NameOf(vn)}, the {Lower(content.Units[e.Def].Name)}, has come back for you: it is marching on your storage, stronger and readier for your {NemesisFoe(vn.Scar)} than before"
+                : $"A nemesis {Lower(content.Units[e.Def].Name)} has come back for you", AttackColour),
             GameEventKind.BountyWithdrawn => ($"The bounty on the {Lower(content.Units[e.Def].Name)} is withdrawn: nobody claimed it", Hud.PlainColour),
             GameEventKind.Rumbling => ($"The ground rumbles under your town: {e.Detail} {Many(content.Units[e.Def].Name)} are about to burst up by your storage. Hold your ground there", AttackColour),
             GameEventKind.BurstUp => (e.Detail > 0
@@ -663,6 +687,9 @@ public partial class Alerts : VBoxContainer
                 $"so it stops {ArmySystem.WayName((SiegeApproach)(e.Detail / 256))} and tries {ArmySystem.WayName((SiegeApproach)e.Def)}", ScoutColour),
             GameEventKind.ArmyBackIn => ($"Army {e.Subject} goes back in: {ArmySystem.BackInText((BackInWhy)e.Def)}" +
                 (e.Detail > 0 ? $" (at {e.Detail}% of the enemy it fled)" : " (the enemy it fled is gone)"), ScoutColour),
+            GameEventKind.ArmyCallsHelp => (CallText(e), (CallAnswer)(e.Def % 16) == CallAnswer.Coming ? ScoutColour : AttackColour),
+            GameEventKind.ArmyFlankStrike => ($"Army {e.Subject} falls on the enemy {ArmySystem.FlankWords((FlankSide)e.Def)} to save army {e.Detail}", GoodColour),
+            GameEventKind.ArmyRescued => ($"Army {e.Def} saved army {e.Subject}: the enemy is beaten off, and army {e.Def} goes back to its goal", GoodColour),
             GameEventKind.ArmyGround => ($"Army {e.Subject} is outnumbered by the enemy coming at it, so it draws back to " +
                 $"{ArmySystem.GroundName((GroundWhy)e.Def)} at {e.X},{e.Z}: {ArmySystem.GroundWords((GroundWhy)e.Def)}", ScoutColour),
             GameEventKind.ArmyCounters => ($"Army {e.Subject} now trains {ArmySystem.Many(content.Units[e.Def])} to replace its losses: " +
@@ -681,6 +708,22 @@ public partial class Alerts : VBoxContainer
     }
 
     /// <summary>"Orcs'", "Clan Kage's".</summary>
+    /// <summary>An army's call for help (ArmySystem.Rescue.cs): why it calls, and who comes and when, or why nobody does.</summary>
+    private static string CallText(GameEvent e)
+    {
+        var why = (CallWhy)(e.Def / 16);
+        string head = $"Army {e.Subject} {ArmySystem.CallText(why)} and calls for help: ";
+        int lead = e.Detail / 10000, count = e.Detail / 1000 % 10, eta = e.Detail % 1000;
+        return head + (CallAnswer)(e.Def % 16) switch
+        {
+            CallAnswer.Coming when lead > 0 => $"army {lead} is coming" + (count > 1 ? $" with {count - 1} more" : "") +
+                                               (eta > 0 ? $", there in about {eta}s" : "") + ", round the enemy's flank",
+            CallAnswer.TooLate => "none of your armies could get there in time",
+            CallAnswer.TooWeak => "those that could come would be no match for the enemy",
+            _ => "no army of yours that answers calls is free and near enough",
+        };
+    }
+
     private static string Possessive(string name) => name.EndsWith('s') ? $"The {name}'" : $"{name}'s";
 
     /// <summary>What the player's power did where it landed.</summary>

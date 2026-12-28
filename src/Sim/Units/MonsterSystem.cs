@@ -1644,6 +1644,8 @@ public sealed partial class MonsterSystem
             int id = lair.PackIds[k];
             // Out on a raid: the raid drives it (see Raid), not the leash.
             if (lair.RaiderIds.Count > 0 && lair.RaiderIds.Contains(id)) continue;
+            // A nemesis out on its vendetta: its grudge drives it (NemesisSystem.cs), not the leash.
+            if (_sim.Nemeses.Away(id)) continue;
             int i = u.IndexOf(id);
             Fix64 d2 = Distance2(i, lair);
             bool goingHome = u.Order[i] == UnitOrder.Move && !u.FightsOnTheWay(i)

@@ -87,7 +87,7 @@ public partial class Hud : CanvasLayer
     private Button _armyMoreButton = null!;
     private static bool _armyFineOpen;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyWayButton = null!, _armyTacticsButton = null!, _armyLearnButton = null!, _armyRotateButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyWayButton = null!, _armyTacticsButton = null!, _armyLearnButton = null!, _armyRotateButton = null!, _armyAnswerButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     // The general (ArmySystem.General.cs): the selected army under it or not, and the war it runs.
     private Button _armyGeneralButton = null!, _generalOffButton = null!;
@@ -2735,6 +2735,18 @@ public partial class Hud : CanvasLayer
                                        $"regroups and is reinforced, and goes back in once it is {ArmySystem.ReengagePercent}% of the enemy it fled. Off: it fights on whatever the odds.";
         _armySenseButton.Toggled += on => _control.SetArmySense(on);
         judgment.AddChild(_armySenseButton);
+        // Coming to another army's rescue (ArmySystem.Rescue.cs).
+        _armyAnswerButton = MakeToolButton("Answers calls");
+        _armyAnswerButton.Name = "army_answer";
+        _armyAnswerButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
+        _armyAnswerButton.TooltipText = "On: when another of your armies is losing a fight, pinned in one or has fallen back outmatched, it calls for " +
+                                        $"help (a horn, an alert), and this army weighs the call. Within {ArmySystem.RescueReach} columns, free (not in a " +
+                                        "fight, a siege, an ambush or defending), it reckons when it would get there and whether it would be in time " +
+                                        "and, with the army calling, a match for the enemy. If so it marches round to the enemy's rear or flank without " +
+                                        "picking a fight, falls on them (shaking them), and goes back to its own goal once the fight is won. Armies " +
+                                        "that do not read the battle (Manual) never answer. Off: it keeps to its own goal.";
+        _armyAnswerButton.Toggled += on => _control.SetArmyAnswers(on);
+        judgment.AddChild(_armyAnswerButton);
         BuildGeneralRow();
         _armyOrders.AddChild(_armyFine);
         BuildArmyPlanRows();
@@ -3095,11 +3107,50 @@ public partial class Hud : CanvasLayer
             ? $"taking the ancient site at {site.X},{site.Z}"
             : $"waiting at {a.X},{a.Z} to take the sites",
         ArmyGoal.Ambush => AmbushText(a),
-        ArmyGoal.HuntBounties => a.Target != 0 && _sim.Bounties.On(a.Target) is { } bounty
-            ? $"hunting the {_sim.Content.Units[bounty.Def].Name.ToLowerInvariant()} for its bounty of {bounty.Gold} gold"
-            : $"waiting at {a.X},{a.Z} to hunt the bounties",
+        ArmyGoal.HuntBounties => (a.Target != 0 && _sim.Bounties.On(a.Target) is { } bounty
+            ? $"hunting the {WantedName(bounty)} for its bounty of {bounty.Gold} gold"
+            : $"waiting at {a.X},{a.Z} to hunt the bounties") + HuntReportText(a),
         _ => "no goal, waiting",
     };
+
+    /// <summary>A wanted monster's name: a nemesis by its own ("Gorrath the Arrow-Scarred, the stone giant").</summary>
+    private string WantedName(Rts.Sim.Units.Bounty b)
+    {
+        string kind = _sim.Content.Units[b.Def].Name.ToLowerInvariant();
+        return _sim.Nemeses.Of(b.Target) is { } n ? $"{Rts.Sim.Units.NemesisSystem.NameOf(n)}, the {kind}," : kind;
+    }
+
+    /// <summary>
+    /// For an army hunting the bounties: each wanted monster and why the army is or is not going after it, its weight
+    /// against the monster's (a nemesis's scars counted) and what it needs (ArmySystem.Bounties.cs).
+    /// </summary>
+    private string HuntReportText(Army a)
+    {
+        var notes = _sim.Armies.HuntReport(a);
+        if (notes.Count == 0) return "";
+        var sb = new System.Text.StringBuilder();
+        foreach (var note in notes)
+        {
+            var b = note.Bounty;
+            string name = _sim.Nemeses.Of(b.Target) is { } n ? Rts.Sim.Units.NemesisSystem.NameOf(n) : Capital(_sim.Content.Units[b.Def].Name.ToLowerInvariant());
+            string why = note.Why switch
+            {
+                HuntWhy.Hunting => $"hunting it, {note.Percent}% of its strength (keeps on above {note.Needed}%)",
+                HuntWhy.CanBeat => $"can beat it, {note.Percent}% of its strength (needs {note.Needed}%); goes for the richest first",
+                HuntWhy.TooStrong => $"too strong, {note.Percent}% of its strength (needs {note.Needed}%)",
+                HuntWhy.TooFar => $"too far from the army's spot (more than {ArmySystem.BountyReach} columns)",
+                HuntWhy.Lost => "lost: not where it was last seen",
+                HuntWhy.OutOfReach => "out of reach, at sea or under the ground",
+                HuntWhy.CannotReach => "flies, and the army has nothing that shoots",
+                HuntWhy.TooFewShooters => $"needs {ArmySystem.DragonShooters} shooters to bring it down",
+                _ => "no soldiers fit to fight",
+            };
+            if (_sim.Nemeses.Of(b.Target) is { } nem && note.Why is HuntWhy.TooStrong or HuntWhy.CanBeat or HuntWhy.Hunting)
+                why += $"; its scars count: {Rts.Sim.Units.NemesisSystem.WorthPercent(nem) - 100}% harder, most against {Rts.Sim.Units.MonsterSystem.FoeWords(nem.Scar)}";
+            sb.Append($"\n  {name} ({b.Gold} gold): {why}");
+        }
+        return sb.ToString();
+    }
 
     /// <summary>What an army setting an ambush is doing, for the army panel (ArmySystem.Ambush.cs).</summary>
     private string AmbushText(Army a) => a.Ambush switch
@@ -3162,11 +3213,11 @@ public partial class Hud : CanvasLayer
             _ => "",
         };
         // The headline says what it is doing; the lines under it why, and how it stands.
-        string doing = GoalText(army);
+        string doing = army.RescueFor != 0 ? $"to the rescue of army {army.RescueFor}" : GoalText(army);
         _armyHeadline.Text = $"Army {army.Id}: {doing}{state}";
         _armyLabel.Text = $"{army.Count} soldiers, {body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
-                          KeepText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + RotationText(army) + PlanText(army) + GeneralText(army)
+                          KeepText(army) + RescueText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + RotationText(army) + PlanText(army) + GeneralText(army)
                           + (_sim.Armies.LessonText(army) is { } lesson ? "\n" + lesson : "")
                           + (_sim.Armies.LearningText(army) is { } learned ? "\n" + learned : "");
         var general = _sim.Armies.GeneralOf(PlayerControl.LocalPlayer);
@@ -3215,12 +3266,48 @@ public partial class Hud : CanvasLayer
         _armyLearnButton.Text = army.Learns ? "Learns" : "Learns: off";
         _armyRotateButton.SetPressedNoSignal(army.Rotates);
         _armyRotateButton.Text = army.Rotates ? "Swaps wounded" : "Swaps wounded: off";
+        _armyAnswerButton.SetPressedNoSignal(army.AnswersCalls);
+        _armyAnswerButton.Text = army.AnswersCalls ? "Answers calls" : "Answers calls: off";
+        _armyAnswerButton.Disabled = !army.ReadsBattle;
         _armySenseButton.SetPressedNoSignal(army.ReadsBattle);
         _armySenseButton.Text = army.ReadsBattle ? "Reads battle" : "Reads battle: off";
         // With a plan, its rules say when it falls back: reading the battle on its own waits.
         _armySenseButton.Disabled = army.Plan != BattlePlan.None;
         if (!_armyFineOpen) _editingPlan = false; // the rules open from under More
         RefreshArmyPlan(army);
+    }
+
+    /// <summary>
+    /// Calls for help (see ArmySystem.Rescue.cs): for a rescuer, who it came for, which way it comes at the enemy and when it gets
+    /// there; for an army calling, why, and who is coming or why none is.
+    /// </summary>
+    private string RescueText(Army a)
+    {
+        if (a.RescueFor != 0 && _sim.Armies.Get(a.RescueFor) is { } ally)
+        {
+            string side = a.Flank == FlankSide.Rear ? "the enemy's rear" : "the enemy's flank";
+            int left = Math.Max(0, a.RescueEta - (int)((_sim.Tick - a.RescueSince) / Rts.Sim.Simulation.TicksPerSecond));
+            string why = ally.Calling == CallWhy.None ? "" : $" ({ArmySystem.CallText(ally.Calling)})";
+            return a.Rescue switch
+            {
+                RescueStep.Waiting => $"\nRescue: round {side}, waiting for army {ally.Id}{why} to go back in, then they strike together",
+                RescueStep.Striking => $"\nRescue: falling on the enemy {ArmySystem.FlankWords(a.Flank)} to save army {ally.Id}; back to its goal once it is safe",
+                _ => $"\nRescue: marching round to {side} to save army {ally.Id}{why}" + (left > 0 ? $", there in about {left}s" : ", nearly there") +
+                     ", without picking a fight on the way",
+            };
+        }
+        if (a.Calling == CallWhy.None) return "";
+        var coming = _sim.Armies.RescuersOf(a);
+        string answer = a.Answer switch
+        {
+            CallAnswer.Coming when coming.Count > 0 => (coming.Count == 1 ? $"army {coming[0].Id} is coming" : "armies " + string.Join(", ", coming.Select(b => b.Id)) + " are coming") +
+                                                      " to fall on the enemy from the side",
+            CallAnswer.TooLate => "none could get here in time",
+            CallAnswer.TooWeak => "those that could come would be no match for the enemy",
+            CallAnswer.NoneFree => "no army free to answer is near enough",
+            _ => "waiting for an answer",
+        };
+        return $"\nCalled for help: it {ArmySystem.CallText(a.Calling)}; {answer}";
     }
 
     /// <summary>For an army fighting as one with others (see ArmySystem.Joint.cs): who with, and where it stands with them.</summary>
@@ -6019,6 +6106,7 @@ public partial class Hud : CanvasLayer
                     _ => " (deep under the water, out of reach)",
                 };
             if (_sim.Monsters.WarlordLair(i) is { } warCamp) heals += WarlordText(warCamp, i); // the warlord (MonsterSystem.Warlord.cs)
+            if (_sim.Nemeses.At(i) is { } nemesis) heals += NemesisPanelText(nemesis); // a nemesis (NemesisSystem.cs)
             if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Rampage != null && l.Pack.Contains(u.Id[i])) is { } boss)
                 heals += boss.Monster.Dragon != null && _sim.Combat.Grounded(i) // the dragon (CombatSystem.Dragon.cs)
                     ? $" (brought down, {(_sim.Combat.GroundedLeft(i) + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s: strike now)"
@@ -6858,6 +6946,24 @@ public partial class Hud : CanvasLayer
         else if (_sim.Monsters.Riled(pack)) text += " (riled: giving chase far from its den)";
         if (pack.Pack.Count > pack.Monster.Lair!.Pack && pack.Kills > 0) text += " (of a pack grown on its kills)";
         return text;
+    }
+
+    /// <summary>The unit panel's words for a nemesis: its name, rank, what it is ready for, whom it hunts and what it is doing.</summary>
+    private string NemesisPanelText(Rts.Sim.Units.Nemesis n)
+    {
+        string foe = Rts.Sim.Units.MonsterSystem.FoeWords(n.Scar);
+        string who = n.Grudge == PlayerControl.LocalPlayer ? "you" : PlayerName(n.Grudge);
+        string doing = n.Vendetta switch
+        {
+            Rts.Sim.Units.VendettaState.Out => $"out for {who}",
+            Rts.Sim.Units.VendettaState.Returning => "going home",
+            Rts.Sim.Units.VendettaState.Fleeing => "running home to lick its wounds",
+            _ => $"bears a grudge against {who}",
+        };
+        int guard = Rts.Sim.Units.NemesisSystem.GuardMost;
+        guard = Math.Min(guard, n.Rank * Rts.Sim.Units.NemesisSystem.RankGuard + Rts.Sim.Units.NemesisSystem.ScarGuard);
+        return $" ({Rts.Sim.Units.NemesisSystem.NameOf(n)}, a nemesis of rank {n.Rank}; lived through {n.Fights} fight{(n.Fights == 1 ? "" : "s")}; " +
+               $"scarred by {foe}: takes {guard}% less from them and goes for them first; {doing})";
     }
 
     /// <summary>The unit panel's words for a warlord or one of his warband: who he is, whom he hunts, and what he has learned.</summary>

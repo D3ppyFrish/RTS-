@@ -462,7 +462,11 @@ public sealed partial class AiPlayer
         foreach (int id in ids)
         {
             int i = u.IndexOf(id);
-            if (i >= 0) sum += Power(sim.Content.Units[u.Def[i]], u.Hp[i]);
+            if (i < 0) continue;
+            long power = Power(sim.Content.Units[u.Def[i]], u.Hp[i]);
+            // A nemesis strikes harder and takes less for every fight it lived through (Units/NemesisSystem.cs).
+            if (sim.Nemeses.At(i) is { } n) power = power * NemesisSystem.WorthPercent(n) / 100;
+            sum += power;
         }
         return sum;
     }

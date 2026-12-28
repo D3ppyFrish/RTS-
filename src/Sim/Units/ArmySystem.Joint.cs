@@ -487,8 +487,8 @@ public sealed partial class ArmySystem
     /// </summary>
     private long Allies(Army a, int x, int z)
     {
-        if (HostOf(a) is not { } h) return 0;
-        long p = 0;
+        long p = Rescuers(a, x, z); // armies come to its rescue, or the one it came for (ArmySystem.Rescue.cs)
+        if (HostOf(a) is not { } h) return p;
         foreach (int id in h.Ids)
         {
             if (id == a.Id || Get(id) is not { } b || b.State != ArmyState.Advancing) continue;
