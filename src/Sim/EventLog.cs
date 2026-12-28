@@ -651,6 +651,24 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Subject"/> the ticks until it comes. It has no place: (x, y, z) are -1.
     /// </summary>
     WeatherComing,
+    /// <summary>
+    /// A rival who sees a fight hears the enemy's horn: an army of theirs sets out to its relief (see
+    /// <c>Units/ArmySystem.Relief.cs</c>). (x, z) is the fight, <see cref="GameEvent.Subject"/> the relief army's id,
+    /// <see cref="GameEvent.Def"/> the player it belongs to.
+    /// </summary>
+    EnemyReliefHorn,
+    /// <summary>
+    /// A rival first sees an enemy relief on its way to a fight: (x, z) is where the relief is, <see cref="GameEvent.Subject"/>
+    /// its army's id, <see cref="GameEvent.Def"/> the player it belongs to, <see cref="GameEvent.Detail"/> the fight it makes for
+    /// (column X times 4096 plus Z).
+    /// </summary>
+    EnemyReliefSighted,
+    /// <summary>
+    /// An enemy relief falls on a fight a rival sees from the flank or rear: (x, z) is where it strikes,
+    /// <see cref="GameEvent.Subject"/> its army's id, <see cref="GameEvent.Def"/> the side (<see cref="Units.FlankSide"/>),
+    /// <see cref="GameEvent.Detail"/> the player it belongs to.
+    /// </summary>
+    EnemyFlankStrike,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -1104,6 +1122,15 @@ public sealed partial class EventLog
 
     internal void ArmyRescued(int player, int ally, int rescuer, int x, int z, Units.FlankSide side) =>
         Add(player, GameEventKind.ArmyRescued, x, _sim.World.SurfaceHeight(x, z), z, ally, rescuer, (int)side);
+
+    internal void EnemyReliefHorn(int player, int owner, int army, int x, int z) =>
+        Add(player, GameEventKind.EnemyReliefHorn, x, _sim.World.SurfaceHeight(x, z), z, army, owner);
+
+    internal void EnemyReliefSighted(int player, int owner, int army, int x, int z, int fx, int fz) =>
+        Add(player, GameEventKind.EnemyReliefSighted, x, _sim.World.SurfaceHeight(x, z), z, army, owner, fx * 4096 + fz);
+
+    internal void EnemyFlankStrike(int player, int owner, int army, int x, int z, Units.FlankSide side) =>
+        Add(player, GameEventKind.EnemyFlankStrike, x, _sim.World.SurfaceHeight(x, z), z, army, (int)side, owner);
 
     internal void ArmyGround(int player, int army, int x, int z, Units.GroundWhy why) =>
         Add(player, GameEventKind.ArmyGround, x, _sim.World.SurfaceHeight(x, z), z, army, (int)why);
