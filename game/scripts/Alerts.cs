@@ -717,7 +717,7 @@ public partial class Alerts : VBoxContainer
         return head + (CallAnswer)(e.Def % 16) switch
         {
             CallAnswer.Coming when lead > 0 => $"army {lead} is coming" + (count > 1 ? $" with {count - 1} more" : "") +
-                                               (eta > 0 ? $", there in about {eta}s" : "") + ", round the enemy's flank",
+                                               (eta > 0 ? $", there in about {eta}s" : "") + (why == CallWhy.Beast ? ", straight at the monster" : ", round the enemy's flank"),
             CallAnswer.TooLate => "none of your armies could get there in time",
             CallAnswer.TooWeak => "those that could come would be no match for the enemy",
             _ => "no army of yours that answers calls is free and near enough",

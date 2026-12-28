@@ -23,6 +23,8 @@ public enum FlankSide : byte
     /// <summary>From one side, across the enemy's front.</summary>
     Left,
     Right,
+    /// <summary>Straight at it: a monster has no flank to turn (it does not break), so a rescuer goes right at it.</summary>
+    Straight,
 }
 
 /// <summary>Why an army calls for help (see <c>ArmySystem.Rescue.cs</c>).</summary>
@@ -36,6 +38,11 @@ public enum CallWhy : byte
     Pinned,
     /// <summary>It fell back outmatched and waits to go back in.</summary>
     FellBack,
+    /// <summary>
+    /// At grips with a wild monster (a nemesis, gargoyles out hunting) and losing, by how the fight goes (it loses its soldiers
+    /// faster than it wears the monster down). An army does not fall back from a monster, so this is the only way it gets help.
+    /// </summary>
+    Beast,
 }
 
 /// <summary>What came of an army's call for help.</summary>
@@ -134,6 +141,21 @@ public sealed partial class ArmySystem
                 StopRescue(a);
                 continue;
             }
+            if (a.RescueBeast != 0)
+            {
+                // A monster: over once it is dead, or gone off (home to its den) away from both of them.
+                int t = U.IndexOf(a.RescueBeast);
+                bool over = t < 0 || U.Hp[t] <= 0;
+                if (!over)
+                {
+                    int bx = U.X[t].FloorToInt(), bz = U.Z[t].FloorToInt();
+                    over = Far(bx, bz, ally.PosX, ally.PosZ, SizeUpRadius * 2) && Far(bx, bz, a.PosX, a.PosZ, SizeUpRadius * 2);
+                }
+                if (!over) continue;
+                if (a.Rescue == RescueStep.Striking) _sim.Events.ArmyRescued(player, ally.Id, a.Id, a.PosX, a.PosZ, FlankSide.Straight);
+                StopRescue(a);
+                continue;
+            }
             var (sx, sz) = RescueSpot(ally);
             bool clear = ally.State == ArmyState.Advancing && !InTrouble(ally, out _)
                          && Enemy(player, sx, sz, out _, out _) == 0 && Enemy(player, a.PosX, a.PosZ, out _, out _) == 0;
@@ -175,6 +197,7 @@ public sealed partial class ArmySystem
     private CallWhy CallFor(Army a, out long threat)
     {
         threat = 0;
+        a.Beast = 0;
         if (a.Count == 0 || a.Goal == ArmyGoal.None) return CallWhy.None;
         if (a.State == ArmyState.FallingBack && a.RegroupUntil > 0)
         {
@@ -182,7 +205,14 @@ public sealed partial class ArmySystem
             return threat > 0 ? CallWhy.FellBack : CallWhy.None;
         }
         if (a.Goal == ArmyGoal.Ambush && a.Ambush != AmbushStep.Sprung) return CallWhy.None; // it keeps hidden
-        if (!InTrouble(a, out threat)) return CallWhy.None;
+        if (!InTrouble(a, out threat))
+        {
+            // The enemy weight above counts players' soldiers only: a monster it is at grips with is weighed on its own. A
+            // rescuer does not call about the monster it was sent at: it was weighed with the army it came for.
+            int beast = a.RescueFor != 0 ? -1 : BeastTrouble(a);
+            a.Beast = beast >= 0 ? U.Id[beast] : 0;
+            return beast >= 0 ? CallWhy.Beast : CallWhy.None;
+        }
         bool pinned = !a.ReadsBattle || a.Committed || a.Rules.Count > 0;
         return pinned ? CallWhy.Pinned : CallWhy.Losing;
     }
@@ -197,6 +227,11 @@ public sealed partial class ArmySystem
     /// </summary>
     private void Weigh(Army ally, CallWhy why, long threat)
     {
+        if (why == CallWhy.Beast)
+        {
+            WeighBeast(ally);
+            return;
+        }
         var (sx, sz) = RescueSpot(ally);
         // Who is already coming, and how much the army calling weighs.
         long allyWeight = why == CallWhy.FellBack ? RegroupOdds(ally).Ours : BodyPower(ally);
@@ -236,20 +271,26 @@ public sealed partial class ArmySystem
             last = System.Math.Max(last, eta);
         }
         bool match = (AllyAt(last) + ours) * 100 >= threat * EvenPercent;
+        Answer(ally, why, send, match, any, free.Count, already.Count);
+    }
+
+    /// <summary>Sends the armies chosen (if they would be a match), and tells the player what came of the call.</summary>
+    private void Answer(Army ally, CallWhy why, List<(int Eta, Army B)> send, bool match, bool any, int freeCount, int alreadyCount)
+    {
         CallAnswer answer;
         if (send.Count > 0 && match)
         {
             answer = CallAnswer.Coming;
             foreach (var (eta, b) in send) StartRescue(b, ally, eta);
         }
-        else if (already.Count > 0) answer = CallAnswer.Coming;
-        else answer = !any ? CallAnswer.NoneFree : free.Count == 0 ? CallAnswer.TooLate : CallAnswer.TooWeak;
-        // Heard once a call, and again when the answer changes or after a while.
-        bool news = send.Count > 0 && match || ally.Calling != why || ally.Answer != answer
-                    || _sim.Tick - ally.CalledTick >= (long)CallGapSeconds * Tps;
-        bool first = ally.Calling == CallWhy.None;
+        else if (alreadyCount > 0) answer = CallAnswer.Coming;
+        else answer = !any ? CallAnswer.NoneFree : freeCount == 0 ? CallAnswer.TooLate : CallAnswer.TooWeak;
+        // Heard once a call, and again when armies set out or the answer changes. A call made again soon after the last was
+        // heard, with the same answer (a fight that comes and goes, as a monster's does), is not heard again.
+        bool lately = ally.CalledTick != 0 && _sim.Tick - ally.CalledTick < (long)CallGapSeconds * Tps;
+        bool heard = send.Count > 0 && match || answer != ally.Answer || ally.Calling == CallWhy.None && !lately;
         ally.Calling = why;
-        if (!news || !first && answer == ally.Answer && !(send.Count > 0 && match)) { ally.Answer = answer; return; }
+        if (!heard) { ally.Answer = answer; return; }
         ally.Answer = answer;
         ally.CalledTick = _sim.Tick;
         // Who leads the way (soonest there) and how many are coming in all.
@@ -263,6 +304,146 @@ public sealed partial class ArmySystem
         }
         _sim.Events.ArmyCallsHelp(ally.Owner, ally.Id, ally.PosX, ally.PosZ, why, answer, lead?.Id ?? 0, count,
             lead == null ? 0 : System.Math.Max(0, lead.RescueEta - (int)((_sim.Tick - lead.RescueSince) / Tps)));
+    }
+
+    /// <summary>How long (seconds) an army at grips with a monster watches how the fight goes before it reckons it up again.</summary>
+    public const int BeastWatchSeconds = 4;
+
+    /// <summary>
+    /// The monster the army is at grips with and is losing to (an index), or -1. The monster is the biggest wild one its player
+    /// sees within <see cref="SizeUpRadius"/> of it, fighting one of the player's units or fought by one of the army's main body
+    /// (not a statue, a town's guard or game). A monster's armour, sweeping blows and moves make any weighing of it by its card
+    /// lie, so the army watches how the fight goes instead: from <see cref="BeastWatchSeconds"/> into the fight on, it reckons
+    /// from the hit points its soldiers lost and those the monster lost since the fight began how long it lasts (<see cref="Army.BeastLasts"/>) and how long the
+    /// monster does (<see cref="Army.BeastKill"/>). It is losing if it goes down first, or hurts the monster not at all while
+    /// losing soldiers (a flyer out of its reach).
+    /// </summary>
+    private int BeastTrouble(Army a)
+    {
+        int beast = BeastAtGrips(a);
+        long tick = _sim.Tick;
+        if (beast < 0)
+        {
+            // A lull (the monster pulled back to its den a moment) does not end the watch; a longer one does.
+            if (tick - a.BeastWatch > 2L * BeastWatchSeconds * Tps) a.BeastWatch = 0;
+            return -1;
+        }
+        var u = U;
+        long ours = AliveHp(a), theirs = u.Hp[beast];
+        if (a.BeastWatch == 0 || a.BeastWatched != u.Id[beast])
+        {
+            (a.BeastWatch, a.BeastWatched, a.BeastOurs, a.BeastTheirs) = (tick, u.Id[beast], ours, theirs);
+            (a.BeastLasts, a.BeastKill) = (long.MaxValue, long.MaxValue);
+            return -1;
+        }
+        long seconds = (tick - a.BeastWatch) / Tps;
+        if (seconds >= BeastWatchSeconds)
+        {
+            // Over the whole fight so far: a single crushing blow or a lull is not the way it goes.
+            long lost = System.Math.Max(0, a.BeastOurs - ours), hurt = a.BeastTheirs - theirs;
+            a.BeastLasts = lost == 0 ? long.MaxValue : ours * seconds / lost;
+            a.BeastKill = hurt <= 0 ? long.MaxValue : theirs * seconds / hurt;
+        }
+        return a.BeastLasts != long.MaxValue && a.BeastLasts < a.BeastKill ? beast : -1;
+    }
+
+    /// <summary>The hit points of all the army's soldiers alive (those off healing are hurt, not lost).</summary>
+    private long AliveHp(Army a)
+    {
+        long hp = 0;
+        foreach (var m in a.Roll)
+            if (U.IndexOf(m.Id) is var i && i >= 0) hp += U.Hp[i];
+        return hp;
+    }
+
+    /// <summary>
+    /// The wild monster the army is at grips with (an index), or -1 (see <see cref="BeastTrouble"/>): the one it watches while
+    /// that one is still at grips with it, else the biggest.
+    /// </summary>
+    private int BeastAtGrips(Army a)
+    {
+        if (a.Count == 0 || a.State != ArmyState.Advancing || a.Goal == ArmyGoal.None || !Fighting(a)) return -1;
+        var u = U;
+        _beastTargets.Clear();
+        foreach (var m in a.Roll)
+            if (m.InBody && u.IndexOf(m.Id) is var i && i >= 0 && u.Target[i] != 0) _beastTargets.Add(u.Target[i]);
+        int best = -1;
+        long r2 = (long)SizeUpRadius * SizeUpRadius;
+        for (int t = 0; t < u.Count; t++)
+        {
+            if (u.Owner[t] != Simulation.WildPlayer || u.Hp[t] <= 0 || u.Town[t] != 0 || u.Subdued[t] || u.Aboard[t] != 0 || u.Delving[t]) continue;
+            var def = _sim.Content.Units[u.Def[t]];
+            if (!def.CanAttack || def.IsGame || _sim.Monsters.IsStone(t)) continue;
+            if (Dist2(u.X[t].FloorToInt(), u.Z[t].FloorToInt(), a.PosX, a.PosZ) > r2) continue;
+            bool grips = _beastTargets.Contains(u.Id[t]);
+            if (!grips && u.Target[t] != 0 && u.IndexOf(u.Target[t]) is var v && v >= 0 && u.Owner[v] == a.Owner) grips = true;
+            if (!grips || !_sim.Vision.SeesUnit(a.Owner, t)) continue;
+            if (u.Id[t] == a.BeastWatched) return t; // the one it is watching, while it is still at grips with it
+            if (best >= 0 && (u.Hp[t] < u.Hp[best] || u.Hp[t] == u.Hp[best] && u.Id[t] > u.Id[best])) continue;
+            best = t;
+        }
+        return best;
+    }
+
+    private readonly List<int> _beastTargets = new();
+
+    /// <summary>
+    /// Weighs a call about a monster (<see cref="CallWhy.Beast"/>), from how the fight is going (<see cref="BeastTrouble"/>):
+    /// the armies free to come that get there before the army calling is beaten, soonest first, go until with it they would
+    /// win by <see cref="ReengagePercent"/>; none go if even all of them would not (<see cref="EvenPercent"/>). With them it
+    /// hurts the monster faster by its weight with theirs over its own (both what is left when the last of them gets there),
+    /// and lasts longer by their hit points, the monster's blows the same. A monster it cannot hurt at all (a flyer out of
+    /// reach) is weighed by blows instead (<see cref="Weigh(IReadOnlyList{Army}, int)"/>).
+    /// </summary>
+    private void WeighBeast(Army ally)
+    {
+        int beast = U.IndexOf(ally.Beast);
+        if (beast < 0) return;
+        var (sx, sz) = (U.X[beast].FloorToInt(), U.Z[beast].FloorToInt());
+        var group = new List<Army> { ally };
+        foreach (var b in _armies)
+            if (b.RescueFor == ally.Id) group.Add(b);
+        int alreadyCount = group.Count - 1;
+        long lasts = ally.BeastLasts, kill = ally.BeastKill;
+        var free = new List<(int Eta, int Id, Army B)>();
+        bool any = false;
+        foreach (var b in _armies)
+        {
+            if (!FreeToRescue(b, ally)) continue;
+            any = true;
+            int eta = Eta(b, sx, sz);
+            if (eta >= lasts) continue;
+            free.Add((eta, b.Id, b));
+        }
+        free.Sort((p, q) => p.Eta != q.Eta ? p.Eta.CompareTo(q.Eta) : p.Id.CompareTo(q.Id));
+        long allyHp = AliveHp(ally), allyPower = BodyPower(ally);
+        int last = 0;
+        // How it would go (percent: how long they last over how long the monster does) with the group, the last there at eta.
+        long Odds()
+        {
+            long helpHp = 0, helpPower = 0;
+            for (int k = 1; k < group.Count; k++) { helpHp += BodyHp(group[k]); helpPower += BodyPower(group[k]); }
+            if (kill == long.MaxValue)
+            {
+                var w = Weigh(group, beast);
+                return w.Why != HuntWhy.Weighed ? 0 : w.Theirs <= 0 ? 9999 : w.Ours * 100 / w.Theirs;
+            }
+            long left = System.Math.Max(0, lasts - last); // of the army calling, in seconds of the fight
+            long hpThen = allyHp * left / System.Math.Max(1, lasts), powerThen = allyPower * left / System.Math.Max(1, lasts);
+            long monsterLeft = System.Math.Max(1, kill - last); // seconds of its blows on the monster, alone
+            long killThen = monsterLeft * System.Math.Max(1, allyPower) / System.Math.Max(1, powerThen + helpPower);
+            long lastThen = (hpThen + helpHp) * lasts / System.Math.Max(1, allyHp);
+            return lastThen * 100 / System.Math.Max(1, killThen);
+        }
+        var send = new List<(int Eta, Army B)>();
+        foreach (var (eta, _, b) in free)
+        {
+            if (group.Count > 1 && Odds() >= ReengagePercent) break;
+            group.Add(b);
+            send.Add((eta, b));
+            last = System.Math.Max(last, eta);
+        }
+        Answer(ally, CallWhy.Beast, send, group.Count > 1 && Odds() >= EvenPercent, any, free.Count, alreadyCount);
     }
 
     /// <summary>
@@ -332,6 +513,17 @@ public sealed partial class ArmySystem
         b.RescueFor = ally.Id;
         b.RescueSince = _sim.Tick;
         b.RescueEta = eta;
+        if (ally.Beast != 0 && U.IndexOf(ally.Beast) is var t && t >= 0)
+        {
+            // A monster has no flank to turn: straight at it.
+            b.RescueBeast = ally.Beast;
+            b.Flank = FlankSide.Straight;
+            (b.FlankX, b.FlankZ) = (U.X[t].FloorToInt(), U.Z[t].FloorToInt());
+            b.Rescue = RescueStep.Flanking;
+            b.Fresh = true;
+            return;
+        }
+        b.RescueBeast = 0;
         var (sx, sz) = RescueSpot(ally);
         Enemy(b.Owner, sx, sz, out int ex, out int ez);
         // The enemy's front faces the army it fights: from it to them. With the two mixed up in one melee, whichever way the
@@ -351,6 +543,7 @@ public sealed partial class ArmySystem
     {
         if (a.RescueFor == 0) return;
         a.RescueFor = 0;
+        a.RescueBeast = 0;
         a.Rescue = RescueStep.None;
         a.RescueClear = 0;
         a.Fresh = true;
@@ -401,6 +594,7 @@ public sealed partial class ArmySystem
     private bool GoRescue(Army a, List<int> body)
     {
         if (a.RescueFor == 0 || Get(a.RescueFor) is not { } ally) return false;
+        if (a.RescueBeast != 0) return GoRescueBeast(a, ally, body);
         var (sx, sz) = RescueSpot(ally);
         Enemy(a.Owner, sx, sz, out int ex, out int ez);
         if (a.Rescue != RescueStep.Striking)
@@ -449,6 +643,27 @@ public sealed partial class ArmySystem
             }
         }
         if (body.Count > 0) March(a, body, ex, ez, ex + ex - a.PosX, ez + ez - a.PosZ);
+        return true;
+    }
+
+    /// <summary>
+    /// For an army answering a call about a monster: it marches on the monster, fighting what it meets, and falls on it once
+    /// within <see cref="SizeUpRadius"/> (the horn, as for a blow from the flank; a monster is not shaken). True while it is
+    /// rescuing.
+    /// </summary>
+    private bool GoRescueBeast(Army a, Army ally, List<int> body)
+    {
+        int t = U.IndexOf(a.RescueBeast);
+        if (t < 0 || U.Hp[t] <= 0) return true; // gone: Release sends it back to its goal
+        int bx = U.X[t].FloorToInt(), bz = U.Z[t].FloorToInt();
+        (a.FlankX, a.FlankZ) = (bx, bz);
+        if (a.Rescue != RescueStep.Striking && (!Far(a.PosX, a.PosZ, bx, bz, SizeUpRadius) || SetUpon(a)))
+        {
+            a.Rescue = RescueStep.Striking;
+            _sim.Events.ArmyFlankStrike(a.Owner, a.Id, ally.Id, bx, bz, FlankSide.Straight);
+            body = BodyAll(a);
+        }
+        if (body.Count > 0) March(a, body, bx, bz, bx + bx - a.PosX, bz + bz - a.PosZ);
         return true;
     }
 
@@ -508,13 +723,19 @@ public sealed partial class ArmySystem
     }
 
     /// <summary>The words for a side a rescuer comes at the enemy from.</summary>
-    public static string FlankWords(FlankSide side) => side == FlankSide.Rear ? "from the rear" : "from the flank";
+    public static string FlankWords(FlankSide side) => side switch
+    {
+        FlankSide.Rear => "from the rear",
+        FlankSide.Straight => "head on",
+        _ => "from the flank",
+    };
 
     /// <summary>Why an army calls for help, for the player.</summary>
     public static string CallText(CallWhy why) => why switch
     {
         CallWhy.Pinned => "is pinned down by a stronger enemy",
         CallWhy.FellBack => "fell back outmatched",
+        CallWhy.Beast => "is losing its fight with a monster",
         _ => "is losing its fight",
     };
 
@@ -523,7 +744,7 @@ public sealed partial class ArmySystem
         foreach (var a in _armies)
         {
             mix(a.AnswersCalls ? 1 : 0); mix(a.RescueFor); mix((int)a.Rescue); mix((int)a.Flank); mix(a.FlankX); mix(a.FlankZ); mix(a.FaceDX); mix(a.FaceDZ);
-            mix(a.RescueEta); mix(a.RescueClear); mix(a.RescueSince); mix((int)a.Calling); mix((int)a.Answer); mix(a.CalledTick);
+            mix(a.RescueEta); mix(a.RescueClear); mix(a.RescueSince); mix((int)a.Calling); mix((int)a.Answer); mix(a.CalledTick); mix(a.Beast); mix(a.RescueBeast); mix(a.BeastWatch); mix(a.BeastWatched); mix(a.BeastOurs); mix(a.BeastTheirs); mix(a.BeastLasts); mix(a.BeastKill);
         }
     }
 }
