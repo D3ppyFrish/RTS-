@@ -122,6 +122,13 @@ public partial class DetailedUnits
         public float Load;
         public Color LoadColor;
         /// <summary>
+        /// What one on two legs carries (see <c>DetailedUnits.Burdens.cs</c>), as much of it as <see cref="Load"/> says and in
+        /// <see cref="LoadColor"/>; whether it lays that by for the while (it has work before it that takes both hands), and
+        /// whether it is at any work at all.
+        /// </summary>
+        public Burden Burden;
+        public bool LaidBy, AtWork;
+        /// <summary>
         /// For a siege tower at a wall: how high (metres) the top its bridge goes onto is, 0 when it stands at none, and how
         /// far it is through letting the bridge down (0..1, 1 once it is down).
         /// </summary>
@@ -256,6 +263,8 @@ public partial class DetailedUnits
         public Vector3 Back;
         public M3 BackTurn;
         public PackState? Pack;
+        /// <summary>What one on two legs carries (see <c>DetailedUnits.Burdens.cs</c>); null until it first carries anything.</summary>
+        public BurdenState? Burden;
         /// <summary>For a beast or a crawler: how many mouths it has, the first in <see cref="Mouth"/>, the others of one with more heads, and the top of what is on its back, in the world.</summary>
         public int MouthCount;
         public Vector3 Mouth1, Mouth2, Perch;
@@ -333,6 +342,9 @@ public partial class DetailedUnits
         if (m.Asleep) _asleep = Math.Max(_asleep, ++_asleepNow);
         if (rig.Skel is { } sk)
         {
+            // Its tools put away while it needs its hands for what it carries.
+            if (HandsFull(sk, in m, id) && CrewModel(model) is { } empty && RigOf(empty) is { Skel: { } bareSk } bareRig && LevelAt(bareRig, distanceSquared) is { } bareLevel)
+                (rig, sk, level) = (bareRig, bareSk, bareLevel);
             AddSkel(rig, sk, level, pos, yaw, team, in m, time, id);
             PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             return true;

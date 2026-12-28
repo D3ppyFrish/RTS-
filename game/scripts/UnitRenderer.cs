@@ -111,7 +111,8 @@ public partial class UnitRenderer : Node3D
     /// <summary>
     /// A model put through its motions where it stands (--poses, --falls, --lab): scenery, to look at how units move.
     /// <see cref="Mode"/>: "strike" strikes over and over, a blow every <see cref="Period"/> seconds, one with a
-    /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot; "drift" is a shade's way of going;
+    /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot;
+    /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "drift" is a shade's way of going;
     /// "sleep" lies down asleep and gets up again;
     /// "fly" flies, diving now and then; "land" comes down, walks and takes off again (a flyer: <see cref="DetailedUnits.Motion.Fly"/>);
     /// "moves" winds up and lands a boss's telegraphed moves in turn: its own (<see cref="Moves"/>), or one of each of
@@ -293,6 +294,9 @@ public partial class UnitRenderer : Node3D
 
     /// <summary>For scripted tests: the carts drawn behind their oxen, whoever leads a beast, and what went into the carts and out of them (see <see cref="DetailedUnits.DescribeCarts"/>).</summary>
     public string DescribeCarts() => _detail.DescribeCarts();
+
+    /// <summary>For scripted tests: the goods carried on foot (see <see cref="DetailedUnits.DescribeBurdens"/>).</summary>
+    public string DescribeBurdens() => _detail.DescribeBurdens();
 
     /// <summary>For scripted tests: models with wings on their backs drawn with them on bones, and their wing beats (see <see cref="DetailedUnits.DescribeWings"/>).</summary>
     public string DescribeWings() => _detail.DescribeWings();
@@ -1262,8 +1266,10 @@ void fragment() {
             if (u.Stone[i] > 0 && _stoneByDef[u.Def[i]] != null) model += "_stone";
             float d2 = at.DistanceSquaredTo(eye);
             bool close = detailed && camera != null && !_sim.DuskTree.HasStaff(i) && _detail.Covers(model, d2) && InView(at);
-            // What it carries, on its back; a cart drawn in full has it in its bed, and a mule or a pony on a pack frame.
-            if (u.CarryAmount[i] > 0 && !(close && Detail.Sculpted.Machines && IsLed(defs[u.Def[i]]))) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
+            // What it carries: a cart drawn in full has it in its bed, a mule or a pony on a pack frame, and one on two legs on
+            // its shoulder, its back or in its arms (DetailedUnits.Burdens.cs); for the rest, a plain box on the back.
+            bool bears = close && !defs[u.Def[i]].Flies && _detail.Carries(model, d2);
+            if (u.CarryAmount[i] > 0 && !bears && !(close && Detail.Sculpted.Machines && IsLed(defs[u.Def[i]]))) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
             if (close)
             {
                 if (id >= _phaseById.Length)
@@ -1293,6 +1299,8 @@ void fragment() {
                 mo.Speed = _speedById[id] * bs;
                 mo.Fight = fight;
                 mo.Death = null;
+                mo.Burden = DetailedUnits.Burden.None;
+                if (bears) Bear(i, work, ref mo);
                 if (def.Flies)
                 {
                     // On the wing while it is off the ground or going somewhere; diving while it drops or swoops low.
@@ -1588,6 +1596,28 @@ void fragment() {
                 mo.Walk = Mathf.PosMod(t * pace, Mathf.Tau);
                 mo.Speed = LabSpeed;
                 return (mo, 0);
+            case "carry":
+            {
+                // Every kind of goods in turn (the next in the row a kind on), five seconds each: lifted, borne off at a walk, laid
+                // by for work, lifted again, borne on and thrown off.
+                const float each = 6.5f;
+                int n = (int)(t / each) + k;
+                float u = Mathf.PosMod(t, each);
+                var good = (n % 6) switch { 0 => Good.Wood, 1 => Good.Food, 2 => Good.Stone, 3 => Good.CutStone, 4 => Good.Planks, _ => Good.Iron };
+                if (u is > 0.4f and < 5.9f)
+                {
+                    mo.Burden = BurdenOf(good);
+                    (_, mo.LoadColor) = CargoOf(good);
+                    mo.Load = 1f;
+                }
+                mo.LaidBy = mo.AtWork = u is > 2.6f and < 3.9f;
+                (mo.Style, mo.Period, mo.Until, mo.Since) = (Strike.Chop, 1.1f, Mathf.PosMod(-t, 1.1f), Mathf.PosMod(t, 1.1f));
+                mo.Fight = Mathf.SmoothStep(2.8f, 3.1f, u) * (1f - Mathf.SmoothStep(3.7f, 3.9f, u));
+                mo.Stride = Mathf.SmoothStep(0.8f, 1.1f, u) * (1f - Mathf.SmoothStep(2.4f, 2.6f, u)) + Mathf.SmoothStep(4.2f, 4.5f, u) * (1f - Mathf.SmoothStep(5.7f, 5.9f, u));
+                mo.Walk = Mathf.PosMod(t * pace, Mathf.Tau);
+                mo.Speed = LabSpeed * mo.Stride;
+                return (mo, 0);
+            }
             case "drift":
             {
                 // A restless shade: hanging where it is, then going, and hanging again.
@@ -2179,6 +2209,40 @@ void fragment() {
 
     /// <summary>Whether it is a beast that somebody leads: an ox before its cart, a caravan's mule, a pack pony.</summary>
     private static bool IsLed(UnitDef def) => def.Role is UnitRole.Hauler or UnitRole.Trader;
+
+    /// <summary>How a good is carried on foot.</summary>
+    private static DetailedUnits.Burden BurdenOf(Good g) => g switch
+    {
+        Good.Wood => DetailedUnits.Burden.Log,
+        Good.Planks => DetailedUnits.Burden.Boards,
+        Good.Food or Good.Herbs => DetailedUnits.Burden.Sack,
+        Good.CutStone => DetailedUnits.Burden.Block,
+        Good.Iron => DetailedUnits.Burden.Ingots,
+        _ => DetailedUnits.Burden.Basket,
+    };
+
+    /// <summary>
+    /// What unit i, drawn on two legs up close, carries (DetailedUnits.Burdens.cs): laid by while it is at
+    /// <paramref name="work"/> that takes a while, a tree to fell or a site to build, not clearing a block of rubble. One
+    /// digging has its basket on its back with nothing in it yet too.
+    /// </summary>
+    private void Bear(int i, Strike work, ref DetailedUnits.Motion mo)
+    {
+        var u = _sim.Units;
+        int amount = u.CarryAmount[i];
+        mo.Load = 0f;
+        if (amount > 0)
+        {
+            (_, mo.LoadColor) = CargoOf(u.Carry[i]);
+            mo.Burden = BurdenOf(u.Carry[i]);
+            mo.Load = Math.Min(1f, amount / (float)_sim.Economy.Capacity(u.Owner[i]));
+        }
+        else if (u.Job[i] == UnitJob.Gather && Harvest.Yields(u.JobBlock[i], out var good) && BurdenOf(good) == DetailedUnits.Burden.Basket)
+            mo.Burden = DetailedUnits.Burden.Basket;
+        else return;
+        mo.AtWork = work != Strike.Jab;
+        mo.LaidBy = work is Strike.Hammer or Strike.Hoe or Strike.Fish || work == Strike.Chop && _sim.Economy.Felling(i, out _, out _);
+    }
 
     /// <summary>How a good lies in a cart's bed, and in what colour.</summary>
     private static (DetailedUnits.Cargo Cargo, Color Color) CargoOf(Good g) => g switch
