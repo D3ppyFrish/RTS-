@@ -43,7 +43,12 @@ public sealed partial class AiPlayer
     private readonly SortedDictionary<int, (long Peak, long At)> _rivalPeaks = new();
 
     /// <summary>True while a fresh look at a rival's town found it unguarded, late in the match (see the top of this file).</summary>
-    private bool EmptyLook(Simulation sim) => sim.Tick >= PushFromTick && sim.Tick - _emptyLookAt <= LookTicks;
+    private bool EmptyLook(Simulation sim) => sim.Tick >= PushFromTick && (sim.Tick - _emptyLookAt <= LookTicks || Pushing && _pushOnLook);
+
+    // Its final push began on a look that found their town unguarded: that look holds for as long as the push lasts (what
+    // it sees of their soldiers still counts). Before, the push ended LookTicks later for no news at all, the starting army
+    // it takes an unseen rival to have coming back into the reckoning (CI seed 3).
+    private bool _pushOnLook;
 
     /// <summary>True if more than one rival is still in play: a free-for-all with several sides left.</summary>
     private bool SeveralRivals(Simulation sim) => RivalsInPlay(sim) >= 2;

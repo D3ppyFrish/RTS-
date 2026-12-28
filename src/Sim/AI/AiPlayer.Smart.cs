@@ -488,7 +488,7 @@ public sealed partial class AiPlayer
             _scout = 0;
             _scoutGoal = null;
             _scoutLost++;
-            _scoutChasedAt = tick; // AiPlayer.Finish.cs
+            if (!_scoutByWild) _scoutChasedAt = tick; // AiPlayer.Finish.cs
             _scoutAt = tick + ScoutWait;
         }
         if (_scoutGoal != null && ShutIn(sim, u.IndexOf(_scout)))
@@ -510,9 +510,12 @@ public sealed partial class AiPlayer
             bool there = Dist2(ux, uz, gx, gz) <= (hides ? (long)HiddenLook * HiddenLook : 16)
                 || (_scoutSearch && (KnowsEnemyHall || !hides && sim.Vision.At(Player, gx, gz) != Sight.Unseen));
             bool hurt = Hurt(sim, i, Hard ? HardScoutHurtPercent : ScoutHurtPercent);
+            // Hurt with no rival's soldier or building near (the wild on the way, a pack of shade stalkers, say): that says
+            // nothing of their town's guard.
+            if (hurt) _scoutByWild = !RivalNear(sim, ux, uz, ScoutRivalNear);
             // Given up when it takes too long, or the scout keeps stopping short (there is no way there).
             if (u.Order[i] == UnitOrder.Idle && u.Rout[i] == 0) _scoutStops++;
-            if (!there && !hurt && tick - _scoutSent <= ScoutGiveUpTicks && _scoutStops <= 3)
+            if (!there && !hurt && tick - _scoutSent <= ScoutGiveUpTicks * (_scoutSlow ? 2 : 1) && _scoutStops <= 3)
             {
                 if (u.Order[i] == UnitOrder.Idle && u.Rout[i] == 0)
                 {
@@ -536,7 +539,8 @@ public sealed partial class AiPlayer
                 if (!_mending.Contains(_scout)) _mending.Add(_scout);
                 _scout = 0;
                 _scoutLost++;
-                _scoutChasedAt = tick; // AiPlayer.Finish.cs
+                // Hurt by the wild on the way, not chased off by their guard: it may look again as soon as another scout can go.
+                if (!_scoutByWild) _scoutChasedAt = tick; // AiPlayer.Finish.cs
                 _scoutAt = tick + ScoutWait;
                 return;
             }
@@ -551,6 +555,13 @@ public sealed partial class AiPlayer
         bool look = tick >= _scoutAt && (Hard ? sim.Fog && (_wave.Count == 0 ? _wantLook : hunting) : !hallKnown || (sim.Fog && _wave.Count == 0));
         var goal = look ? ScoutGoal(sim, hall, hallKnown) : null;
         if (goal != null && _scout == 0 && hunting) _scout = PickScout(sim, _wave);
+        // Hard's late look at a rival that may be beaten (AiPlayer.Finish.cs) goes with the fastest soldier it has, however
+        // slow, when nobody is fast enough: on CI seed 3 its one rider came home hurt at 20 minutes, and for the twenty
+        // minutes left it never looked again, never found the Classic town, and kept reckoning with a starting army the
+        // rival had long lost.
+        _scoutSlow = false;
+        if (goal != null && _scout == 0 && Hard && _finishLook && _wave.Count == 0 && PickScout(sim, home) == 0)
+            _scoutSlow = (_scout = PickScout(sim, home, anySpeed: true)) != 0;
         if (goal != null && (_scout != 0 || (_scout = PickScout(sim, home)) != 0))
         {
             home.Remove(_scout);
@@ -559,6 +570,7 @@ public sealed partial class AiPlayer
             _scoutSearch = !hallKnown;
             _scoutSent = tick;
             _scoutStops = 0;
+            _scoutByWild = false;
             if (hallKnown) _scoutAt = tick + RescoutTicks;
             Note(sim, hallKnown ? "sends a scout for another look at their town" : $"sends a scout to look at {goal.Value.X},{goal.Value.Z}");
             int at = u.IndexOf(_scout);
@@ -592,8 +604,26 @@ public sealed partial class AiPlayer
         issue(new MoveCommand(Player, new[] { id }, rx, rz));
     }
 
-    /// <summary>The fastest soldier at home that is not hurt and at least <see cref="ScoutSpeed"/> fast (ties to the lowest id), or 0.</summary>
-    private int PickScout(Simulation sim, List<int> home)
+    /// <summary>The fastest soldier at home that is not hurt and at least <see cref="ScoutSpeed"/> fast (any speed with <paramref name="anySpeed"/>; ties to the lowest id), or 0.</summary>
+    /// <summary>A scout hurt with no rival's soldier or building this near (columns) was not chased off by their guard.</summary>
+    public const int ScoutRivalNear = 16;
+
+    /// <summary>True if a rival's soldier (alive) or building stands within <paramref name="r"/> columns of (x, z).</summary>
+    private bool RivalNear(Simulation sim, int x, int z, int r)
+    {
+        var u = sim.Units;
+        long r2 = (long)r * r;
+        for (int i = 0; i < u.Count; i++)
+            if (u.Hp[i] > 0 && Rival(u.Owner[i]) && Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), x, z) <= r2) return true;
+        foreach (var b in sim.Buildings.All)
+            if (Rival(b.Owner) && Dist2(b.X, b.Z, x, z) <= r2) return true;
+        return false;
+    }
+
+    // The scout out is a slow one, sent for a late look (it has twice as long to get there); the last to strike it was the wild.
+    private bool _scoutSlow, _scoutByWild;
+
+    private int PickScout(Simulation sim, List<int> home, bool anySpeed = false)
     {
         var u = sim.Units;
         int best = 0;
@@ -603,7 +633,7 @@ public sealed partial class AiPlayer
             int i = u.IndexOf(id);
             if (i < 0 || _mending.Contains(id) || Hurt(sim, i, HealedPercent) || ShutIn(sim, i)) continue;
             var speed = sim.Content.Units[u.Def[i]].Speed;
-            if (speed < ScoutSpeed) continue;
+            if (speed < ScoutSpeed && !anySpeed) continue;
             if (best == 0 || speed > bestSpeed) (best, bestSpeed) = (id, speed);
         }
         return best;
