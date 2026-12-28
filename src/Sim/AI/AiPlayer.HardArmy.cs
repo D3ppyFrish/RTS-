@@ -102,6 +102,8 @@ public sealed partial class AiPlayer
     private long _waveWorth, _beaten, _beatenAt = long.MinValue / 2;
     // It would attack, but for a look at their town first: the scout goes (see ScoutStep). When the last look ended.
     private bool _wantLook;
+    // The look it wants is the late one that checks whether a beaten rival still has an army (AiPlayer.Finish.cs).
+    private bool _finishLook;
     private long _lookDone = long.MinValue / 2;
 
     /// <summary>
@@ -298,7 +300,7 @@ public sealed partial class AiPlayer
         int ready = home.Count - guard;
         var target = enemyHall ?? KnownBuilding(hx, hz);
         var goal = target is { } t ? (t.AX, t.AZ) : SearchGoal(sim, hx, hz, hx, hz);
-        _wantLook = false;
+        _wantLook = _finishLook = false;
         // A schemer's opening: their army seen away from the town it would hit (AiPlayer.Leader.cs).
         bool opening = target is { } ot && Opening(sim, ot.X, ot.Z, ot.Owner);
         // A warlord who hunts it, beaten off or back at his camp, is followed there first (AiPlayer.Warlord.cs).
@@ -323,7 +325,7 @@ public sealed partial class AiPlayer
             long mine = PowerOf(sim, wave), seen = EnemyPower(against), theirs = Reckon(sim, against);
             bool tired = OutOfPatience(sim, opening, mine * 100 >= theirs * HardEdgePercent); // a schemer done waiting
             // Held at home only by the starting army it takes an unseen rival to have: late on, a look at their town first.
-            if (mine * 100 < theirs * EdgePercent(opening, tired) && WantsFinishLook(sim, mine, against, EdgePercent(opening, tired))) _wantLook = true;
+            if (mine * 100 < theirs * EdgePercent(opening, tired) && WantsFinishLook(sim, mine, against, EdgePercent(opening, tired))) _wantLook = _finishLook = true;
             if (mine * 100 >= theirs * EdgePercent(opening, tired) && !MudHolds(sim, mine, theirs) && !MoonHolds(sim, mine, theirs))
             {
                 // A look at their town first, unless it has just had one: a scout that has got to where their
@@ -347,6 +349,15 @@ public sealed partial class AiPlayer
                     return;
                 }
             }
+        }
+        // Its guard held back (monsters raiding it), or too few to spare a wave yet: late on, the look that tells whether a
+        // rival it has not seen for long still has an army goes anyway, weighing all its soldiers at home (AiPlayer.Finish.cs).
+        // On CI seed 3 a warlord's raids kept the guard at all of them, minute after minute, and Hard never looked again.
+        if (!_wantLook && goal != null && ready < LeastHardWave && home.Count >= LeastHardWave)
+        {
+            int against = ReckonOwner(sim, target?.Owner ?? -1);
+            long all = PowerOf(sim, home);
+            if (all * 100 < Reckon(sim, against) * EdgePercent(opening) && WantsFinishLook(sim, all, against, EdgePercent(opening))) _wantLook = _finishLook = true;
         }
         // Not strong enough for their town: a foray party at a building of theirs away from their army. A wave that waits
         // only for a look at their town keeps its soldiers until it has had it: a party of its fastest used to leave the

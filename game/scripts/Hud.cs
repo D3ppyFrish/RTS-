@@ -953,7 +953,14 @@ public partial class Hud : CanvasLayer
         _surrenderButton.Pressed += () =>
         {
             if (MatchOver) ResultsPressed?.Invoke();
-            else _surrenderPanel.Visible = !_surrenderPanel.Visible;
+            else
+            {
+                _surrenderPanel.Visible = !_surrenderPanel.Visible;
+                // The question is asked over everything else: the alerts column (added to the HUD after this
+                // panel) can grow down past the middle of the screen, and its buttons would take the click meant
+                // for "Surrender".
+                if (_surrenderPanel.Visible) _surrenderPanel.MoveToFront();
+            }
         };
         // Save (issue #379) sits under Surrender, at the right end under the top bar (the row of town and site
         // buttons beside them reaches nearly to Surrender).
