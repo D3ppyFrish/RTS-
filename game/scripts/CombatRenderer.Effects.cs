@@ -535,8 +535,10 @@ void fragment() {
                 // A ship's gun: from its mouth over the bow, the way the ship lies.
                 var (ahead, up) = UnitModels.BombardMouth;
                 var bow = UnitRenderer.Facing(s.Attacker, out var facing) ? facing : way;
-                from = new Vector3(s.FromX.ToFloat(), s.FromY + up, s.FromZ.ToFloat()) * bs + bow * (ahead * bs);
+                from = _units != null && _units.WeaponTip(s.Attacker, out var mouth) ? mouth : new Vector3(s.FromX.ToFloat(), s.FromY + up, s.FromZ.ToFloat()) * bs + bow * (ahead * bs);
             }
+            // The gun or the crossbow on the deck of a smaller one.
+            else if (by is { IsBoat: true } && _units != null && _units.WeaponTip(s.Attacker, out var bore)) from = bore;
             // A catapult's stone: out of the cup, over the bar its arm slams up against.
             else if (by is { Machine: true, Lobs: true } && _units != null && _units.WeaponTip(s.Attacker, out var cup)) from = cup;
             else if (by is { Machine: true }) from += new Vector3(0, 0.9f * bs, 0) + way * 0.5f * bs;
