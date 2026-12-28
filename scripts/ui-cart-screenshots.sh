@@ -84,7 +84,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[3]}" cart_load)" -ge 10 ] || fail "the cart is not hauling a cart's load: ${UI[3]}"
 [ "$(field "${UI[3]}" on_supply)" -eq "$(field "${UI[3]}" carts_on_supply)" ] || fail "someone but the carts is on supply duty: ${UI[3]}"
 [ "$(field "${UI[4]}" ox_carts)" -eq 1 ] || fail "the cart is not drawn behind its ox: ${UI[4]}"
-[ "$(field "${UI[4]}" leaders)" -eq 1 ] || fail "nobody leads the ox: ${UI[4]}"
+[ "$(field "${UI[4]}" beast_leaders)" -eq 1 ] || fail "nobody leads the ox: ${UI[4]}"
 [ "$(field "${UI[5]}" building)" = storehouse ] || fail "the storehouse is not selected at the end: ${UI[5]}"
 [ "$(field "${UI[5]}" supply)" = "Stone:50/50" ] || fail "the cart did not stock the storehouse: ${UI[5]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 4 ] || fail "missing screenshots"
