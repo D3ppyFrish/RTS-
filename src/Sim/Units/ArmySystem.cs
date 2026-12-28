@@ -317,6 +317,15 @@ public sealed class Army
     public bool AnswersCalls { get; internal set; } = true;
     /// <summary>The army it is coming to the rescue of (army id), or 0; where it stands with that, and which way it comes at the enemy.</summary>
     public int RescueFor { get; internal set; }
+    /// <summary>
+    /// On relief (see <c>ArmySystem.Relief.cs</c>): sent to the rescue of the fight at (<see cref="ReliefX"/>, <see cref="ReliefZ"/>)
+    /// rather than of an army; <see cref="Rescue"/>, <see cref="Flank"/> and the flank spot say how it goes, as for a rescue.
+    /// </summary>
+    public bool Relieving { get; internal set; }
+    public int ReliefX { get; internal set; }
+    public int ReliefZ { get; internal set; }
+    /// <summary>The rivals (a bit per player) told that this relief is coming, once each.</summary>
+    internal long ReliefSeen;
     public RescueStep Rescue { get; internal set; }
     public FlankSide Flank { get; internal set; }
     /// <summary>The spot round the enemy's flank or rear it marches to (column X, Z).</summary>
@@ -702,6 +711,7 @@ public sealed partial class ArmySystem
         if (_armies.Count == 0) return;
         StepHosts(); // joint attacks and help between armies (ArmySystem.Joint.cs)
         StepRescues(); // calls for help between a person's armies (ArmySystem.Rescue.cs)
+        ReleaseReliefs(); // armies sent to the relief of a fight (ArmySystem.Relief.cs)
         StepSightings(); // enemies seen, for armies training counters (ArmySystem.Counter.cs)
         ForgetFelt(); // dangers felt on the march long enough ago (ArmySystem.Route.cs)
         long tick = _sim.Tick;
@@ -883,7 +893,7 @@ public sealed partial class ArmySystem
         if (PlanHolds(a)) return;
         // Helping an ally that is losing, or gathering on its side for a joint attack (ArmySystem.Joint.cs).
         // Or coming to the rescue of another of its player's armies (ArmySystem.Rescue.cs).
-        if (GoHelp(a, body) || GoRescue(a, body) || Gather(a, body)) return;
+        if (GoHelp(a, body) || GoRescue(a, body) || GoRelief(a, body) || Gather(a, body)) return;
         if (body.Count > 0 || a.Goal == ArmyGoal.AttackTown && a.Siege || a.Goal == ArmyGoal.Ambush) Pursue(a, body);
     }
 
@@ -1596,6 +1606,7 @@ public sealed partial class ArmySystem
         MixGenerals(Mix);
         MixRoutes(Mix);
         MixRescues(Mix);
+        MixReliefs(Mix);
         return h;
     }
 }

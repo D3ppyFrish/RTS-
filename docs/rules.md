@@ -2195,8 +2195,18 @@ give, right after automation each tick, so a replay gives the same orders again.
     round the enemy's flank", or "straight at the monster"; again when armies set out or the answer changes, and not again within
     30 seconds of the last with the same answer, so a fight that comes and goes does not sound it over and over, `CallGapSeconds`), hears a horn when a
     rescuer falls on them and when the army is saved. The panel says who is coming or why none is, and for a rescuer, who it
-    came for, from which side and when it gets there; a gold flag marks where it comes round. Computer players do not call yet.
-    All numbers are first guesses.
+    came for, from which side and when it gets there; a gold flag marks where it comes round. Computer players' armies do not
+    call: computer players save their parties and waves with relief instead (below). All numbers are first guesses.
+- **Relief** (`ArmySystem.Relief.cs`, `ArmyReliefTests`): an army can be sent to the relief of a fight at a spot rather than of
+  another army (`ArmyReliefCommand`; a computer player's way of saving one of its parties, which are not armies). It needs an
+  enemy it sees within 20 columns of the spot, and goes as a rescuer does: round the enemy's flank or rear without picking a
+  fight, the enemy's front reckoned as facing its side's soldiers at the spot, then falling on them with the same morale blow
+  (20 from the rear, 10 from a flank). The spot follows the fight as the enemy moves. Reading the battle, it counts its side's
+  soldiers within 20 columns of the fight as its own. It is over once there has been no enemy round the fight or round it for
+  8 seconds after it struck, at once if the enemy is gone before it gets there, after 150 seconds, or if it falls back. It is
+  fair to the side it falls on: every rival who sees the fight hears the enemy's horn when it sets out ("An enemy horn sounds
+  at the fight ... Watch your flanks"), is told once when it first comes into their sight and from which way, and when it
+  strikes.
 - **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.
@@ -6448,6 +6458,21 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   - In a free-for-all with two or more rivals left, a wave that has razed every rival building it knew of and goes
     looking for the rest searches the ground within 96 columns of each of its guesses at a rival's town (the places
     across the map from its own) before anywhere else, not the ground round the last town it razed.
+- **Relief for its parties** (Normal and Hard; `AI/AiPlayer.Relief.cs`, tests in `AiReliefTests`): once a second, a group of
+  its out in the field (the wave, a foray, hunting, ruin, totem, event or delving party, its ambush once sprung, a feint) at
+  grips with rival soldiers it sees (one within 8 columns) weighing 120% of it or more within 20 columns calls for help
+  (`CallPercent`). Who can come: soldiers at home beyond the guard it keeps (Normal its whole guard, Hard half of it, never
+  fewer than 2; none while a rival soldier stands within 32 columns of its town hall away from the fight), and at Hard its
+  foray party if it is not fighting; each within 64 columns of the fight at Normal, 96 at Hard (`ReliefReach`,
+  `ReliefReachHard`). Computer parties break off a fight that outweighs them, so a relief need not get there before the group
+  is beaten: the group counts beside it for what it will have left when it gets there (worn down evenly over twice its hit
+  points over the enemy's blows a second), nothing after. Soonest there first, they go until together they would weigh 150% of
+  the enemy; none go if all of them would not be a match, or if fewer than 2 would. Those sent are formed into an army (in
+  formation, aggressive) holding the fight and sent to its relief (see Relief under Armies), so the player hears its horn and
+  sees it coming. Once that is over it comes home, or back into the wave it saved, and the next relief waits 30 seconds. Its
+  journal says why when a group calls and none goes. Classic and Easy send none. In matches between computer players it seldom
+  fires (their waves fight far from home, and they rarely lose a fight near it); against a person it is a party caught near
+  their town that brings it.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog
   horrors, crabs, wolves; not the cavern's, nor the dusk tree's warden unless it wants the tree: see "The dusk

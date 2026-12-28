@@ -455,7 +455,7 @@ public sealed partial class ArmySystem
     private bool FreeToRescue(Army b, Army ally)
     {
         if (b == ally || b.Owner != ally.Owner || b.Count == 0 || !b.AnswersCalls || !b.ReadsBattle || b.Committed) return false;
-        if (b.State != ArmyState.Advancing || b.RescueFor != 0 || b.Joint != JointStep.None || b.Step != SiegeStep.None) return false;
+        if (b.State != ArmyState.Advancing || b.RescueFor != 0 || b.Relieving || b.Joint != JointStep.None || b.Step != SiegeStep.None) return false;
         if (b.Host != 0 && b.Host == ally.Host) return false;
         if (b.Goal == ArmyGoal.Ambush || b.Goal is ArmyGoal.DefendTowns or ArmyGoal.GuardCaravans && b.Target != 0) return false;
         var (sx, sz) = RescueSpot(ally);
@@ -698,6 +698,7 @@ public sealed partial class ArmySystem
     private long Rescuers(Army a, int x, int z)
     {
         long p = 0;
+        if (a.Relieving) return Relieved(a); // its player's soldiers at the fight it came to relieve (ArmySystem.Relief.cs)
         if (a.RescueFor != 0 && Get(a.RescueFor) is { } ally)
         {
             p += ally.State == ArmyState.FallingBack ? RegroupOdds(ally).Ours : BodyPower(ally);

@@ -775,7 +775,14 @@ public partial class Alerts : VBoxContainer
             GameEventKind.ArmyBackIn => ($"Army {e.Subject} goes back in: {ArmySystem.BackInText((BackInWhy)e.Def)}" +
                 (e.Detail > 0 ? $" (at {e.Detail}% of the enemy it fled)" : " (the enemy it fled is gone)"), ScoutColour),
             GameEventKind.ArmyCallsHelp => (CallText(e), (CallAnswer)(e.Def % 16) == CallAnswer.Coming ? ScoutColour : AttackColour),
-            GameEventKind.ArmyFlankStrike => ($"Army {e.Subject} falls on the enemy {ArmySystem.FlankWords((FlankSide)e.Def)} to save army {e.Detail}", GoodColour),
+            GameEventKind.ArmyFlankStrike => ($"Army {e.Subject} falls on the enemy {ArmySystem.FlankWords((FlankSide)e.Def)} " +
+                (e.Detail > 0 ? $"to save army {e.Detail}" : "to relieve your soldiers there"), GoodColour),
+            // A rival's relief (ArmySystem.Relief.cs): the horn, the first sight of it, and its blow, so that it comes as no surprise.
+            GameEventKind.EnemyReliefHorn => ($"An enemy horn sounds at the fight at {e.X},{e.Z}: {Possessive(_sim.FactionOf(e.Def).Name).Replace("The ", "the ")} " +
+                "soldiers are coming to help their own. Watch your flanks", AttackColour),
+            GameEventKind.EnemyReliefSighted => ($"Enemy help in sight: {Possessive(_sim.FactionOf(e.Def).Name).Replace("The ", "the ")} relief is marching on the fight at " +
+                $"{e.Detail / 4096},{e.Detail % 4096} from the {Compass(e.Detail / 4096, e.Detail % 4096, e.X, e.Z)}, to come round your flank", AttackColour),
+            GameEventKind.EnemyFlankStrike => ($"{Possessive(_sim.FactionOf(e.Detail).Name)} relief falls on your soldiers {ArmySystem.FlankWords((FlankSide)e.Def)}", AttackColour),
             GameEventKind.ArmyRescued => ($"Army {e.Def} saved army {e.Subject}: the enemy is beaten off, and army {e.Def} goes back to its goal", GoodColour),
             GameEventKind.ArmyGround => ($"Army {e.Subject} is outnumbered by the enemy coming at it, so it draws back to " +
                 $"{ArmySystem.GroundName((GroundWhy)e.Def)} at {e.X},{e.Z}: {ArmySystem.GroundWords((GroundWhy)e.Def)}", ScoutColour),
@@ -809,6 +816,15 @@ public partial class Alerts : VBoxContainer
             CallAnswer.TooWeak => "those that could come would be no match for the enemy",
             _ => "no army of yours that answers calls is free and near enough",
         };
+    }
+
+    /// <summary>The way from (x, z) to (tx, tz) as a point of the compass: "north", "south-east" (north is toward z 0).</summary>
+    private static string Compass(int x, int z, int tx, int tz)
+    {
+        int dx = tx - x, dz = tz - z;
+        string ns = Math.Abs(dz) * 5 < Math.Abs(dx) * 2 ? "" : dz < 0 ? "north" : "south";
+        string ew = Math.Abs(dx) * 5 < Math.Abs(dz) * 2 ? "" : dx > 0 ? "east" : "west";
+        return ns.Length > 0 && ew.Length > 0 ? $"{ns}-{ew}" : ns + ew is { Length: > 0 } w ? w : "near by";
     }
 
     private static string Possessive(string name) => name.EndsWith('s') ? $"The {name}'" : $"{name}'s";

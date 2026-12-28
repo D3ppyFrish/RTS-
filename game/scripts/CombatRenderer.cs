@@ -170,11 +170,14 @@ public partial class CombatRenderer : Node3D
             float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha);
             float z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha);
             float y = SpellRenderer.Carried(x, z, u.Y[i], Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + ChunkRenderer.GroundDrop(x, u.Y[i], z));
+            // Climbing or falling, all of it goes along with the unit on its way (UnitRenderer.Climbs.cs).
+            var shift = UnitRenderer.ShiftAt(_sim, i);
             // A ring lies on the highest ground it reaches over, so a lowered step's whole neighbour does not hide it.
             if (u.Rout[i] > 0)
-                _rings.Add(Vector3.Right, Vector3.Up, Vector3.Back, new Vector3(x * bs, RingY(i, x, z, alpha, 0.42f) + 0.04f, z * bs), Routing);
+                _rings.Add(Vector3.Right, Vector3.Up, Vector3.Back, new Vector3(x * bs, RingY(i, x, z, alpha, 0.42f) + 0.04f, z * bs) + shift * bs, Routing);
             if (u.Owner[i] == PlayerControl.LocalPlayer && (u.Subdued[i] || (evolves && evolution.CanEvolve(i)) || _sim.Heroes.PickLevel(i) > 0))
-                _ready.Add(Vector3.Right, Vector3.Up, Vector3.Back, new Vector3(x * bs, RingY(i, x, z, alpha, 0.55f) + 0.05f, z * bs), Evolvable);
+                _ready.Add(Vector3.Right, Vector3.Up, Vector3.Back, new Vector3(x * bs, RingY(i, x, z, alpha, 0.55f) + 0.05f, z * bs) + shift * bs, Evolvable);
+            (x, y, z) = (x + shift.X, y + shift.Y, z + shift.Z);
             int rank = combat.RankOf(i);
             if (rank > 0) Chevrons(new Vector3(x, y + 3.05f, z) * bs, rank, Promoting(u.Id[i], alpha), right, up, back);
             int max = _sim.MaxHpOf(i);
