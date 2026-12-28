@@ -280,6 +280,12 @@ public enum TechEffectType : byte
     /// <summary>Wild monsters leave the player's workers alone: they do not go after them, though they still answer one that hits them.</summary>
     SpareWorkers,
     /// <summary>
+    /// A gargoyle carved on each of the player's finished towers, up to <see cref="Units.MonsterSystem.WardensMost"/>: stone by
+    /// day, it wakes when a foe comes near the tower or night falls, and falls on foes round the walls (see
+    /// <c>MonsterSystem.Gargoyles.cs</c>).
+    /// </summary>
+    WallGargoyles,
+    /// <summary>
     /// Matching units can take up a shield wall (see <see cref="ShieldWallCommand"/>): they stand still and shots
     /// and charges from the front do much less. The numbers are in the role table (<see cref="CombatRules.Wall"/>).
     /// </summary>
@@ -845,6 +851,8 @@ public enum Discovery : byte
     Deeps,
     /// <summary>One of the player's units dug a block of crystal.</summary>
     Crystal,
+    /// <summary>The player's unit got the last of a gargoyle roost (a lair whose monster is <see cref="Units.UnitDef.Stone"/>).</summary>
+    Gargoyles,
 }
 
 /// <summary>One effect of a tech.</summary>

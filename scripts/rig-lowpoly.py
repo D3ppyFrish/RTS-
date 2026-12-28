@@ -145,7 +145,7 @@ LEG_L, LEG_R, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6
 # more on the mount's chest. nowrist: its hands hold nothing however big its fists are, and stay on their forearms.
 HINTS = {'sprite': {'backwings': True}, 'wisp': {'backwings': True}, 'thorn_knight': {'backwings': True},
          'fey_worker': {'backwings': True}, 'fey_healer': {'backwings': True}, 'fey_sapper': {'backwings': True}, 'enchanter': {'backwings': True},
-         'glider': {'wings': True, 'thick': 0.03}, 'dragon': {'wings': True, 'thick': 0.02}, 'skyreaver': {'wings': True, 'thick': 0.035}, 'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
+         'glider': {'wings': True, 'thick': 0.03}, 'dragon': {'wings': True, 'thick': 0.02}, 'skyreaver': {'wings': True, 'thick': 0.035}, 'gargoyle': {'wings': True}, 'gargoyle_stone': {'wings': True}, 'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
          'gnoll': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}, 'werewolf': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16},
          'witch': {'hat': 0.17}, 'giant_rider': {'rider': True, 'nowrist': True, 'neck': 1.0, 'nod': 1.4, 'headw': 0.11}}
 

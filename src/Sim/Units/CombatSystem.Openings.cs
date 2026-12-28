@@ -105,6 +105,7 @@ public sealed partial class CombatSystem
     private byte Exposed(int j)
     {
         var u = U;
+        if (u.Stone[j] > 0) return 0; // a gargoyle in stone is no opening: it is stone (MonsterSystem.Gargoyles.cs)
         if (u.Frozen[j] > 0 || u.Asleep[j] > 0) return Helpless;
         bool boss = _bosses.Count > 0 && _bosses.ContainsKey(u.Id[j]);
         // A boss winding up stands still, but it is no opening: get out of its ring (CombatSystem.Bosses.cs).

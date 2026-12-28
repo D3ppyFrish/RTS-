@@ -104,6 +104,12 @@ public static partial class UnitModels
     private static readonly Color MawTooth = new(0.86f, 0.82f, 0.68f), MawDirt = new(0.36f, 0.25f, 0.15f), MawDirtDark = new(0.24f, 0.16f, 0.1f);
     private static readonly Color HarpyFeatherDark = new(0.21f, 0.22f, 0.27f);
     private static readonly Color HarpyLeg = new(0.84f, 0.67f, 0.26f);
+    private static readonly Color GargoyleHide = new(0.27f, 0.29f, 0.34f);
+    private static readonly Color GargoyleDark = new(0.17f, 0.18f, 0.22f);
+    private static readonly Color GargoyleEye = new(1f, 0.48f, 0.12f);
+    private static readonly Color StoneFace = new(0.62f, 0.62f, 0.6f);
+    private static readonly Color StoneShade = new(0.47f, 0.48f, 0.46f);
+    private static readonly Color StoneLichen = new(0.5f, 0.56f, 0.4f);
     private static readonly Color HarpyHair = new(0.18f, 0.16f, 0.2f);
     private static readonly Color HivePaper = new(0.84f, 0.78f, 0.64f);
     private static readonly Color HivePaperDark = new(0.6f, 0.54f, 0.44f);
@@ -1349,6 +1355,10 @@ public static partial class UnitModels
             .Box(-4, 3, -3, -4, 12, -1, HarpyFeather).Box(3, 3, -3, 3, 12, -1, HarpyFeather)   // the wings behind them
             .Box(-4, 2, -3, -4, 4, -2, HarpyFeatherDark).Box(3, 2, -3, 3, 4, -2, HarpyFeatherDark)
             .Box(-1, 9, -2, 0, 9, -2, TeamDark),                                                // a mark, once it is someone's
+        // A gargoyle awake: a squat horned figure of dark living stone, ember eyes, stone wings behind its arms, a barbed tail.
+        "gargoyle" => Gargoyle(GargoyleHide, GargoyleDark, GargoyleEye),
+        // A gargoyle by day: the same figure crouched as a weathered statue, pale with lichen, its eyes dead.
+        "gargoyle_stone" => Gargoyle(StoneFace, StoneShade, StoneLichen, crouched: true),
         // A gnoll: a lean, hunched raider taller than a person, with a hyena's head (a long dark muzzle, round ears pricked
         // up, amber eyes), a spotted tan hide, a bristling black mane down its neck and back, a hide kilt, a barbed flail of
         // iron on a bone haft in its right hand and an empty loot sack slung at its hip.
@@ -2459,5 +2469,22 @@ public static partial class UnitModels
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
+    }
+
+    // The gargoyle's far-off look (see "gargoyle" above); crouched, it sits two blocks lower on its haunches.
+    private static Builder Gargoyle(Color hide, Color dark, Color eye, bool crouched = false)
+    {
+        int d = crouched ? 2 : 0;
+        return new Builder()
+            .Box(-3, 0, 0, -2, 0, 2, dark).Box(1, 0, 0, 2, 0, 2, dark)                              // clawed feet
+            .Box(-3, 1, -1, -2, 4 - d, 1, hide).Box(1, 1, -1, 2, 4 - d, 1, hide)                    // thick legs
+            .Box(-3, 5 - d, -2, 2, 11 - d, 1, hide)                                                 // squat body
+            .Box(-1, 3 - d, -4, 0, 5 - d, -3, dark).Box(-1, 2 - d, -5, 0, 2 - d, -5, dark)         // tail and barb
+            .Box(-2, 12 - d, -1, 1, 14 - d, 2, hide)                                               // head thrust forward
+            .Box(-2, 13 - d, 3, -2, 13 - d, 3, eye).Box(1, 13 - d, 3, 1, 13 - d, 3, eye)           // eyes
+            .Box(-3, 15 - d, 0, -3, 15 - d, 1, dark).Box(2, 15 - d, 0, 2, 15 - d, 1, dark)         // horns
+            .Box(-4, 6 - d, -1, -4, 11 - d, 1, hide).Box(3, 6 - d, -1, 3, 11 - d, 1, hide)         // arms
+            .Box(-6, 7 - d, -3, -5, 15 - d, -2, dark).Box(4, 7 - d, -3, 5, 15 - d, -2, dark)       // stone wings
+            .Box(-1, 9 - d, -3, 0, 9 - d, -3, TeamDark);                                           // a mark, once it is someone's
     }
 }

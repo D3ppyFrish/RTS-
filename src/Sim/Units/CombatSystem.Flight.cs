@@ -26,7 +26,7 @@ public sealed partial class CombatSystem
     /// worker, a cart, anything that cannot fight back and a soldier alone, <see cref="GuardedPrey"/> times as far for a
     /// soldier with another of its side within <see cref="StragglerRadius"/>.
     /// </summary>
-    private Fix64 PreyWeight(int j, Fix64 d)
+    internal Fix64 PreyWeight(int j, Fix64 d)
     {
         var def = Def(j);
         if (!def.CanAttack || def.Role is UnitRole.Worker or UnitRole.Hauler) return d;
@@ -40,6 +40,8 @@ public sealed partial class CombatSystem
     /// <summary>Flyer i has just struck unit t (or building b): it stays down a moment, and may snatch what t carries.</summary>
     private void Swooped(int i, FlightDef flight, int t, Building? b)
     {
+        // A gargoyle's first blow from a dive is a stoop: it knocks its prey down (MonsterSystem.Gargoyles.cs).
+        if (b == null && t >= 0 && MonsterSystem.Stooping(U, i, Def(i))) _sim.Monsters.Stooped(i, Def(i), t);
         U.Low[i] = flight.LowTicks;
         if (b == null && t >= 0 && flight.Snatch) _sim.Monsters.Snatch(i, t);
     }
