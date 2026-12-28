@@ -744,6 +744,13 @@ public sealed class UnitStore
     public int[] Stone = Array.Empty<int>();
     /// <summary>A gargoyle cracking awake: ticks left until it is flesh again; 0 when it is not waking.</summary>
     public int[] Crack = Array.Empty<int>();
+    /// <summary>
+    /// A mimic (see <see cref="UnitDef.Mimic"/>, <c>MonsterSystem.Mimics.cs</c>): 1 while it poses as a treasure chest (it
+    /// neither moves nor fights, and nobody sees it as anything but a chest), 0 while it is awake.
+    /// </summary>
+    public int[] Posing = Array.Empty<int>();
+    /// <summary>A mimic just sprung: ticks left in which its first bite lands harder and holds its prey; 0 once it has bitten.</summary>
+    public int[] Snap = Array.Empty<int>();
 
     public int Wound(int i, BodyPart part) => Wounds[i * Body.Parts + (int)part];
     public bool IsBleeding(int i, BodyPart part) => (Bleeding[i] & (1 << (int)part)) != 0;
@@ -859,6 +866,7 @@ public sealed class UnitStore
         Molting[i] = Soft[i] = 0;
         Low[i] = 0;
         Stone[i] = Crack[i] = 0;
+        Posing[i] = Snap[i] = 0;
         RunAX[i] = RunAZ[i] = RunBX[i] = RunBZ[i] = RunLeft[i] = Fix64.Zero;
         SlideX[i] = SlideZ[i] = Fix64.Zero;
         LookX[i] = LookZ[i] = 0;
@@ -971,7 +979,7 @@ public sealed class UnitStore
             Mix(Penned[i]); Mix(PenFor[i]); Mix(RunStage[i]); Mix(RunDef[i]); Mix(Tired[i]); Mix(Webbed[i]); Mix(WebPace[i]); Mix(Hobbled[i]); Mix(HobblePace[i]); Mix(Bewitched[i]); Mix(BewitchCut[i]); Mix(HexUntil[i]); Mix(HexBy[i]); Mix(HexCut[i]); Mix(HexPace[i]); Mix(Corroded[i]); Mix(CorrodeMore[i]); Mix(Staggered[i]); Mix(StaggerFree[i]); Mix(Frozen[i]); Mix(Avenging[i]); Mix(AvengeMore[i]); Mix(Lusting[i]); Mix(LustPace[i]); Mix(Entangled[i]); Mix(EntangleFree[i]); Mix(Glowing[i]); Mix(GlowBy[i]); Mix(Dashing[i]); Mix(TailWait[i]); Mix(Dived[i]); Mix(Poisoned[i]); Mix(PoisonRate[i]); Mix(NumbPace[i]); Mix(SpitWait[i]);
             Mix(Plagued[i]); Mix(PlagueFree[i]);
             Mix(Molting[i]); Mix(Soft[i]);
-            Mix(Low[i]); Mix(Stone[i]); Mix(Crack[i]);
+            Mix(Low[i]); Mix(Stone[i]); Mix(Crack[i]); Mix(Posing[i]); Mix(Snap[i]);
             Mix(RunAX[i].Raw); Mix(RunAZ[i].Raw); Mix(RunBX[i].Raw); Mix(RunBZ[i].Raw); Mix(RunLeft[i].Raw);
         }
         return h;
@@ -1018,6 +1026,7 @@ public sealed class UnitStore
         Molting[to] = Molting[from]; Soft[to] = Soft[from];
         Low[to] = Low[from];
         Stone[to] = Stone[from]; Crack[to] = Crack[from];
+        Posing[to] = Posing[from]; Snap[to] = Snap[from];
         RunAX[to] = RunAX[from]; RunAZ[to] = RunAZ[from]; RunBX[to] = RunBX[from]; RunBZ[to] = RunBZ[from]; RunLeft[to] = RunLeft[from];
         Array.Copy(BleedLeft, from * Body.Parts, BleedLeft, to * Body.Parts, Body.Parts);
     }
@@ -1072,6 +1081,7 @@ public sealed class UnitStore
         Array.Resize(ref Molting, capacity); Array.Resize(ref Soft, capacity);
         Array.Resize(ref Low, capacity);
         Array.Resize(ref Stone, capacity); Array.Resize(ref Crack, capacity);
+        Array.Resize(ref Posing, capacity); Array.Resize(ref Snap, capacity);
         Array.Resize(ref RunAX, capacity); Array.Resize(ref RunAZ, capacity); Array.Resize(ref RunBX, capacity);
         Array.Resize(ref RunBZ, capacity); Array.Resize(ref RunLeft, capacity);
     }

@@ -769,6 +769,25 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
+            case "untilmimic" when parts.Length > 1:
+            {
+                // untilmimic opened|sprung|bite|known|dead [N [FRAMES]]: until N real chests have been opened, mimics have sprung,
+                // landed their first bite, been found out by your scouts or been killed (Units/MonsterSystem.Mimics.cs), giving
+                // up after FRAMES frames.
+                var what = parts[1];
+                int want = Int(parts, 2, 1);
+                _until = () => main.Sim is { } sim && (what switch
+                {
+                    "opened" => sim.Monsters.ChestsOpened,
+                    "sprung" => sim.Monsters.MimicsSprung,
+                    "bite" => sim.Monsters.MimicBites,
+                    "known" => sim.Monsters.Chests.Count(c => c.IsMimic && c.Knows(PlayerControl.LocalPlayer)),
+                    _ => sim.Monsters.Chests.Count(c => c.IsMimic && sim.Units.IndexOf(c.Mimic) < 0),
+                }) >= want;
+                _untilWhat = $"mimics: {what} {want} times";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
             case "untilbounty" when parts.Length > 1:
             {
                 // untilbounty posted|claimed [N [FRAMES]]: until N bounties have been posted, or claimed, since the match
@@ -1389,6 +1408,31 @@ public sealed class InputScript
                 if (n == 0) return true;
                 main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "chest":
+            {
+                // chest X,Z mimic|real: test mode puts a treasure chest there, a mimic posing as one or a real one
+                // (Units/MonsterSystem.Mimics.cs, SandboxChestCommand).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                var xz = parts[1].Split(',');
+                sim.Schedule(sim.Tick, new SandboxChestCommand(PlayerControl.LocalPlayer, int.Parse(xz[0], CultureInfo.InvariantCulture),
+                    int.Parse(xz[1], CultureInfo.InvariantCulture), parts.Length > 2 && parts[2] == "mimic"));
+                return true;
+            }
+            case "lookchest":
+            {
+                // lookchest N [YAW PITCH DISTANCE]: the camera on treasure chest N (counted from the newest if N is
+                // negative: -1 the newest, -2 the one before), or on its mimic wherever it is once it has sprung.
+                if (main.Sim is not { } sim || sim.Monsters.Chests.Count == 0) return true;
+                int n = parts.Length > 1 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : -1;
+                int count = sim.Monsters.Chests.Count;
+                var c = sim.Monsters.Chests[Math.Clamp(n < 0 ? count + n : n, 0, count - 1)];
+                var (cx, _, cz) = sim.Monsters.ChestAt(c);
+                main.FocusCamera(cx.FloorToInt(), cz.FloorToInt(), parts.Length > 4 ? (float?)Float(parts[2]) : null,
+                    parts.Length > 4 ? Float(parts[3]) : 0, parts.Length > 4 ? Float(parts[4]) : 0);
                 _waitFrames = 2;
                 return false;
             }

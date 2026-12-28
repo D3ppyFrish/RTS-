@@ -1041,6 +1041,16 @@ public sealed record SearchRuinCommand(int PlayerId, int[] Units, int Ruin) : Un
 }
 
 /// <summary>
+/// The player's units walk to a treasure chest out in the wilds (by its index in <see cref="Units.MonsterSystem.Chests"/>)
+/// and open it, unless it is a mimic, which bites the first of them to reach it (see <c>Units/MonsterSystem.Mimics.cs</c>).
+/// </summary>
+public sealed record OpenChestCommand(int PlayerId, int[] Units, int Chest) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(OpenChestCommand? other) => base.Equals(other) && Chest == other!.Chest;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Chest);
+}
+
+/// <summary>
 /// The player hires one of the mercenary companies camped out in the wild (by its index in
 /// <see cref="Units.MercenarySystem.Companies"/>), paying its price in gold (see <see cref="Units.MercenarySystem.PriceFor"/>):
 /// from its camp, away from a rival who hired it, or for another contract if it is theirs already.
@@ -1198,6 +1208,9 @@ public sealed record SandboxBlocksCommand(int PlayerId, BlockType Block, int X1,
 
 /// <summary>Test mode: a lair of the monster (a unit type id that keeps a lair) at column (X, Z), with its pack.</summary>
 public sealed record SandboxLairCommand(int PlayerId, string Monster, int X, int Z) : Command(PlayerId);
+
+/// <summary>Test mode: a treasure chest at column (x, z), or (<paramref name="Mimic"/>) a mimic posing as one (Units/MonsterSystem.Mimics.cs).</summary>
+public sealed record SandboxChestCommand(int PlayerId, int X, int Z, bool Mimic) : Command(PlayerId);
 
 /// <summary>Test mode: blood spilled on every column within <paramref name="Radius"/> of (X, Z), <paramref name="Amount"/> on each.</summary>
 public sealed record SandboxBloodCommand(int PlayerId, int X, int Z, int Radius, int Amount) : Command(PlayerId);

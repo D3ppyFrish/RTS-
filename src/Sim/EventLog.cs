@@ -612,6 +612,27 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Def"/> its unit type.
     /// </summary>
     BountyWithdrawn,
+    /// <summary>
+    /// The player's units opened a treasure chest out in the wilds (see <c>Units/MonsterSystem.Mimics.cs</c>): (x, y, z) is the
+    /// chest, <see cref="GameEvent.Subject"/> the unit (id) that opened it, <see cref="GameEvent.Def"/> the chest's index in
+    /// <see cref="Units.MonsterSystem.Chests"/>.
+    /// </summary>
+    ChestOpened,
+    /// <summary>
+    /// A chest the player's unit went to open was a mimic, and it bit: (x, y, z) is where, <see cref="GameEvent.Subject"/> the
+    /// unit (id) it bit, <see cref="GameEvent.Def"/> the chest's index.
+    /// </summary>
+    MimicSprung,
+    /// <summary>
+    /// The player's units looked a chest over and saw it breathe: a mimic. (x, y, z) is the chest, <see cref="GameEvent.Subject"/>
+    /// the unit (id) that saw it, <see cref="GameEvent.Def"/> the chest's index.
+    /// </summary>
+    MimicSpotted,
+    /// <summary>
+    /// The player's units killed a mimic, and its hoard went into their storage: (x, y, z) is where it fell,
+    /// <see cref="GameEvent.Def"/> the chest's index.
+    /// </summary>
+    MimicSlain,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -873,6 +894,10 @@ public sealed partial class EventLog
 
     internal void VaultFound(int player, World.AncientRuin vault, bool told) =>
         Add(player, GameEventKind.VaultFound, vault.X, vault.Y + 1, vault.Z, 0, vault.Index, told ? 1 : 0);
+
+    /// <summary>A treasure chest's moment for the player (Units/MonsterSystem.Mimics.cs): opened, sprung, spotted or a mimic slain.</summary>
+    internal void Chest(int player, GameEventKind kind, Units.TreasureChest chest, int x, int y, int z, int unitId) =>
+        Add(player, kind, x, y, z, unitId, chest.Index);
 
     /// <summary>The player hired the mercenary company (or ran its contract on).</summary>
     internal void CompanyHired(int player, Units.MercCompany c, bool renewed) =>

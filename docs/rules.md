@@ -3118,6 +3118,30 @@ areas, and Orcs who beat a wolf keep it.
     its killer's storage. **Whoever knocks the hollow down** gets 60 food, 40 wood and 80 gold and its hoard, and Orcs or
     Settlers take up the **face of many** (a relic: +15 hit points, +4 damage, blows taking 4 morale). Opening gates and
     starting fires were left out: fire here burns only trees. All numbers are first guesses for playtesting.
+- **Mimics pose as treasure chests** (`MimicTests`; `mimic` in `data/units.json` with its `mimic` block, `MimicDef`,
+  `Units/MonsterSystem.Mimics.cs`, `TreasureChest`): 5 iron-bound **treasure chests** for each 512 by 512 blocks of map
+  lie in the open country, at least 60 columns from every start, 36 from each other and 18 from any lair or town
+  (`PlaceChests`, not in missions or survival). About a third of them (`share` 35) are **mimics**: a mimic, 220 hit
+  points, speed 4, a bite of 15, sits shut where the chest would be, and to every side it is a chest (`UnitStore.Posing`:
+  not seen as a unit by anyone, so no unit, tower, army, automatic worker or computer player fights it unbidden;
+  `VisionSystem.SeesUnit`).
+  - **Opening a chest**: right click it with units that can search ruins; the first to reach it pries it open in 2
+    seconds (`OpenChestCommand`, `PryTicks`). A real chest's goods (50 gold, 40 wood, 20 iron) go into the opener's
+    nearest storage ("Your units have opened a treasure chest"). A mimic **springs** on the opener instead: its first bite
+    deals 250% and holds the bitten fast for 1.5 seconds ("The treasure chest was a mimic!"). It also springs when hurt.
+  - **Telling them apart**: every 7 to 11 seconds a mimic's lid lifts a crack as it breathes and the tip of a tongue
+    shows; a real chest's lock glints instead. **Scouting** finds them out: a unit of yours within 7 columns of a mimic
+    for 6 seconds (keen-eyed scouts twice as fast) marks it as known to your side ("Your scouts have seen through a
+    treasure chest"); a known mimic shows ember eyes in its lid's gap, and your units may then attack it while it still
+    poses (right click it, or an army clearing the lairs does).
+  - **Caught napping**: hits on a posing mimic deal 150%. Awake, it fights whoever is nearest within 6 columns of its
+    spot, never past 14 (`guard`, `leash`), and after 20 calm seconds goes back to its spot and poses again, mending 3 hit
+    points a second while it poses. Mimics cannot be tamed.
+  - **Its hoard**: killing a mimic pays its bounty, 150 gold, 30 crystal and 40 iron, more than a real chest
+    ("The mimic is dead, and its hoard is yours").
+  - **Armies clearing the lairs** (`ArmySystem.Chests.cs`) with no lair left to clear look each unknown chest within
+    their reach over from 4 columns off, fall on the mimics they find out, and send one soldier to open each chest known
+    to be real. Automatic workers never open chests, and computer players leave them alone for now.
 - **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
   `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
   blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed

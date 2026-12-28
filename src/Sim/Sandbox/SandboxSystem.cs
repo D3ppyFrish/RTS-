@@ -64,6 +64,7 @@ public sealed class SandboxSystem
             case SandboxTreeCommand c: if (On) Tree(c); return true;
             case SandboxBlocksCommand c: if (On) Blocks(c); return true;
             case SandboxLairCommand c: if (On) Lair(c); return true;
+            case SandboxChestCommand c: if (On) _sim.Monsters.PlaceChestForTest(c.X, c.Z, c.Mimic); return true;
             case SandboxBloodCommand c: if (On) Blood(c); return true;
             case SandboxWeatherCommand c:
                 if (On && _sim.DayNight && Enum.IsDefined(c.Weather))
