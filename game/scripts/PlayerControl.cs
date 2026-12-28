@@ -790,7 +790,8 @@ public partial class PlayerControl : Node
     private Vector3 Centre(int i)
     {
         var u = _sim.Units;
-        return new Vector3(u.X[i].ToFloat(), u.Y[i] + 1f, u.Z[i].ToFloat()) * ChunkMesher.BlockSize;
+        // Climbing, where it is drawn on its way (UnitRenderer.Climbs.cs).
+        return (new Vector3(u.X[i].ToFloat(), u.Y[i] + 1f, u.Z[i].ToFloat()) + UnitRenderer.ShiftAt(_sim, i)) * ChunkMesher.BlockSize;
     }
 
     private int OwnerOf(int id) => _sim.Units.Owner[_sim.Units.IndexOf(id)];

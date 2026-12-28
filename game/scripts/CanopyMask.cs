@@ -52,6 +52,8 @@ public sealed class CanopyMask
             float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha);
             float z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha);
             float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + UnitRenderer.DeckOffset(_sim, i);
+            var shift = UnitRenderer.ShiftAt(_sim, i); // on a ladder (UnitRenderer.Climbs.cs); DeckOffset has its height
+            (x, z) = (x + shift.X, z + shift.Z);
             int cx = (int)MathF.Floor(x) - origin.X, cz = (int)MathF.Floor(z) - origin.Y;
             // The columns within 2 of the unit's (corners cut), so the clearing is wider than the unit.
             for (int dz = -2; dz <= 2; dz++)

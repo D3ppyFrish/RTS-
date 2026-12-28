@@ -986,6 +986,7 @@ public partial class DetailedUnits
         if ((m.Perch > 0f || m.Wake > 0f) && !fours) PerchSkel(sk, rig, in m, time, id, ref j, ref feel);
         // (One with a rider on its shoulders does not roll: it lurches out of the way, see AimRider.)
         if (m.Tumble > 0f && m.Death == null && !fours && sk.Rider < 0) DodgeSkel(sk, rig, in m, ref j, ref feel);
+        if (m.Climb.Grip > 0f || m.Climb.Air > 0f || m.Climb.Landed > 0f) ClimbSkel(sk, in m, ref j, ref g, ref feel);
         if (sk.Winged) AimWings(sk, in m, time, id, gait.Run, ref j);
         if (sk.Rider >= 0) AimRider(sk, in m, time, id, phase, ref j);
         if (m.Death is { } death) DyingSkel(sk, death, id, ref j, ref feel);
@@ -1576,6 +1577,7 @@ public partial class DetailedUnits
         _held = (m.Held0, m.Held1, m.Death == null ? m.Hold0 : 0f, m.Death == null ? m.Hold1 : 0f);
         _onChest = default;
         if (burdened) GripBurden(sk, puppet.Burden!, pos, yaw);
+        if (m.Climb.Grip > 0f && m.Death == null) GripFace(sk, in m.Climb, pos, yaw);
         PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, puppet.HandAt, puppet.MeetAt, out var grip, out var blade, out var hands, m.Death == null && !rig.Fours ? m.Tumble : 0f);
         if (!again && blade != Vector3.Zero && sk.Item[sk.Weapon] == Held.Rod)
             (puppet.Tip, puppet.TipFrame) = (grip + blade * sk.ItemReach[sk.Weapon], _frameNo);
