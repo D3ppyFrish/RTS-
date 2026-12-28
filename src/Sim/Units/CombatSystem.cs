@@ -1691,7 +1691,10 @@ public sealed partial class CombatSystem
             {
                 Fought(i);
                 if (_hitBy[i] != 0 && u.IndexOf(_hitBy[i]) is int by and >= 0)
+                {
                     _sim.Events.UnitAttacked(u.Owner[i], u.Owner[by], u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), u.Id[i], u.Def[i]);
+                    _sim.Bounties.Struck(by, i, Math.Min(_pending[i], Math.Max(0, u.Hp[i]))); // a monster's bounty grows (BountySystem.cs)
+                }
             }
             int bled = _bled[i];
             // Without bleeding deaths, the wounds stop at 1 hit point (blows can still kill).
@@ -1759,11 +1762,13 @@ public sealed partial class CombatSystem
             Larder(d); // the Deepfolk's Hive larder (CombatSystem.Larder.cs)
             BurstAcid(d); // the Deepfolk's Acid blood (CombatSystem.AcidBlood.cs)
             _sim.Evolution.Bequeath(d); // the Settlers' Heirs of the fallen (EvolutionSystem.cs)
+            if (monsters.IsWild(d)) _sim.Bounties.Fell(d, killer); // its bounty claimed or withdrawn (BountySystem.cs)
             if (killer < 0)
             {
                 if (monsters.IsWild(d)) _sim.Items.Felled(d); // a hero relic a monster's fall drops (DroppedItemSystem)
                 continue;
             }
+            _sim.Bounties.Killed(killer, d); // a monster's bounty grows with each kill (BountySystem.cs)
             Feast(d, killer); // the Orcs' Feast of the fallen (CombatSystem.Feast.cs)
             Lust(d, killer); // the Orcs' Bloodlust (CombatSystem.Bloodlust.cs)
             Tithe(d, killer); // the Fey's Fairy tithe (CombatSystem.Tithe.cs)

@@ -44,6 +44,12 @@ public enum ArmyGoal : byte
     /// once they are well inside it (see <c>ArmySystem.Ambush.cs</c>).
     /// </summary>
     Ambush,
+    /// <summary>
+    /// Hunt the bounties (see <c>ArmySystem.Bounties.cs</c>, <see cref="BountySystem"/>): wait at a spot, and march on the
+    /// monsters with a bounty on them within reach of it that the army can beat, one at a time, for the gold; back to the
+    /// spot once none in reach is worth the risk.
+    /// </summary>
+    HuntBounties,
 }
 
 /// <summary>The battle calls a player still gives an army that fights on its own (see <see cref="ArmySystem"/>).</summary>
@@ -803,6 +809,13 @@ public sealed partial class ArmySystem
             a.Target = target;
             _site = site;
         }
+        else if (a.Goal == ArmyGoal.HuntBounties)
+        {
+            // The same for a bounty claimed (or given up) or a new one gone after (ArmySystem.Bounties.cs).
+            var prey = BountyToHunt(a);
+            if (prey != a.Target) a.Fresh = true;
+            a.Target = prey;
+        }
         if (a.Goal == ArmyGoal.ClearLairs && _hunt is var (haunt, _, _)) KindleWardfires(a, haunt, fit); // ArmySystem.Haunts.cs
         bool fresh = a.Fresh;
         a.Fresh = false;
@@ -1027,6 +1040,9 @@ public sealed partial class ArmySystem
                 if (back.Count > 0) March(a, back, a.StandX, a.StandZ, a.StandX + a.StandX - a.PosX, a.StandZ + a.StandZ - a.PosZ);
                 break;
             }
+            case ArmyGoal.HuntBounties:
+                HuntStep(a, body); // ArmySystem.Bounties.cs
+                break;
             case ArmyGoal.TakeSites:
             {
                 if (_site is { } site)

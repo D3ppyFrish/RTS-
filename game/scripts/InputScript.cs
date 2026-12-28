@@ -444,6 +444,16 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "hurtbounty":
+            {
+                // hurtbounty: the richest wanted monster down to a fifth of its hit points (test mode scripts only).
+                if (main.Sim is not { } sim || sim.Bounties.Posted.Count == 0) return true;
+                var top = sim.Bounties.Posted[0];
+                foreach (var b in sim.Bounties.Posted)
+                    if (b.Gold > top.Gold) top = b;
+                sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, new[] { top.Target }, SandboxAction.Wound));
+                return true;
+            }
             case "hurtwarlord":
             {
                 // hurtwarlord: the newest warlord down to a fifth of his hit points, so he runs (test mode scripts only).
@@ -454,6 +464,21 @@ public sealed class InputScript
                 if (last == null) return true;
                 sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, new[] { last.Pack[0] }, SandboxAction.Wound));
                 return true;
+            }
+            case "lookbounty":
+            {
+                // lookbounty [YAW PITCH DISTANCE]: the camera on the first wanted monster, or else where the last bounty
+                // was claimed (Units/BountySystem.cs).
+                if (main.Sim is not { } sim) return true;
+                int x, z;
+                if (sim.Bounties.Posted.Count > 0 && sim.Units.IndexOf(sim.Bounties.Posted[0].Target) is >= 0 and var at)
+                    (x, z) = (sim.Units.X[at].FloorToInt(), sim.Units.Z[at].FloorToInt());
+                else if (sim.Bounties.Claims.Count > 0) (x, z) = (sim.Bounties.Claims[^1].X, sim.Bounties.Claims[^1].Z);
+                else return true;
+                main.FocusCamera(x, z, parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
             }
             case "lookkraken":
             {
@@ -683,6 +708,17 @@ public sealed class InputScript
                     _ => sim.Combat.SwallowedFreed,
                 }) >= want;
                 _untilWhat = $"oozes to {what} {want} times";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
+            case "untilbounty" when parts.Length > 1:
+            {
+                // untilbounty posted|claimed [N [FRAMES]]: until N bounties have been posted, or claimed, since the match
+                // began (Units/BountySystem.cs), giving up after FRAMES frames.
+                var what = parts[1];
+                int want = Int(parts, 2, 1);
+                _until = () => main.Sim is { } sim && (what == "claimed" ? sim.Bounties.Claims.Count : sim.Bounties.PostedCount) >= want;
+                _untilWhat = $"{want} bounties {what}";
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
@@ -1116,6 +1152,12 @@ public sealed class InputScript
                 {
                     if (sim.Monsters.Impostors.Count == 0 || sim.Units.IndexOf(sim.Monsters.Impostors[^1].Id) is not (>= 0 and var at)) return true;
                     xz = new[] { (sim.Units.X[at].FloorToInt() + 3).ToString(CultureInfo.InvariantCulture), sim.Units.Z[at].FloorToInt().ToString(CultureInfo.InvariantCulture) };
+                }
+                // "bounty" for X,Z: a few columns off the first wanted monster (Units/BountySystem.cs).
+                if (parts[2] == "bounty")
+                {
+                    if (sim.Bounties.Posted.Count == 0 || sim.Units.IndexOf(sim.Bounties.Posted[0].Target) is not (>= 0 and var at)) return true;
+                    xz = new[] { (sim.Units.X[at].FloorToInt() - 4).ToString(CultureInfo.InvariantCulture), sim.Units.Z[at].FloorToInt().ToString(CultureInfo.InvariantCulture) };
                 }
                 sim.Schedule(sim.Tick, new SandboxUnitCommand(PlayerControl.LocalPlayer, owner, parts[1],
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture), n));
