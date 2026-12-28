@@ -306,10 +306,11 @@ public static partial class Sculpted
         ["cave_wyrm"] = LowLit("cave_wyrm", 3f, 1.5f, Color.Color8(180, 120, 255), Color.Color8(226, 196, 255)),
         ["blight_horror"] = LowLit("blight_horror", 3.2f, 2.6f, BlightEye, BlightVein, BlightVeinLight),
         ["dusk_warden"] = LowLit("dusk_warden", 3.2f, 2.6f, Color.Color8(77, 230, 242), Color.Color8(214, 150, 240)),
-        // The siege engines (issue #303, scripts/restyle/siege.py): sculpted at the Meshy models' scale in their
-        // hand-painted way, every faction's; they roll without bobbing and keep their owner's colour.
+        // The siege engines (scripts/restyle/machines.py), every faction's: built beam by beam out of parts that work
+        // (Sculpted.Machines.cs), their owner's colour on banners, shields and pennants.
         ["catapult"] = LowLit("catapult", 1.6f, 0f),
         ["battering_ram"] = LowLit("battering_ram", 1.6f, 0f),
+        ["siege_tower"] = LowLit("siege_tower", 1.6f, 0f),
         // The ships (scripts/restyle/ships.py): sculpted a sixteenth of a block to the voxel in the same hand-painted
         // way, planked hulls with a wale, sails and pennants in their owner's colour and their lanterns lit; each hull's
         // keel sits its sink below the water line and its deck at UnitModels.DeckHeight, where those aboard stand.

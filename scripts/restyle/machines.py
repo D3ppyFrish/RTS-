@@ -1,0 +1,603 @@
+#!/usr/bin/env python3
+"""The siege engines, built as they would be: every beam, plank, wheel, rope and chain a piece of its own, put together
+into parts that move. The catapult's arm turns in its bundle of twisted rope and is wound back by a windlass; the
+battering ram's log swings on its chains; the siege tower's storeys slide up out of one another and its bridge comes
+down on ropes; all of them roll on wheels that turn (game/scripts/Detail/DetailedUnits.Machines.cs moves them).
+
+A model is made of convex pieces (`Kit.hull`: a beam, a plank, a wheel's spoke, a stone), each in a flat colour with a
+little of its own shade on every face, at the low-poly units' scale: 32 units a block, x across, y up from the ground,
+z to the front, the middle of the unit at x = z = 0. Its crew are drawn by the game beside it, so everything they lay
+their hands on is at the height of a man's, about 62 units tall.
+
+Writes to game/models/lowpoly, as scripts/voxel-lowpoly.py does:
+  NAME.msh.gz, NAME_lite.msh.gz   the triangles close up and in the middle distance (fewer sides, no bevels), MSHC;
+  NAME.vox.gz                     the same in voxels, for far away, VOXC;
+  NAME.machine.gz                 its parts, in the layout of scripts/rig-crawler.py's rigs ("RIGM"): what each is
+                                  (KINDS), the part that carries it, the point it turns about and its far end, then
+                                  the part of every voxel and every triangle.
+
+Usage: python3 -B scripts/restyle/machines.py [NAME ...] [--preview=OUT.png]   (default: every machine; needs numpy, scipy)
+"""
+import gzip
+import math
+import os
+import struct
+import sys
+
+import numpy as np
+from scipy.spatial import ConvexHull
+
+LOW = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'game', 'models', 'lowpoly'))
+
+KINDS = ['frame', 'wheel', 'arm', 'stone', 'drum', 'rope', 'log', 'chain', 'storey', 'bridge', 'flag']
+FRAME, WHEEL, ARM, STONE_, DRUM, ROPE_, LOG, CHAIN, STOREY, BRIDGE, FLAG = range(len(KINDS))
+
+BEAM, BEAM_D, BEAM_L = (138, 96, 56), (108, 74, 44), (164, 118, 72)
+PLANK, PLANK_D, PLANK_L = (166, 121, 75), (138, 98, 60), (190, 146, 96)
+IRON, IRON_D, IRON_L = (112, 116, 128), (82, 85, 95), (152, 157, 168)
+ROPE, ROPE_D = (190, 160, 106), (146, 118, 74)
+LEATHER, LEATHER_D = (112, 72, 42), (80, 52, 32)
+HIDE = [(156, 118, 80), (138, 101, 66), (172, 134, 95), (122, 88, 58), (148, 126, 98)]
+STONE, STONE_D, STONE_L = (136, 132, 124), (108, 104, 98), (164, 160, 150)
+BONE = (222, 210, 184)
+TEAM, TEAM_D, TEAM_DD = 'team', 'team_d', 'team_dd'
+SHADE = {TEAM: 255, TEAM_D: 205, TEAM_DD: 160}
+
+
+def unpushed(col, share=0.85):
+    """What to write for a colour to look as it is given: the game pushes a unit's colours richer and apart
+    (DetailShader's pop), which on this much bare timber turns brown to red."""
+    want = np.clip(np.asarray(col, float) / 255, 0, 1)
+    mid = (want - 0.5) / 1.35 + 0.45
+    grey = mid @ (0.299, 0.587, 0.114)
+    got = mid
+    for _ in range(12):                                     # the push depends on how rich the colour is: a few rounds find it
+        t = np.clip((got.max() - got.min() - 0.12) / 0.23, 0, 1)
+        got = grey + (mid - grey) / (1 + 0.5 * t * t * (3 - 2 * t))
+    return tuple(int(v) for v in np.clip(np.round((want + (got - want) * share) * 255), 0, 255))
+
+
+class Kit:
+    """A machine being put together: its parts, and the pieces of each. `lod` 0 is close up, 1 the middle distance."""
+
+    def __init__(self, lod=0, seed=1):
+        self.lod = lod
+        self.rng = np.random.default_rng(seed)
+        self.parts = []                 # (kind, above, joint, end)
+        self.tris, self.cols, self.of = [], [], []
+        self.solid = []                 # (part, planes, lo, hi, colour): the pieces, for the voxels
+
+    def part(self, kind, above, joint, end):
+        self.parts.append((kind, above, tuple(map(float, joint)), tuple(map(float, end))))
+        self.at = len(self.parts) - 1
+        return self.at
+
+    def on(self, part):
+        """The pieces that follow go on this part."""
+        self.at = part
+
+    def shade(self, col, f):
+        if isinstance(col, str): return (int(np.clip(SHADE[col] * f, 60, 255)), 0, 0, 0)
+        return unpushed(np.array(col) * f) + (255,)
+
+    def hull(self, pts, col, jitter=0.06, face=0.035):
+        """The convex piece round these points."""
+        pts = np.asarray(pts, float)
+        h = ConvexHull(pts)
+        tone = 1 + jitter * self.rng.uniform(-1, 1)
+        faces = {}
+        for s, e in zip(h.simplices, h.equations):
+            a, b, c = pts[s]
+            n = np.cross(b - a, c - a)
+            if n @ e[:3] < 0: a, b, c = a, c, b
+            key = tuple(np.round(e, 2))
+            if key not in faces: faces[key] = tone * (1 + face * self.rng.uniform(-1, 1))
+            self.tris.append((a, b, c)); self.cols.append(self.shade(col, faces[key])); self.of.append(self.at)
+        self.solid.append((self.at, np.unique(np.round(h.equations, 4), axis=0), pts.min(0), pts.max(0), self.shade(col, round(tone * 20) / 20)))
+
+    def box(self, x0, y0, z0, x1, y1, z1, col, bevel=0.0, **kw):
+        lo, hi = np.array((x0, y0, z0), float), np.array((x1, y1, z1), float)
+        lo, hi = np.minimum(lo, hi), np.maximum(lo, hi)
+        self.hull(corners(lo, hi, bevel if self.lod == 0 else 0), col, **kw)
+
+    def beam(self, a, b, w, h, col, w2=None, h2=None, bevel=0.0, up=(0, 1, 0), **kw):
+        """A squared beam from a to b, w across and h deep (w2 and h2 at its far end)."""
+        a, b = np.array(a, float), np.array(b, float)
+        f = (b - a) / np.linalg.norm(b - a)
+        side = np.cross(f, up)
+        if np.linalg.norm(side) < 1e-3: side = np.cross(f, (1, 0, 0))
+        side /= np.linalg.norm(side)
+        over = np.cross(side, f)
+        w2, h2 = w if w2 is None else w2, h if h2 is None else h2
+        pts = []
+        cut = bevel if self.lod == 0 else 0
+        for at, ww, hh in ((a, w, h), (b, w2, h2)):
+            for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                if cut:
+                    pts += [at + side * i * (ww / 2 - cut) + over * j * hh / 2, at + side * i * ww / 2 + over * j * (hh / 2 - cut)]
+                else: pts.append(at + side * i * ww / 2 + over * j * hh / 2)
+        self.hull(pts, col, **kw)
+
+    def rod(self, a, b, r, col, sides=8, r2=None, turn=0.5, **kw):
+        """A round piece from a to b."""
+        a, b = np.array(a, float), np.array(b, float)
+        f = (b - a) / np.linalg.norm(b - a)
+        side = np.cross(f, (0, 1, 0))
+        if np.linalg.norm(side) < 1e-3: side = np.array((1.0, 0, 0))
+        side /= np.linalg.norm(side)
+        over = np.cross(side, f)
+        n = sides if self.lod == 0 else max(4, sides * 2 // 3)
+        pts = []
+        for at, rr in ((a, r), (b, r if r2 is None else r2)):
+            for k in range(n):
+                t = (k + turn) * 2 * math.pi / n
+                pts.append(at + (side * math.cos(t) + over * math.sin(t)) * rr)
+        self.hull(pts, col, **kw)
+
+    def ring(self, c, axis, r0, r1, half, col, n=14, turn=0.0, **kw):
+        """A hoop round `axis` (0, 1 or 2) through c: from r0 out to r1, half as wide either way."""
+        n = n if self.lod == 0 else max(8, n * 2 // 3)
+        u, v = [(1, 2), (2, 0), (0, 1)][axis]
+        for k in range(n):
+            pts = []
+            for t in (k + turn, k + 1 + turn):
+                t = t * 2 * math.pi / n
+                for r in (r0, r1):
+                    for s in (-half, half):
+                        p = np.array(c, float)
+                        p[axis] += s; p[u] += r * math.cos(t); p[v] += r * math.sin(t)
+                        pts.append(p)
+            self.hull(pts, col, **kw)
+
+    def blob(self, c, r, col, n=22, lump=0.16, squash=(1, 1, 1), **kw):
+        """A lump of stone."""
+        n = n if self.lod == 0 else max(8, n // 2)
+        pts = []
+        for k in range(n):
+            y = 1 - 2 * (k + 0.5) / n
+            t = k * 2.39996
+            d = math.sqrt(1 - y * y)
+            pts.append(np.array(c) + np.array((d * math.cos(t), y, d * math.sin(t))) * squash * r * (1 - lump * self.rng.random()))
+        self.hull(pts, col, **{'jitter': 0.08, 'face': 0.05, **kw})
+
+    def cord(self, a, b, r, col=ROPE, dark=ROPE_D, turns=6.0, sides=5):
+        """A rope from a to b, its lay showing as lengths of two tones."""
+        a, b = np.array(a, float), np.array(b, float)
+        n = max(1, int(round(np.linalg.norm(b - a) / turns))) if self.lod == 0 else 1
+        for k in range(n):
+            self.rod(a + (b - a) * k / n, a + (b - a) * (k + 1) / n, r, dark if k % 2 else col, sides=sides, jitter=0.03)
+
+    def links(self, a, b, r, col=IRON, dark=IRON_D):
+        """A chain from a to b: flat links, every other one turned across."""
+        a, b = np.array(a, float), np.array(b, float)
+        n = max(2, int(round(np.linalg.norm(b - a) / (3.4 * r)))) if self.lod == 0 else 2
+        for k in range(n):
+            p, q = a + (b - a) * (k - 0.12) / n, a + (b - a) * (k + 1.12) / n
+            wide, thin = 2 * r, 0.8 * r
+            self.beam(p, q, *((wide, thin) if k % 2 else (thin, wide)), dark if k % 2 else col, up=(0, 0, 1), jitter=0.04)
+
+    def wheel(self, frame, x0, x1, y, z, r, spokes=8):
+        """A spoked wheel between x0 and x1 across: an iron tyre with its nails, a wooden rim, spokes and an iron hub."""
+        w = self.part(WHEEL, frame, ((x0 + x1) / 2, y, z), ((x0 + x1) / 2, y + r, z))
+        xm, half = (x0 + x1) / 2, abs(x1 - x0) / 2
+        c = (xm, y, z)
+        self.ring(c, 0, r * 0.90, r, half, IRON_D, n=14, jitter=0.05)
+        self.ring(c, 0, r * 0.68, r * 0.91, half * 0.82, PLANK_D, n=14, jitter=0.10)
+        if self.lod == 0:
+            for k in range(7):                                                  # the tyre's nails: they show it turning
+                t = (k + 0.25) * 2 * math.pi / 7
+                p = np.array((xm, y + math.cos(t) * r * 0.80, z + math.sin(t) * r * 0.80))
+                self.rod(p - (half * 0.98, 0, 0), p + (half * 0.98, 0, 0), r * 0.055, IRON_L, sides=4)
+        for k in range(spokes // 2):
+            t = k * 2 * math.pi / spokes
+            d = np.array((0, math.cos(t), math.sin(t))) * r * 0.74
+            col = PLANK_L if k == 0 else BEAM                                    # one pair paler than the rest
+            self.beam(np.array(c) - d, np.array(c) + d, half * 0.9, r * 0.17, col, up=(1, 0, 0), jitter=0.05)
+        self.rod((x0 - 0.6 * np.sign(x1 - x0), y, z), (x1 + 0.9 * np.sign(x1 - x0), y, z), r * 0.24, IRON, sides=8, r2=r * 0.17)
+        return w
+
+
+def corners(lo, hi, cut):
+    pts = []
+    for i in (0, 1):
+        for j in (0, 1):
+            for k in (0, 1):
+                p = np.array((hi[0] if i else lo[0], hi[1] if j else lo[1], hi[2] if k else lo[2]))
+                s = np.array((-1 if i else 1, -1 if j else 1, -1 if k else 1), float)
+                if cut:
+                    c = min(cut, (hi - lo).min() * 0.3)
+                    for free in range(3):
+                        q = p + s * c
+                        q[free] = p[free]
+                        # an edge taken off all along: two corners of every face
+                        for other in range(3):
+                            if other != free:
+                                t = p.copy(); t[other] += s[other] * c; t[free] += 0
+                                pts.append(t)
+                else: pts.append(p)
+    return pts
+
+
+# --- the catapult -----------------------------------------------------------------------------------------------
+
+def catapult(k):
+    """An onager: a heavy frame on four wheels; an arm set in a bundle of twisted rope between its cheeks, a leather
+    cup at its end; two posts, braced, with a padded bar across the top for the arm to strike; a windlass behind with
+    handspikes to wind it down by, and a rack of stones on the rail. Boards in its owner's colour between the wheels,
+    a band of it round the bar, a pennant."""
+    f = k.part(FRAME, -1, (0, 14, 0), (0, 14, 50))
+    for s in (-1, 1):
+        k.box(s * 14, 12, -70, s * 21, 20.5, 50, BEAM, bevel=1.3)                 # the rails
+        for z in (-70, 45):                                                      # shod in iron at both ends
+            k.box(s * 13.4, 11.4, z, s * 21.6, 21.1, z + 5, IRON_D)
+        k.box(s * 14, 20.5, -9, s * 21, 35, 13, BEAM_D, bevel=1.5)                # the cheeks the bundle is stretched between
+        k.rod((s * 21, 27, 2), (s * 24, 27, 2), 8.5, IRON, sides=10)              # the washers its ends are twisted by
+        k.rod((s * 24, 27, 2), (s * 25.4, 27, 2), 5, IRON_D, sides=8)
+        k.beam((s * 25, 19, -4), (s * 25, 35, 8), 2.4, 2.6, IRON_L)
+        k.box(s * 13.6, 20, 15, s * 21.4, 78, 24, BEAM, bevel=1.4)                # the posts
+        k.box(s * 13, 77, 14.4, s * 22, 80, 24.6, IRON)
+        k.beam((s * 17.5, 19, 47), (s * 17.5, 66, 22), 5.6, 6, BEAM_L, bevel=1)   # braced from the front
+        k.beam((s * 17.5, 19, -16), (s * 17.5, 58, 17), 5, 5.4, BEAM_D, bevel=1)  # and from behind
+        k.box(s * 13.2, 21, 13.8, s * 21.8, 25, 25.2, IRON_D)
+        k.box(s * 14.4, 20.5, -71, s * 20.6, 35, -61, BEAM_D, bevel=1.2)          # the windlass's bearings
+        # Its owner's boards between the wheels, bound in iron.
+        k.box(s * 21, 7, -13, s * 23, 24, 13, TEAM, jitter=0.03)
+        k.box(s * 21.2, 7, -2, s * 23.6, 24, 2, TEAM_D)
+        for z in (-13.6, 11):
+            k.box(s * 20.8, 6, z, s * 24, 25, z + 2.6, IRON_D)
+    for z0, z1 in ((43, 50), (-50, -43), (-3, 4)):                                # tied across
+        k.box(-14, 12.5, z0, 14, 18.6, z1, BEAM_D, bevel=1)
+    for n, (x0, x1) in enumerate(((-13.6, -8.6), (-8.2, -2.9), (-2.5, 2.7), (3.1, 8.3), (8.7, 13.6))):   # a planked bed
+        k.box(x0, 18.6, -47 + (n * 7) % 4, x1, 20.8, -8 - (n * 5) % 3, (PLANK, PLANK_L, PLANK_D)[n % 3])
+        k.box(x0, 18.6, 25 + (n * 3) % 4, x1, 20.8, 46 - (n * 5) % 4, (PLANK_D, PLANK, PLANK_L)[n % 3])
+    # The bar across the posts, its bolster lashed on, a band of its owner's colour either side of it.
+    k.box(-25, 66, 14.6, 25, 76, 24.4, BEAM_L, bevel=1.6)
+    k.hull([(x, y, z) for x in (-11, 11) for y, z in ((64.5, 14.6), (63.5, 9), (67.5, 6), (74.5, 6), (78.5, 9), (77.5, 14.6))], LEATHER, jitter=0.02)
+    for x in (-8, 0, 8):
+        k.hull([(x + d, y, z) for d in (-1, 1) for y, z in ((63.6, 24.8), (62.6, 8.4), (67, 5), (75, 5), (79.4, 8.4), (77.2, 24.8))], ROPE)
+    for s in (-1, 1): k.box(s * 23.2, 65.4, 14, s * 25.8, 76.6, 25, TEAM)
+    # The bundle: strands twisted from cheek to cheek.
+    for n in range(8):
+        t = n * math.pi / 4
+        a = (-14, 27 + 5 * math.cos(t), 2 + 5 * math.sin(t))
+        b = (14, 27 + 5 * math.cos(t + 0.9), 2 + 5 * math.sin(t + 0.9))
+        k.rod(a, b, 3, ROPE if n % 2 else ROPE_D, sides=6)
+    # The rack of stones on the right rail, by the one who loads.
+    k.box(11.5, 20.5, -42, 24, 22, -21, PLANK_D)
+    for z in (-42, -23): k.box(11.5, 22, z, 24, 29, z + 2, PLANK)
+    for x in (11.5, 22.4): k.box(x, 22.6, -42, x + 1.6, 28.4, -21, PLANK_L)
+    for n, (x, y, z) in enumerate(((17.5, 27, -36), (18, 27.5, -27.5), (17, 33.5, -32))):
+        k.blob((x, y, z), 5.4, (STONE, STONE_D, STONE_L)[n], n=16)
+    k.rod((-17.5, 78, 19.5), (-17.5, 108, 19.5), 1.1, BEAM_D, sides=5)             # the pennant's pole
+    k.blob((-17.5, 109, 19.5), 1.9, IRON_L, n=8, lump=0)
+    for z in (32, -32): k.rod((-30, 14, z), (30, 14, z), 2.4, IRON_D, sides=6)     # the axles
+    for z in (32, -32):
+        for s in (-1, 1): k.wheel(f, s * 24.6, s * 30.6, 14, z, 14)
+    # The arm: one stout timber, lashed and banded, from the bundle back to the cup.
+    a = k.part(ARM, f, (0, 27, 2), (0, 34, -50))
+    k.beam((0, 27, 9), (0, 27.6, -20), 8.4, 9.4, BEAM_L, bevel=1.6)
+    k.beam((0, 27.6, -20), (0, 28.2, -46), 8.4, 9.4, BEAM_L, w2=6, h2=6, bevel=1.4)
+    for z in (-12, -20, -28):
+        k.box(-4.8, 22.4, z - 1.5, 4.8, 32.8, z + 1.5, IRON_D if z == -20 else ROPE)
+    k.rod((-13, 27.6, -37), (13, 27.6, -37), 1.7, IRON, sides=6)                   # the bar the windlass hauls on
+    k.ring((0, 32.4, -51), 1, 6.6, 9.4, 3.4, LEATHER, n=10, jitter=0.08)            # the cup
+    k.ring((0, 36.2, -51), 1, 7.2, 10, 1.0, IRON, n=10)
+    k.rod((0, 27, -51), (0, 29.4, -51), 7.4, LEATHER_D, sides=10, r2=9)
+    k.part(STONE_, a, (0, 36, -51), (0, 43, -51))
+    k.blob((0, 36, -51), 7, STONE, n=26, lump=0.14)
+    # The windlass: a drum with coils of rope on it and four handspikes through each end.
+    k.part(DRUM, f, (0, 29, -66), (0, 44, -66))
+    k.rod((-24, 29, -66), (24, 29, -66), 3.6, BEAM_L, sides=8)
+    for s in (-1, 1):
+        for x in (8, 10.6, 13.2): k.ring((s * x, 29, -66), 0, 3, 5.2, 1.2, ROPE if x != 10.6 else ROPE_D, n=9)
+        k.rod((s * 23, 29, -66), (s * 28, 29, -66), 5, IRON_D, sides=8)
+        for t in (0, math.pi / 2):
+            d = np.array((0, math.cos(t), math.sin(t))) * 16
+            c = np.array((s * (25.8 + (0.9 if t else -0.9)), 29, -66))
+            k.beam(c - d, c + d, 2.6, 2.6, PLANK_L if t else PLANK, up=(1, 0, 0))
+    for s in (-1, 1):                                                              # its ropes to the arm, stretched by the game
+        k.part(ROPE_, f, (s * 11, 33, -66), (s * 11, 27.6, -37))
+        k.cord((s * 11, 33, -66), (s * 11, 27.6, -37), 1.2)
+    k.part(FLAG, f, (-17.5, 101, 19.5), (-17.5, 101, -6))
+    k.hull([(-17.5 + d, y, z) for d in (-0.6, 0.6) for y, z in ((107, 18.6), (95, 18.6), (98, -4), (101, -8))], TEAM, jitter=0)
+
+
+# --- the battering ram ------------------------------------------------------------------------------------------
+
+def battering_ram(k):
+    """A great log with an iron ram's head, hung on chains from the ridge of a narrow roof of wet hides on four wheels:
+    the log goes the whole length and out at both ends, and the four who swing it stand outside the posts, so that it and
+    they are seen at it from above. The ridge, the eaves and the hides at the front in its owner's colour, and a shield
+    of it on the gable."""
+    f = k.part(FRAME, -1, (0, 14, 0), (0, 14, 36))
+    zs = (22, -50)                                                                # its two pairs of posts
+    for s in (-1, 1):
+        k.box(s * 16, 11, -80, s * 23, 20, 36, BEAM, bevel=1.3)
+        for z in (-80, 31): k.box(s * 15.4, 10.4, z, s * 23.6, 20.6, z + 5, IRON_D)
+        k.box(s * 16, 76, -72, s * 24, 82, 30, BEAM_D, bevel=1.3)                  # the eaves' timbers
+        for n, z in enumerate(zs):
+            k.box(s * 16.4, 20, z - 4.4, s * 23, 77, z + 4.4, (BEAM_L, BEAM)[n], bevel=1.2)
+            k.box(s * 15.8, 20.5, z - 5, s * 23.6, 24.5, z + 5, IRON_D)
+            k.box(s * 15.8, 68, z - 5, s * 23.6, 71, z + 5, IRON_D)
+            for d in (-1, 1):                                                      # braced under the eaves
+                if n == 0 and d == 1: continue
+                k.beam((s * 19.8, 58, z + d * 3), (s * 19.8, 77, z + d * 20), 3.8, 4, BEAM_D)
+        k.beam((s * 19.8, 19, 16), (s * 19.8, 40, -46), 3.2, 3.4, BEAM_D)           # and across from post to post
+    k.box(-16, 12, 29, 16, 19, 35, BEAM_D, bevel=1)
+    k.box(-16, 12, -79, 16, 19, -73, BEAM_D, bevel=1)
+    for z in zs:
+        k.box(-16, 76.5, z - 3, 16, 82, z + 3, BEAM, bevel=1)                      # tied across at the eaves
+        k.box(-3.4, 82, z - 3, 3.4, 102, z + 3, BEAM_D)
+        for s in (-1, 1): k.beam((s * 15, 81, z), (s * 3, 99, z), 3.6, 4, BEAM_D, up=(0, 0, 1))
+    k.box(-4.4, 100, -74, 4.4, 108, 32, BEAM_L, bevel=1.4)                         # the ridge
+    # The roof: hides laid over one another in rows from the eaves up, their lower edges ragged.
+    rows, long = 3, 4
+    z0, z1 = -75.0, 31.0
+    for s in (-1, 1):
+        for i in range(rows):
+            for j in range(long):
+                a, b = z0 + (z1 - z0) * j / long, z0 + (z1 - z0) * (j + 1) / long
+                lo, hi = i / rows, (i + 1) / rows
+                at = lambda t, lift: (s * (33 - 31 * t), 73 + 37 * t + lift)
+                skew = k.rng.uniform(-2.2, 2.2, 4)
+                lift = 1.2 * (j % 2) + 0.6 * i
+                (xa, ya), (xb, yb) = at(lo - 0.045, lift + 2.4), at(hi, lift)
+                pts = []
+                for (x, y), za, zb in (((xa, ya), a - 1.5 + skew[0], b + 1.5 + skew[1]), ((xb, yb), a - 0.5, b + 0.5)):
+                    pts += [(x, y, za), (x, y, zb), (x - s * 1.4, y - 2.4, za), (x - s * 1.4, y - 2.4, zb)]
+                xm, ym = at(lo - 0.075, lift + 1.2)
+                pts += [(xm, ym, (a + b) / 2 + skew[2])]
+                front = j == long - 1
+                k.hull(pts, (TEAM if i % 2 else TEAM_D) if front else HIDE[int(k.rng.integers(len(HIDE)))], jitter=0.07)
+        k.box(s * 32, 70.5, -72, s * 35, 74.5, 29, TEAM_DD, jitter=0.02)            # the eaves' boards
+        for z in (-48.5, -22, 4.5):                                                 # roped down
+            k.beam((s * 35.4, 70, z), (s * 3, 112, z), 1.6, 1.8, ROPE_D, up=(0, 0, 1))
+    k.hull([(x, y, z) for z in (-77, 34) for x, y in ((-6.5, 106), (0, 113.5), (6.5, 106), (0, 108))], TEAM, jitter=0)
+    # The gable: boards, and a shield in its owner's colour with a bull's horns over it.
+    for n in range(4):
+        y = 82 + n * 5.4
+        w = 33 - 31 * (y + 5 - 73) / 37
+        k.box(-w, y, 26, w, y + 5, 28.4, (PLANK, PLANK_D, PLANK_L)[n % 3])
+    k.rod((0, 90, 28), (0, 90, 31), 9, IRON_D, sides=10)
+    k.rod((0, 90, 30), (0, 90, 32.6), 7.2, TEAM, sides=10, jitter=0)
+    k.blob((0, 90, 33), 2.6, IRON_L, n=10, lump=0)
+    for s in (-1, 1):
+        k.rod((s * 6, 97, 30), (s * 13, 100, 31), 2.2, BONE, sides=6, r2=1.7)
+        k.rod((s * 13, 100, 31), (s * 17, 108, 33), 1.7, BONE, sides=6, r2=0.4)
+    for z in zs:
+        k.rod((-31, 14, z), (31, 14, z), 2.4, IRON_D, sides=6)
+    for z in zs:
+        for s in (-1, 1): k.wheel(f, s * 25, s * 31, 14, z, 14)
+    # Two pairs of chains from the ridge to the log.
+    for z in (4, -34):
+        k.part(CHAIN, f, (0, 100, z), (0, 45, z))
+        for s in (-1, 1): k.links((s * 7, 100, z), (s * 8.6, 47, z), 1.5)
+    log = k.part(LOG, f, (0, 45, -24), (0, 45, 50))
+    tree = (118, 80, 46)
+    for a, b, r, r2 in ((-94, -40, 8.4, 9), (-40, 8, 9, 9.4), (8, 36, 9.4, 9.2)):
+        k.rod((0, 45, a), (0, 45, b), r, tree, sides=9, r2=r2, face=0.09)
+    k.rod((0, 45, -95.4), (0, 45, -94), 7.2, (196, 160, 108), sides=9)
+    for z in (-88, -56, -34, 4, 26):
+        k.ring((0, 45, z), 2, 8.6, 10.6, 2.2, IRON if z not in (-34, 4) else IRON_D, n=9)
+    for z in (-76, -12):                                                            # the pegs it is swung by
+        k.rod((-37, 46, z), (37, 46, z), 2, PLANK_L, sides=6)
+        for s in (-1, 1): k.rod((s * 24, 46, z), (s * 25.4, 46, z), 2.7, IRON_D, sides=6)
+    # Its head: an iron cap, a brow, a blunt muzzle, and horns curled right round.
+    k.rod((0, 45, 33), (0, 45, 42), 11, IRON_D, sides=9)
+    k.hull([(x, y, z) for x, y, z in ((-9.5, 53, 40), (9.5, 53, 40), (-10.5, 45, 40), (10.5, 45, 40), (-8, 36, 40), (8, 36, 40),
+                                      (-6.5, 51, 48), (6.5, 51, 48), (-6, 38, 50), (6, 38, 50), (-4.6, 47, 53), (4.6, 47, 53), (-4.4, 39, 53), (4.4, 39, 53))], IRON, face=0.06)
+    for s in (-1, 1):
+        k.box(s * 5.4, 47.6, 47.4, s * 8.6, 49.6, 49.8, IRON_D)                     # its eyes
+        last = None
+        n = 9 if k.lod == 0 else 5
+        for m in range(n + 1):
+            t = m / n * 4.6
+            r = 8.6 - 4.6 * m / n
+            p = np.array((s * (9.5 + 4.2 * m / n), 47.5 + r * math.cos(t - 0.3), 40.5 - r * math.sin(t - 0.3)))
+            if last is not None: k.rod(last, p, 3.4 - 2.4 * (m - 1) / n, IRON_L if m % 2 else IRON, sides=6, r2=3.4 - 2.4 * m / n)
+            last = p
+
+
+# --- the siege tower --------------------------------------------------------------------------------------------
+
+FLOOR, LIFT = 94, 60                 # the top floor's height with every storey down, and how far each can be raised
+
+
+def siege_tower(k):
+    """A tower on four wheels in four storeys, each standing inside the one below it and wound up out of it by ropes, so
+    it is as tall as the wall it comes to; planked and hung with hides against fire, open behind where a ladder goes
+    up each storey; a floor on top behind a breastwork in its owner's colour, and a bridge that drops onto the wall."""
+    f = k.part(FRAME, -1, (0, 12, 0), (0, 12, 14))
+    cz = -24                                                                        # its middle: its front stands at the wall's foot
+    half = (36, 31.5, 27, 22.5)
+    top = (78, 83, 88, FLOOR)
+    k.box(-40, 10, cz - 44, 40, 16, cz - 37, BEAM_D, bevel=1.2)
+    k.box(-34, 10, cz + 30, 34, 16, cz + 36, BEAM_D, bevel=1.2)
+    for s in (-1, 1):
+        k.box(s * 29, 9, cz - 46, s * 37, 17, cz + 37, BEAM, bevel=1.3)
+        for z in (cz - 46, cz + 32): k.box(s * 28.4, 8.4, z, s * 37.6, 17.6, z + 5, IRON_D)
+        k.box(s * 26, 24, cz - 60, s * 32, 32, cz - 34, BEAM_L, bevel=1.1)          # the handles it is pushed by
+        k.box(s * 26, 16, cz - 46, s * 32, 32, cz - 40, BEAM_D)
+    k.rod((-34, 28, cz - 57), (34, 28, cz - 57), 2.4, PLANK_L, sides=7)
+    storeys = [f]
+    for i in range(4):
+        if i: storeys.append(k.part(STOREY, storeys[-1], (0, 10, cz), (0, top[i], cz)))
+        w, y0, y1 = half[i], 16 if i == 0 else 10, top[i]
+        post = 5.4 - 0.5 * i
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                k.box(sx * w, y0, cz + sz * w, sx * (w - post), y1, cz + sz * (w - post), BEAM if (sx * sz > 0) else BEAM_L, bevel=1)
+        for y in (y1 - 4.5, (y0 + y1) / 2 + 4):                                      # girts round it
+            for sx in (-1, 1): k.box(sx * (w + 0.4), y, cz - w, sx * (w - 3), y + 4.5, cz + w, BEAM_D)
+            k.box(-w, y, cz + w + 0.4, w, y + 4.5, cz + w - 3, BEAM_D)
+            if y > (y0 + y1) / 2 + 5: k.box(-w, y, cz - w - 0.4, w, y + 4.5, cz - w + 3, BEAM_D)
+        # Hides and planks on the two sides and the front.
+        n = 4 if i < 3 else 3
+        for sx in (-1, 1):
+            for j in range(n):
+                a = cz - w + post + (2 * w - 2 * post) * j / n
+                b = cz - w + post + (2 * w - 2 * post) * (j + 1) / n
+                for r, (lo, hi) in enumerate(((y0, (y0 + y1) / 2 + 2), ((y0 + y1) / 2 - 1, y1 - 2))):
+                    col = HIDE[int(k.rng.integers(len(HIDE)))] if (j + r + i) % 3 else (PLANK_D if r else PLANK)
+                    o = 0.5 * ((j + r) % 2)
+                    k.hull([(sx * (w - 2 + o + d), y, z) for d in (0, 1.6) for y, z in
+                            ((lo + k.rng.uniform(-1, 1), a - 0.4), (lo + k.rng.uniform(-1, 1), b + 0.4), (hi, a - 0.4), (hi, b + 0.4))], col)
+        for j in range(n):
+            a = -w + post + (2 * w - 2 * post) * j / n
+            b = -w + post + (2 * w - 2 * post) * (j + 1) / n
+            k.box(a - 0.3, y0, cz + w - 2.4, b + 0.3, y1 - 2, cz + w - 0.6 + 0.6 * (j % 2), PLANK_D if j % 2 else PLANK)
+        # Open behind: a ladder up it, and a brace across either side.
+        for sx in (-1, 1):
+            k.box(sx * 7, y0, cz - w + 1, sx * 9.4, y1, cz - w + 3.4, PLANK_L)
+            k.beam((sx * (w - 3), y0 + 2, cz - w + 2), (sx * 10, y1 - 5, cz - w + 2), 2.6, 3, BEAM_D, up=(0, 0, 1))
+        for y in np.arange(y0 + 6, y1 - 2, 9.5): k.box(-7, y, cz - w + 1.4, 7, y + 2.4, cz - w + 3.2, PLANK)
+    s3, w = storeys[3], half[3]
+    k.on(s3)
+    for n in range(5):                                                               # the floor, a hatch in it in front
+        a = -w + 2 * w * n / 5
+        k.box(a, FLOOR - 1, cz - w, a + 2 * w / 5 - 0.5, FLOOR + 1.4, cz + (w if n in (0, 4) else 2), (PLANK, PLANK_L, PLANK_D)[n % 3])
+    for sx in (-1, 1):                                                               # the breastwork: posts, boards, its owner's colour
+        for sz in (-1, 1): k.box(sx * w, FLOOR, cz + sz * w, sx * (w - 4), FLOOR + 27, cz + sz * (w - 4), BEAM_L, bevel=1)
+        k.box(sx * (w + 0.6), FLOOR + 2, cz - w + 3, sx * (w - 1.8), FLOOR + 19, cz + w - 3, TEAM, jitter=0.03)
+        k.box(sx * (w + 1), FLOOR + 9, cz - w + 1, sx * (w - 2.2), FLOOR + 12, cz + w - 1, IRON_D)
+        k.box(sx * (w + 1), FLOOR + 19, cz - w, sx * (w - 3), FLOOR + 22.5, cz + w, BEAM_D)
+        for z in (cz - 10, cz + 6): k.box(sx * (w + 0.8), FLOOR + 22, z - 4, sx * (w - 2), FLOOR + 29, z + 4, PLANK)
+    k.box(-w + 3, FLOOR + 2, cz - w - 0.6, w - 3, FLOOR + 19, cz - w + 1.8, TEAM_D, jitter=0.03)
+    k.box(-w, FLOOR + 19, cz - w - 1, w, FLOOR + 22.5, cz - w + 3, BEAM_D)
+    k.rod((-w + 2, FLOOR + 20, cz - w + 2), (-w + 2, FLOOR + 58, cz - w + 2), 1.2, BEAM_D, sides=5)
+    k.blob((-w + 2, FLOOR + 59, cz - w + 2), 2, IRON_L, n=8, lump=0)
+    hz = cz + w + 2                                                                  # the bridge's hinge
+    k.rod((-17, FLOOR, hz), (17, FLOOR, hz), 1.8, IRON, sides=6)
+    k.part(BRIDGE, s3, (0, FLOOR, hz), (0, FLOOR + 46, hz))                           # drawn up: it stands on its end
+    for n in range(4):
+        a = -15 + 30 * n / 4
+        k.box(a, FLOOR, hz - 1.4, a + 7.1, FLOOR + 44 + (n * 5) % 3, hz + 1.4, (PLANK, PLANK_L, PLANK_D)[n % 3])
+    for y in (4, 16, 28, 40): k.box(-15.6, FLOOR + y, hz + 1.2, 15.6, FLOOR + y + 3.4, hz + 3.2, BEAM_D)
+    for s in (-1, 1):
+        k.box(s * 15, FLOOR + 1, hz - 3.4, s * 17, FLOOR + 45, hz + 2, BEAM)           # its kerbs
+        k.beam((s * 9, FLOOR + 43, hz + 1), (s * 9, FLOOR + 50, hz + 4.5), 2.4, 2, IRON, w2=1, h2=0.8)   # and the hooks that bite the wall
+    for s in (-1, 1):
+        k.part(ROPE_, s3, (s * (w - 2), FLOOR + 27, cz + w - 2), (s * 16, FLOOR + 42, hz))
+        k.cord((s * (w - 2), FLOOR + 27, cz + w - 2), (s * 16, FLOOR + 42, hz), 1.0, col=IRON, dark=IRON_D, turns=4)
+    k.part(FLAG, s3, (-w + 2, FLOOR + 50, cz - w + 2), (-w + 2, FLOOR + 50, cz - w - 26))
+    k.hull([(-w + 2 + d, y, z) for d in (-0.6, 0.6) for y, z in ((FLOOR + 57, cz - w + 1), (FLOOR + 42, cz - w + 1), (FLOOR + 45, cz - w - 24), (FLOOR + 50, cz - w - 28))], TEAM, jitter=0)
+    # A windlass in the back of its foot winds the storeys up.
+    k.part(DRUM, f, (0, 40, cz - 40), (0, 54, cz - 40))
+    k.rod((-34, 40, cz - 40), (34, 40, cz - 40), 3.4, BEAM_L, sides=8)
+    for s in (-1, 1):
+        for x in (13, 15.6, 18.2): k.ring((s * x, 40, cz - 40), 0, 3, 5, 1.2, ROPE if x != 15.6 else ROPE_D, n=8)
+        for t in (0, math.pi / 2):
+            d = np.array((0, math.cos(t), math.sin(t))) * 14
+            c = np.array((s * (38 + (0.9 if t else -0.9)), 40, cz - 40))
+            k.beam(c - d, c + d, 2.6, 2.6, PLANK_L if t else PLANK, up=(1, 0, 0))
+        k.on(f)
+        k.box(s * 29, 16, cz - 44, s * 34, 45, cz - 36, BEAM_D, bevel=1)
+        k.on(len(k.parts) - 1)
+    for z in (cz - 30, cz + 22):
+        k.on(f)
+        k.rod((-46, 12, z), (46, 12, z), 2.2, IRON_D, sides=6)
+        for s in (-1, 1): k.wheel(f, s * 39.4, s * 45.4, 12, z, 12)
+
+
+MACHINES = {'catapult': catapult, 'battering_ram': battering_ram, 'siege_tower': siege_tower}
+
+
+# --- writing them -----------------------------------------------------------------------------------------------
+
+def voxels(k):
+    """The pieces in voxels, on a grid with the unit's middle in its own: cells (x, y, z), palette and each one's part."""
+    lo = np.min([s[2] for s in k.solid], 0)
+    hi = np.max([s[3] for s in k.solid], 0)
+    hx, hz = (int(math.ceil(max(-lo[a], hi[a]))) + 1 for a in (0, 2))
+    shape = (2 * hx, int(math.ceil(hi[1])) + 1, 2 * hz)
+    cells, part, pal = np.zeros(shape, np.uint8), np.zeros(shape, np.uint8), []
+    for p, planes, a, b, col in k.solid:
+        col = (col[0], 0, col[0]) if col[3] == 0 else tuple(col[:3])
+        col = tuple(int(round(v / 6) * 6) for v in col) if col[1] or col[2] != col[0] else col
+        if col not in pal:
+            if len(pal) < 250: pal.append(col)
+            else: col = min(pal, key=lambda q: sum((u - v) ** 2 for u, v in zip(q, col)) + (1e6 if (q[1] == 0) != (col[1] == 0) else 0))
+        i0 = np.maximum(np.floor(a - 0.5).astype(int) + (hx, 0, hz), 0)
+        i1 = np.minimum(np.ceil(b + 0.5).astype(int) + (hx, 0, hz), np.array(shape))
+        g = np.stack(np.meshgrid(*[np.arange(i0[d], i1[d]) for d in range(3)], indexing='ij'), -1) + 0.5 - (hx, 0, hz)
+        inside = (g @ planes[:, :3].T + planes[:, 3] <= 0.42).all(-1)
+        box = tuple(slice(i0[d], i1[d]) for d in range(3))
+        cells[box][inside] = pal.index(col) + 1
+        part[box][inside] = p + 1
+    return cells, pal, part, (hx, hz)
+
+
+def pack(path, data):
+    with gzip.GzipFile(path, 'wb', mtime=0) as fh: fh.write(bytes(data))
+
+
+def write(name, make):
+    near, lite = Kit(0, seed=len(name)), Kit(1, seed=len(name))
+    make(near); make(lite)
+    assert near.parts == lite.parts
+    cells, pal, part, (hx, hz) = voxels(near)
+    X, Y, Z = cells.shape
+    pack(f'{LOW}/{name}.vox.gz', b'VOXC' + struct.pack('<4i', X, Y, Z, len(pal)) + bytes(np.array(pal, np.uint8)) + cells.transpose(2, 1, 0).tobytes())
+    shift = np.array((hx, 0, hz), float)
+    for k, suffix in ((near, ''), (lite, '_lite')):
+        v = (np.array(k.tris) + shift).astype('<f4')                                 # triangles, corners, xyz
+        out = np.zeros((len(v), 3), dtype=[('p', '<f4', 3), ('c', 'u1', 4)])
+        out['p'] = v
+        out['c'] = np.array(k.cols, np.uint8)[:, None]
+        pack(f'{LOW}/{name}{suffix}.msh.gz', b'MSHC' + struct.pack('<i', len(v)) + out.tobytes())
+    b = bytearray(b'RIGM' + struct.pack('<i', 1) + struct.pack('<ff', Y, Z) + struct.pack('<i', len(near.parts)))
+    for kind, above, joint, end in near.parts:
+        b += struct.pack('<ii', kind, above) + struct.pack('<3f', *(np.array(joint) + shift)) + struct.pack('<3f', *(np.array(end) + shift))
+    b += struct.pack('<3i', X, Y, Z) + part.transpose(2, 1, 0).tobytes()
+    for k in (near, lite):
+        b += struct.pack('<i', len(k.of)) + bytes(p + 1 for p in k.of) + bytes(3 * len(k.of))
+    pack(f'{LOW}/{name}.machine.gz', b)
+    print(f'{name}: {len(near.parts)} parts, {len(near.tris)} triangles close up, {len(lite.tris)} further out, {X}x{Y}x{Z} voxels, {len(pal)} colours')
+    return near
+
+
+def preview(path, kits):
+    """Each from the side, the front, behind and above a corner, flat-shaded."""
+    from PIL import Image, ImageDraw
+    S, tiles = 4, []
+    views = ((90, 0), (0, 0), (180, 0), (35, 35))
+    for name, k in kits:
+        t = np.array(k.tris)
+        c = np.array(k.cols, float)
+        team = c[:, 3] == 0
+        c[team, 1] = c[team, 0] * 0.16; c[team, 2] = c[team, 0] * 0.2
+        row = []
+        for yaw, pitch in views:
+            a, b = math.radians(yaw), math.radians(pitch)
+            R = np.array(((math.cos(a), 0, -math.sin(a)), (math.sin(a) * -math.sin(b), math.cos(b), -math.cos(a) * math.sin(b)),
+                          (math.sin(a) * math.cos(b), math.sin(b), math.cos(a) * math.cos(b))))
+            p = t @ R.T
+            n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+            n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
+            lo, hi = p.min((0, 1)), p.max((0, 1))
+            im = Image.new('RGB', (int((hi[0] - lo[0]) * S) + 8, int((hi[1] - lo[1]) * S) + 8), (58, 92, 60))
+            d = ImageDraw.Draw(im)
+            light = 0.5 + 0.5 * np.clip(n @ (np.array((0.35, 0.75, 0.55)) / 1.0), 0, 1)
+            for i in np.argsort(p[:, :, 2].max(1) + p[:, :, 2].mean(1)):
+                if n[i, 2] <= 0: continue
+                d.polygon([((q[0] - lo[0]) * S + 4, (hi[1] - q[1]) * S + 4) for q in p[i]], fill=tuple(int(min(255, v * light[i])) for v in c[i, :3]))
+            row.append(im)
+        tile = Image.new('RGB', (sum(i.width for i in row) + 24, max(i.height for i in row)), (58, 92, 60))
+        x = 0
+        for i in row: tile.paste(i, (x, tile.height - i.height)); x += i.width + 8
+        tiles.append(tile)
+    out = Image.new('RGB', (max(t.width for t in tiles), sum(t.height for t in tiles)), (58, 92, 60))
+    y = 0
+    for t in tiles: out.paste(t, (0, y)); y += t.height
+    out.save(path)
+
+
+def main(argv):
+    shown = [a.split('=', 1)[1] for a in argv if a.startswith('--preview=')]
+    names = [a for a in argv if not a.startswith('--')] or list(MACHINES)
+    kits = [(n, write(n, MACHINES[n])) for n in names]
+    if shown: preview(shown[0], kits)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

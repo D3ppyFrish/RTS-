@@ -190,6 +190,10 @@ public partial class UnitRenderer : Node3D
     // per unit id the walk cycle's phase and how much of a stride it is taking.
     private DetailedUnits _detail = null!;
     private string[][] _modelByOwnerDef = Array.Empty<string[]>();
+    /// <summary>The model of each side's workers, who crew its siege engines.</summary>
+    private string[] _crewByOwner = Array.Empty<string>();
+    /// <summary>The model of the workers who crew the siege engines of the lab (--lab-crew=dwarves/worker).</summary>
+    public static string LabCrew = "worker";
     private float[] _phaseById = new float[1024];
     private float[] _strideById = new float[1024];
     /// <summary>How far each flyer is on the wing (0 standing, 1 flying) and into a dive (0..1), smoothed.</summary>
@@ -283,6 +287,9 @@ public partial class UnitRenderer : Node3D
 
     /// <summary>For scripted tests: those that hang in the air drawn on their bones and what they were drawn doing (see <see cref="DetailedUnits.DescribeHoverers"/>).</summary>
     public string DescribeHoverers() => _detail.DescribeHoverers();
+
+    /// <summary>For scripted tests: the siege engines drawn with their parts working, their crews, and what they were drawn doing (see <see cref="DetailedUnits.DescribeMachines"/>).</summary>
+    public string DescribeMachines() => _detail.DescribeMachines();
 
     /// <summary>For scripted tests: models with wings on their backs drawn with them on bones, and their wing beats (see <see cref="DetailedUnits.DescribeWings"/>).</summary>
     public string DescribeWings() => _detail.DescribeWings();
@@ -652,6 +659,7 @@ public partial class UnitRenderer : Node3D
         if (u.ShieldWall[i]) return (u.WallX[i].ToFloat(), u.WallZ[i].ToFloat());
         // A siege tower faces the wall its bridge is let down onto.
         if (BridgeDown(i) is { } bridge) return (bridge.FaceX + 0.5f - x, bridge.FaceZ + 0.5f - z);
+        if (TowerAt(i, out var wall) && wall.X >= 0) return (wall.X + 0.5f - x, wall.Z + 0.5f - z);
         bool moving = dx * dx + dz * dz > 1e-5f;
         // Standing cover for an archer (CombatSystem.Combos.cs): it faces the shooter, its shield between them.
         if (!moving && u.Covering[i] != 0 && u.IndexOf(u.CoverFrom[i]) is var shooter && shooter >= 0)
@@ -672,12 +680,32 @@ public partial class UnitRenderer : Node3D
         return (0, 0);
     }
 
+    /// <summary>
+    /// How high (metres) the ground lies round <paramref name="p"/> (metres, about on the ground), the step from one level to
+    /// the next smoothed to a slope: for a siege engine's wheels and its crew's feet. Ground more than two levels up or
+    /// down (a wall, a pit) does not count.
+    /// </summary>
+    private float GroundNear(Vector3 p)
+    {
+        float bs = ChunkMesher.BlockSize, x = p.X / bs - 0.5f, z = p.Z / bs - 0.5f;
+        int x0 = Mathf.FloorToInt(x), z0 = Mathf.FloorToInt(z), level = Mathf.RoundToInt(p.Y / bs);
+        float fx = x - x0, fz = z - z0;
+        float At(int cx, int cz)
+        {
+            cx = Math.Clamp(cx, 0, _sim.World.SizeX - 1);
+            cz = Math.Clamp(cz, 0, _sim.World.SizeZ - 1);
+            int stand = Walk.NearestStandLevel(_sim.World, cx, cz, level, 2);
+            return stand < 0 ? level : stand;
+        }
+        return Mathf.Lerp(Mathf.Lerp(At(x0, z0), At(x0 + 1, z0), fx), Mathf.Lerp(At(x0, z0 + 1), At(x0 + 1, z0 + 1), fx), fz) * bs;
+    }
+
     /// <summary>Turns a yaw towards <paramref name="target"/>: easing in as it gets close, at most <see cref="TurnPerSecond"/>.</summary>
-    private static float TurnTowards(float yaw, float target, float delta)
+    private static float TurnTowards(float yaw, float target, float delta, float pace = 1f)
     {
         float diff = Mathf.Wrap(target - yaw, -Mathf.Pi, Mathf.Pi);
-        float step = diff * (1f - Mathf.Exp(-delta * 12f));
-        float most = TurnPerSecond * delta;
+        float step = diff * (1f - Mathf.Exp(-delta * 12f * pace));
+        float most = TurnPerSecond * pace * delta;
         return yaw + Math.Clamp(step, -most, most);
     }
     private float _time;
@@ -786,13 +814,16 @@ void fragment() {
             new Vector3(sim.World.SizeX + 16, sim.World.SizeY + 16, sim.World.SizeZ + 16) * ChunkMesher.BlockSize);
         _batchByOwnerDef = new Batch[Simulation.WildPlayer + 1][];
         _modelByOwnerDef = new string[Simulation.WildPlayer + 1][];
+        _crewByOwner = new string[Simulation.WildPlayer + 1];
         _worldBox = worldBox;
         _detail = new DetailedUnits();
         AddChild(_detail);
         _detail.Init(worldBox);
+        _detail.Ground = GroundNear;
         for (int owner = 0; owner <= Simulation.WildPlayer; owner++)
         {
             string faction = sim.Economy.Faction(owner).Id;
+            _crewByOwner[owner] = UnitModels.ForFaction("worker", faction);
             var row = _batchByOwnerDef[owner] = new Batch[defs.Count];
             var models = _modelByOwnerDef[owner] = new string[defs.Count];
             for (int d = 0; d < defs.Count; d++)
@@ -815,6 +846,7 @@ void fragment() {
                 row[d] = batch;
             }
         }
+        foreach (int player in sim.Match.Players) _detail.WarmCrew(_crewByOwner[player]);
         var loads = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -1120,7 +1152,7 @@ void fragment() {
             if (_acts.Count > 0 && defs[u.Def[i]].Boss != null && MoveFacing(id, out var mark)) (fx, fz) = (mark.X / bs - x, mark.Z / bs - z);
             // And to the ground it is moving.
             if (conjuring && dx * dx + dz * dz < 1e-5f) (fx, fz) = (castAt.X / bs - x, castAt.Z / bs - z);
-            if (fx * fx + fz * fz > 1e-6f) _yawById[id] = TurnTowards(_yawById[id], Mathf.Atan2(fx, fz), delta);
+            if (fx * fx + fz * fz > 1e-6f) _yawById[id] = TurnTowards(_yawById[id], Mathf.Atan2(fx, fz), delta, IsEngine(defs[u.Def[i]]) ? HeavyTurn : 1f);
             float yaw = _yawById[id];
             // Molting: it shudders where it stands, its shell splitting, and is drawn pale until the new one hardens.
             float pale = 0f;
@@ -1363,6 +1395,13 @@ void fragment() {
                     (mo.Flinch, mo.FlinchX, mo.FlinchZ) = (knock.F, knock.X * c - knock.Z * s, knock.X * s + knock.Z * c);
                 else mo.Flinch = 0f;
                 mo.Flourish = Math.Max(_flourishes.GetValueOrDefault(id), cheer);
+                if (IsEngine(def))
+                {
+                    // A siege engine: its crew, and for a tower the wall it lets its bridge down onto.
+                    mo.Crew = _crewByOwner[u.Owner[i] & 7];
+                    (mo.Reach, mo.Lower) = TowerAt(i, out var wall) ? (wall.Rungs * bs, wall.Down < 1f ? wall.Down + alpha / EconomySystem.TowerDeployTicks : 1f) : (0f, 0f);
+                    if (def.Ram) mo.Room = RoomAhead(i, x, z, yaw) * bs;
+                }
                 if (def.Boss != null) BossMove(id, ref mo);
                 (mo.Kneel, mo.Bound) = _captiveById.TryGetValue(id, out var cap) ? (cap.Kneel, cap.Bound) : (0f, 0f);
                 if (mo.Kneel > 0f) at.Y += 0.35f * mo.Kneel * bs; // the detailed rig kneels on its own legs
@@ -1398,6 +1437,10 @@ void fragment() {
             // A siege tower with its bridge down is drawn as tall as the wall it reaches, the bridge level with the top.
             float tall = BridgeDown(i) is { } bridge ? bridge.Rungs * 8f / UnitModels.TowerBridgeVoxels : 1f;
             Write(b, c, s, x * bs, (y + lift) * bs, z * bs, team, pale, sick, asleep, tall);
+            // Too far off for a siege engine's parts to be told, its crew are still seen at it.
+            if (detailed && IsEngine(defs[u.Def[i]]) && _batches.TryGetValue(_crewByOwner[u.Owner[i] & 7], out var crew))
+                foreach (var stand in _detail.CrewStands(model))
+                    Write(crew, c, s, (x + stand.X * c + stand.Y * s) * bs, y * bs, (z - stand.X * s + stand.Y * c) * bs, team);
         }
         DrawCorpses(alpha, detailed && camera != null, eye);
         foreach (var town in _sim.Cities.Towns)
@@ -1484,12 +1527,22 @@ void fragment() {
         if (mo.Wake > 0f) mo.Fly *= Mathf.SmoothStep(0.6f, 1f, mo.Wake);
     }
 
+    /// <summary>Seconds a siege tower of the lab takes to come to its wall and leave it again.</summary>
+    private const float TowerLoopSeconds = 11f;
+
     /// <summary>What poser <paramref name="k"/> is doing now (see <see cref="Poser"/>), and which round of its loop it is on.</summary>
     private (DetailedUnits.Motion Motion, int Round) PoseOf(in Poser p, int k)
     {
         int id = -1000 - k;
-        var mo = new DetailedUnits.Motion { Style = p.Style, Finisher = -1, Period = p.Period, Since = 100f };
+        var mo = new DetailedUnits.Motion { Style = p.Style, Finisher = -1, Period = p.Period, Since = 100f, Crew = LabCrew };
         float t = _time + k * 0.07f;
+        if (p.Mode == "strike" && p.Model == "siege_tower")
+        {
+            // Come to a wall (each along the row to a higher one), its bridge let down, left a while, and up again.
+            float u = Mathf.PosMod(t, TowerLoopSeconds), down = EconomySystem.TowerDeployTicks / (float)Simulation.TicksPerSecond;
+            if (u > 1.5f && u < TowerLoopSeconds - 3f) (mo.Reach, mo.Lower) = ((3 + 2 * p.Kind) * ChunkMesher.BlockSize, Math.Min(1f, (u - 1.5f) / down));
+            return (mo, 0);
+        }
         float pace = 4f * Mathf.Tau / _detail.StrideBlocks(p.Model); // the walk cycle at four blocks a second
         switch (p.Mode)
         {
@@ -1869,7 +1922,7 @@ void fragment() {
                         break;
                     }
             float turn = 0f;
-            if (away > 0.05f && !d.Bled)
+            if (away > 0.05f && !d.Bled && !IsEngine(def))
                 turn = Math.Clamp(Mathf.Wrap((forward ? Mathf.Atan2(ax, az) : Mathf.Atan2(-ax, -az)) - yaw, -Mathf.Pi, Mathf.Pi), -1.1f, 1.1f);
             var doing = posed ? _motionById[d.Id] : new DetailedUnits.Motion { Since = 100f };
             (doing.Flinch, doing.Flourish, doing.Guard, doing.Jolt, doing.Finisher) = (0f, 0f, 0f, 0f, -1);
@@ -1895,8 +1948,8 @@ void fragment() {
                 Wreck = def.Machine || def.SiegeTower,
                 Boat = def.IsBoat,
                 Slow = FallPace(def.Model),
-                PushX = away > 0.05f ? ax / away * push : 0f,
-                PushZ = away > 0.05f ? az / away * push : 0f,
+                PushX = away > 0.05f && !def.SiegeTower ? ax / away * push : 0f,
+                PushZ = away > 0.05f && !def.SiegeTower ? az / away * push : 0f,
                 Hop = away > 0.05f ? hop : 0f,
                 Drop = def.Flies ? Math.Max(0f, (was.Seen ? was.Y : d.Y) - _sim.Movement.GroundUnder((int)MathF.Floor(x), (int)MathF.Floor(z))) : 0f,
             });
@@ -2053,6 +2106,53 @@ void fragment() {
     /// <summary>The bridge a siege tower has let down onto a wall, or null (not a tower, or its bridge is up).</summary>
     private Rts.Sim.Economy.Ladder? BridgeDown(int i) =>
         _sim.Content.Units[_sim.Units.Def[i]].SiegeTower ? _sim.Economy.TowerLadder(_sim.Units.Id[i]) : null;
+
+    /// <summary>
+    /// The wall siege tower i stands at, bridge down or on its way down: the column (x, z) it lets it onto (-1 when that has
+    /// just gone), how high over the tower's foot its top is (blocks), and how far down the bridge is (0..1). False
+    /// for a tower at no wall, and anything else.
+    /// </summary>
+    private bool TowerAt(int i, out (int X, int Z, int Rungs, float Down) wall)
+    {
+        wall = (-1, -1, 0, 0f);
+        var u = _sim.Units;
+        if (!_sim.Content.Units[u.Def[i]].SiegeTower) return false;
+        if (_sim.Economy.TowerLadder(u.Id[i]) is { } bridge)
+        {
+            wall = (bridge.FaceX, bridge.FaceZ, bridge.Rungs, 1f);
+            return true;
+        }
+        int ticks = _sim.Economy.TowerDeploying(u.Id[i]);
+        if (ticks <= 0 || !_sim.Economy.TowerFace(u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), out int fx, out int fz, out int top)) return false;
+        wall = (fx, fz, top - u.Y[i], Math.Min(0.999f, ticks / (float)EconomySystem.TowerDeployTicks));
+        return true;
+    }
+
+    /// <summary>
+    /// How far ahead (blocks) of unit i, at column (x, z) and facing <paramref name="yaw"/>, something solid stands higher than
+    /// it could step up onto, or the building it attacks does; 0 when nothing does within three blocks.
+    /// </summary>
+    private float RoomAhead(int i, float x, float z, float yaw)
+    {
+        var u = _sim.Units;
+        float ax = MathF.Sin(yaw), az = MathF.Cos(yaw);
+        var goal = u.TargetBuilding[i] != 0 ? _sim.Buildings.Get(u.TargetBuilding[i]) : null;
+        int y = u.Y[i];
+        bool Solid(int bx, int by, int bz) => _sim.World.Get(bx, by, bz) is var block && BlockInfo.IsSolid(block) && !BlockInfo.IsLeaves(block);
+        for (float go = 0.1f; go < 3f; go += 0.1f)
+        {
+            int bx = Mathf.FloorToInt(x + ax * go), bz = Mathf.FloorToInt(z + az * go);
+            if (Solid(bx, y, bz) && Solid(bx, y + 1, bz)) return go;
+            if (goal != null && bx >= goal.X && bx <= goal.MaxX && bz >= goal.Z && bz <= goal.MaxZ) return go;
+        }
+        return 0f;
+    }
+
+    /// <summary>Whether it is a siege engine that rolls on wheels, worked by a crew: a boat counts as a machine too, but is none.</summary>
+    private static bool IsEngine(UnitDef def) => def.SiegeTower || def.Machine && !def.IsBoat && !def.Sails;
+
+    /// <summary>How fast a siege engine turns, against a man.</summary>
+    private const float HeavyTurn = 0.22f;
 
     /// <summary>A siege tower with its bridge let down (see "siege_tower_down" in <see cref="UnitModels"/>).</summary>
     private Batch _towerDown = null!;

@@ -3286,6 +3286,15 @@ public partial class Hud : CanvasLayer
         if (a.RescueFor != 0 && _sim.Armies.Get(a.RescueFor) is { } ally)
         {
             string side = a.Flank == FlankSide.Rear ? "the enemy's rear" : "the enemy's flank";
+            if (a.RescueBeast != 0)
+            {
+                // A monster: straight at it (ArmySystem.Rescue.cs), named if it is a nemesis.
+                string beast = _sim.Nemeses.Of(a.RescueBeast) is { } nem ? NemesisSystem.NameOf(nem) : "the monster";
+                int eta = Math.Max(0, a.RescueEta - (int)((_sim.Tick - a.RescueSince) / Rts.Sim.Simulation.TicksPerSecond));
+                return a.Rescue == RescueStep.Striking
+                    ? $"\nRescue: falling on {beast} to save army {ally.Id}; back to its goal once it is dead or gone"
+                    : $"\nRescue: marching on {beast} to save army {ally.Id}" + (eta > 0 ? $", there in about {eta}s" : ", nearly there");
+            }
             int left = Math.Max(0, a.RescueEta - (int)((_sim.Tick - a.RescueSince) / Rts.Sim.Simulation.TicksPerSecond));
             string why = ally.Calling == CallWhy.None ? "" : $" ({ArmySystem.CallText(ally.Calling)})";
             return a.Rescue switch
@@ -3307,7 +3316,10 @@ public partial class Hud : CanvasLayer
             CallAnswer.NoneFree => "no army free to answer is near enough",
             _ => "waiting for an answer",
         };
-        return $"\nCalled for help: it {ArmySystem.CallText(a.Calling)}; {answer}";
+        string callWhy = a.Calling == CallWhy.Beast && _sim.Nemeses.Of(a.Beast) is { } foe
+            ? $"is losing its fight with {NemesisSystem.NameOf(foe)}" : ArmySystem.CallText(a.Calling);
+        if (a.Calling == CallWhy.Beast) answer = answer.Replace(" to fall on the enemy from the side", " to fall on it");
+        return $"\nCalled for help: it {callWhy}; {answer}";
     }
 
     /// <summary>For an army fighting as one with others (see ArmySystem.Joint.cs): who with, and where it stands with them.</summary>

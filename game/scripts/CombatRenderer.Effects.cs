@@ -537,6 +537,8 @@ void fragment() {
                 var bow = UnitRenderer.Facing(s.Attacker, out var facing) ? facing : way;
                 from = new Vector3(s.FromX.ToFloat(), s.FromY + up, s.FromZ.ToFloat()) * bs + bow * (ahead * bs);
             }
+            // A catapult's stone: out of the cup, over the bar its arm slams up against.
+            else if (by is { Machine: true, Lobs: true } && _units != null && _units.WeaponTip(s.Attacker, out var cup)) from = cup;
             else if (by is { Machine: true }) from += new Vector3(0, 0.9f * bs, 0) + way * 0.5f * bs;
             else if (kind is Missile.Orb or Missile.Leaf or Missile.Shade && _units != null && _units.WeaponTip(s.Attacker, out var tip)) from = tip;
             else from += way * 0.4f * bs;
