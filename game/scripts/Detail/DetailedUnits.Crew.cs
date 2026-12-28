@@ -58,10 +58,15 @@ public partial class DetailedUnits
         return model.Length > 0 ? model : null;
     }
 
-    /// <summary>Makes ready the crew a side's machines will have, so the first one seen does not hold up the match.</summary>
+    /// <summary>
+    /// Makes ready a side's workers with nothing in their hands, as they crew its machines and carry a stone, and what
+    /// they carry (DetailedUnits.Burdens.cs), so that the first one seen does not hold up the match.
+    /// </summary>
     public void WarmCrew(string worker)
     {
-        if (Crews && Sculpted.Machines && CrewModel(worker) is { } model) RigOf(model);
+        if (!Sculpted.Machines) return;
+        if (CrewModel(worker) is { } model) RigOf(model);
+        RigOf(BurdenModel);
     }
 
     /// <summary>

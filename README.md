@@ -1214,6 +1214,21 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   and `--crews=off` leaves them out. `print` adds `ox_carts`, `packs_on`, `beast_leaders` and `lead_ropes` (drawn in the last
   frame), `loads_dropped` and `loads_shot`; `scripts/ui-oxcart-screenshots.sh` checks them in the lab
   (`--lab=walk:cart,caravan,pack_pony,boar`), `scripts/ui-cart-screenshots.sh` in a match.
+- **Goods on foot** (`Detail/DetailedUnits.Burdens.cs`): a worker, or a raider with its loot, carries what it has where a
+  person would (`Burden`, from `UnitRenderer.BurdenOf`): a log or a bundle of boards on the shoulder with a hand on it, food
+  and herbs in a sack slung behind it on its cord, a dressed stone or a stack of ingots in both arms with its tool put
+  away (`HandsFull`, the empty-handed model the engines' crews have), and stone, ore, coal, crystal and gold in a basket on
+  its back that fills as it digs and goes back to the face empty. One with wings on its back carries all of it before it,
+  and the lizardfolk fill the basket they already wear (`RigDef.Basket`). The pieces are one model
+  (`scripts/restyle/machines.py burden`, a `load` part for each kind). Where they rest comes from the model itself
+  (`Skeleton.ShoulderTop`, `BackZ`, `BellyZ`, `HeadSide`, `BorneAt`), so they fit an orc and a dwarf alike. `StepBurden` moves
+  them: stooped to and lifted, laid by while the hands are wanted for longer work (a tree to fell, a site to build) and taken
+  up again, thrown off at the store, a basket tipped out over the shoulder, and dropped where the bearer is struck down
+  (`Loose`). It bends the pose to the weight: leaning away from a log, bent under a sack or a full basket, leaning back
+  against a stone. Far from the camera, on flyers and with `--machines=off` it is the plain box as before. `print` adds
+  `burdens` (drawn in the last frame), `burdens_lifted`, `burdens_laid_by`, `burdens_thrown`, `burdens_dropped` and
+  `logs_borne`, `boards_borne`, `sacks_borne`, `baskets_borne`, `blocks_borne`, `ingots_borne`; `--lab=carry:MODELS` puts workers
+  through every kind of goods in turn, and `scripts/ui-burden-screenshots.sh` checks both that and a real match.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
   rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is
