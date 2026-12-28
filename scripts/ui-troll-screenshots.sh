@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for the bridge trolls' healing and the fire that stops it (CombatSystem.Searing.cs, the
 # look in CombatRenderer.Trolls.cs). In test mode as the Settlers, at night: eight Settler spearmen on open grass are
-# selected and light firebrands (the Firebrands button, a wood each): flames in their hands. Three trolls of the rival's
-# are set down beside them and they fight; the trolls they strike are seared (embers and smoke, their
+# selected, two of the rival's trolls in sight a way off (the Firebrands button shows only with a troll near), and light
+# firebrands (a wood each): flames in their hands. Three more trolls are set down beside them and they fight; the trolls they strike are seared (embers and smoke, their
 # wounds no longer closing) while the others' wounds close (green motes drawn in to them). Last, at the troll bridge, a
 # few workers walk over its toll ground and pay, a gold piece flying to the trolls for each.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
@@ -22,6 +22,7 @@ STEPS="
 wait 20
 goods 500
 spawn spearman 170,400 8
+spawn troll 148,402 2 1
 ticks 4
 camera 168,402 330 40 12
 wait 3

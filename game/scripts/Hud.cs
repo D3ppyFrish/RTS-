@@ -3994,8 +3994,6 @@ public partial class Hud : CanvasLayer
     private void RefreshBrands()
     {
         var bearers = _control.OwnBrandBearers();
-        _brandButton.Visible = bearers.Count > 0;
-        if (bearers.Count == 0) return;
         var u = _sim.Units;
         int lit = 0, left = 0;
         foreach (int id in bearers)
@@ -4005,6 +4003,10 @@ public partial class Hud : CanvasLayer
             lit++;
             left = Math.Max(left, _sim.Combat.BrandFor(i));
         }
+        // Shown only when it matters, so it takes no room in the panel otherwise: a firebrand already lit, or a troll
+        // (whose wounds fire stops closing) in sight within BrandReach columns of the selection.
+        _brandButton.Visible = bearers.Count > 0 && (lit > 0 || TrollInSight(bearers[0]));
+        if (!_brandButton.Visible) return;
         bool rain = !_sim.Fire.CanKindle;
         _brandButton.Disabled = rain || lit == bearers.Count;
         int s = (left + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond;
@@ -4012,6 +4014,26 @@ public partial class Hud : CanvasLayer
             : lit == 0 ? KeyBindings.Keys("Firebrands  [Ctrl+Shift+F]")
             : lit == bearers.Count ? $"Firebrands lit ({s}s)"
             : KeyBindings.Keys($"Firebrands ({lit}/{bearers.Count} lit)  [Ctrl+Shift+F]");
+    }
+
+    /// <summary>How near (columns) a troll in sight has to be to the selection for the Firebrands button to show.</summary>
+    private const int BrandReach = 48;
+
+    /// <summary>True if the local player sees a unit fire sears (a troll) not their own within BrandReach of unit id.</summary>
+    private bool TrollInSight(int id)
+    {
+        var u = _sim.Units;
+        int b = u.IndexOf(id);
+        if (b < 0) return false;
+        int bx = u.X[b].FloorToInt(), bz = u.Z[b].FloorToInt(), me = PlayerControl.LocalPlayer;
+        for (int i = 0; i < u.Count; i++)
+        {
+            if (u.Owner[i] == me || u.Hp[i] <= 0 || _sim.Content.Units[u.Def[i]].SearTicks == 0) continue;
+            int dx = u.X[i].FloorToInt() - bx, dz = u.Z[i].FloorToInt() - bz;
+            if (dx * dx + dz * dz > BrandReach * BrandReach) continue;
+            if (_sim.Vision.SeesUnit(me, i)) return true;
+        }
+        return false;
     }
 
     /// <summary>
