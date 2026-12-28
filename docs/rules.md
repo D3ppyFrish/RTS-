@@ -6224,7 +6224,7 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   anyone back (`AiPlayer.HuntedBy`). Hard then follows him (`AI/AiPlayer.Warlord.cs`, tests in `AiWarlordTests`):
   with no wave out and at least a wave's worth of soldiers spare beyond the guard, worth half again what is left of
   his pack and warband, it sends them at his camp (`StrikeWarlord`, `WarlordStrikes`, the journal's "strikes at the
-  ... camp"), a lair wave given 6 minutes rather than 3 (`WarlordStrikeTicks`). And while its soldiers, those out on
+  ... camp"), a lair wave given 6 minutes rather than 3 (`WarlordStrikeTicks`). And once it has sent its first wave (before that its hunting parties clear the lairs round it), while its soldiers, those out on
   parties counted, are within 70% of a wave (`NearWave`, `SavingForWave`), it sends no foray, ambush party or hunting
   party but against a camp that raided it, so that the soldiers come home to make the wave.
   In Survival the monsters of every wave out are raiders to the survivor too (they come from no lair to hunt), so
