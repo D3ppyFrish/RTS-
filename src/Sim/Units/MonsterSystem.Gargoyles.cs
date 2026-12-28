@@ -63,6 +63,25 @@ public sealed partial class MonsterSystem
     /// <summary>Gargoyles turned to stone out in the open at sunrise, away from their plinths, since the match began.</summary>
     public long Stranded { get; private set; }
 
+    /// <summary>
+    /// Looks only, not part of the state: what has turned to stone or cracked awake, and the stoops landed, in the last
+    /// <see cref="ChangeTicks"/> ticks, for the game to draw the dust and chips of (oldest first).
+    /// </summary>
+    public IReadOnlyList<StoneChange> Changes => _changes;
+    private readonly List<StoneChange> _changes = new();
+
+    /// <summary>A unit (by id) that turned to stone, cracked awake, or was struck by a stoop, at that tick and place.</summary>
+    public readonly record struct StoneChange(int Id, long Tick, StoneChangeKind Kind, Fix64 X, int Y, Fix64 Z);
+    /// <summary>Ticks a change is kept in <see cref="Changes"/>.</summary>
+    public const int ChangeTicks = 4 * Simulation.TicksPerSecond;
+
+    private void Note(int i, StoneChangeKind kind)
+    {
+        if (_sim.Tick == 0) return; // placed at the start: nothing to see
+        var u = U;
+        _changes.Add(new StoneChange(u.Id[i], _sim.Tick, kind, u.X[i], u.Y[i], u.Z[i]));
+    }
+
     /// <summary>True if unit i is stone now (a gargoyle by day, or one cracking awake).</summary>
     public bool IsStone(int i) => (uint)i < (uint)U.Count && U.Stone[i] > 0;
 
@@ -119,6 +138,7 @@ public sealed partial class MonsterSystem
         u.Low[i] = 0;
         u.Stone[i] = 1;
         u.Crack[i] = 0;
+        Note(i, StoneChangeKind.Petrified);
         u.Asleep[i] = Math.Max(u.Asleep[i], StoneSleep);
     }
 
@@ -168,6 +188,9 @@ public sealed partial class MonsterSystem
     {
         var u = U;
         long tick = _sim.Tick;
+        int old = 0;
+        while (old < _changes.Count && tick - _changes[old].Tick > ChangeTicks) old++;
+        if (old > 0) _changes.RemoveRange(0, old);
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Stone[i] == 0) continue;
@@ -182,6 +205,7 @@ public sealed partial class MonsterSystem
             {
                 u.Stone[i] = 0;
                 u.Asleep[i] = 0;
+                Note(i, StoneChangeKind.Woke);
                 continue;
             }
             u.Asleep[i] = Math.Max(u.Asleep[i], StoneSleep);
@@ -360,6 +384,7 @@ public sealed partial class MonsterSystem
     internal void Stooped(int i, UnitDef def, int t)
     {
         Stoops++;
+        if (t >= 0) Note(t, StoneChangeKind.Stoop);
         if (def.Stone is { DownTicks: > 0 } stone && t >= 0 && _sim.Combat.Staggerable(t))
             U.Stunned[t] = Math.Max(U.Stunned[t], stone.DownTicks);
     }
@@ -476,4 +501,15 @@ public sealed partial class MonsterSystem
         }
         return best;
     }
+}
+
+/// <summary>What a <see cref="MonsterSystem.StoneChange"/> was.</summary>
+public enum StoneChangeKind : byte
+{
+    /// <summary>A gargoyle turned to stone.</summary>
+    Petrified,
+    /// <summary>A gargoyle cracked awake out of its stone.</summary>
+    Woke,
+    /// <summary>A gargoyle's stoop landed: the unit is the one struck, the place where.</summary>
+    Stoop,
 }

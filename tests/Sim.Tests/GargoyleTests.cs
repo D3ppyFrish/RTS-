@@ -288,4 +288,32 @@ public class GargoyleTests
         int wi = Index(sim, warden);
         Assert.True(tower.ColumnDistance(sim.Units.X[wi].FloorToInt(), sim.Units.Z[wi].FloorToInt()) <= 1);
     }
+
+    /// <summary>
+    /// A computer player's hunting party goes for a gargoyle roost only by day, while it is stone: one that starts at
+    /// night sends none at it, one that starts in the morning does.
+    /// </summary>
+    [Theory]
+    [InlineData(21 * 60, false)]
+    [InlineData(7 * 60, true)]
+    public void ComputerPlayersHuntARoostOnlyByDay(int minute, bool hunts)
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(256, 16, 256, 3));
+        sim.DayNight = true;
+        sim.DayStart = minute;
+        sim.Map.Starts.Add(new StartArea(0, 24, 4, 128));
+        sim.PlaceStartingBuildings();
+        var hall = sim.Economy.TownHall(0)!;
+        for (int k = 0; k < 16; k++) sim.SpawnUnit(0, "spearman", 20 + k % 8, hall.MaxZ + 2 + k / 8);
+        var roost = Roost(sim, 90, 128);
+        var ai = new Rts.Sim.AI.AiPlayer(0, 1, Rts.Sim.AI.AiLevel.Easy);
+        bool sent = false;
+        for (int t = 0; t < Rts.Sim.AI.AiPlayer.HuntTicks + 30 * Tps && !sent; t++)
+        {
+            ai.Think(sim, c => sim.Schedule(sim.Tick, c));
+            sim.Step();
+            sent = ai.HuntPartyIds.Count > 0 && ai.HuntLair == roost.Id;
+        }
+        Assert.Equal(hunts, sent);
+    }
 }

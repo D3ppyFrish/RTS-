@@ -2879,6 +2879,38 @@ areas, and Orcs who beat a wolf keep it.
   **Whoever knocks the eyrie down** gets 60 food, 40 iron and 60 gold and its whole hoard, and Orcs or Settlers take up the
   **storm pinion** from its nest (a relic: +20 hit points, +3 damage). A harpy shot down out of the air plummets to the
   ground. All numbers are first guesses for playtesting.
+- **Gargoyles turn to stone by day** (`GargoyleTests`; `gargoyle` and `warden_gargoyle` in `data/units.json`, `stone` on a
+  unit, `UnitDef.Stone`/`StoneDef`, `UnitStore.Stone`/`Crack`, `MonsterSystem.Gargoyles.cs` (`PlaceRoosts`, `RaisePlinths`,
+  `Perched`, `Petrify`, `StartCrack`, `Disturb`, `KeepRoost`, `RoostPrey`, `Stooped`, `CarveWardens`, `KeepWardens`),
+  `CombatSystem.Damage`/`FindTarget`, `Lair.Perches`/`RoostNight`; only with day and night on, not in missions or
+  Survival): flyers that are not harpies. One **roost** for each 512 by 512 blocks of map stands on a hilltop in the hills,
+  placed after every other lair: a broken watch-post, a stone column three high with three plinths round it, and a
+  **gargoyle** crouched on each. A gargoyle is a horned thing of grey stone with bat wings and ember eyes, 160 hit points,
+  speed 6.5, crushing blows of 13 every 2.4 seconds, armour 2, sight 13; it does not bleed.
+  - **Stone by day**: a statue does nothing, and it looks like part of the ruin. Blades and arrows deal it **a quarter**
+    of their harm, hammers, clubs, workers' tools and siege stones **half again**, and it mends 4 hit points a second. No
+    one strikes at a statue on their own (only units with crushing blows pick one out); order the attack. Statues offer
+    no opening to a quick blade.
+  - **Cracking awake** (`crack`): at nightfall, or by day when a foe comes within 3 columns of one or anything hurts one,
+    the whole roost cracks, one after the other, taking 3 seconds while still stone. So a band of workers or hammers sent
+    by day gets its blows in first and the gargoyles fight it awake but at home, not in the dark.
+  - **The night's hunt** (`prowl`): by night the roost glides out over walls and water on the easiest prey within 70
+    columns (`PreyWeight`, as the harpies: workers, carts and stragglers first). Gargoyles do not fear lights, as the
+    werewolves do. The first blow out of a dive (**a stoop**) deals 75% more and knocks its prey down for 1.2 seconds; then
+    the gargoyle stays on the ground for 3.5 seconds, where swords and spears reach it, unlike a harpy that climbs away.
+  - **Dawn**: as the night ends the pack flies home and turns back to stone on its plinth. One still out when the sun is
+    up turns to stone where it is, far from home, for anyone to break.
+  - **Worth it**: each gargoyle killed pays 30 stone and 20 gold to its killer; clearing the roost pays 120 stone, 80
+    gold and 20 crystal, Orcs and Settlers take up the **Heartstone** (a relic: +30 hit points, +3 damage, +1 armour), and it
+    opens the discovery tech **Gargoyle wardens**.
+  - **Gargoyle wardens** (`wall_gargoyles` in `data/techs.json`, the `wall_gargoyles` effect, `EconomySystem.HasWallGargoyles`;
+    150 stone, 60 gold): the player's masons carve a **warden gargoyle** on each of their towers, up to 8. A warden is stone
+    as theirs are (140 hit points), cracks awake at nightfall or when a foe comes within 8 columns of its tower, falls on
+    foes within 16 columns of it and flies back to stone on the tower when none is left. A warden killed is carved again
+    a second later on a tower that still stands.
+  - **Computer players** (`AI/AiPlayer.Gargoyles.cs`, `RoostAwake`): a hunting party goes for a roost only by day and
+    leaves it at 18:30, before dusk; their defence meets gargoyles out hunting by night as any raider.
+  All numbers are first guesses for playtesting.
 - **Rockmaws burrow under the walls** (`RockmawTests`; `rockmaw` in `data/units.json`, `burrow` in its lair,
   `LairDef.Burrow`/`BurrowDef`, `maw_pit` in `data/buildings.json`, `MonsterSystem.Burrows.cs`): one **maw pit** for each
   512 by 512 blocks of map lies in the hills, a funnel of loose earth round a ring of standing teeth. Three **rockmaws**

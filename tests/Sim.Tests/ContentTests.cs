@@ -43,7 +43,7 @@ public class ContentTests
         Assert.Equal(new[] { "worker", "spearman", "archer", "rider", "sapper", "mage" }, db.StartUnits.Select(u => u.Id)); // healers are only trained
         Assert.Equal(new[] { "foreman", "master_builder", "militia", "knight", "marshal", "pathfinder", "battle_priest", "siege_engineer", "longbowman",
             "bowmaster", "ranger", "lancer", "horselord", "outrider", "tunneller", "demolisher", "breachmaster", "battle_mage", "archmage", "seer", "wolfheart" }, db.Units.Where(u => u.IsForm).Select(u => u.Id));
-        Assert.Equal(134, db.Techs.Count);
+        Assert.Equal(135, db.Techs.Count);
 
         // A branching tree: shared roots, techs that lead to more than one, long chains, a few per faction.
         Assert.True(db.Techs.Count(t => t.Requires.Count == 0 && t.Faction == null) >= 3);
@@ -601,7 +601,8 @@ public class ContentTests
         // And the war mammoth and its tech.
         Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'war_mammoth': \"faction\" is \"orcs\", which is not a faction"));
         Assert.Contains(e.Errors, m => m.StartsWith("techs.json: tech 'orc_war_mammoth': \"faction\" is \"orcs\", which is not a faction"));
-        Assert.Equal(56, e.Errors.Count);
+        Assert.Contains("units.json: unit 'gargoyle', lair, prizes, orcs: \"orcs\" is not a faction", e.Errors); // and the gargoyles' prize
+        Assert.Equal(57, e.Errors.Count);
     }
 
     [Fact]
