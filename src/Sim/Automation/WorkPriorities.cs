@@ -98,6 +98,45 @@ public static class WorkPriorities
         return Pack(kinds);
     }
 
+    /// <summary>True if the kind is on the list. Makes no list of its own: a governor asks it of every worker on each look.</summary>
+    public static bool Has(ulong list, WorkKind kind)
+    {
+        for (int n = 0; n < 16 && list != 0; n++, list >>= 4)
+        {
+            var k = (WorkKind)(list & 0xF);
+            if (k == 0 || !Enum.IsDefined(k)) return false;
+            if (k == kind) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// True if a worker with this list, gathering a good of <paramref name="gathering"/> (<see cref="WorkKind.Needed"/>
+    /// for a good with no kind of its own), would rather build: building is on the list, ahead of that kind and of
+    /// gathering what is needed, whichever of the two has it gathering.
+    /// </summary>
+    public static bool BuildsBefore(ulong list, WorkKind gathering)
+    {
+        for (int n = 0; n < 16 && list != 0; n++, list >>= 4)
+        {
+            var k = (WorkKind)(list & 0xF);
+            if (k == WorkKind.Build) return true;
+            if (k == 0 || !Enum.IsDefined(k) || k == gathering || k == WorkKind.Needed) return false;
+        }
+        return false;
+    }
+
+    /// <summary>The gathering kind a good has of its own, or <see cref="WorkKind.Needed"/> for a good gathered only as what is needed.</summary>
+    public static WorkKind KindOf(Economy.Good good) => good switch
+    {
+        Economy.Good.Food => WorkKind.Food,
+        Economy.Good.Wood => WorkKind.Wood,
+        Economy.Good.Stone => WorkKind.Stone,
+        Economy.Good.IronOre => WorkKind.IronOre,
+        Economy.Good.Coal => WorkKind.Coal,
+        _ => WorkKind.Needed,
+    };
+
     /// <summary>The good a gathering kind is for, or null for the other kinds.</summary>
     public static Economy.Good? GoodOf(WorkKind kind) => kind switch
     {

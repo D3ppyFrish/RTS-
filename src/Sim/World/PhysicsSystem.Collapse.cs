@@ -50,6 +50,8 @@ internal sealed class WreckMove
     public int VelX, VelY, VelZ;
     public bool Penned, Charred;
     public int DirX, DirZ, Ticks;
+    /// <summary>For <see cref="WreckAct.Tower"/>: 0 for the building going over whole, or 1 + the index of the tower of its own that goes (see <see cref="BuildingDef.Parts"/>).</summary>
+    public int Piece;
 }
 
 /// <summary>
@@ -87,6 +89,11 @@ public sealed class Wreck
     public int DirZ { get; internal set; }
     /// <summary>Blocks of it standing when it fell.</summary>
     public int Blocks { get; internal set; }
+    /// <summary>
+    /// How many towers of its own (see <see cref="BuildingDef.Parts"/>) go over one after another as it comes down;
+    /// 0 for a building that comes down as one.
+    /// </summary>
+    public int Towers { get; internal set; }
     /// <summary>What its pieces are drawn as pieces of (see <see cref="PieceSource"/>): the building it was.</summary>
     public PieceSource Source { get; }
     /// <summary>How many of its moves have happened: it changes whenever some of it is let go (for drawing what still stands).</summary>
@@ -266,6 +273,14 @@ public sealed partial class PhysicsSystem
     public const int LaneMargin = 1;
     /// <summary>Columns a falling tower's lane goes on past where its top comes down: as far as its pieces are thrown on.</summary>
     public const int LaneAhead = 4;
+    /// <summary>Ticks between one tower of a building that has fallen starting to go over and the next (see <see cref="BuildingDef.Parts"/>).</summary>
+    public const int TowerGap = 10;
+    /// <summary>The same where the building was blown apart: its towers go in quick succession.</summary>
+    public const int TowerRush = 6;
+    /// <summary>Ticks after the first tower of a building that caves in starts to go over that its roof starts to fall in.</summary>
+    public const int BodyDelay = 16;
+    /// <summary>Ticks a tower standing inside the building stands on alone, once the last of the walls round it is down, before it starts to go over.</summary>
+    public const int InnerPause = 8;
 
     private readonly List<Wreck> _wrecks = new();
     private readonly List<TopplingSection> _toppling = new();
@@ -296,6 +311,9 @@ public sealed partial class PhysicsSystem
     /// <summary>Buildings brought down so far, by <see cref="CollapseStyle"/>, and pieces that went over and broke up (for the screenshot checks; not part of the state).</summary>
     public int[] Collapses { get; } = new int[7];
     public int Toppled { get; private set; }
+    /// <summary>Towers of fallen buildings that went over one by one, and tops of towers shot off buildings that stood on (for the screenshot checks; not part of the state).</summary>
+    public int TowersFallen { get; private set; }
+    public int TopsFallen { get; private set; }
 
     private static readonly Comparison<WreckMove> MoveOrder = (a, c) => a.At != c.At ? a.At.CompareTo(c.At) : a.Order.CompareTo(c.Order);
 
@@ -324,6 +342,12 @@ public sealed partial class PhysicsSystem
     /// <item>any other caves in: the roof falls into the room in a wave from where the blow came, then the walls fold
     /// in on top of it, the side nearest the blow first and the far side last, then the chimney.</item>
     /// </list>
+    ///
+    /// A building with towers of its own (see <see cref="BuildingDef.Parts"/>: a citadel's corner towers and great
+    /// tower, a fortress's two) comes down in stages (see <see cref="PlanStaged"/>): each tower that still stands
+    /// over the roof goes over by itself as a tower does, one after another from the nearest to the blow, the rest
+    /// comes down the way above, and a tower standing inside the building goes last, across what has fallen. One
+    /// that burns down, or is so tall that it goes over whole, goes as one all the same.
     ///
     /// All but the tower and the blast come down on the building's own ground and nowhere else (see
     /// <see cref="FallingSection.Penned"/>), and so does rubble of theirs that comes loose again as the rest goes
@@ -387,15 +411,13 @@ public sealed partial class PhysicsSystem
             : CollapseStyle.CavedIn;
         var w = new Wreck(_nextWreck++, b, cause, fromX2, fromZ2, by, _sim.Tick) { Style = style, Blocks = s.Count };
         long t0 = _sim.Tick + 1;
-        switch (style)
-        {
-            case CollapseStyle.CavedIn: PlanCaveIn(w, s, run, shape.Chimney, t0); break;
-            case CollapseStyle.Blown: PlanBlown(w, s, t0); break;
-            case CollapseStyle.Flattened: PlanFlattened(w, s, t0); break;
-            case CollapseStyle.Burnt: PlanBurnt(w, s, t0); break;
-            case CollapseStyle.Toppled: PlanTopple(w, s, roof > 0 || b.Def.Kind == BuildingKind.Totem ? 1 : Math.Max(1, s.Height / 4), t0); break;
-            default: PlanStump(w, s, PlanSlump(w, s.Above(1), t0) + StumpDelay, false); break;
-        }
+        bool chimney = shape.Chimney && shape.PartAt(sx - 1, 0) == null;
+        // The towers of its own that still stand over its roof go over one at a time (see PlanStaged), unless all of
+        // it burns down or goes over as one.
+        var towers = style is CollapseStyle.Burnt or CollapseStyle.Toppled ? null : SplitTowers(w, s, shape, run);
+        if (towers != null) PlanStaged(w, s, run, chimney, towers, t0);
+        else if (style == CollapseStyle.Toppled) PlanTopple(w, s, roof > 0 || b.Def.Kind == BuildingKind.Totem ? 1 : Math.Max(1, s.Height / 4), t0);
+        else PlanStyle(w, s, run, chimney, t0);
         w.Moves.Sort(MoveOrder);
         if (w.Moves.Count == 0) return null;
         w.Ends = w.Moves[^1].At;
@@ -427,6 +449,16 @@ public sealed partial class PhysicsSystem
         /// <summary>The block standing at (x, y, z) of the building's own columns and levels; air for none.</summary>
         public BlockType Get(int x, int y, int z) =>
             x < 0 || y < 0 || z < 0 || x >= SizeX || y >= Height || z >= SizeZ ? BlockType.Air : _at[(y * SizeZ + z) * SizeX + x];
+
+        /// <summary>Takes the block at (x, y, z) out of what stands, and returns it; air for none.</summary>
+        public BlockType Take(int x, int y, int z)
+        {
+            var block = Get(x, y, z);
+            if (block == BlockType.Air) return block;
+            _at[(y * SizeZ + z) * SizeX + x] = BlockType.Air;
+            Count--;
+            return block;
+        }
 
         /// <summary>Its standing blocks from level <paramref name="from"/> up (below <paramref name="below"/>), where they are in the world, bottom up.</summary>
         public List<WreckBlock> Above(int from, int below = int.MaxValue)
@@ -463,6 +495,142 @@ public sealed partial class PhysicsSystem
     /// <summary>Where the blow came in: the point it came from, brought onto the wreck's footprint (half blocks).</summary>
     private static (int X2, int Z2) Entry(Wreck w) =>
         (Math.Clamp(w.FromX2, w.X * 2, w.MaxX * 2 + 2), Math.Clamp(w.FromZ2, w.Z * 2, w.MaxZ * 2 + 2));
+
+    /// <summary>What stands of the wreck in <paramref name="s"/> comes down the way its style says, from tick <paramref name="t0"/>: every way but going over whole.</summary>
+    private void PlanStyle(Wreck w, Standing s, int[] run, bool chimney, long t0)
+    {
+        switch (w.Style)
+        {
+            case CollapseStyle.CavedIn: PlanCaveIn(w, s, run, chimney, t0); break;
+            case CollapseStyle.Blown: PlanBlown(w, s, t0); break;
+            case CollapseStyle.Flattened: PlanFlattened(w, s, t0); break;
+            case CollapseStyle.Burnt: PlanBurnt(w, s, t0); break;
+            default: PlanStump(w, s, PlanSlump(w, s.Above(1), t0) + StumpDelay, false); break;
+        }
+    }
+
+    /// <summary>A tower of a wreck: the part it is, its blocks as they stood (bottom up), and how far its middle is from the blow (squared, half blocks).</summary>
+    private readonly record struct WreckTower(BuildingPart Part, List<WreckBlock> Cells, long Far);
+
+    /// <summary>
+    /// The towers of a building that is coming down (see <see cref="BuildingDef.Parts"/>): each part that is a tower
+    /// (<see cref="BuildingPart.Tall"/>) and still stands over the roof round it, with enough of it there to go over
+    /// (<see cref="HeavyBlocks"/>), is taken out of what stands (<paramref name="s"/>, and its columns out of
+    /// <paramref name="run"/>) to go over by itself. One broken off at the roof already comes down with the walls. Null
+    /// if there are none.
+    /// </summary>
+    private static List<WreckTower>? SplitTowers(Wreck w, Standing s, BuildingDef shape, int[] run)
+    {
+        List<WreckTower>? towers = null;
+        foreach (var p in shape.Parts)
+        {
+            if (!p.Tall(shape)) continue;
+            int over = 0;
+            for (int y = shape.FreeFrom(p); y < s.Height; y++)
+            for (int z = p.Z; z <= p.MaxZ; z++)
+            for (int x = p.X; x <= p.MaxX; x++)
+                if (s.Get(x, y, z) != BlockType.Air) over++;
+            if (over < HeavyBlocks) continue;
+            var cells = new List<WreckBlock>();
+            for (int y = 0; y < s.Height; y++)
+            for (int z = p.Z; z <= p.MaxZ; z++)
+            for (int x = p.X; x <= p.MaxX; x++)
+                if (s.Take(x, y, z) is var block && block != BlockType.Air) cells.Add(new WreckBlock(s.X + x, s.Y + y, s.Z + z, block));
+            for (int z = p.Z; z <= p.MaxZ; z++)
+            for (int x = p.X; x <= p.MaxX; x++)
+                run[x + z * s.SizeX] = 0;
+            long dx2 = (s.X + p.X) * 2 + p.SizeX - w.FromX2, dz2 = (s.Z + p.Z) * 2 + p.SizeZ - w.FromZ2;
+            (towers ??= new List<WreckTower>()).Add(new WreckTower(p, cells, dx2 * dx2 + dz2 * dz2));
+        }
+        return towers;
+    }
+
+    /// <summary>
+    /// A building with towers of its own comes down in stages. Its towers on the edge of the footprint go over one
+    /// after another, the nearest to the blow first (<see cref="PlanTower"/>); what is left of it in <paramref name="s"/>
+    /// comes down the way its style says; and a tower standing inside it goes last, across what has fallen.
+    ///
+    /// Its towers start first, <see cref="TowerGap"/> ticks apart, while the building still stands at their backs: so
+    /// those on the side the blow came from go over sideways, along the wall, and those on the far side away from it,
+    /// all of them outwards, clear of the building's own ground. The rest starts to come down <see cref="BodyDelay"/>
+    /// ticks after the first tower starts to lean. A tower inside it stands on alone over the ruin for
+    /// <see cref="InnerPause"/> ticks once the last of the walls is down, and then goes over whole, with nothing left
+    /// standing in its way. A building blown apart goes first itself, and its towers after it in quick succession
+    /// (<see cref="TowerRush"/>), the way the blast went now that nothing stands in their way.
+    /// </summary>
+    private void PlanStaged(Wreck w, Standing s, int[] run, bool chimney, List<WreckTower> towers, long t0)
+    {
+        var shape = w.Def;
+        towers.Sort((a, c) =>
+        {
+            bool ai = a.Part.Inner(shape), ci = c.Part.Inner(shape);
+            if (ai != ci) return ai ? 1 : -1;
+            return a.Far != c.Far ? a.Far.CompareTo(c.Far) : a.Part.Index.CompareTo(c.Part.Index);
+        });
+        w.Towers = towers.Count;
+        int edge = 0;
+        while (edge < towers.Count && !towers[edge].Part.Inner(shape)) edge++;
+        bool towersFirst = w.Style != CollapseStyle.Blown;
+        long down, gone, next;
+        int gap;
+        if (towersFirst)
+        {
+            gap = TowerGap;
+            next = t0;
+            for (int k = 0; k < edge; k++, next += gap) PlanTower(w, towers[k], next);
+            int before = w.Moves.Count;
+            PlanStyle(w, s, run, chimney, edge > 0 ? t0 + BodyDelay : t0);
+            (down, gone) = Span(w, before);
+            next = Math.Max(next, down + InnerPause);
+        }
+        else
+        {
+            gap = TowerRush;
+            PlanStyle(w, s, run, chimney, t0);
+            (down, gone) = Span(w, 0);
+            next = gone + 2;
+            for (int k = 0; k < edge; k++, next += gap) PlanTower(w, towers[k], next);
+        }
+        for (int k = edge; k < towers.Count; k++, next += gap) PlanTower(w, towers[k], next);
+    }
+
+    /// <summary>Of the wreck's moves from <paramref name="first"/> on, but for the foot: the tick the last of them is done (down), and the tick the last starts.</summary>
+    private static (long Down, long Gone) Span(Wreck w, int first)
+    {
+        long down = 0, gone = 0;
+        for (int k = first; k < w.Moves.Count; k++)
+        {
+            var m = w.Moves[k];
+            if (m.Act == WreckAct.Stump) continue;
+            down = Math.Max(down, m.At + m.Ticks);
+            gone = Math.Max(gone, m.At);
+        }
+        return (down, gone);
+    }
+
+    /// <summary>
+    /// A tower of the wreck goes over by itself at tick <paramref name="at"/>, as a tower does (see
+    /// <see cref="PlanTopple"/>): everything of it from a quarter of the way up as one piece (see
+    /// <see cref="StartTower"/>), what is under that crumbling on the building's ground as the rest tears away, and
+    /// its foot turning to rubble once it is down.
+    /// </summary>
+    private void PlanTower(Wreck w, WreckTower t, long at)
+    {
+        int top = 0;
+        foreach (var c in t.Cells) top = Math.Max(top, c.Y - w.Y + 1);
+        int hinge = Math.Max(1, top / 4);
+        var tower = Add(w, at, WreckAct.Tower);
+        var under = new List<WreckBlock>();
+        var foot = new List<WreckBlock>();
+        foreach (var c in t.Cells)
+            (c.Y - w.Y >= hinge ? tower.Cells : c.Y > w.Y ? under : foot).Add(c);
+        tower.Ticks = TowerTicks + TicksPerLevel * (top - hinge);
+        tower.Piece = t.Part.Index + 1;
+        foreach (var m in Chunks(w, under, 2, at + tower.Ticks / 2)) m.Penned = true;
+        if (foot.Count == 0) return;
+        var stump = Add(w, at + tower.Ticks + StumpDelay, WreckAct.Stump);
+        stump.Cells.AddRange(foot);
+    }
 
     /// <summary>What stands at the wreck's foot (level 0) turns to rubble where it is, at tick <paramref name="at"/>.</summary>
     private static void PlanStump(Wreck w, Standing s, long at, bool charred)
@@ -855,23 +1023,28 @@ public sealed partial class PhysicsSystem
         }
         var blocks = Take(m.Cells); // what is left of it: from the prop up
         if (blocks.Count == 0) return;
-        var t = NewToppling(w, blocks, m.DirX, m.DirZ, PanelTicks + TicksPerLevel * (top - prop + 1));
+        var t = NewToppling(w.Id, w.By, w.Source, w.Y, blocks, m.DirX, m.DirZ, PanelTicks + TicksPerLevel * (top - prop + 1));
         if (m.Penned) (t.PenX0, t.PenZ0, t.PenX1, t.PenZ1) = (w.X, w.Z, w.MaxX, w.MaxZ);
         _toppling.Add(t);
     }
 
-    private TopplingSection NewToppling(Wreck w, List<SectionBlock> blocks, int dirX, int dirZ, int ticks)
+    /// <summary>
+    /// A piece that starts to go over the way (dirX, dirZ) now: of wreck <paramref name="wreck"/> (0 for a piece of a
+    /// building that still stands), by player <paramref name="by"/>'s blow, drawn as a piece of <paramref name="from"/>,
+    /// off ground at level <paramref name="landY"/>.
+    /// </summary>
+    private TopplingSection NewToppling(int wreck, int by, PieceSource? from, int landY, List<SectionBlock> blocks, int dirX, int dirZ, int ticks)
     {
         int level = int.MaxValue;
         foreach (var b in blocks) level = Math.Min(level, b.Y);
-        var t = new TopplingSection(_nextTopple++, w.Id, _sim.Tick, blocks, dirX, dirZ, PlaneOf(blocks, dirX, dirZ), level, ticks) { By = w.By, From = w.Source };
+        var t = new TopplingSection(_nextTopple++, wreck, _sim.Tick, blocks, dirX, dirZ, PlaneOf(blocks, dirX, dirZ), level, ticks) { By = by, From = from };
         // Where it lies if nothing stops it: as far out from its foot as it is high, as wide as it is.
         int reach = t.MaxY - level + 1;
         if (dirX > 0) (t.LandX0, t.LandX1, t.LandZ0, t.LandZ1) = (t.Plane, t.Plane + reach - 1, t.MinZ, t.MaxZ);
         else if (dirX < 0) (t.LandX0, t.LandX1, t.LandZ0, t.LandZ1) = (t.Plane - reach, t.Plane - 1, t.MinZ, t.MaxZ);
         else if (dirZ > 0) (t.LandX0, t.LandX1, t.LandZ0, t.LandZ1) = (t.MinX, t.MaxX, t.Plane, t.Plane + reach - 1);
         else (t.LandX0, t.LandX1, t.LandZ0, t.LandZ1) = (t.MinX, t.MaxX, t.Plane - reach, t.Plane - 1);
-        t.LandY = w.Y;
+        t.LandY = landY;
         // Its lane: from where it stands to there and further on the way it falls, and a little wider.
         int aheadX = dirX * LaneAhead, aheadZ = dirZ * LaneAhead, sideX = dirX != 0 ? 0 : LaneMargin, sideZ = dirX != 0 ? LaneMargin : 0;
         t.LaneX0 = Math.Max(0, Math.Min(t.MinX, t.LandX0 + Math.Min(0, aheadX)) - sideX);
@@ -898,7 +1071,9 @@ public sealed partial class PhysicsSystem
     /// A tower starts to go over: away from the blow that brought it down, along whichever of x and z that is
     /// more; if something stands in its way that way (it could not turn <see cref="ClearTurn"/> without meeting it),
     /// to one side instead, and failing both sides back toward the blow. With no way to go at all it slumps where
-    /// it stands. Units standing on it go with it (<see cref="RideFall"/>).
+    /// it stands. Units standing on it go with it (<see cref="RideFall"/>). A tower of a bigger building (see
+    /// <see cref="PlanTower"/>) goes the same way, away from the blow as it lies from the tower itself: one on the
+    /// side the blow came from, with the building at its back, goes over sideways along the wall.
     /// </summary>
     private void StartTower(Wreck w, WreckMove m)
     {
@@ -911,10 +1086,55 @@ public sealed partial class PhysicsSystem
             _own.Add(Key(c.X, c.Y, c.Z));
         }
         if (standing.Count == 0) return;
+        // From the blow to its middle, in half blocks: the building's, or for a tower of its own the tower's.
+        int ax = w.X + w.MaxX + 1 - w.FromX2, az = w.Z + w.MaxZ + 1 - w.FromZ2;
+        uint h = DeterministicRandom.Hash(w.X, w.Z, _sim.Seed ^ (ulong)w.Id);
+        if (m.Piece > 0)
+        {
+            (ax, az) = FromBlow(standing, w.FromX2, w.FromZ2);
+            h = DeterministicRandom.Hash(w.X + m.Piece, w.Z, _sim.Seed ^ (ulong)w.Id);
+        }
+        var (dx, dz) = WayOver(standing, ax, az, h);
+        if (dx != 0 || dz != 0)
+        {
+            var t = NewToppling(w.Id, w.By, w.Source, w.Y, Take(m.Cells), dx, dz, m.Ticks);
+            t.Heavy = t._blocks.Count >= HeavyBlocks;
+            if (m.Piece == 0) (w.DirX, w.DirZ) = (dx, dz);
+            else TowersFallen++;
+            _toppling.Add(t);
+            ThrowRiders(t);
+            return;
+        }
+        // Hemmed in on every side: it comes down where it stands.
+        if (m.Piece == 0) w.Style = CollapseStyle.Slumped;
+        long last = PlanSlump(w, m.Cells, _sim.Tick + 1);
+        w.Moves.Sort(w.Next, w.Moves.Count - w.Next, Comparer<WreckMove>.Create(MoveOrder));
+        w.Ends = Math.Max(w.Ends, last);
+    }
+
+    /// <summary>From the point (fromX2, fromZ2), in half blocks, to the middle of the blocks, in half blocks.</summary>
+    private static (int X2, int Z2) FromBlow(List<SectionBlock> blocks, int fromX2, int fromZ2)
+    {
+        int x0 = int.MaxValue, x1 = int.MinValue, z0 = int.MaxValue, z1 = int.MinValue;
+        foreach (var b in blocks)
+        {
+            x0 = Math.Min(x0, b.X); x1 = Math.Max(x1, b.X);
+            z0 = Math.Min(z0, b.Z); z1 = Math.Max(z1, b.Z);
+        }
+        return (x0 + x1 + 1 - fromX2, z0 + z1 + 1 - fromZ2);
+    }
+
+    /// <summary>
+    /// The way a piece standing as <paramref name="standing"/> (its cells in <see cref="_own"/>) goes over, the blow
+    /// having come (<paramref name="ax"/>, <paramref name="az"/>) half blocks short of its middle: away from the blow
+    /// along whichever of x and z that is more, then to either side, then back toward it, the first way it can turn
+    /// <see cref="ClearTurn"/> without meeting anything; <paramref name="h"/> settles what the blow leaves open.
+    /// (0, 0) if it is hemmed in on every side.
+    /// </summary>
+    private (int X, int Z) WayOver(List<SectionBlock> standing, int ax, int az, uint h)
+    {
         int level = int.MaxValue;
         foreach (var b in standing) level = Math.Min(level, b.Y);
-        int ax = w.X + w.MaxX + 1 - w.FromX2, az = w.Z + w.MaxZ + 1 - w.FromZ2; // from the blow to its middle, in half blocks
-        uint h = DeterministicRandom.Hash(w.X, w.Z, _sim.Seed ^ (ulong)w.Id);
         int signX = ax != 0 ? Math.Sign(ax) : (h & 1) == 0 ? 1 : -1, signZ = az != 0 ? Math.Sign(az) : (h & 2) == 0 ? 1 : -1;
         bool alongX = Math.Abs(ax) > Math.Abs(az) || (Math.Abs(ax) == Math.Abs(az) && (h & 4) == 0);
         Span<(int X, int Z)> ways = stackalloc (int, int)[]
@@ -934,19 +1154,54 @@ public sealed partial class PhysicsSystem
                     Turned(dx, dz, plane, level, b, turn, out int x, out int y, out int z);
                     if (!Open(x, y, z) && !_own.Contains(Key(x, y, z))) { clear = false; break; }
                 }
-            if (!clear) continue;
-            var t = NewToppling(w, Take(m.Cells), dx, dz, m.Ticks);
-            t.Heavy = t._blocks.Count >= HeavyBlocks;
-            (w.DirX, w.DirZ) = (dx, dz);
-            _toppling.Add(t);
-            ThrowRiders(t);
-            return;
+            if (clear) return (dx, dz);
         }
-        // Hemmed in on every side: it comes down where it stands.
-        w.Style = CollapseStyle.Slumped;
-        long last = PlanSlump(w, m.Cells, _sim.Tick + 1);
-        w.Moves.Sort(w.Next, w.Moves.Count - w.Next, Comparer<WreckMove>.Create(MoveOrder));
-        w.Ends = Math.Max(w.Ends, last);
+        return (0, 0);
+    }
+
+    /// <summary>
+    /// The top of a tower of a building that stands (a part of it, see <see cref="BuildingDef.Parts"/>) goes over:
+    /// what stands of the part from the level it rises free of the building (<see cref="BuildingDef.FreeFrom"/>), as
+    /// one piece and as a tower goes (see <see cref="StartTower"/>): away from the blow at (fromX2, fromZ2), in half
+    /// blocks, where there is room, in a lane, crushing whoever and wrecking whatever it comes down on. The building
+    /// stands on without it; its blocks are gone from the world at once, for the caller to count against the
+    /// building (see <c>CombatSystem.Parts.cs</c>). False if nothing of it stands there, or it has no way to go.
+    /// </summary>
+    internal bool ToppleTop(Building b, BuildingPart p, int fromX2, int fromZ2, int by)
+    {
+        var shape = b.Shape;
+        int free = shape.FreeFrom(p);
+        var standing = new List<SectionBlock>();
+        _own.Clear();
+        foreach (int k in shape.PartBlocks(p.Index))
+        {
+            if (k >= b.Placed) continue;
+            var t = shape.Blocks[k];
+            int x = b.X + t.X, y = b.Y + t.Y, z = b.Z + t.Z;
+            if (t.Y < free || _w.Get(x, y, z) != t.Block) continue;
+            standing.Add(new SectionBlock(x, y, z, t.Block));
+            _own.Add(Key(x, y, z));
+        }
+        if (standing.Count == 0) return false;
+        // Struck from nowhere (the ground went from under it): as from the building's own middle, so it goes outwards.
+        if (fromX2 == int.MinValue || fromZ2 == int.MinValue) (fromX2, fromZ2) = (b.X * 2 + shape.SizeX, b.Z * 2 + shape.SizeZ);
+        var (ax, az) = FromBlow(standing, fromX2, fromZ2);
+        var (dx, dz) = WayOver(standing, ax, az, DeterministicRandom.Hash(b.X + p.Index + 1, b.Z, _sim.Seed ^ (ulong)b.Id));
+        if (dx == 0 && dz == 0) return false;
+        standing.Sort((a, c) => Key(a.X, a.Y, a.Z).CompareTo(Key(c.X, c.Y, c.Z)));
+        int foot = int.MaxValue, top = int.MinValue;
+        foreach (var c in standing)
+        {
+            _w.Set(c.X, c.Y, c.Z, BlockType.Air);
+            foot = Math.Min(foot, c.Y);
+            top = Math.Max(top, c.Y);
+        }
+        var piece = NewToppling(0, by, Source(b), b.Y, standing, dx, dz, TowerTicks + TicksPerLevel * (top - foot + 1));
+        piece.Heavy = standing.Count >= HeavyBlocks;
+        _toppling.Add(piece);
+        ThrowRiders(piece);
+        TopsFallen++;
+        return true;
     }
 
     /// <summary>Units standing on a piece as it starts to go over fall with it: each loses <see cref="RideFall"/>.</summary>

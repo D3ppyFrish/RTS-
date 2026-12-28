@@ -1834,6 +1834,279 @@ def castle_keep():
     chimney(W - 0.55, 0.55, 4.0, 13.0)
 
 
+def ashlar(a, b, fixed, z0, z1, along_x, out, ch=0.5, lo=0.7, hi=1.25, proud=0.07, cols=(STONE, STONE, STONE, STONE_L, STONE_D)):
+    """A wall face of cut stone from a to b along x (or y) at `fixed`, facing `out` (+1 or -1): courses of squared
+    blocks of uneven lengths, their joints staggered, each a little proud of the wall behind (which the caller makes)."""
+    k, z = 0, z0
+    while z < z1 - 0.05:
+        top = min(z + ch, z1)
+        t = a - (0.0 if k % 2 == 0 else rng.uniform(0.3, 0.6))
+        while t < b - 0.05:
+            m = min(t + rng.uniform(lo, hi), b)
+            if b - m < 0.35: m = b
+            u0, u1 = max(t, a) + 0.02, m - 0.02
+            d = fixed + out * (proud + rng.uniform(0.0, 0.03))
+            d0, d1 = min(fixed, d), max(fixed, d)
+            col = rng.choice(cols)
+            if along_x: box(u0, d0, z + 0.02, u1, d1, top - 0.02, col, 0.0, jitter=0.07, wonk=0.012)
+            else: box(d0, u0, z + 0.02, d1, u1, top - 0.02, col, 0.0, jitter=0.07, wonk=0.012)
+            t = m
+        z = top
+        k += 1
+
+
+def round_ashlar(cx, cy, r, z0, z1, n=12, ch=0.5, proud=0.06, cols=(STONE, STONE, STONE, STONE_L, STONE_D)):
+    """A round tower's face of cut stone from z0 to z1: a drum of mortar with courses of n stones round it, each a
+    little proud of the drum, the joints of one course over the middles of the stones below."""
+    cyl(cx, cy, (z0 + z1) / 2, r, z1 - z0, STONE_D, verts=n * 2, jitter=0.02)
+    k, z = 0, z0
+    while z < z1 - 0.05:
+        top = min(z + ch, z1)
+        turn = (0.5 if k % 2 else 0.0) + rng.uniform(-0.12, 0.12)
+        for i in range(n):
+            a0, a1 = 2 * math.pi * (i + turn) / n + 0.014, 2 * math.pi * (i + 1 + turn) / n - 0.014
+            ro, ri = r + proud + rng.uniform(0.0, 0.03), r - 0.05
+            ring = [(cx + math.cos(a0) * ri, cy + math.sin(a0) * ri), (cx + math.cos(a1) * ri, cy + math.sin(a1) * ri),
+                    (cx + math.cos(a1) * ro, cy + math.sin(a1) * ro), (cx + math.cos(a0) * ro, cy + math.sin(a0) * ro)]
+            piece([(x, y, z + 0.02) for (x, y) in ring], [(x, y, top - 0.02) for (x, y) in ring], rng.choice(cols), 0.07)
+        z = top
+        k += 1
+
+
+def portcullis(cx, y, w, h, bars=6):
+    """A gate's dark archway w wide and h to the spring of its round head, facing +y at y, an iron grille let down in
+    it and a ring of stones round the arch."""
+    pts = [(cx - w / 2, 0.0), (cx + w / 2, 0.0), (cx + w / 2, h)]
+    for i in range(1, 6):
+        a = math.pi * i / 6
+        pts.append((cx + math.cos(a) * w / 2, h + math.sin(a) * w / 2))
+    pts.append((cx - w / 2, h))
+    prism(pts, y, y + 0.1, (0.06, 0.05, 0.04), 0.0)
+    for k in range(bars):
+        x = cx - w / 2 + (k + 0.5) * w / bars
+        beam((x, y + 0.14, 0.5), (x, y + 0.14, h + w * 0.32), 0.06, IRON)
+    for z in (0.8, h * 0.62, h * 1.05):
+        beam((cx - w / 2 + 0.05, y + 0.16, z), (cx + w / 2 - 0.05, y + 0.16, z), 0.05, IRON)
+    for i in range(9):
+        a = math.pi * i / 8
+        vx, vz = cx + math.cos(a) * (w / 2 + 0.16), h + math.sin(a) * (w / 2 + 0.16)
+        box(vx - 0.15, y + 0.02, vz - 0.15, vx + 0.15, y + 0.2, vz + 0.15, STONE_L, 0.03)
+    for sx in (-1, 1):
+        box(cx + sx * (w / 2 + 0.16) - 0.15, y + 0.02, 0.0, cx + sx * (w / 2 + 0.16) + 0.15, y + 0.2, h, STONE_L, 0.03)
+
+
+def brazier(x, y, z):
+    """An iron fire basket on a post, its coals always glowing."""
+    beam((x, y, z), (x, y, z + 0.55), 0.07, IRON)
+    cyl(x, y, z + 0.68, 0.16, 0.26, IRON, verts=8, r2=0.26)
+    blob(x, y, z + 0.86, 0.2, 0.2, 0.16, EMBER, lump=0.25)
+
+
+def citadel():
+    """The citadel, 13 by 13: curtain walls of cut stone nine high with a battlemented walk, a round tower on each
+    corner under a cone of slates, a steep slate roof rising from the walls to a great square tower in the middle,
+    twenty high, with turrets on its corners under a tall roof of its own, a gatehouse with a portcullis and fire
+    baskets, banners and flags. Each tower stands in the columns the building's blocks give it (the citadel's parts in
+    data/buildings.json), so each goes over by itself when the citadel comes down."""
+    W, D = 13.0, 13.0
+    C = W / 2
+    top = 8.6
+    # The curtain walls between the corner towers: mortar faced with cut stone, a plinth, string courses, battlements.
+    box(0.45, 0.45, 0.0, W - 0.45, D - 0.45, top, STONE_D, jitter=0.02)
+    for (fixed, ax, out) in ((0.45, True, -1), (D - 0.45, True, 1), (0.45, False, -1), (W - 0.45, False, 1)):
+        ashlar(2.7, W - 2.7, fixed, 0.0, top, ax, out)
+    box(0.33, 0.33, 0.0, W - 0.33, D - 0.33, 0.55, STONE_D, 0.05)
+    for zz in (3.1, 6.1):
+        box(0.34, 0.34, zz, W - 0.34, D - 0.34, zz + 0.16, STONE_L, 0.03)
+    merlons(0.5, 0.5, W - 0.5, D - 0.5, top, h=0.55, w=0.5, gap=0.42, t=0.42)
+    # The roof: from the wall-walk steeply up to the great tower, in courses of slate. Each course is four slabs, one
+    # a side, that stop just short of the great tower's own columns: nothing of the roof lies inside the tower, so
+    # once the walls and the roof are down the tower stands in its own stone (the game deals a model's faces to the
+    # building's blocks, and the tower's blocks go over with the tower).
+    z0, z1, h0, h1, rings = top + 0.3, 12.95, (W - 2.0) / 2, 2.52, 8
+    def eave(t):
+        return h0 + (h1 - h0) * t, z0 + (z1 - z0) * t + 0.3 * (1 - t) ** 3
+    for k in range(rings):
+        (ha, za), (hb, zb) = eave(k / rings), eave((k + 1) / rings)
+        for (sx, sy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            def at(h, z, s):
+                return (C + sx * h - sy * s * h, C + sy * h + sx * s * h, z)
+            piece([at(ha, za - 0.14, -1), at(ha, za - 0.14, 1), at(hb, zb - 0.14, 1), at(hb, zb - 0.14, -1)],
+                  [at(ha, za, -1), at(ha, za, 1), at(hb, zb, 1), at(hb, zb, -1)], SLATE if k % 2 == 0 else SLATE_D, 0.03)
+
+    # A round tower on each corner, fourteen high: a battered foot, drums of stone, a corbelled gallery, a cone of slates.
+    for (tx, ty) in ((1.5, 1.5), (W - 1.5, 1.5), (1.5, D - 1.5), (W - 1.5, D - 1.5)):
+        cyl(tx, ty, 0.45, 1.7, 0.9, STONE_D, verts=14, r2=1.5)
+        z = 13.4
+        round_ashlar(tx, ty, 1.42, 0.9, z)
+        cyl(tx, ty, z + 0.05, 1.5, 0.3, STONE_D, verts=14, r2=1.72)
+        cyl(tx, ty, z + 0.33, 1.72, 0.26, STONE_L, verts=14)
+        for k in range(10):
+            a = 2 * math.pi * (k + 0.5) / 10
+            mx, my = tx + math.cos(a) * 1.55, ty + math.sin(a) * 1.55
+            box(mx - 0.22, my - 0.22, z + 0.46, mx + 0.22, my + 0.22, z + 0.98, STONE, 0.04)
+        for k in range(7):
+            r = 1.42 - k * 0.2
+            cyl(tx, ty, z + 0.62 + k * 0.4, r, 0.46, rng.choice((SLATE, SLATE_D)), verts=14, r2=max(0.04, r - 0.22))
+        blob(tx, ty, z + 3.32, 0.1, 0.1, 0.14, GOLD, lump=0.0)
+        flag(tx, ty, z + 3.3, 1.3)
+        for zz in (3.6, 7.2, 10.6, 12.6):
+            for a in (0.25, 0.75, 1.25, 1.75):
+                ang = math.pi * a
+                sx, sy = tx + math.cos(ang) * 1.5, ty + math.sin(ang) * 1.5
+                box(sx - 0.07, sy - 0.07, zz - 0.38, sx + 0.07, sy + 0.07, zz + 0.38, (0.07, 0.06, 0.05))
+
+    # The great tower through the roof: square, twenty high. Under the roof it is plain (seen only once the walls are
+    # down); over it cut stone with long quoins, tall windows, a corbelled top with battlements and a turret a corner.
+    g0, g1 = C - 2.4, C + 2.4
+    box(g0, g0, 0.0, g1, g1, 19.5, STONE_D, jitter=0.02)
+    for (fixed, ax, out) in ((g0, True, -1), (g1, True, 1), (g0, False, -1), (g1, False, 1)):
+        ashlar(g0 + 0.3, g1 - 0.3, fixed, 12.0, 19.5, ax, out, ch=0.52)
+        ashlar(g0, g1, fixed, 0.0, 12.0, ax, out, ch=1.0, lo=1.4, hi=2.2, proud=0.05)
+    z, k = 12.0, 0
+    while z < 19.4:
+        for (x, y) in ((g0, g0), (g1, g0), (g0, g1), (g1, g1)):
+            sx, sy = (0.36, 0.2) if k % 2 else (0.2, 0.36)
+            box(x - sx, y - sy, z + 0.02, x + sx, y + sy, min(z + 0.5, 19.5), STONE_L, 0.05, jitter=0.06)
+        z += 0.52
+        k += 1
+    box(g0 - 0.3, g0 - 0.3, 19.5, g1 + 0.3, g1 + 0.3, 19.95, STONE_L, 0.05)
+    # A string course where the roof meets it, over the roof's top edge.
+    box(g0 - 0.2, g0 - 0.2, 13.0, g1 + 0.2, g1 + 0.2, 13.32, STONE_L, 0.04)
+    for k in range(6):
+        u = g0 + 0.2 + k * (g1 - g0 - 0.4) / 5
+        for (fixed, ax, out) in ((g0, True, -1), (g1, True, 1), (g0, False, -1), (g1, False, 1)):
+            if ax: box(u - 0.13, min(fixed, fixed + out * 0.28), 19.1, u + 0.13, max(fixed, fixed + out * 0.28), 19.5, STONE, 0.03)
+            else: box(min(fixed, fixed + out * 0.28), u - 0.13, 19.1, max(fixed, fixed + out * 0.28), u + 0.13, 19.5, STONE, 0.03)
+    merlons(g0 - 0.26, g0 - 0.26, g1 + 0.26, g1 + 0.26, 19.95, h=0.6, w=0.55, gap=0.45, t=0.45)
+    hip_roof(C, C, 4.3, 4.3, 20.1, 3.3, SLATE, SLATE_D, flare=0.25, rings=7, thick=0.12, power=1.25, peak=0.08)
+    blob(C, C, 23.6, 0.14, 0.14, 0.2, GOLD, lump=0.0)
+    flag(C, C, 23.55, 1.9)
+    for (x, y) in ((g0, g0), (g1, g0), (g0, g1), (g1, g1)):
+        cyl(x, y, 18.45, 0.28, 0.9, STONE_D, verts=10, r2=0.62)
+        cyl(x, y, 19.85, 0.62, 1.9, STONE, verts=10)
+        cyl(x, y, 20.9, 0.7, 0.2, STONE_L, verts=10)
+        cyl(x, y, 21.6, 0.72, 1.2, SLATE_D, verts=10, r2=0.04)
+    for zz in (14.9, 17.5):
+        arch_window(C - 1.0, g1 + 0.11, zz, 0.5, 1.2, '+y')
+        arch_window(C + 1.0, g1 + 0.11, zz, 0.5, 1.2, '+y')
+        arch_window(C - 1.0, g0 - 0.11, zz, 0.5, 1.2, '-y')
+        arch_window(C + 1.0, g0 - 0.11, zz, 0.5, 1.2, '-y')
+        for x in (g0 - 0.1, g1 + 0.1):
+            for y in (C - 1.0, C + 1.0):
+                box(x - 0.05, y - 0.07, zz - 0.5, x + 0.05, y + 0.07, zz + 0.5, (0.07, 0.06, 0.05))
+    banner(C, g1 + 0.13, 19.0, 1.3, 3.4)
+
+    # Tall windows in the front and back walls, slits in the sides.
+    for x in (3.5, 9.5):
+        for zz in (4.6, 7.3):
+            arch_window(x, D - 0.34, zz, 0.5, 1.1, '+y')
+            arch_window(x, 0.34, zz, 0.5, 1.1, '-y')
+    for x in (C - 1.4, C + 1.4):
+        arch_window(x, 0.34, 4.6, 0.5, 1.1, '-y')
+        arch_window(x, 0.34, 7.3, 0.5, 1.1, '-y')
+    for x in (0.36, W - 0.36):
+        for y in (4.0, C, D - 4.0):
+            for zz in (4.6, 7.3):
+                box(x - 0.05, y - 0.07, zz - 0.45, x + 0.05, y + 0.07, zz + 0.45, (0.07, 0.06, 0.05))
+
+    # The gatehouse in front: a stout block of its own with battlements, the portcullis, a shield and fire baskets.
+    gx0, gx1 = C - 1.9, C + 1.9
+    box(gx0, D - 1.0, 0.0, gx1, D + 0.3, 6.6, STONE_D, jitter=0.02)
+    ashlar(gx0, gx1, D + 0.3, 0.0, 6.6, True, 1)
+    ashlar(D - 0.45, D + 0.3, gx0, 0.0, 6.6, False, -1, lo=0.4, hi=0.7)
+    ashlar(D - 0.45, D + 0.3, gx1, 0.0, 6.6, False, 1, lo=0.4, hi=0.7)
+    box(gx0 - 0.1, D - 1.0, 6.6, gx1 + 0.1, D + 0.4, 6.82, STONE_L, 0.04)
+    merlons(gx0 - 0.05, D - 0.95, gx1 + 0.05, D + 0.35, 6.82)
+    portcullis(C, D + 0.4, 1.9, 2.3)
+    box(C - 0.5, D + 0.42, 4.2, C + 0.5, D + 0.5, 5.5, TEAM)
+    prism([(C - 0.5, 4.2), (C + 0.5, 4.2), (C, 3.65)], D + 0.42, D + 0.5, TEAM, 0.0)
+    cyl(C, D + 0.52, 4.75, 0.3, 0.05, GOLD, verts=10, axis='Y')
+    for x in (gx0 + 0.35, gx1 - 0.35):
+        brazier(x, D - 0.1, 6.82)
+        box(x - 0.06, D + 0.38, 3.9, x + 0.06, D + 0.46, 4.7, (0.07, 0.06, 0.05))
+    for x in (C - 3.3, C + 3.3):
+        banner(x, D - 0.33, 8.1, 1.0, 3.4)
+
+
+def fortress():
+    """The fortress, 10 by 9: a hall of cut stone six high with a battlemented walk under a steep tiled roof, a square
+    tower either side of its gate, eleven high, each battlemented under a spire of tiles, a portcullis between them,
+    weapon racks, a training dummy and a target, banners and flags. Its towers stand in the columns the building's
+    blocks give them (the fortress's parts in data/buildings.json)."""
+    W, D = 10.0, 9.0
+    C = W / 2
+    top = 5.7
+    box(0.35, 0.35, 0.0, W - 0.35, D - 0.35, top, STONE_D, jitter=0.02)
+    ashlar(0.35, W - 0.35, 0.35, 0.0, top, True, -1)
+    ashlar(0.35, D - 2.9, 0.35, 0.0, top, False, -1)
+    ashlar(0.35, D - 2.9, W - 0.35, 0.0, top, False, 1)
+    ashlar(2.9, W - 2.9, D - 0.35, 0.0, top, True, 1)
+    box(0.24, 0.24, 0.0, W - 0.24, D - 0.24, 0.5, STONE_D, 0.05)
+    box(0.25, 0.25, 3.0, W - 0.25, D - 0.25, 3.15, STONE_L, 0.03)
+    merlons(0.4, 0.4, W - 0.4, D - 0.4, top, h=0.5, w=0.48, gap=0.4, t=0.4)
+    hip_roof(C, D / 2, W - 1.8, D - 1.8, top + 0.3, 5.0, TILE, TILE_D, flare=0.3, rings=8, thick=0.14, power=1.15, peak=0.25)
+    blob(C, D / 2, top + 5.5, 0.12, 0.12, 0.18, GOLD, lump=0.0)
+
+    # The two gate towers, square, eleven high: cut stone, a corbelled top with battlements, a spire of tiles.
+    for tx in (1.5, W - 1.5):
+        ty = D - 1.5
+        x0, x1, y0, y1 = tx - 1.42, tx + 1.42, ty - 1.42, ty + 1.42
+        box(x0, y0, 0.0, x1, y1, 10.7, STONE_D, jitter=0.02)
+        for (a, b, fixed, ax, out) in ((x0, x1, y0, True, -1), (x0, x1, y1, True, 1), (y0, y1, x0, False, -1), (y0, y1, x1, False, 1)):
+            ashlar(a + 0.25, b - 0.25, fixed, 0.0, 10.7, ax, out)
+        z, k = 0.0, 0
+        while z < 10.6:
+            for (x, y) in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+                sx, sy = (0.32, 0.18) if k % 2 else (0.18, 0.32)
+                box(x - sx, y - sy, z + 0.02, x + sx, y + sy, min(z + 0.5, 10.7), STONE_L, 0.05, jitter=0.06)
+            z += 0.52
+            k += 1
+        box(x0 - 0.14, y0 - 0.14, 0.0, x1 + 0.14, y1 + 0.14, 0.7, STONE_D, 0.06)
+        box(x0 - 0.24, y0 - 0.24, 10.7, x1 + 0.24, y1 + 0.24, 11.05, STONE_L, 0.05)
+        merlons(x0 - 0.2, y0 - 0.2, x1 + 0.2, y1 + 0.2, 11.05, h=0.5, w=0.5, gap=0.42, t=0.4)
+        hip_roof(tx, ty, 2.5, 2.5, 11.15, 2.4, TILE, TILE_D, flare=0.2, rings=6, thick=0.1, power=1.3, peak=0.06)
+        blob(tx, ty, 13.72, 0.1, 0.1, 0.14, GOLD, lump=0.0)
+        flag(tx, ty, 13.7, 1.3)
+        for zz in (3.6, 6.6, 9.2):
+            box(tx - 0.06, y1 + 0.04, zz - 0.4, tx + 0.06, y1 + 0.14, zz + 0.4, (0.07, 0.06, 0.05))
+            ox = x0 - 0.1 if tx < C else x1 + 0.1
+            box(ox - 0.05, ty - 0.06, zz - 0.4, ox + 0.05, ty + 0.06, zz + 0.4, (0.07, 0.06, 0.05))
+
+    # The gate between them: the portcullis, a banner over it, tall windows up the hall's front and back.
+    portcullis(C, D - 0.25, 1.7, 2.1)
+    box(C - 0.45, D - 0.24, 3.55, C + 0.45, D - 0.16, 4.75, TEAM)
+    prism([(C - 0.45, 3.55), (C + 0.45, 3.55), (C, 3.05)], D - 0.24, D - 0.16, TEAM, 0.0)
+    cyl(C, D - 0.14, 4.15, 0.26, 0.05, GOLD, verts=10, axis='Y')
+    for x in (2.2, 4.0, 6.0, 7.8):
+        arch_window(x, 0.24, 4.4, 0.45, 1.0, '-y')
+    for x in (C - 1.5, C + 1.5):
+        brazier(x, D - 0.6, top + 0.25)
+    for y in (1.6, 3.4):
+        for x in (0.26, W - 0.26):
+            box(x - 0.05, y - 0.07, 4.0, x + 0.05, y + 0.07, 4.9, (0.07, 0.06, 0.05))
+    for x in (0.0, W):
+        banner_side = x - 0.02 if x == 0.0 else x + 0.02
+        box(banner_side - 0.03, 2.2, 1.6, banner_side + 0.03, 3.0, 4.6, TEAM)
+    # A weapon rack, a dummy, a target, as at every barracks.
+    box(-0.9, 1.0, 0.6, -0.3, 3.0, 0.7, TIMBER, 0.02)
+    for x in (-0.85, -0.35):
+        for y in (1.05, 2.95):
+            beam((x, y, 0.0), (x, y, 0.7), 0.05, TIMBER_D)
+    for k in range(5):
+        y = 1.3 + k * 0.35
+        beam((-0.6, y, 0.05), (-0.6, y + 0.05, 1.9), 0.04, TIMBER)
+        prism([(-0.66, 1.9), (-0.54, 1.9), (-0.6, 2.15)], y - 0.02 + 0.05, y + 0.02 + 0.05, (0.75, 0.76, 0.8), 0.0)
+    beam((W + 0.7, 2.0, 0.0), (W + 0.7, 2.0, 1.6), 0.1, TIMBER)
+    beam((W + 0.7, 1.6, 1.25), (W + 0.7, 2.4, 1.25), 0.08, TIMBER)
+    blob(W + 0.7, 2.0, 1.2, 0.22, 0.22, 0.32, (0.78, 0.68, 0.48), lump=0.2)
+    blob(W + 0.7, 2.0, 1.7, 0.15, 0.15, 0.16, (0.78, 0.68, 0.48), lump=0.2)
+    cyl(W + 0.6, 4.5, 0.8, 0.5, 0.15, (0.85, 0.8, 0.65), verts=14, axis='X')
+    cyl(W + 0.67, 4.5, 0.8, 0.34, 0.03, RED, verts=12, axis='X')
+    cyl(W + 0.69, 4.5, 0.8, 0.14, 0.03, (0.85, 0.8, 0.65), verts=10, axis='X')
+    beam((W + 0.5, 4.5, 0.0), (W + 0.55, 4.5, 0.5), 0.06, TIMBER)
+
+
 def shrine():
     """The shrine, 3 by 3: a little round temple of pale stone on steps, columns holding up a domed tile roof, a
     glowing crystal on an altar inside, candles and offerings."""
@@ -3195,6 +3468,7 @@ MODELS = {'house': house, 'barracks': barracks, 'town_hall': town_hall, 'storeho
           'fishing_hut': fishing_hut, 'quarry': quarry, 'mine': mine, 'siege_workshop': siege_workshop,
           'field_hospital': field_hospital, 'listening_post': listening_post, 'dock': dock,
           'great_hall': great_hall, 'warehouse': warehouse, 'great_barracks': great_barracks, 'castle_keep': castle_keep,
+          'citadel': citadel, 'fortress': fortress,
           'shrine': shrine, 'sanctum': sanctum, 'foundry': foundry, 'crystal_lens': crystal_lens,
           'wolf_lodge': wolf_lodge, 'boar_pen': boar_pen, 'crab_pots': crab_pots, 'hall_of_legends': hall_of_legends,
           'beast_throne': beast_throne, 'mountain_hall': mountain_hall, 'moonless_shrine': moonless_shrine,
