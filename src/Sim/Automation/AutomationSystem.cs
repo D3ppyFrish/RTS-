@@ -588,7 +588,7 @@ public sealed partial class AutomationSystem
                     for (int y = Math.Max(1, uy - SearchHeight); y <= Math.Min(w.SizeY - 1, uy + SearchHeight); y++)
                     {
                         var found = w.Get(cx, y, cz);
-                        int k = KindOf(found);
+                        int k = KindTable[(byte)found];
                         if (k < 0 || need[k] == 0 || have[k]) continue;
                         // A buried block (no open side) is never sent to (see CanSend): passed over here, before the
                         // sort, as most stone and ore within reach is underground. A shortcut only: the same is found.
@@ -657,6 +657,16 @@ public sealed partial class AutomationSystem
         _columnSeen[c] = _columnCall;
         _columnHas![c] = has;
         return has;
+    }
+
+    /// <summary><see cref="KindOf"/> of every block type, looked up: the search reads a million blocks or more far out.</summary>
+    private static readonly sbyte[] KindTable = BuildKindTable();
+
+    private static sbyte[] BuildKindTable()
+    {
+        var table = new sbyte[256];
+        for (int b = 0; b < 256; b++) table[b] = (sbyte)KindOf((BlockType)b);
+        return table;
     }
 
     /// <summary>The index in <see cref="Gatherable"/> of the good a block gives, or -1.</summary>
