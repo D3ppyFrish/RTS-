@@ -3698,13 +3698,23 @@ takes it, so rivals race for the same prize (`Units/BountySystem.cs`, `BountyTes
 - **Claimed** by the player whose unit kills it (or beats it, for a taming faction): the gold goes into their storage
   nearest the kill, and every player is told who took it (`GameEventKind.BountyClaimed`). Killed by the wild, drowned,
   or gone off the map, the bounty is withdrawn (`GameEventKind.BountyWithdrawn`).
+- A growing den (the shade stalkers', whose pack grows every few minutes) has one bounty up at a time: once one of its
+  pack is posted, the harm the rest of the pack does goes onto that bounty (`DenBounty`, issue #665). A bounty on each
+  stalker that grew up made 16 to 39 alerts a match and a steady trickle of gold.
 - At most 5 are up at once (`MostPosted`). A new one worth more than the cheapest one up takes its place, and that one
   is withdrawn.
 - **Armies** take a hunt as a goal (*Hunt bounties*, `ArmyGoal.HuntBounties`, `ArmySystem.Bounties.cs`): the army waits
   at its spot and goes after the wanted monsters within 64 columns of it (`BountyReach`), the richest it can beat first.
   It weighs each before it goes: its soldiers that can reach the monster (only shots reach a flyer; a dragon wants 16 of
   them) must outweigh the monster and the wild beasts within 10 columns of it by half again (`BountyOdds`, hit points
-  together times damage a second together, `CanBeat`); once on a hunt it keeps on while it outweighs them at all. It goes
+  together times damage a second together, `CanBeat`). Damage is weighed as the blows land (`BlowsOn`): through the
+  other side's armour, with the role table and weaknesses (a shade lets most of a weapon through); a monster's sweeping
+  blow strikes 1 soldier plus 2 for every column it sweeps (`SplashHits`), and each boss move strikes everyone in its
+  ring as often as it comes round (those kept for when it is wounded count half); the monsters' healing in the fight
+  comes off the army's damage, and no more than 10 soldiers a monster strike it hand to hand at once (`MeleeRoom`; all
+  shots count). Weighed by bare damage, 14 spearmen took on a stone giant and none came home; now spearmen alone never
+  take it on, and an army of about 110 spearmen and archers does, and wins. Once on a hunt it keeps on while it weighs
+  at least 60% of them (`KeepOdds`): an army walking off a fight at grips is chased down. It goes
   where it sees the monster, else where the board says it was last seen; got there and seeing nothing, it gives that one
   up until the monster is seen doing harm somewhere else. Monsters at sea and under the ground are not for it.
 - **Computer players** (Easy up) send their hunting parties at a lair they know of with a bounty on one of its pack

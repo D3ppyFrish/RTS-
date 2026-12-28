@@ -42,7 +42,8 @@ public readonly record struct BountyClaim(long Tick, int Player, int Def, int Go
 /// <see cref="PostAtHarm"/> hit points off the players' units (a raider out of a gnoll camp or a harpy eyrie, the kraken,
 /// a pirate crew's captain, a bandit). Raids are not posted as they set out: they come often, and a bounty on each paid
 /// a steady trickle of gold that was enough to change who won the computer players' matches. It is posted at <see cref="BaseGold"/> gold and a share of its hit points
-/// (<see cref="GoldPerHp"/>). A city-state's guards are never posted.</item>
+/// (<see cref="GoldPerHp"/>). A city-state's guards are never posted. A growing den (the shade stalkers') has one bounty up at a
+/// time: the harm of the rest of its pack goes onto it (issue #665).</item>
 /// <item><b>It grows</b> with the harm the monster does to the players' units, posted or not yet: a gold for every
 /// <see cref="HarmPerGold"/> hit points it strikes off and <see cref="GoldPerKill"/> for each unit it kills, up to
 /// <see cref="MostGold"/>.</item>
@@ -133,8 +134,35 @@ public sealed class BountySystem
             return;
         }
         int id = u.Id[by];
+        // One of a growing den's pack, with a pack-mate posted already: its harm goes onto that one bounty.
+        if (DenBounty(id) is { } den)
+        {
+            den.Harm += hp;
+            den.Kills += kills;
+            (den.X, den.Y, den.Z, den.Seen) = (u.X[t].FloorToInt(), u.Y[t], u.Z[t].FloorToInt(), _sim.Tick);
+            return;
+        }
         _menace.TryGetValue(id, out var m);
         _menace[id] = (m.Harm + hp, m.Kills + kills);
+    }
+
+    /// <summary>
+    /// For one of a growing den's pack (a lair whose pack grows, the shade stalkers'), the bounty already up on another of
+    /// that pack, or null. A growing den gets one bounty at a time, which the whole pack's harm feeds: a bounty on each
+    /// stalker that grew up flooded the board, 16 to 39 alerts a match, pushed off the packs out marching, and paid a
+    /// steady trickle of gold (issue #665).
+    /// </summary>
+    private Bounty? DenBounty(int id)
+    {
+        if (_posted.Count == 0) return null;
+        foreach (var lair in _sim.Monsters.Lairs)
+        {
+            if (lair.Cleared || lair.Monster.Lair is not { GrowTicks: > 0 } || !lair.PackIds.Contains(id)) continue;
+            foreach (int mate in lair.PackIds)
+                if (mate != id && On(mate) is { } b) return b;
+            return null;
+        }
+        return null;
     }
 
     /// <summary>
@@ -229,6 +257,14 @@ public sealed class BountySystem
         if (On(id) != null) return;
         var def = _sim.Content.Units[u.Def[i]];
         _menace.TryGetValue(id, out var m);
+        if (DenBounty(id) is { } den)
+        {
+            // Its den has one up already (two came due at once): what it did goes onto that one.
+            den.Harm += m.Harm;
+            den.Kills += m.Kills;
+            _menace.Remove(id);
+            return;
+        }
         var b = new Bounty
         {
             Target = id, Def = def.Index, Posted = _sim.Tick, Base = BaseGold + def.MaxHp / GoldPerHp,
