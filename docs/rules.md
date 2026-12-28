@@ -2175,8 +2175,20 @@ give, right after automation each tick, so a replay gives the same orders again.
     army fell back and the enemy it fled has gone, it takes up its own goal again ("Army 3 saved army 2"). It gives up after 150
     seconds (`RescueSeconds`), if it falls back itself, if the army it came for is gone, or when given a new goal, a charge or
     a retreat, or Answers calls is turned off.
+  - *At grips with a monster* (`CallWhy.Beast`, `BeastTrouble`, `WeighBeast`): armies never fall back from a wild monster and
+    the enemy weight above counts players' soldiers only, so an army fighting one (a nemesis, a boss, gargoyles out hunting)
+    watches how the fight goes instead: from 4 seconds into it (`BeastWatchSeconds`) it reckons, from the hit points its
+    soldiers and the monster lost since the fight began, how long it lasts (`Army.BeastLasts`) and how long the monster does
+    (`Army.BeastKill`), and calls if it goes down first. A monster's armour, sweeping blows and moves make a weighing by its
+    card lie, which is why. Those in time go, soonest first, until with it they would win by 150% (how long they all last over
+    how long the monster does, the monster hurt faster by their weight with the army's and its blows spread over their hit
+    points too, both from when the last of them gets there); none go if all of them would not win. A monster nobody can hurt
+    (a flyer and no shots) is weighed by blows as for a bounty. A rescuer marches straight at the monster (`FlankSide.Straight`,
+    `Army.RescueBeast`), falls on it once within 20 columns (a monster is not shaken), and goes back to its goal once it is
+    dead or gone back off away from both armies. A rescuer does not itself call about the monster it was sent at.
   - The player hears a horn and is told ("Army 2 is losing its fight and calls for help: army 3 is coming, there in about 9s,
-    round the enemy's flank"; again at most every 30 seconds unless the answer changes, `CallGapSeconds`), hears a horn when a
+    round the enemy's flank", or "straight at the monster"; again when armies set out or the answer changes, and not again within
+    30 seconds of the last with the same answer, so a fight that comes and goes does not sound it over and over, `CallGapSeconds`), hears a horn when a
     rescuer falls on them and when the army is saved. The panel says who is coming or why none is, and for a rescuer, who it
     came for, from which side and when it gets there; a gold flag marks where it comes round. Computer players do not call yet.
     All numbers are first guesses.
@@ -3822,7 +3834,8 @@ A big monster that lives through a real fight with the players remembers it and 
   may go 200 gold past the usual most for each (`NemesisMost`).
 - **It comes back** for the player who hurt it most (its grudge). A plain lair's nemesis (the stone giant: not a roaming
   boss, a raider, a lurker, a burrower, a flyer, the deep caves' or a vault's; `Vengeful`) rests at its den: 150 seconds
-  after it got home (`RestTicks`), healed to 80% (`ReadyPercent`), it sets out alone for that player's storage nearest its
+  after it got home or last took a blow at home (`RestTicks`: set upon at its den it sees the fight out and licks its wounds,
+  instead of walking off past the army fighting it), healed to 80% (`ReadyPercent`), it sets out alone for that player's storage nearest its
   den (`GameEventKind.NemesisVendetta`), fighting what it meets on the way and battering what it reaches, the player's
   next building within 20 columns after that, and goes home after 3 minutes (`OutTicks`). Hurt below 30% on the way
   (`FleePercent`), short of the highest rank, it runs home fighting nobody, to come back stronger. A roaming boss's next
@@ -3831,7 +3844,9 @@ A big monster that lives through a real fight with the players remembers it and 
   takes from its kind, and the nemesis's blows more by its edge on the army's soldiers (`ArmySystem.Weigh`). The army's
   panel lists every wanted monster and why the army is or is not going after it: hunting it, can beat it, too strong (its
   weight in percent of the monster's against what it needs), too far, lost, out of reach (`ArmySystem.HuntReport`,
-  `HuntWhy`).
+  `HuntWhy`). An army clearing the lairs weighs a nemesis the same way and leaves its den be unless it outweighs it by 150%
+  (`BountyOdds`; once at it, while it still weighs 60%, `KeepOdds`), instead of feeding its soldiers in one batch after another
+  (`ArmySystem.NemesisOf` in `LairToClear`).
 - **Computer players** weigh a nemesis as worth more by its ranks and half its scar (`NemesisSystem.WorthPercent`, in
   `AiPlayer.PowerOf`), so their hunting parties take enough soldiers, or leave it be.
 - **In the game** (`NemesisRenderer.cs`): its name hangs over it in blood red with NEMESIS and a claw mark for each rank;

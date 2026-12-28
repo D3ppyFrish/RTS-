@@ -250,6 +250,8 @@ public sealed class NemesisSystem
         f.ByPlayer[u.Owner[i]] += hp;
         f.ByFoe[(int)MonsterSystem.FoeOf(_sim.Content.Units[u.Def[i]])] += hp;
         f.Last = _sim.Tick;
+        // Set upon at its den, it stays to see the fight out and lick its wounds before it sets out on its vendetta.
+        if (Of(id) is { Vendetta: VendettaState.Home } n && n.VendettaTick < _sim.Tick + RestTicks) n.VendettaTick = _sim.Tick + RestTicks;
     }
 
     /// <summary>Unit d (an index, just dead or beaten) fell: a nemesis is no more.</summary>
