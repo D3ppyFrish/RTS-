@@ -53,6 +53,7 @@ scripts/ui-wall-screenshots.sh        # scripted walls: a gate placed, a wall dr
 scripts/ui-bridge-screenshots.sh      # scripted bridge: a deck drawn across a river and laid by the workers
 scripts/ui-ramp-screenshots.sh        # scripted ramp: a ramp drawn up a cliff, heaped by the workers and walked up
 scripts/ui-climbers-screenshots.sh    # scripted climbing: soldiers drawn going up a ladder, archers to their posts and down, a jump off a ledge
+scripts/ui-wading-screenshots.sh      # scripted wading: soldiers drawn wading a channel, a scale guard and merfolk swimming it, a fight in the water
 scripts/ui-ladder-screenshots.sh      # scripted siege ladder: a ladder placed against a cliff, raised by the workers and climbed
 scripts/ui-siegetower-screenshots.sh  # scripted siege tower: rolled up to an enemy wall, its bridge let down, soldiers climbing over through it
 scripts/ui-dam-screenshots.sh         # scripted dam: a dam drawn across a channel, built, holding the water back, then its sluice opened
@@ -1245,6 +1246,22 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   climb and a jump. `print` adds `on_faces` (now), `climbed_up`, `climbed_down`, `ladder_climbs`, `tower_climbs`, `jumps_down`,
   `leaps_up`, `fell_climbing`, `most_on_faces` and `climb_late` (the longest anyone was drawn on a face after the rules had it
   over, in seconds); `scripts/ui-climbers-screenshots.sh` checks them.
+- **Wading and swimming** (`UnitRenderer.Water.cs`, `Detail/DetailedUnits.Water.cs`, `SplashRenderer.cs`): the rules let
+  everyone through water a block deep, which comes up to a man's waist. `StepWater` works out how deep each unit drawn
+  stands (`WaterOver`: the water in its own column, or lapping up over the bank) and what it does there. It wades
+  (`WaterSkel`): leaning into it, hips and shoulders pushing through a side at a time, spear or sword held up past the
+  shoulder, a shield before the chest, a free arm out over the water. One that lives in water (`UnitDef.Amphibious`, and
+  the merfolk by their tails) lies down in it to swim (`Float`): lizardfolk winding from side to side with their tails
+  behind them, merfolk bent forward with their tails beating and the trident ahead; it stands up again to fight, in the
+  shallows, or with goods on its back. Beasts, riders and machines wade as they walk. `SplashRenderer` draws what it all
+  does to the water, from the list the units renderer keeps (`InWater`, `DiedInWater`): rings from every step, strongest
+  ahead, that cross into a wake; water heaped up before a wader and thrown off its legs in drops; a splash where one comes
+  in off the bank or is struck; a swimmer's trail; blood clouding the water round the wounded, more of it where one goes
+  under; and the drops running off whoever has just come out (`DripSeconds`). Rings die away at a bank
+  (`WaterRoom`). The sounds take the splashes and steps from there (`Heard`, `Sfx.Splash`, `Sfx.Wade`). It is a look only.
+  `--wading=off` leaves it out; `--lab=wade:MODELS` and `--lab=swim:MODELS` show the poses on dry land. `print` adds `wading`
+  and `swimming` (now), `most_wading`, `most_swimming`, `water_steps`, `water_plunges`, `water_strikes`, `water_falls`,
+  `water_blood`, `water_drops`, `water_drips` and `water_marks`; `scripts/ui-wading-screenshots.sh` checks them.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
   rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is

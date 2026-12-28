@@ -213,6 +213,8 @@ public partial class DetailedUnits : Node3D
         public bool Fours;
         /// <summary>It shambles rather than walks (<see cref="RigDef.Shambles"/>).</summary>
         public bool Shambles;
+        /// <summary>A fish's tail in place of legs (<see cref="RigDef.Tail"/>).</summary>
+        public bool Tail;
         /// <summary>The side (+1 or -1 along x) its weapon arm is on, and the side of the leg that leads the walk (<see cref="Role.LegA"/>).</summary>
         public float WeaponSide = 1f, LegSide = -1f;
         /// <summary>How high its hips are (metres); 0 with no legs of its own.</summary>
@@ -390,7 +392,7 @@ public partial class DetailedUnits : Node3D
             {
                 Roles = def.Roles, Pivots = pivots, Levels = levels.ToArray(),
                 StrideMetres = def.StrideBlocks * ChunkMesher.BlockSize, LegSwing = def.LegSwing, ArmSwing = def.ArmSwing,
-                Lean = def.Lean, Bob = def.Bob * Sculpt.UnitSize, Blow = def.Blow, Fours = def.Fours, Shambles = def.Shambles,
+                Lean = def.Lean, Bob = def.Bob * Sculpt.UnitSize, Blow = def.Blow, Fours = def.Fours, Shambles = def.Shambles, Tail = def.Tail,
                 Skel = def.Bones is { } bones ? MakeSkel(bones) : null,
                 Beast = def.Beast is { } beast ? MakeBeast(beast) : null,
                 Crawler = def.Crawler is { } crawler ? MakeCrawler(crawler) : null,

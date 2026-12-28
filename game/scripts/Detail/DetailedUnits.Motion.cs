@@ -139,6 +139,13 @@ public partial class DetailedUnits
         public bool Asleep;
         /// <summary>One on its way up or down a ladder, a wall or a bank, or jumping down off one (see <c>DetailedUnits.Climb.cs</c>).</summary>
         public ClimbMotion Climb;
+        /// <summary>
+        /// In the water (see <c>DetailedUnits.Water.cs</c>): how high over its feet the water stands (metres, 0 on dry
+        /// ground), how far it is into wading through it (0..1), and into swimming at the surface instead (0..1).
+        /// </summary>
+        public float Water, Wade, Swim;
+        /// <summary>How much lower it is drawn than where it stands, lying low in the water (metres): one struck down there comes up from it as it dies.</summary>
+        public float Sunk;
         /// <summary>In the lab: how far off the ground it is drawn (metres).</summary>
         public float Lifted;
     }

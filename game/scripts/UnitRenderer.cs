@@ -123,7 +123,8 @@ public partial class UnitRenderer : Node3D
     /// <see cref="Mode"/>: "strike" strikes over and over, a blow every <see cref="Period"/> seconds, one with a
     /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot;
     /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "climb" goes up a face, over the edge and
-    /// back down off it; "drift" is a shade's way of going;
+    /// back down off it; "wade" goes through water to its waist and "swim" lies down in it and swims, both now and then
+    /// standing still (there is no water to see); "drift" is a shade's way of going;
     /// "sleep" lies down asleep and gets up again;
     /// "fly" flies, diving now and then; "land" comes down, walks and takes off again (a flyer: <see cref="DetailedUnits.Motion.Fly"/>);
     /// "moves" winds up and lands a boss's telegraphed moves in turn: its own (<see cref="Moves"/>), or one of each of
@@ -828,6 +829,7 @@ void fragment() {
         _sim = sim;
         _yawById = new float[1024];
         _fog = fog;
+        Array.Clear(_waterById);
         Array.Clear(_shiftById); // whoever was on a ladder as the last match ended
         _material = new ShaderMaterial { Shader = new Shader { Code = ShaderCode } };
         var defs = sim.Content.Units;
@@ -1005,6 +1007,7 @@ void fragment() {
         float bs = ChunkMesher.BlockSize;
         _time += delta;
         Strokes.Clear();
+        ClearWater();
         _detail.BeginFrame(delta);
         _frame++;
         FindBlocks(alpha);
@@ -1078,6 +1081,8 @@ void fragment() {
             _sinkById[id] = Mathf.MoveToward(_sinkById[id], sinkTo, delta * sinkRate);
             y -= _sinkById[id];
             if (knocked) y += thrown.Up;
+            // Standing in water, wading through it or swimming (UnitRenderer.Water.cs).
+            StepWater(i, id, x, y, z, delta, climb != null || knocked);
             float dx = cx - px, dz = cz - pz;
             // Fighting: the blend from walking to fighting eases in and out, so the weapon arm never jumps between the
             // two poses. It fights while it has a target and is striking or standing at it; chasing, it walks.
@@ -1453,6 +1458,7 @@ void fragment() {
                 if (mo.Asleep)
                     mo.Death = new DetailedUnits.Death(_lyingById[id], false, !def.Undead, false);
                 if (def.Stone != null) GargoyleMotion(i, id, alpha, delta, def, ref mo);
+                WaterMotion(id, ref mo);
                 ClimbMotion(climb, at.Y, model, ref mo);
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
                 {
@@ -1619,6 +1625,17 @@ void fragment() {
                 mo.Walk = Mathf.PosMod(t * pace, Mathf.Tau);
                 mo.Speed = LabSpeed;
                 return (mo, 0);
+            case "wade" or "swim":
+            {
+                // In water to a man's waist: standing in it, wading on, and standing again; or swimming in the middle.
+                float u = Mathf.PosMod(t, 8f), on = Mathf.SmoothStep(1.6f, 2.1f, u) * (1f - Mathf.SmoothStep(7f, 7.5f, u));
+                mo.Stride = on;
+                mo.Walk = Mathf.PosMod(t * pace, Mathf.Tau);
+                mo.Speed = LabSpeed * 0.7f * on;
+                (mo.Water, mo.Wade) = (0.45f, Mathf.SmoothStep(0.2f, 0.6f, u));
+                if (p.Mode == "swim") mo.Swim = Mathf.SmoothStep(2f, 2.4f, u) * (1f - Mathf.SmoothStep(6.6f, 7f, u));
+                return (mo, 0);
+            }
             case "carry":
             {
                 // Every kind of goods in turn (the next in the row a kind on), five seconds each: lifted, borne off at a walk, laid

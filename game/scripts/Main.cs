@@ -275,6 +275,7 @@ public partial class Main : Node3D
     private BurrowRenderer _burrowRenderer = null!;
     private WaveBlastRenderer _waveBlastRenderer = null!;
     private WakeRenderer _wakeRenderer = null!;
+    private SplashRenderer _splashRenderer = null!;
     private GrappleRenderer _grappleRenderer = null!;
     private KrakenRenderer _krakenRenderer = null!;
     private OozeRenderer _oozeRenderer = null!;
@@ -847,6 +848,8 @@ public partial class Main : Node3D
         Detail.DetailedUnits.Streaks = !(_args.TryGetValue("streaks", out var streaks) && streaks == "off");
         // --climbs=off: units at the top of a ladder or a wall (or the foot of it) at once, as the rules have it.
         UnitRenderer.Climbing = !(_args.TryGetValue("climbs", out var climbsArg) && climbsArg == "off");
+        // --wading=off: units walking along the bottom through water that does not stir, to compare with.
+        UnitRenderer.Wading = !(_args.TryGetValue("wading", out var wadingArg) && wadingArg == "off");
         // Blows in close all getting through, as they were drawn before they met weapons and shields, to compare with.
         UnitRenderer.Parries = !(_args.TryGetValue("parries", out var parries) && parries == "off");
         GD.Print($"Detailed units built in {Detail.DetailedUnits.BuildMs:F0} ms; triangles (finest/middle/far): " +
@@ -895,6 +898,9 @@ public partial class Main : Node3D
         _wakeRenderer = new WakeRenderer();
         _match.AddChild(_wakeRenderer);
         _wakeRenderer.Init(_sim, _fog);
+        _splashRenderer = new SplashRenderer();
+        _match.AddChild(_splashRenderer);
+        _splashRenderer.Init(_unitRenderer, new Aabb(new Vector3(-8, -8, -8), new Vector3(_sim.World.SizeX + 16, _sim.World.SizeY + 16, _sim.World.SizeZ + 16) * ChunkMesher.BlockSize));
         _grappleRenderer = new GrappleRenderer();
         _match.AddChild(_grappleRenderer);
         _grappleRenderer.Init(_sim, _fog);
@@ -966,6 +972,7 @@ public partial class Main : Node3D
         _combatRenderer.Follow(_spellRenderer);
         _unitRenderer.Follow(_spellRenderer);
         _sounds.Follow(_spellRenderer);
+        _sounds.Follow(_splashRenderer);
 
         _slice = new HeightSlice(WorldY);
         _slice.Changed += ApplySlice;
@@ -1193,6 +1200,7 @@ public partial class Main : Node3D
         _burrowRenderer.UpdateFrame((float)delta, alpha);
         _waveBlastRenderer.UpdateFrame(alpha);
         _wakeRenderer.UpdateFrame(alpha, (float)delta);
+        _splashRenderer.UpdateFrame((float)delta, _rig.Camera.GlobalPosition);
         _grappleRenderer.UpdateFrame(alpha);
         _krakenRenderer.UpdateFrame(alpha, (float)delta);
         _oozeRenderer.UpdateFrame((float)delta, alpha);
@@ -1872,7 +1880,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} {NemesisState()} " +
-               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 
@@ -1939,6 +1947,7 @@ public partial class Main : Node3D
         _combatRenderer.SetSlice(y);
         _bloodRenderer.Material.SetShaderParameter("slice_y", y);
         _wakeRenderer.Material.SetShaderParameter("slice_y", y);
+        _splashRenderer.Material.SetShaderParameter("slice_y", y);
         _corruptionRenderer.Material.SetShaderParameter("slice_y", y);
         _iceRenderer.Material.SetShaderParameter("slice_y", y);
         _smokeRenderer.Material.SetShaderParameter("slice_y", y);
@@ -2027,7 +2036,7 @@ public partial class Main : Node3D
     /// --lab=MODE[:MODEL,MODEL...]: unit models put through their motions (scenery, in player 1's colour) in a row two
     /// and a half columns apart facing south (+z), four columns south of the camera focus, twelve to a row: MODE is
     /// idle, walk, paces (from a slow walk up to the lab's speed in four steps, each gait of a beast in turn), fly, land, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
-    /// healer's heal every two seconds), carry (every kind of goods in turn lifted, borne, laid by and thrown off), climb (up a face, over the edge and down again, slowly and fast), moves (a boss's telegraphed moves, each kind wound up and landed in turn), die,
+    /// healer's heal every two seconds), carry (every kind of goods in turn lifted, borne, laid by and thrown off), climb (up a face, over the edge and down again, slowly and fast), wade and swim (through water to the waist, none of it to be seen), moves (a boss's telegraphed moves, each kind wound up and landed in turn), die,
     /// reel (everything in turn, see UnitRenderer.Poser), cut or bend (how a model is cut into limbs and rigged); with
     /// no models named, every fighting unit type's model. A model striking strikes as its unit type does, at its own pace.
     /// --lab-gap=COLUMNS sets how far apart they stand and --lab-turn=DEGREES turns each where it stands.
