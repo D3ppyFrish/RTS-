@@ -1006,6 +1006,8 @@ void fragment() {
             if (defs[u.Def[i]].Lair?.Kraken != null) continue;
             // An ooze is drawn as a heap of wobbling jelly by OozeRenderer.cs.
             if (defs[u.Def[i]].Ooze != null) continue;
+            // A mimic is drawn as the chest it poses as, and the chest with teeth it is, by MimicRenderer.cs.
+            if (defs[u.Def[i]].Mimic != null) continue;
             // A burrower under the ground is not drawn: the churned earth over it is (BurrowRenderer.cs). Coming up, it
             // rises out of the ground.
             if (u.Delving[i])
@@ -1916,6 +1918,7 @@ void fragment() {
             var def = defs[d.Def];
             if (def.FallsAsTree) continue; // a treant falls as a tree
             if (def.Ooze != null) continue; // an ooze splashes or boils away (OozeRenderer.cs)
+            if (def.Mimic != null) continue; // a mimic flops open on its hoard (MimicRenderer.cs)
             float x = d.X.ToFloat(), z = d.Z.ToFloat();
             float ax = x - d.FromX.ToFloat(), az = z - d.FromZ.ToFloat();
             float away = Mathf.Sqrt(ax * ax + az * az);

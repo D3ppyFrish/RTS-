@@ -163,6 +163,7 @@ public sealed partial class AiPlayer
         _wave.RemoveAll(id => !u.Exists(id));
         _joining.RemoveAll(id => !u.Exists(id));
         CountLosses(sim); // who its wave's losses fell to (AiPlayer.Finish.cs)
+        SeenTheirTown(sim); // late on, a rival's town seen by any of its own counts as a look (AiPlayer.Finish.cs)
         KeepHomeParty(sim); // soldiers sent back from the wave to fight a raid stay home while it lasts (AiPlayer.HomeParty.cs)
         var home = Able(sim);
         home.RemoveAll(_wave.Contains);

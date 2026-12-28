@@ -42,6 +42,64 @@ public class CombatTests
         Assert.Equal(below, u.Spurned[i]); // and not picked again on its own
     }
 
+    /// <summary>
+    /// An archer attack-moving past two enemies shut in the rock under it, both in its sight and neither within its
+    /// reach, lets both be and goes on (issue #614). It used to let be only the one it gave up on last, so it turned
+    /// from one to the other: a computer player's final push stood over two giant spiders in a cave for minutes.
+    /// </summary>
+    [Fact]
+    public void AUnitLetsBeTwoEnemiesItCannotGetToAndGoesOn()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(64, 24, 48, 12));
+        int a = sim.SpawnUnit(1, "spearman", 24, 20, 7);
+        int b = sim.SpawnUnit(1, "spearman", 26, 22, 7);
+        int archer = sim.SpawnUnit(0, "archer", 14, 20);
+        var u = sim.Units;
+        sim.Schedule(0, new StanceCommand(1, new[] { a, b }, UnitStance.Hold));
+        sim.Schedule(0, new AttackMoveCommand(0, new[] { archer }, 50, 20));
+        int picks = 0, last = 0;
+        for (int t = 0; t < 45 * Tps; t++)
+        {
+            sim.Step();
+            int now = u.Target[u.IndexOf(archer)];
+            if (now != 0 && now != last) picks++;
+            last = now;
+        }
+        int i = u.IndexOf(archer);
+        Assert.True(u.X[i].FloorToInt() >= 47, $"at {u.X[i].FloorToInt()},{u.Z[i].FloorToInt()}");
+        Assert.True(u.Exists(a) && u.Exists(b), "nobody gets to them");
+        Assert.True(picks >= 1 && picks <= 2, $"went after them {picks} times"); // each once, then let be
+    }
+
+    /// <summary>
+    /// A unit that let one enemy it cannot get to be, and then gives up on a second, lets the first be still: it does
+    /// not go back for it (issue #614; see the test above).
+    /// </summary>
+    [Fact]
+    public void GivingUpOnASecondEnemyItStillLetsTheFirstBe()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(64, 24, 48, 12));
+        int a = sim.SpawnUnit(1, "spearman", 24, 20, 7);
+        int b = sim.SpawnUnit(1, "spearman", 26, 22, 7);
+        int archer = sim.SpawnUnit(0, "archer", 18, 20);
+        var u = sim.Units;
+        sim.Schedule(0, new StanceCommand(1, new[] { a, b }, UnitStance.Hold));
+        sim.Run(1);
+        u.Spurned[u.IndexOf(archer)] = u.Spurned2[u.IndexOf(archer)] = a; // given up on as out of its reach
+        bool tookB = false;
+        for (int t = 0; t < 30 * Tps; t++)
+        {
+            sim.Step();
+            int now = u.Target[u.IndexOf(archer)];
+            if (now == b) tookB = true;
+            Assert.NotEqual(a, now);
+        }
+        Assert.True(tookB, "it went for the other one");
+        int i = u.IndexOf(archer);
+        Assert.Equal(b, u.Spurned[i]);
+        Assert.Equal(a, u.Spurned2[i]);
+    }
+
     [Fact]
     public void AUnitUnderAFlyerItCannotReachWaitsForItToComeDown()
     {

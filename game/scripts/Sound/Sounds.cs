@@ -603,7 +603,8 @@ public partial class Sounds : Node3D
             case GameEventKind.BuildingFinished or GameEventKind.GreatWorkBegun or GameEventKind.BandJoined or GameEventKind.BeastBefriended or GameEventKind.TributeSent or GameEventKind.OrderPosted:
                 PlayUi(Sfx.Built, 0.7f, minGap: 1.5);
                 break;
-            case GameEventKind.ResearchDone or GameEventKind.TechDiscovered or GameEventKind.RuinSearched or GameEventKind.VaultFound or GameEventKind.LairCleared:
+            case GameEventKind.ResearchDone or GameEventKind.TechDiscovered or GameEventKind.RuinSearched or GameEventKind.VaultFound or GameEventKind.LairCleared
+                or GameEventKind.ChestOpened or GameEventKind.MimicSlain:
                 PlayUi(Sfx.Researched, 0.7f, minGap: 1.5);
                 break;
             case GameEventKind.Ambushed:

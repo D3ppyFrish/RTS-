@@ -555,8 +555,10 @@ public sealed partial class CombatSystem
             if (u.Cooldown[i] == 0 && Hit(i, def, t, b))
             {
                 u.Cooldown[i] = BossPace(i, def.AttackTicks); // a wounded boss strikes faster (CombatSystem.Bosses.cs)
+                u.Spurned2[i] = 0; // fighting: the first it could not get to may be picked again later (UnitStore.Spurned2)
                 if (def.Flight is { } flight) Swooped(i, flight, t, b); // stays down a moment, and may snatch a load (CombatSystem.Flight.cs)
                 if (def.Ooze is { } ooze && b == null) Engulf(i, ooze, t); // an ooze swallows whom it strikes (CombatSystem.Oozes.cs)
+                if (def.Mimic != null && b == null) _sim.Monsters.Bit(i, def, t); // a mimic's first bite holds fast (MonsterSystem.Mimics.cs)
                 if (b == null) StepBack(i, def, t); // skirmishing: out of a melee enemy's reach before the next shot
             }
         }
@@ -753,6 +755,8 @@ public sealed partial class CombatSystem
                     if (Def(j).IsGame) continue;
                     // A gargoyle in stone looks like any statue: only those whose blows break stone pick it (MonsterSystem.Gargoyles.cs).
                     if (u.Stone[j] > 0 && def.Attack != AttackKind.Crush) continue;
+                    // A mimic posing as a chest looks like a chest: only a side that knows what it is picks it (MonsterSystem.Mimics.cs).
+                    if (u.Posing[j] > 0 && !_sim.Monsters.KnowsMimic(u.Owner[i], j)) continue;
                     if (guard ? !_sim.Cities.Repels(i, j) : u.Town[j] != 0 && u.Owner[j] == Simulation.WildPlayer) continue;
                     if (monster ? _sim.Monsters.Spares(i, j) : _sim.Monsters.LeavesBe(i, j)) continue;
                     int dy = u.Y[i] - u.Y[j];
@@ -767,7 +771,7 @@ public sealed partial class CombatSystem
                     Fix64 d = dx * dx + dz * dz;
                     if (d > s * s || d < closest) continue;
                     // Not the one it last gave up chasing: it answers that one only if it hits it (UnitStore.Spurned).
-                    if (u.Id[j] == u.Spurned[i]) continue;
+                    if (u.Id[j] == u.Spurned[i] || u.Id[j] == u.Spurned2[i]) continue;
                     // A monster lying in the water goes unnoticed until it is close (see MonsterSystem.Submerged).
                     // Blood in the water (CombatSystem.Scent.cs): a bleeding enemy its owner scents is gone after as far as it sees.
                     if (d > Spot2 && (lying || _sim.Monsters.Hidden(j) || Lurking(j)) && !(scent && Scents(u.Owner[i], j))) continue;
@@ -1161,7 +1165,11 @@ public sealed partial class CombatSystem
     private void GiveUp(int i)
     {
         var u = U;
-        if (u.Target[i] != 0) u.Spurned[i] = u.Target[i]; // out of reach: not picked again on its own (UnitStore.Spurned)
+        if (u.Target[i] != 0)
+        {
+            u.Spurned[i] = u.Target[i]; // out of reach: not picked again on its own (UnitStore.Spurned)
+            if (u.Spurned2[i] == 0) u.Spurned2[i] = u.Target[i]; // nor until it has fought another (UnitStore.Spurned2)
+        }
         u.Target[i] = u.TargetBuilding[i] = u.BreachFor[i] = 0;
         u.ChaseRetry[i] = 0;
         u.LosBlocked[i] = false;
@@ -1466,6 +1474,9 @@ public sealed partial class CombatSystem
         // A gargoyle in stone: blades and arrows chip it, hammers break it; one stooping from a dive strikes harder (MonsterSystem.Gargoyles.cs).
         if (target.Stone is { } stone && U.Stone[t] > 0) m = m * (def.Attack == AttackKind.Crush ? stone.Crush : stone.Blades) / 100;
         if (MonsterSystem.Stooping(U, i, def)) m = m * (100 + def.Stone!.Dive) / 100;
+        // A mimic's first bite once it springs; one still posing caught napping (MonsterSystem.Mimics.cs).
+        if (MonsterSystem.Snapping(U, i, def)) m = m * def.Mimic!.Bite / 100;
+        if (target.Mimic is { } unwary && U.Posing[t] > 0) m = m * unwary.Unwary / 100;
         if (Chilled(i)) m = m * ColdPercent / 100; // cold-blooded in the cold (CombatSystem.Swamp.cs)
         if (target.Ooze is { } ooze && Sears(def)) m = m * ooze.Burns / 100; // fire and magic burn an ooze (CombatSystem.Oozes.cs)
         if (def.Shadowborn) m = m * ShadowPercent(i) / 100; // Clan Kage, out in the light or in the wilds (CombatSystem.Shadows.cs)
@@ -1698,7 +1709,8 @@ public sealed partial class CombatSystem
                 _dead.Add(i);
                 continue;
             }
-            if (u.Stone[i] > 0) _sim.Monsters.Disturb(i); // a gargoyle in stone cracks awake, slowly (MonsterSystem.Gargoyles.cs)
+            if (u.Posing[i] > 0) _sim.Monsters.Stung(i, u.IndexOf(_hitBy[i])); // a mimic springs on whoever hurt it (MonsterSystem.Mimics.cs)
+            else if (u.Stone[i] > 0) _sim.Monsters.Disturb(i); // a gargoyle in stone cracks awake, slowly (MonsterSystem.Gargoyles.cs)
             else if (u.Asleep[i] > 0) Wake(i); // anything that hurts a sleeper wakes it (CombatSystem.Slumber.cs)
             if (_pending[i] > 0)
             {

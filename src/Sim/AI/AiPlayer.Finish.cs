@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Rts.Sim.Units;
+using Rts.Sim.Economy;
 
 namespace Rts.Sim.AI;
 
@@ -127,6 +128,26 @@ public sealed partial class AiPlayer
         if (!Hard || sim.Tick < PushFromTick) return;
         _emptyLookAt = sim.Tick;
         Note(sim, $"its scout gets a look at their town unchased and sees soldiers worth {EnemyPower(-1) / 1000}k");
+    }
+
+    /// <summary>
+    /// Hard, late in the match: any of its own that sees a rival's town hall now (its caravans trading there, a foray, a
+    /// hunting party passing) is as good a look as its scout's (see <see cref="LookedUnchased"/>). Before, only the scout's
+    /// look counted, and with the scout mauled by the wild on its way every time, Hard reckoned with the rival's starting
+    /// army for ten minutes while its own caravans stood in their empty town (CI seed 3, issue #614).
+    /// </summary>
+    private void SeenTheirTown(Simulation sim)
+    {
+        if (!Hard || !sim.Fog || sim.Tick < PushFromTick || EmptyLook(sim)) return;
+        foreach (var b in sim.Buildings.All)
+        {
+            if (b.Def.Kind != BuildingKind.TownHall || b.Planned || !b.Active || !Rival(b.Owner)) continue;
+            var (mx, mz) = Middle(b);
+            if (!sim.Vision.Sees(Player, mx, mz)) continue;
+            _emptyLookAt = sim.Tick;
+            Note(sim, $"sees their town hall at {mx},{mz} and soldiers of theirs worth {EnemyPower(-1) / 1000}k");
+            return;
+        }
     }
 
     /// <summary>

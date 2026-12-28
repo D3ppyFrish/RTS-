@@ -534,7 +534,10 @@ public sealed partial class AiPlayer
             // A look at a town it knows of, or chased off on the way. And Hard, looking before a wave sets out, takes a
             // place with no way there as all the look it will get: else ground it cannot reach (a lake, a ridge between
             // it and the guess) keeps the wave at home place after place.
-            if (hurt || !_scoutSearch || (Hard && !there && _wave.Count == 0)) _lookDone = tick;
+            // Hard's late look at a rival that may be beaten (AiPlayer.Finish.cs) is not done when the wild mauled its scout on
+            // the way: it goes again as soon as another scout can, not three minutes on (CI seed 3, issue #614).
+            bool wildOnTheWay = hurt && _scoutByWild && _finishLook;
+            if ((hurt && !wildOnTheWay) || !_scoutSearch || (Hard && !there && _wave.Count == 0)) _lookDone = tick;
             _scoutGoal = null;
             if (hurt)
             {
