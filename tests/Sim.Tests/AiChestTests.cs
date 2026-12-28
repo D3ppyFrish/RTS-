@@ -160,4 +160,31 @@ public class AiChestTests
         Assert.False(Play(sim2, ai2, () => ai2.ChestPartyIds.Count > 0, from + 20 * Tps), "not into a stronger force");
         Assert.False(held.Opened);
     }
+    [Fact]
+    public void AChestSeenOpenedByAnotherIsNotGoneAfterAgainOnceOutOfSight()
+    {
+        // Playtest, seed 2: a Normal party watched a rival kill the mimic it was after, walked home, and with the chest out of
+        // sight again sent a party back to it every minute.
+        var sim = World(10);
+        sim.Fog = true;
+        var chest = sim.Monsters.PlaceChestForTest(HallX + 90, HallZ, mimic: false)!;
+        // A scout of its own looks at it once, then is gone: the chest is remembered, not in sight.
+        int scout = sim.SpawnUnit(0, "spearman", HallX + 86, HallZ);
+        sim.Run(2);
+        sim.Units.Remove(scout);
+        sim.Run(2 * Tps);
+        Assert.NotEqual(Sight.Visible, sim.Vision.At(0, chest.X, chest.Z));
+        Assert.NotEqual(Sight.Unseen, sim.Vision.At(0, chest.X, chest.Z));
+
+        var ai = new AiPlayer(0, 1, AiLevel.Normal);
+        Assert.True(Play(sim, ai, () => ai.ChestTarget == chest.Index, AiPlayer.ChestPlan(AiLevel.Normal)!.Value.From + 20 * Tps), "a party for the chest");
+        // Just before the party gets there, a rival opens it under its eyes.
+        Assert.True(Play(sim, ai, () => sim.Vision.At(0, chest.X, chest.Z) == Sight.Visible, 2 * 60 * Tps), "the party to come in sight of it");
+        typeof(TreasureChest).GetProperty(nameof(TreasureChest.Opened))!.SetValue(chest, true);
+        typeof(TreasureChest).GetProperty(nameof(TreasureChest.OpenedBy))!.SetValue(chest, 1);
+        Assert.True(Play(sim, ai, () => ai.ChestTarget < 0, 10 * Tps), "the errand over: taken by another");
+
+        // Home again, the chest out of sight: no party goes back for it.
+        Assert.False(Play(sim, ai, () => ai.ChestTarget == chest.Index, AiPlayer.ChestRetryTicks + 90 * Tps), "no party for a chest it saw lying open");
+    }
 }
