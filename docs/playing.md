@@ -262,6 +262,13 @@ for more, right click for less; see [Supply rules](rules.md#automation)). Units 
 and gives up). You can see what a worker brings home: a log or
 planks on the shoulder, food in a sack, cut stone or iron in both arms, and what it digs in a basket on its back (from far
 off, a box in the goods' colour).
+Soldiers go up a ladder hand over hand, one behind the other, and heave themselves over the top; archers climb to their
+posts; and anyone sent over a ledge jumps down off it. A unit that has climbed counts as up there from the moment it
+starts, so its fight can begin a second or two before you see it arrive.
+
+Water a block deep can be waded: soldiers push through it to their waists, slower than on land, with their weapons held up
+out of it, and drip on the far bank. The Reptilians and the merfolk lie down in it and swim. A fight in the water throws it
+about and clouds it with blood.
 
 **The action camera** (`src/Sim/ActionDirector.cs` picks, `game/scripts/ActionCamera.cs` films; Shift+C or the
 **Action cam** button beside Encyclopedia) hands the camera to the game, for watching fights that run themselves or a

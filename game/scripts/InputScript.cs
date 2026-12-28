@@ -453,6 +453,16 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "killboss":
+            {
+                // killboss: the newest living boss struck dead where it stands (test mode scripts only; UnitRenderer.BossFalls.cs).
+                if (main.Sim is not { } sim) return true;
+                int last = -1;
+                for (int i = 0; i < sim.Units.Count; i++)
+                    if (sim.Units.Hp[i] > 0 && sim.Combat.IsBoss(i)) last = i;
+                if (last >= 0) sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, new[] { sim.Units.Id[last] }, SandboxAction.Kill));
+                return true;
+            }
             case "killcolossus":
             {
                 // killcolossus: the newest living colossus struck dead, so it topples (test mode scripts only; CombatSystem.Colossi.cs).
@@ -664,10 +674,21 @@ public sealed class InputScript
                 _waitFrames = 2;
                 return false;
             }
+            case "lookfall":
+            {
+                // lookfall [YAW PITCH DISTANCE]: the camera on where the last boss struck dead fell (UnitRenderer.BossFalls.cs).
+                if (main.Sim is not { } sim) return true;
+                var fell = sim.Combat.Deaths.LastOrDefault(d => sim.Content.Units[d.Def].Boss != null);
+                if (fell.Def == 0 && fell.Id == 0) return true;
+                main.FocusCamera(fell.X.FloorToInt(), fell.Z.FloorToInt(), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
             case "untilboss" when parts.Length > 1:
             {
                 // untilboss STATE [TICKS]: until a boss winds up a move (windup), a move has just landed (landed), a boss stands
-                // cracked open (open) or is wounded (wounded) (CombatSystem.Bosses.cs). windup:MOVE and landed:MOVE wait for
+                // cracked open (open), is wounded (wounded) or has just been struck dead (dead) (CombatSystem.Bosses.cs). windup:MOVE and landed:MOVE wait for
                 // the move of that id (boulder, breath, ...).
                 string[] asked = parts[1].ToLowerInvariant().Split(':', 2);
                 string state = asked[0], which = asked.Length > 1 ? asked[1] : "";
@@ -681,6 +702,7 @@ public sealed class InputScript
                         "landed" => c.Landings.Any(l => which == "" || l.Move.Id == which),
                         "open" => Enumerable.Range(0, sim.Units.Count).Any(c.IsOpen),
                         "wounded" => Enumerable.Range(0, sim.Units.Count).Any(i => c.IsBoss(i) && c.IsWounded(i)),
+                        "dead" => c.Deaths.Any(d => sim.Content.Units[d.Def].Boss != null),
                         _ => true,
                     };
                 };

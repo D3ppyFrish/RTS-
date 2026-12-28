@@ -225,6 +225,8 @@ void fragment() {
             float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha);
             float z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha);
             float y = SpellRenderer.Carried(x, z, u.Y[i], Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + ChunkRenderer.GroundDrop(x, u.Y[i], z));
+            var shift = UnitRenderer.ShiftAt(_sim, i); // on a ladder, or falling (UnitRenderer.Climbs.cs)
+            (x, y, z) = (x + shift.X, y + shift.Y, z + shift.Z);
             int parts = 0;
             for (int p = 0; p < Body.Parts; p++)
                 if ((u.Bleeding[i] & (1 << p)) != 0) parts++;

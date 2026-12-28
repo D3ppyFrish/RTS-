@@ -227,6 +227,27 @@ public class AutomationTests
     }
 
     [Fact]
+    public void BuriedStoneIsPassedOverForStoneItCanDig()
+    {
+        // Issue #685: the search passes over buried blocks before sorting what it found, which made a late-game worker's
+        // look a stutter. A buried block was never sent to; the stone open to the air far off still is, and the buried
+        // stone all round the worker is never taken.
+        var sim = Flat(160);
+        Place(sim, 0, "storehouse", 10, 10);
+        TestWorlds.Box(sim.World, 2, 1, 2, 157, Ground - 1, 157, BlockType.Stone); // under the grass everywhere
+        int far = 20 + AutomationSystem.SearchRadius + 20;
+        sim.World.Set(far, Ground + 1, 20, BlockType.Stone);
+        sim.World.Set(far, Ground + 2, 20, BlockType.Stone);
+        int w = Worker(sim, 0, 20, 20);
+        Automate(sim, w);
+        sim.Run(2 * Tps);
+        int i = Index(sim, w);
+        Assert.Equal(UnitJob.Gather, sim.Units.Job[i]);
+        Assert.Equal(BlockType.Stone, sim.Units.JobBlock[i]);
+        Assert.Equal(far, sim.Units.JobX[i]);
+    }
+
+    [Fact]
     public void AWorkerDropsOffWhatItCarriesFirst()
     {
         var sim = Flat();

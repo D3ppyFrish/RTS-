@@ -986,6 +986,8 @@ public partial class DetailedUnits
         if ((m.Perch > 0f || m.Wake > 0f) && !fours) PerchSkel(sk, rig, in m, time, id, ref j, ref feel);
         // (One with a rider on its shoulders does not roll: it lurches out of the way, see AimRider.)
         if (m.Tumble > 0f && m.Death == null && !fours && sk.Rider < 0) DodgeSkel(sk, rig, in m, ref j, ref feel);
+        if ((m.Wade > 0f || m.Swim > 0f) && m.Death == null && !fours && (sk.HasLegs || rig.Tail)) WaterSkel(rig, sk, in m, time, id, phase, ref j, ref g, ref feel);
+        if (m.Climb.Grip > 0f || m.Climb.Air > 0f || m.Climb.Landed > 0f) ClimbSkel(sk, in m, ref j, ref g, ref feel);
         if (sk.Winged) AimWings(sk, in m, time, id, gait.Run, ref j);
         if (sk.Rider >= 0) AimRider(sk, in m, time, id, phase, ref j);
         if (m.Death is { } death) DyingSkel(sk, death, id, ref j, ref feel);
@@ -1576,6 +1578,8 @@ public partial class DetailedUnits
         _held = (m.Held0, m.Held1, m.Death == null ? m.Hold0 : 0f, m.Death == null ? m.Hold1 : 0f);
         _onChest = default;
         if (burdened) GripBurden(sk, puppet.Burden!, pos, yaw);
+        if (m.Climb.Grip > 0f && m.Death == null) GripFace(sk, in m.Climb, pos, yaw);
+        _afloat = m.Swim > (m.Death == null ? 0f : 0.3f) && !rig.Fours && (sk.HasLegs || rig.Tail) && sk.Rider < 0 ? Afloat(rig, Math.Clamp(m.Swim, 0f, 1f), m.Death == null ? m.Water : m.Water - m.Sunk) : default;
         PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, puppet.HandAt, puppet.MeetAt, out var grip, out var blade, out var hands, m.Death == null && !rig.Fours ? m.Tumble : 0f);
         if (!again && blade != Vector3.Zero && sk.Item[sk.Weapon] == Held.Rod)
             (puppet.Tip, puppet.TipFrame) = (grip + blade * sk.ItemReach[sk.Weapon], _frameNo);
@@ -1625,7 +1629,8 @@ public partial class DetailedUnits
         var root = heading;
         var at = pos;
         float headSeconds = -1f;
-        if (death is { } d && d.Seconds > 0f)
+        if (death is { } sunk && _afloat.Over > 0f) Sink(rig, sk, sunk, heading, ref root, ref at);
+        else if (death is { } d && d.Seconds > 0f)
         {
             // Over about its heels (falling back), its toes (falling forward) or its side, coming to rest on its
             // back rather than half sunk into the ground.
@@ -1640,6 +1645,7 @@ public partial class DetailedUnits
             if (d.HeadOff) headSeconds = d.Seconds;
         }
         else if (tumble > 0f && sk.Rider < 0) Roll(tumble, rig.Size, heading, ref root, ref at);
+        else Float(sk, heading, ref root, ref at);
         int parts = rig.Roles.Length;
         Span<M3> turn = stackalloc M3[parts];
         Span<Vector3> joint = stackalloc Vector3[parts];
