@@ -71,6 +71,8 @@ public sealed class Skeleton
     public Held[] Item = new Held[2];
     /// <summary>A rod's line from the grip to its far end; a shield's face, out from the arm.</summary>
     public Vector3[] ItemAxis = new Vector3[2];
+    /// <summary>The front of its face and the middle of its breast.</summary>
+    public Vector3 Snout, Breast;
     /// <summary>How far a rod reaches from the grip (sculpt units).</summary>
     public float[] ItemReach = new float[2];
     /// <summary>The top of the head (sculpt units).</summary>
@@ -269,6 +271,7 @@ public static partial class Sculpted
             partOf[b + 1] = (sbyte)sk.Part[up];
         }
         partOf[0] = NoPart;
+        FindFront(sk, g, file.Part);
         var part = new sbyte[file.Part.Length];
         for (int k = 0; k < part.Length; k++)
             part[k] = g.Cells[k] == 0 ? NoPart : partOf[Math.Min((int)file.Part[k], Skeleton.Bones)] is var p && p >= 0 ? p : (sbyte)0;
@@ -294,6 +297,36 @@ public static partial class Sculpted
         };
         RiggedCount++;
         return rig;
+    }
+
+    /// <summary>
+    /// Finds the front of its face, for what it breathes to come out of (the middle of the foremost voxels of its head:
+    /// the end of a dragon's snout), and the middle of its breast.
+    /// </summary>
+    private static void FindFront(Skeleton sk, ImportedGrid g, byte[] part)
+    {
+        (sk.Snout, sk.Breast) = (sk.Neck, (sk.Waist + sk.Neck) / 2f);
+        float ox = g.X / 2f, oz = g.Z / 2f, mid = (sk.Waist.Y + sk.Neck.Y) / 2f + g.Lowest;
+        int face = -1, breast = -1;
+        for (int k = 0; k < part.Length; k++)
+        {
+            if (g.Cells[k] == 0) continue;
+            int x = k % g.X, y = k / g.X % g.Y, z = k / g.X / g.Y;
+            if (part[k] == (int)RigBone.Head + 1) face = Math.Max(face, z);
+            else if (part[k] == (int)RigBone.Chest + 1 && Math.Abs(x - ox) < 3f && Math.Abs(y - mid) < 3f) breast = Math.Max(breast, z);
+        }
+        if (breast >= 0) sk.Breast = new Vector3(sk.Breast.X, sk.Breast.Y, breast + 1f - oz);
+        if (face < 0) return;
+        var sum = Vector3.Zero;
+        int n = 0;
+        for (int k = 0; k < part.Length; k++)
+        {
+            int z = k / g.X / g.Y;
+            if (g.Cells[k] == 0 || part[k] != (int)RigBone.Head + 1 || z < face - 2) continue;
+            sum += new Vector3(k % g.X + 0.5f - ox, k / g.X % g.Y + 0.5f - g.Lowest, z + 1f - oz);
+            n++;
+        }
+        sk.Snout = sum / n;
     }
 
     /// <summary>
