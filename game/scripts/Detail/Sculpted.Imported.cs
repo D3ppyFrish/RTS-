@@ -174,26 +174,4 @@ public static partial class Sculpted
         Build = step => Imported(path, step, null, lit.Length > 0 ? lit : null, team: true),
         StrideBlocks = stride, Bob = bob, Far = true,
     };
-
-    /// <summary>
-    /// A ship (scripts/restyle/ships.py): an imported model in voxels a sixteenth of a block across (<paramref name="scale"/>
-    /// sculpt units each), its hull's lowest <paramref name="sink"/> voxels under the water line, keeping its owner's
-    /// colour and lighting its <paramref name="lit"/> palette colours (lanterns). It neither walks nor bobs here: the
-    /// renderer rocks it on the water.
-    /// </summary>
-    /// <summary>The lit glass of a ship's lanterns (LAMP in scripts/restyle/ships.py).</summary>
-    private static readonly Color ShipLamp = Color.Color8(255, 214, 120);
-
-    private static RigDef ShipImportedRig(string name, string path, int sink, int scale = 2, params Color[] lit) => new()
-    {
-        Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero },
-        Build = step =>
-        {
-            var g = Prepared(path, null, lit.Length > 0 ? lit : null, false, true);
-            return g == null ? new[] { new Sculpt(step, 0, 0, 0, 1, 1, 1).Grid } : Fill(g, step, null, 1, scale, sink);
-        },
-        StrideBlocks = 4f, Bob = 0f, Far = true,
-        // Close up and in the middle distance, in the low-poly look, the boat drawn in faces (LowPolyShips); far out its voxels.
-        Meshes = step => step <= 2 && ChunkRenderer.LowPoly ? LowPolyShips.Build(name) : null,
-    };
 }

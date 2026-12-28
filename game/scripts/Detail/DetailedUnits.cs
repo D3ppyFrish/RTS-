@@ -128,6 +128,10 @@ public sealed class RigDef
     /// <see cref="DetailedUnits.PoseMachine"/> has it.
     /// </summary>
     public MachineParts? Machine;
+    /// <summary>The parts of a ship that sails (see <see cref="ShipParts"/>), if it has them: it then moves as <see cref="DetailedUnits.PoseShip"/> has it.</summary>
+    public ShipParts? Ship;
+    /// <summary>How far (metres) its middle level of detail reaches; NaN for as far as every unit's.</summary>
+    public float Reach = float.NaN;
 }
 
 /// <summary>
@@ -235,6 +239,8 @@ public partial class DetailedUnits : Node3D
         public Hoverer? Hoverer;
         /// <summary>The parts of a machine, if it has them: it then works as <see cref="PoseMachine"/> has it.</summary>
         public Machine? Machine;
+        /// <summary>The parts of a ship, if it has them: it then moves as <see cref="PoseShip"/> has it.</summary>
+        public ShipParts? Ship;
         /// <summary>What it shoots, loading as a crossbow is loaded, is a dart put in a pipe, not a bolt laid on a stock.</summary>
         public bool Pipe;
     }
@@ -382,7 +388,7 @@ public partial class DetailedUnits : Node3D
             var levels = new List<Level>
             {
                 MakeLevel(def, 1, float.NaN, true, tris, bare),
-                MakeLevel(def, 2, float.NaN, false, tris, bare),
+                MakeLevel(def, 2, def.Reach, false, tris, bare),
             };
             levels[0].Shadow = ShadowsOf(levels[1], Sculpt.UnitSize * 2);
             if (def.Far) levels.Add(MakeLevel(def.Build(4), Sculpt.UnitSize * 4, float.PositiveInfinity, false, tris));
@@ -399,6 +405,7 @@ public partial class DetailedUnits : Node3D
                 Serpent = def.Serpent is { } serpent ? MakeSerpent(serpent) : null,
                 Hoverer = def.Hoverer is { } hoverer ? MakeHoverer(hoverer) : null,
                 Machine = def.Machine is { } machine ? MakeMachine(machine) : null,
+                Ship = def.Ship,
             };
         }
         else if (Hand(model) is { } grids)
@@ -479,6 +486,7 @@ public partial class DetailedUnits : Node3D
         BeginSerpents();
         BeginHoverers();
         BeginMachines();
+        BeginShips();
         BeginCarts();
         BeginBurdens();
         // Now and then, forget the units not drawn for a while.

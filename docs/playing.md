@@ -270,6 +270,11 @@ Water a block deep can be waded: soldiers push through it to their waists, slowe
 out of it, and drip on the far bank. The Reptilians and the merfolk lie down in it and swim. A fight in the water throws it
 about and clouds it with blood.
 
+Boats are worked by their crews: sails go up when a ship gets under way and are furled where it lies to, swing round with
+the wind, and the hull heels and pitches in the swell. A bombard ship is thrown back by its own shot and its gunners carry
+the next stone round to the muzzle; a fishing boat throws its net out and hauls it in full of fish. A ship sunk takes a few
+seconds to go down, its mast over the side and everyone aboard in the water: they are lost with it.
+
 **The action camera** (`src/Sim/ActionDirector.cs` picks, `game/scripts/ActionCamera.cs` films; Shift+C or the
 **Action cam** button beside Encyclopedia) hands the camera to the game, for watching fights that run themselves or a
 replay. Twice a second it looks over the match for the best moment to watch: the biggest fight going on (units of two
