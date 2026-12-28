@@ -34,8 +34,8 @@ public partial class Atmosphere : Node3D
     /// <summary>Metres on a side of the square around the camera the flocks keep to.</summary>
     private const float FlockTile = 260f;
     private const int Leaves = 420;
-    /// <summary>Where the wind blows to (x, z): as the smoke and rain in <see cref="Ambience"/>.</summary>
-    private static readonly Vector2 WindTo = new Vector2(0.8f, 0.45f).Normalized();
+    /// <summary>Where the wind blows to (x, z): as the smoke and rain in <see cref="Ambience"/> (a gale's own quarter).</summary>
+    private static Vector2 WindTo => Ambience.WindTo;
 
     private Simulation _sim = null!;
     private CameraRig _rig = null!;

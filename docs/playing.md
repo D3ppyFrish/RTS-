@@ -355,8 +355,10 @@ sky where the light comes from (a pixel moon at night); tilt the camera down to 
 sunrise or sunset, or at night, to see it and the stars. Weather rolls in and out: clouds grey the sky,
 rain falls around the camera and darkens the ground, and a long rain turns grass and soil to dappled brown
 mud with shining puddles that stays until the ground dries; storms bring wind and lightning and put out torches
-(they smoke instead), and a morning fog closes the distance in. The sky turns before the weather does,
-so you can see it coming. Trees sway in the wind, chimneys smoke, houses smoke at breakfast and supper,
+(they smoke instead), and a morning fog closes the distance in. A gale bends the trees hard, sends clouds,
+smoke and a flurry of leaves racing one way, and pale streaks of wind skim low over the land toward where it
+blows, so you can read at a glance which way your arrows ride. The sky turns before the weather does,
+so you can see it coming, and an alert warns of a storm, a gale or a fog an hour of the day ahead. Trees sway in the wind, chimneys smoke, houses smoke at breakfast and supper,
 and the swamp has mist at night and in the morning and fireflies on clear nights.
 
 Each kind of tree has its own look: broad-leaved trees with round green crowns, pines with tiers of
@@ -477,7 +479,8 @@ Units in the woods stay in view: the leaves that would hide a unit you can see (
 sight) turn see-through over it, so you can see it and click it under the trees. The leaves still cast their shade.
 
 The time of day and the weather are beside the game clock at the top (a sun or moon, the hour, and the
-weather unless it is clear, then Damp or Muddy while the ground is wet). Its tooltip says what is coming,
+weather unless it is clear, with where a gale blows from (Gale from NW), then Damp or Muddy while the ground is
+wet). Its tooltip says what is coming (and where a gale will blow from), what a gale does,
 how far units see now and how often shots land, how wet the ground is and how much it slows units off the
 roads, carts and siege engines, and speeds up farms. Click it to keep the world lit as by day: that changes only the look, and units still see as the
 time and weather allow.

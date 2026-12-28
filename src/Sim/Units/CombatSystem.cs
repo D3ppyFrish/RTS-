@@ -1292,7 +1292,10 @@ public sealed partial class CombatSystem
         // The Elves' Starsight aims in the dark as by day (CombatSystem.Starsight.cs).
         bool starShot = def.IsRanged && Starsighted(i);
         if (starShot) StarlitShot(i, t);
-        if (def.IsRanged && !_sim.Conditions.ShotLands(u.Id[i], u.X[t].FloorToInt(), u.Z[t].FloorToInt(), Aim(i), starShot))
+        // In a gale, a shot into the wind misses more and one with it strikes harder (CombatSystem.Wind.cs).
+        int wind = def.IsRanged ? WindOn(i, t) : 0;
+        if (wind != 0) CountWind(wind);
+        if (def.IsRanged && !_sim.Conditions.ShotLands(u.Id[i], u.X[t].FloorToInt(), u.Z[t].FloorToInt(), Aim(i), starShot, wind < 0))
         {
             Fix64 side = (u.Id[i] & 1) == 0 ? Fix64.One : -Fix64.One;
             AddShot(i, def, u.X[t] + side, u.Y[t], u.Z[t] + side / 2);
@@ -1309,7 +1312,7 @@ public sealed partial class CombatSystem
             Caught(i, catcher, t);
             t = catcher;
         }
-        var (part, dealt, blocked) = Wound(i, def, t, splash: false, gore, catcher >= 0 ? CoverPercent : 100);
+        var (part, dealt, blocked) = Wound(i, def, t, splash: false, gore, (catcher >= 0 ? CoverPercent : 100) * TailwindPercent(def, wind) / 100);
         int drunk = dealt;
         if (def.Splash > Fix64.Zero)
         {

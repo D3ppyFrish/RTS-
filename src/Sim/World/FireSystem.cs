@@ -24,7 +24,9 @@ namespace Rts.Sim.World;
 /// with <see cref="LeapCatch"/> (sparks jump a small gap). The chance
 /// is the weather's share (<see cref="WeatherPercent"/>: a clear day all of it, cloudy three quarters, fog
 /// two fifths, rain and storm none) of it, less the ground's wetness in percent, so a wet spell leaves the forests
-/// hard to burn for hours;</item>
+/// hard to burn for hours. In a gale the fire runs with the wind: a block downwind of the burning one (see
+/// <see cref="Conditions.Wind"/>) catches <see cref="DownwindPercent"/> percent as readily, one upwind
+/// <see cref="UpwindPercent"/>;</item>
 /// <item>scorches each building with a block of timber or thatch beside it (see <see cref="Flammable"/>): it takes
 /// <see cref="BuildingScorch"/> damage a second, by whoever lit the fire. Stone does not burn.</item>
 /// </list>
@@ -52,6 +54,8 @@ public sealed class FireSystem
     public const int AlongTrunk = 50;
     /// <summary>Percent a second that a block of leaves two columns from a burning one catches (sparks).</summary>
     public const int LeapCatch = 6;
+    /// <summary>In a gale, percent of the usual chance a block downwind of a burning one catches, and one upwind.</summary>
+    public const int DownwindPercent = 250, UpwindPercent = 40;
     /// <summary>Percent a second that a burning block goes out in the rain.</summary>
     public const int RainDouse = 25;
     /// <summary>Percent a second that a burning block goes out in a storm.</summary>
@@ -111,7 +115,7 @@ public sealed class FireSystem
     /// <summary>Percent of the usual chance to catch in this weather: none in rain or a storm.</summary>
     public static int WeatherPercent(Weather w) => w switch
     {
-        Weather.Clear => 100,
+        Weather.Clear or Weather.Gale => 100,
         Weather.Cloudy => 75,
         Weather.Fog => 40,
         _ => 0,
@@ -307,6 +311,8 @@ public sealed class FireSystem
         if (_burning.Count >= MaxBurning) return; // as many fires as there may be: nothing more catches (see Ignite)
         var w = _sim.World;
         bool onTrunk = BlockInfo.IsTrunk(w.Get(x, y, z));
+        var cond = _sim.Conditions;
+        bool gale = cond.Windy;
         for (int dy = -1; dy <= 2; dy++)
         for (int dz = -2; dz <= 2; dz++)
         for (int dx = -2; dx <= 2; dx++)
@@ -323,6 +329,13 @@ public sealed class FireSystem
                 : dx == 0 && dz == 0 && onTrunk ? AlongTrunk : TrunkCatch;
             if (dy > 0) chance = Math.Min(90, chance * 2);
             chance = chance * share / 100;
+            // A gale fans the fire downwind and holds it back upwind.
+            if (gale && (dx != 0 || dz != 0))
+            {
+                int wind = cond.Wind(x, z, nx, nz);
+                if (wind > 0) chance = Math.Min(95, chance * DownwindPercent / 100);
+                else if (wind < 0) chance = chance * UpwindPercent / 100;
+            }
             long nk = Harvest.Key(w, nx, ny, nz);
             if (chance <= 0 || _burning.ContainsKey(nk)) continue;
             if (Roll(nk, 2, seed) < chance) Ignite(nx, ny, nz, by);

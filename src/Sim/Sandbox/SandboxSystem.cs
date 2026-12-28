@@ -68,7 +68,10 @@ public sealed class SandboxSystem
             case SandboxBloodCommand c: if (On) Blood(c); return true;
             case SandboxWeatherCommand c:
                 if (On && _sim.DayNight && Enum.IsDefined(c.Weather))
+                {
+                    if (c.Wind >= 0) _sim.Conditions.SetWind(c.Wind);
                     _sim.Conditions.SetWeather(c.Weather, (long)Math.Clamp(c.Hours, 1, 24 * 30) * Conditions.HourTicks, c.Weather);
+                }
                 return true;
             case SandboxTimeCommand c: if (On && _sim.DayNight) _sim.SetClock(c.Minute); return true;
             case SandboxGoodsCommand c: if (On) Goods(c); return true;

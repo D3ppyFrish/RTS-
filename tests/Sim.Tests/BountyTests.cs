@@ -184,6 +184,85 @@ public class BountyTests
         Assert.True(sim.Armies.CanBeat(sim.Armies.All.Last(), I(sim, wolf)));
     }
 
+    private static ArmySystem.HuntWeight WeighArmyOf(Simulation sim, int monster, params (string Unit, int Count)[] mix)
+    {
+        var men = mix.SelectMany(m => Enumerable.Repeat(m.Unit, m.Count)).Select((id, k) => sim.SpawnUnit(0, id, 20 + k % 10 * 2, 20 + k / 10 * 2)).ToArray();
+        sim.Schedule(sim.Tick, new ArmyCommand(0, men, 0));
+        sim.Step();
+        var w = sim.Armies.Weigh(sim.Armies.Of(men[0])!, I(sim, monster));
+        foreach (int id in men) sim.Units.RemoveAt(I(sim, id));
+        sim.Step();
+        return w;
+    }
+
+    /// <summary>
+    /// Issue #675: weighed with every boss move landing on everyone in its ring and the giant at grips all the fight, 48
+    /// spearmen and archers that beat a stone giant every time in headless fights weighed a third of it, and hunting armies
+    /// never took a giant on. Weighed as it fights now (its rings stepped out of, a slow giant run rings round, 100% an even
+    /// fight), the armies that won those fights go and those that lost them still do not.
+    /// </summary>
+    [Fact]
+    public void ABossIsWeighedAsItFightsSoArmiesThatBeatItGoAndThoseItBeatsDoNot()
+    {
+        var (sim, _) = Town();
+        int giant = sim.SpawnUnit(Wild, "stone_giant", 100, 100);
+        int wyrm = sim.SpawnUnit(Wild, "cave_wyrm", 100, 40);
+        // Headless: 64 knights and longbowmen killed the giant, losing 2 to 12; 24 lost two fights of three.
+        Assert.True(WeighArmyOf(sim, giant, ("knight", 32), ("longbowman", 32)).Percent > ArmySystem.BountyOdds);
+        Assert.True(WeighArmyOf(sim, giant, ("knight", 12), ("longbowman", 12)).Percent < 100);
+        // 96 spearmen and archers killed it losing a fifth; 32 lost two fights of three.
+        Assert.True(WeighArmyOf(sim, giant, ("spearman", 60), ("archer", 36)).Percent > ArmySystem.BountyOdds);
+        Assert.True(WeighArmyOf(sim, giant, ("spearman", 20), ("archer", 12)).Percent < 100);
+        // 16 spearmen and archers killed a cave wyrm losing 1; 8 lost.
+        Assert.True(WeighArmyOf(sim, wyrm, ("spearman", 10), ("archer", 6)).Percent > ArmySystem.BountyOdds);
+        Assert.True(WeighArmyOf(sim, wyrm, ("spearman", 5), ("archer", 3)).Percent < 100);
+        // Spearmen alone still never take the giant on (#666).
+        Assert.True(WeighArmyOf(sim, giant, ("spearman", 60)).Percent < 100);
+    }
+
+    [Fact]
+    public void SoldiersStepOutOfASlowWindUpAndRunRingsRoundASlowMonster()
+    {
+        var c = TestWorlds.Sim(TestWorlds.Flat(32, 8, 32, 3)).Content;
+        var spearman = c.Unit("spearman");
+        var slam = c.Unit("stone_giant").Boss!.Moves.Single(m => m.Id == "slam");
+        var bite = c.Unit("hydra").Boss!.Moves.Single(m => m.Id == "bite");
+        // The giant's slam winds up long enough for a spearman anywhere in its ring to get out; only the stuck are caught.
+        Assert.Equal(ArmySystem.CaughtLeast, ArmySystem.CaughtPercent(slam, spearman));
+        // The hydra's quicker bite catches more, and more still of the slower knights.
+        int spear = ArmySystem.CaughtPercent(bite, spearman), knight = ArmySystem.CaughtPercent(bite, c.Unit("knight"));
+        Assert.True(knight > spear && knight <= 100, $"{spear}% of spearmen, {knight}% of knights");
+        // A giant (pace 3) after spearmen (pace 4) is at grips (3/4)^3 of the fight; a hydra as fast as them all of it.
+        Assert.Equal(42, ArmySystem.ChasePercent(c.Unit("stone_giant"), new() { spearman }));
+        Assert.Equal(100, ArmySystem.ChasePercent(c.Unit("hydra"), new() { spearman }));
+        Assert.Equal(100, ArmySystem.ChasePercent(c.Unit("stone_giant"), new() { c.Unit("knight") }));
+        // Winding up and standing spent after its moves, the giant strikes no one for part of the fight.
+        Assert.InRange(ArmySystem.BossBusyPermille(c.Unit("stone_giant").Boss!), 150, 300);
+    }
+
+    [Fact]
+    public void AWyrmsBroodIsWeighedUntilItHasCalledItUp()
+    {
+        var (sim, _) = Town();
+        int fresh = sim.SpawnUnit(Wild, "cave_wyrm", 100, 100);
+        int spent = sim.SpawnUnit(Wild, "cave_wyrm", 100, 30);
+        var men = Enumerable.Range(0, 4).Select(k => sim.SpawnUnit(0, "spearman", 98 + k, 28)).ToArray();
+        foreach (int id in men) sim.Units.Hp[I(sim, id)] = 100000;
+        sim.Schedule(sim.Tick, new AttackCommand(0, men, spent));
+        RunUntil(sim, () => sim.Units.Hp[I(sim, spent)] < sim.MaxHpOf(I(sim, spent)), 20 * Tps, "the spearmen reach the wyrm");
+        sim.Units.Hp[I(sim, spent)] = sim.MaxHpOf(I(sim, spent)) * 2 / 5;
+        RunUntil(sim, () => sim.Combat.IsWounded(I(sim, spent)), 5 * Tps, "the wyrm is wounded and calls up its brood");
+        // Its brood and the spearmen taken off, and it healed whole: only the brood it has spent is not weighed.
+        foreach (int id in men) sim.Units.RemoveAt(I(sim, id));
+        for (int k = sim.Units.Count - 1; k >= 0; k--)
+            if (sim.Units.Owner[k] == Wild && sim.Content.Units[sim.Units.Def[k]].Id == "cave_crawler") sim.Units.RemoveAt(k);
+        sim.Units.StopBleeding(I(sim, spent));
+        sim.Units.Hp[I(sim, spent)] = sim.Units.Hp[I(sim, fresh)];
+        var vsFresh = WeighArmyOf(sim, fresh, ("spearman", 10), ("archer", 6));
+        var vsSpent = WeighArmyOf(sim, spent, ("spearman", 10), ("archer", 6));
+        Assert.True(vsSpent.Percent > vsFresh.Percent, $"{vsSpent.Percent}% against the spent wyrm, {vsFresh.Percent}% against the fresh one");
+    }
+
     [Fact]
     public void AGrowingDenHasOneBountyUpThatTheWholePacksHarmFeeds()
     {

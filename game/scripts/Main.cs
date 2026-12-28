@@ -790,6 +790,8 @@ public partial class Main : Node3D
                     GD.Print($"Player {p} ({_sim.Economy.Player(p).Faction.Name}) is a computer player ({setup.LevelOf(p)})");
                 }
         var cycle = new DayCycle(_sim);
+        // Screenshots: the quarter a gale blows from (0 north, clockwise to 7 north-west).
+        if (_args.TryGetValue("wind", out var windArg) && int.TryParse(windArg, out int windFrom)) _sim.Conditions.SetWind(windFrom);
         if (_args.TryGetValue("weather", out var weather) && Enum.TryParse<Weather>(weather, ignoreCase: true, out var w))
         {
             // With day and night, the match has this weather for a day; without, the sky only looks it.
