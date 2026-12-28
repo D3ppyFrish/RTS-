@@ -95,6 +95,26 @@ public partial class Sounds : Node3D
         _splashes.Heard.Clear();
     }
 
+    /// <summary>
+    /// The rockmaws and the ground they go through: claws in the dirt as one digs in, a grumble under the turf that comes
+    /// along with it, and the burst. Those driven up by a listening post come up with less of a bang.
+    /// </summary>
+    private void Burrowers(long tick, float bs)
+    {
+        var u = _sim.Units;
+        foreach (var d in _sim.Monsters.Delves)
+        {
+            // Each on its own beat, so two side by side do not sound as one.
+            long beat = tick + d.Id * 5L;
+            if (beat % (d.Under ? 13 : 9) != 0) continue;
+            int i = u.IndexOf(d.Id);
+            if (i < 0 || !_fog.Sees(u.X[i].FloorToInt(), u.Z[i].FloorToInt())) continue;
+            Want(d.Under ? Sfx.MawChurn : Sfx.MawDig, new Vector3(u.X[i].ToFloat(), u.Y[i] + 0.5f, u.Z[i].ToFloat()) * bs);
+        }
+        foreach (var (x, y, z, at, burst) in _sim.Monsters.Ups)
+            if (at == tick && _fog.Sees(x, z)) Want(Sfx.MawBurst, new Vector3(x + 0.5f, y + 1f, z + 0.5f) * bs, burst ? 0f : -4f, burst ? 1f : 1.12f);
+    }
+
     public void Init(Simulation sim, FogOfWar fog, CameraRig rig)
     {
         _sim = sim;
@@ -329,6 +349,7 @@ public partial class Sounds : Node3D
             else Want(l.Broke || l.Blocks >= 12 ? Sfx.Rumble : Sfx.StoneDrop, at);
         }
         Splashes();
+        Burrowers(tick, bs);
         Collapses(tick, bs);
 
         // Lightning: thunder wherever it fell in sight, loud near and rolling far off.
@@ -502,6 +523,8 @@ public partial class Sounds : Node3D
         Sfx.Death or Sfx.TreeFall or Sfx.Rumble or Sfx.HeavyImpact => 1.8f,
         Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer => 0.6f,
         Sfx.Wade => 0.4f,
+        Sfx.MawBurst => 3.5f,
+        Sfx.MawChurn => 1.4f,
         _ => 1f,
     };
 
@@ -597,6 +620,9 @@ public partial class Sounds : Node3D
         Sfx.ComboCover or Sfx.ComboPincer => -9f,
         Sfx.ComboHorn => -12f,
         Sfx.BossSlam or Sfx.TowerFall => -4f,
+        Sfx.MawBurst => -5f,
+        Sfx.MawDig => -12f,
+        Sfx.MawChurn => -9f,
         Sfx.TimberCrash or Sfx.MasonryCrash => -7f,
         Sfx.Groan or Sfx.Whoosh => -9f,
         Sfx.EarthHeave or Sfx.EarthCrumble => -8f,

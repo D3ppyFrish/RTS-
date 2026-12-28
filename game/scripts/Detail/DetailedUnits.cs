@@ -130,6 +130,8 @@ public sealed class RigDef
     public MachineParts? Machine;
     /// <summary>The parts of a ship that sails (see <see cref="ShipParts"/>), if it has them: it then moves as <see cref="DetailedUnits.PoseShip"/> has it.</summary>
     public ShipParts? Ship;
+    /// <summary>The pieces of a rockmaw (see <see cref="MawParts"/>), if it is one: it then moves as <see cref="DetailedUnits.PlaceMaw"/> has it.</summary>
+    public MawParts? Maw;
     /// <summary>How far (metres) its middle level of detail reaches; NaN for as far as every unit's.</summary>
     public float Reach = float.NaN;
 }
@@ -241,6 +243,8 @@ public partial class DetailedUnits : Node3D
         public Machine? Machine;
         /// <summary>The parts of a ship, if it has them: it then moves as <see cref="PoseShip"/> has it.</summary>
         public ShipParts? Ship;
+        /// <summary>The pieces of a rockmaw, if it is one: it then moves as <see cref="PlaceMaw"/> has it.</summary>
+        public MawParts? Maw;
         /// <summary>What it shoots, loading as a crossbow is loaded, is a dart put in a pipe, not a bolt laid on a stock.</summary>
         public bool Pipe;
     }
@@ -383,7 +387,7 @@ public partial class DetailedUnits : Node3D
         var tris = new List<int>();
         // One of a machine's crew: a unit's own model, its hands empty (DetailedUnits.Crew.cs).
         bool bare = model.EndsWith(BareHands, StringComparison.Ordinal);
-        if (Sculpted.Rigs.TryGetValue(bare ? model[..^BareHands.Length] : model, out var def))
+        if (Sculpted.Rigs.TryGetValue(bare ? model[..^BareHands.Length] : model, out var def) && (def.Maw == null || Sculpted.Maws && ChunkRenderer.LowPoly))
         {
             var levels = new List<Level>
             {
@@ -406,6 +410,7 @@ public partial class DetailedUnits : Node3D
                 Hoverer = def.Hoverer is { } hoverer ? MakeHoverer(hoverer) : null,
                 Machine = def.Machine is { } machine ? MakeMachine(machine) : null,
                 Ship = def.Ship,
+                Maw = def.Maw,
             };
         }
         else if (Hand(model) is { } grids)
@@ -487,6 +492,7 @@ public partial class DetailedUnits : Node3D
         BeginHoverers();
         BeginMachines();
         BeginShips();
+        BeginMaws();
         BeginCarts();
         BeginBurdens();
         // Now and then, forget the units not drawn for a while.

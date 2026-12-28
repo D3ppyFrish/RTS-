@@ -151,6 +151,14 @@ public partial class DetailedUnits
 
         /// <summary>For a ship going down: how much water there is under its bow and its stern (metres).</summary>
         public float WaterFore, WaterAft;
+        /// <summary>
+        /// A burrower (see <c>DetailedUnits.Maws.cs</c>): how far through digging itself in it is (0..1, 0 when it is not) and
+        /// how long (seconds) that takes it in all; whether it is under the turf; how it last came up and the seconds since;
+        /// and whether it lies reeling from it.
+        /// </summary>
+        public float Dig, DigFor, Up;
+        public bool Under, Dazed;
+        public Emerge Rose;
         /// <summary>In the lab: how far off the ground it is drawn (metres).</summary>
         public float Lifted;
     }
@@ -248,6 +256,8 @@ public partial class DetailedUnits
         public MachineState? Machine;
         /// <summary>For a ship: how its sails, its rudder and its guns are, how it rides the water, and its crew.</summary>
         public ShipState? Ship;
+        /// <summary>For a rockmaw: its body on the ground, its pose and its teeth.</summary>
+        public MawState? Maw;
         /// <summary>For a beast that is led: whoever leads it.</summary>
         public LeadState? Lead;
         public float Phase;
@@ -409,6 +419,12 @@ public partial class DetailedUnits
             double before = PlaceMs;
             AddShip(rig, ship, level, pos, yaw, team, in m, distanceSquared, time, id);
             PlaceMs = before + (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            return true;
+        }
+        if (rig.Maw is { } maw)
+        {
+            AddMaw(rig, maw, level, pos, yaw, team, in m, time, id);
+            PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             return true;
         }
         var want = default(Joints);
