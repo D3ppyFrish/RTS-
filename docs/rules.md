@@ -3796,6 +3796,52 @@ takes it, so rivals race for the same prize (`Units/BountySystem.cs`, `BountyTes
   gold coins up where the monster fell, with a flash and the sum rising over the spot; yours flies the *BOUNTY CLAIMED!*
   banner. `untilbounty posted|claimed N` in scripted input waits for them.
 
+
+### Nemeses
+
+A big monster that lives through a real fight with the players remembers it and comes back stronger
+(`Units/NemesisSystem.cs`, `NemesisTests`). All numbers are first guesses.
+- **Who**: a beast of a lair's pack with at least 300 hit points to its kind (`BigHp`: the stone giant, the cave wyrm,
+  the hydra, the dragon, the rockmaw, the dusk warden, a vault sentinel). Not the warlord, who keeps his own score, nor the
+  kraken; a wave's or an event's monster has no den and never becomes one.
+- **A fight** on it lasts while the players' units keep hurting it (blows, shots and the bleeding of the wounds they cut)
+  and is over once nothing has for 15 seconds (`FightOverTicks`). If it lost at least a quarter of its hit points in it
+  (`ScarPercent`) and still lives, it lived through it: it becomes a nemesis, or rises a rank, up to 3 (`MaxRank`). Every
+  player is told (`GameEventKind.NemesisRose`).
+- **Its name**: one of 16 (`Names`, picked by its id and the map's seed, never one another nemesis bears) and its scars:
+  "Gorrath the Arrow-Scarred" at rank 1 (Arrow, Spear or Hoof by what scarred it), "Gorrath Twice-Scarred" at 2, "Gorrath
+  the Unbroken" at 3.
+- **Stronger**, for each rank: 10% more hit points (`RankHp`, in `Simulation.MaxHpOf`; they come as wounds to heal),
+  10% harder blows (`RankAttack`) and 5% less from every hit (`RankGuard`), in `CombatSystem.Damage`.
+- **It learns** from each fight it lives through: the kind of troops that hurt it most (foot, bowmen and casters, or
+  riders: `MonsterSystem.FoeOf`) is its scar. It takes 25% less from them (`ScarGuard`, at most 45% in all: `GuardMost`),
+  strikes them 20% harder (`ScarEdge`), and in a fight goes for the nearest of them it sees within 8 columns first
+  (`ScarReach`): scarred by arrows, it wades through the spears to the archers. The next fight it lives through teaches it
+  again.
+- **A bigger bounty**: it is posted at once, and its bounty pays 50% more for each rank (`BountySystem.NemesisGold`) and
+  may go 200 gold past the usual most for each (`NemesisMost`).
+- **It comes back** for the player who hurt it most (its grudge). A plain lair's nemesis (the stone giant: not a roaming
+  boss, a raider, a lurker, a burrower, a flyer, the deep caves' or a vault's; `Vengeful`) rests at its den: 150 seconds
+  after it got home (`RestTicks`), healed to 80% (`ReadyPercent`), it sets out alone for that player's storage nearest its
+  den (`GameEventKind.NemesisVendetta`), fighting what it meets on the way and battering what it reaches, the player's
+  next building within 20 columns after that, and goes home after 3 minutes (`OutTicks`). Hurt below 30% on the way
+  (`FleePercent`), short of the highest rank, it runs home fighting nobody, to come back stronger. A roaming boss's next
+  rampage goes for that player instead of the next in turn (`MonsterSystem.NextTown`).
+- **Armies** hunting the bounties weigh a nemesis with its scars: each soldier's blows count less by what the nemesis
+  takes from its kind, and the nemesis's blows more by its edge on the army's soldiers (`ArmySystem.Weigh`). The army's
+  panel lists every wanted monster and why the army is or is not going after it: hunting it, can beat it, too strong (its
+  weight in percent of the monster's against what it needs), too far, lost, out of reach (`ArmySystem.HuntReport`,
+  `HuntWhy`).
+- **Computer players** weigh a nemesis as worth more by its ranks and half its scar (`NemesisSystem.WorthPercent`, in
+  `AiPlayer.PowerOf`), so their hunting parties take enough soldiers, or leave it be.
+- **In the game** (`NemesisRenderer.cs`): its name hangs over it in blood red with NEMESIS and a claw mark for each rank;
+  it wears a claw mark of three glowing ember-red slashes on its body for each rank, on the side turned to you; a dark red
+  ring of menace beats round its feet, faster and brighter while it is out for someone. When it rises, a red shock ring
+  bursts out, it flashes red, its scars flare white-hot and "NEMESIS" rises over it. The unit panel names it and says what
+  it is ready for and whom it hunts; the bounty board names it with its rank. `untilnemesis`, `untilscarred`,
+  `looknemesis` and `removeowner` in scripted input; `nemeses`, `nemesis_rank`, `nemesis_scar`, `nemesis_doing`,
+  `nemesis_bounty`, `nemeses_drawn` in `print`.
+
 ## The Deepfolk
 
 The Deepfolk are the third faction, an insect hive (the design doc's "Deepfolk: the hive"): cheap insects hatched

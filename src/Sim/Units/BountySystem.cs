@@ -24,8 +24,22 @@ public sealed class Bounty
     public int Z { get; internal set; }
     public long Seen { get; internal set; }
 
-    /// <summary>The gold it pays now: its posting plus a share of the harm it has done, up to <see cref="BountySystem.MostGold"/>.</summary>
-    public int Gold => Math.Min(BountySystem.MostGold, Base + Harm / BountySystem.HarmPerGold + Kills * BountySystem.GoldPerKill);
+    /// <summary>For a nemesis (see <see cref="NemesisSystem"/>): its rank; 0 for any other monster.</summary>
+    public int Rank { get; internal set; }
+
+    /// <summary>
+    /// The gold it pays now: its posting plus a share of the harm it has done, up to <see cref="BountySystem.MostGold"/>; for
+    /// a nemesis, <see cref="BountySystem.NemesisGold"/> percent more for each rank, up to <see cref="BountySystem.NemesisMost"/> more for each.
+    /// </summary>
+    public int Gold
+    {
+        get
+        {
+            int gold = Base + Harm / BountySystem.HarmPerGold + Kills * BountySystem.GoldPerKill;
+            if (Rank <= 0) return Math.Min(BountySystem.MostGold, gold);
+            return Math.Min(BountySystem.MostGold + Rank * BountySystem.NemesisMost, gold * (100 + Rank * BountySystem.NemesisGold) / 100);
+        }
+    }
 }
 
 /// <summary>A bounty claimed: who claimed it, on what, where and for how much (for alerts, drawing and the match's story).</summary>
@@ -70,6 +84,8 @@ public sealed class BountySystem
     public const int MostGold = 600;
     /// <summary>Any wild monster that has struck this many hit points off the players' units is posted.</summary>
     public const int PostAtHarm = 120;
+    /// <summary>Percent more a nemesis's bounty pays for each rank, and how much past <see cref="MostGold"/> it may go for each.</summary>
+    public const int NemesisGold = 50, NemesisMost = 200;
     /// <summary>The most bounties up at once.</summary>
     public const int MostPosted = 5;
 
@@ -232,6 +248,18 @@ public sealed class BountySystem
         }
     }
 
+    /// <summary>
+    /// Wild monster i (an index) became a nemesis or rose a rank (<see cref="NemesisSystem"/>): its bounty, posted now if it
+    /// had none, pays for its rank.
+    /// </summary>
+    internal void Nemesis(int i, int rank)
+    {
+        if (!Wanted(i)) return;
+        int id = U.Id[i];
+        if (On(id) == null) Post(i, rank);
+        if (On(id) is { } b) b.Rank = rank;
+    }
+
     /// <summary>The one of the units (ids) with the most hit points to its kind (ties to the lower id), or -1: an index.</summary>
     private int Leader(IReadOnlyList<int> ids)
     {
@@ -249,7 +277,7 @@ public sealed class BountySystem
     }
 
     /// <summary>Posts a bounty on wild monster i (an index), unless it has one, or there is no room for one worth so little.</summary>
-    private void Post(int i)
+    private void Post(int i, int rank = 0)
     {
         if (i < 0) return;
         var u = U;
@@ -257,7 +285,7 @@ public sealed class BountySystem
         if (On(id) != null) return;
         var def = _sim.Content.Units[u.Def[i]];
         _menace.TryGetValue(id, out var m);
-        if (DenBounty(id) is { } den)
+        if (rank == 0 && DenBounty(id) is { } den)
         {
             // Its den has one up already (two came due at once): what it did goes onto that one.
             den.Harm += m.Harm;
@@ -268,7 +296,7 @@ public sealed class BountySystem
         var b = new Bounty
         {
             Target = id, Def = def.Index, Posted = _sim.Tick, Base = BaseGold + def.MaxHp / GoldPerHp,
-            Harm = m.Harm, Kills = m.Kills, X = u.X[i].FloorToInt(), Y = u.Y[i], Z = u.Z[i].FloorToInt(), Seen = _sim.Tick,
+            Harm = m.Harm, Kills = m.Kills, X = u.X[i].FloorToInt(), Y = u.Y[i], Z = u.Z[i].FloorToInt(), Seen = _sim.Tick, Rank = rank,
         };
         if (_posted.Count >= MostPosted)
         {
@@ -295,6 +323,7 @@ public sealed class BountySystem
         foreach (var b in _posted)
         {
             Mix(b.Target); Mix(b.Def); Mix(b.Posted); Mix(b.Base); Mix(b.Harm); Mix(b.Kills); Mix(b.X); Mix(b.Y); Mix(b.Z); Mix(b.Seen);
+            if (b.Rank > 0) Mix(b.Rank);
         }
         Mix(_menace.Count);
         foreach (var (id, m) in _menace) { Mix(id); Mix(m.Harm); Mix(m.Kills); }
