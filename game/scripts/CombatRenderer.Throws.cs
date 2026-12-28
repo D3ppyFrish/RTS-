@@ -236,7 +236,7 @@ public partial class CombatRenderer
             // Each tongue licks up, wavers and sinks over and over, the ones at the edge dying first.
             float lick = 0.55f + 0.45f * Mathf.Sin(_time * (9f + 7f * r) + r1 * Mathf.Tau), full = Seg01(left * 1.6f - 0.6f * out_ / radius, 0f, 0.6f);
             var foot = at + new Vector3(Mathf.Cos(turn) * out_, 0f, Mathf.Sin(turn) * out_);
-            foot.Y = GroundAt(foot.X, foot.Z, (int)MathF.Round(at.Y / bs));
+            foot.Y = LandAt(foot.X, foot.Z, (int)MathF.Round(at.Y / bs));
             Tongue(foot, (1.2f + 1.9f * r) * bs * lick * full * up, (0.7f + 0.5f * r1) * bs * (0.6f + 0.4f * full), new Vector3(Mathf.Sin(_time * 5f + r * 9f), 0f, Mathf.Cos(_time * 4.3f + r1 * 9f)) * (0.16f * bs), full);
             if (k % 4 == 0)
             {

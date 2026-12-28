@@ -91,12 +91,24 @@ public partial class CombatRenderer
         (_detail, _fade) = (1f, 1f);
     }
 
+    /// <summary>
+    /// The height (metres) of the ground as drawn at (x, z) (metres) by a move that landed on ground of
+    /// <paramref name="level"/>: up to two steps higher or lower with the land, so that nothing of it hangs over a slope
+    /// or is buried in one.
+    /// </summary>
+    private float LandAt(float x, float z, int level)
+    {
+        int cx = (int)MathF.Floor(x / ChunkMesher.BlockSize), cz = (int)MathF.Floor(z / ChunkMesher.BlockSize);
+        int top = _sim.World.InBounds(cx, 0, cz) ? _sim.World.SurfaceHeight(cx, cz) + 1 : level;
+        return GroundAt(x, z, Math.Abs(top - level) <= 2 ? top : level);
+    }
+
     /// <summary>The <paramref name="k"/>-th of <paramref name="n"/> places spread evenly over a ring, on the ground.</summary>
-    private static Vector3 Spread(Vector3 at, float radius, int level, int k, int n, float r, float inner = 0f)
+    private Vector3 Spread(Vector3 at, float radius, int level, int k, int n, float r, float inner = 0f)
     {
         float turn = (k * 0.382f + 0.08f * r) * Mathf.Tau, out_ = radius * Mathf.Lerp(inner, 1f, MathF.Sqrt((k + 0.5f) / n));
         var p = at + new Vector3(Mathf.Cos(turn) * out_, 0f, Mathf.Sin(turn) * out_);
-        return p with { Y = GroundAt(p.X, p.Z, level) };
+        return p with { Y = LandAt(p.X, p.Z, level) };
     }
 
     /// <summary>A bone, a length of root or of claw from <paramref name="a"/> to <paramref name="b"/>.</summary>
@@ -117,7 +129,7 @@ public partial class CombatRenderer
             float r = Rand(seed, 500 + k), r1 = Rand(seed, 510 + k), turn = (k + r) * Mathf.Tau / 4f;
             var v = new Vector3(Mathf.Cos(turn) * (0.5f + 0.7f * r1), 1.7f + 1.2f * r, Mathf.Sin(turn) * (0.5f + 0.7f * r1)) * size;
             var q = p + v * t - Vector3.Up * (0.5f * Gravity * t * t);
-            if (q.Y > GroundAt(q.X, q.Z, level)) Tumble(q, (0.1f + 0.12f * r) * bs * size, r1 > 0.5f ? Soil : SoilDark, t * (8f + 6f * r), seed + (uint)k);
+            if (q.Y > LandAt(q.X, q.Z, level)) Tumble(q, (0.1f + 0.12f * r) * bs * size, r1 > 0.5f ? Soil : SoilDark, t * (8f + 6f * r), seed + (uint)k);
         }
         if (t < 0.4f) Puff(p + Vector3.Up * ((0.15f + 1.2f * t) * bs), (0.4f + 1.4f * t) * bs * size, With(DustTan, 0.55f * (1f - t / 0.4f)), Rand(seed, 520));
     }
@@ -204,7 +216,7 @@ public partial class CombatRenderer
                 if (gone < 0f) continue;
                 float up = Ease(Seg01(gone, 0f, 0.12f)) * (1f - 0.4f * Seg01(gone, 0.12f, 0.6f)) * left;
                 var p = from + way * (far * v) + side * (line * (0.25f + 0.5f * v) * radius + 0.25f * bs * Mathf.Sin(v * 13f + line * 2f));
-                p.Y = GroundAt(p.X, p.Z, level) - 0.1f * bs * (1f - left);
+                p.Y = LandAt(p.X, p.Z, level) - 0.1f * bs * (1f - left);
                 Tumble(p, (0.4f + 0.32f * r) * bs * up, r > 0.5f ? Soil : SoilDark, r * 6f, seed + (uint)(k + line * 30 + 40), 0.8f);
                 if (gone < 0.15f) Puff(p + Vector3.Up * (0.25f * bs), 0.45f * bs, With(DustTan, 0.5f * (1f - gone / 0.15f)), r);
             }
@@ -279,7 +291,7 @@ public partial class CombatRenderer
             bool thick = k % 3 != 2;
             float turn = (k + 0.5f * r) * Mathf.Tau / n, out_ = up.Radius * (thick ? 0.92f : 0.5f);
             var p = up.At + new Vector3(Mathf.Cos(turn) * out_, 0f, Mathf.Sin(turn) * out_);
-            p.Y = GroundAt(p.X, p.Z, up.Level);
+            p.Y = LandAt(p.X, p.Z, up.Level);
             Bursts(p, t - late, thick ? 1.3f : 0.9f, up.Seed + (uint)k * 7, up.Level);
             float grown = Ease(Seg01(t, late, late + 0.26f)) * (1f - Ease(Seg01(t, life - 0.7f + 0.25f * r2, life - 0.1f)));
             if (grown <= 0.03f) continue;
@@ -323,7 +335,7 @@ public partial class CombatRenderer
             float r = Rand(up.Seed, 10 + k), turn = faces + (k < 4 ? (k - 1.5f) * 0.62f : MathF.PI);
             var outwards = new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn));
             var p = up.At + outwards * (0.98f * up.Radius);
-            p.Y = GroundAt(p.X, p.Z, up.Level);
+            p.Y = LandAt(p.X, p.Z, up.Level);
             Bursts(p, t + 0.28f, 1.1f, up.Seed + (uint)k * 7, up.Level);
             const int Parts = 7;
             float length = up.Radius * (k == 4 ? 1.45f : 1.75f) * (0.92f + 0.16f * r) * rise;
@@ -367,7 +379,7 @@ public partial class CombatRenderer
                 float r = Rand(up.Seed, k + ring * 30), r1 = Rand(up.Seed, 100 + k + ring * 30), turn = (k + 0.6f * r + 0.5f * (ring & 1)) * Mathf.Tau / n;
                 var outwards = new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn));
                 var p = up.At + outwards * (out_ * (0.92f + 0.16f * r1));
-                p.Y = GroundAt(p.X, p.Z, up.Level);
+                p.Y = LandAt(p.X, p.Z, up.Level);
                 float from = late + 0.05f * r, shot = Seg01(t, from, from + 0.09f), back = Ease(Seg01(t, life - 0.85f + 0.4f * r1, life - 0.1f));
                 if (k % 2 == 0) Bursts(p, t - from, 0.9f, up.Seed + (uint)(k * 7 + ring), up.Level);
                 // Past its height, and back to it.
@@ -470,7 +482,7 @@ public partial class CombatRenderer
                 float r1 = Rand(up.Seed, 40 + k * 4 + j);
                 turn += (r1 - 0.5f) * 0.9f;
                 var b = a + new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn)) * (0.27f * up.Radius * Math.Min(1f, ran * 4f - j));
-                var (p, q) = (a with { Y = GroundAt(a.X, a.Z, up.Level) }, b with { Y = GroundAt(b.X, b.Z, up.Level) });
+                var (p, q) = (a with { Y = LandAt(a.X, a.Z, up.Level) }, b with { Y = LandAt(b.X, b.Z, up.Level) });
                 float wide = (0.19f - 0.04f * j) * bs * left;
                 if (wide > 0.01f)
                 {

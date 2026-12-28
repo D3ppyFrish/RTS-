@@ -71,7 +71,7 @@ public partial class CombatRenderer
                 float across = heads > 1 ? (h - (heads - 1) / 2f) * 0.6f : 0f, along = (b + 0.5f) / Blobs;
                 float turn = seed % 7 + h * 2.1f + along * 7f;
                 var spot = to + new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn)) * (wide * (0.2f + 0.6f * along)) + Flat(to - MouthAt(h)).Cross(Vector3.Up) * (across * wide);
-                return spot with { Y = GroundAt(spot.X, spot.Z, level) };
+                return spot with { Y = LandAt(spot.X, spot.Z, level) };
             }
             Vector3 last = default;
             bool drawn = false;
@@ -122,7 +122,7 @@ public partial class CombatRenderer
         {
             float r = Rand(seed, 140 + k), r1 = Rand(seed, 160 + k), cycle = Mathf.PosMod(_time * (1.1f + 0.8f * r) + r1, 1f), turn = k * 2.4f + r;
             var p = to + new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn)) * (act.Radius * 0.85f * up * MathF.Sqrt((k + 0.5f) / 12f));
-            p.Y = GroundAt(p.X, p.Z, level);
+            p.Y = LandAt(p.X, p.Z, level);
             // A bubble swells and bursts, and what it lets go of drifts off.
             if (cycle < 0.6f) Glow(p + Vector3.Up * (0.1f * bs * cycle), (0.1f + 0.4f * cycle) * bs, With(Acid.Lerp(Colors.White, 0.25f), 0.7f * left), 0.5f, 1.1f, 0.7f);
             else if (k % 2 == 0) Puff(p + Vector3.Up * ((0.2f + 2.6f * (cycle - 0.6f)) * bs), (0.3f + 0.9f * (cycle - 0.6f)) * bs, With(AcidGreen.Lerp(Colors.White, 0.35f), 0.4f * left * (1f - cycle) * 2.5f), r);
@@ -148,7 +148,7 @@ public partial class CombatRenderer
             _boulderAt[act.Id] = snout;
             float f = Seg01(w, 0.35f, 0.55f);
             if (f <= 0f) return;
-            var digs = snout with { Y = GroundAt(snout.X, snout.Z, level) };
+            var digs = snout with { Y = LandAt(snout.X, snout.Z, level) };
             for (int k = 0; k < N(9); k++)
             {
                 // Clods heaved out to either side of it, over and over.
@@ -172,7 +172,7 @@ public partial class CombatRenderer
         Vector3 Ground(float along, float across)
         {
             var p = from + way * along + side * across;
-            return p with { Y = GroundAt(p.X, p.Z, level) };
+            return p with { Y = LandAt(p.X, p.Z, level) };
         }
         float crest = far * u + Math.Min(0.6f * act.Radius, 1.6f * bs) * Ease(Seg01(t, 0f, 0.3f)), wide = Mathf.Lerp(0.45f, 0.95f, u) * act.Radius, high = Mathf.Lerp(0.9f, 2.3f, u) * bs * (1f - Ease(sinks));
         // The ground it has gone over, wet and torn.
@@ -242,7 +242,7 @@ public partial class CombatRenderer
             float r = Rand(seed, k), r1 = Rand(seed, 30 + k), r2 = Rand(seed, 60 + k), late = Ragged * r2;
             float turn = (k * 0.382f + 0.1f * r) * Mathf.Tau, out_ = act.Radius * 0.92f * MathF.Sqrt((k + 0.4f) / n);
             var to = act.At + new Vector3(Mathf.Cos(turn) * out_, 0f, Mathf.Sin(turn) * out_);
-            to.Y = GroundAt(to.X, to.Z, level);
+            to.Y = LandAt(to.X, to.Z, level);
             var start = from + side * ((r - 0.5f) * 1.6f * bs) + way * ((r1 - 0.5f) * 1.2f * bs);
             float arc = (0.14f + 0.08f * r1) * start.DistanceTo(to) + 0.4f * bs;
             Vector3 On(float v) => start.Lerp(to, v) + Vector3.Up * (arc * 4f * v * (1f - v));

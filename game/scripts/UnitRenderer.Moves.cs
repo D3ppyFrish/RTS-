@@ -92,7 +92,7 @@ public partial class UnitRenderer
     /// wound up for as long as it is in a match and got over before the next: the move it is in at <paramref name="t"/>
     /// seconds, and the round of them it is on.
     /// </summary>
-    private static (Act? Now, int Round) LabMove(in Poser p, int id, BossMoveDef[] moves, float t)
+    private (Act? Now, int Round) LabMove(in Poser p, int id, BossMoveDef[] moves, float t)
     {
         const float Stand = 0.7f;
         static float Takes(BossMoveDef m) => Stand + m.WindupTicks / (float)Simulation.TicksPerSecond
@@ -109,7 +109,10 @@ public partial class UnitRenderer
             if (u < Stand) return (null, round);
             // Its foe in front of it, those at the back as far as a boss is from them in most fights.
             float off = m.At switch { BossAim.Self => 0f, BossAim.Foe => m.Range.ToFloat() > 4f ? 0.6f * m.Range.ToFloat() : Math.Min(3.5f, m.Range.ToFloat()), _ => Math.Min(9f, m.Range.ToFloat()) } * ChunkMesher.BlockSize;
-            return (ActOf(id, m, since == 0f ? 0.001f : since, p.At + new Vector3(MathF.Sin(p.Yaw), 0f, MathF.Cos(p.Yaw)) * off), round);
+            var at = p.At + new Vector3(MathF.Sin(p.Yaw), 0f, MathF.Cos(p.Yaw)) * off;
+            int cx = (int)MathF.Floor(at.X / ChunkMesher.BlockSize), cz = (int)MathF.Floor(at.Z / ChunkMesher.BlockSize);
+            if (off > 0f && _sim.World.InBounds(cx, 0, cz)) at.Y = (_sim.World.SurfaceHeight(cx, cz) + 1) * ChunkMesher.BlockSize;
+            return (ActOf(id, m, since == 0f ? 0.001f : since, at), round);
         }
         return (null, round);
     }
