@@ -30,6 +30,13 @@ public static partial class Sculpted
         return def;
     }
 
+    /// <summary>One with a basket of its own on its back (<see cref="RigDef.Basket"/>).</summary>
+    private static RigDef WithBasket(RigDef def, float x, float y, float z, float size)
+    {
+        def.Basket = new Vector4(x, y, z, size);
+        return def;
+    }
+
     /// <summary>One of the walking dead (<see cref="RigDef.Shambles"/>).</summary>
     private static RigDef Shambling(RigDef def)
     {
@@ -136,7 +143,7 @@ public static partial class Sculpted
         ["wildwood_queen"] = Low("wildwood_queen"),
         ["treant"] = Low("treant", stride: 1.6f, bob: 1.5f),
         // The Reptilians: crocodile-snouted lizardfolk with long tails, in bone, reed and turtle shell; a raptor rider.
-        ["reptilians/worker"] = Low("reptilians_worker"),
+        ["reptilians/worker"] = WithBasket(Low("reptilians_worker"), 2f, 55f, -8.5f, 0.68f),
         ["reptilians/sapper"] = Low("reptilians_sapper"),
         ["scale_guard"] = Low("scale_guard"),
         ["blowpiper"] = Low("blowpiper"),
@@ -331,6 +338,7 @@ public static partial class Sculpted
         ["cart"] = LowLit("cart", 1.6f, 0f),
         ["ox"] = LowLit("ox", 1.4f, 1f),
         ["pack"] = LowLit("pack", 1f, 0f), // what a mule or a pony carries, on its back
+        ["burden"] = LowLit("burden", 1f, 0f), // what a worker carries (DetailedUnits.Burdens.cs)
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },

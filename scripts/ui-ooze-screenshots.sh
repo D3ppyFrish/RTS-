@@ -2,8 +2,9 @@
 # Scripted-input screenshot test for the oozes (CombatSystem.Oozes.cs, OozeRenderer.cs). Seed 1234 in test mode: on the
 # open grass east of the west start a wild great ooze is put down by two of the west's workers. It swallows one whole
 # (swallowed >= 1: the worker curled up inside the swollen jelly); then spearmen come and cut it down, and it splits into
-# oozes (ooze_splits >= 1: the pieces thrown apart with a spray of slime), the worker let out alive; then mages burn the
-# rest away (ooze_burnt >= 1: boiled off in steam and embers).
+# oozes (ooze_splits >= 1: the pieces thrown apart with a spray of slime), the worker let out alive; then mages burn some
+# away (ooze_burnt >= 1: boiled off in steam and embers), three more put down with them, for the spearmen can be done with
+# the first one's before the mages get a shot in.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-ooze-screenshots.sh [OUT_DIR]
 set -euo pipefail
@@ -36,7 +37,8 @@ untilooze split 1 2400
 ticks 3
 print
 shot $OUT/ui-ooze-split.png
-spawn mage 161,404 3 0
+spawn ooze 171,399 3 7
+spawn mage 166,399 3 0
 untilooze burn 1 2400
 ticks 6
 print
