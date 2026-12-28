@@ -3143,6 +3143,30 @@ areas, and Orcs who beat a wolf keep it.
     its killer's storage. **Whoever knocks the hollow down** gets 60 food, 40 wood and 80 gold and its hoard, and Orcs or
     Settlers take up the **face of many** (a relic: +15 hit points, +4 damage, blows taking 4 morale). Opening gates and
     starting fires were left out: fire here burns only trees. All numbers are first guesses for playtesting.
+- **Mimics pose as treasure chests** (`MimicTests`; `mimic` in `data/units.json` with its `mimic` block, `MimicDef`,
+  `Units/MonsterSystem.Mimics.cs`, `TreasureChest`): 5 iron-bound **treasure chests** for each 512 by 512 blocks of map
+  lie in the open country, at least 60 columns from every start, 36 from each other and 18 from any lair or town
+  (`PlaceChests`, only with world events on, as gargoyles come only with day and night, and not in missions or survival). About a third of them (`share` 35) are **mimics**: a mimic, 220 hit
+  points, speed 4, a bite of 15, sits shut where the chest would be, and to every side it is a chest (`UnitStore.Posing`:
+  not seen as a unit by anyone, so no unit, tower, army, automatic worker or computer player fights it unbidden;
+  `VisionSystem.SeesUnit`).
+  - **Opening a chest**: right click it with units that can search ruins; the first to reach it pries it open in 2
+    seconds (`OpenChestCommand`, `PryTicks`). A real chest's goods (50 gold, 40 wood, 20 iron) go into the opener's
+    nearest storage ("Your units have opened a treasure chest"). A mimic **springs** on the opener instead: its first bite
+    deals 250% and holds the bitten fast for 1.5 seconds ("The treasure chest was a mimic!"). It also springs when hurt.
+  - **Telling them apart**: every 7 to 11 seconds a mimic's lid lifts a crack as it breathes and the tip of a tongue
+    shows; a real chest's lock glints instead. **Scouting** finds them out: a unit of yours within 7 columns of a mimic
+    for 6 seconds (keen-eyed scouts twice as fast) marks it as known to your side ("Your scouts have seen through a
+    treasure chest"); a known mimic shows ember eyes in its lid's gap, and your units may then attack it while it still
+    poses (right click it, or an army clearing the lairs does).
+  - **Caught napping**: hits on a posing mimic deal 150%. Awake, it fights whoever is nearest within 6 columns of its
+    spot, never past 14 (`guard`, `leash`), and after 20 calm seconds goes back to its spot and poses again, mending 3 hit
+    points a second while it poses. Mimics cannot be tamed.
+  - **Its hoard**: killing a mimic pays its bounty, 150 gold, 30 crystal and 40 iron, more than a real chest
+    ("The mimic is dead, and its hoard is yours").
+  - **Armies clearing the lairs** (`ArmySystem.Chests.cs`) with no lair left to clear look each unknown chest within
+    their reach over from 4 columns off, fall on the mimics they find out, and send one soldier to open each chest known
+    to be real. Automatic workers never open chests, and computer players leave them alone for now.
 - **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
   `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
   blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed
@@ -3801,13 +3825,26 @@ takes it, so rivals race for the same prize (`Units/BountySystem.cs`, `BountyTes
   at its spot and goes after the wanted monsters within 64 columns of it (`BountyReach`), the richest it can beat first.
   It weighs each before it goes: its soldiers that can reach the monster (only shots reach a flyer; a dragon wants 16 of
   them) must outweigh the monster and the wild beasts within 10 columns of it by half again (`BountyOdds`, hit points
-  together times damage a second together, `CanBeat`). Damage is weighed as the blows land (`BlowsOn`): through the
-  other side's armour, with the role table and weaknesses (a shade lets most of a weapon through); a monster's sweeping
-  blow strikes 1 soldier plus 2 for every column it sweeps (`SplashHits`), and each boss move strikes everyone in its
-  ring as often as it comes round (those kept for when it is wounded count half); the monsters' healing in the fight
-  comes off the army's damage, and no more than 10 soldiers a monster strike it hand to hand at once (`MeleeRoom`; all
-  shots count). Weighed by bare damage, 14 spearmen took on a stone giant and none came home; now spearmen alone never
-  take it on, and an army of about 110 spearmen and archers does, and wins. Once on a hunt it keeps on while it weighs
+  together times damage a second together, `CanBeat`). Each side's blows fall away as its bodies fall, one at a time, so a
+  crowd of n weighs at (n + 1) / 2n of its blows and a lone monster at all of its own: at 100% it is an even fight.
+  Damage is weighed as the blows land (`BlowsOn`): through the other side's armour, with the role table and weaknesses (a
+  shade lets most of a weapon through). A monster's sweeping blow strikes 1 soldier plus 2 for every column it sweeps in
+  the crowd at grips with it (`SplashHits`), 1 plus 1 a column among shooters standing apart (`SpreadHits`). A monster
+  fighting hand to hand that is slower than the soldiers on average is stepped back from and run rings round: it lands
+  its blows and its moves round itself or its foe for its pace over theirs, cubed, of the fight (`ChasePercent`; a stone
+  giant, pace 3, against spearmen and archers, pace 4, swung at a fifth of its rate in headless fights). A boss strikes no
+  one while it winds up a move or stands spent after one (`BossBusyPermille`); each move strikes the soldiers standing in
+  its ring (those at grips with it for a move round itself or its foe, the shooters for one at the back line) who cannot
+  step out of it before it lands at their pace, at least a quarter of them (`CaughtPercent`, `CaughtLeast`), as often as
+  it comes round (those kept for when it is wounded count half); a boss that calls up others once wounded (the cave
+  wyrm's brood) has them counted too, striking for half the fight. The monsters' healing in the fight comes off the
+  army's damage, and no more than 10 soldiers a monster strike it hand to hand at once (`MeleeRoom`; all shots count).
+  Weighed by bare damage, 14 spearmen took on a stone giant and none came home (#666); weighed with every ring landing on
+  everyone, 48 spearmen and archers that beat a giant every time were weighed at a third of it and never went (#675).
+  In about a thousand headless fights since, every army that weighed 150% won but spearmen alone against the warlord,
+  whose blows break their nerve (morale is not weighed); a giant is taken on by 64 knights and longbowmen or 96 spearmen
+  and archers, a cave wyrm by 16, a hydra by 48 to 96, and spearmen alone never take on a giant or a hydra. Once on a
+  hunt it keeps on while it weighs
   at least 60% of them (`KeepOdds`): an army walking off a fight at grips is chased down. It goes
   where it sees the monster, else where the board says it was last seen; got there and seeing nothing, it gives that one
   up until the monster is seen doing harm somewhere else. Monsters at sea and under the ground are not for it.
@@ -7193,11 +7230,12 @@ starting guesses to be tuned in playtests.
 
 - **Clock.** A day lasts 20 minutes of game time and a match starts at 8:00 (or at the hour set with
   `--time-of-day`). Dawn is 5:00 to 6:30, dusk 19:30 to 21:00, night in between.
-- **Weather** rolls in and out: clear, cloudy, rain, storm, or a morning fog. A spell lasts one to five
-  hours of the day, and when one begins the next is already decided, so the sky (and the HUD's tooltip)
+- **Weather** rolls in and out: clear, cloudy, rain, storm, a morning fog, or a gale. A spell lasts one to five
+  hours of the day (a gale at most three), and when one begins the next is already decided, so the sky (and the HUD's tooltip)
   shows it coming. What comes next leans on what there is: a clear sky clouds over before it rains, rain
   can build to a storm, a storm dies down to rain, and fog only rolls in during the early morning and
-  burns off by 11:00. The first three hours are clear. The rolls use the simulation's own random stream,
+  burns off by 11:00. A gale can blow up out of any weather but fog (about one spell in fourteen) and blows
+  itself out to clear, cloudy or rainy weather. The first three hours are clear. The rolls use the simulation's own random stream,
   stirred by how many units and buildings there are, so no two matches get the same weather, but every
   machine and every replay does. The weather is part of the state hash.
 - **Sight** (units and buildings under fog of war, and how far soldiers look for enemies): dusk and dawn
@@ -7219,10 +7257,30 @@ starting guesses to be tuned in playtests.
   50%. Roads, stone, planks and sand keep their pace, so a road is worth more in a wet spell. Wet fields
   grow more: farm work goes up to 25% faster, the wetter the faster. In a storm, felling a tree takes 25%
   longer. The ground stays muddy for hours after the rain has passed. Its wetness is part of the state hash.
+- **Gales** (`Conditions.Wind`, `Units/CombatSystem.Wind.cs`; tests in `GaleTests`). A gale blows from one of
+  eight quarters (north, north-east and so on round the compass), decided when it is forecast. A ranged shot at a
+  unit with the wind behind it (within 45 degrees of where the wind blows to) strikes 25% harder; one into the wind
+  (within 45 degrees of where it blows from) misses 25% more often (at least half still land); one across it is
+  as on a calm day. Shots at buildings are not blown about. A fire spreads two and a half times as readily to
+  the tree downwind of it and less than half as readily upwind, so a forest fire in a gale runs with the wind. A
+  gale blows out torches and campfires as a storm does, blows the swamp's mist away, leaves the air clear (sight
+  as on a clear day) and dries the ground fast (a quarter of the way an hour). So archers upwind of the enemy
+  have the better of an exchange of shots, and a side with the wind in its face does better to close in hand to
+  hand or wait for the gale to pass.
+- **Battle sense in a gale**: a player's archers (and anything else that shoots) picking a target on their own
+  weigh the wind: an enemy they would shoot with the wind counts as nearer (60% of its distance squared), one they
+  would shoot into it as further (160%), so they turn on the enemy their shots ride the wind to.
+- **Warnings.** An hour of the day (50 seconds) before a storm, a gale or a fog comes, every player gets an
+  alert that says what is coming, from where for a gale, and what it does: time to pull the archers round to the
+  upwind side, put up a lightning rod or lay an ambush in the fog. Weather that is no threat (clear, cloudy, rain)
+  is not warned of.
 - **Computer players** from Normal up hold a new wave at home while it rains on muddy ground (65% wet and
   more), unless the wave is twice as strong as the enemy army they know of, and for no more than three
-  hours of the day at a time; a wave already out keeps going. The Classic player marches whatever the
-  weather.
+  hours of the day at a time; a wave already out keeps going. In a gale, a wave that is at least half shooters
+  waits at home while the wind would blow in its face on the march (from where it would attack toward where it
+  stands, within 45 degrees), unless it is twice as strong, for no more than two hours of the day; a wave of
+  soldiers that fight hand to hand goes, and so does one with the wind at its back (`AiPlayer.Weather.cs`). The
+  Classic player marches whatever the weather.
 - **Torches and campfires** (`kind: light`) are cheap buildings: a 1-block post of planks two high, or a
   ring of stone one high, that workers build like any other.
 - **Lava** lies in a few pools up in the hills, well away from the starts. Nothing stands on it or digs
@@ -7239,7 +7297,10 @@ weather follow the rules' clock and weather; see [Controls and HUD](playing.md) 
 Overhead (`game/scripts/Atmosphere.cs`, a look only, no rule): low-poly clouds drift with the wind high over the
 land, a few on a clear day, more under cloud, the whole sky in rain, and their shadows slide over the ground,
 buildings and units below (cast from a picture of the clouds over the whole screen, from the sun's direction).
-Mist rolls through the low ground in banks, at dawn (gathering before sunrise, gone by 9:30), thick in fog and a
+In a gale the trees bend hard, the clouds, smoke and leaves race toward where it blows, and pale streaks of wind
+skim low over the land the same way (`Ambience.cs`, `GustCode`); the HUD's clock shows where it blows from (Gale
+from NW). Test mode's weather buttons have a Gale, and `--weather=gale --wind=N` (0 north, clockwise to 7
+north-west) starts a match in one. Mist rolls through the low ground in banks, at dawn (gathering before sunrise, gone by 9:30), thick in fog and a
 little in the rain, never over ground not yet seen. Flocks of birds wheel overhead by day (bats at night), none
 in rain or fog, and leaves blow past on the wind, a flurry in a storm. `scripts/ui-weather-screenshots.sh`.
 The leaves are lit as the land is, by the sun, the moon and the lamps, so by night they are dim flecks and not

@@ -13,6 +13,11 @@ public enum Weather : byte
     Storm,
     /// <summary>A morning fog: it only comes on in the early hours.</summary>
     Fog,
+    /// <summary>
+    /// A gale: a strong wind from one quarter (<see cref="Conditions.WindFrom"/>) for an hour to three. Shots with the wind
+    /// strike harder, shots against it miss more, fires run downwind, and it dries the ground and blows the mist away.
+    /// </summary>
+    Gale,
 }
 
 /// <summary>How light it is (see <see cref="Conditions"/>).</summary>
@@ -57,6 +62,15 @@ public enum DayPart : byte
 /// planks keep their pace. Wet fields grow more: farm work goes faster on wet ground (<see cref="FieldPercent"/>).
 /// In a storm, felling trees out in the wind takes longer (<see cref="StormFelling"/>).
 ///
+/// A gale (<see cref="Weather.Gale"/>) blows from one of eight quarters (<see cref="WindFrom"/>, decided when it is
+/// forecast, so the warning can say where from): a ranged shot at a unit with the wind behind it strikes
+/// <see cref="TailwindDamage"/> percent harder, one against the wind misses <see cref="GaleMiss"/> percent more often
+/// (<see cref="Wind"/>); fires spread faster downwind (see <see cref="FireSystem"/>); it blows out torches and campfires
+/// like a storm, blows the swamp's mist away and dries the ground fast.
+///
+/// A storm, a gale or a fog is forecast to every player <see cref="WarnTicks"/> before it comes (an alert, see
+/// <see cref="GameEventKind.WeatherComing"/>), so there is time to pull archers round or take cover.
+///
 /// All numbers are starting guesses to be tuned in playtests.
 /// </summary>
 public sealed class Conditions
@@ -94,6 +108,14 @@ public sealed class Conditions
     public const int NightMiss = 20;
     /// <summary>Chance, in percent, a ranged shot loses in rain, a storm and fog.</summary>
     public const int RainMiss = 10, StormMiss = 25, FogMiss = 15;
+    /// <summary>Chance, in percent, a ranged shot against the wind of a gale loses (see <see cref="Wind"/>).</summary>
+    public const int GaleMiss = 25;
+    /// <summary>Percent harder a ranged shot at a unit strikes with a gale's wind behind it.</summary>
+    public const int TailwindDamage = 25;
+    /// <summary>The longest a gale blows, in hours of the day: it blows itself out sooner than other weather.</summary>
+    public const int GaleMaxHours = 3;
+    /// <summary>How long before a storm, a gale or a fog comes every player is warned of it: an hour of the day.</summary>
+    public const int WarnTicks = HourTicks;
     /// <summary>The least chance, in percent, a ranged shot has to land.</summary>
     public const int MinHit = 50;
 
@@ -103,7 +125,7 @@ public sealed class Conditions
     /// How much wetter the ground gets in an hour of each weather, in tenths of a percent (1000 is soaked
     /// through): rain and storms soak it, clear and cloudy skies dry it, fog barely does.
     /// </summary>
-    public const int RainSoak = 250, StormSoak = 400, ClearDry = -120, CloudyDry = -60, FogDry = -20;
+    public const int RainSoak = 250, StormSoak = 400, ClearDry = -120, CloudyDry = -60, FogDry = -20, GaleDry = -250;
     /// <summary>Wetness (percent) from which the ground is damp: soft ground starts to turn to mud.</summary>
     public const int DampFrom = 30;
     /// <summary>Wetness (percent) from which the ground is muddy, as the HUD says.</summary>
@@ -122,6 +144,8 @@ public sealed class Conditions
     private Weather _weather = Weather.Clear, _next = Weather.Clear;
     private long _changesAt = FirstSpellHours * HourTicks;
     private int _wet; // tenths of a percent
+    private int _wind; // the quarter a gale blows from (0 north, clockwise to 7 north-west)
+    private bool _warned; // the coming weather has been forecast
     private long _eclipseFrom = -1, _eclipseUntil = -1;
 
     public Conditions(Simulation sim)
@@ -189,6 +213,41 @@ public sealed class Conditions
     /// <summary>The tick the weather turns to <see cref="Next"/>.</summary>
     public long ChangesAt => _changesAt;
 
+    /// <summary>The quarters the wind can blow from, clockwise from the north (the map's north is lower z).</summary>
+    public static readonly string[] Quarters = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
+    private static readonly int[] ToX = { 0, -1, -1, -1, 0, 1, 1, 1 }, ToZ = { 1, 1, 0, -1, -1, -1, 0, 1 };
+
+    /// <summary>
+    /// The quarter (0 north, clockwise to 7 north-west, see <see cref="Quarters"/>) the wind of the gale blows from, now or
+    /// coming: decided when the gale is forecast.
+    /// </summary>
+    public int WindFrom => _wind;
+
+    /// <summary>Where the gale's wind blows to, as a step of -1, 0 or 1 along x and z (from the north it blows to +z).</summary>
+    public (int X, int Z) WindTo => (ToX[_wind], ToZ[_wind]);
+
+    /// <summary>True while a gale blows.</summary>
+    public bool Windy => Weather == Weather.Gale;
+
+    /// <summary>Tests and test mode: the gale blows from quarter <paramref name="from"/> (0 north, clockwise).</summary>
+    public void SetWind(int from) => _wind = ((from % 8) + 8) % 8;
+
+    /// <summary>
+    /// How a shot from column (fromX, fromZ) at column (toX, toZ) flies in the wind now: 1 with a gale behind it (within
+    /// 45 degrees of where the wind blows to), -1 against it (within 45 degrees of where it blows from), 0 across it, from
+    /// the same column, or with no gale.
+    /// </summary>
+    public int Wind(int fromX, int fromZ, int toX, int toZ)
+    {
+        if (!Windy) return 0;
+        long dx = toX - fromX, dz = toZ - fromZ;
+        var (wx, wz) = WindTo;
+        long dot = dx * wx + dz * wz;
+        long len2 = (dx * dx + dz * dz) * (wx * wx + wz * wz);
+        if (len2 == 0 || 2 * dot * dot < len2) return 0;
+        return dot > 0 ? 1 : -1;
+    }
+
     /// <summary>How wet the ground is, 0 (dry) to 100 (soaked through); with day and night off, always dry.</summary>
     public int Wetness => On ? _wet / 10 : 0;
 
@@ -224,6 +283,7 @@ public sealed class Conditions
         _weather = weather;
         _next = next;
         _changesAt = _sim.Tick + Math.Max(1, ticks);
+        _warned = false;
     }
 
     /// <summary>
@@ -232,17 +292,18 @@ public sealed class Conditions
     /// </summary>
     public static Weather Follow(Weather now, int roll, int minute)
     {
-        // Chances, in percent, of clear, cloudy, rain, storm and fog after each weather.
+        // Chances, in percent, of clear, cloudy, rain, storm, fog and a gale after each weather.
         ReadOnlySpan<int> odds = now switch
         {
-            Weather.Clear => stackalloc[] { 45, 35, 5, 0, 15 },
-            Weather.Cloudy => stackalloc[] { 30, 25, 30, 5, 10 },
-            Weather.Rain => stackalloc[] { 10, 35, 25, 25, 5 },
-            Weather.Storm => stackalloc[] { 5, 15, 70, 10, 0 },
-            _ => stackalloc[] { 55, 35, 10, 0, 0 }, // fog lifts
+            Weather.Clear => stackalloc[] { 42, 33, 5, 0, 13, 7 },
+            Weather.Cloudy => stackalloc[] { 27, 25, 28, 5, 8, 7 },
+            Weather.Rain => stackalloc[] { 10, 33, 25, 22, 5, 5 },
+            Weather.Storm => stackalloc[] { 5, 15, 62, 10, 0, 8 },
+            Weather.Gale => stackalloc[] { 30, 40, 20, 10, 0, 0 }, // a gale blows itself out
+            _ => stackalloc[] { 55, 35, 10, 0, 0, 0 }, // fog lifts
         };
         int k = 0;
-        for (int sum = odds[0]; k < 4 && roll >= sum; sum += odds[++k]) { }
+        for (int sum = odds[0]; k < odds.Length - 1 && roll >= sum; sum += odds[++k]) { }
         var w = (Weather)k;
         return w == Weather.Fog && (minute < 3 * 60 || minute >= 8 * 60) ? Weather.Clear : w;
     }
@@ -251,15 +312,16 @@ public sealed class Conditions
     public ulong ComputeHash()
     {
         if (!On) return 0;
-        ulong h = (ulong)_weather * 31 + (ulong)_next * 7 + (ulong)_changesAt * 0x9E3779B97F4A7C15UL + (ulong)_wet * 0xC2B2AE3D27D4EB4FUL;
+        ulong h = (ulong)_weather * 31 + (ulong)_next * 7 + (ulong)_changesAt * 0x9E3779B97F4A7C15UL + (ulong)_wet * 0xC2B2AE3D27D4EB4FUL
+            + (ulong)_wind * 0x94D049BB133111EBUL + (_warned ? 0x2545F4914F6CDD1DUL : 0);
         if (_eclipseUntil >= 0) h ^= (ulong)_eclipseFrom * 0x165667B19E3779F9UL ^ (ulong)_eclipseUntil * 0x27D4EB2F165667C5UL;
         return h ^ (_rng?.State ?? 0);
     }
 
-    /// <summary>True if column (x, z) is in the swamp's mist now.</summary>
+    /// <summary>True if column (x, z) is in the swamp's mist now: a gale blows it away.</summary>
     public bool InMist(int x, int z)
     {
-        if (!On) return false;
+        if (!On || Weather == Weather.Gale) return false;
         int m = Minute;
         return (m < MistEnd || PartAt(m) == DayPart.Night) && _sim.Map.BiomeAt(x, z) == Biome.Swamp;
     }
@@ -287,7 +349,7 @@ public sealed class Conditions
     /// </summary>
     public bool InGloom(int x, int z) => _sim.Map.BiomeAt(x, z) == Biome.Wilds;
 
-    /// <summary>Sight, in percent, in the weather <paramref name="w"/>.</summary>
+    /// <summary>Sight, in percent, in the weather <paramref name="w"/> (a gale's wind leaves the air clear).</summary>
     public static int WeatherSight(Weather w) => w switch
     {
         Weather.Rain => RainSight,
@@ -306,9 +368,10 @@ public sealed class Conditions
 
     /// <summary>
     /// Chance, in percent, that a ranged shot at a target in column (x, z) lands now. With <paramref name="starsight"/>
-    /// (the Elves' Starsight) the dark does not count, but the weather and gloom still do.
+    /// (the Elves' Starsight) the dark does not count, but the weather and gloom still do. A shot
+    /// <paramref name="againstWind"/> of a gale misses <see cref="GaleMiss"/> percent more.
     /// </summary>
-    public int HitChance(int x, int z, bool starsight = false)
+    public int HitChance(int x, int z, bool starsight = false, bool againstWind = false)
     {
         int gloom = InGloom(x, z) && !Lights.Lit(x, z) ? GloomMiss : 0;
         if (!On) return 100 - gloom;
@@ -317,6 +380,7 @@ public sealed class Conditions
             Weather.Rain => RainMiss,
             Weather.Storm => StormMiss,
             Weather.Fog => FogMiss,
+            Weather.Gale when againstWind => GaleMiss,
             _ => 0,
         };
         if (!starsight && !Lights.Lit(x, z))
@@ -332,12 +396,12 @@ public sealed class Conditions
     /// <summary>
     /// True if unit <paramref name="shooterId"/>'s shot this tick at a target in column (x, z) lands. With
     /// <paramref name="aim"/> (a tower's, see <see cref="Economy.BuildingDef.Aim"/>), that many in a hundred of
-    /// the shots that would miss land after all. With <paramref name="starsight"/> the dark does not count (see
-    /// <see cref="HitChance"/>).
+    /// the shots that would miss land after all. With <paramref name="starsight"/> the dark does not count, and a shot
+    /// <paramref name="againstWind"/> misses more (see <see cref="HitChance"/>).
     /// </summary>
-    public bool ShotLands(int shooterId, int x, int z, int aim = 0, bool starsight = false)
+    public bool ShotLands(int shooterId, int x, int z, int aim = 0, bool starsight = false, bool againstWind = false)
     {
-        int chance = HitChance(x, z, starsight);
+        int chance = HitChance(x, z, starsight, againstWind);
         chance += (100 - chance) * aim / 100;
         if (chance >= 100) return true;
         return DeterministicRandom.Hash((int)(_sim.Tick & 0x7FFFFFFF), shooterId, _sim.Seed ^ 0xAC0FUL) % 100 < (uint)chance;
@@ -361,8 +425,12 @@ public sealed class Conditions
             int roll = (int)((_rng.NextULong() ^ stir) % 100);
             int hours = _rng.Range(MinSpellHours, MaxSpellHours + 1);
             _weather = _next;
+            if (_weather == Weather.Gale) hours = Math.Min(hours, GaleMaxHours);
             _changesAt = _sim.Tick + (long)hours * HourTicks;
             _next = Follow(_weather, roll, MinuteAt(_changesAt, _sim.DayStart));
+            // Where a gale will blow from is known as soon as it is forecast.
+            if (_next == Weather.Gale) _wind = _rng.Range(0, 8);
+            _warned = false;
             // A fog is a morning thing: one that rolled in burns off by the late morning.
             if (_weather == Weather.Fog)
             {
@@ -378,11 +446,19 @@ public sealed class Conditions
                 Weather.Storm => StormSoak,
                 Weather.Cloudy => CloudyDry,
                 Weather.Fog => FogDry,
+                Weather.Gale => GaleDry,
                 _ => ClearDry,
             };
             _wet = Math.Clamp(_wet + soak * WetStepTicks / HourTicks, 0, 1000);
         }
-        Lights.Step(Part != DayPart.Day || gloom, Weather == Weather.Storm);
+        // A storm, a gale or a fog is forecast to everyone an hour ahead.
+        if (!_warned && _sim.Tick >= _changesAt - WarnTicks)
+        {
+            _warned = true;
+            if (_next != _weather && _next is Weather.Storm or Weather.Gale or Weather.Fog)
+                _sim.Events.WeatherComing(_next, _wind, _changesAt - _sim.Tick);
+        }
+        Lights.Step(Part != DayPart.Day || gloom, Weather is Weather.Storm or Weather.Gale);
     }
 }
 

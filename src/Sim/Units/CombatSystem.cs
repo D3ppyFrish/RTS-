@@ -558,6 +558,7 @@ public sealed partial class CombatSystem
                 u.Spurned2[i] = 0; // fighting: the first it could not get to may be picked again later (UnitStore.Spurned2)
                 if (def.Flight is { } flight) Swooped(i, flight, t, b); // stays down a moment, and may snatch a load (CombatSystem.Flight.cs)
                 if (def.Ooze is { } ooze && b == null) Engulf(i, ooze, t); // an ooze swallows whom it strikes (CombatSystem.Oozes.cs)
+                if (def.Mimic != null && b == null) _sim.Monsters.Bit(i, def, t); // a mimic's first bite holds fast (MonsterSystem.Mimics.cs)
                 if (b == null) StepBack(i, def, t); // skirmishing: out of a melee enemy's reach before the next shot
             }
         }
@@ -754,6 +755,8 @@ public sealed partial class CombatSystem
                     if (Def(j).IsGame) continue;
                     // A gargoyle in stone looks like any statue: only those whose blows break stone pick it (MonsterSystem.Gargoyles.cs).
                     if (u.Stone[j] > 0 && def.Attack != AttackKind.Crush) continue;
+                    // A mimic posing as a chest looks like a chest: only a side that knows what it is picks it (MonsterSystem.Mimics.cs).
+                    if (u.Posing[j] > 0 && !_sim.Monsters.KnowsMimic(u.Owner[i], j)) continue;
                     if (guard ? !_sim.Cities.Repels(i, j) : u.Town[j] != 0 && u.Owner[j] == Simulation.WildPlayer) continue;
                     if (monster ? _sim.Monsters.Spares(i, j) : _sim.Monsters.LeavesBe(i, j)) continue;
                     int dy = u.Y[i] - u.Y[j];
@@ -1289,7 +1292,10 @@ public sealed partial class CombatSystem
         // The Elves' Starsight aims in the dark as by day (CombatSystem.Starsight.cs).
         bool starShot = def.IsRanged && Starsighted(i);
         if (starShot) StarlitShot(i, t);
-        if (def.IsRanged && !_sim.Conditions.ShotLands(u.Id[i], u.X[t].FloorToInt(), u.Z[t].FloorToInt(), Aim(i), starShot))
+        // In a gale, a shot into the wind misses more and one with it strikes harder (CombatSystem.Wind.cs).
+        int wind = def.IsRanged ? WindOn(i, t) : 0;
+        if (wind != 0) CountWind(wind);
+        if (def.IsRanged && !_sim.Conditions.ShotLands(u.Id[i], u.X[t].FloorToInt(), u.Z[t].FloorToInt(), Aim(i), starShot, wind < 0))
         {
             Fix64 side = (u.Id[i] & 1) == 0 ? Fix64.One : -Fix64.One;
             AddShot(i, def, u.X[t] + side, u.Y[t], u.Z[t] + side / 2);
@@ -1306,7 +1312,7 @@ public sealed partial class CombatSystem
             Caught(i, catcher, t);
             t = catcher;
         }
-        var (part, dealt, blocked) = Wound(i, def, t, splash: false, gore, catcher >= 0 ? CoverPercent : 100);
+        var (part, dealt, blocked) = Wound(i, def, t, splash: false, gore, (catcher >= 0 ? CoverPercent : 100) * TailwindPercent(def, wind) / 100);
         int drunk = dealt;
         if (def.Splash > Fix64.Zero)
         {
@@ -1471,6 +1477,9 @@ public sealed partial class CombatSystem
         // A gargoyle in stone: blades and arrows chip it, hammers break it; one stooping from a dive strikes harder (MonsterSystem.Gargoyles.cs).
         if (target.Stone is { } stone && U.Stone[t] > 0) m = m * (def.Attack == AttackKind.Crush ? stone.Crush : stone.Blades) / 100;
         if (MonsterSystem.Stooping(U, i, def)) m = m * (100 + def.Stone!.Dive) / 100;
+        // A mimic's first bite once it springs; one still posing caught napping (MonsterSystem.Mimics.cs).
+        if (MonsterSystem.Snapping(U, i, def)) m = m * def.Mimic!.Bite / 100;
+        if (target.Mimic is { } unwary && U.Posing[t] > 0) m = m * unwary.Unwary / 100;
         if (Chilled(i)) m = m * ColdPercent / 100; // cold-blooded in the cold (CombatSystem.Swamp.cs)
         if (target.Ooze is { } ooze && Sears(def)) m = m * ooze.Burns / 100; // fire and magic burn an ooze (CombatSystem.Oozes.cs)
         if (def.Shadowborn) m = m * ShadowPercent(i) / 100; // Clan Kage, out in the light or in the wilds (CombatSystem.Shadows.cs)
@@ -1703,7 +1712,8 @@ public sealed partial class CombatSystem
                 _dead.Add(i);
                 continue;
             }
-            if (u.Stone[i] > 0) _sim.Monsters.Disturb(i); // a gargoyle in stone cracks awake, slowly (MonsterSystem.Gargoyles.cs)
+            if (u.Posing[i] > 0) _sim.Monsters.Stung(i, u.IndexOf(_hitBy[i])); // a mimic springs on whoever hurt it (MonsterSystem.Mimics.cs)
+            else if (u.Stone[i] > 0) _sim.Monsters.Disturb(i); // a gargoyle in stone cracks awake, slowly (MonsterSystem.Gargoyles.cs)
             else if (u.Asleep[i] > 0) Wake(i); // anything that hurts a sleeper wakes it (CombatSystem.Slumber.cs)
             if (_pending[i] > 0)
             {

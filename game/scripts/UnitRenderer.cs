@@ -291,6 +291,9 @@ public partial class UnitRenderer : Node3D
     /// <summary>For scripted tests: the siege engines drawn with their parts working, their crews, and what they were drawn doing (see <see cref="DetailedUnits.DescribeMachines"/>).</summary>
     public string DescribeMachines() => _detail.DescribeMachines();
 
+    /// <summary>For scripted tests: the carts drawn behind their oxen, whoever leads a beast, and what went into the carts and out of them (see <see cref="DetailedUnits.DescribeCarts"/>).</summary>
+    public string DescribeCarts() => _detail.DescribeCarts();
+
     /// <summary>For scripted tests: models with wings on their backs drawn with them on bones, and their wing beats (see <see cref="DetailedUnits.DescribeWings"/>).</summary>
     public string DescribeWings() => _detail.DescribeWings();
 
@@ -1003,6 +1006,8 @@ void fragment() {
             if (defs[u.Def[i]].Lair?.Kraken != null) continue;
             // An ooze is drawn as a heap of wobbling jelly by OozeRenderer.cs.
             if (defs[u.Def[i]].Ooze != null) continue;
+            // A mimic is drawn as the chest it poses as, and the chest with teeth it is, by MimicRenderer.cs.
+            if (defs[u.Def[i]].Mimic != null) continue;
             // A burrower under the ground is not drawn: the churned earth over it is (BurrowRenderer.cs). Coming up, it
             // rises out of the ground.
             if (u.Delving[i])
@@ -1150,7 +1155,7 @@ void fragment() {
             if (_acts.Count > 0 && defs[u.Def[i]].Boss != null && MoveFacing(id, out var mark)) (fx, fz) = (mark.X / bs - x, mark.Z / bs - z);
             // And to the ground it is moving.
             if (conjuring && dx * dx + dz * dz < 1e-5f) (fx, fz) = (castAt.X / bs - x, castAt.Z / bs - z);
-            if (fx * fx + fz * fz > 1e-6f) _yawById[id] = TurnTowards(_yawById[id], Mathf.Atan2(fx, fz), delta, IsEngine(defs[u.Def[i]]) ? HeavyTurn : 1f);
+            if (fx * fx + fz * fz > 1e-6f) _yawById[id] = TurnTowards(_yawById[id], Mathf.Atan2(fx, fz), delta, IsEngine(defs[u.Def[i]]) ? HeavyTurn : IsCart(defs[u.Def[i]]) ? CartTurn : 1f);
             float yaw = _yawById[id];
             // Molting: it shudders where it stands, its shell splitting, and is drawn pale until the new one hardens.
             float pale = 0f;
@@ -1254,12 +1259,14 @@ void fragment() {
                     _rolling++;
                 }
             }
-            if (u.CarryAmount[i] > 0) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
             var at = new Vector3(x * bs, y * bs, z * bs);
             string model = _modelByOwnerDef[LookOwner(i) & 7][LookDef(i)];
             if (u.Stone[i] > 0 && _stoneByDef[u.Def[i]] != null) model += "_stone";
             float d2 = at.DistanceSquaredTo(eye);
-            if (detailed && camera != null && !_sim.DuskTree.HasStaff(i) && _detail.Covers(model, d2) && InView(at))
+            bool close = detailed && camera != null && !_sim.DuskTree.HasStaff(i) && _detail.Covers(model, d2) && InView(at);
+            // What it carries, on its back; a cart drawn in full has it in its bed, and a mule or a pony on a pack frame.
+            if (u.CarryAmount[i] > 0 && !(close && Detail.Sculpted.Machines && IsLed(defs[u.Def[i]]))) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
+            if (close)
             {
                 if (id >= _phaseById.Length)
                 {
@@ -1400,6 +1407,13 @@ void fragment() {
                     (mo.Reach, mo.Lower) = TowerAt(i, out var wall) ? (wall.Rungs * bs, wall.Down < 1f ? wall.Down + alpha / EconomySystem.TowerDeployTicks : 1f) : (0f, 0f);
                     if (def.Ram) mo.Room = RoomAhead(i, x, z, yaw) * bs;
                 }
+                else if (IsLed(def))
+                {
+                    // An ox and its cart, a mule, a pony: whoever leads it, and what a cart has in its bed.
+                    mo.Crew = _crewByOwner[u.Owner[i] & 7];
+                    (mo.Cargo, mo.LoadColor) = u.CarryAmount[i] > 0 ? CargoOf(u.Carry[i]) : (DetailedUnits.Cargo.None, default);
+                    mo.Load = u.CarryAmount[i] / (float)Math.Max(1, def.Carry);
+                }
                 if (def.Boss != null) BossMove(id, ref mo);
                 (mo.Kneel, mo.Bound) = _captiveById.TryGetValue(id, out var cap) ? (cap.Kneel, cap.Bound) : (0f, 0f);
                 if (mo.Kneel > 0f) at.Y += 0.35f * mo.Kneel * bs; // the detailed rig kneels on its own legs
@@ -1439,6 +1453,9 @@ void fragment() {
             if (detailed && IsEngine(defs[u.Def[i]]) && _batches.TryGetValue(_crewByOwner[u.Owner[i] & 7], out var crew))
                 foreach (var stand in _detail.CrewStands(model))
                     Write(crew, c, s, (x + stand.X * c + stand.Y * s) * bs, y * bs, (z - stand.X * s + stand.Y * c) * bs, team);
+            // Nor is whoever leads a beast ever out of sight.
+            if (detailed && IsLed(defs[u.Def[i]]) && _detail.LeadStand(model) is { } lead && _batches.TryGetValue(_crewByOwner[u.Owner[i] & 7], out var leader))
+                Write(leader, c, s, (x + lead.X * c + lead.Y * s) * bs, y * bs, (z - lead.X * s + lead.Y * c) * bs, team);
         }
         DrawCorpses(alpha, detailed && camera != null, eye);
         foreach (var town in _sim.Cities.Towns)
@@ -1532,8 +1549,15 @@ void fragment() {
     private (DetailedUnits.Motion Motion, int Round) PoseOf(in Poser p, int k)
     {
         int id = -1000 - k;
-        var mo = new DetailedUnits.Motion { Style = p.Style, Finisher = -1, Period = p.Period, Since = 100f, Crew = LabCrew };
+        var mo = new DetailedUnits.Motion { Style = p.Style, Finisher = -1, Period = p.Period, Since = 100f, Crew = _detail.TakesPeople(p.Model) ? LabCrew : null };
         float t = _time + k * 0.07f;
+        if (p.Model is "cart" or "caravan" or "pack_pony")
+        {
+            // Half a load of one thing after another, then the whole of it, and none.
+            int part = (int)(t / 1.5f) % 9;
+            (mo.Cargo, mo.LoadColor) = part % 3 == 2 ? (DetailedUnits.Cargo.None, default) : CargoOf(part < 3 ? Good.Wood : part < 6 ? Good.Stone : Good.Food);
+            mo.Load = part % 3 == 0 ? 0.5f : 1f;
+        }
         if (p.Mode == "strike" && p.Model == "siege_tower")
         {
             // Come to a wall (each along the row to a higher one), its bridge let down, left a while, and up again.
@@ -1894,6 +1918,7 @@ void fragment() {
             var def = defs[d.Def];
             if (def.FallsAsTree) continue; // a treant falls as a tree
             if (def.Ooze != null) continue; // an ooze splashes or boils away (OozeRenderer.cs)
+            if (def.Mimic != null) continue; // a mimic flops open on its hoard (MimicRenderer.cs)
             float x = d.X.ToFloat(), z = d.Z.ToFloat();
             float ax = x - d.FromX.ToFloat(), az = z - d.FromZ.ToFloat();
             float away = Mathf.Sqrt(ax * ax + az * az);
@@ -1919,7 +1944,7 @@ void fragment() {
                         break;
                     }
             float turn = 0f;
-            if (away > 0.05f && !d.Bled && !IsEngine(def))
+            if (away > 0.05f && !d.Bled && !IsEngine(def) && !IsCart(def))
                 turn = Math.Clamp(Mathf.Wrap((forward ? Mathf.Atan2(ax, az) : Mathf.Atan2(-ax, -az)) - yaw, -Mathf.Pi, Mathf.Pi), -1.1f, 1.1f);
             var doing = posed ? _motionById[d.Id] : new DetailedUnits.Motion { Since = 100f };
             (doing.Flinch, doing.Flourish, doing.Guard, doing.Jolt, doing.Finisher) = (0f, 0f, 0f, 0f, -1);
@@ -1945,8 +1970,8 @@ void fragment() {
                 Wreck = def.Machine || def.SiegeTower,
                 Boat = def.IsBoat,
                 Slow = FallPace(def.Model),
-                PushX = away > 0.05f && !def.SiegeTower ? ax / away * push : 0f,
-                PushZ = away > 0.05f && !def.SiegeTower ? az / away * push : 0f,
+                PushX = away > 0.05f && !def.SiegeTower && !IsCart(def) ? ax / away * push : 0f,
+                PushZ = away > 0.05f && !def.SiegeTower && !IsCart(def) ? az / away * push : 0f,
                 Hop = away > 0.05f ? hop : 0f,
                 Drop = def.Flies ? Math.Max(0f, (was.Seen ? was.Y : d.Y) - _sim.Movement.GroundUnder((int)MathF.Floor(x), (int)MathF.Floor(z))) : 0f,
             });
@@ -2011,7 +2036,7 @@ void fragment() {
     /// <summary>The models of riders on their mounts (and centaurs), who go over sideways rather than backwards.</summary>
     private static readonly HashSet<string> MountedModels = new()
     {
-        "rider", "lancer", "outrider", "horselord", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "raptor_rider", "centaur_archer", "centaur_lancer", "pack_pony",
+        "rider", "lancer", "outrider", "horselord", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "raptor_rider", "centaur_archer", "centaur_lancer", "pack_pony", "caravan", "ox",
     };
     private static bool Mounted(string model) => MountedModels.Contains(model[(model.LastIndexOf('/') + 1)..]);
 
@@ -2150,6 +2175,27 @@ void fragment() {
 
     /// <summary>How fast a siege engine turns, against a man.</summary>
     private const float HeavyTurn = 0.22f;
+
+    /// <summary>Whether it is an ox and its cart, and how fast those turn, against a man.</summary>
+    private static bool IsCart(UnitDef def) => def.Role == UnitRole.Hauler && !def.Runs;
+    private const float CartTurn = 0.4f;
+
+    /// <summary>Whether it is a beast that somebody leads: an ox before its cart, a caravan's mule, a pack pony.</summary>
+    private static bool IsLed(UnitDef def) => def.Role is UnitRole.Hauler or UnitRole.Trader;
+
+    /// <summary>How a good lies in a cart's bed, and in what colour.</summary>
+    private static (DetailedUnits.Cargo Cargo, Color Color) CargoOf(Good g) => g switch
+    {
+        Good.Wood => (DetailedUnits.Cargo.Logs, new Color(0.52f, 0.36f, 0.2f)),
+        Good.Planks => (DetailedUnits.Cargo.Logs, new Color(0.8f, 0.63f, 0.4f)),
+        Good.Food => (DetailedUnits.Cargo.Sacks, new Color(0.78f, 0.64f, 0.42f)),
+        Good.Herbs => (DetailedUnits.Cargo.Sacks, new Color(0.45f, 0.62f, 0.32f)),
+        Good.CutStone => (DetailedUnits.Cargo.Stone, new Color(0.78f, 0.76f, 0.7f)),
+        Good.Crystal => (DetailedUnits.Cargo.Stone, new Color(0.62f, 0.42f, 0.95f)),
+        Good.Gold => (DetailedUnits.Cargo.Stone, new Color(0.95f, 0.74f, 0.22f)),
+        Good.Iron => (DetailedUnits.Cargo.Stone, new Color(0.66f, 0.7f, 0.78f)),
+        _ => (DetailedUnits.Cargo.Stone, LoadColor(g)),
+    };
 
     /// <summary>A siege tower with its bridge let down (see "siege_tower_down" in <see cref="UnitModels"/>).</summary>
     private Batch _towerDown = null!;

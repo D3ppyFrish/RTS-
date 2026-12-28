@@ -104,6 +104,8 @@ public sealed partial class VisionSystem
     public bool SeesUnit(int player, int i)
     {
         var u = _sim.Units;
+        // A mimic posing as a chest is seen by nobody as anything but the chest (Units/MonsterSystem.Mimics.cs).
+        if (u.Posing[i] > 0 && u.Owner[i] != player) return false;
         if (u.Owner[i] == player || !_sim.Fog || _sim.Allies.Allied(player, u.Owner[i])) return true;
         if (_sim.Combat.InSmoke(i)) return false; // a cloud of smoke hides whoever is in it (Units/CombatSystem.Smoke.cs)
         if ((uint)player < (uint)_drums.Length && _drums[player] is { Count: > 0 } drums && drums.Contains(u.Id[i])) return true;

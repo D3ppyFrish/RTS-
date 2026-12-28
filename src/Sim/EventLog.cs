@@ -625,6 +625,33 @@ public enum GameEventKind : byte
     /// </summary>
     NemesisVendetta,
     /// <summary>
+    /// The player's units opened a treasure chest out in the wilds (see <c>Units/MonsterSystem.Mimics.cs</c>): (x, y, z) is the
+    /// chest, <see cref="GameEvent.Subject"/> the unit (id) that opened it, <see cref="GameEvent.Def"/> the chest's index in
+    /// <see cref="Units.MonsterSystem.Chests"/>.
+    /// </summary>
+    ChestOpened,
+    /// <summary>
+    /// A chest the player's unit went to open was a mimic, and it bit: (x, y, z) is where, <see cref="GameEvent.Subject"/> the
+    /// unit (id) it bit, <see cref="GameEvent.Def"/> the chest's index.
+    /// </summary>
+    MimicSprung,
+    /// <summary>
+    /// The player's units looked a chest over and saw it breathe: a mimic. (x, y, z) is the chest, <see cref="GameEvent.Subject"/>
+    /// the unit (id) that saw it, <see cref="GameEvent.Def"/> the chest's index.
+    /// </summary>
+    MimicSpotted,
+    /// <summary>
+    /// The player's units killed a mimic, and its hoard went into their storage: (x, y, z) is where it fell,
+    /// <see cref="GameEvent.Def"/> the chest's index.
+    /// </summary>
+    MimicSlain,
+    /// <summary>
+    /// A storm, a gale or a fog is coming (see <see cref="Conditions.WarnTicks"/>): <see cref="GameEvent.Def"/> is the
+    /// <see cref="Weather"/>, <see cref="GameEvent.Detail"/> the quarter a gale blows from (<see cref="Conditions.WindFrom"/>),
+    /// <see cref="GameEvent.Subject"/> the ticks until it comes. It has no place: (x, y, z) are -1.
+    /// </summary>
+    WeatherComing,
+    /// <summary>
     /// A rival who sees a fight hears the enemy's horn: an army of theirs sets out to its relief (see
     /// <c>Units/ArmySystem.Relief.cs</c>). (x, z) is the fight, <see cref="GameEvent.Subject"/> the relief army's id,
     /// <see cref="GameEvent.Def"/> the player it belongs to.
@@ -722,6 +749,13 @@ public sealed partial class EventLog
         if (player < 0 || player >= Simulation.WildPlayer) return;
         _events.Add(new GameEvent(_nextSeq++, _sim.Tick, player, kind, x, y, z, subject, def, detail));
         if (_events.Count > Capacity) _events.RemoveRange(0, _events.Count - Capacity);
+    }
+
+    /// <summary>Weather <paramref name="w"/> comes in <paramref name="ticks"/> (a gale from quarter <paramref name="wind"/>): every player is told.</summary>
+    internal void WeatherComing(Weather w, int wind, long ticks)
+    {
+        for (int p = 0; p < Simulation.WildPlayer; p++)
+            Add(p, GameEventKind.WeatherComing, -1, -1, -1, (int)Math.Min(ticks, int.MaxValue), (int)w, wind);
     }
 
     /// <summary>A prisoner event (see <see cref="GameEventKind.SoldierCaptured"/>) for the player.</summary>
@@ -903,6 +937,10 @@ public sealed partial class EventLog
 
     internal void VaultFound(int player, World.AncientRuin vault, bool told) =>
         Add(player, GameEventKind.VaultFound, vault.X, vault.Y + 1, vault.Z, 0, vault.Index, told ? 1 : 0);
+
+    /// <summary>A treasure chest's moment for the player (Units/MonsterSystem.Mimics.cs): opened, sprung, spotted or a mimic slain.</summary>
+    internal void Chest(int player, GameEventKind kind, Units.TreasureChest chest, int x, int y, int z, int unitId) =>
+        Add(player, kind, x, y, z, unitId, chest.Index);
 
     /// <summary>The player hired the mercenary company (or ran its contract on).</summary>
     internal void CompanyHired(int player, Units.MercCompany c, bool renewed) =>

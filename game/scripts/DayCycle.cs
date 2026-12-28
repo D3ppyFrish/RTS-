@@ -76,7 +76,8 @@ public sealed class DayCycle
 
     /// <summary>
     /// The look of a weather: Cloud (0 to 1) greys the sky and dims the sun, Rain (0 to 1) is how hard it
-    /// rains, Mist (0 to 1) thickens the haze, and Wind (0 to 1) sways the trees and blows smoke and rain.
+    /// rains, Mist (0 to 1) thickens the haze, and Wind (0 to 1, a gale 1.25) sways the trees and blows smoke and rain;
+    /// past 1 the gusts show as streaks in the air (see <see cref="Ambience"/>).
     /// </summary>
     public readonly record struct WeatherLook(float Cloud, float Rain, float Mist, float Wind)
     {
@@ -90,6 +91,8 @@ public sealed class DayCycle
         Weather.Rain => new WeatherLook(0.8f, 0.6f, 0.25f, 0.45f),
         Weather.Storm => new WeatherLook(1f, 1f, 0.35f, 1f),
         Weather.Fog => new WeatherLook(0.45f, 0f, 1f, 0.05f),
+        // A gale: broken cloud racing over, no rain, and the strongest wind of all (past 1, which brings the gusts' streaks).
+        Weather.Gale => new WeatherLook(0.4f, 0f, 0f, 1.25f),
         _ => new WeatherLook(0f, 0f, 0f, 0.2f),
     };
 
@@ -100,6 +103,7 @@ public sealed class DayCycle
         Weather.Rain => "Rain",
         Weather.Storm => "Storm",
         Weather.Fog => "Fog",
+        Weather.Gale => "Gale",
         _ => "Clear",
     };
 

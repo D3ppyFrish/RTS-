@@ -330,7 +330,7 @@ public sealed partial class AiPlayer
             bool tired = OutOfPatience(sim, opening, mine * 100 >= theirs * HardEdgePercent); // a schemer done waiting
             // Held at home only by the starting army it takes an unseen rival to have: late on, a look at their town first.
             if (mine * 100 < theirs * EdgePercent(opening, tired) && WantsFinishLook(sim, mine, against, EdgePercent(opening, tired))) _wantLook = _finishLook = true;
-            if (mine * 100 >= theirs * EdgePercent(opening, tired) && !MudHolds(sim, mine, theirs) && !MoonHolds(sim, mine, theirs))
+            if (mine * 100 >= theirs * EdgePercent(opening, tired) && !WeatherHolds(sim, wave, (ex, ez), mine, theirs) && !MoonHolds(sim, mine, theirs))
             {
                 // A look at their town first, unless it has just had one: a scout that has got to where their
                 // soldiers gather, or been chased off on the way, has seen more of them than one that has only

@@ -456,6 +456,20 @@ public partial class Alerts : VBoxContainer
         return $"{leaders[e.Def].Name}{side}: \u201c{leaders[e.Def].Lines[e.Detail].Text}\u201d";
     }
 
+    /// <summary>The warning of the weather coming (see <see cref="Conditions.WarnTicks"/>): what it is, and what to do about it.</summary>
+    private static string WeatherWarning(GameEvent e)
+    {
+        int minutes = Math.Max(1, (int)Math.Round(e.Subject * 60.0 / Conditions.HourTicks / 15) * 15);
+        string when = minutes >= 60 ? "within the hour" : $"in about {minutes} minutes";
+        return (Weather)e.Def switch
+        {
+            Weather.Gale => $"A gale is coming from the {Conditions.Quarters[Math.Clamp(e.Detail, 0, 7)]} {when}. {Hud.GaleWords(Math.Clamp(e.Detail, 0, 7))}: put your archers upwind",
+            Weather.Storm => $"A storm is coming {when}: lightning strikes the tallest things (build lightning rods), shots miss more and torches go out",
+            Weather.Fog => $"Fog is rolling in {when}: units see {Conditions.FogSight}% as far and shots miss more. A time to close in or set an ambush",
+            _ => $"The weather turns {when}",
+        };
+    }
+
     private (string? Text, Color Colour) Describe(GameEvent e)
     {
         var content = _sim.Content;
@@ -488,8 +502,13 @@ public partial class Alerts : VBoxContainer
             GameEventKind.OrderLapsed => ($"The {Lower(content.CityStates[e.Def].Name)}'s order ran out unfilled", Hud.PlainColour),
             GameEventKind.TributeSent => ($"Tribute is on its way from the {Lower(content.CityStates[e.Def].Name)}", Hud.PlainColour),
             GameEventKind.UnitLostToHazard => ($"Your {Lower(content.Units[e.Def].Name)} {HazardDeath(e)}", AttackColour),
+            GameEventKind.WeatherComing => (WeatherWarning(e), ResearchColour),
             GameEventKind.LightningStruck => (e.Def >= 0 ? $"Lightning struck your {Lower(content.Buildings[e.Def].Name)}" : "Lightning struck your units", AttackColour),
             GameEventKind.RuinSearched => (RuinFound(e), GoodColour),
+            GameEventKind.ChestOpened => (ChestText(e, c => $"Your units opened a treasure chest: {Hud.CostText(c.Goods)}"), GoodColour),
+            GameEventKind.MimicSprung => ("The chest was a mimic! It bit the one who reached for it. Fight it, or run out of its reach", AttackColour),
+            GameEventKind.MimicSpotted => ("Your units saw a treasure chest breathe: it is a mimic. Right-click it to strike it while it still pretends", ResearchColour),
+            GameEventKind.MimicSlain => (ChestText(e, _ => $"Your units killed a mimic and took its hoard: {Hud.CostText(_sim.Content.Mimics.Count > 0 ? _sim.Content.Mimics[0].Bounty : Array.Empty<GoodAmount>())}"), GoodColour),
             GameEventKind.VaultFound => (e.Detail == 1
                 ? "The writing in the ruin tells of a sealed vault in the deep caves: click to look"
                 : "Your units found a sealed vault in the deep caves, its sentinels standing guard: click to look", ResearchColour),
@@ -808,6 +827,9 @@ public partial class Alerts : VBoxContainer
         var ruin = _sim.Ruins.Ruins[e.Def];
         return $"Found {find.Name} in the {(ruin.Deep ? "sealed vault" : ruin.Haunted ? "haunted ruin" : "ruin")}: {string.Join(" and ", parts)}";
     }
+
+    private string ChestText(GameEvent e, Func<Rts.Sim.Units.TreasureChest, string> text) =>
+        e.Def >= 0 && e.Def < _sim.Monsters.Chests.Count ? text(_sim.Monsters.Chests[e.Def]) : "A treasure chest";
 
     /// <summary>Who joined you: "A band of woodcutters joined you: 3 workers, 60 wood".</summary>
     private string BandJoined(GameEvent e)

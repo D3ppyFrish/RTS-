@@ -99,6 +99,9 @@ public static partial class UnitModels
     private static readonly Color SkinGrey = new(0.6f, 0.58f, 0.55f), SkinFold = new(0.45f, 0.42f, 0.41f);
     private static readonly Color SkinEye = new(0.82f, 0.9f, 0.62f), SkinWorn = new(0.73f, 0.58f, 0.46f), SkinApron = new(0.55f, 0.43f, 0.28f);
     private static readonly Color MawShell = new(0.42f, 0.41f, 0.38f), MawShellDark = new(0.27f, 0.26f, 0.25f);
+    private static readonly Color MimicWood = new(0.46f, 0.28f, 0.14f), MimicLid = new(0.56f, 0.36f, 0.18f), MimicIron = new(0.2f, 0.2f, 0.23f),
+        MimicGold = new(0.96f, 0.74f, 0.22f), MimicMaw = new(0.32f, 0.03f, 0.06f), MimicTooth = new(0.95f, 0.92f, 0.8f), MimicTongue = new(0.86f, 0.3f, 0.38f),
+        MimicEye = new(1f, 0.82f, 0.18f);
     private static readonly Color OozeGreen = new(0.36f, 0.78f, 0.24f), OozeDeep = new(0.18f, 0.5f, 0.12f), OozeLight = new(0.62f, 0.94f, 0.42f), OozeYellow = new(0.66f, 0.86f, 0.24f);
     private static readonly Color MawFlesh = new(0.66f, 0.5f, 0.42f), MawGullet = new(0.32f, 0.08f, 0.08f);
     private static readonly Color MawTooth = new(0.86f, 0.82f, 0.68f), MawDirt = new(0.36f, 0.25f, 0.15f), MawDirtDark = new(0.24f, 0.16f, 0.1f);
@@ -1307,6 +1310,20 @@ public static partial class UnitModels
         // The oozes (drawn in play as wobbling jelly by OozeRenderer.cs; these are their icons and their look where jelly is
         // not drawn): a great ooze, a low dome of green with a dark heart and bubbles in it; an ooze, smaller; an oozeling, a
         // yellow-green drop.
+        // A mimic (drawn in play by MimicRenderer.cs; this is its icon and its look where that is not drawn): an iron-bound
+        // chest on stubby legs, its lid up on a red maw ringed with fangs, yellow eyes inside the lid and a tongue lolling out.
+        "mimic" => new Builder()
+            .Box(-4, 0, -2, -3, 1, -1, MimicWood).Box(2, 0, -2, 3, 1, -1, MimicWood).Box(-4, 0, 2, -3, 1, 3, MimicWood).Box(2, 0, 2, 3, 1, 3, MimicWood) // legs
+            .Box(-5, 2, -3, 4, 5, 3, MimicWood)                                                    // the body
+            .Box(-5, 2, -3, -5, 5, 3, MimicIron).Box(4, 2, -3, 4, 5, 3, MimicIron)                 // iron bands
+            .Box(-4, 5, -2, 3, 5, 2, MimicMaw)                                                     // the maw
+            .Box(-4, 6, 3, -4, 6, 3, MimicTooth).Box(-2, 6, 3, -2, 6, 3, MimicTooth).Box(0, 6, 3, 0, 6, 3, MimicTooth).Box(2, 6, 3, 2, 6, 3, MimicTooth)
+            .Box(-1, 5, 3, 0, 5, 5, MimicTongue).Box(-1, 3, 5, 0, 4, 5, MimicTongue)               // the tongue
+            .Box(-5, 6, -4, 4, 10, -3, MimicLid)                                                   // the lid, thrown back
+            .Box(-5, 6, -4, -5, 10, -3, MimicIron).Box(4, 6, -4, 4, 10, -3, MimicIron)
+            .Box(-3, 8, -2, -2, 8, -2, MimicEye).Box(1, 8, -2, 2, 8, -2, MimicEye)                 // eyes inside the lid
+            .Box(-1, 10, -3, 0, 11, -3, MimicGold)                                                 // the lock plate
+            .Box(-4, 7, -2, 3, 7, -2, MimicTooth),                                                 // fangs under the lid
         "great_ooze" => new Builder()
             .Box(-7, 0, -7, 6, 4, 6, OozeGreen).Box(-6, 5, -6, 5, 8, 5, OozeGreen).Box(-4, 9, -4, 3, 10, 3, OozeLight)
             .Box(-8, 0, -5, 7, 2, 4, OozeDeep).Box(-5, 0, -8, 4, 2, 7, OozeDeep)
@@ -2089,22 +2106,23 @@ public static partial class UnitModels
             .Box(-1, 5, -6, 0, 6, -6, Dark)                                              // tail
             .Box(-2, 8, -3, 1, 8, 1, Leather)                                            // pack saddle
             .Box(-4, 4, -3, -3, 7, 1, TeamDark).Box(2, 4, -3, 3, 7, 1, TeamDark),        // saddlebags
-        // A cart for hauling between storage: an ox pulling a plank cart on two big wheels, its load under a cloth in
+        // A cart for hauling between storage: an ox pulling a plank cart on two big wheels, its sides in
         // its owner's colour.
         "cart" => new Builder()
-            .Box(-2, 4, 3, 1, 7, 10, Mule)                                               // the ox's body
-            .Box(-2, 0, 3, -1, 3, 4, Mule).Box(0, 0, 3, 1, 3, 4, Mule)                   // hind legs
-            .Box(-2, 0, 9, -1, 3, 10, Mule).Box(0, 0, 9, 1, 3, 10, Mule)                 // forelegs
-            .Box(-1, 5, 11, 0, 7, 13, Mule).Box(-1, 5, 14, 0, 5, 14, Dark)               // head and muzzle
-            .Box(-3, 8, 11, -2, 8, 11, Bone).Box(1, 8, 11, 2, 8, 11, Bone)               // horns
-            .Box(-2, 8, 8, 1, 8, 9, Wood)                                                // the yoke
-            .Box(-1, 5, -1, -1, 5, 2, Wood).Box(0, 5, -1, 0, 5, 2, Wood)                 // the shafts
-            .Box(-4, 4, -9, 3, 4, -1, Wood)                                              // the cart's bed
-            .Box(-4, 5, -9, -4, 6, -1, Wood).Box(3, 5, -9, 3, 6, -1, Wood)               // its sides
-            .Box(-4, 5, -9, 3, 6, -9, Wood)                                              // and tailboard
-            .Box(-3, 5, -8, 2, 7, -2, Leather).Box(-3, 8, -7, 2, 8, -3, Team)            // the load under a cloth
-            .Box(-5, 0, -7, -5, 4, -3, Dark).Box(4, 0, -7, 4, 4, -3, Dark)               // the wheels
-            .Box(-5, 1, -8, -5, 3, -2, Dark).Box(4, 1, -8, 4, 3, -2, Dark),
+            .Box(-3, 5, 3, 2, 10, 13, Mule)                                              // the ox's body
+            .Box(-3, 0, 3, -2, 4, 4, Mule).Box(1, 0, 3, 2, 4, 4, Mule)                   // hind legs
+            .Box(-3, 0, 11, -2, 4, 12, Mule).Box(1, 0, 11, 2, 4, 12, Mule)               // forelegs
+            .Box(-1, 8, 14, 0, 11, 16, Mule).Box(-1, 8, 17, 0, 9, 17, Dark)              // head and muzzle
+            .Box(-4, 12, 14, -2, 12, 14, Bone).Box(1, 12, 14, 3, 12, 14, Bone)           // horns
+            .Box(-4, 11, 10, 3, 11, 10, Wood)                                            // the yoke
+            .Box(-4, 6, -2, -4, 6, 3, Wood).Box(3, 6, -2, 3, 6, 3, Wood)                 // the shafts, rising to it
+            .Box(-4, 8, 4, -4, 8, 7, Wood).Box(3, 8, 4, 3, 8, 7, Wood)
+            .Box(-4, 10, 8, -4, 10, 10, Wood).Box(3, 10, 8, 3, 10, 10, Wood)
+            .Box(-4, 5, -16, 3, 5, -3, Wood)                                             // the cart's bed
+            .Box(-4, 6, -16, -4, 7, -3, Team).Box(3, 6, -16, 3, 7, -3, Team)             // its sides
+            .Box(-4, 6, -16, 3, 7, -16, Wood).Box(-4, 6, -3, 3, 7, -3, Wood)             // front and tail boards
+            .Box(-6, 0, -11, -6, 7, -7, Dark).Box(5, 0, -11, 5, 7, -7, Dark)             // the wheels
+            .Box(-6, 2, -13, -6, 5, -5, Dark).Box(5, 2, -13, 5, 5, -5, Dark),
         // A pack pony (Handcarts): small and quick, with a mane, panniers on both flanks and a cloth in its owner's colour.
         "pack_pony" => new Builder()
             .Box(-2, 4, -4, 1, 6, 3, Horse)                                              // body

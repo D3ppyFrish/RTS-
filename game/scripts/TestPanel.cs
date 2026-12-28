@@ -265,6 +265,11 @@ public partial class TestPanel : CanvasLayer
                 break;
             case Category.Lair:
                 foreach (var d in LairMonsters) _item.AddItem($"{d.Name} lair");
+                if (_sim.Content.Mimics.Count > 0)
+                {
+                    _item.AddItem("Treasure chest");
+                    _item.AddItem("Mimic (posing as a chest)");
+                }
                 break;
             case Category.Blood:
                 _item.AddItem("Fresh blood");
@@ -323,6 +328,7 @@ public partial class TestPanel : CanvasLayer
             }
             case Category.Lair:
                 if (item >= 0 && item < LairMonsters.Count) Issue(new SandboxLairCommand(me, LairMonsters[item].Id, x, z));
+                else if (item >= LairMonsters.Count && item < LairMonsters.Count + 2) Issue(new SandboxChestCommand(me, x, z, item > LairMonsters.Count));
                 break;
             case Category.Blood:
                 Issue(new SandboxBloodCommand(me, x, z, size, 120));

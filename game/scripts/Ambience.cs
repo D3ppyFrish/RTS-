@@ -29,8 +29,15 @@ public partial class Ambience : Node3D
     private const int RainDrops = 5000;
     private const int Stars = 700;
     private const float StarDistance = 640f;
-    /// <summary>Where the wind blows to (x, z).</summary>
-    internal static readonly Vector2 WindTo = new Vector2(0.8f, 0.45f).Normalized();
+    /// <summary>Where the wind blows to (x, z) on a day with no gale.</summary>
+    internal static readonly Vector2 CalmWind = new Vector2(0.8f, 0.45f).Normalized();
+    /// <summary>
+    /// Where the wind blows to (x, z) now: in a gale (and as one rolls in), where the rules' gale blows to
+    /// (<see cref="Conditions.WindTo"/>), so the trees, smoke, clouds and leaves all show which way the shots ride;
+    /// otherwise <see cref="CalmWind"/>. It turns round smoothly.
+    /// </summary>
+    internal static Vector2 WindTo { get; private set; } = CalmWind;
+    private const int Gusts = 900;
 
     private Simulation _sim = null!;
     private FogOfWar _fog = null!;
@@ -38,8 +45,9 @@ public partial class Ambience : Node3D
     private WorldLighting _lighting = null!;
     private TerrainMaterials _terrain = null!;
 
-    private MultiMeshInstance3D _flames = null!, _smoke = null!, _rain = null!, _stars = null!, _flies = null!;
-    private ShaderMaterial _flameMat = null!, _smokeMat = null!, _rainMat = null!, _starMat = null!, _flyMat = null!, _mistMat = null!;
+    private MultiMeshInstance3D _flames = null!, _smoke = null!, _rain = null!, _stars = null!, _flies = null!, _gusts = null!;
+    private ShaderMaterial _flameMat = null!, _smokeMat = null!, _rainMat = null!, _starMat = null!, _flyMat = null!, _mistMat = null!, _gustMat = null!;
+    private bool _windSet;
     private readonly List<MeshInstance3D> _mist = new();
     // Poison bog (issue #78): bubbles that swell and pop, and a low haze over it.
     private MultiMeshInstance3D? _bubbles;
@@ -73,6 +81,8 @@ public partial class Ambience : Node3D
         _smoke = Instances(new BoxMesh { Size = Vector3.One * 0.3f }, _smokeMat);
         _rainMat = new ShaderMaterial { Shader = new Shader { Code = RainCode } };
         _rain = Instances(new BoxMesh { Size = new Vector3(0.012f, 0.35f, 0.012f) }, _rainMat);
+        _gustMat = new ShaderMaterial { Shader = new Shader { Code = GustCode } };
+        _gusts = Instances(new BoxMesh { Size = new Vector3(1f, 0.03f, 0.03f) }, _gustMat);
         _starMat = new ShaderMaterial { Shader = new Shader { Code = StarCode } };
         _stars = Instances(new BoxMesh { Size = Vector3.One * 2.2f }, _starMat);
         _flyMat = new ShaderMaterial { Shader = new Shader { Code = FireflyCode } };
@@ -106,6 +116,7 @@ public partial class Ambience : Node3D
         _wellFrames = new MeshInstance3D { Mesh = new ImmediateMesh(), MaterialOverride = timberMat };
         AddChild(_wellFrames);
         PlaceRain();
+        PlaceGusts();
         PlaceStars();
         FindLava();
         PlaceSwamp();
@@ -137,6 +148,7 @@ public partial class Ambience : Node3D
     /// <summary>Once a frame, after <see cref="WorldLighting.UpdateFrame"/>.</summary>
     public void UpdateFrame(float delta)
     {
+        UpdateWind(delta);
         var look = _lighting.Look;
         var light = _lighting.Light;
         float hour = _lighting.Hour;
@@ -177,6 +189,19 @@ public partial class Ambience : Node3D
         _smokeMat.SetShaderParameter("tint", smoke.Lerp(light.Ambient * (0.62f * bright), light.Lanterns));
         _rainMat.SetShaderParameter("amount", look.Rain);
         _rainMat.SetShaderParameter("tint", new Color(0.7f, 0.78f, 0.9f) * Mathf.Clamp(bright + 0.25f, 0.35f, 1.1f));
+        // A gale's gusts: pale streaks racing low over the ground with the wind.
+        float gust = Mathf.SmoothStep(1.02f, 1.25f, look.Wind);
+        _gustMat.SetShaderParameter("amount", gust);
+        _gustMat.SetShaderParameter("wind_dir", WindTo);
+        _gustMat.SetShaderParameter("tint", new Color(0.92f, 0.93f, 0.9f) * Mathf.Clamp(bright + 0.2f, 0.3f, 1.1f));
+        _gusts.Visible = gust > 0.01f;
+        if (_gusts.Visible)
+        {
+            float scale = Mathf.Max(1f, _rig.Distance / 45f);
+            var at = _rig.GlobalPosition;
+            _gusts.GlobalPosition = new Vector3(Mathf.Snapped(at.X, 1f), at.Y, Mathf.Snapped(at.Z, 1f));
+            _gusts.Scale = Vector3.One * scale;
+        }
         _rain.Visible = look.Rain > 0.01f;
         if (_rain.Visible)
         {
@@ -616,6 +641,45 @@ public partial class Ambience : Node3D
         }
     }
 
+    private void PlaceGusts()
+    {
+        var mm = _gusts.Multimesh;
+        mm.InstanceCount = Gusts;
+        var r = new Random(13);
+        for (int i = 0; i < Gusts; i++)
+        {
+            var at = new Vector3((float)r.NextDouble() * 70f - 35f, 0, (float)r.NextDouble() * 70f - 35f);
+            mm.SetInstanceTransform(i, new Transform3D(Basis.Identity, at));
+            mm.SetInstanceCustomData(i, new Color((float)r.NextDouble(), (float)r.NextDouble(), (float)r.NextDouble(), (float)r.NextDouble()));
+        }
+    }
+
+    /// <summary>
+    /// Turns <see cref="WindTo"/> toward where the wind blows now: a gale's quarter while one blows or rolls in (the last
+    /// half hour before, as the sky turns), else the calm day's breeze.
+    /// </summary>
+    private void UpdateWind(float delta)
+    {
+        var c = _sim.Conditions;
+        var cycle = _lighting.Cycle;
+        bool gale = cycle.Weather == Weather.Gale
+            || (cycle.On && cycle.WeatherOverride == null && c.Next == Weather.Gale && c.ChangesAt - _sim.Tick < DayCycle.FadeTicks);
+        var target = CalmWind;
+        if (gale)
+        {
+            var (x, z) = c.WindTo;
+            target = new Vector2(x, z).Normalized();
+        }
+        if (!_windSet)
+        {
+            WindTo = target;
+            _windSet = true;
+            return;
+        }
+        float turn = WindTo.AngleTo(target), step = delta * 0.5f;
+        WindTo = WindTo.Rotated(Mathf.Clamp(turn, -step, step)).Normalized();
+    }
+
     private void PlaceStars()
     {
         var mm = _stars.Multimesh;
@@ -895,6 +959,41 @@ void vertex() {
 void fragment() {
     ALBEDO = tint;
     ALPHA = v_alpha;
+}
+";
+
+    // A gale's gusts: thin pale streaks that race along the wind low over the ground through a box round the camera,
+    // tapering at both ends and fading in and out as they come round again, bobbing a little as they go.
+    private const string GustCode = @"
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform float amount = 0.0;
+uniform vec3 tint : source_color = vec3(0.92, 0.93, 0.9);
+uniform vec2 wind_dir = vec2(1.0, 0.0);
+const float SIZE = 70.0;
+varying float v_alpha;
+varying float v_along;
+void vertex() {
+    vec4 c = INSTANCE_CUSTOM;
+    v_along = VERTEX.x;
+    if (c.y > amount) {
+        VERTEX = vec3(0.0);
+        v_alpha = 0.0;
+    } else {
+        vec3 along = vec3(wind_dir.x, 0.0, wind_dir.y);
+        vec3 across = vec3(-wind_dir.y, 0.0, wind_dir.x);
+        float len = 1.5 + 3.5 * c.w;
+        float speed = 18.0 + 14.0 * c.z;
+        float d = mod(TIME * speed + c.x * SIZE, SIZE);
+        float y = 0.4 + 6.5 * c.z * c.z + sin(TIME * 2.3 + c.x * 40.0) * 0.35;
+        VERTEX = along * (VERTEX.x * len + d - SIZE * 0.5) + vec3(0.0, VERTEX.y + y, 0.0) + across * VERTEX.z;
+        float edge = smoothstep(0.0, 8.0, d) * smoothstep(0.0, 8.0, SIZE - d);
+        v_alpha = (0.14 + 0.16 * c.w) * edge * smoothstep(0.0, 0.25, amount - c.y);
+    }
+}
+void fragment() {
+    ALBEDO = tint;
+    ALPHA = v_alpha * (1.0 - abs(2.0 * v_along));
 }
 ";
 
