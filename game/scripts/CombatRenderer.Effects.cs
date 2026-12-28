@@ -377,7 +377,7 @@ void fragment() {
         $"mana_casts={_spells?.Casts.Found ?? 0} casts_drawn={_castsDrawn} " +
         $"held_arrows={_held[(int)Detail.DetailedUnits.Shaft.Arrow]} held_bolts={_held[(int)Detail.DetailedUnits.Shaft.Bolt]} " +
         $"held_darts={_held[(int)Detail.DetailedUnits.Shaft.Dart]} bowstrings={_held[(int)Detail.DetailedUnits.Shaft.String]} " +
-        TreeCuts.Describe() + " " + DescribeCombos() + " " + DescribeTeamwork() + " " + DescribeCollapses();
+        TreeCuts.Describe() + " " + DescribeCombos() + " " + DescribeTeamwork() + " " + DescribeCollapses() + " " + DescribeBossFalls();
 
     /// <summary>Lets the effects ask where a unit's staff or blade is as drawn (see <see cref="UnitRenderer.WeaponTip"/>).</summary>
     public void Follow(UnitRenderer units) => _units = units;
@@ -626,6 +626,7 @@ void fragment() {
         DrawPowers(); // faction powers coming down and landing (CombatRenderer.Powers.cs)
         DrawCovens(); // witch covens brewing, their curses landing and lying on towns, the hexed (CombatRenderer.Coven.cs)
         DrawColossi(); // colossi coming and toppling (CombatRenderer.Colossi.cs)
+        DrawBossFalls(alpha); // bosses brought down: shock, dust, debris, what they are made of (CombatRenderer.BossFalls.cs)
         DrawGargoyles(); // gargoyles cracking awake and turning to stone (CombatRenderer.Gargoyles.cs)
         DrawDuels(); // hero duels: challenges, the ring, parries, the finishing move (CombatRenderer.Duels.cs)
         DrawBossMoves(); // bosses' warning rings, their moves landing, and a boss cracked open (CombatRenderer.Bosses.cs)

@@ -428,7 +428,7 @@ public partial class UnitRenderer : Node3D
     private long _knockSeen = -1;
 
     /// <summary>A unit that died, drawn falling and lying where it fell for a while (see <see cref="CorpseSeconds"/>).</summary>
-    private sealed class Corpse
+    internal sealed class Corpse
     {
         public required Fallen Death;
         public required string Model;
@@ -446,6 +446,8 @@ public partial class UnitRenderer : Node3D
         public float Drop;
         /// <summary>How much slower than a man it goes over: a colossus takes its whole fall (see CombatSystem.Colossi.cs).</summary>
         public float Slow = 1f;
+        /// <summary>Seconds a boss reels from its death blow before it goes over (UnitRenderer.BossFalls.cs), seconds it lies before sinking, and how far (blocks) it sinks.</summary>
+        public float Reel, Stay = CorpseSeconds, Sink = 1.2f;
     }
     private readonly List<Corpse> _corpses = new();
 
@@ -1272,6 +1274,9 @@ void fragment() {
                 cheer = 0.55f + 0.45f * Mathf.Sin(beat);
                 y += 0.22f * Mathf.Max(0f, Mathf.Sin(beat * 0.5f + 1f)) * (((id >> 1) & 1) == 0 ? 1f : 0.45f);
             }
+            // A boss coming down near it: rocked as the ground shakes, then, a foe of the boss, cheering (UnitRenderer.BossFalls.cs).
+            if (_bossFalls.Count > 0 && !asleep && !swallowed && !defs[u.Def[i]].Machine && !defs[u.Def[i]].IsBoat)
+                BossAftermath(i, id, x, z, fight, alpha, ref y, ref cheer);
             // Diving out of harm it saw coming (CombatSystem.Dodge.cs): a forward roll the way it runs (DetailedUnits.Dodge.cs);
             // seen too far off for its limbs, a hop.
             float tumble = 0f;
@@ -1999,7 +2004,9 @@ void fragment() {
         {
             _lastDeathTick = -1;
             _corpses.Clear();
+            ForgetBossFalls(alpha, all: true);
         }
+        int firstNew = _corpses.Count;
         long newest = _lastDeathTick;
         foreach (var d in _sim.Combat.Deaths)
         {
@@ -2068,7 +2075,10 @@ void fragment() {
         }
         _lastDeathTick = newest;
         foreach (var c in _corpses) if (c.Slow == 1f) Topple(c);
-        _corpses.RemoveAll(c => SinceDeath(c.Death, alpha) > CorpseSeconds + SinkSeconds);
+        // A boss brought down reels, goes over slowly and shakes the ground (UnitRenderer.BossFalls.cs).
+        for (int k = firstNew; k < _corpses.Count; k++)
+            if (defs[_corpses[k].Death.Def] is { Boss: not null, IsBoat: false } boss) FellBoss(_corpses[k], boss);
+        _corpses.RemoveAll(c => SinceDeath(c.Death, alpha) > c.Stay + SinkSeconds);
         _flourishes.Clear();
         foreach (var c in _corpses)
         {
@@ -2076,6 +2086,7 @@ void fragment() {
             float f = Flourishing(SinceDeath(c.Death, alpha));
             if (f > 0f && (!_flourishes.TryGetValue(c.Death.Killer, out float had) || had < f)) _flourishes[c.Death.Killer] = f;
         }
+        ForgetBossFalls(alpha, all: false);
     }
 
     /// <summary>
@@ -2159,7 +2170,8 @@ void fragment() {
             if (!_fog.Sees((int)MathF.Floor(x), (int)MathF.Floor(z))) continue;
             float t = SinceDeath(d, alpha);
             float lie = c.Boat ? 0.5f : c.Wreck ? 1.2f : 1.5f;
-            float falling = t * c.Slow; // how far through its fall, by a man's time: a colossus goes over slowly
+            // How far through its fall, by a man's time: a colossus goes over slowly, a boss after reeling from the blow.
+            float falling = (t - c.Reel) * c.Slow;
             // Knocked back as it falls, sliding to a stop.
             float knock = t <= 0f ? 0f : 1f - (1f - Math.Min(1f, t / 0.45f)) * (1f - Math.Min(1f, t / 0.45f));
             x += c.PushX * knock;
@@ -2169,19 +2181,21 @@ void fragment() {
             // Thrown clear by a finisher, it leaves the ground on the way.
             if (c.Hop > 0f && t > 0f && t < 0.45f) y += c.Hop * 4f * (t / 0.45f) * (1f - t / 0.45f);
             // Shot down out of the air, it plummets to the ground first.
-            if (c.Drop > 0f) y -= Math.Min(c.Drop, t <= 0f ? 0f : 0.5f * 19.6f * t * t);
+            float dropT = t - c.Reel;
+            if (c.Drop > 0f) y -= Math.Min(c.Drop, dropT <= 0f ? 0f : 0.5f * 19.6f * dropT * dropT);
             // A boat dragged under by a kraken goes down fast in its arms; any other settles slowly.
             if (c.Boat) y += Bob(d.Id) - (KrakenRenderer.DraggedDown(d.Id) ? 2.2f * Mathf.Pow(Math.Max(0f, t) / KrakenRenderer.DragSeconds, 2f) : Math.Max(0f, t) * 0.5f);
-            else if (t > CorpseSeconds) y -= (t - CorpseSeconds) / SinkSeconds * 1.2f;
+            else if (t > c.Stay) y -= (t - c.Stay) / SinkSeconds * c.Sink;
             var at = new Vector3(x * bs, y * bs, z * bs);
             var team = TeamColors[d.Owner & 7];
             float yaw = c.Yaw + c.Turn * Mathf.SmoothStep(0f, 0.45f, t);
             if (c.HeadOff && t > 0) HeadsOff++;
             var mo = c.Was;
+            Throes(c, t, ref mo, ref yaw);
             mo.Death = new DetailedUnits.Death(Math.Max(0f, falling), c.Forward, c.Side || c.Wreck || c.Boat, c.HeadOff && t > 0, lie);
             if (detailed && _detail.Add(c.Model, at, at.DistanceSquaredTo(eye), yaw, team, in mo, _time, d.Id)) continue;
             var b = _batchByOwnerDef[d.Owner & 7][d.Def];
-            float topple = DetailedUnits.Toppled(falling, lie);
+            float topple = DetailedUnits.Toppled(Math.Max(0f, falling), lie);
             Write(b, Mathf.Cos(yaw), Mathf.Sin(yaw), at.X, at.Y, at.Z, team, tip: c.Forward ? topple : -topple);
         }
     }
