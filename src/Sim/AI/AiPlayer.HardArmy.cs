@@ -165,6 +165,7 @@ public sealed partial class AiPlayer
         CountLosses(sim); // who its wave's losses fell to (AiPlayer.Finish.cs)
         SeenTheirTown(sim); // late on, a rival's town seen by any of its own counts as a look (AiPlayer.Finish.cs)
         KeepHomeParty(sim); // soldiers sent back from the wave to fight a raid stay home while it lasts (AiPlayer.HomeParty.cs)
+        ReserveStep(sim, hall, issue); // the reserve following its wave (AiPlayer.Reserve.cs)
         var home = Able(sim);
         home.RemoveAll(_wave.Contains);
         home.RemoveAll(_joining.Contains);
@@ -344,7 +345,12 @@ public sealed partial class AiPlayer
                     Note(sim, $"sends a wave of {wave.Count} (worth {mine / 1000}k; it has seen {seen / 1000}k of theirs and reckons with {theirs / 1000}k)"
                         + (target is { } tt ? $" at their {tt.Kind} at {tt.X},{tt.Z}" : " to where it guesses their town is"));
                     // A big wave on a town it can walk to is split into a joint attack (AiPlayer.Joint.cs).
-                    if (!LaunchJoint(sim, wave, target?.Id ?? 0, issue)) Launch(sim, wave, (ex, ez), target?.Id ?? 0, issue);
+                    if (!LaunchJoint(sim, wave, target?.Id ?? 0, issue))
+                    {
+                        // A single wave holds back a reserve that follows it, for the wave to call on (AiPlayer.Reserve.cs).
+                        HoldReserve(sim, wave, ex, ez, target?.Id ?? 0);
+                        Launch(sim, wave, (ex, ez), target?.Id ?? 0, issue);
+                    }
                     WaveSent();
                     _nearWave = false;
                     ResetLosses();

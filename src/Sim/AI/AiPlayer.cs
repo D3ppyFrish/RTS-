@@ -1216,6 +1216,7 @@ public sealed partial class AiPlayer
         if (_ambushArmy != 0 || _ambushForming.Count > 0) list.RemoveAll(id => InAmbush(sim, id)); // lying in wait (AiPlayer.Ambush.cs)
         if (AidOut) list.RemoveAll(id => InAid(sim, id)); // out for an ally (AiPlayer.Allies.cs)
         if (ReliefOut) list.RemoveAll(id => InRelief(sim, id)); // out to the relief of a party or its wave (AiPlayer.Relief.cs)
+        if (_reserve.Count > 0) list.RemoveAll(_reserve.Contains); // following its wave as its reserve (AiPlayer.Reserve.cs)
         if (_marines.Count > 0) list.RemoveAll(_marines.Contains); // marines aboard its cruisers (AiPlayer.Marines.cs)
         return list;
     }
