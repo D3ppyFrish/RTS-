@@ -501,6 +501,13 @@ def siege_tower(k):
 
 # --- the cart ---------------------------------------------------------------------------------------------------
 
+def sack(k, x, y, z, r, col, lean=0.0):
+    """A full sack standing with its middle at (x, y, z), tied at the neck."""
+    k.blob((x, y, z), r, col, n=20, lump=0.05, squash=(1, 1.12, 0.9), face=0.03)
+    k.rod((x + lean, y + r * 0.95, z), (x + 1.5 * lean, y + r * 1.35, z), r * 0.32, col, sides=6, r2=r * 0.46)
+    k.ring((x + lean, y + r * 1.04, z), 1, r * 0.26, r * 0.42, 0.7, ROPE_D, n=6)
+
+
 HITCH = 78      # how far ahead of the axle the ox's yoke is (haulers.py's ox: its ends at x 15, y 46.5)
 
 
@@ -557,21 +564,48 @@ def cart(k):
     k.part(LOAD, f, (0, 32, 0), (0, 41, 0))
     for n, (x, y, z, r) in enumerate(((-1, 37, -13, 6.6), (3, 37.4, 2, 6.8), (-5, 36, 5, 5.6), (0, 42, -5, 5.4))):
         k.blob((x, y, z), r, (TEAM, TEAM_D, TEAM_DD, TEAM)[n], n=14, lump=0.2)
-    # Sacks, tied at the neck, and a barrel.
-    def sack(x, y, z, r, col, lean=0.0):
-        k.blob((x, y, z), r, col, n=20, lump=0.05, squash=(1, 1.12, 0.9), face=0.03)
-        k.rod((x + lean, y + r * 0.95, z), (x + 1.5 * lean, y + r * 1.35, z), r * 0.32, col, sides=6, r2=r * 0.46)
-        k.ring((x + lean, y + r * 1.04, z), 1, r * 0.26, r * 0.42, 0.7, ROPE_D, n=6)
+    # Sacks and a barrel.
     k.part(LOAD, f, (0, 23, 0), (0, 34, 0))
-    for n, (x, z) in enumerate(((-7.6, -17), (6.8, -16.6), (-7.2, -2), (7.4, -1.6))): sack(x, 30, z, 6.9, (TEAM, TEAM_D, TEAM_D, TEAM)[n], lean=(-1, 1)[n % 2])
+    for n, (x, z) in enumerate(((-7.6, -17), (6.8, -16.6), (-7.2, -2), (7.4, -1.6))): sack(k, x, 30, z, 6.9, (TEAM, TEAM_D, TEAM_D, TEAM)[n], lean=(-1, 1)[n % 2])
     k.part(LOAD, f, (0, 23, 0), (0, 34, 0))
     for y0, y1, r0, r1, col in ((23.4, 32.5, 6.2, 7.6, PLANK), (32.5, 42, 7.6, 6.2, PLANK_L)): k.rod((-6, y0, 13), (-6, y1, 13), r0, col, sides=10, r2=r1)
     for y in (26, 39.4): k.ring((-6, y, 13), 1, 6.4, 7.7, 0.9, IRON_D, n=10)
-    sack(7, 30, 12.6, 6.7, TEAM, lean=0.8)
-    sack(0, 40, -10, 6.6, TEAM_D, lean=-0.8)
+    sack(k, 7, 30, 12.6, 6.7, TEAM, lean=0.8)
+    sack(k, 0, 40, -10, 6.6, TEAM_D, lean=-0.8)
 
 
-MACHINES = {'catapult': catapult, 'battering_ram': battering_ram, 'siege_tower': siege_tower, 'cart': cart}
+def pack(k):
+    """What a mule or a pony has roped on its back, on a wooden pack frame whose foot is at its spine: logs, a crate of
+    stones, or sacks, in the owner's tones (the game shows the one it carries, coloured as its goods are)."""
+    f = k.part(FRAME, -1, (0, 0, 0), (0, 0, 12))
+    for s in (-1, 1):
+        k.box(s * 4, 0, -14, s * 9, 2, 14, PLANK if s < 0 else PLANK_D, bevel=0.6)
+        for z in (-9, 9): k.beam((s * 6, 0.6, z), (-s * 3.4, 9, z + s * 0.8), 2, 2, BEAM_L if s < 0 else BEAM)
+    for z in (-9, 9): k.box(-10, 0.6, z - 1.2, 10, 2.8, z + 1.2, BEAM_D)
+    def lashed(z, w, top):
+        way = ((-w, 1.5, z), (-w * 0.92, top - 5, z), (-w * 0.45, top, z), (w * 0.45, top, z), (w * 0.92, top - 5, z), (w, 1.5, z))
+        for a, b in zip(way, way[1:]): k.cord(a, b, 0.75)
+    k.part(LOAD, f, (0, 2, 0), (0, 14, 0))
+    for n, (x, y, z0, z1) in enumerate(((-8.2, 5.4, -20, 16), (0, 5.2, -18, 19), (8.2, 5.6, -21, 17), (-4.2, 12, -19, 17), (4.3, 12.2, -17, 18))):
+        k.rod((x, y, z0), (x, y, z1), 3.9, (TEAM, TEAM_D)[n % 2], sides=8, jitter=0.1)
+        for z in (z0, z1): k.rod((x, y, z - 0.3), (x, y, z + 0.3), 3.1, PLANK_L, sides=8)
+    for z in (-10, 9): lashed(z, 12.8, 17)
+    k.part(LOAD, f, (0, 2, 0), (0, 14, 0))
+    for s in (-1, 1):
+        for y in (2.4, 7): k.box(s * 10.6, y, -12, s * 12.4, y + 3.6, 12, PLANK if y < 5 else PLANK_D, bevel=0.4)
+        for y in (2.4, 7): k.box(-12, y, s * 11, 12, y + 3.6, s * 12.8, PLANK_D if y < 5 else PLANK_L, bevel=0.4)
+        for z in (-12, 12): k.box(s * 10, 1.6, z - 1, s * 13, 11.6, z + 1, BEAM_D)
+    for n, (x, y, z, r) in enumerate(((-5, 8, -5.6, 5.4), (5, 8, -5, 5.6), (-5, 8, 5.4, 5.6), (5.2, 8, 5.6, 5.2), (0, 13, 0.4, 5.4))):
+        k.blob((x, y, z), r, (TEAM, TEAM_D, TEAM_DD, TEAM, TEAM_D)[n], n=14, lump=0.2)
+    k.part(LOAD, f, (0, 2, 0), (0, 14, 0))
+    sack(k, -6.4, 8, -7, 6.2, TEAM, lean=-1)
+    sack(k, 6.4, 8.2, -6.6, 6.4, TEAM_D, lean=1)
+    sack(k, -6.2, 8.2, 6.8, 6.4, TEAM_D, lean=-1)
+    sack(k, 6.6, 8, 7, 6.2, TEAM, lean=1)
+    lashed(0, 12.6, 15)
+
+
+MACHINES = {'catapult': catapult, 'battering_ram': battering_ram, 'siege_tower': siege_tower, 'cart': cart, 'pack': pack}
 
 
 # --- writing them -----------------------------------------------------------------------------------------------

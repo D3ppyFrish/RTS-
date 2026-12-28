@@ -68,6 +68,8 @@ public partial class DetailedUnits
         public bool Upright;
         /// <summary>The top of its forequarters and of what they carry (a howdah and its crew), as the model stands.</summary>
         public Vector3 Perch;
+        /// <summary>The top of its back, where a pack is roped on (see <c>DetailedUnits.Carts.cs</c>).</summary>
+        public Vector3 Back;
         /// <summary>
         /// How much its rider holds out to a side, 0 (nothing much past its mount's flanks) to 1 (an axe at arm's length, twice as far out):
         /// that far a fallen rider rolls onto its back, so what it held lies on the ground and does not point at the sky.
@@ -118,7 +120,7 @@ public partial class DetailedUnits
             Pelvis = J(BeastBone.Hind), Waist = J(BeastBone.Fore), NeckAt = J(BeastBone.Neck), Skull = J(BeastBone.Head), Nose = E(BeastBone.Head),
             Hind = s.Part[(int)BeastBone.Hind], Fore = s.Part[(int)BeastBone.Fore], Neck = s.Part[(int)BeastBone.Neck],
             Head = s.Part[(int)BeastBone.Head], Tail = s.Part[(int)BeastBone.Tail], BoneOf = s.BoneOf,
-            Blow = s.Blow, Grazes = s.Grazes, Flank = s.Flank * u, Upright = s.Upright, Perch = s.Perch * u,
+            Blow = s.Blow, Grazes = s.Grazes, Flank = s.Flank * u, Upright = s.Upright, Perch = s.Perch * u, Back = s.Back * u,
         };
         if (s.Part[(int)BeastBone.Rider] >= 0 && s.Part[(int)BeastBone.RiderHead] >= 0)
         {
@@ -1546,6 +1548,11 @@ public partial class DetailedUnits
             else (note.MouthCount, note.Mouth) = (1, Jaws(b.Head, b.Skull, b.Nose, turn, joint));
             note.Perch = at + root.Of(waist + fore.Of(b.Perch - b.Waist));
             note.Yoke = at + root.Of(waist + fore.Of(Yoke - b.Waist));
+            // A pack lies along the whole back, and so between the turns of its two ends.
+            var back = M3.Identity;
+            back.TurnZ(j.Roll);
+            back.TurnX(j.Pitch);
+            (note.Back, note.BackTurn) = (at + root.Of(waist + back.Of(b.Back - b.Waist)), root.Times(back));
             note.MouthsFrame = _frameNo;
         }
         // Each part about its joint, and, for its skin, how it is turned from the part above it.

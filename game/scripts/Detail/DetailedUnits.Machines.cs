@@ -38,8 +38,10 @@ public partial class DetailedUnits
         public float Hang;
         /// <summary>How far ahead of its middle a ram's log strikes.</summary>
         public float Nose;
-        /// <summary>The pieces of what a cart can carry, two for each kind of <see cref="Cargo"/>; none for anything but a cart.</summary>
+        /// <summary>The pieces of what a cart can carry, two for each kind of <see cref="Cargo"/> (one, for a pack on a beast's back); none for anything else.</summary>
         public int[] Loads = Array.Empty<int>();
+        /// <summary>Whether it is a cart, drawn by an ox.</summary>
+        public bool Cart => Loads.Length > 0 && Track > 0f;
     }
 
     /// <summary>What a machine is up to, as last drawn.</summary>
@@ -223,7 +225,7 @@ public partial class DetailedUnits
         puppet.Frame = _frameNo;
         _machinesNow++;
         pos -= M3.Heading(yaw).Of(0f, 0f, s.Back);
-        if (c.Loads.Length > 0)
+        if (c.Cart)
         {
             StepLoad(c, s, in m, fresh, dt);
             DrawnByOx(c, s, ref pos, ref yaw, team, in m, distanceSquared, time, id, fresh, dt);
@@ -254,7 +256,7 @@ public partial class DetailedUnits
             where.Y += s.Up;
         }
         // A cart hangs between its wheels and the yoke; its ox down, it tips no longer.
-        if (c.Loads.Length > 0) root.TurnX(s.Pitch * (m.Death is { } fell ? MathF.Exp(-4f * Math.Max(0f, fell.Seconds)) : 1f));
+        if (c.Cart) root.TurnX(s.Pitch * (m.Death is { } fell ? MathF.Exp(-4f * Math.Max(0f, fell.Seconds)) : 1f));
         if (m.Death is { } death && c.Storeys > 0) Overturn(death.Seconds, c, id, ref root, ref where);
 
         // Where its stone leaves it: over the bolster, the arm all the way up.

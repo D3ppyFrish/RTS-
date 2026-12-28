@@ -330,6 +330,7 @@ public static partial class Sculpted
         // The cart is built of moving parts (scripts/restyle/machines.py) and drawn by an ox (DetailedUnits.Carts.cs).
         ["cart"] = LowLit("cart", 1.6f, 0f),
         ["ox"] = LowLit("ox", 1.4f, 1f),
+        ["pack"] = LowLit("pack", 1f, 0f), // what a mule or a pony carries, on its back
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },

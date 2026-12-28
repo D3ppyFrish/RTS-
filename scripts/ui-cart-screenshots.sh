@@ -49,10 +49,13 @@ shot $OUT/ui-cart-train.png
 ticks 900
 print
 shot $OUT/ui-cart-hauling.png
-camera 138,392 30 35 12
-wait 5
+key minus*2
+key escape
+camera 139,396 30 35 10
+wait 3
 shot $OUT/ui-cart-close.png
 print
+key plus*2
 camera 136,390 40 55 26
 wait 5
 click 1100,600

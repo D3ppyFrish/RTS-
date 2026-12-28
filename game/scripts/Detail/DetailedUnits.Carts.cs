@@ -8,7 +8,7 @@ namespace Rts.Game.Detail;
 /// draws: the ox is a beast on its own bones, the ends of its yoke hold up the cart's shafts, and the cart follows them,
 /// so it nods along with the ox's step, swings after it round a corner and tips with the ground between the two. What
 /// it carries lies in its bed: logs, a heap of stone or ore, sacks and a barrel, half of it for half a load, dropped in
-/// piece by piece as it is taken on and shot out as it is brought down.
+/// piece by piece as it is taken on and shot out as it is brought down. A mule and a pony have it roped on a pack frame.
 ///
 /// Somebody leads every ox, mule and pony: one of its owner's own people, walking at its head with its rope in hand,
 /// going round it as it turns, and standing by it with a hand on the rope while it waits. Like a siege engine's crew
@@ -17,7 +17,7 @@ namespace Rts.Game.Detail;
 public partial class DetailedUnits
 {
     /// <summary>What a cart carries, by how it lies in the bed (scripts/restyle/machines.py's cart has two parts for each, in this order).</summary>
-    public enum Cargo { None = -1, Logs, Stone, Sacks }
+    public enum Cargo { None, Logs, Stone, Sacks }
 
     /// <summary>The model that draws a cart.</summary>
     private const string Ox = "ox";
@@ -35,18 +35,19 @@ public partial class DetailedUnits
     private const float LandSeconds = 0.3f, DropFrom = 0.4f;
 
     // What they were seen doing (for scripted tests).
-    private int _cartsNow, _carts, _leadersNow, _leaders, _ropesNow, _ropes, _loadsDropped, _loadsShot;
+    private int _cartsNow, _carts, _leadersNow, _leaders, _ropesNow, _ropes, _packsNow, _packs, _loadsDropped, _loadsShot;
 
     /// <summary>
-    /// For scripted tests: the carts drawn in the last frame behind their oxen, those who led a beast and the ropes they
-    /// led it by; and since the start the pieces of a load dropped into a cart, and those shot out of one.
+    /// For scripted tests: the carts drawn in the last frame behind their oxen, the beasts with goods on their backs, those
+    /// who led a beast and the ropes they led it by; and since the start the pieces of a load dropped into a cart or onto a
+    /// back, and those gone out of one or off it.
     /// </summary>
-    public string DescribeCarts() => $"ox_carts={_carts} leaders={_leaders} lead_ropes={_ropes} loads_dropped={_loadsDropped} loads_shot={_loadsShot}";
+    public string DescribeCarts() => $"ox_carts={_carts} packs_on={_packs} leaders={_leaders} lead_ropes={_ropes} loads_dropped={_loadsDropped} loads_shot={_loadsShot}";
 
     private void BeginCarts()
     {
-        (_carts, _leaders, _ropes) = (_cartsNow, _leadersNow, _ropesNow);
-        _cartsNow = _leadersNow = _ropesNow = 0;
+        (_carts, _packs, _leaders, _ropes) = (_cartsNow, _packsNow, _leadersNow, _ropesNow);
+        _cartsNow = _packsNow = _leadersNow = _ropesNow = 0;
     }
 
     /// <summary>Who one that is no unit of the rules' is to <see cref="Add"/>: the <paramref name="place"/>th (0..7) of those with unit <paramref name="id"/>.</summary>
@@ -73,7 +74,7 @@ public partial class DetailedUnits
         float turning = fresh || dt <= 0f ? 0f : Math.Clamp(Mathf.Wrap(yaw - s.TurnedFrom, -MathF.PI, MathF.PI) / dt * 0.16f, -0.24f, 0.24f);
         if (dt > 0f || fresh) (s.TurnedFrom, s.Lead) = (yaw, fresh ? 0f : Mathf.Lerp(s.Lead, turning, 1f - MathF.Exp(-6f * dt)));
         var ox = m;
-        (ox.Fight, ox.Until, ox.Since) = (0f, 0f, 100f);
+        (ox.Fight, ox.Until, ox.Since, ox.Cargo) = (0f, 0f, 100f, Cargo.None);
         int oxId = With(id, OxPlace);
         Add(Ox, On(pos + root.Of(0f, 0f, OxAhead)), distanceSquared, yaw + s.Lead, team, in ox, time, oxId);
 
@@ -106,7 +107,7 @@ public partial class DetailedUnits
         if (m.Cargo != Cargo.None) s.LoadColor = m.LoadColor;
         for (int k = 0; k < s.Laid.Length; k++)
         {
-            bool there = (int)m.Cargo == k / 2 && m.Load > (k % 2 == 0 ? 0f : 0.5f);
+            bool there = (int)m.Cargo == k / 2 + 1 && m.Load > (k % 2 == 0 ? 0f : 0.5f);
             float was = s.Laid[k];
             if (fresh) s.Laid[k] = there ? 1f : 0f;
             // The upper half lands on the lower.
@@ -128,6 +129,51 @@ public partial class DetailedUnits
         // There at once, but grown out of nothing over its first moments, so it does not wink into the air.
         float grown = Math.Min(1f, 0.35f + laid * 4f);
         turn = M3.Cols(turn.Of(new Vector3(grown, 0f, 0f)), turn.Of(new Vector3(0f, grown, 0f)), turn.Of(new Vector3(0f, 0f, grown)));
+    }
+
+    /// <summary>The model of what is roped on a beast's back (scripts/restyle/machines.py's pack, a part for each kind of <see cref="Cargo"/>).</summary>
+    private const string PackModel = "pack";
+
+    /// <summary>What a beast has on its back, as last drawn: what it is, in what colour, and how far on it is (0..1).</summary>
+    private sealed class PackState
+    {
+        public Cargo Cargo;
+        public Color Color;
+        public float Laid;
+        public int Frame = -10;
+    }
+
+    /// <summary>
+    /// Steps and draws the pack on the back of the beast just drawn as <paramref name="puppet"/>: dropped on as it is taken
+    /// up and gone as it is handed over, and in between part of its back.
+    /// </summary>
+    private void AddPack(Puppet puppet, Color team, in Motion m, float distanceSquared)
+    {
+        if (!Sculpted.Machines || RigOf(PackModel) is not { Machine: { } c } rig || LevelAt(rig, distanceSquared) is not { Skinned: true } level) return;
+        var s = puppet.Pack ??= new PackState();
+        bool fresh = s.Frame < _frameNo - 1, again = s.Frame == _frameNo;
+        s.Frame = _frameNo;
+        bool on = m.Cargo != Cargo.None && (s.Cargo == m.Cargo || s.Laid <= 0f || fresh);
+        if (on) (s.Cargo, s.Color) = (m.Cargo, m.LoadColor);
+        if (m.Death == null && !again)
+        {
+            float was = s.Laid;
+            s.Laid = fresh ? on ? 1f : 0f : on ? Math.Min(1f, was + _delta / LandSeconds) : Math.Max(0f, was - _delta / 0.16f);
+            if (!fresh && was < 1f && s.Laid >= 1f) _loadsDropped++;
+            if (!fresh && was > 0f && s.Laid <= 0f) _loadsShot++;
+        }
+        if (s.Laid <= 0f || s.Cargo == Cargo.None) return;
+        _packsNow++;
+        foreach (int p in stackalloc int[] { 0, c.Loads[(int)s.Cargo - 1] })
+        {
+            var t = M3.Identity;
+            var o = c.Joint[p];
+            Lay(s.Laid, ref t, ref o);
+            t = puppet.BackTurn.Times(t);
+            o = puppet.Back + puppet.BackTurn.Of(o);
+            WriteSkinned(level.Parts[p], in t, o, p == 0 ? team : s.Color, Quaternion.Identity);
+            if (level.Shadow != null) WriteSkinned(level.Shadow[p], in t, o, p == 0 ? team : s.Color, Quaternion.Identity);
+        }
     }
 
     /// <summary>One who leads a beast, as last drawn: where they stand (in the world), the way they face, how fast they go.</summary>
@@ -216,7 +262,7 @@ public partial class DetailedUnits
             else (mo.Flinch, mo.FlinchZ) = (0.8f, -1f);
         }
         // Not one of a machine's crew: a beast that is a cart's ox is itself one of those with the cart.
-        int leadId = id >= 0 ? With(id, LeadPlace) : id - OxPlace + LeadPlace;
+        int leadId = id > -500_000_000 ? With(id, LeadPlace) : id - OxPlace + LeadPlace;
         Add(model, feet, distanceSquared, s.Yaw, team, in mo, time, leadId);
         if (s.Hold < 0.3f || dead >= 0f || !_puppets.TryGetValue(leadId, out var lead) || lead.HandsFrame != _frameNo) return;
         var fist = lead.Fist.DistanceSquaredTo(s.Hand) < lead.Free.DistanceSquaredTo(s.Hand) ? lead.Fist : lead.Free;

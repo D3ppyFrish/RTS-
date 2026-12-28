@@ -1262,8 +1262,8 @@ void fragment() {
             if (u.Stone[i] > 0 && _stoneByDef[u.Def[i]] != null) model += "_stone";
             float d2 = at.DistanceSquaredTo(eye);
             bool close = detailed && camera != null && !_sim.DuskTree.HasStaff(i) && _detail.Covers(model, d2) && InView(at);
-            // What it carries, on its back; a cart drawn in full has it in its bed.
-            if (u.CarryAmount[i] > 0 && !(close && IsCart(defs[u.Def[i]]))) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
+            // What it carries, on its back; a cart drawn in full has it in its bed, and a mule or a pony on a pack frame.
+            if (u.CarryAmount[i] > 0 && !(close && Detail.Sculpted.Machines && IsLed(defs[u.Def[i]]))) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
             if (close)
             {
                 if (id >= _phaseById.Length)
@@ -1549,7 +1549,7 @@ void fragment() {
         int id = -1000 - k;
         var mo = new DetailedUnits.Motion { Style = p.Style, Finisher = -1, Period = p.Period, Since = 100f, Crew = _detail.TakesPeople(p.Model) ? LabCrew : null };
         float t = _time + k * 0.07f;
-        if (p.Model == "cart")
+        if (p.Model is "cart" or "caravan" or "pack_pony")
         {
             // Half a load of one thing after another, then the whole of it, and none.
             int part = (int)(t / 1.5f) % 9;

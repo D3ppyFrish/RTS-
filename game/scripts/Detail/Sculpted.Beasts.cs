@@ -112,6 +112,8 @@ public sealed class BeastSkeleton
     public float Flank;
     /// <summary>The top of its forequarters with what they carry: a howdah's crew (sculpt units).</summary>
     public Vector3 Perch;
+    /// <summary>The top of its back over its waist, where a pack is roped on (sculpt units, as the model stands).</summary>
+    public Vector3 Back;
     /// <summary>How far out to a side of its middle its rider reaches (sculpt units; 0 with no rider): an axe held out at arm's length.</summary>
     public float RiderReach;
     public BeastBlow Blow;
@@ -309,6 +311,13 @@ public static partial class Sculpted
         for (int k = 0; k < part.Length; k++)
             if (part[k] == forePart && k / g.X % g.Y >= from) (perch, perched) = (perch + new Vector3(k % g.X + 0.5f - ox, k / g.X % g.Y - g.Lowest, k / (g.X * g.Y) + 0.5f - oz), perched + 1);
         sk.Perch = perched > 0 ? perch / perched : sk.Joint[(int)BeastBone.Fore];
+        // The top of its back in the middle, where a pack lies: over the waist, along its spine.
+        int spineX = g.X / 2, spineZ = Math.Clamp((int)(sk.Joint[(int)BeastBone.Fore].Z + oz), 1, g.Z - 2), spineY = g.Lowest;
+        for (int x = spineX - 1; x <= spineX; x++)
+            for (int z = spineZ - 1; z <= spineZ + 1; z++)
+                for (int y = g.Y - 1; y > spineY; y--)
+                    if (part[x + g.X * (y + g.Y * z)] >= 0) { spineY = y; break; }
+        sk.Back = new Vector3(0f, spineY + 1 - g.Lowest, spineZ + 0.5f - oz);
         int riderPart = sk.Part[(int)BeastBone.Rider];
         if (riderPart >= 0)
             for (int k = 0; k < part.Length; k++)

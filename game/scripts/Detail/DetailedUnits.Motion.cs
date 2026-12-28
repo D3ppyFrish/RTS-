@@ -117,7 +117,7 @@ public partial class DetailedUnits
         public float Hold0, Hold1, Stoop, Crouch, Shift;
         /// <summary>For a siege engine: the model of the workers who crew it, null for none; for a beast, of whoever leads it.</summary>
         public string? Crew;
-        /// <summary>What a cart has in its bed, how full that is (0..1) and in what colour (see <c>DetailedUnits.Carts.cs</c>).</summary>
+        /// <summary>What a cart has in its bed or a mule on its back, how much of what it can carry that is (0..1) and in what colour (see <c>DetailedUnits.Carts.cs</c>).</summary>
         public Cargo Cargo;
         public float Load;
         public Color LoadColor;
@@ -252,6 +252,10 @@ public partial class DetailedUnits
         public Vector3 Fist, Mouth, Breast;
         /// <summary>The middle of an ox's yoke, in the world (see <c>DetailedUnits.Carts.cs</c>).</summary>
         public Vector3 Yoke;
+        /// <summary>The top of a beast's back and how that is turned, in the world, and the pack on it.</summary>
+        public Vector3 Back;
+        public M3 BackTurn;
+        public PackState? Pack;
         /// <summary>For a beast or a crawler: how many mouths it has, the first in <see cref="Mouth"/>, the others of one with more heads, and the top of what is on its back, in the world.</summary>
         public int MouthCount;
         public Vector3 Mouth1, Mouth2, Perch;
@@ -338,6 +342,7 @@ public partial class DetailedUnits
             // Whoever leads it is counted in with it: they are added from in here.
             double sofar = PlaceMs;
             AddBeast(rig, beast, level, pos, yaw, team, in m, time, id);
+            if (m.Cargo != Cargo.None || _puppets[id].Pack != null) AddPack(_puppets[id], team, in m, distanceSquared);
             if (m.Crew != null) AddLeader(beast, _puppets[id], pos, yaw, team, in m, distanceSquared, time, id);
             PlaceMs = sofar + (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             return true;

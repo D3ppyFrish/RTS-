@@ -1206,12 +1206,14 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   (`DrawnByOx`). What it carries (`Motion.Cargo`, `Load`, `LoadColor` from `UnitRenderer.CargoOf`) lies in its bed as
   logs, a heap of stone or sacks and a barrel, in the good's colour, half of it for half a load: each piece drops in
   (`StepLoad`, `Lay`; the `load` parts, two for each sort) and is shot out over the side when the cart is brought down,
-  the ox rolling over in front of it. Somebody of the owner's leads every ox, caravan's mule and pack pony
+  the ox rolling over in front of it. A mule and a pony have theirs roped on their backs on a wooden pack frame: logs,
+  a crate of stones or sacks (`machines.py`'s `pack`, `AddPack`), which goes with the back it lies on (`Puppet.Back`,
+  `BackTurn`; `BeastSkeleton.Back` finds the top of it in the model). Somebody of the owner's leads every ox, caravan's mule and pack pony
   (`AddLeader`, `LeadStand`): walking at its head on its left with its rope in hand, going round it on their own feet as
   it turns, half turned to it while it waits, and struck down with it. They are a look only, as the engines' crews are,
-  and `--crews=off` leaves them out. `print` adds `ox_carts`, `leaders` and `lead_ropes` (drawn in the last frame),
-  `loads_dropped` and `loads_shot`; `scripts/ui-oxcart-screenshots.sh` checks them in the lab
-  (`--lab=walk:cart,caravan,pack_pony`), `scripts/ui-cart-screenshots.sh` in a match.
+  and `--crews=off` leaves them out. `print` adds `ox_carts`, `packs_on`, `leaders` and `lead_ropes` (drawn in the last
+  frame), `loads_dropped` and `loads_shot`; `scripts/ui-oxcart-screenshots.sh` checks them in the lab
+  (`--lab=walk:cart,caravan,pack_pony,boar`), `scripts/ui-cart-screenshots.sh` in a match.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
   rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is
@@ -1442,7 +1444,7 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   the cream ox that draws the hauling cart (see "Carts and led beasts" above) are sculpted with the Painter like the deer (a tail is
   sculpted by `tail`, from inside the haunches out, so that it is one piece with the rump and not a loose
   piece hanging behind it). The beasts keep
-  their owner's colour on saddlebags and saddle cloth, and the goods the mule and the pony carry sit on their backs; `scripts/ui-restyle-haulers-screenshots.sh` stands
+  their owner's colour on saddlebags and saddle cloth, and the goods the mule and the pony carry are roped on their backs; `scripts/ui-restyle-haulers-screenshots.sh` stands
   them between the worker and spearman.
   The ships come from `scripts/restyle/ships.py`, sculpted a sixteenth of a block to the voxel (twice the Meshy step,
   so a ship stays light to draw) with the same Painter: planked hulls with strake seams, tarred below the water line and
