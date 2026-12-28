@@ -146,6 +146,8 @@ public partial class DetailedUnits
         public float Water, Wade, Swim;
         /// <summary>How much lower it is drawn than where it stands, lying low in the water (metres): one struck down there comes up from it as it dies.</summary>
         public float Sunk;
+        /// <summary>For a boat that is sunk: whether a kraken drags it under, and not the water in it.</summary>
+        public bool Dragged;
         /// <summary>In the lab: how far off the ground it is drawn (metres).</summary>
         public float Lifted;
     }
@@ -241,6 +243,8 @@ public partial class DetailedUnits
         public HovererPose Hoverer, HovererVel;
         /// <summary>For a machine: how far each of its parts is through what it does, and its crew.</summary>
         public MachineState? Machine;
+        /// <summary>For a ship: how its sails, its rudder and its guns are, how it rides the water, and its crew.</summary>
+        public ShipState? Ship;
         /// <summary>For a beast that is led: whoever leads it.</summary>
         public LeadState? Lead;
         public float Phase;
@@ -393,6 +397,14 @@ public partial class DetailedUnits
             // Its crew are counted in with it: they are added from in here.
             double before = PlaceMs;
             AddMachine(rig, machine, level, pos, yaw, team, in m, distanceSquared, time, id);
+            PlaceMs = before + (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            return true;
+        }
+        if (rig.Ship is { } ship)
+        {
+            // Its crew are counted in with it: they are added from in here.
+            double before = PlaceMs;
+            AddShip(rig, ship, level, pos, yaw, team, in m, distanceSquared, time, id);
             PlaceMs = before + (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             return true;
         }

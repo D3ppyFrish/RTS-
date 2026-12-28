@@ -12,7 +12,8 @@ namespace Rts.Game;
 /// fittings in the same places, so those aboard still stand on the deck (<see cref="UnitModels.DeckHeight"/>) and far
 /// out, where the voxel sculpt takes over, nothing jumps. A lofted hull with tarred bottom, planked sides, a wale in the
 /// owner's colour and a rail; sails as billowing sheets banded and badged in the owner's colour; masts, yards, rigging,
-/// pennants and an ensign; the lanterns lit.
+/// pennants and an ensign; the lanterns lit. What moves on a ship under way is a part of its own (<see cref="ShipParts"/>):
+/// the rudder and wheel, masts, yards, booms and gaffs, sails, flags, guns and nets, and where its crew stand.
 ///
 /// Built in the sculpt's file voxels (a sixteenth of a block, x across, y up, z to the bow) and moved so the middle of
 /// the file is at x = z = 0 and the water line (its SINK) at y = 0, as <see cref="Sculpted"/> places the voxels.
@@ -55,32 +56,118 @@ public static class LowPolyShips
         ["pirate_sloop"] = (40, 184, 9, PirateSloop),
     };
 
-    private static readonly Dictionary<string, (ArrayMesh[] Parts, int Triangles)?> Built = new();
+    private static readonly Dictionary<(string, bool), (ArrayMesh[] Parts, int Triangles)?> Built = new();
+    private static readonly Dictionary<string, Ship> Laid = new();
 
     public static bool Has(string model) => Ships.ContainsKey(model);
 
-    /// <summary>The boat <paramref name="model"/> as one mesh in metres; null if it has no low-poly look.</summary>
-    public static (ArrayMesh[] Parts, int Triangles)? Build(string model)
+    /// <summary>Metres to one of the sculpt's file voxels.</summary>
+    private const float Voxel = ChunkMesher.BlockSize / 16f;
+
+    /// <summary>The boat <paramref name="model"/> laid down: in its parts, or all of it as one piece (<paramref name="whole"/>).</summary>
+    private static Ship? Lay(string model, bool whole)
     {
-        if (Built.TryGetValue(model, out var done)) return done;
         if (!Ships.TryGetValue(model, out var s)) return null;
-        var ship = new Ship(new LowPolyKit((uint)model.Length * 977u), s.Sink, model == "pirate_sloop" ? Pirate : Plain);
+        if (!whole && Laid.TryGetValue(model, out var ship)) return ship;
+        ship = new Ship(new LowPolyKit((uint)model.Length * 977u), s.Sink, model == "pirate_sloop" ? Pirate : Plain, whole, new Vector3(s.X / 2f, s.Sink, s.Z / 2f));
         s.Make(ship);
-        var mesh = ship.K.ToMesh(ChunkMesher.BlockSize / 16f, new Vector3(-s.X / 2f, -s.Sink, -s.Z / 2f));
-        return Built[model] = mesh == null ? null : (new[] { mesh }, ship.K.Triangles);
+        if (!whole) Laid[model] = ship;
+        return ship;
+    }
+
+    /// <summary>
+    /// The boat <paramref name="model"/> as meshes in metres, one for each of its <see cref="PartsOf"/> about that part's own
+    /// joint, or as one mesh (<paramref name="whole"/>); null if it has no low-poly look.
+    /// </summary>
+    public static (ArrayMesh[] Parts, int Triangles)? Build(string model, bool whole = false)
+    {
+        if (Built.TryGetValue((model, whole), out var done)) return done;
+        if (Lay(model, whole) is not { } ship) return null;
+        var parts = new ArrayMesh[ship.Pieces.Count];
+        int triangles = 0;
+        for (int p = 0; p < parts.Length; p++)
+        {
+            var piece = ship.Pieces[p];
+            parts[p] = piece.K.ToMesh(Voxel, -piece.Joint) ?? new ArrayMesh();
+            triangles += piece.K.Triangles;
+        }
+        return Built[(model, whole)] = (parts, triangles);
+    }
+
+    /// <summary>The parts of the boat <paramref name="model"/> and where its crew stand, in metres from its middle at the water line; null if it has none.</summary>
+    public static ShipParts? PartsOf(string model)
+    {
+        if (Lay(model, false) is not { } ship) return null;
+        int n = ship.Pieces.Count;
+        var parts = new ShipParts
+        {
+            Kind = new ShipBone[n], Above = new int[n], Joint = new Vector3[n], End = new Vector3[n],
+            Posts = new (ShipPost, Vector3, float, Vector3, int)[ship.Posts.Count],
+            Length = ship.Length * Voxel, Beam = ship.Beam * Voxel, Deck = (ship.Deck - ship.Sink) * Voxel, Tall = ship.Tall * Voxel,
+        };
+        Vector3 At(Vector3 v) => (v - ship.Middle) * Voxel;
+        for (int p = 0; p < n; p++)
+        {
+            var piece = ship.Pieces[p];
+            (parts.Kind[p], parts.Above[p], parts.Joint[p], parts.End[p]) = (piece.Kind, piece.Above, At(piece.Joint), At(piece.End));
+            // The side a sail bellies out to is a side, not a place.
+            if (piece.Kind is ShipBone.LugSail or ShipBone.Jib) parts.End[p].X = piece.End.X;
+        }
+        for (int k = 0; k < parts.Posts.Length; k++)
+        {
+            var (post, at, yaw, hold, on) = ship.Posts[k];
+            parts.Posts[k] = (post, At(at), yaw, At(hold), on);
+        }
+        return parts;
     }
 
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
 
-    /// <summary>A ship being drawn: the kit, its water line and paint, and its hull's lines once laid down.</summary>
+    /// <summary>One part of a ship being drawn: what it is, the part that carries it, the point it turns about, its far end and its shape.</summary>
+    private sealed record Piece(ShipBone Kind, int Above, Vector3 Joint, Vector3 End, LowPolyKit K);
+
+    /// <summary>A ship being drawn: its parts and crew so far, its water line and paint, and its hull's lines once laid down.</summary>
     private sealed class Ship
     {
-        public readonly LowPolyKit K;
+        /// <summary>What is being drawn into: the hull, or the part under way (<see cref="Part"/>).</summary>
+        public LowPolyKit K;
         public readonly int Sink;
         public readonly Paint P;
+        public readonly bool Whole;
+        public readonly Vector3 Middle;
+        public readonly List<Piece> Pieces = new();
+        public readonly List<(ShipPost Post, Vector3 At, float Yaw, Vector3 Hold, int On)> Posts = new();
         public Func<float, float, float> Half = (_, _) => -1;
+        public float Length, Beam, Deck, Tall;
 
-        public Ship(LowPolyKit k, int sink, Paint p) { K = k; Sink = sink; P = p; }
+        public Ship(LowPolyKit k, int sink, Paint p, bool whole, Vector3 middle)
+        {
+            (K, Sink, P, Whole, Middle) = (k, sink, p, whole, middle);
+            Pieces.Add(new Piece(ShipBone.Hull, -1, middle, middle, k));
+        }
+
+        /// <summary>
+        /// Draws a part that moves by itself, carried by part <paramref name="above"/> and turning about <paramref name="joint"/>;
+        /// gives back its number. In a ship made whole it is drawn into the hull with the rest.
+        /// </summary>
+        public int Part(ShipBone kind, int above, Vector3 joint, Vector3 end, Action draw)
+        {
+            if (Whole)
+            {
+                // What comes up only as it sinks, the ball in a gunner's hands and the other side of each sail are not there.
+                if (kind is not (ShipBone.Flotsam or ShipBone.Ball) && !(kind is ShipBone.LugSail or ShipBone.Jib && end.X < 0f)) draw();
+                return 0;
+            }
+            var hull = K;
+            K = new LowPolyKit((uint)(Pieces.Count * 131 + 17));
+            int p = Pieces.Count;
+            Pieces.Add(new Piece(kind, above, joint, end, K));
+            draw();
+            K = hull;
+            return p;
+        }
+
+        public void Post(ShipPost post, Vector3 at, float yaw, Vector3 hold, int on = 0) => Posts.Add((post, at, yaw, hold, on));
     }
 
     // ---- the hull ----------------------------------------------------------------------------------------------
@@ -195,6 +282,7 @@ public static class LowPolyShips
         for (int j = 0; j < n; j++) { ring[j] = sl[j]; ring[2 * n - 1 - j] = sr[j]; }
         s.K.Cap(ring, V(cx, (keel + rail) / 2f, zs + 10), hullD);
         s.Half = Half;
+        if (s.Length <= 0f) (s.Length, s.Beam, s.Deck) = (L, 2f * w, deck);
         return Half;
     }
 
@@ -204,6 +292,7 @@ public static class LowPolyShips
     {
         var top = V(cx, y1, z - (y1 - y0) * rake);
         s.K.Stick(V(cx, y0, z), top, r, r * 0.75f, Wood, 7, WoodD);
+        s.Tall = Math.Max(s.Tall, y1 - s.Sink);
         foreach (float b in bands)
         {
             var p = V(cx, b, z - (b - y0) * rake);
@@ -240,6 +329,93 @@ public static class LowPolyShips
             s.K.Disc(V(cx, ym, zf + 0.35f), Vector3.Back, badge, badge, Gold, 12, 0.3f);
             s.K.Disc(V(cx, ym, zf + 0.6f), Vector3.Back, badge - 1.6f, badge - 1.6f, Team, 12, 0.3f);
         }
+    }
+
+    /// <summary>
+    /// A square sail with its two yards, carried by part <paramref name="mast"/> at <paramref name="zMast"/>: the lower
+    /// yard swings round the mast with the sail on it, the upper one is hoisted up the mast to set it.
+    /// </summary>
+    private static int SquareRig(Ship s, int mast, float cx, float zMast, float z, float y0, float y1, float halfW, float halfTop, float halfFoot, float bulge,
+        float[] bands, float badge = 0f, Action? patch = null)
+    {
+        int yard = s.Part(ShipBone.Yard, mast, V(cx, y0 - 1.5f, zMast), V(cx + halfFoot, y0 - 1.5f, z), () => Yard(s, cx, y0 - 1.5f, z, halfFoot));
+        s.Part(ShipBone.Sail, yard, V(cx, y0, z + 1), V(cx, y1, z + 1), () =>
+        {
+            SquareSail(s, cx, z, y0, y1, halfW, bulge, bands, badge);
+            patch?.Invoke();
+        });
+        s.Part(ShipBone.TopYard, yard, V(cx, y1 + 1.5f, z), V(cx + halfTop, y1 + 1.5f, z), () => Yard(s, cx, y1 + 1.5f, z, halfTop));
+        return yard;
+    }
+
+    /// <summary>
+    /// A fore-and-aft sail with its boom and gaff, carried by part <paramref name="mast"/>: the boom swings out about the mast
+    /// with the sail on it, made twice over, bellied out to either side; <paramref name="badge"/> draws what is on it, on a sail
+    /// bellied out to the side given.
+    /// </summary>
+    private static int GaffRig(Ship s, int mast, float cx, float z, float length, float boom, float deck, float headLuff, float headLeech, float bulge, float rake,
+        float[] bands, Action<int>? badge = null)
+    {
+        float luff = z - (boom - deck) * rake;
+        int spar = s.Part(ShipBone.Boom, mast, V(cx, boom, luff), V(cx, boom, z - length), () =>
+            s.K.Stick(V(cx, boom, luff - 1), V(cx, boom, z - length), 0.8f, 0.7f, WoodD, 5));
+        foreach (int side in new[] { 1, -1 })
+            s.Part(ShipBone.LugSail, spar, V(cx, boom + 2, luff), V(side, headLuff, z - (headLuff - deck) * rake), () =>
+            {
+                ForeAftSail(s, cx, luff - 2, z - length + 2, boom + 2, headLuff - 1, headLeech + 4, side * bulge, rake, bands);
+                badge?.Invoke(side);
+            });
+        float at = z - (headLuff - deck) * rake;
+        s.Part(ShipBone.Gaff, spar, V(cx, headLuff, at), V(cx, headLeech + 6, z - length + 4), () =>
+            s.K.Stick(V(cx, headLuff, at - 1), V(cx, headLeech + 6, z - length + 4), 0.7f, 0.6f, WoodD, 5));
+        return spar;
+    }
+
+    /// <summary>A headsail between three points, carried by part <paramref name="mast"/>, made for either side.</summary>
+    private static void HeadSail(Ship s, int mast, Vector3 top, Vector3 footA, Vector3 footB, float bulge)
+    {
+        foreach (int side in new[] { 1, -1 })
+            s.Part(ShipBone.Jib, mast, footB, V(side, top.Y, top.Z), () => Jib(s, top, footA, footB, side * bulge));
+    }
+
+    /// <summary>A ship's wheel on its stand, turning about its hub.</summary>
+    private static void Wheel(Ship s, Vector3 hub, float r, float foot)
+    {
+        foreach (int side in new[] { -1, 1 })
+            s.K.Stick(V(hub.X + side * 2.6f, foot, hub.Z + 2.5f), V(hub.X + side * 1.2f, hub.Y + 1, hub.Z + 2.5f), 1.1f, 0.9f, Beam, 5, BeamD);
+        s.Part(ShipBone.Wheel, 0, hub, hub + V(0, r, 0), () =>
+        {
+            const int N = 8;
+            var rim = new Vector3[N + 1];
+            for (int k = 0; k <= N; k++) rim[k] = hub + V(MathF.Sin(k * MathF.Tau / N), MathF.Cos(k * MathF.Tau / N), 0) * r;
+            s.K.Path(rim, 0.8f, 0.8f, Wood, 5);
+            for (int k = 0; k < N; k++)
+            {
+                var way = (rim[k] - hub) / r;
+                s.K.Stick(hub, hub + way * (r + 2.6f), 0.45f, 0.55f, k == 0 ? Gold : WoodD, 4);
+            }
+            s.K.Stick(hub - V(0, 0, 1.2f), hub + V(0, 0, 1.6f), 1.5f, 1.5f, IronL, 6);
+        });
+    }
+
+    /// <summary>What floats up where it went down: planks out of its sides, a keg and a crate.</summary>
+    private static void Wreckage(Ship s, float cx, float zs, float zb, float w)
+    {
+        float y = s.Sink, L = zb - zs;
+        var bits = new List<(Vector3 At, Action<Vector3> Draw)>
+        {
+            (V(cx - 0.8f * w, y, zs + 0.3f * L), at => s.K.Block(at + V(-2.2f, -0.6f, -11), at + V(2.2f, 0.7f, 11), s.P.Hull, 0.3f, rough: 0.1f)),
+            (V(cx + 0.7f * w, y, zs + 0.55f * L), at => s.K.Block(at + V(-1.8f, -0.6f, -8), at + V(1.8f, 0.6f, 8), s.P.HullD, 0.3f, rough: 0.1f)),
+            (V(cx - 0.3f * w, y, zs + 0.72f * L), at => s.K.Keg(at + V(0, -2.5f, 0), 3.2f, 6f, Wood, IronD)),
+            (V(cx + 0.4f * w, y, zs + 0.2f * L), at => Crate(s, at + V(-3, -2.2f, -3), at + V(3, 2.6f, 3))),
+            (V(cx + 0.1f * w, y, zs + 0.45f * L), at =>
+            {
+                // A broken spar with a rag of sail still on it.
+                s.K.Stick(at + V(-13, 0, 0), at + V(12, 0.4f, 2), 0.9f, 0.7f, Wood, 6, WoodD);
+                s.K.TwoSided(at + V(-9, 0.6f, 0), at + V(7, 0.6f, 1), at + V(5, 0.2f, 10), at + V(-6, 0.3f, 8), s.P.Sail);
+            }),
+        };
+        foreach (var (at, draw) in bits) s.Part(ShipBone.Flotsam, 0, at, at, () => draw(at));
     }
 
     /// <summary>A fore-and-aft sail in the plane x = cx (ships.py's fore_aft_sail): luff on the mast, leech aft, bellied to one side.</summary>
@@ -279,33 +455,51 @@ public static class LowPolyShips
         s.K.TwoSided(mid, mAB, footB, s.P.Sail); s.K.TwoSided(mid, footB, mTB, s.P.SailD);
     }
 
-    /// <summary>A pennant in the owner's colour streaming aft from a masthead, waving.</summary>
-    private static void Pennant(Ship s, float x, float y, float z, float length, float h = 3f)
+    /// <summary>A pennant in the owner's colour streaming aft from a masthead, waving: a chain of lengths, carried by part <paramref name="on"/>.</summary>
+    private static void Pennant(Ship s, int on, float x, float y, float z, float length, float h = 3f)
     {
-        const int N = 8;
-        for (int k = 0; k < N; k++)
+        const int N = 8, Lengths = 4;
+        for (int c = 0; c < Lengths; c++)
         {
-            float a = k / (float)N, b = (k + 1) / (float)N;
-            float ya = y + 1.5f * MathF.Sin(a * length * 0.45f), yb = y + 1.5f * MathF.Sin(b * length * 0.45f);
-            float ha = h * (1 - a), hb = h * (1 - b);
-            float xa = x + 0.8f * MathF.Sin(a * 5f), xb = x + 0.8f * MathF.Sin(b * 5f);
-            s.K.TwoSided(V(xa, ya, z - a * length), V(xb, yb, z - b * length), V(xb, yb + hb, z - b * length), V(xa, ya + ha, z - a * length),
-                k % 2 == 0 ? Team : TeamDark);
+            int from = c * N / Lengths;
+            float at = z - from / (float)N * length;
+            on = s.Part(ShipBone.Cloth, on, V(x, y, at), V(x, y, z - (from + N / Lengths) / (float)N * length), () =>
+            {
+                for (int k = from; k < from + N / Lengths; k++)
+                {
+                    float a = k / (float)N, b = (k + 1) / (float)N;
+                    float ya = y + 1.5f * MathF.Sin(a * length * 0.45f), yb = y + 1.5f * MathF.Sin(b * length * 0.45f);
+                    float ha = h * (1 - a), hb = h * (1 - b);
+                    s.K.TwoSided(V(x, ya, z - a * length), V(x, yb, z - b * length), V(x, yb + hb, z - b * length), V(x, ya + ha, z - a * length),
+                        k % 2 == 0 ? Team : TeamDark);
+                }
+            });
         }
     }
 
-    /// <summary>A flag on its staff, rippling aft: the owner's colour with a gold stripe (or the given colours).</summary>
-    private static void Flag(Ship s, float x, float y, float z, float w, float h, Color? cloth = null, Color? stripe = null)
+    /// <summary>
+    /// A flag on its staff, rippling: the owner's colour with a gold stripe (or the given colours), a chain of lengths, carried by
+    /// part <paramref name="on"/>; <paramref name="badge"/> draws what is on it, on the length in its middle.
+    /// </summary>
+    private static void Flag(Ship s, int on, float x, float y, float z, float w, float h, Color? cloth = null, Color? stripe = null, Action? badge = null)
     {
-        const int NU = 6, NV = 3;
-        var p = new Vector3[NU + 1, NV + 1];
-        for (int i = 0; i <= NU; i++)
-        for (int j = 0; j <= NV; j++)
+        const int NU = 6, NV = 3, Lengths = 3;
+        for (int c = 0; c < Lengths; c++)
         {
-            float a = i / (float)NU;
-            p[i, j] = V(x + 1.2f * MathF.Sin(a * 4f), y - h + h * j / NV + 1.2f * MathF.Sin(a * 3.5f), z - a * w);
+            int from = c * NU / Lengths, n = NU / Lengths, length = c;
+            on = s.Part(ShipBone.Cloth, on, V(x, y, z - from / (float)NU * w), V(x, y, z - (from + n) / (float)NU * w), () =>
+            {
+                var p = new Vector3[n + 1, NV + 1];
+                for (int i = 0; i <= n; i++)
+                for (int j = 0; j <= NV; j++)
+                {
+                    float a = (from + i) / (float)NU;
+                    p[i, j] = V(x, y - h + h * j / NV + 1.2f * MathF.Sin(a * 3.5f), z - a * w);
+                }
+                s.K.Sheet(p, (i, j) => j == 1 ? stripe ?? Gold : cloth ?? ((from + i) % 2 == 0 ? Team : TeamDark));
+                if (length == 1) badge?.Invoke();
+            });
         }
-        s.K.Sheet(p, (i, j) => j == 1 ? stripe ?? Gold : cloth ?? (i % 2 == 0 ? Team : TeamDark));
     }
 
     /// <summary>A ship's lantern: an iron cage round a lit glass, a ring on top.</summary>
@@ -343,8 +537,13 @@ public static class LowPolyShips
         }
     }
 
-    private static void Rudder(Ship s, float cx, float y0, float y1, float zs, float depth = 4f, float thick = 1.5f) =>
-        s.K.Block(V(cx - thick / 2, y0, zs - depth), V(cx + thick / 2, y1, zs - 0.5f), Beam, 0.3f, 0.2f);
+    /// <summary>The rudder on the stern, and the <paramref name="tiller"/> that turns it, from its head to where a hand holds it, if it has one.</summary>
+    private static void Rudder(Ship s, float cx, float y0, float y1, float zs, float depth = 4f, float thick = 1.5f, Vector3? tiller = null) =>
+        s.Part(ShipBone.Rudder, 0, V(cx, y0, zs - 0.5f), tiller ?? V(cx, y1, zs - 0.5f), () =>
+        {
+            s.K.Block(V(cx - thick / 2, y0, zs - depth), V(cx + thick / 2, y1, zs - 0.5f), Beam, 0.3f, 0.2f);
+            if (tiller is { } hand) s.K.Stick(V(cx, y1 - 0.6f, zs - 1.5f), hand, 0.8f, 0.55f, WoodD, 5);
+        });
 
     private static void Bowsprit(Ship s, float cx, Vector3 from, Vector3 to, float r = 1f) =>
         s.K.Stick(from, to, r, r * 0.6f, WoodD, 6);
@@ -371,82 +570,101 @@ public static class LowPolyShips
         }
         Rudder(s, cx, 2, deck + 4, zs);
         LanternPost(s, cx, deck + 13, deck + 22, zs + 1);
+        // The helm on the sterncastle.
+        var hub = V(cx, deck + 23, 42);
+        Wheel(s, hub, 6.5f, deck + 9);
+        s.Post(ShipPost.Helm, V(cx, deck + 9, 32.5f), 0f, hub);
         // The bow: stem, bowsprit and a gilded figurehead.
         s.K.Stick(V(cx, deck - 2, zb - 1), V(cx, deck + 8, zb + 1.5f), 1.5f, 1.2f, Beam, 5);
         Bowsprit(s, cx, V(cx, deck + 6, zb - 8), V(cx, deck + 16, zb + 22));
         s.K.Blob(V(cx, deck + 3, zb + 3), V(2.5f, 4f, 3f), Gold, GoldD);
         s.K.Blob(V(cx, deck + 9, zb + 4), V(2f, 2.4f, 2.2f), Gold, GoldD);
-        // Masts, yards and sails.
-        Mast(s, cx, 128, deck, deck + 112, 2.2f, 0, deck + 34, deck + 70);
-        Mast(s, cx, 64, deck, deck + 122, 2.4f, 0, deck + 34, deck + 76);
-        foreach (var (z, sailTop, sailBot, hw) in new[] { (128f, deck + 102, deck + 44, 32f), (64f, deck + 112, deck + 46, 36f) })
+        // Masts, yards and sails: shrouds from each masthead to the bulwarks, stays fore and aft.
+        foreach (var (z, mastTop, sailTop, sailBot, hw) in new[] { (128f, deck + 112, deck + 102, deck + 44, 32f), (64f, deck + 122, deck + 112, deck + 46, 36f) })
         {
-            Yard(s, cx, sailTop + 1.5f, z + 3, hw + 2);
-            Yard(s, cx, sailBot - 1.5f, z + 3, hw + 4);
-            SquareSail(s, cx, z + 3, sailBot, sailTop, hw, 9, new[] { 0.12f, 0.88f }, z == 64 ? 13 : 0);
+            bool main = z == 64;
+            int mast = s.Part(ShipBone.Mast, 0, V(cx, deck, z), V(cx, mastTop, z), () =>
+            {
+                Mast(s, cx, z, deck, mastTop, main ? 2.4f : 2.2f, 0, deck + 34, deck + (main ? 76 : 70));
+                // The crow's nest on the main mast.
+                if (main) s.K.Keg(V(cx, deck + 91, 64), 8f, 8f, Beam, BeamD, 10);
+                foreach (float dz in new[] { -10f, -3f, 4f })
+                    foreach (int side in new[] { -1, 1 })
+                        Line(s, V(cx, mastTop - 12, z), V(cx + side * (half(z + dz, deck + 5) - 1), deck + 5, z + dz));
+                if (main)
+                {
+                    Line(s, V(cx, deck + 118, 64), V(cx, deck + 104, 128));
+                    Line(s, V(cx, deck + 118, 64), V(cx, deck + 14, zs + 4));
+                }
+                else Line(s, V(cx, deck + 108, 128), V(cx, deck + 15, zb + 20));
+                // The halyard its yard is hauled up by.
+                Line(s, V(cx, mastTop - 5, z - 2.5f), V(cx, deck + 3, z - 5), Rope);
+            });
+            SquareRig(s, mast, cx, z, z + 3, sailBot, sailTop, hw, hw + 2, hw + 4, 9, new[] { 0.12f, 0.88f }, main ? 13 : 0);
+            Pennant(s, mast, cx, mastTop + 1, z, main ? 32 : 26);
+            s.Post(ShipPost.Halyard, V(cx, deck, z - 13), 0f, V(cx, deck + 24, z - 5));
+            if (main) s.Post(ShipPost.Lookout, V(cx, deck + 91.5f, 60), 0f, V(cx, deck + 99, 72), mast);
         }
-        // The crow's nest on the main mast.
-        s.K.Keg(V(cx, deck + 96, 64), 6.5f, 4f, Beam, BeamD, 10);
-        // Shrouds from each masthead to the bulwarks, stays fore and aft.
-        foreach (var (z, top) in new[] { (128f, deck + 112f), (64f, deck + 122f) })
-            foreach (float dz in new[] { -10f, -3f, 4f })
-                foreach (int side in new[] { -1, 1 })
-                    Line(s, V(cx, top - 12, z), V(cx + side * (half(z + dz, deck + 5) - 1), deck + 5, z + dz));
-        Line(s, V(cx, deck + 108, 128), V(cx, deck + 15, zb + 20));
-        Line(s, V(cx, deck + 118, 64), V(cx, deck + 104, 128));
-        Line(s, V(cx, deck + 118, 64), V(cx, deck + 14, zs + 4));
-        Pennant(s, cx, deck + 113, 128, 26);
-        Pennant(s, cx, deck + 123, 64, 32);
-        s.K.Stick(V(cx, deck + 13, zs + 6), V(cx, deck + 41, zs + 6), 0.5f, 0.4f, WoodD, 4);
-        Flag(s, cx, deck + 40, zs + 5, 18, 11);
+        s.K.Stick(V(cx, deck + 9, zs + 6), V(cx, deck + 45, zs + 6), 0.5f, 0.4f, WoodD, 4);
+        Flag(s, 0, cx, deck + 45, zs + 5, 18, 11);
         Shields(s, cx, deck + 2, zs + 36, zb - 30, 9, 3);
-        foreach (float z in new[] { 40f, 150f })
-        {
-            s.K.Keg(V(cx, deck, z), 4f, 3.5f, C(150, 104, 60), C(110, 74, 40));
-            s.K.Stick(V(cx - 4.5f, deck + 1, z), V(cx + 4.5f, deck + 1, z), 0.4f, 0.4f, IronD, 4);
-        }
+        s.K.Keg(V(cx, deck, 150), 4f, 3.5f, C(150, 104, 60), C(110, 74, 40));
+        s.K.Stick(V(cx - 4.5f, deck + 1, 150), V(cx + 4.5f, deck + 1, 150), 0.4f, 0.4f, IronD, 4);
+        Wreckage(s, cx, zs, zb, 26);
     }
 
     private static void FishingBoat(Ship s)
     {
         float cx = 20, zs = 10, zb = 94, deck = s.Sink + 5;
         var half = Hull(s, cx, zs, zb, 15, 0, deck, deck + 4, bow: 0.66f, sternW: 0.7f, open: true);
-        foreach (float z in new[] { 34f, 62f })
+        foreach (float z in new[] { 32f, 62f })
         {
             float h = half(z, deck) - 1;
             s.K.Block(V(cx - h, deck + 0.5f, z), V(cx + h, deck + 1.6f, z + 3), Beam, 0.2f);
         }
-        Mast(s, cx, 60, 3, deck + 84, 1.4f);
-        Yard(s, cx, deck + 78, 62, 20);
-        Yard(s, cx, deck + 26, 62, 22);
-        SquareSail(s, cx, 62, deck + 26, deck + 78, 20, 6, new[] { 0.3f });
-        // Patches on the sail.
-        s.K.TwoSided(V(cx - 12, deck + 57, 63.5f + 5.2f), V(cx - 6, deck + 57, 63.5f + 5.6f), V(cx - 6, deck + 63, 63.5f + 5.6f), V(cx - 12, deck + 63, 63.5f + 5.2f), C(196, 170, 120));
-        Line(s, V(cx, deck + 82, 60), V(cx, deck + 4, zb - 2));
-        Line(s, V(cx, deck + 82, 60), V(cx, deck + 4, zs + 2));
-        Pennant(s, cx, deck + 85, 60, 14, 2);
-        // The fisherman in a yellow sou'wester at the tiller.
-        float fz = 22;
-        s.K.Stick(V(cx - 3, deck + 2, fz + 6), V(cx - 3, deck + 6, fz), 1.6f, 1.6f, C(70, 64, 60), 5);
-        s.K.Stick(V(cx + 3, deck + 2, fz + 6), V(cx + 3, deck + 6, fz), 1.6f, 1.6f, C(70, 64, 60), 5);
-        s.K.Blob(V(cx, deck + 13, fz), V(5f, 8f, 4f), Smock, sides: 8);
-        s.K.Stick(V(cx + 4, deck + 17, fz), V(cx + 6, deck + 9, fz - 6), 1.5f, 1.3f, Smock, 5);
-        s.K.Blob(V(cx, deck + 24, fz), V(3.4f, 3.6f, 3.4f), Skin, sides: 7);
-        s.K.Blob(V(cx, deck + 27, fz - 1), V(5f, 1.6f, 5.5f), Sou, sides: 8);
-        s.K.Blob(V(cx, deck + 28.5f, fz - 0.5f), V(3f, 1.8f, 3f), Sou, sides: 7);
-        Rudder(s, cx, 2, deck + 6, zs, 5, 1.2f);
-        s.K.Stick(V(cx, deck + 8, zs - 2), V(cx + 6, deck + 9, fz - 6), 0.6f, 0.5f, WoodD, 4);
-        // The basket of fish amidships.
-        s.K.Keg(V(cx, 5, 49.5f), 5.5f, 6f, Wicker, C(140, 108, 60), 9);
-        s.K.Plate(V(cx, 10.6f, 49.5f), 4.4f, 4.4f, 0.6f, Fish, 8, 0.2f);
-        // The net over the starboard side, cork floats along its top.
-        for (float z = 30; z < 76; z += 9)
+        int mast = s.Part(ShipBone.Mast, 0, V(cx, 3, 60), V(cx, deck + 84, 60), () =>
         {
-            float ha = half(z, deck + 3), hb = half(z + 9, deck + 3);
-            s.K.TwoSided(V(cx + ha + 1, deck + 5, z), V(cx + hb + 1, deck + 5, z + 9), V(cx + hb + 3.5f, 1, z + 9), V(cx + ha + 3.5f, 1, z), Net);
-            s.K.Blob(V(cx + ha + 1.5f, deck + 5.3f, z + 4.5f), V(1f, 0.7f, 1f), Cork, sides: 5);
+            Mast(s, cx, 60, 3, deck + 84, 1.4f);
+            Line(s, V(cx, deck + 82, 60), V(cx, deck + 4, zb - 2));
+            Line(s, V(cx, deck + 82, 60), V(cx, deck + 4, zs + 2));
+        });
+        SquareRig(s, mast, cx, 60, 62, deck + 27.5f, deck + 76.5f, 20, 20, 22, 6, new[] { 0.3f }, 0f, () =>
+            // Patches on the sail.
+            s.K.TwoSided(V(cx - 12, deck + 57, 63.5f + 5.2f), V(cx - 6, deck + 57, 63.5f + 5.6f), V(cx - 6, deck + 63, 63.5f + 5.6f), V(cx - 12, deck + 63, 63.5f + 5.2f), C(196, 170, 120)));
+        Pennant(s, mast, cx, deck + 85, 60, 14, 2);
+        if (s.Whole)
+        {
+            // The fisherman in a yellow sou'wester at the tiller, for a boat with nobody else in it.
+            float fz = 22;
+            s.K.Stick(V(cx - 3, deck + 2, fz + 6), V(cx - 3, deck + 6, fz), 1.6f, 1.6f, C(70, 64, 60), 5);
+            s.K.Stick(V(cx + 3, deck + 2, fz + 6), V(cx + 3, deck + 6, fz), 1.6f, 1.6f, C(70, 64, 60), 5);
+            s.K.Blob(V(cx, deck + 13, fz), V(5f, 8f, 4f), Smock, sides: 8);
+            s.K.Stick(V(cx + 4, deck + 17, fz), V(cx + 6, deck + 9, fz - 6), 1.5f, 1.3f, Smock, 5);
+            s.K.Blob(V(cx, deck + 24, fz), V(3.4f, 3.6f, 3.4f), Skin, sides: 7);
+            s.K.Blob(V(cx, deck + 27, fz - 1), V(5f, 1.6f, 5.5f), Sou, sides: 8);
+            s.K.Blob(V(cx, deck + 28.5f, fz - 0.5f), V(3f, 1.8f, 3f), Sou, sides: 7);
         }
+        // One at the tiller, one at the net.
+        var hand = V(cx + 3, deck + 10, zs + 16);
+        Rudder(s, cx, 2, deck + 8, zs, 5, 1.2f, hand);
+        s.Post(ShipPost.Helm, V(cx - 4, 5, zs + 13), 0.15f, hand);
+        // The basket of fish amidships.
+        s.K.Keg(V(cx - 3, 5, 50.5f), 5.5f, 6f, Wicker, C(140, 108, 60), 9);
+        s.K.Plate(V(cx - 3, 10.6f, 50.5f), 4.4f, 4.4f, 0.6f, Fish, 8, 0.2f);
+        // The net over the starboard side, cork floats along its top.
+        float rail = cx + half(44, deck + 3) + 1;
+        s.Part(ShipBone.Net, 0, V(rail, deck + 5, 43), V(rail + 2.5f, 1, 43), () =>
+        {
+            for (float z = 25; z < 61; z += 9)
+            {
+                float ha = half(z, deck + 3), hb = half(z + 9, deck + 3);
+                s.K.TwoSided(V(cx + ha + 1, deck + 5, z), V(cx + hb + 1, deck + 5, z + 9), V(cx + hb + 3.5f, 1, z + 9), V(cx + ha + 3.5f, 1, z), Net);
+                s.K.Blob(V(cx + ha + 1.5f, deck + 5.3f, z + 4.5f), V(1f, 0.7f, 1f), Cork, sides: 5);
+            }
+        });
+        s.Post(ShipPost.Net, V(cx + 5, 5, 42), MathF.PI / 2f, V(rail, deck + 5.5f, 42));
         LanternPost(s, cx - 8, deck, deck + 22, zs + 4);
+        Wreckage(s, cx, zs, zb, 13);
     }
 
     private static void Schooner(Ship s)
@@ -454,45 +672,56 @@ public static class LowPolyShips
         float cx = 22, zs = 16, zb = 166, deck = s.Sink + 10;
         var half = Hull(s, cx, zs, zb, 18, 0, deck, deck + 4, bow: 0.55f, sternW: 0.72f);
         Rudder(s, cx, 2, deck + 3, zs);
+        var hub = V(cx, deck + 14, 38);
+        Wheel(s, hub, 6f, deck);
+        s.Post(ShipPost.Helm, V(cx, deck, 28.5f), 0f, hub);
         Bowsprit(s, cx, V(cx, deck + 3, zb - 4), V(cx, deck + 9.6f, zb + 30), 0.9f);
         const float rake = 0.09f;
-        Mast(s, cx, 118, deck, deck + 108, 1.6f, rake, deck + 46);
-        Mast(s, cx, 60, deck, deck + 120, 1.8f, rake, deck + 52);
         var fore = V(cx, deck + 108, 118 - 108 * rake);
         var main = V(cx, deck + 120, 60 - 120 * rake);
+        int foremast = 0;
         foreach (var (z, top, length) in new[] { (118f, fore, 46f), (60f, main, 54f) })
         {
-            float boom = deck + 14;
-            s.K.Stick(V(cx, boom, z - 1), V(cx, boom, z - length), 0.8f, 0.7f, WoodD, 5);
-            float headLuff = top.Y - 18, headLeech = top.Y - 4;
-            s.K.Stick(V(cx, headLuff, z - (headLuff - deck) * rake - 1), V(cx, headLeech + 6, z - length + 4), 0.7f, 0.6f, WoodD, 5);
-            ForeAftSail(s, cx, z - 2, z - length + 2, boom + 2, headLuff - 1, headLeech + 4, 4, rake, new[] { 0.62f });
+            bool aft = z == 60;
+            int mast = s.Part(ShipBone.Mast, 0, V(cx, deck, z), top, () =>
+            {
+                Mast(s, cx, z, deck, top.Y, aft ? 1.8f : 1.6f, rake, deck + (aft ? 52 : 46));
+                foreach (int side in new[] { -1, 1 })
+                    Line(s, top - V(0, 20, 0), V(cx + side * (half(z - 6, deck + 4) - 1), deck + 4, z - 6));
+                if (aft) Line(s, main - V(0, 6, 0), fore - V(0, 10, 0));
+                else Line(s, fore - V(0, 8, 0), V(cx, deck + 9, zb + 28));
+                // The halyard its gaff is hauled up by, before the mast.
+                Line(s, top - V(0, 12, -1.5f), V(cx, deck + 3, z + 5), Rope);
+            });
+            if (!aft) foremast = mast;
+            // The booms swing over the heads of those on deck.
+            GaffRig(s, mast, cx, z, length, deck + 34, deck, top.Y - 18, top.Y - 4, 5, rake, new[] { 0.62f });
+            Pennant(s, mast, cx, top.Y + 1, top.Z, aft ? 30 : 22, aft ? 3 : 2);
         }
-        Jib(s, V(cx, fore.Y - 20, fore.Z + 2), V(cx, deck + 6, 122), V(cx, deck + 9, zb + 26), 3);
-        Line(s, fore - V(0, 8, 0), V(cx, deck + 9, zb + 28));
-        Line(s, main - V(0, 6, 0), fore - V(0, 10, 0));
-        foreach (var (z, top) in new[] { (118f, fore), (60f, main) })
-            foreach (int side in new[] { -1, 1 })
-                Line(s, top - V(0, 20, 0), V(cx + side * (half(z - 6, deck + 4) - 1), deck + 4, z - 6));
-        Pennant(s, cx, main.Y + 1, main.Z, 30);
-        Pennant(s, cx, fore.Y + 1, fore.Z, 22, 2);
+        s.Post(ShipPost.Halyard, V(cx, deck, 73), MathF.PI, V(cx, deck + 24, 65));
+        HeadSail(s, foremast, V(cx, fore.Y - 20, fore.Z + 2), V(cx, deck + 6, 122), V(cx, deck + 9, zb + 26), 4);
         // The deck crossbow on its swivel post at the bow.
         float bz = 148;
         s.K.Stick(V(cx, deck, bz), V(cx, deck + 8.5f, bz), 2.2f, 1.8f, Beam, 6);
-        s.K.Block(V(cx - 2, deck + 8.5f, bz - 10), V(cx + 2, deck + 11.5f, bz + 14), Wood, 0.4f);
-        foreach (int side in new[] { -1, 1 })
+        s.Part(ShipBone.Gun, 0, V(cx, deck + 10, bz), V(cx, deck + 12.2f, bz + 17), () =>
         {
-            s.K.Path(new[] { V(cx + side * 2, deck + 10.5f, bz + 12), V(cx + side * 9, deck + 10.5f, bz + 10.5f), V(cx + side * 16, deck + 10.5f, bz + 4.5f) }, 0.7f, 0.5f, Iron, 4);
-            Line(s, V(cx + side * 16, deck + 11, bz + 4), V(cx, deck + 12, bz - 6), C(230, 220, 190));
-        }
-        s.K.Stick(V(cx, deck + 12.2f, bz - 4), V(cx, deck + 12.2f, bz + 17), 0.5f, 0f, IronL, 4);
+            s.K.Block(V(cx - 2, deck + 8.5f, bz - 10), V(cx + 2, deck + 11.5f, bz + 14), Wood, 0.4f);
+            foreach (int side in new[] { -1, 1 })
+            {
+                s.K.Path(new[] { V(cx + side * 2, deck + 10.5f, bz + 12), V(cx + side * 9, deck + 10.5f, bz + 10.5f), V(cx + side * 16, deck + 10.5f, bz + 4.5f) }, 0.7f, 0.5f, Iron, 4);
+                Line(s, V(cx + side * 16, deck + 11, bz + 4), V(cx, deck + 12, bz - 6), C(230, 220, 190));
+            }
+            s.K.Stick(V(cx, deck + 12.2f, bz - 4), V(cx, deck + 12.2f, bz + 17), 0.5f, 0f, IronL, 4);
+        });
+        s.Post(ShipPost.Gunner, V(cx, deck, bz - 17), 0f, V(cx, deck + 11, bz - 10));
         // The cargo amidships under a tarpaulin in the owner's colour.
-        Crate(s, V(cx - 7, deck, 78), V(cx - 1, deck + 7, 88));
-        Crate(s, V(cx + 1, deck, 80), V(cx + 7, deck + 6, 90));
-        s.K.Blob(V(cx - 3, deck + 4, 97), V(4f, 3.2f, 4f), Sack, sides: 7);
-        s.K.Blob(V(cx + 4, deck + 4, 99), V(4f, 3.2f, 4f), Sack, sides: 7);
-        s.K.Tent(V(cx - 8, deck + 0.3f, 76), V(cx + 8.5f, deck + 14.5f, 86) - V(0, 0, 0), Team, TeamDark, TeamDark);
+        Crate(s, V(cx - 7, deck, 82), V(cx - 1, deck + 7, 92));
+        Crate(s, V(cx + 1, deck, 84), V(cx + 7, deck + 6, 94));
+        s.K.Blob(V(cx - 3, deck + 4, 101), V(4f, 3.2f, 4f), Sack, sides: 7);
+        s.K.Blob(V(cx + 4, deck + 4, 103), V(4f, 3.2f, 4f), Sack, sides: 7);
+        s.K.Tent(V(cx - 8, deck + 0.3f, 80), V(cx + 8.5f, deck + 14.5f, 90), Team, TeamDark, TeamDark);
         LanternPost(s, cx, deck + 4, deck + 18, zs + 2);
+        Wreckage(s, cx, zs, zb, 18);
     }
 
     private static void BombardShip(Ship s)
@@ -519,29 +748,46 @@ public static class LowPolyShips
         }
         Rudder(s, cx, 2, deck + 8, zs, 6, 3);
         foreach (int side in new[] { -1, 1 }) LanternPost(s, cx + side * 30, deck + 24, deck + 32, zs + 2);
+        var hub = V(cx, deck + 33, 66);
+        Wheel(s, hub, 7f, deck + 18);
+        s.Post(ShipPost.Helm, V(cx, deck + 18, 56), 0f, hub);
         // The great mast, yards and sail.
-        Mast(s, cx, 112, deck, deck + 150, 3.4f, 0, deck + 46, deck + 90, deck + 124);
-        Yard(s, cx, deck + 138.5f, 116, 56);
-        Yard(s, cx, deck + 62.5f, 116, 60);
-        SquareSail(s, cx, 116, deck + 64, deck + 137, 54, 12, new[] { 0.1f, 0.9f }, 20);
-        foreach (float dz in new[] { -16f, -6f, 6f })
-            foreach (int side in new[] { -1, 1 })
-                Line(s, V(cx, deck + 130, 112), V(cx + side * (half(112 + dz, deck + 7) - 1), deck + 7, 112 + dz));
-        Line(s, V(cx, deck + 142, 112), V(cx, deck + 10, zb - 4));
-        Line(s, V(cx, deck + 142, 112), V(cx, deck + 26, zs + 8));
-        Pennant(s, cx, deck + 151, 112, 44, 4);
-        s.K.Stick(V(cx, deck + 24, zs + 10), V(cx, deck + 65, zs + 10), 0.6f, 0.5f, WoodD, 4);
-        Flag(s, cx, deck + 64, zs + 9, 28, 17);
+        int mast = s.Part(ShipBone.Mast, 0, V(cx, deck, 112), V(cx, deck + 150, 112), () =>
+        {
+            Mast(s, cx, 112, deck, deck + 150, 3.4f, 0, deck + 46, deck + 90, deck + 124);
+            foreach (float dz in new[] { -16f, -6f, 6f })
+                foreach (int side in new[] { -1, 1 })
+                    Line(s, V(cx, deck + 130, 112), V(cx + side * (half(112 + dz, deck + 7) - 1), deck + 7, 112 + dz));
+            Line(s, V(cx, deck + 142, 112), V(cx, deck + 10, zb - 4));
+            Line(s, V(cx, deck + 142, 112), V(cx, deck + 26, zs + 8));
+            foreach (int side in new[] { -1, 1 }) Line(s, V(cx + side * 2, deck + 141, 109), V(cx + side * 9, deck + 3, 105), Rope);
+        });
+        SquareRig(s, mast, cx, 112, 116, deck + 64, deck + 137, 54, 56, 60, 12, new[] { 0.1f, 0.9f }, 20);
+        Pennant(s, mast, cx, deck + 151, 112, 44, 4);
+        foreach (int side in new[] { -1, 1 }) s.Post(ShipPost.Halyard, V(cx + side * 9, deck, 97), 0f, V(cx + side * 9, deck + 24, 105));
+        s.K.Stick(V(cx, deck + 18, zs + 10), V(cx, deck + 65, zs + 10), 0.6f, 0.5f, WoodD, 4);
+        Flag(s, 0, cx, deck + 64, zs + 9, 28, 17);
         // The bombard on its bed on the foredeck, its mouth over the bow.
         float by = deck + 14, bz0 = 160, bz1 = 232;
-        s.K.Block(V(cx - 14, deck, bz0 - 4), V(cx + 14, deck + 5.5f, bz1 - 26), Beam, 0.6f, 0.5f);
-        s.K.Stick(V(cx, by, bz0), V(cx, by, bz0 + 14), 9.5f, 9.5f, Iron, 10, IronD);
-        s.K.Stick(V(cx, by, bz0 + 14), V(cx, by, bz1), 7.5f, 7.5f, Iron, 10, Dark);
-        for (float z = bz0 + 14; z < bz1; z += 12) s.K.Stick(V(cx, by, z), V(cx, by, z + 3), 8.7f, 8.7f, IronL, 10);
-        s.K.Blob(V(cx, by, bz0 - 1), V(6f, 6f, 4f), IronD, Iron, 8);
-        foreach (var (dx, dy, dz) in new[] { (-24f, 0f, 176f), (-16f, 0f, 176f), (-20f, 0f, 184f), (-20f, 7f, 180f), (24f, 0f, 176f), (16f, 0f, 176f) })
+        s.K.Block(V(cx - 14, deck, bz0 - 12), V(cx + 14, deck + 5.5f, bz1 - 26), Beam, 0.6f, 0.5f);
+        foreach (int side in new[] { -1, 1 }) s.K.Block(V(cx + side * 9 - 1.6f, deck + 5.3f, bz0 - 11), V(cx + side * 9 + 1.6f, deck + 7.2f, bz1 - 28), BeamD, 0.3f);
+        s.Part(ShipBone.Gun, 0, V(cx, by, bz0), V(cx, by, bz1), () =>
+        {
+            // The sledge it slides on.
+            s.K.Block(V(cx - 7.5f, deck + 5.6f, bz0 + 1), V(cx + 7.5f, deck + 8.5f, bz0 + 40), Wood, 0.5f, 0.2f);
+            s.K.Stick(V(cx, by, bz0), V(cx, by, bz0 + 14), 9.5f, 9.5f, Iron, 10, IronD);
+            s.K.Stick(V(cx, by, bz0 + 14), V(cx, by, bz1), 7.5f, 7.5f, Iron, 10, Dark);
+            for (float z = bz0 + 14; z < bz1; z += 12) s.K.Stick(V(cx, by, z), V(cx, by, z + 3), 8.7f, 8.7f, IronL, 10);
+            s.K.Blob(V(cx, by, bz0 - 1), V(6f, 6f, 4f), IronD, Iron, 8);
+        });
+        foreach (var (dx, dy, dz) in new[] { (-24f, 0f, 176f), (-16f, 0f, 176f), (-20f, 0f, 184f), (-20f, 7f, 180f), (24f, 0f, 176f), (24f, 0f, 185f) })
             s.K.Rock(V(cx + dx, deck + 4.2f + dy, dz), V(4.2f, 4.2f, 4.2f), Stone, 0.08f, sides: 7);
+        var ball = V(cx + 24, deck + 10.5f, 180);
+        s.Part(ShipBone.Ball, 0, ball, ball, () => s.K.Rock(ball, V(4.2f, 4.2f, 4.2f), Stone, 0.08f, sides: 7));
+        s.Post(ShipPost.Gunner, V(cx - 5, deck, bz0 - 20), 0f, V(cx, by + 9, bz0 + 6));
+        s.Post(ShipPost.Loader, V(cx + 20, deck, 168), 0f, ball);
         Shields(s, cx, deck + 3, zs + 60, zb - 50, 12, 4);
+        Wreckage(s, cx, zs, zb, 44);
     }
 
     private static void PirateSloop(Ship s)
@@ -559,46 +805,59 @@ public static class LowPolyShips
         }
         s.K.Path(left, 0.7f, 0.5f, PirRed, 4);
         s.K.Path(right, 0.7f, 0.5f, PirRed, 4);
-        Rudder(s, cx, 2, deck + 3, zs);
+        var hand = V(cx + 2, deck + 14, zs + 16);
+        Rudder(s, cx, 2, deck + 10, zs, tiller: hand);
+        s.Post(ShipPost.Helm, V(cx - 5, deck, zs + 13), 0.1f, hand);
         Bowsprit(s, cx, V(cx, deck + 3, zb - 4), V(cx, deck + 9, zb + 26), 0.9f);
         const float rake = 0.08f;
-        Mast(s, cx, 92, deck, deck + 116, 1.8f, rake, deck + 50);
         var top = V(cx, deck + 116, 92 - 116 * rake);
-        float boom = deck + 14, length = 70;
-        s.K.Stick(V(cx, boom, 91), V(cx, boom, 92 - length), 0.8f, 0.7f, WoodD, 5);
-        float headLuff = top.Y - 16, headLeech = top.Y - 6;
-        s.K.Stick(V(cx, headLuff, 92 - (headLuff - deck) * rake - 1), V(cx, headLeech + 6, 92 - length + 4), 0.7f, 0.6f, WoodD, 5);
-        ForeAftSail(s, cx, 90, 92 - length + 2, boom + 2, headLuff - 1, headLeech + 4, 5, rake, Array.Empty<float>());
-        // The bone-white skull and crossed bones on both sides of the black sail.
-        float sy = boom + 56, sz = 66;
-        foreach (int side in new[] { -1, 1 })
+        int mast = s.Part(ShipBone.Mast, 0, V(cx, deck, 92), top, () =>
         {
-            float x = cx + 3.8f + side * 0.7f;
-            var n = V(side, 0, 0);
-            s.K.Disc(V(x, sy, sz), n, 11f, 12f, Bone, 9, 0.2f);
-            s.K.Disc(V(x, sy - 8f, sz), n, 5f, 6f, Bone, 7, 0.2f);
-            s.K.Disc(V(x + side * 0.3f, sy + 1f, sz - 4.5f), n, 3f, 3.2f, Dark, 6, 0.2f);
-            s.K.Disc(V(x + side * 0.3f, sy + 1f, sz + 4.5f), n, 3f, 3.2f, Dark, 6, 0.2f);
-            s.K.Stick(V(x, sy - 22, sz - 13), V(x, sy - 14, sz + 13), 1.2f, 1.2f, Bone, 4);
-            s.K.Stick(V(x, sy - 14, sz - 13), V(x, sy - 22, sz + 13), 1.2f, 1.2f, Bone, 4);
-        }
-        Jib(s, V(cx, top.Y - 22, top.Z + 2), V(cx, deck + 6, 98), V(cx, deck + 9, zb + 22), 3);
-        Line(s, top - V(0, 8, 0), V(cx, deck + 9, zb + 24));
-        foreach (int side in new[] { -1, 1 }) Line(s, top - V(0, 20, 0), V(cx + side * (half(84, deck + 4) - 1), deck + 4, 84));
+            Mast(s, cx, 92, deck, deck + 116, 1.8f, rake, deck + 50);
+            Line(s, top - V(0, 8, 0), V(cx, deck + 9, zb + 24));
+            foreach (int side in new[] { -1, 1 }) Line(s, top - V(0, 20, 0), V(cx + side * (half(84, deck + 4) - 1), deck + 4, 84));
+            Line(s, top - V(0, 11, -1.5f), V(cx, deck + 3, 97), Rope);
+            // The staff over the masthead.
+            s.K.Stick(V(cx, top.Y, top.Z), V(cx, top.Y + 16, top.Z), 0.4f, 0.3f, WoodD, 4);
+        });
+        // The bone-white skull and crossed bones on both sides of the black sail.
+        GaffRig(s, mast, cx, 92, 70, deck + 34, deck, top.Y - 16, top.Y - 6, 5, rake, Array.Empty<float>(), belly =>
+        {
+            float sy = deck + 74, sz = 62;
+            foreach (int side in new[] { -1, 1 })
+            {
+                float x = cx + belly * 4.3f + side * 0.9f;
+                var n = V(side, 0, 0);
+                s.K.Disc(V(x, sy, sz), n, 11f, 12f, Bone, 9, 0.2f);
+                s.K.Disc(V(x, sy - 8f, sz), n, 5f, 6f, Bone, 7, 0.2f);
+                s.K.Disc(V(x + side * 0.3f, sy + 1f, sz - 4.5f), n, 3f, 3.2f, Dark, 6, 0.2f);
+                s.K.Disc(V(x + side * 0.3f, sy + 1f, sz + 4.5f), n, 3f, 3.2f, Dark, 6, 0.2f);
+                s.K.Stick(V(x, sy - 22, sz - 13), V(x, sy - 14, sz + 13), 1.2f, 1.2f, Bone, 4);
+                s.K.Stick(V(x, sy - 14, sz - 13), V(x, sy - 22, sz + 13), 1.2f, 1.2f, Bone, 4);
+            }
+        });
+        HeadSail(s, mast, V(cx, top.Y - 22, top.Z + 2), V(cx, deck + 6, 98), V(cx, deck + 9, zb + 22), 4);
         // The black flag at the masthead, a small skull on it, and a streamer in the holder's colour.
-        s.K.Stick(V(cx, top.Y, top.Z), V(cx, top.Y + 16, top.Z), 0.4f, 0.3f, WoodD, 4);
-        Flag(s, cx, top.Y + 15, top.Z - 1, 18, 12, Pirate.Sail, Pirate.Sail);
-        s.K.Disc(V(cx + 1.5f, top.Y + 9, top.Z - 9), Vector3.Right, 3.2f, 3.2f, Bone, 7, 0.3f);
-        s.K.Disc(V(cx - 1.5f, top.Y + 9, top.Z - 9), Vector3.Left, 3.2f, 3.2f, Bone, 7, 0.3f);
-        Pennant(s, cx, top.Y + 17, top.Z, 14, 2);
+        Flag(s, mast, cx, top.Y + 15, top.Z - 1, 18, 12, Pirate.Sail, Pirate.Sail, () =>
+        {
+            s.K.Disc(V(cx + 0.4f, top.Y + 9.8f, top.Z - 10), Vector3.Right, 3.2f, 3.2f, Bone, 7, 0.3f);
+            s.K.Disc(V(cx - 0.4f, top.Y + 9.8f, top.Z - 10), Vector3.Left, 3.2f, 3.2f, Bone, 7, 0.3f);
+        });
+        Pennant(s, mast, cx, top.Y + 17, top.Z, 14, 2);
         // The swivel gun on its post at the bow, kegs and a sea chest on deck.
         float gz = 134;
         s.K.Stick(V(cx, deck, gz), V(cx, deck + 7, gz), 2.2f, 1.8f, Beam, 6);
-        s.K.Stick(V(cx, deck + 10, gz - 4), V(cx, deck + 10, gz + 14), 2.2f, 1.6f, Iron, 7, Dark);
-        foreach (var (kx, kz) in new[] { (-7f, 52f), (6f, 48f), (-6f, 112f) }) s.K.Keg(V(cx + kx, deck, kz), 3.4f, 8f, Wood, IronD);
-        s.K.Block(V(cx - 5, deck, 26), V(cx + 5, deck + 6, 34), C(120, 18, 22), 0.4f);
-        s.K.Block(V(cx - 5.3f, deck + 6, 25.7f), V(cx + 5.3f, deck + 7.6f, 34.3f), BeamD, 0.4f, 0.3f);
-        s.K.Block(V(cx - 1, deck + 3, 25.3f), V(cx + 1, deck + 4.6f, 26), Gold, 0.1f);
+        s.Part(ShipBone.Gun, 0, V(cx, deck + 10, gz), V(cx, deck + 10, gz + 14), () =>
+        {
+            s.K.Stick(V(cx, deck + 10, gz - 4), V(cx, deck + 10, gz + 14), 2.2f, 1.6f, Iron, 7, Dark);
+            s.K.Stick(V(cx, deck + 10, gz - 4), V(cx, deck + 11.5f, gz - 9), 0.6f, 0.6f, IronD, 4);
+        });
+        s.Post(ShipPost.Gunner, V(cx, deck, gz - 16), 0f, V(cx, deck + 11.5f, gz - 9));
+        foreach (var (kx, kz) in new[] { (-7f, 52f), (6f, 48f), (-8f, 108f) }) s.K.Keg(V(cx + kx, deck, kz), 3.4f, 8f, Wood, IronD);
+        s.K.Block(V(cx - 5, deck, 60), V(cx + 5, deck + 6, 68), C(120, 18, 22), 0.4f);
+        s.K.Block(V(cx - 5.3f, deck + 6, 59.7f), V(cx + 5.3f, deck + 7.6f, 68.3f), BeamD, 0.4f, 0.3f);
+        s.K.Block(V(cx - 1, deck + 3, 59.3f), V(cx + 1, deck + 4.6f, 60), Gold, 0.1f);
         LanternPost(s, cx, deck + 4, deck + 18, zs + 2);
+        Wreckage(s, cx, zs, zb, 16);
     }
 }
