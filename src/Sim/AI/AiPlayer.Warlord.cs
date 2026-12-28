@@ -14,7 +14,8 @@ namespace Rts.Sim.AI;
 //   outweighs what is left of his pack and his warband by WarlordStrikePercent (the wave a lair's, see StepWave);
 // - a foray party, an ambush party or a hunting party for a lair that has never raided it does not leave while its
 //   soldiers, those already out on parties counted, are nearly a wave (see SavingForWave): those parties used to go out
-//   one after another and keep home under a wave's size for good.
+//   one after another and keep home under a wave's size for good. Not before its first wave: until then its hunting
+//   parties are what clear the lairs round it and find the rival's town.
 public sealed partial class AiPlayer
 {
     /// <summary>Hard's wave goes for a warlord's camp only when it outweighs his pack and warband there by this share (percent).</summary>
@@ -48,6 +49,7 @@ public sealed partial class AiPlayer
     /// </summary>
     private bool NearWave(Simulation sim, long need)
     {
+        if (Waves == 0) return false; // its early hunting parties clear the lairs round it and find the rival's town first
         var all = Able(sim);
         all.RemoveAll(_wave.Contains);
         all.RemoveAll(_joining.Contains);

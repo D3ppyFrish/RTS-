@@ -172,6 +172,7 @@ public partial class Hud : CanvasLayer
     private int _darkPowerFramed = -1;
     private Button _waveButton = null!;
     private Button _eventButton = null!;
+    private BountyBoard _bounties = null!;
     private HFlowContainer _fairRow = null!;
     private readonly List<Button> _fairButtons = new();
     private string _eventIcon = "";
@@ -328,6 +329,10 @@ public partial class Hud : CanvasLayer
         _lairPopup.GrowVertical = Control.GrowDirection.Both;
         root.AddChild(_lairPopup);
         _alerts.LairPopup = _lairPopup;
+        _alerts.Bounties = _bounties;
+        Place(_bounties.BannerBox, Control.LayoutPreset.CenterTop, 150, 300); // right of the alerts down the left side
+        _bounties.BannerBox.GrowHorizontal = Control.GrowDirection.Both;
+        root.AddChild(_bounties.BannerBox);
 
         _battlePanel = new BattleReportPanel();
         _battlePanel.Init(_sim, _control);
@@ -888,6 +893,11 @@ public partial class Hud : CanvasLayer
             if (x >= 0 && z >= 0) _control.LookAt(x, Math.Max(0, _sim.World.SurfaceHeight(x, z)), z);
         };
         under.AddChild(_eventButton);
+        // The bounty board (BountyBoard.cs): the wanted monsters, and the banner when a bounty is claimed.
+        _bounties = new BountyBoard();
+        AddChild(_bounties);
+        _bounties.Init(_sim, _control);
+        under.AddChild(_bounties.Button);
         _fairRow = new HFlowContainer { Name = "fair_row", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = FlowContainer.AlignmentMode.Center };
         _fairRow.AddThemeConstantOverride("separation", 4);
         for (int k = 0; k < 6; k++)
@@ -2541,6 +2551,9 @@ public partial class Hud : CanvasLayer
                 "Once every caravan is clear it walks back to wait."),
             (ArmyGoal.ClearLairs, "Clear the lairs", $"Click where the army waits: it clears the monster lairs you know of within {ArmySystem.HuntReach} columns of that spot, " +
                 "one at a time, nearest first, and walks back to wait once every one is clear, ready for any new lair there."),
+            (ArmyGoal.HuntBounties, "Hunt bounties", $"Click where the army waits: it goes after the wanted monsters within {ArmySystem.BountyReach} columns of that spot, " +
+                "the richest it can beat first, for their bounty gold. It weighs each one first: its soldiers that can reach it (only shots reach a flyer) " +
+                $"must outweigh the beast and the wild ones round it by half again. Too strong a monster it leaves be. Between hunts it walks back to wait."),
             (ArmyGoal.TakeSites, "Take the sites", $"Click where the army waits: it takes the ancient sites you have seen within {ArmySystem.SiteReach} columns of that spot " +
                 "that you do not hold, one at a time, nearest first, standing inside each until it is yours. Once it holds them all it walks back " +
                 "to wait, ready to take back any a rival takes. Only in a match won by holding the sites."),
@@ -2562,6 +2575,7 @@ public partial class Hud : CanvasLayer
                 ArmyGoal.DefendTowns => "defend",
                 ArmyGoal.GuardCaravans => "escort",
                 ArmyGoal.ClearLairs => "lairs",
+                ArmyGoal.HuntBounties => "bounties",
                 ArmyGoal.TakeSites => "sites",
                 ArmyGoal.Ambush => "ambush",
                 _ => "raid",
@@ -3074,6 +3088,9 @@ public partial class Hud : CanvasLayer
             ? $"taking the ancient site at {site.X},{site.Z}"
             : $"waiting at {a.X},{a.Z} to take the sites",
         ArmyGoal.Ambush => AmbushText(a),
+        ArmyGoal.HuntBounties => a.Target != 0 && _sim.Bounties.On(a.Target) is { } bounty
+            ? $"hunting the {_sim.Content.Units[bounty.Def].Name.ToLowerInvariant()} for its bounty of {bounty.Gold} gold"
+            : $"waiting at {a.X},{a.Z} to hunt the bounties",
         _ => "no goal, waiting",
     };
 
@@ -4368,6 +4385,7 @@ public partial class Hud : CanvasLayer
         RefreshDarkPower();
         RefreshWaves();
         RefreshWorldEvent();
+        _bounties.Refresh(GetProcessDeltaTime());
     }
 
 
@@ -5496,6 +5514,7 @@ public partial class Hud : CanvasLayer
                     ArmyGoal.GuardCaravans => "Guard caravans: click where the army waits, by a trade road",
                     ArmyGoal.ClearLairs => "Clear the lairs: click where the army waits, by the lairs to clear",
                     ArmyGoal.TakeSites => "Take the sites: click where the army waits, by the ancient sites to take",
+                    ArmyGoal.HuntBounties => "Hunt bounties: click where the army waits for a wanted monster to come near",
                     ArmyGoal.Ambush => "Set an ambush: click the trap, on a road or in a pass the enemy will come by",
                     _ => "Raid caravans: click where the army lies in wait",
                 };
