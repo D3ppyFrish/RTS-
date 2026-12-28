@@ -115,6 +115,8 @@ public enum Sfx
     ComboPincer,
     /// <summary>An army calling for help: a far horn sounding a long note three times, each falling at its end.</summary>
     HelpHorn,
+    /// <summary>An enemy's horn sounding for help: lower and rougher than one's own, two long blasts, the second rising.</summary>
+    EnemyHorn,
 }
 
 /// <summary>The weapons a hit on a unit is heard by (an arrow or bolt counts on its own).</summary>
@@ -229,7 +231,7 @@ public static class SoundBank
         Sfx.SpellSleep or Sfx.Ward or Sfx.SmokePuff => 0.55f,
         Sfx.Finisher or Sfx.BossSlam or Sfx.TowerFall => 0.95f,
         Sfx.Groan or Sfx.Whoosh => 0.6f,
-        Sfx.ComboHorn or Sfx.HelpHorn => 0.6f,
+        Sfx.ComboHorn or Sfx.HelpHorn or Sfx.EnemyHorn => 0.6f,
         Sfx.ComboCover or Sfx.ComboPincer => 0.75f,
         _ => 0.85f,
     };
@@ -801,6 +803,21 @@ public static class SoundBank
                 }
                 Synth.Echo(b, 0.21f, 0.35f, 0.3f);
                 return Synth.LowPass(Synth.LowPass(b, 900), 1200);
+            }
+            case Sfx.EnemyHorn:
+            {
+                // A war horn across the field, theirs: two long, low, rough blasts, the second climbing at its end.
+                var b = Synth.Buffer(2.4f);
+                for (int k = 0; k < 2; k++)
+                {
+                    float at = k * 0.9f, len = k == 1 ? 0.95f : 0.7f;
+                    float to = k == 1 ? 146.8f : 116.5f;
+                    Synth.Saw(b, at, 110f * v, to * v, 0.5f, 0.06f, len, 0.22f, 0.006f);
+                    Synth.Saw(b, at, 164.8f * v, to * 1.5f * v, 0.2f, 0.06f, len, 0.22f, 0.006f);
+                    Synth.Saw(b, at, 55f * v, 55f * v, 0.18f, 0.08f, len, 0.25f, 0.01f);
+                }
+                Synth.Echo(b, 0.24f, 0.32f, 0.3f);
+                return Synth.LowPass(Synth.LowPass(b, 750), 1000);
             }
             case Sfx.ComboPincer:
             {
