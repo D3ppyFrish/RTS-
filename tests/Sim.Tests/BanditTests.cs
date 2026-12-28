@@ -263,7 +263,8 @@ public class BanditTests
         }, 180 * Tps, "the spearmen knock the hideout down");
         Assert.Equal(Settlers, lair.ClearedBy);
         sim.Step();
-        Assert.Equal((40 + 60 + 20, 40, 100), (hall.Stock[(int)Good.Food], hall.Stock[(int)Good.Wood], hall.Stock[(int)Good.Gold]));
+        // The gold: the hideout's, and the bounty on the raider that robbed the caravan (Units/BountySystem.cs).
+        Assert.Equal((40 + 60 + 20, 40, 100 + sim.Bounties.GoldOf(Settlers)), (hall.Stock[(int)Good.Food], hall.Stock[(int)Good.Wood], hall.Stock[(int)Good.Gold]));
         Assert.Equal(0, lair.NextRaid);
         sim.Run(300 * Tps);
         Assert.Empty(lair.Raiders);

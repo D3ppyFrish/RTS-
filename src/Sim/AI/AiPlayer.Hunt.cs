@@ -130,9 +130,13 @@ public sealed partial class AiPlayer
             if (!Huntable(sim, lair)) continue;
             bool raider = Raider(lair);
             if (bestRaider && !raider) continue;
+            if (!raider && SavingForWave) continue; // nearly a wave at home: only a camp that raids it (AiPlayer.Warlord.cs)
             long d = Dist2(hx, hz, lair.X, lair.Z);
             // Beyond its reach only a lair on its way to a far rival (AiPlayer.ClearWay.cs).
             bool far = d > (long)HuntReach * HuntReach;
+            // Among lairs alike, one with a bounty on its pack is gold for the taking, and rivals race for it
+            // (Units/BountySystem.cs): it counts as half as far.
+            if (Smart && Bountied(sim, lair)) d /= 4;
             if (far && !OnTheWay(sim, hx, hz, lair.X, lair.Z) || (d >= bestD && !(raider && !bestRaider))) continue;
             // What it can spare: all but the guard, those nearest the den first.
             SortNearest(sim, ready, lair.X, lair.Z);
@@ -239,6 +243,15 @@ public sealed partial class AiPlayer
         _huntParty.Clear();
         _huntLair = 0;
         _huntAt = sim.Tick + HuntRetryTicks;
+    }
+
+    /// <summary>True if one of the lair's pack has a bounty on it (see <see cref="BountySystem"/>): rivals race for it, so it goes first.</summary>
+    private static bool Bountied(Simulation sim, Lair lair)
+    {
+        foreach (var b in sim.Bounties.Posted)
+            foreach (int id in lair.Pack)
+                if (id == b.Target) return true;
+        return false;
     }
 
     /// <summary>True if the player has a unit that heals (see <see cref="Healer"/>).</summary>

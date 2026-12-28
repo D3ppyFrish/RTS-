@@ -49,7 +49,8 @@ public class UpgradeTests
         foreach (var (from, to) in new[]
                  {
                      ("house", "large_house"), ("large_house", "manor"), ("town_hall", "great_hall"), ("great_hall", "castle_keep"),
-                     ("storehouse", "warehouse"), ("barracks", "great_barracks"), ("smelter", "foundry"), ("farm", "large_farm"),
+                     ("castle_keep", "citadel"), ("storehouse", "warehouse"), ("barracks", "great_barracks"), ("great_barracks", "fortress"),
+                     ("smelter", "foundry"), ("farm", "large_farm"),
                  })
         {
             var a = db.Building(from);
@@ -67,7 +68,7 @@ public class UpgradeTests
         }
         Assert.Contains("worker", db.Building("castle_keep").Trains);
         Assert.Equal(new[] { 5, 12, 25 }, new[] { "house", "large_house", "manor" }.Select(id => db.Building(id).Housing));
-        Assert.Equal(new[] { 25, 40, 60 }, new[] { "town_hall", "great_hall", "castle_keep" }.Select(id => db.Building(id).Housing));
+        Assert.Equal(new[] { 25, 40, 60, 90 }, new[] { "town_hall", "great_hall", "castle_keep", "citadel" }.Select(id => db.Building(id).Housing));
     }
 
     [Fact]

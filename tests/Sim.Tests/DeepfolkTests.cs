@@ -354,8 +354,9 @@ public class DeepfolkTests
         Assert.All(blocks, b => Assert.Contains(b.Block, new[] { BlockType.Hive, BlockType.Door, BlockType.Floor }));
         Assert.Contains(blocks, b => b.Block == BlockType.Door && b.X == def.SizeX / 2 && b.Z == def.SizeZ - 1 && b.Y == 0);
         if (def.SizeX >= 3 && def.SizeZ >= 3) Assert.DoesNotContain(blocks, b => b.Y == 0 && b.X == 0 && b.Z == 0); // round at the foot
-        // As tall as the house with its roof (a small one may come out a little taller), and as hard to bring down.
-        Assert.InRange(mound.Height, def.Height, def.Height + 2);
+        // As tall as the house with its roof (a small one may come out a little taller; one with towers of its own
+        // as tall as its own walls and roof, a heap of earth having no spires), and as hard to bring down.
+        Assert.InRange(mound.Height, def.BodyHeight, def.BodyHeight + 2);
         Assert.InRange(mound.Toughness, def.Toughness * 95 / 100, def.Toughness * 103 / 100);
     }
 

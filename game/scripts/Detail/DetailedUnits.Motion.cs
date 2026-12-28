@@ -217,6 +217,10 @@ public partial class DetailedUnits
         public Vector3 Grip, Blade, Free;
         /// <summary>Its weapon fist, whatever is in it, the front of its face and the middle of its breast, in the world.</summary>
         public Vector3 Fist, Mouth, Breast;
+        /// <summary>For a beast or a crawler: how many mouths it has, the first in <see cref="Mouth"/>, the others of one with more heads, and the top of what is on its back, in the world.</summary>
+        public int MouthCount;
+        public Vector3 Mouth1, Mouth2, Perch;
+        public int MouthsFrame = -10;
         public int HandsFrame = -10;
         /// <summary>For a boss: the move it was last drawn in (see <c>DetailedUnits.Moves.cs</c>).</summary>
         public int InMove;

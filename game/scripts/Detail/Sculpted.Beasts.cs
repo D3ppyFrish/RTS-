@@ -110,6 +110,8 @@ public sealed class BeastSkeleton
     public Vector3[] Joint = new Vector3[Bones], End = new Vector3[Bones];
     /// <summary>Half the width of its trunk (sculpt units): how high its back lies when it is down on its side.</summary>
     public float Flank;
+    /// <summary>The top of its forequarters with what they carry: a howdah's crew (sculpt units).</summary>
+    public Vector3 Perch;
     /// <summary>How far out to a side of its middle its rider reaches (sculpt units; 0 with no rider): an axe held out at arm's length.</summary>
     public float RiderReach;
     public BeastBlow Blow;
@@ -289,6 +291,7 @@ public static partial class Sculpted
         var part = new sbyte[file.Part.Length];
         int lowX = g.X, highX = -1;
         var across = new int[g.X];
+        int top = -1, forePart = sk.Part[(int)BeastBone.Fore];
         for (int k = 0; k < part.Length; k++)
         {
             part[k] = g.Cells[k] == 0 ? NoPart : partOf[Math.Min((int)file.Part[k], BeastSkeleton.Bones)] is var p && p >= 0 ? p : (sbyte)0;
@@ -296,7 +299,14 @@ public static partial class Sculpted
             int x = k % g.X;
             (lowX, highX) = (Math.Min(lowX, x), Math.Max(highX, x));
             across[x]++;
+            if (part[k] == forePart) top = Math.Max(top, k / g.X % g.Y);
         }
+        // Its perch is the middle of whatever is in the topmost seventh of that.
+        var perch = Vector3.Zero;
+        int perched = 0, from = top - (top - g.Lowest) / 7;
+        for (int k = 0; k < part.Length; k++)
+            if (part[k] == forePart && k / g.X % g.Y >= from) (perch, perched) = (perch + new Vector3(k % g.X + 0.5f - ox, k / g.X % g.Y - g.Lowest, k / (g.X * g.Y) + 0.5f - oz), perched + 1);
+        sk.Perch = perched > 0 ? perch / perched : sk.Joint[(int)BeastBone.Fore];
         int riderPart = sk.Part[(int)BeastBone.Rider];
         if (riderPart >= 0)
             for (int k = 0; k < part.Length; k++)

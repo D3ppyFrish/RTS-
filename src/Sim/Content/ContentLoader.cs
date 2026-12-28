@@ -1619,7 +1619,7 @@ public static class ContentLoader
             var id = o.Id();
             o.Keys("id", "name", "kind", "size", "wallHeight", "wall", "footing", "roof", "chimney", "mound", "cost", "buildTime",
                 "housing", "storage", "raidable", "workerSlots", "sight", "light", "requires", "faction", "icon", "fromDen", "yield", "yieldTime", "grow",
-                "sturdy", "thick", "walkway", "upgrade", "facing", "aim", "speed", "works", "workTime", "shore", "plants", "hunts", "mends", "mana", "channelTime", "takes", "makes", "makeTime", "keep", "hearing", "murderHoles", "pen", "lens", "nature", "regrow", "thorns", "rod", "warmth", "douse", "market");
+                "sturdy", "thick", "walkway", "upgrade", "facing", "aim", "speed", "works", "workTime", "shore", "plants", "hunts", "mends", "mana", "channelTime", "takes", "makes", "makeTime", "keep", "hearing", "murderHoles", "pen", "lens", "nature", "regrow", "thorns", "rod", "warmth", "douse", "market", "parts");
             if (id == null) return;
             if (_db.TryGetBuilding(id, out _))
             {
@@ -1712,7 +1712,7 @@ public static class ContentLoader
             int slots = o.Int("workerSlots", 0, 20, 0);
             if (kind is BuildingKind.Farm or BuildingKind.Smelter or BuildingKind.Quarry or BuildingKind.Shrine or BuildingKind.Workshop or BuildingKind.Orchard && slots == 0 && nature == null)
                 o.Error($"a {SnakeName(kind)} needs \"workerSlots\" of 1 or more, or nobody can work it");
-            int wallHeight = o.Int("wallHeight", 1, 12, 3);
+            int wallHeight = o.Int("wallHeight", 1, BuildingDef.MaxWallHeight, 3);
             if (kind is BuildingKind.Wall or BuildingKind.Tower && wallHeight <= Walk.MaxClimb)
                 o.Error($"a {SnakeName(kind)} needs \"wallHeight\" of {Walk.MaxClimb + 1} or more, or units step over it");
             if (kind == BuildingKind.Gate && wallHeight <= Walk.Clearance)
@@ -1733,6 +1733,7 @@ public static class ContentLoader
                 Roof = o.Material("roof", BlockType.Thatch),
                 Chimney = o.Bool("chimney"),
                 Mound = o.Bool("mound"),
+                Parts = Parts(o, kind, sizeX, sizeZ, wallHeight),
                 RegrowTicks = o.Int("regrow", 1, MaxSeconds, 0) * Tps,
                 Thorns = o.Int("thorns", 1, 1000, 0),
                 Cost = o.Cost("cost"),
@@ -1867,6 +1868,79 @@ public static class ContentLoader
                     to.UpgradeOf = def;
                 }
             });
+        }
+
+        /// <summary>
+        /// A building's <c>parts</c>: towers and the like standing in columns of their own inside its footprint (see
+        /// <see cref="BuildingPart"/>). Each is <c>{ "at": [x, z], "size": [x, z], "height": 14 }</c> with, if wanted,
+        /// its own <c>wall</c> and <c>roof</c> materials (the building's if not given; <c>"roof": "none"</c> for a flat
+        /// top) and <c>solid</c>. Only for a building with walls and a roof, inside its footprint, no two sharing a column.
+        /// </summary>
+        private IReadOnlyList<BuildingPart> Parts(Obj owner, BuildingKind kind, int sizeX, int sizeZ, int wallHeight)
+        {
+            if (!owner.E.TryGetProperty("parts", out var e)) return Array.Empty<BuildingPart>();
+            const string example = "[ { \"at\": [0, 0], \"size\": [3, 3], \"height\": 12 } ]";
+            if (e.ValueKind != JsonValueKind.Array)
+            {
+                owner.Error($"\"parts\" should be a list: {example}");
+                return Array.Empty<BuildingPart>();
+            }
+            if (kind is BuildingKind.Farm or BuildingKind.Orchard or BuildingKind.Pen or BuildingKind.Totem or BuildingKind.Wall or BuildingKind.Gate
+                or BuildingKind.Tower or BuildingKind.Light or BuildingKind.Bridge || owner.Bool("mound"))
+            {
+                owner.Error("\"parts\" are for a building with walls and a roof: not a field, a totem, a wall, gate or tower, a post, a bridge or a mound");
+                return Array.Empty<BuildingPart>();
+            }
+            var wall = owner.Material("wall", BlockType.Planks);
+            var roof = owner.Material("roof", BlockType.Thatch);
+            var parts = new List<BuildingPart>();
+            foreach (var pe in e.EnumerateArray())
+            {
+                var po = new Obj(_errors, owner.File, "part", $"{owner.Where}, part {parts.Count + 1}", pe);
+                if (pe.ValueKind != JsonValueKind.Object)
+                {
+                    po.Error("should be an object: { \"at\": [0, 0], \"size\": [3, 3], \"height\": 12 }");
+                    continue;
+                }
+                po.Keys("at", "size", "height", "wall", "roof", "solid");
+                var (x, z) = po.Corner("at");
+                var (sx, sz) = po.Size("size");
+                int height = po.Int("height", 1, BuildingDef.MaxPartHeight, wallHeight, required: true);
+                var part = new BuildingPart
+                {
+                    Index = parts.Count,
+                    X = x,
+                    Z = z,
+                    SizeX = sx,
+                    SizeZ = sz,
+                    Height = height,
+                    Wall = po.Material("wall", wall),
+                    Roof = po.Str("roof", false) == "none" ? BlockType.Air : po.Material("roof", roof),
+                    Solid = po.Bool("solid"),
+                };
+                if (part.MaxX >= sizeX || part.MaxZ >= sizeZ)
+                {
+                    po.Error($"reaches past the building's footprint of {sizeX} by {sizeZ}");
+                    continue;
+                }
+                // The door, in the middle of the front, is the building's own: a part there would wall it up.
+                if (part.Covers(sizeX / 2, sizeZ - 1)) po.Error("stands on the door, in the middle of the front");
+                bool shared = false;
+                foreach (var other in parts)
+                    shared |= part.X <= other.MaxX && other.X <= part.MaxX && part.Z <= other.MaxZ && other.Z <= part.MaxZ;
+                if (shared)
+                {
+                    po.Error("shares a column with another part");
+                    continue;
+                }
+                parts.Add(part);
+            }
+            if (parts.Count > BuildingDef.MaxParts)
+            {
+                owner.Error($"\"parts\": at most {BuildingDef.MaxParts}");
+                parts.RemoveRange(BuildingDef.MaxParts, parts.Count - BuildingDef.MaxParts);
+            }
+            return parts;
         }
 
         private void ReadUnit(Obj o)
@@ -5615,6 +5689,22 @@ public static class ContentLoader
                 return (x, z);
             Error($"\"{key}\" should be [x, z] with each a whole number from 1 to {max}");
             return (4, 4);
+        }
+
+        /// <summary>A corner inside a footprint, [x, z] in blocks from the footprint's own corner.</summary>
+        public (int X, int Z) Corner(string key)
+        {
+            const int max = 14;
+            if (!E.TryGetProperty(key, out var v))
+            {
+                Error($"needs \"{key}\": [x, z]");
+                return (0, 0);
+            }
+            if (v.ValueKind == JsonValueKind.Array && v.GetArrayLength() == 2
+                && v[0].TryGetInt32Safe(out int x) && v[1].TryGetInt32Safe(out int z) && x is >= 0 and <= max && z is >= 0 and <= max)
+                return (x, z);
+            Error($"\"{key}\" should be [x, z] with each a whole number from 0 to {max}");
+            return (0, 0);
         }
 
         /// <summary>Goods and amounts, as in <c>{ "wood": 30, "stone": 10 }</c>, in the order written.</summary>

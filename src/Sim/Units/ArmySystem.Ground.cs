@@ -23,7 +23,7 @@ public sealed partial class ArmySystem
 
     /// <summary>True if an army with this goal waits on ground of its own between fights (see the class notes).</summary>
     public static bool Holds(ArmyGoal goal) =>
-        goal is ArmyGoal.Hold or ArmyGoal.DefendTowns or ArmyGoal.GuardCaravans or ArmyGoal.ClearLairs or ArmyGoal.TakeSites;
+        goal is ArmyGoal.Hold or ArmyGoal.DefendTowns or ArmyGoal.GuardCaravans or ArmyGoal.ClearLairs or ArmyGoal.TakeSites or ArmyGoal.HuntBounties;
 
     private readonly HashSet<int> _groundSeen = new();
     private readonly Queue<int> _groundOpen = new();
