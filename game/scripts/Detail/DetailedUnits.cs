@@ -85,6 +85,11 @@ public sealed class RigDef
     public bool Tail;
     /// <summary>One of the walking dead: it shambles, a leg dragged behind it, rather than marches (DetailedUnits.Dead.cs).</summary>
     public bool Shambles;
+    /// <summary>
+    /// One with a basket of its own on its back: where what it digs is heaped in it (x, y and z, in its sculpt units) and
+    /// how big (w), or 0 for none (DetailedUnits.Burdens.cs).
+    /// </summary>
+    public Vector4 Basket;
     /// <summary>Whether far out it is drawn in voxels four units across, for a model with no plain one (<see cref="UnitModels"/>).</summary>
     public bool Far;
     /// <summary>The file an imported model comes from, so it can be cut into limbs (see <see cref="Sculpted.CutLimbs"/>).</summary>
@@ -194,6 +199,8 @@ public partial class DetailedUnits : Node3D
     private sealed class Rig
     {
         public required Role[] Roles;
+        /// <summary>The model it is of: the same for a unit's own and for that with its hands empty (<see cref="BareHands"/>).</summary>
+        public string Model = "";
         /// <summary>Pivots in metres.</summary>
         public required Vector3[] Pivots;
         public required Level[] Levels;
@@ -404,6 +411,7 @@ public partial class DetailedUnits : Node3D
         }
         if (rig != null)
         {
+            rig.Model = bare ? model[..^BareHands.Length] : model;
             rig.Body = Array.IndexOf(rig.Roles, Role.Body);
             rig.HasWeaponArm = Array.IndexOf(rig.Roles, Role.ArmB) >= 0;
             int free = Array.IndexOf(rig.Roles, Role.ArmA);
@@ -470,6 +478,7 @@ public partial class DetailedUnits : Node3D
         BeginHoverers();
         BeginMachines();
         BeginCarts();
+        BeginBurdens();
         // Now and then, forget the units not drawn for a while.
         if (_frameNo % 600 == 0)
         {
