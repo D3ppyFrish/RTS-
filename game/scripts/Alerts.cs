@@ -663,6 +663,9 @@ public partial class Alerts : VBoxContainer
                 $"so it stops {ArmySystem.WayName((SiegeApproach)(e.Detail / 256))} and tries {ArmySystem.WayName((SiegeApproach)e.Def)}", ScoutColour),
             GameEventKind.ArmyBackIn => ($"Army {e.Subject} goes back in: {ArmySystem.BackInText((BackInWhy)e.Def)}" +
                 (e.Detail > 0 ? $" (at {e.Detail}% of the enemy it fled)" : " (the enemy it fled is gone)"), ScoutColour),
+            GameEventKind.ArmyCallsHelp => (CallText(e), (CallAnswer)(e.Def % 16) == CallAnswer.Coming ? ScoutColour : AttackColour),
+            GameEventKind.ArmyFlankStrike => ($"Army {e.Subject} falls on the enemy {ArmySystem.FlankWords((FlankSide)e.Def)} to save army {e.Detail}", GoodColour),
+            GameEventKind.ArmyRescued => ($"Army {e.Def} saved army {e.Subject}: the enemy is beaten off, and army {e.Def} goes back to its goal", GoodColour),
             GameEventKind.ArmyGround => ($"Army {e.Subject} is outnumbered by the enemy coming at it, so it draws back to " +
                 $"{ArmySystem.GroundName((GroundWhy)e.Def)} at {e.X},{e.Z}: {ArmySystem.GroundWords((GroundWhy)e.Def)}", ScoutColour),
             GameEventKind.ArmyCounters => ($"Army {e.Subject} now trains {ArmySystem.Many(content.Units[e.Def])} to replace its losses: " +
@@ -681,6 +684,22 @@ public partial class Alerts : VBoxContainer
     }
 
     /// <summary>"Orcs'", "Clan Kage's".</summary>
+    /// <summary>An army's call for help (ArmySystem.Rescue.cs): why it calls, and who comes and when, or why nobody does.</summary>
+    private static string CallText(GameEvent e)
+    {
+        var why = (CallWhy)(e.Def / 16);
+        string head = $"Army {e.Subject} {ArmySystem.CallText(why)} and calls for help: ";
+        int lead = e.Detail / 10000, count = e.Detail / 1000 % 10, eta = e.Detail % 1000;
+        return head + (CallAnswer)(e.Def % 16) switch
+        {
+            CallAnswer.Coming when lead > 0 => $"army {lead} is coming" + (count > 1 ? $" with {count - 1} more" : "") +
+                                               (eta > 0 ? $", there in about {eta}s" : "") + ", round the enemy's flank",
+            CallAnswer.TooLate => "none of your armies could get there in time",
+            CallAnswer.TooWeak => "those that could come would be no match for the enemy",
+            _ => "no army of yours that answers calls is free and near enough",
+        };
+    }
+
     private static string Possessive(string name) => name.EndsWith('s') ? $"The {name}'" : $"{name}'s";
 
     /// <summary>What the player's power did where it landed.</summary>

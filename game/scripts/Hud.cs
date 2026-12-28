@@ -87,7 +87,7 @@ public partial class Hud : CanvasLayer
     private Button _armyMoreButton = null!;
     private static bool _armyFineOpen;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyWayButton = null!, _armyTacticsButton = null!, _armyLearnButton = null!, _armyRotateButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyWayButton = null!, _armyTacticsButton = null!, _armyLearnButton = null!, _armyRotateButton = null!, _armyAnswerButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     // The general (ArmySystem.General.cs): the selected army under it or not, and the war it runs.
     private Button _armyGeneralButton = null!, _generalOffButton = null!;
@@ -2735,6 +2735,18 @@ public partial class Hud : CanvasLayer
                                        $"regroups and is reinforced, and goes back in once it is {ArmySystem.ReengagePercent}% of the enemy it fled. Off: it fights on whatever the odds.";
         _armySenseButton.Toggled += on => _control.SetArmySense(on);
         judgment.AddChild(_armySenseButton);
+        // Coming to another army's rescue (ArmySystem.Rescue.cs).
+        _armyAnswerButton = MakeToolButton("Answers calls");
+        _armyAnswerButton.Name = "army_answer";
+        _armyAnswerButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
+        _armyAnswerButton.TooltipText = "On: when another of your armies is losing a fight, pinned in one or has fallen back outmatched, it calls for " +
+                                        $"help (a horn, an alert), and this army weighs the call. Within {ArmySystem.RescueReach} columns, free (not in a " +
+                                        "fight, a siege, an ambush or defending), it reckons when it would get there and whether it would be in time " +
+                                        "and, with the army calling, a match for the enemy. If so it marches round to the enemy's rear or flank without " +
+                                        "picking a fight, falls on them (shaking them), and goes back to its own goal once the fight is won. Armies " +
+                                        "that do not read the battle (Manual) never answer. Off: it keeps to its own goal.";
+        _armyAnswerButton.Toggled += on => _control.SetArmyAnswers(on);
+        judgment.AddChild(_armyAnswerButton);
         BuildGeneralRow();
         _armyOrders.AddChild(_armyFine);
         BuildArmyPlanRows();
@@ -3162,11 +3174,11 @@ public partial class Hud : CanvasLayer
             _ => "",
         };
         // The headline says what it is doing; the lines under it why, and how it stands.
-        string doing = GoalText(army);
+        string doing = army.RescueFor != 0 ? $"to the rescue of army {army.RescueFor}" : GoalText(army);
         _armyHeadline.Text = $"Army {army.Id}: {doing}{state}";
         _armyLabel.Text = $"{army.Count} soldiers, {body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
-                          KeepText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + RotationText(army) + PlanText(army) + GeneralText(army)
+                          KeepText(army) + RescueText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + RotationText(army) + PlanText(army) + GeneralText(army)
                           + (_sim.Armies.LessonText(army) is { } lesson ? "\n" + lesson : "")
                           + (_sim.Armies.LearningText(army) is { } learned ? "\n" + learned : "");
         var general = _sim.Armies.GeneralOf(PlayerControl.LocalPlayer);
@@ -3215,12 +3227,48 @@ public partial class Hud : CanvasLayer
         _armyLearnButton.Text = army.Learns ? "Learns" : "Learns: off";
         _armyRotateButton.SetPressedNoSignal(army.Rotates);
         _armyRotateButton.Text = army.Rotates ? "Swaps wounded" : "Swaps wounded: off";
+        _armyAnswerButton.SetPressedNoSignal(army.AnswersCalls);
+        _armyAnswerButton.Text = army.AnswersCalls ? "Answers calls" : "Answers calls: off";
+        _armyAnswerButton.Disabled = !army.ReadsBattle;
         _armySenseButton.SetPressedNoSignal(army.ReadsBattle);
         _armySenseButton.Text = army.ReadsBattle ? "Reads battle" : "Reads battle: off";
         // With a plan, its rules say when it falls back: reading the battle on its own waits.
         _armySenseButton.Disabled = army.Plan != BattlePlan.None;
         if (!_armyFineOpen) _editingPlan = false; // the rules open from under More
         RefreshArmyPlan(army);
+    }
+
+    /// <summary>
+    /// Calls for help (see ArmySystem.Rescue.cs): for a rescuer, who it came for, which way it comes at the enemy and when it gets
+    /// there; for an army calling, why, and who is coming or why none is.
+    /// </summary>
+    private string RescueText(Army a)
+    {
+        if (a.RescueFor != 0 && _sim.Armies.Get(a.RescueFor) is { } ally)
+        {
+            string side = a.Flank == FlankSide.Rear ? "the enemy's rear" : "the enemy's flank";
+            int left = Math.Max(0, a.RescueEta - (int)((_sim.Tick - a.RescueSince) / Rts.Sim.Simulation.TicksPerSecond));
+            string why = ally.Calling == CallWhy.None ? "" : $" ({ArmySystem.CallText(ally.Calling)})";
+            return a.Rescue switch
+            {
+                RescueStep.Waiting => $"\nRescue: round {side}, waiting for army {ally.Id}{why} to go back in, then they strike together",
+                RescueStep.Striking => $"\nRescue: falling on the enemy {ArmySystem.FlankWords(a.Flank)} to save army {ally.Id}; back to its goal once it is safe",
+                _ => $"\nRescue: marching round to {side} to save army {ally.Id}{why}" + (left > 0 ? $", there in about {left}s" : ", nearly there") +
+                     ", without picking a fight on the way",
+            };
+        }
+        if (a.Calling == CallWhy.None) return "";
+        var coming = _sim.Armies.RescuersOf(a);
+        string answer = a.Answer switch
+        {
+            CallAnswer.Coming when coming.Count > 0 => (coming.Count == 1 ? $"army {coming[0].Id} is coming" : "armies " + string.Join(", ", coming.Select(b => b.Id)) + " are coming") +
+                                                      " to fall on the enemy from the side",
+            CallAnswer.TooLate => "none could get here in time",
+            CallAnswer.TooWeak => "those that could come would be no match for the enemy",
+            CallAnswer.NoneFree => "no army free to answer is near enough",
+            _ => "waiting for an answer",
+        };
+        return $"\nCalled for help: it {ArmySystem.CallText(a.Calling)}; {answer}";
     }
 
     /// <summary>For an army fighting as one with others (see ArmySystem.Joint.cs): who with, and where it stands with them.</summary>
