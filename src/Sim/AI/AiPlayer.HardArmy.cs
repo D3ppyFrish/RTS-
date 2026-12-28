@@ -182,6 +182,7 @@ public sealed partial class AiPlayer
         Companies(sim, hall, issue); // mercenary companies (AiPlayer.Companies.cs)
         Mend(sim, hall, issue);
         RuinStep(sim, hall, home, HomeGuardPercent(sim, home), issue);
+        ChestStep(sim, hall, home, HomeGuardPercent(sim, home), issue); // treasure chests (AiPlayer.Chests.cs)
         ScoutStep(sim, hall, home, issue);
         Explore(sim, hall, home, issue);
         DragonStep(sim, hall, home, issue); // a dragon over the town (AiPlayer.Dragon.cs)

@@ -3171,7 +3171,15 @@ areas, and Orcs who beat a wolf keep it.
     ("The mimic is dead, and its hoard is yours").
   - **Armies clearing the lairs** (`ArmySystem.Chests.cs`) with no lair left to clear look each unknown chest within
     their reach over from 4 columns off, fall on the mimics they find out, and send one soldier to open each chest known
-    to be real. Automatic workers never open chests, and computer players leave them alone for now.
+    to be real. Automatic workers never open chests.
+  - **Computer players** (`AiPlayer.Chests.cs`, `AiChestTests`) go after the chests they have seen, a party at a time, from
+    their town hall's reach, not while their town is under attack, with soldiers to spare beyond the guard, and not where what
+    they see round the chest outweighs the party (`ChestPlan`): Easy sends 2 from the 9th minute to chests within 160 columns
+    and leaves mimics it has found out alone; Normal sends 3 from the 6th minute within 200; Hard sends 4 from the 5th minute
+    within 240, and halts 4 columns short of a chest it has not looked over to look it over first (up to 12 seconds). Easy and
+    Normal walk straight up, sent together, so they can be bitten. Normal and Hard fall on a mimic they have found out, or one
+    that springs on them, if they outweigh it, and leave it alone for 10 minutes if not. They know a chest is a mimic only as
+    a player would: by finding it out, or by its bite. The classic level leaves chests be.
 - **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
   `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
   blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed
