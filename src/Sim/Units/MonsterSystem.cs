@@ -538,6 +538,7 @@ public sealed partial class MonsterSystem
         HashImpostors(Mix);
         HashPools(Mix);
         HashBefriend(Mix);
+        if (_chests.Count > 0) HashChests(Mix);
         if (_comingKrakens.Count > 0) HashComingKrakens(Mix);
         if (_krakens.Count > 0) HashKrakens(Mix);
         Mix(_herds.Count);
@@ -1269,6 +1270,7 @@ public sealed partial class MonsterSystem
     public void Step()
     {
         if (_sim.Content.AnyStone) StepStone(); // gargoyles cracking awake and turning to stone (MonsterSystem.Gargoyles.cs)
+        if (_chests.Count > 0) StepChests(); // treasure chests and the mimics posing as them (MonsterSystem.Mimics.cs)
         StepBefriend(); // workers winning beasts over with food (MonsterSystem.Befriend.cs)
         if (_delves.Count > 0 || _churn.Count > 0 || _ups.Count > 0) StepBurrows(); // burrowers under the ground (MonsterSystem.Burrows.cs)
         if (_impostors.Count > 0) StepImpostors(); // skinchangers in disguise (MonsterSystem.Skinchangers.cs)
@@ -1864,6 +1866,7 @@ public sealed partial class MonsterSystem
         // Killed by the wild itself: a feud's kill or a hunt's (MonsterSystem.Wilds.cs).
         if (killer >= 0 && IsWild(killer)) KilledInTheWild(i, killer);
         // A monster with a bounty (the dark power's corrupted beasts) pays it into the player's storage nearest it.
+        if (Def(i).Mimic != null && ChestOf(i) is { } chest && !chest.Opened) Slain(i, chest, player); // a mimic's hoard (MonsterSystem.Mimics.cs)
         var bounty = Def(i).Bounty;
         if (bounty.Length > 0 && player >= 0 && player < Simulation.WildPlayer
             && Economy.NearestStorage(player, U.X[i].FloorToInt(), U.Z[i].FloorToInt()) is { } store)

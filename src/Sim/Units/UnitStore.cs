@@ -374,6 +374,12 @@ public sealed class UnitStore
     /// </summary>
     public int[] Spurned = Array.Empty<int>();
     /// <summary>
+    /// The first enemy it gave up on as out of its reach since it last landed a blow, let be until it lands one: with two
+    /// out of its reach (two giant spiders in a cave under a hill) <see cref="Spurned"/> alone had it turn from one to the
+    /// other for minutes, and a computer player's final push stood there (issue #614). 0 for none.
+    /// </summary>
+    public int[] Spurned2 = Array.Empty<int>();
+    /// <summary>
     /// The building (id) it was sent to attack and could not get to, while it breaks through a wall in the way
     /// (see <see cref="CombatSystem"/>): it goes back to that building when the wall is down. 0 otherwise.
     /// </summary>
@@ -744,6 +750,13 @@ public sealed class UnitStore
     public int[] Stone = Array.Empty<int>();
     /// <summary>A gargoyle cracking awake: ticks left until it is flesh again; 0 when it is not waking.</summary>
     public int[] Crack = Array.Empty<int>();
+    /// <summary>
+    /// A mimic (see <see cref="UnitDef.Mimic"/>, <c>MonsterSystem.Mimics.cs</c>): 1 while it poses as a treasure chest (it
+    /// neither moves nor fights, and nobody sees it as anything but a chest), 0 while it is awake.
+    /// </summary>
+    public int[] Posing = Array.Empty<int>();
+    /// <summary>A mimic just sprung: ticks left in which its first bite lands harder and holds its prey; 0 once it has bitten.</summary>
+    public int[] Snap = Array.Empty<int>();
 
     public int Wound(int i, BodyPart part) => Wounds[i * Body.Parts + (int)part];
     public bool IsBleeding(int i, BodyPart part) => (Bleeding[i] & (1 << (int)part)) != 0;
@@ -803,7 +816,7 @@ public sealed class UnitStore
         Target[i] = TargetBuilding[i] = DestX[i] = DestZ[i] = DestY[i] = 0;
         PatrolX[i] = PatrolZ[i] = PatrolY[i] = PatrolState[i] = AreaX[i] = AreaZ[i] = 0;
         GuardUnit[i] = GuardBuilding[i] = 0;
-        Cooldown[i] = Rout[i] = ChaseRetry[i] = CombatWait[i] = HitBy[i] = BreachFor[i] = Spurned[i] = 0;
+        Cooldown[i] = Rout[i] = ChaseRetry[i] = CombatWait[i] = HitBy[i] = BreachFor[i] = Spurned[i] = Spurned2[i] = 0;
         Morale[i] = CombatSystem.MaxMorale;
         LosBlocked[i] = PatchingUp[i] = SteppedBack[i] = false;
         Stance[i] = UnitStance.Aggressive;
@@ -859,6 +872,7 @@ public sealed class UnitStore
         Molting[i] = Soft[i] = 0;
         Low[i] = 0;
         Stone[i] = Crack[i] = 0;
+        Posing[i] = Snap[i] = 0;
         RunAX[i] = RunAZ[i] = RunBX[i] = RunBZ[i] = RunLeft[i] = Fix64.Zero;
         SlideX[i] = SlideZ[i] = Fix64.Zero;
         LookX[i] = LookZ[i] = 0;
@@ -949,7 +963,7 @@ public sealed class UnitStore
             Mix((int)Carry[i]); Mix(CarryAmount[i]);
             Mix((int)Combat[i]); Mix(Target[i]); Mix(TargetBuilding[i]); Mix(DestX[i]); Mix(DestZ[i]); Mix(DestY[i]);
             Mix(PatrolX[i]); Mix(PatrolZ[i]); Mix(PatrolY[i]); Mix(PatrolState[i]); Mix(AreaX[i]); Mix(AreaZ[i]); Mix(GuardUnit[i]); Mix(GuardBuilding[i]);
-            Mix(Cooldown[i]); Mix(Morale[i]); Mix(Rout[i]); Mix(ChaseRetry[i]); Mix(Spurned[i]); Mix(CombatWait[i]); Mix(HitBy[i]); Mix(BreachFor[i]);
+            Mix(Cooldown[i]); Mix(Morale[i]); Mix(Rout[i]); Mix(ChaseRetry[i]); Mix(Spurned[i]); Mix(Spurned2[i]); Mix(CombatWait[i]); Mix(HitBy[i]); Mix(BreachFor[i]);
             Mix(LosBlocked[i] ? 1 : 0); Mix((int)Stance[i]); Mix(LastFight[i]); Mix(Mending[i].Raw); Mix(PatchingUp[i] ? 1 : 0); Mix(SteppedBack[i] ? 1 : 0);
             Mix(Auto[i] ? 1 : 0); Mix(Held[i] ? 1 : 0); Mix(AutoCast[i] ? 1 : 0); Mix((long)Priorities[i]);
             Mix(Xp[i]); Mix(Valor[i]); Mix(Renown[i]); Mix(Learned[i]); Mix(WindReady[i]); Mix(Subdued[i] ? 1 : 0); Mix(Town[i]); Mix(Company[i]); Mix(Relic[i]); Mix(Aboard[i]);
@@ -971,7 +985,7 @@ public sealed class UnitStore
             Mix(Penned[i]); Mix(PenFor[i]); Mix(RunStage[i]); Mix(RunDef[i]); Mix(Tired[i]); Mix(Webbed[i]); Mix(WebPace[i]); Mix(Hobbled[i]); Mix(HobblePace[i]); Mix(Bewitched[i]); Mix(BewitchCut[i]); Mix(HexUntil[i]); Mix(HexBy[i]); Mix(HexCut[i]); Mix(HexPace[i]); Mix(Corroded[i]); Mix(CorrodeMore[i]); Mix(Staggered[i]); Mix(StaggerFree[i]); Mix(Frozen[i]); Mix(Avenging[i]); Mix(AvengeMore[i]); Mix(Lusting[i]); Mix(LustPace[i]); Mix(Entangled[i]); Mix(EntangleFree[i]); Mix(Glowing[i]); Mix(GlowBy[i]); Mix(Dashing[i]); Mix(TailWait[i]); Mix(Dived[i]); Mix(Poisoned[i]); Mix(PoisonRate[i]); Mix(NumbPace[i]); Mix(SpitWait[i]);
             Mix(Plagued[i]); Mix(PlagueFree[i]);
             Mix(Molting[i]); Mix(Soft[i]);
-            Mix(Low[i]); Mix(Stone[i]); Mix(Crack[i]);
+            Mix(Low[i]); Mix(Stone[i]); Mix(Crack[i]); Mix(Posing[i]); Mix(Snap[i]);
             Mix(RunAX[i].Raw); Mix(RunAZ[i].Raw); Mix(RunBX[i].Raw); Mix(RunBZ[i].Raw); Mix(RunLeft[i].Raw);
         }
         return h;
@@ -996,7 +1010,7 @@ public sealed class UnitStore
         PatrolX[to] = PatrolX[from]; PatrolZ[to] = PatrolZ[from]; PatrolY[to] = PatrolY[from]; PatrolState[to] = PatrolState[from]; AreaX[to] = AreaX[from]; AreaZ[to] = AreaZ[from];
         GuardUnit[to] = GuardUnit[from]; GuardBuilding[to] = GuardBuilding[from];
         Cooldown[to] = Cooldown[from]; Morale[to] = Morale[from]; Rout[to] = Rout[from];
-        ChaseRetry[to] = ChaseRetry[from]; Spurned[to] = Spurned[from]; CombatWait[to] = CombatWait[from]; HitBy[to] = HitBy[from]; BreachFor[to] = BreachFor[from];
+        ChaseRetry[to] = ChaseRetry[from]; Spurned[to] = Spurned[from]; Spurned2[to] = Spurned2[from]; CombatWait[to] = CombatWait[from]; HitBy[to] = HitBy[from]; BreachFor[to] = BreachFor[from];
         LosBlocked[to] = LosBlocked[from]; Stance[to] = Stance[from]; LastFight[to] = LastFight[from]; Mending[to] = Mending[from]; PatchingUp[to] = PatchingUp[from]; SteppedBack[to] = SteppedBack[from];
         Auto[to] = Auto[from]; Held[to] = Held[from]; AutoCast[to] = AutoCast[from]; Priorities[to] = Priorities[from];
         Xp[to] = Xp[from]; Valor[to] = Valor[from]; Renown[to] = Renown[from]; Boldness[to] = Boldness[from]; Rejoin[to] = Rejoin[from]; Learned[to] = Learned[from]; WindReady[to] = WindReady[from]; Subdued[to] = Subdued[from]; Town[to] = Town[from]; Company[to] = Company[from]; Relic[to] = Relic[from]; Aboard[to] = Aboard[from];
@@ -1018,6 +1032,7 @@ public sealed class UnitStore
         Molting[to] = Molting[from]; Soft[to] = Soft[from];
         Low[to] = Low[from];
         Stone[to] = Stone[from]; Crack[to] = Crack[from];
+        Posing[to] = Posing[from]; Snap[to] = Snap[from];
         RunAX[to] = RunAX[from]; RunAZ[to] = RunAZ[from]; RunBX[to] = RunBX[from]; RunBZ[to] = RunBZ[from]; RunLeft[to] = RunLeft[from];
         Array.Copy(BleedLeft, from * Body.Parts, BleedLeft, to * Body.Parts, Body.Parts);
     }
@@ -1043,7 +1058,7 @@ public sealed class UnitStore
         Array.Resize(ref PatrolX, capacity); Array.Resize(ref PatrolZ, capacity); Array.Resize(ref PatrolY, capacity);
         Array.Resize(ref PatrolState, capacity); Array.Resize(ref AreaX, capacity); Array.Resize(ref AreaZ, capacity); Array.Resize(ref GuardUnit, capacity); Array.Resize(ref GuardBuilding, capacity);
         Array.Resize(ref Cooldown, capacity); Array.Resize(ref Morale, capacity); Array.Resize(ref Rout, capacity);
-        Array.Resize(ref ChaseRetry, capacity); Array.Resize(ref Spurned, capacity); Array.Resize(ref CombatWait, capacity); Array.Resize(ref HitBy, capacity);
+        Array.Resize(ref ChaseRetry, capacity); Array.Resize(ref Spurned, capacity); Array.Resize(ref Spurned2, capacity); Array.Resize(ref CombatWait, capacity); Array.Resize(ref HitBy, capacity);
         Array.Resize(ref BreachFor, capacity);
         Array.Resize(ref LosBlocked, capacity); Array.Resize(ref PatchingUp, capacity); Array.Resize(ref SteppedBack, capacity); Array.Resize(ref Stance, capacity); Array.Resize(ref Boldness, capacity); Array.Resize(ref Rejoin, capacity);
         Array.Resize(ref LastFight, capacity); Array.Resize(ref Mending, capacity);
@@ -1072,6 +1087,7 @@ public sealed class UnitStore
         Array.Resize(ref Molting, capacity); Array.Resize(ref Soft, capacity);
         Array.Resize(ref Low, capacity);
         Array.Resize(ref Stone, capacity); Array.Resize(ref Crack, capacity);
+        Array.Resize(ref Posing, capacity); Array.Resize(ref Snap, capacity);
         Array.Resize(ref RunAX, capacity); Array.Resize(ref RunAZ, capacity); Array.Resize(ref RunBX, capacity);
         Array.Resize(ref RunBZ, capacity); Array.Resize(ref RunLeft, capacity);
     }

@@ -582,6 +582,9 @@ public sealed class Simulation
             // The gargoyle roosts after even those, and only with day and night on: they are creatures of the night
             // (MonsterSystem.Gargoyles.cs), and a match without it plays as it did before them.
             if (Mission == null && Survival < 0 && DayNight) Monsters.PlaceRoosts();
+            // The treasure chests last of all, some of them mimics (MonsterSystem.Mimics.cs), and only with world events on:
+            // like the gargoyles with day and night, a match without them plays as it did before them.
+            if (Mission == null && Survival < 0 && WorldEvents) Monsters.PlaceChests();
         }
         return towns;
     }
@@ -813,6 +816,8 @@ public sealed class Simulation
         // Any other order stops units working on the dusk tree.
         if (command is UnitsCommand released and not (DuskTreeCommand or BloomCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             DuskTree.Release(this, released);
+        if (command is UnitsCommand opened and not (OpenChestCommand or StanceCommand or HeroBoldnessCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
+            Monsters.ReleaseOpeners(opened);
         if (command is UnitsCommand left and not (SearchRuinCommand or BloomCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Ruins.Release(left);
         if (command is UnitsCommand talked and not (WelcomeBandCommand or BloomCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
@@ -985,6 +990,7 @@ public sealed class Simulation
             case DuskTreeCommand dt: DuskTree.Apply(dt); break;
             case BloomCommand bl: DuskTree.Apply(bl); break;
             case SearchRuinCommand sr: Ruins.Apply(sr); break;
+            case OpenChestCommand oc: Monsters.Apply(oc); break;
             case WelcomeBandCommand wb: Bands.Apply(wb); break;
             case HireCompanyCommand hc: Mercs.Apply(hc); break;
             case EarthWallCommand ew: Spells.Apply(ew); break;

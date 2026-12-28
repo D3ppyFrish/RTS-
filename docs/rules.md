@@ -598,7 +598,9 @@ All the numbers are first guesses for playtesting.
   unit chased and let go (it got out of the leash, or out of reach, say up a cliff) is that unit's spurned foe
   (`UnitStore.Spurned`): it does not pick that one again on its own, only answers it if it is hit by it, so an army
   no longer turns back and forth between such a foe and where it was going. Once it takes on another enemy it forgets
-  the spurned one, which can be picked again later. An attack order on it still stands.
+  the spurned one, which can be picked again later; but the first it gave up on as out of its reach stays let be
+  until it lands a blow on any enemy (`Spurned2`), so it does not turn back and forth between two out of its reach
+  either (two giant spiders in a cave under a hill). An attack order on one still stands.
 - **Orders**: an attack order (`AttackCommand`, `AttackBuildingCommand`) sends units after their
   target wherever it goes; an attack-move (`AttackMoveCommand`) walks somewhere and fights what it meets
   on the way, then carries on; a plain move walks past enemies. A patrol (`PatrolCommand`) is an
@@ -3131,6 +3133,30 @@ areas, and Orcs who beat a wolf keep it.
     its killer's storage. **Whoever knocks the hollow down** gets 60 food, 40 wood and 80 gold and its hoard, and Orcs or
     Settlers take up the **face of many** (a relic: +15 hit points, +4 damage, blows taking 4 morale). Opening gates and
     starting fires were left out: fire here burns only trees. All numbers are first guesses for playtesting.
+- **Mimics pose as treasure chests** (`MimicTests`; `mimic` in `data/units.json` with its `mimic` block, `MimicDef`,
+  `Units/MonsterSystem.Mimics.cs`, `TreasureChest`): 5 iron-bound **treasure chests** for each 512 by 512 blocks of map
+  lie in the open country, at least 60 columns from every start, 36 from each other and 18 from any lair or town
+  (`PlaceChests`, only with world events on, as gargoyles come only with day and night, and not in missions or survival). About a third of them (`share` 35) are **mimics**: a mimic, 220 hit
+  points, speed 4, a bite of 15, sits shut where the chest would be, and to every side it is a chest (`UnitStore.Posing`:
+  not seen as a unit by anyone, so no unit, tower, army, automatic worker or computer player fights it unbidden;
+  `VisionSystem.SeesUnit`).
+  - **Opening a chest**: right click it with units that can search ruins; the first to reach it pries it open in 2
+    seconds (`OpenChestCommand`, `PryTicks`). A real chest's goods (50 gold, 40 wood, 20 iron) go into the opener's
+    nearest storage ("Your units have opened a treasure chest"). A mimic **springs** on the opener instead: its first bite
+    deals 250% and holds the bitten fast for 1.5 seconds ("The treasure chest was a mimic!"). It also springs when hurt.
+  - **Telling them apart**: every 7 to 11 seconds a mimic's lid lifts a crack as it breathes and the tip of a tongue
+    shows; a real chest's lock glints instead. **Scouting** finds them out: a unit of yours within 7 columns of a mimic
+    for 6 seconds (keen-eyed scouts twice as fast) marks it as known to your side ("Your scouts have seen through a
+    treasure chest"); a known mimic shows ember eyes in its lid's gap, and your units may then attack it while it still
+    poses (right click it, or an army clearing the lairs does).
+  - **Caught napping**: hits on a posing mimic deal 150%. Awake, it fights whoever is nearest within 6 columns of its
+    spot, never past 14 (`guard`, `leash`), and after 20 calm seconds goes back to its spot and poses again, mending 3 hit
+    points a second while it poses. Mimics cannot be tamed.
+  - **Its hoard**: killing a mimic pays its bounty, 150 gold, 30 crystal and 40 iron, more than a real chest
+    ("The mimic is dead, and its hoard is yours").
+  - **Armies clearing the lairs** (`ArmySystem.Chests.cs`) with no lair left to clear look each unknown chest within
+    their reach over from 4 columns off, fall on the mimics they find out, and send one soldier to open each chest known
+    to be real. Automatic workers never open chests, and computer players leave them alone for now.
 - **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
   `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
   blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed
@@ -6394,7 +6420,11 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   - That look goes even when its guard is holding every soldier at home (monsters raiding it) or it has too few to
     spare a wave, as long as it has at least a wave's number at home. With nobody fast enough to scout, its fastest
     soldier goes, however slow, and has twice as long to get there. A scout hurt with no rival's soldier or building
-    within 16 columns (the wild on the way) does not count as chased off.
+    within 16 columns (the wild on the way) does not count as chased off, nor as the look done: another scout goes as
+    soon as one can, not 3 minutes on.
+  - Late on, any of its own that sees a rival's town hall (its caravans trading there, a watchtower, a foray) is as
+    good a look as its scout's (`SeenTheirTown`): on CI seed 3 its scouts were mauled by shade stalkers on the way
+    every time while its own caravans stood in the Classic player's empty town.
   - Making its final push, it sends no hunting parties at lairs (a witch coven brewing a curse on it aside).
   - A wave or joint attack that is beaten counts for 6 minutes as what the rival has (see "Hard's army") only by the
     share of its losses the rival made: soldiers last fighting wild monsters count as lost to the wild.

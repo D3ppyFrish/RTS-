@@ -71,7 +71,7 @@ public sealed partial class MonsterSystem
     {
         var u = U;
         if (i < 0 || t < 0 || i == t || !IsWild(i) || !IsWild(t)) return false;
-        if (u.Town[i] != 0 || u.Town[t] != 0 || u.Subdued[i] || u.Subdued[t] || u.Delving[i] || u.Delving[t] || u.Guise[i] != 0 || u.Guise[t] != 0) return false;
+        if (u.Town[i] != 0 || u.Town[t] != 0 || u.Subdued[i] || u.Subdued[t] || u.Delving[i] || u.Delving[t] || u.Guise[i] != 0 || u.Guise[t] != 0 || u.Posing[i] > 0 || u.Posing[t] > 0) return false;
         var a = Def(i);
         var b = Def(t);
         return a != b && (Names(a, b) || Names(b, a));
