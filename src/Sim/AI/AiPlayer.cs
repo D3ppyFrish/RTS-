@@ -983,7 +983,7 @@ public sealed partial class AiPlayer
         if (_waveLair != 0)
         {
             var lair = sim.Monsters.GetLair(_waveLair);
-            if (lair == null || lair.Cleared || sim.Tick - _waveSent > 3 * 60 * Tps) EndWave();
+            if (lair == null || lair.Cleared || sim.Tick - _waveSent > (lair.Monster.Lair?.Warlord != null ? WarlordStrikeTicks : 3 * 60 * Tps)) EndWave();
             else if (PowerOf(sim, _wave) * 100 < PackWorth(sim, lair) * BreakOffPercent)
             {
                 // Losing to the pack: the raid breaks off and comes home (issue #78).

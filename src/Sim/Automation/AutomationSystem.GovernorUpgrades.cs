@@ -14,12 +14,13 @@ namespace Rts.Sim.Automation;
 ///   full, so it could train no more: a town full in its homes zones would otherwise stall), and no other
 ///   building in the town (walls aside) is being upgraded: one upgrade at a time.
 /// - **What**, in the focus's order (see <see cref="UpgradeOrder"/>), each while the town needs it:
-///   the town hall (a great hall, then a castle keep: always worth it); a house while fewer than
+///   the town hall (a great hall, a castle keep, then a citadel: always worth it); a house while fewer than
 ///   <see cref="UpgradeHouseHeadroom"/> places are free in the player's housing; a farm while every farm place is
 ///   worked; a barracks under Army or Defence, or a Growth governor in On mode keeping its guard; a storehouse
 ///   (a warehouse cannot be captured or burned) under Defence, or once an enemy building is known; a smelter
 ///   while <see cref="UpgradeSmelterOre"/> iron ore waits in store. The building of a kind nearest the hall
-///   goes first; one with no room to grow is passed over. A tier the player lacks the tech for waits.
+///   goes first; one with no room to grow is passed over. A tier the player lacks the tech for waits, and so do
+///   the top tiers (the citadel, the fortress) until there is cut stone to spare: a governor puts up no mason's yard.
 /// - **Where**: in Zones mode the grown footprint must stay wholly in a zone of the building's kind (the hall
 ///   needs no zone); in any mode it never grows onto a keep-clear zone.
 /// - **Spare goods only**, as for strengthening the wall (see <see cref="Spare"/>): it never saves up for an

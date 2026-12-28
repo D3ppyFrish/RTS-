@@ -64,7 +64,8 @@ public sealed partial class AiPlayer
             // A necromancer's dead marching on it count as raiders too, and his lair is hunted first (MonsterSystem.Necromancers.cs).
             bool marching = lair.MarchPlayer == Player && lair.Marching.Count > 0;
             // A warlord out hunting it, and his warband, count as raiders too, and his camp is hunted first (MonsterSystem.Warlord.cs).
-            bool hunted = lair.Monster.Lair?.Warlord != null && !lair.Cleared && lair.Rival == Player && lair.Warlord != WarlordState.Mustering;
+            // Only while he is out hunting it: fleeing or going home he is no raid to hold its soldiers back for (AiPlayer.Warlord.cs).
+            bool hunted = HuntedBy(lair);
             // A witch coven brewing a curse on it, or whose curse lies on its town, is hunted first: breaking the ritual or
             // killing the witches lifts it (MonsterSystem.Covens.cs). Its witches stay at their cauldron, so none count as raiders.
             if ((sim.Monsters.BrewsAgainst(lair, Player) || sim.Monsters.CursesTownOf(lair, Player)) && !_raidedBy.Contains(lair.Id))
