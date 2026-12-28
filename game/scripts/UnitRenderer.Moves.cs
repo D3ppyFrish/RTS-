@@ -119,6 +119,10 @@ public partial class UnitRenderer
     public bool MouthOf(int id, out Vector3 at) => _detail.MouthOf(id, out at);
     public bool BreastOf(int id, out Vector3 at) => _detail.BreastOf(id, out at);
 
+    /// <summary>The mouths of unit <paramref name="id"/>, a beast or a crawler (three of the hydra's), and the top of what a beast carries on its back, as drawn; none for one not drawn on its bones.</summary>
+    public int Mouths(int id, Span<Vector3> at) => _detail.Mouths(id, at);
+    public bool PerchOf(int id, out Vector3 at) => _detail.PerchOf(id, out at);
+
     /// <summary>For scripted tests: the moves bosses have been drawn in and how many of each, by how they look.</summary>
     public string DescribeMoves() => _detail.DescribeMoves();
 }

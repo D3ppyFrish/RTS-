@@ -30,6 +30,8 @@ public partial class DetailedUnits
     {
         /// <summary>Where its body turns about (between its legs), where its abdomen hangs from it and where its head joins it.</summary>
         public Vector3 Middle, WaistAt, NeckAt;
+        /// <summary>The end of its jaws (of its body, for one with no head of its own).</summary>
+        public Vector3 Jaws;
         public int Abdomen = -1, Head = -1;
         /// <summary>Its claws as parts, where each turns on the body, and the side each is on (-1 towards -x, 1 towards +x).</summary>
         public int[] Claw = Array.Empty<int>();
@@ -43,6 +45,8 @@ public partial class DetailedUnits
         public float[] Land = Array.Empty<float>(), Front = Array.Empty<float>();
         /// <summary>Which of its two sets of legs each is in: those that step together.</summary>
         public bool[] Odd = Array.Empty<bool>();
+        /// <summary>Which are the first of their side.</summary>
+        public bool[] First = Array.Empty<bool>();
         public int[] Above = Array.Empty<int>();
         public CrawlerBone[] Kind = Array.Empty<CrawlerBone>();
         /// <summary>The mean length of its legs, half the width its feet stand apart, how far a foot is carried on the ground in an easy step, how high its back is over its middle and half its body's width.</summary>
@@ -55,6 +59,7 @@ public partial class DetailedUnits
         const float u = Sculpt.UnitSize;
         int parts = s.Kind.Length;
         var c = new Crawler { Middle = s.Joint[0] * u, Above = s.Above, Kind = s.Kind, Blow = s.Blow, Flank = s.Flank * u };
+        c.Jaws = s.End[0] * u;
         c.Back = Math.Max(0.02f, s.Top * u - c.Middle.Y);
         int legs = 0, claws = 0;
         for (int p = 0; p < parts; p++)
@@ -63,7 +68,7 @@ public partial class DetailedUnits
             if (s.Kind[p] == CrawlerBone.Claw) claws++;
         }
         (c.Leg, c.Pole, c.Side, c.Land, c.Front) = (new Limb[legs], new Vector3[legs], new float[legs], new float[legs], new float[legs]);
-        (c.Claw, c.ClawAt, c.ClawSide, c.Odd) = (new int[claws], new Vector3[claws], new float[claws], new bool[legs]);
+        (c.Claw, c.ClawAt, c.ClawSide, c.Odd, c.First) = (new int[claws], new Vector3[claws], new float[claws], new bool[legs], new bool[legs]);
         int k = 0, claw = 0;
         Span<int> onSide = stackalloc int[2];
         float nearest = float.MaxValue;
@@ -72,7 +77,7 @@ public partial class DetailedUnits
             switch (s.Kind[p])
             {
                 case CrawlerBone.Abdomen: (c.Abdomen, c.WaistAt) = (p, s.Joint[p] * u); break;
-                case CrawlerBone.Head: (c.Head, c.NeckAt) = (p, s.Joint[p] * u); break;
+                case CrawlerBone.Head: (c.Head, c.NeckAt, c.Jaws) = (p, s.Joint[p] * u, s.End[p] * u); break;
                 case CrawlerBone.Claw:
                     (c.Claw[claw], c.ClawAt[claw], c.ClawSide[claw]) = (p, s.Joint[p] * u, s.Joint[p].X < s.Joint[0].X ? -1f : 1f);
                     claw++;
@@ -91,6 +96,7 @@ public partial class DetailedUnits
                     c.Land[k] = (c.Odd[k] ? 0.5f : 0f) + 0.05f * nth;
                     c.Front[k] = nth == 0 ? 1f : nth == 1 && s.Blow == CrawlerBlow.Stab ? 0.55f : 0f;
                     c.Side[k] = side;
+                    c.First[k] = nth == 0;
                     // A foot swinging forward must not reach the one in front of it, standing as far back as it goes.
                     if (nth > 0 && c.Side[k - 1] == side) nearest = Math.Min(nearest, MathF.Abs(c.Leg[k - 1].End.Z - leg.End.Z));
                     c.Leg[k++] = leg;
@@ -119,13 +125,15 @@ public partial class DetailedUnits
     {
         /// <summary>Its front legs lifted and reached forward; all its legs set wider; how far they hang from it instead of standing on the ground (dying), and how far they are then folded in.</summary>
         public float FrontLift, FrontReach, Spread, Loose, Curl;
+        /// <summary>The first leg of each side lifted, however many it stands on (leg lengths): the arm a brood mother raises over the other.</summary>
+        public float RaiseL, RaiseR;
         public float Pitch, Roll, Sway, X, Y, Z;
         public float HeadPitch, HeadYaw, HeadRoll;
         public float AbdomenPitch, AbdomenYaw, ClawLiftL, ClawLiftR, ClawSwingL, ClawSwingR;
         /// <summary>The whole unit turned.</summary>
         public float Yaw;
-        public const int Count = 21;
-        public const int Body = 5, Head = 11, Hung = 14, Root = 20;
+        public const int Count = 23;
+        public const int Body = 7, Head = 13, Hung = 16, Root = 22;
     }
 
     private static void Follow(Puppet p, ref CrawlerPose want, in Feel feel, float dt)
@@ -358,10 +366,12 @@ public partial class DetailedUnits
                 j.HeadPitch += 0.08f * drum;
             }
         }
-        if (m.Fight > 0f)
+        // In a move of a boss's it is that much less in its ordinary fight.
+        float taken = TakenUp(in m);
+        if (m.Fight * (1f - taken) > 0f)
         {
             var st = CrawlerStriking(c, in m, time, id, ref feel);
-            float f = m.Fight;
+            float f = m.Fight * (1f - taken);
             j.Z += st.Z * size * f;
             j.Y += st.Y * size * f;
             j.Pitch = Mix(j.Pitch, st.Pitch, f);
@@ -378,6 +388,7 @@ public partial class DetailedUnits
             j.ClawSwingL = Mix(j.ClawSwingL, st.SwingL, f);
             j.ClawSwingR = Mix(j.ClawSwingR, st.SwingR, f);
         }
+        if (taken > 0f) AimCrawlerMove(rig, c, in m, time, id, taken, ref j, ref g, ref feel);
         // A blow that gets through knocks it the way it is struck: shoved and tipped over its feet, legs braced wide.
         if (m.Flinch > 0f)
         {
@@ -562,7 +573,8 @@ public partial class DetailedUnits
             var add = MemoryMarshal.CreateSpan(ref gait.FrontLift, CrawlerPose.Count);
             for (int k = 0; k < CrawlerPose.Count; k++) to[k] += add[k] * alive;
         }
-        PlaceCrawler(rig, c, level, pos, yaw, team, in pose, in puppet.CrawlerVel, puppet.Phase / MathF.Tau, stride * alive, in pace, m.Death, id, walking && !again);
+        if (!again) CountMove(puppet, in m);
+        PlaceCrawler(rig, c, level, pos, yaw, team, in pose, in puppet.CrawlerVel, puppet.Phase / MathF.Tau, stride * alive, in pace, m.Death, id, walking && !again, again ? null : puppet);
     }
 
     /// <summary>
@@ -570,10 +582,10 @@ public partial class DetailedUnits
     /// <paramref name="v"/> a second) standing at
     /// <paramref name="pos"/> facing <paramref name="yaw"/>, <paramref name="u"/> (0..1) through a stride it takes
     /// <paramref name="stride"/> of (0 standing, 1 walking); a dead one (<paramref name="death"/>) turned over onto
-    /// its back as far as it has fallen.
+    /// its back as far as it has fallen. Where its jaws come to is kept in <paramref name="note"/>.
     /// </summary>
     private void PlaceCrawler(Rig rig, Crawler c, Level level, Vector3 pos, float yaw, Color team, in CrawlerPose j, in CrawlerPose v, float u, float stride,
-        in Scuttle pace, Death? death, int id, bool count)
+        in Scuttle pace, Death? death, int id, bool count, Puppet? note)
     {
         var heading = M3.Heading(yaw + j.Yaw);
         var root = heading;
@@ -622,6 +634,14 @@ public partial class DetailedUnits
                 rest.Z += j.FrontReach * reach * c.Front[k];
                 // Brought in before it as they come up, not left out at its sides.
                 rest.X -= c.Side[k] * Math.Clamp(j.FrontLift, 0f, 1f) * 0.25f * MathF.Abs(leg.End.X - c.Middle.X) * c.Front[k];
+            }
+            float raised = c.First[k] ? c.Side[k] < 0f ? j.RaiseL : j.RaiseR : 0f;
+            if (raised > 0f)
+            {
+                // Up and out, and a little forward.
+                rest.Y += raised * reach;
+                rest.X += c.Side[k] * 0.3f * raised * reach;
+                rest.Z += 0.25f * raised * reach;
             }
             rest.Y = Math.Max(rest.Y, leg.End.Y);
             rest.X += alongX;
@@ -700,6 +720,13 @@ public partial class DetailedUnits
             claw.TurnX(-(left ? j.ClawLiftL : j.ClawLiftR));
             turn[c.Claw[i]] = claw;
             joint[c.Claw[i]] = middle + body.Of(c.ClawAt[i] - c.Middle);
+        }
+        if (note != null)
+        {
+            int skull = c.Head >= 0 ? c.Head : 0;
+            (note.MouthCount, note.MouthsFrame) = (1, _frameNo);
+            note.Mouth = at + root.Of(joint[skull] + turn[skull].Of((c.Jaws - (c.Head >= 0 ? c.NeckAt : c.Middle)) * 0.7f));
+            note.Perch = at + root.Of(middle + body.Of(0f, c.Back, 0f));
         }
         // Each part about its joint, and, for its skin, how it is turned from the part above it.
         bool tinted = Splay > 0f || Bend;

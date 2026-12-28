@@ -1112,8 +1112,20 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   the mouth or the breast as drawn (`DetailedUnits.Fists`, `MouthOf`, `BreastOf`) and arrives as the move lands: a
   boulder torn out of the ground, shedding earth, that breaks up where it hits; a stream of fire and the ground
   burning after it; fire falling out of the sky. A boss turns to where its move lands and not to the one it fights.
+  The hydra, the war mammoth, the swamp leviathan and the brood mother have theirs in
+  `Detail/DetailedUnits.BeastMoves.cs` (`BeastMovePoses`, `AimNeckMove` for the hydra's heads, `CrawlerMovePoses`):
+  the mammoth rears and comes down, throws its foe on its tusks and stands firm as its archers loose; the leviathan
+  whirls round with its tail out, bites and rolls, and ploughs up a wave of mud; the hydra strikes with all three heads
+  or spits from each; the brood mother flings herself round on her two arms, shears with her jaws and spits acid. What
+  comes out of them is in `CombatRenderer.Spouts.cs` (`DrawSpew`, `DrawMudWave`, `DrawVolley`), from their mouths and
+  the top of the howdah as drawn (`Mouths`, `PerchOf`). `CombatRenderer.Upheavals.cs` has what a move calls up where it
+  lands, stirring while it is wound up (`Stirring`) and going on by itself once it has landed (`Upheaval`): dead hands
+  for the bone colossus's grasp, the elder treant's roots running along under the grass and arching over its ring, the
+  shadow oni's claw, the Erlking's briars and moonfire, and under every slam, stamp and trample the ground cracking
+  and heaving up in slabs (`DrawBreak`).
   All of it is look only. `--moves=off` shows the rings alone, as before; `print` gives `moves_wound` and
-  `moves_landed` (`LOOK:COUNT,...`), `boss_boulders`, `boss_fires` and `boss_firerains`. In scripts `untilboss
+  `moves_landed` (`LOOK:COUNT,...`), `boss_boulders`, `boss_fires`, `boss_firerains`, `boss_spews`, `boss_mudwaves`,
+  `boss_volleys`, `boss_hands`, `boss_roots`, `boss_claws`, `boss_briars`, `boss_moonfires` and `boss_breaks`. In scripts `untilboss
   windup:MOVE` and `landed:MOVE` wait for the move of that id, `hurtboss` wounds every wild boss (some moves come only
   then) and `lookboss` puts the camera on the one winding up. `scripts/ui-boss-moves-screenshots.sh` checks them all.
 - **The giant hornet**, the one model that hangs in the air, is a hoverer, on bones of a fourth kind
