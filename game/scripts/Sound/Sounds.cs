@@ -73,6 +73,28 @@ public partial class Sounds : Node3D
     /// <summary>Lets the sounds hear ground that magic moves (see <see cref="SpellRenderer"/>).</summary>
     public void Follow(SpellRenderer spells) => _spells = spells;
 
+    private SplashRenderer? _splashes;
+    private double _nextWade;
+
+    /// <summary>Lets the sounds hear those who wade and fall into water (see <see cref="SplashRenderer"/>).</summary>
+    public void Follow(SplashRenderer splashes) => _splashes = splashes;
+
+    /// <summary>What was heard of those in the water since the last tick: every splash, and now and then a step through it.</summary>
+    private void Splashes()
+    {
+        if (_splashes == null) return;
+        foreach (var (at, hard) in _splashes.Heard)
+        {
+            if (hard > 0f) Want(Sfx.Splash, at, Mathf.Lerp(-9f, -1f, hard), Mathf.Lerp(1.25f, 0.9f, hard));
+            else if (_now >= _nextWade)
+            {
+                _nextWade = _now + 0.11;
+                Want(Sfx.Wade, at);
+            }
+        }
+        _splashes.Heard.Clear();
+    }
+
     public void Init(Simulation sim, FogOfWar fog, CameraRig rig)
     {
         _sim = sim;
@@ -306,6 +328,7 @@ public partial class Sounds : Node3D
                 Want(Timber(l.Of) ? Sfx.TimberCrash : Sfx.MasonryCrash, at, Mathf.Clamp(l.Blocks / 10f - 3f, -3f, 3f), Mathf.Clamp(1.2f - l.Blocks / 70f, 0.8f, 1.2f));
             else Want(l.Broke || l.Blocks >= 12 ? Sfx.Rumble : Sfx.StoneDrop, at);
         }
+        Splashes();
         Collapses(tick, bs);
 
         // Lightning: thunder wherever it fell in sight, loud near and rolling far off.
@@ -478,6 +501,7 @@ public partial class Sounds : Node3D
         Sfx.IceBreak or Sfx.Drain or Sfx.Grow => 2f,
         Sfx.Death or Sfx.TreeFall or Sfx.Rumble or Sfx.HeavyImpact => 1.8f,
         Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer => 0.6f,
+        Sfx.Wade => 0.4f,
         _ => 1f,
     };
 
@@ -562,7 +586,7 @@ public partial class Sounds : Node3D
     /// <summary>Decibels each kind is played at in the world.</summary>
     private static float Gain(Sfx s) => s switch
     {
-        Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer => -14f,
+        Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer or Sfx.Wade => -14f,
         Sfx.BowRelease or Sfx.ArrowHit or Sfx.MagicBolt => -13f,
         Sfx.Heal or Sfx.Ward or Sfx.SpellSleep => -15f,
         Sfx.ArrowPlate or Sfx.ArrowMail or Sfx.ArrowFlesh => -12f,

@@ -396,7 +396,8 @@ All the numbers are first guesses for playtesting.
   A formation gets anywhere about as soon as the same units sent with a plain move.
 - **Wading**: a unit with its feet in water a block deep goes at 70% of its pace (`UnitMovement.WadePercent`),
   and the way it picks counts each step in water double, so it walks round a pool where that is not far. The
-  Reptilians' amphibious units wade at their full pace (see [The Reptilians](#the-reptilians)); ships sail.
+  Reptilians' amphibious units wade at their full pace (see [The Reptilians](#the-reptilians)); ships sail. How units are
+  drawn wading and swimming is a look only (README, Wading and swimming).
 - **Hazards** (#66, #78): a step onto ground that hurts or traps (poison bog, quicksand, beside lava, a sinkhole's crust)
   costs eight times plain ground, so a unit on a move order walks up to seven blocks out of its way for
   each such block it keeps off, and crosses when there is no other way.

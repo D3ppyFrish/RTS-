@@ -117,6 +117,8 @@ public enum Sfx
     HelpHorn,
     /// <summary>An enemy's horn sounding for help: lower and rougher than one's own, two long blasts, the second rising.</summary>
     EnemyHorn,
+    /// <summary>A leg pushed through water: a soft slosh.</summary>
+    Wade,
 }
 
 /// <summary>The weapons a hit on a unit is heard by (an arrow or bolt counts on its own).</summary>
@@ -392,6 +394,18 @@ public static class SoundBank
                 {
                     float at = 0.08f + 0.4f * (float)rng.NextDouble(), f = 380 + 500 * (float)rng.NextDouble();
                     Synth.Tone(b, at, f, f * 1.8f, 0.15f, 0.002f, 0.03f, 0.03f);
+                }
+                return b;
+            }
+            case Sfx.Wade:
+            {
+                // Water pushed aside and falling back: a swell of hiss, low, and a couple of drops after it.
+                var b = Synth.BandPass(Synth.Noise(rng, 0.45f, 0, 0.07f, 0.09f), 520 * v, 0.8f);
+                Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.3f, 0, 0.05f, 0.05f), 1800), 0.12f, 0.04f);
+                for (int k = 0; k < 2; k++)
+                {
+                    float at = 0.14f + 0.16f * (float)rng.NextDouble(), f = 520 + 420 * (float)rng.NextDouble();
+                    Synth.Tone(b, at, f, f * 1.6f, 0.09f, 0.002f, 0.02f, 0.02f);
                 }
                 return b;
             }
