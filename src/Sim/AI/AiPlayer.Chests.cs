@@ -80,7 +80,7 @@ public sealed partial class AiPlayer
             return;
         }
         if (_chestAt < 0) _chestAt = plan.From;
-        if (sim.Tick < _chestAt || sim.Tick % (5 * ArmyTicks) != 0) return;
+        if (sim.Tick < _chestAt) return;
 
         var (hx, hz) = Middle(hall);
         if (NearestEnemy(sim, hx, hz, 2 * DefendRadius, soldiersOnly: true) >= 0 || (Hard && sim.Tick - _alarm <= AlarmTicks)) return;
