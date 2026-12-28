@@ -6862,7 +6862,9 @@ use (the design doc's "Shape with magic"). A unit type has its spells in `data/u
   (a chasm is not a channel from the river). Loose ground around it may still fall in, as when digging. A line
   with nothing to open costs nothing.
 - **Closing**: after 30 seconds the ground closes as it was (stone back as stone, ore as ore), bottom up,
-  wherever it is open again; ground that fell in stays. Units in it are lifted back out onto the top, unhurt.
+  wherever it is open again; ground that fell in stays. Units in it are lifted back out onto the top, unhurt,
+  however deep they are: a chasm opened in the floor of another (a quake called down twice in one place) leaves
+  nobody in the rock when the last of them closes.
 - **Grow Forest** (`GrowForestCommand`, `"growForest": true`: the mage): full-grown trees spring up along a line
   (the line a wall is laid along, as long as an earth wall) on every other square of the tree grid (one column, or
   2 by 2 on the default map), so the line becomes a row of trees with a gap between each two. Trunks stop arrows
