@@ -2074,6 +2074,7 @@ void fragment() {
             (doing.Flinch, doing.Flourish, doing.Guard, doing.Jolt, doing.Finisher) = (0f, 0f, 0f, 0f, -1);
             doing.Asleep = false;
             if (def.Incorporeal == 0) doing.Wash = 0f; // a shade goes out as it was, a cold light
+            if (ship) (doing.WaterFore, doing.WaterAft) = WaterUnder(x, z, yaw, 0.38f * _detail.ShipLength(_modelByOwnerDef[d.Owner & 7][d.Def]) / ChunkMesher.BlockSize);
             (doing.Fly, doing.Dive) = (0f, 0f); // a flyer shot down falls limp, its wings no longer beating
             _corpses.Add(new Corpse
             {
@@ -2241,6 +2242,18 @@ void fragment() {
             float topple = DetailedUnits.Toppled(Math.Max(0f, falling), lie);
             Write(b, Mathf.Cos(yaw), Mathf.Sin(yaw), at.X, at.Y, at.Z, team, tip: c.Forward ? topple : -topple);
         }
+    }
+
+    /// <summary>How much water there is under a ship's bow and stern (metres), <paramref name="half"/> blocks either way of its middle; none on land.</summary>
+    private (float Fore, float Aft) WaterUnder(float x, float z, float yaw, float half)
+    {
+        float Deep(float along)
+        {
+            int cx = (int)MathF.Floor(x + MathF.Sin(yaw) * along), cz = (int)MathF.Floor(z + MathF.Cos(yaw) * along);
+            int top = _sim.Boats.Surface(cx, cz);
+            return top < 0 ? 0f : (top - _sim.World.SurfaceHeight(cx, cz)) * ChunkMesher.BlockSize;
+        }
+        return (Math.Min(Deep(half), Deep(0.5f * half)), Math.Min(Deep(-half), Deep(-0.5f * half)));
     }
 
     private Batch BatchOf(int i) =>

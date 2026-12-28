@@ -54,6 +54,7 @@ scripts/ui-bridge-screenshots.sh      # scripted bridge: a deck drawn across a r
 scripts/ui-ramp-screenshots.sh        # scripted ramp: a ramp drawn up a cliff, heaped by the workers and walked up
 scripts/ui-climbers-screenshots.sh    # scripted climbing: soldiers drawn going up a ladder, archers to their posts and down, a jump off a ledge
 scripts/ui-wading-screenshots.sh      # scripted wading: soldiers drawn wading a channel, a scale guard and merfolk swimming it, a fight in the water
+scripts/ui-sailing-screenshots.sh     # scripted ships under way: sails going up and furled, a bombard loaded and fired, a net cast and hauled, ships foundering
 scripts/ui-ladder-screenshots.sh      # scripted siege ladder: a ladder placed against a cliff, raised by the workers and climbed
 scripts/ui-siegetower-screenshots.sh  # scripted siege tower: rolled up to an enemy wall, its bridge let down, soldiers climbing over through it
 scripts/ui-dam-screenshots.sh         # scripted dam: a dam drawn across a channel, built, holding the water back, then its sluice opened
@@ -1262,6 +1263,31 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `--wading=off` leaves it out; `--lab=wade:MODELS` and `--lab=swim:MODELS` show the poses on dry land. `print` adds `wading`
   and `swimming` (now), `most_wading`, `most_swimming`, `water_steps`, `water_plunges`, `water_strikes`, `water_falls`,
   `water_blood`, `water_drops`, `water_drips` and `water_marks`; `scripts/ui-wading-screenshots.sh` checks them.
+- **Ships that sail** (`LowPolyShips.cs`, `Detail/Sculpted.Ships.cs`, `Detail/DetailedUnits.Ships.cs`): each boat is built in
+  parts (`Ship.Part`: what it is, a `ShipBone`, the part that carries it, the point it turns about and its far end) with a post
+  for each of its crew (`Ship.Post`, a `ShipPost`), and drawn part by part up close (`ShipParts`); far away the same boat is
+  one piece (`Build(model, whole: true)`). `StepShip` works out from the way it makes, the wind (`UnitRenderer.Wind`: the
+  weather's) and what it does how everything stands, on springs: under way the yards and gaffs go up and the sails fill,
+  bellied by the wind and the speed, swung round to it (`Brace`, `Boom`; a gaff sail flips over as the wind crosses the
+  stern: a gybe), and are furled again once it has lain still for two seconds (`LieBefore`); the hull rides the swell,
+  lifts its bow as it gathers way, heels in the wind and into a turn, and squats back as its gun fires; flags and pennants
+  stream in chains of cloth; the wheel or the tiller goes with the rudder. The crew are the owner's faction's workers
+  (pirates on a wild pirate sloop), their hands on what they work (`PostOf`): one steers, hand over hand round the wheel, one
+  at each mast hauls the halyard while a sail goes up or down, one keeps a lookout from the crow's nest, gunners aim the
+  swivel guns, and on the bombard ship (`Bombardier`, `Loader`) the gun is thrown back along its bed with each shot while one
+  covers his ears, and the next ball is lifted off the pile, carried round to the muzzle and heaved in before they run it
+  out again. A fishing boat at work throws its net out over the side, waits and hauls it in with fish in it (`Netter`,
+  `NetAt`). Those aboard stand on the deck as it tilts (`TiltOf`).
+  A ship sunk goes down over nine seconds (`Founders`): it lurches, its last mast breaks at the deck and goes over the side
+  with the lookout clinging to it, it lists and goes down by whichever end has the deeper water under it, no steeper than the
+  bed lets it (`UnitRenderer.WaterUnder`), its crew and everyone aboard thrown into the sea, where some swim a while
+  (`Abandon`, `Overside`, `AddOverboard`); foam boils up where it was (`SplashRenderer.Founder`) and planks, a barrel and a
+  crate float there. One dragged under by the kraken goes down whole in its arms. It is a look only: where a boat is, when it
+  fires and when it dies are the rules'. `--sailing=off` draws ships in one piece with nobody at work. `print` adds
+  `ships_drawn`, `ship_hands`, `sails_set`, `sails_furled`, `sails_gybed`, `guns_kicked`, `balls_loaded`, `nets_cast`,
+  `nets_hauled`, `ships_foundered`, `masts_broken`, `hands_overboard` and `ships_under` (the water closed over them);
+  `scripts/ui-sailing-screenshots.sh` checks them. The camera sent to a spot at sea (an alert, the minimap) looks at the
+  water's top and not at the bed under it.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
   rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is
@@ -1502,7 +1528,7 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   schooner is a narrow two-masted clipper with raked gaff sails, a jib on a long bowsprit, a deck crossbow and cargo
   under a tarpaulin in the owner's colour; the bombard ship has an iron-banded hull with a ram, a two-storey
   sterncastle, one great badged sail and the bombard on its bed beside a pile of stone shot. `ShipImportedRig` loads
-  them at twice the sculpt step, the keel its `sink` voxels under the water line (`SINK` in the script) so the deck
+  them at twice the sculpt step (the boats drawn since are low-poly ones of the same lines, see "Ships that sail" above), the keel its `sink` voxels under the water line (`SINK` in the script) so the deck
   sits at `UnitModels.DeckHeight`, where those aboard stand (`DECK_AT`), and lights the lantern glass.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of

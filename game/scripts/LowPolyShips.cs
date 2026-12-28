@@ -154,8 +154,8 @@ public static class LowPolyShips
         {
             if (Whole)
             {
-                // What comes up only as it sinks, the ball in a gunner's hands and the other side of each sail are not there.
-                if (kind is not (ShipBone.Flotsam or ShipBone.Ball) && !(kind is ShipBone.LugSail or ShipBone.Jib && end.X < 0f)) draw();
+                // What comes up only as it sinks, the ball in a gunner's hands, the fish in the net and the other side of each sail are not there.
+                if (kind is not (ShipBone.Flotsam or ShipBone.Ball or ShipBone.Catch) && !(kind is ShipBone.LugSail or ShipBone.Jib && end.X < 0f)) draw();
                 return 0;
             }
             var hull = K;
@@ -653,15 +653,50 @@ public static class LowPolyShips
         s.K.Plate(V(cx - 3, 10.6f, 50.5f), 4.4f, 4.4f, 0.6f, Fish, 8, 0.2f);
         // The net over the starboard side, cork floats along its top.
         float rail = cx + half(44, deck + 3) + 1;
-        s.Part(ShipBone.Net, 0, V(rail, deck + 5, 43), V(rail + 2.5f, 1, 43), () =>
+        // A mesh knotted slantwise between a head rope over the rail and a foot rope hung with weights, bagging out as it hangs.
+        const int across = 9, down = 5;
+        Vector3 Knot(int i, int j)
         {
-            for (float z = 25; z < 61; z += 9)
+            float z = 25 + 36f * i / across, v = (float)j / down;
+            return V(cx + half(z, deck + 3) + 1 + 2.5f * v + 3.5f * MathF.Sin(v * MathF.PI) * MathF.Sin(MathF.PI * i / across), Mathf.Lerp(deck + 5, 1, v) - 1.2f * MathF.Sin(MathF.PI * i / across) * v, z);
+        }
+        int net = s.Part(ShipBone.Net, 0, V(rail, deck + 5, 43), V(rail + 2.5f, 1, 43), () =>
+        {
+            void Strand(Vector3 a, Vector3 b, float wide)
             {
-                float ha = half(z, deck + 3), hb = half(z + 9, deck + 3);
-                s.K.TwoSided(V(cx + ha + 1, deck + 5, z), V(cx + hb + 1, deck + 5, z + 9), V(cx + hb + 3.5f, 1, z + 9), V(cx + ha + 3.5f, 1, z), Net);
-                s.K.Blob(V(cx + ha + 1.5f, deck + 5.3f, z + 4.5f), V(1f, 0.7f, 1f), Cork, sides: 5);
+                var side = new Vector3(0f, b.Z - a.Z, a.Y - b.Y).Normalized() * wide / 2f;
+                s.K.TwoSided(a - side, a + side, b + side, b - side, Net);
+            }
+            for (int i = 0; i < across; i++)
+            for (int j = 0; j < down; j++)
+            {
+                Strand(Knot(i, j), Knot(i + 1, j + 1), 0.62f);
+                Strand(Knot(i + 1, j), Knot(i, j + 1), 0.62f);
+            }
+            for (int i = 0; i < across; i++)
+            {
+                s.K.Stick(Knot(i, 0), Knot(i + 1, 0), 0.5f, 0.5f, RopeD, 4);
+                s.K.Stick(Knot(i, down), Knot(i + 1, down), 0.45f, 0.45f, RopeD, 4);
+                if (i % 2 == 0) s.K.Blob(Knot(i, 0).Lerp(Knot(i + 1, 0), 0.5f) + V(0.6f, 0.4f, 0), V(1.3f, 1f, 1.5f), Cork, sides: 5);
+                if (i > 0) s.K.Rock(Knot(i, down) - V(0, 0.7f, 0), V(0.8f, 0.9f, 0.8f), Stone, 0.1f, sides: 5);
             }
         });
+        // The fish that come up in it, low down where it bags.
+        for (int f = 0; f < 5; f++)
+        {
+            int i = 1 + f * 2 - f / 4, j = f % 2 == 0 ? 4 : 3;
+            var at = Knot(i, j).Lerp(Knot(i + 1, j), 0.5f) - V(0.6f, 0, 0);
+            float dips = f % 2 == 0 ? 0.5f : -0.6f;
+            s.Part(ShipBone.Catch, net, at, at, () =>
+            {
+                var along = V(0.1f, MathF.Sin(dips), MathF.Cos(dips));
+                var up = V(0, along.Z, -along.Y);
+                Vector3[] Round(float t, float tall, float thick) =>
+                    new[] { at + along * t + up * tall, at + along * t + V(thick, 0, 0), at + along * t - up * tall, at + along * t - V(thick, 0, 0) };
+                s.K.Loft(new[] { Round(-2.4f, 0.35f, 0.2f), Round(-0.8f, 1.15f, 0.7f), Round(1f, 1.2f, 0.75f), Round(2.6f, 0.3f, 0.25f) }, _ => Fish, true, true, Fish, Fish);
+                s.K.TwoSided(at - along * 2.2f, at - along * 3.8f + up * 1.3f, at - along * 3.8f - up * 1.3f, C(150, 168, 180));
+            });
+        }
         s.Post(ShipPost.Net, V(cx + 5, 5, 42), MathF.PI / 2f, V(rail, deck + 5.5f, 42));
         LanternPost(s, cx - 8, deck, deck + 22, zs + 4);
         Wreckage(s, cx, zs, zb, 13);

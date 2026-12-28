@@ -148,6 +148,9 @@ public partial class DetailedUnits
         public float Sunk;
         /// <summary>For a boat that is sunk: whether a kraken drags it under, and not the water in it.</summary>
         public bool Dragged;
+
+        /// <summary>For a ship going down: how much water there is under its bow and its stern (metres).</summary>
+        public float WaterFore, WaterAft;
         /// <summary>In the lab: how far off the ground it is drawn (metres).</summary>
         public float Lifted;
     }

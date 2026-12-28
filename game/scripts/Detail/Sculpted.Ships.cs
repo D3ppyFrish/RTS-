@@ -36,6 +36,8 @@ public enum ShipBone
     Ball,
     /// <summary>A fishing net, let down over the side (its end) and hauled in.</summary>
     Net,
+    /// <summary>A fish in the net as it comes up, flapping.</summary>
+    Catch,
     /// <summary>What comes up and floats where a ship went down.</summary>
     Flotsam,
 }

@@ -53,6 +53,7 @@ public partial class DetailedUnits
         /// <summary>How far through casting its net and hauling it in it is (seconds), and whether it was last seen in the water.</summary>
         public float Net;
         public bool NetOut;
+        public int Casts;
         public float Fired;
         public CrewState[] Crew = Array.Empty<CrewState>();
         /// <summary>Its crew as it goes down.</summary>
@@ -101,6 +102,9 @@ public partial class DetailedUnits
 
     /// <summary>Whether <paramref name="model"/> is a ship that sails.</summary>
     public bool IsShip(string model) => RigOf(model)?.Ship != null;
+
+    /// <summary>How long a ship is, stem to stern (metres).</summary>
+    public float ShipLength(string model) => RigOf(model)?.Ship?.Length ?? 0f;
 
     private void BeginShips()
     {
@@ -151,6 +155,7 @@ public partial class DetailedUnits
         var s = puppet.Ship ??= new ShipState { Swell = Chance(id, 2) * MathF.Tau, Net = Chance(id, 3) * NetEvery };
         puppet.Rig = rig;
         float dt = again ? 0f : _delta;
+        bool netWas = s.NetOut;
         if (!again) StepShip(c, s, yaw, in m, time, id, fresh, dt);
         puppet.Frame = _frameNo;
         _shipsNow++;
@@ -162,7 +167,7 @@ public partial class DetailedUnits
         float pitch = s.Pitch, roll = s.Roll;
         if (dead >= 0f)
         {
-            var (down, over, under, along) = Founders(c, dead, id, m.Dragged);
+            var (down, over, under, along) = Founders(c, dead, id, in m);
             pitch += down;
             roll += over;
             where += heading.Of(0f, -under, along);
@@ -178,6 +183,13 @@ public partial class DetailedUnits
         Span<Vector3> at = stackalloc Vector3[parts];
         Span<bool> gone = stackalloc bool[parts];
         PoseShip(c, s, in m, dead, time, id, turn, at, gone);
+        if (s.NetOut && !netWas && !fresh)
+        {
+            // It slaps down on the water beside the boat.
+            int net = PartOf(c, ShipBone.Net);
+            for (int side = -1; side <= 1; side++)
+                Plunges.Add(((where + root.Of(at[net] + new Vector3(10f * ShipVoxel, 0f, 11f * side * ShipVoxel))) with { Y = pos.Y }, 0.35f));
+        }
         // A flash and a shot come from the gun's mouth.
         for (int p = 1; p < parts; p++)
             if (c.Kind[p] == ShipBone.Gun) (puppet.Tip, puppet.TipFrame) = (where + root.Of(at[p] + turn[p].Of(c.End[p] - c.Joint[p])), _frameNo);
@@ -325,7 +337,7 @@ public partial class DetailedUnits
         if (m.AtWork)
         {
             s.Net += dt;
-            if (s.Net >= NetEvery) s.Net -= NetEvery;
+            if (s.Net >= NetEvery) (s.Net, s.Casts) = (s.Net - NetEvery, s.Casts + 1);
             bool wet = s.Net is >= NetDown and < NetUp;
             if (wet && !s.NetOut) _netsCast++;
             if (!wet && s.NetOut) _netsHauled++;
@@ -346,20 +358,26 @@ public partial class DetailedUnits
 
     /// <summary>
     /// How a ship lies <paramref name="t"/> seconds after it was sunk: how far down by the head (or, negative, by the
-    /// stern) and how far its +x side is up (radians), how deep it is under where it floated and how far it has slid along (metres).
+    /// stern) and how far its +x side is up (radians), how deep it is under where it floated and how far it has slid
+    /// along (metres). The end with the deeper water under it goes first; where it is shallow it goes no steeper than the
+    /// bed lets it, and lies there on its side a while.
     /// </summary>
-    private static (float Down, float Over, float Under, float Along) Founders(ShipParts c, float t, int id, bool dragged)
+    private static (float Down, float Over, float Under, float Along) Founders(ShipParts c, float t, int id, in Motion m)
     {
         float side = Chance(id, 5) < 0.5f ? -1f : 1f, end = Chance(id, 8) < 0.5f ? -1f : 1f;
         // The lurch as it is holed, then over and down, faster and faster.
         float lurch = 0.13f * (1f - MathF.Exp(-4f * t) * MathF.Cos(5f * t));
-        if (dragged) return (0.12f * end * lurch, side * (lurch + 0.3f * Ease(Math.Clamp(t / 2.5f, 0f, 1f))), 0f, 0f);
+        if (m.Dragged) return (0.12f * end * lurch, side * (lurch + 0.3f * Ease(Math.Clamp(t / 2.5f, 0f, 1f))), 0f, 0f);
+        if (MathF.Abs(m.WaterFore - m.WaterAft) > 0.4f) end = MathF.Sign(m.WaterFore - m.WaterAft);
+        float deep = Math.Max(0f, end > 0f ? m.WaterFore : m.WaterAft);
+        float steep = MathF.Asin(Math.Clamp((deep + 0.4f * c.Deck) / (0.5f * c.Length), 0.1f, 0.66f)), lies = 0.42f + 0.35f * (0.72f - steep);
         float u = Math.Clamp(t / FounderSeconds, 0f, 1.3f);
-        float down = end * (0.05f * lurch + 0.72f * Ease(Math.Clamp((t - 1.2f) / 5.5f, 0f, 1f)));
-        float over = side * (lurch + 0.42f * Ease(Math.Clamp((t - 0.6f) / 5f, 0f, 1f)));
+        float down = end * (0.05f * lurch + steep * Ease(Math.Clamp((t - 1.2f) / 5.5f, 0f, 1f)));
+        float over = side * (lurch + lies * Ease(Math.Clamp((t - 0.6f) / 5f, 0f, 1f)));
         // Deep enough by the end that neither its masts nor the end that stands up are left.
-        float tall = Math.Max(c.Tall * MathF.Cos(0.72f) * MathF.Cos(0.55f), 0.34f * c.Length + 0.8f * c.Deck) + 0.35f;
-        float under = tall * (0.16f * u + 0.84f * MathF.Pow(u, 2.3f));
+        float tall = Math.Max(c.Tall * MathF.Cos(steep) * MathF.Cos(lies + 0.13f), 0.5f * c.Length * MathF.Sin(steep) + 0.8f * c.Deck) + 0.35f;
+        float room = Math.Min(1f, deep / tall), soon = Math.Min(0.16f, 0.5f * room);
+        float under = tall * (soon * u + (1f - soon) * MathF.Pow(u, 2.3f + 2.5f * (1f - room)));
         return (down, over, under, end * 0.4f * under);
     }
 
@@ -495,6 +513,17 @@ public partial class DetailedUnits
                     Shorten(ref t, length);
                     break;
                 }
+                case ShipBone.Catch:
+                {
+                    // In it from when it starts coming up until it is over the rail, one or two getting away.
+                    if (!m.AtWork || dead >= 0f || s.Net < NetUp - 0.9f || Chance(id * 7 + s.Casts, 90 + p) < 0.25f) { gone[p] = true; break; }
+                    // As big as it is, however far the net is let down, throwing itself about.
+                    t = M3.Identity;
+                    float flap = MathF.Sin(time * 17f + p * 2.1f) * Math.Max(0f, MathF.Sin(time * 2.3f + p * 1.7f));
+                    t.TurnY(0.5f * flap);
+                    t.TurnX(0.35f * flap);
+                    break;
+                }
             }
             turn[p] = t;
             at[p] = o;
@@ -557,7 +586,7 @@ public partial class DetailedUnits
         if (s.Crew.Length != count) (s.Crew, fresh) = (new CrewState[count], true);
         if (dead >= 0f)
         {
-            Abandon(c, s, model, pos, where, root, heading, yaw, team, in m, distanceSquared, time, id, dt, dead);
+            Abandon(c, s, turn, at, model, pos, where, root, heading, yaw, team, in m, distanceSquared, time, id, dt, dead);
             return null;
         }
         Vector3? ball = null;
@@ -591,7 +620,7 @@ public partial class DetailedUnits
     }
 
     /// <summary>The crew of a ship going down: thrown off its deck as it heels, into the water, where some swim for a while.</summary>
-    private void Abandon(ShipParts c, ShipState s, string model, Vector3 pos, Vector3 where, M3 root, M3 heading, float yaw, Color team, in Motion m,
+    private void Abandon(ShipParts c, ShipState s, Span<M3> turn, Span<Vector3> at, string model, Vector3 pos, Vector3 where, M3 root, M3 heading, float yaw, Color team, in Motion m,
         float distanceSquared, float time, int id, float dt, float dead)
     {
         int count = s.Crew.Length;
@@ -608,6 +637,14 @@ public partial class DetailedUnits
             if (!one.Met) continue;
             _handsNow++;
             var mo = new Motion { Since = 100f, Finisher = -1, Wash = m.Wash };
+            // One up a mast clings to it as it goes over, and is shaken off when it is well down.
+            var (_, stands, _, _, on) = c.Posts[k];
+            bool aloft = stands.Y > c.Deck + 1f;
+            if (aloft && !b.Gone)
+            {
+                one.At = On(c, turn, at, on, stands);
+                b.Off = one.At.Y < 0.62f * stands.Y || dead > 4f ? dead : dead + 1f;
+            }
             var feet = where + root.Of(one.At);
             float face = yaw + one.Yaw;
             if (!b.Gone)
@@ -615,17 +652,33 @@ public partial class DetailedUnits
                 // Staggering on the deck as it goes from under them.
                 (mo.Flinch, mo.FlinchX, mo.FlinchZ) = (0.75f + 0.2f * MathF.Sin(time * 9f + k), low, 0.4f * MathF.Sin(time * 5f + k));
                 mo.Crouch = 0.3f;
+                if (aloft)
+                {
+                    (mo.Hold0, mo.Hold1) = (1f, 1f);
+                    mo.Held0 = where + root.Of(On(c, turn, at, on, Clung(c, on, stands, 0.62f)));
+                    mo.Held1 = where + root.Of(On(c, turn, at, on, Clung(c, on, stands, 0.8f)));
+                }
                 if (dead >= b.Off)
                 {
                     b.Gone = true;
                     b.From = feet;
                     b.Fly = heading.Of(low * (1.1f + 1.1f * Chance(id, 60 + k)) - 0.25f * one.At.X, 1.5f + 0.9f * Chance(id, 70 + k), 1.6f * (Chance(id, 75 + k) - 0.5f));
+                    // Off a falling mast with the speed it had.
+                    if (aloft && dt > 0f) b.Fly = (0.8f * (feet - one.Was) / dt).LimitLength(5f) + new Vector3(0f, 0.6f, 0f);
                     _overboard++;
                 }
+                if (aloft) one.Was = feet;
             }
             else if (!Overside(in b, dead - b.Off, pos.Y, With(id, k), ref mo, out feet, out face)) continue;
             Add(model, feet, distanceSquared, face, team, in mo, time, With(id, k));
         }
+    }
+
+    /// <summary>Where on its mast one standing at <paramref name="stands"/> takes hold, <paramref name="up"/> metres over their feet.</summary>
+    private static Vector3 Clung(ShipParts c, int mast, Vector3 stands, float up)
+    {
+        float y = stands.Y + up, share = (y - c.Joint[mast].Y) / Math.Max(0.1f, c.End[mast].Y - c.Joint[mast].Y);
+        return c.Joint[mast].Lerp(c.End[mast], share) with { Y = y };
     }
 
     /// <summary>How long (seconds) one thrown into the water swims before going under; some never do.</summary>
