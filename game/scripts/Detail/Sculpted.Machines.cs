@@ -28,11 +28,13 @@ public enum MachineBone
     Bridge,
     /// <summary>A pennant, flying from its pole.</summary>
     Flag,
+    /// <summary>A piece of what a cart carries, there while it carries it (see <c>DetailedUnits.Carts.cs</c>).</summary>
+    Load,
 }
 
 /// <summary>
 /// The parts of a machine that moves (<c>game/models/lowpoly/*.machine.gz</c>, made with the model itself by
-/// <c>scripts/restyle/machines.py</c>): the catapult, the battering ram and the siege tower. Every part is stiff and
+/// <c>scripts/restyle/machines.py</c>): the catapult, the battering ram, the siege tower and the cart. Every part is stiff and
 /// whole, unlike a creature's, whose skin bends at its joints; the frame is the root and each other part is carried
 /// by one that comes before it.
 /// </summary>
@@ -70,7 +72,7 @@ public static partial class Sculpted
         int parts = file.Kind.Length;
         if (file.Kind[0] != (int)MachineBone.Frame || file.Above[0] != -1) return null;
         for (int p = 1; p < parts; p++)
-            if (file.Kind[p] <= (int)MachineBone.Frame || file.Kind[p] > (int)MachineBone.Flag || file.Above[p] < 0 || file.Above[p] >= p) return null;
+            if (file.Kind[p] <= (int)MachineBone.Frame || file.Kind[p] > (int)MachineBone.Load || file.Above[p] < 0 || file.Above[p] >= p) return null;
         var mp = new MachineParts { Kind = new MachineBone[parts], Above = file.Above, Joint = new Vector3[parts], End = new Vector3[parts] };
         float ox = g.X / 2f, oz = g.Z / 2f;
         for (int p = 0; p < parts; p++)

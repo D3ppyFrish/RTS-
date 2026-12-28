@@ -3,7 +3,8 @@
 # hall; it is told to keep 50 stone (two clicks on its Stone button); the town hall is selected and trains a cart
 # (paid for in part with planks from --goods), which comes out automatic, takes supply duty at the storehouse on
 # its own and hauls the stone over from the town hall 20 at a time, until it holds what it should. No worker is
-# made automatic, so only the cart hauls. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
+# made automatic, so only the cart hauls. Seen close up on its way, it is drawn by its ox, led by one of the town's
+# workers, with the stone in its bed. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-cart-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/cart}")"
@@ -48,6 +49,12 @@ shot $OUT/ui-cart-train.png
 ticks 900
 print
 shot $OUT/ui-cart-hauling.png
+camera 138,392 30 35 12
+wait 5
+shot $OUT/ui-cart-close.png
+print
+camera 136,390 40 55 26
+wait 5
 click 1100,600
 wait 3
 ticks 1500
@@ -61,7 +68,7 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 fail() { echo "UI cart test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 mapfile -t UI < <(grep '^UI ' "$LOG")
-[ "${#UI[@]}" -eq 5 ] || fail "expected 5 UI lines, got ${#UI[@]}"
+[ "${#UI[@]}" -eq 6 ] || fail "expected 6 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" sites)" -eq 1 ] || fail "no storehouse site placed: ${UI[0]}"
 [ "$(field "${UI[0]}" carts)" -eq 0 ] || fail "nobody starts with a cart: ${UI[0]}"
 [ "$(field "${UI[1]}" building)" = storehouse ] || fail "the storehouse is not selected: ${UI[1]}"
@@ -73,7 +80,9 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 # Its loads are 20, 20 and the last 10 (only what is still missing); a worker's would be 5.
 [ "$(field "${UI[3]}" cart_load)" -ge 10 ] || fail "the cart is not hauling a cart's load: ${UI[3]}"
 [ "$(field "${UI[3]}" on_supply)" -eq "$(field "${UI[3]}" carts_on_supply)" ] || fail "someone but the carts is on supply duty: ${UI[3]}"
-[ "$(field "${UI[4]}" building)" = storehouse ] || fail "the storehouse is not selected at the end: ${UI[4]}"
-[ "$(field "${UI[4]}" supply)" = "Stone:50/50" ] || fail "the cart did not stock the storehouse: ${UI[4]}"
-[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 3 ] || fail "missing screenshots"
+[ "$(field "${UI[4]}" ox_carts)" -eq 1 ] || fail "the cart is not drawn behind its ox: ${UI[4]}"
+[ "$(field "${UI[4]}" leaders)" -eq 1 ] || fail "nobody leads the ox: ${UI[4]}"
+[ "$(field "${UI[5]}" building)" = storehouse ] || fail "the storehouse is not selected at the end: ${UI[5]}"
+[ "$(field "${UI[5]}" supply)" = "Stone:50/50" ] || fail "the cart did not stock the storehouse: ${UI[5]}"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 4 ] || fail "missing screenshots"
 echo "UI cart screenshot test OK: $OUT"

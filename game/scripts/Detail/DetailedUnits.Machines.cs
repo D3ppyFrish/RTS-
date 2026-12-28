@@ -38,6 +38,8 @@ public partial class DetailedUnits
         public float Hang;
         /// <summary>How far ahead of its middle a ram's log strikes.</summary>
         public float Nose;
+        /// <summary>The pieces of what a cart can carry, two for each kind of <see cref="Cargo"/>; none for anything but a cart.</summary>
+        public int[] Loads = Array.Empty<int>();
     }
 
     /// <summary>What a machine is up to, as last drawn.</summary>
@@ -60,6 +62,15 @@ public partial class DetailedUnits
         public int Blow = -1, Turns;
         public bool Lowered, Wrecked;
         public CrewState[] Crew = Array.Empty<CrewState>();
+        /// <summary>
+        /// A cart (see <c>DetailedUnits.Carts.cs</c>): where its axle was last and the way it faced (in the world), how far its
+        /// shafts tip it nose down, how far its ox leads it into a turn and the heading it had last (radians); how far each piece
+        /// of its load is in its bed (0..1), and in what colour.
+        /// </summary>
+        public Vector3 CartAt;
+        public float CartYaw, Pitch, Lead, TurnedFrom;
+        public float[] Laid = Array.Empty<float>();
+        public Color LoadColor;
     }
 
     private static Machine MakeMachine(MachineParts s)
@@ -87,6 +98,7 @@ public partial class DetailedUnits
                     c.BackAxle = Math.Min(c.BackAxle, c.Joint[p].Z);
                     c.Track = Math.Max(c.Track, Math.Abs(c.Joint[p].X));
                     break;
+                case MachineBone.Load: c.Loads = [.. c.Loads, p]; break;
             }
         }
         if (c.FrontAxle < c.BackAxle) c.FrontAxle = c.BackAxle = 0f;
@@ -211,6 +223,11 @@ public partial class DetailedUnits
         puppet.Frame = _frameNo;
         _machinesNow++;
         pos -= M3.Heading(yaw).Of(0f, 0f, s.Back);
+        if (c.Loads.Length > 0)
+        {
+            StepLoad(c, s, in m, fresh, dt);
+            DrawnByOx(c, s, ref pos, ref yaw, team, in m, distanceSquared, time, id, fresh, dt);
+        }
 
         int parts = c.Kind.Length;
         Span<M3> turn = stackalloc M3[parts];
@@ -236,6 +253,8 @@ public partial class DetailedUnits
             root.TurnZ(s.Bank);
             where.Y += s.Up;
         }
+        // A cart hangs between its wheels and the yoke; its ox down, it tips no longer.
+        if (c.Loads.Length > 0) root.TurnX(s.Pitch * (m.Death is { } fell ? MathF.Exp(-4f * Math.Max(0f, fell.Seconds)) : 1f));
         if (m.Death is { } death && c.Storeys > 0) Overturn(death.Seconds, c, id, ref root, ref where);
 
         // Where its stone leaves it: over the bolster, the arm all the way up.
@@ -261,17 +280,19 @@ public partial class DetailedUnits
             if (gone[p]) continue;
             var t = root.Times(turn[p]);
             var o = where + root.Of(at[p]);
+            // What a cart carries is in its own colour, not its owner's.
+            var dye = c.Kind[p] == MachineBone.Load ? s.LoadColor : team;
             if (level.Skinned)
             {
                 bool tinted = Splay > 0f || Bend;
-                WriteSkinned(level.Parts[p], in t, o, tinted ? MachineTint(c.Kind[p], p) : team, Quaternion.Identity, tinted);
+                WriteSkinned(level.Parts[p], in t, o, tinted ? MachineTint(c.Kind[p], p) : dye, Quaternion.Identity, tinted);
                 if (level.Shadow != null) WriteSkinned(level.Shadow[p], in t, o, team, Quaternion.Identity);
             }
             else
             {
                 var pivot = rig.Pivots[p];
                 o -= t.Of(pivot.X, pivot.Y, pivot.Z);
-                Write(level.Parts[p], t.Xx, t.Xy, t.Xz, o.X, t.Yx, t.Yy, t.Yz, o.Y, t.Zx, t.Zy, t.Zz, o.Z, team);
+                Write(level.Parts[p], t.Xx, t.Xy, t.Xz, o.X, t.Yx, t.Yy, t.Yz, o.Y, t.Zx, t.Zy, t.Zz, o.Z, dye);
                 if (level.Shadow != null) Write(level.Shadow[p], t.Xx, t.Xy, t.Xz, o.X, t.Yx, t.Yy, t.Yz, o.Y, t.Zx, t.Zy, t.Zz, o.Z, team);
             }
         }
@@ -434,7 +455,7 @@ public partial class DetailedUnits
             each = Math.Min(StoreyLift, s.Raise / c.Storeys);
             more = Math.Max(0f, s.Raise - StoreyLift * c.Storeys) / Math.Max(1, c.Storeys - 1);
         }
-        int storey = 0;
+        int storey = 0, piece = 0;
         for (int p = 1; p < c.Kind.Length; p++)
         {
             int up = c.Above[p];
@@ -518,6 +539,27 @@ public partial class DetailedUnits
                     t.TurnY(wind * MathF.Sin(time * 3.4f + id) + 0.5f * wind * MathF.Sin(time * 7.9f + id * 1.7f) + 0.35f * (1f - roll));
                     break;
                 }
+                case MachineBone.Load:
+                {
+                    int k = piece++;
+                    float laid = k < s.Laid.Length ? s.Laid[k] : 0f;
+                    if (laid <= 0f) { gone[p] = true; break; }
+                    if (dead > 0f)
+                    {
+                        // Shot out of the bed as that drops, over the side it went down on, and lying where it fell.
+                        float go = 1f - MathF.Exp(-3.2f * dead), side = Chance(id, 5) < 0.5f ? -1f : 1f;
+                        t = M3.Identity;
+                        t.TurnY((Chance(id, p + 70) - 0.5f) * 1.1f * go);
+                        t.TurnZ(-side * (k % 2 == 0 ? 0.35f : 0.8f) * MathF.Sin(MathF.PI * Math.Min(1f, dead / 0.7f)));
+                        o += new Vector3(side * (k % 2 == 0 ? 0.5f : 0.62f), 0f, 0.1f - 0.45f * (k % 2)) * go;
+                        o.Y = Math.Max(0.02f, o.Y + 0.25f * MathF.Sin(MathF.PI * Math.Min(1f, dead / 0.5f)) - 4.9f * dead * dead);
+                        break;
+                    }
+                    // Jolted about a little as it goes.
+                    o.Y += roll * 0.01f * MathF.Abs(MathF.Sin(s.WheelL * 3.1f + k));
+                    Lay(laid, ref t, ref o);
+                    break;
+                }
                 case MachineBone.Rope:
                 {
                     // Stretched from where it is made fast to whatever moves: the arm, or the bridge.
@@ -578,6 +620,7 @@ public partial class DetailedUnits
         MachineBone.Rope or MachineBone.Chain => new Color(1f, 0.95f, 0.3f),
         MachineBone.Storey => new Color(0.55f + 0.1f * (part % 4), 0.55f, 0.6f),
         MachineBone.Bridge => new Color(1f, 0.55f, 0.8f),
+        MachineBone.Load => new Color(0.8f, 0.75f, 0.3f + 0.1f * (part % 6)),
         _ => new Color(1f, 0.3f, 0.3f),
     };
 }

@@ -1545,6 +1545,7 @@ public partial class DetailedUnits
             }
             else (note.MouthCount, note.Mouth) = (1, Jaws(b.Head, b.Skull, b.Nose, turn, joint));
             note.Perch = at + root.Of(waist + fore.Of(b.Perch - b.Waist));
+            note.Yoke = at + root.Of(waist + fore.Of(Yoke - b.Waist));
             note.MouthsFrame = _frameNo;
         }
         // Each part about its joint, and, for its skin, how it is turned from the part above it.

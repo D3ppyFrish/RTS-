@@ -115,8 +115,12 @@ public partial class DetailedUnits
         /// </summary>
         public Vector3 Held0, Held1;
         public float Hold0, Hold1, Stoop, Crouch, Shift;
-        /// <summary>For a siege engine: the model of the workers who crew it, null for none.</summary>
+        /// <summary>For a siege engine: the model of the workers who crew it, null for none; for a beast, of whoever leads it.</summary>
         public string? Crew;
+        /// <summary>What a cart has in its bed, how full that is (0..1) and in what colour (see <c>DetailedUnits.Carts.cs</c>).</summary>
+        public Cargo Cargo;
+        public float Load;
+        public Color LoadColor;
         /// <summary>
         /// For a siege tower at a wall: how high (metres) the top its bridge goes onto is, 0 when it stands at none, and how
         /// far it is through letting the bridge down (0..1, 1 once it is down).
@@ -219,6 +223,8 @@ public partial class DetailedUnits
         public HovererPose Hoverer, HovererVel;
         /// <summary>For a machine: how far each of its parts is through what it does, and its crew.</summary>
         public MachineState? Machine;
+        /// <summary>For a beast that is led: whoever leads it.</summary>
+        public LeadState? Lead;
         public float Phase;
         public int Frame;
         public Rig? Rig;
@@ -244,6 +250,8 @@ public partial class DetailedUnits
         public Vector3 Grip, Blade, Free;
         /// <summary>Its weapon fist, whatever is in it, the front of its face and the middle of its breast, in the world.</summary>
         public Vector3 Fist, Mouth, Breast;
+        /// <summary>The middle of an ox's yoke, in the world (see <c>DetailedUnits.Carts.cs</c>).</summary>
+        public Vector3 Yoke;
         /// <summary>For a beast or a crawler: how many mouths it has, the first in <see cref="Mouth"/>, the others of one with more heads, and the top of what is on its back, in the world.</summary>
         public int MouthCount;
         public Vector3 Mouth1, Mouth2, Perch;
@@ -327,8 +335,11 @@ public partial class DetailedUnits
         }
         if (rig.Beast is { } beast)
         {
+            // Whoever leads it is counted in with it: they are added from in here.
+            double sofar = PlaceMs;
             AddBeast(rig, beast, level, pos, yaw, team, in m, time, id);
-            PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            if (m.Crew != null) AddLeader(beast, _puppets[id], pos, yaw, team, in m, distanceSquared, time, id);
+            PlaceMs = sofar + (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             return true;
         }
         if (rig.Crawler is { } crawler)

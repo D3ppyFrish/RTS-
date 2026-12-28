@@ -29,8 +29,8 @@ from scipy.spatial import ConvexHull
 
 LOW = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'game', 'models', 'lowpoly'))
 
-KINDS = ['frame', 'wheel', 'arm', 'stone', 'drum', 'rope', 'log', 'chain', 'storey', 'bridge', 'flag']
-FRAME, WHEEL, ARM, STONE_, DRUM, ROPE_, LOG, CHAIN, STOREY, BRIDGE, FLAG = range(len(KINDS))
+KINDS = ['frame', 'wheel', 'arm', 'stone', 'drum', 'rope', 'log', 'chain', 'storey', 'bridge', 'flag', 'load']
+FRAME, WHEEL, ARM, STONE_, DRUM, ROPE_, LOG, CHAIN, STOREY, BRIDGE, FLAG, LOAD = range(len(KINDS))
 
 BEAM, BEAM_D, BEAM_L = (138, 96, 56), (108, 74, 44), (164, 118, 72)
 PLANK, PLANK_D, PLANK_L = (166, 121, 75), (138, 98, 60), (190, 146, 96)
@@ -499,7 +499,79 @@ def siege_tower(k):
         for s in (-1, 1): k.wheel(f, s * 39.4, s * 45.4, 12, z, 12)
 
 
-MACHINES = {'catapult': catapult, 'battering_ram': battering_ram, 'siege_tower': siege_tower}
+# --- the cart ---------------------------------------------------------------------------------------------------
+
+HITCH = 78      # how far ahead of the axle the ox's yoke is (haulers.py's ox: its ends at x 15, y 46.5)
+
+
+def cart(k):
+    """A farm cart on two tall wheels, its middle over the axle: a planked bed on a pair of long timbers, open sides of
+    rails between stakes with boards in its owner's colour, a tail board, and two shafts that rise along the ox's flanks
+    to the ends of its yoke. The ox is a beast of its own (haulers.py's ox), and the game turns the cart about the yoke
+    behind it. What it carries comes in three sorts (logs, a heap of stone, sacks and a barrel), each half a load and
+    the other half, in the owner's tones: the game shows the ones it has, coloured as its goods are."""
+    f = k.part(FRAME, -1, (0, 15, 0), (0, 15, 24))
+    for s in (-1, 1):
+        k.box(s * 9, 17, -27, s * 13, 21.4, 25, BEAM, bevel=1)                     # the timbers under the bed
+        way = ((13.6, 19.4, -4), (15.2, 23.5, 32), (15.4, 34, 58), (15, 45.8, HITCH + 1))   # the shafts
+        for n, (a, b) in enumerate(zip(way, way[1:])):
+            r0, r1 = 4.2 - 0.5 * n, 3.7 - 0.5 * n
+            k.beam((s * a[0], a[1], a[2]), (s * b[0], b[1], b[2] + (0.8 if n < 2 else 0)), r0, r0 + 0.5, (BEAM_L, BEAM, BEAM_L)[n], w2=r1, h2=r1 + 0.5, bevel=0.7)
+        for z, y in ((14, 21.4), (32, 23.5)):
+            k.box(s * 13, y - 3, z - 1.4, s * 17.8, y + 3, z + 1.4, IRON_D)
+        k.ring((s * 15, 46.5, HITCH), 2, 2.4, 4, 1, IRON, n=8)                        # the rings they are pinned to the yoke by
+    k.box(-16, 17.6, 20, 16, 21.6, 25.5, BEAM_D, bevel=1)                          # tied across, before and behind
+    k.box(-16, 17.6, -28, 16, 21.6, -23, BEAM_D, bevel=1)
+    for n, x in enumerate((-15.6, -10.3, -5.0, 0.3, 5.6, 10.6)):                     # the bed's planks
+        k.box(x, 21.4, -27.4 + (n * 5) % 3, x + 5, 23.2, 24.6 - (n * 7) % 3, (PLANK, PLANK_L, PLANK_D)[n % 3])
+    for s in (-1, 1):                                                               # the sides
+        for n, z in enumerate((-25.5, -9, 7.5, 23)):
+            k.box(s * 15.6, 17, z - 1.6, s * 18.6, 40 if n in (0, 3) else 38, z + 1.6, BEAM_L if n % 2 else BEAM, bevel=0.6)
+            k.box(s * 15.2, 25, z - 2, s * 19, 26.8, z + 2, IRON_D)
+        k.box(s * 14.2, 24, -26, s * 15.8, 31.6, 23.6, TEAM, jitter=0.03)
+        k.box(s * 14.2, 33.6, -26, s * 15.8, 37, 23.6, PLANK, bevel=0.5)
+    k.box(-15, 23.4, 22.4, 15, 31.6, 24.2, TEAM_D, jitter=0.03)                     # the front and tail boards
+    k.box(-15, 33.6, 22.4, 15, 37, 24.2, PLANK_L, bevel=0.5)
+    k.box(-15, 23.4, -27.2, 15, 32.6, -25.4, PLANK_D, bevel=0.5)
+    for x in (-9, 9): k.box(x - 1.4, 21, -28.2, x + 1.4, 33.4, -27, IRON_D)
+    k.rod((-24, 15, 0), (24, 15, 0), 2.6, IRON_D, sides=6)                         # the axle, in its blocks
+    for s in (-1, 1): k.box(s * 8.4, 11.6, -4.6, s * 13.6, 17.4, 4.6, BEAM_D, bevel=1)
+    k.rod((-17.1, 38, 23), (-17.1, 66, 23), 0.9, BEAM_D, sides=5)                    # a pennant at its corner
+    k.blob((-17.1, 67, 23), 1.6, IRON_L, n=8, lump=0)
+    for s in (-1, 1): k.wheel(f, s * 20.4, s * 24.4, 15, 0, 15, spokes=10)
+    k.part(FLAG, f, (-17.1, 60, 23), (-17.1, 60, 2))
+    k.hull([(-17.1 + d, y, z) for d in (-0.5, 0.5) for y, z in ((65, 22.2), (55, 22.2), (57.5, 4), (60, 1))], TEAM, jitter=0)
+    # Logs, three and then two more on top.
+    k.part(LOAD, f, (0, 23, 0), (0, 34, 0))
+    for n, (x, z0, z1) in enumerate(((-9.4, -31, 19), (0, -29, 21), (9.3, -32, 18))):
+        k.rod((x, 27.8, z0), (x, 27.8, z1), 4.6, TEAM if n != 1 else TEAM_D, sides=8, jitter=0.1)
+        for z in (z0, z1): k.rod((x, 27.8, z - 0.3), (x, 27.8, z + 0.3), 3.7, PLANK_L, sides=8)
+    k.part(LOAD, f, (0, 32, 0), (0, 41, 0))
+    for n, (x, z0, z1) in enumerate(((-4.6, -30, 20), (4.8, -28, 19))):
+        k.rod((x, 35.6, z0), (x, 35.6, z1), 4.4, TEAM_D if n else TEAM, sides=8, jitter=0.1)
+        for z in (z0, z1): k.rod((x, 35.6, z - 0.3), (x, 35.6, z + 0.3), 3.5, PLANK_L, sides=8)
+    # Stone, or anything else dug out of the ground, in a heap.
+    k.part(LOAD, f, (0, 23, 0), (0, 34, 0))
+    for n, (x, y, z, r) in enumerate(((-8, 28, -17, 6.4), (6, 28, -18, 6.8), (-6.6, 28, -3, 6.6), (7.6, 28, -4, 6.2), (-8, 28, 11, 6.2), (5.4, 28, 12, 6.8))):
+        k.blob((x, y, z), r, (TEAM, TEAM_D, TEAM, TEAM_DD, TEAM_D, TEAM)[n], n=14, lump=0.2)
+    k.part(LOAD, f, (0, 32, 0), (0, 41, 0))
+    for n, (x, y, z, r) in enumerate(((-1, 37, -13, 6.6), (3, 37.4, 2, 6.8), (-5, 36, 5, 5.6), (0, 42, -5, 5.4))):
+        k.blob((x, y, z), r, (TEAM, TEAM_D, TEAM_DD, TEAM)[n], n=14, lump=0.2)
+    # Sacks, tied at the neck, and a barrel.
+    def sack(x, y, z, r, col, lean=0.0):
+        k.blob((x, y, z), r, col, n=20, lump=0.05, squash=(1, 1.12, 0.9), face=0.03)
+        k.rod((x + lean, y + r * 0.95, z), (x + 1.5 * lean, y + r * 1.35, z), r * 0.32, col, sides=6, r2=r * 0.46)
+        k.ring((x + lean, y + r * 1.04, z), 1, r * 0.26, r * 0.42, 0.7, ROPE_D, n=6)
+    k.part(LOAD, f, (0, 23, 0), (0, 34, 0))
+    for n, (x, z) in enumerate(((-7.6, -17), (6.8, -16.6), (-7.2, -2), (7.4, -1.6))): sack(x, 30, z, 6.9, (TEAM, TEAM_D, TEAM_D, TEAM)[n], lean=(-1, 1)[n % 2])
+    k.part(LOAD, f, (0, 23, 0), (0, 34, 0))
+    for y0, y1, r0, r1, col in ((23.4, 32.5, 6.2, 7.6, PLANK), (32.5, 42, 7.6, 6.2, PLANK_L)): k.rod((-6, y0, 13), (-6, y1, 13), r0, col, sides=10, r2=r1)
+    for y in (26, 39.4): k.ring((-6, y, 13), 1, 6.4, 7.7, 0.9, IRON_D, n=10)
+    sack(7, 30, 12.6, 6.7, TEAM, lean=0.8)
+    sack(0, 40, -10, 6.6, TEAM_D, lean=-0.8)
+
+
+MACHINES = {'catapult': catapult, 'battering_ram': battering_ram, 'siege_tower': siege_tower, 'cart': cart}
 
 
 # --- writing them -----------------------------------------------------------------------------------------------
