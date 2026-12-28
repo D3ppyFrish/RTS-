@@ -777,7 +777,7 @@ public sealed partial class AiPlayer
                 RotateWave(sim, issue); // swapping out the wounded at the front (AiPlayer.Rotation.cs)
                 if (Skilled) Micro(sim, _wave, issue);
                 MarchToStage(sim, issue); // the Settlers' forced march on the long road to the staging point (AiPlayer.March.cs)
-                if (IceCross(sim, issue) || Ferry(sim, issue) || ShadowStepWave(sim, issue) || Marching(sim, issue) || Seeking(sim, hall, issue)) return;
+                if (TollWave(sim, issue) || IceCross(sim, issue) || Ferry(sim, issue) || ShadowStepWave(sim, issue) || Marching(sim, issue) || Seeking(sim, hall, issue)) return;
             }
             StepWave(sim, hall, issue);
             return;
@@ -946,7 +946,7 @@ public sealed partial class AiPlayer
         _stage = (sx, sz);
         _marchStart = sim.Tick;
         // From Normal up, round the lairs, camps and enemy towns it knows of on the way rather than through them.
-        _via = Level >= AiLevel.Normal ? sim.Armies.Detour(sim.Armies.Perils(Player), cx, cz, sx, sz, out _) : null;
+        _via = Level >= AiLevel.Normal ? sim.Armies.Detour(WavePerils(sim), cx, cz, sx, sz, out _) : null;
         if (_via is var (vx, vz))
         {
             Note(sim, $"marches round a danger on the way, by {vx},{vz}");

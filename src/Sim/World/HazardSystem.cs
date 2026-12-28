@@ -123,8 +123,10 @@ public sealed class HazardSystem
         {
             if ((tick + u.Id[i]) % tps != 0 || u.Hp[i] <= 0) continue;
             int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt(), y = u.Y[i];
-            int damage = DamageAt(w, x, y, z, lava: !_sim.Content.Units[u.Def[i]].CaveWise) + _sim.Fire.HeatAt(x, y, z);
+            int heat = _sim.Fire.HeatAt(x, y, z);
+            int damage = DamageAt(w, x, y, z, lava: !_sim.Content.Units[u.Def[i]].CaveWise) + heat;
             if (damage <= 0) continue;
+            if (heat > 0) _sim.Combat.Sear(i); // a fire's heat sears (CombatSystem.Searing.cs)
             _sim.Combat.Crush(i, damage);
             if (damage >= u.Hp[i]) Report(i, x, y, z);
         }

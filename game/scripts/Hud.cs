@@ -199,7 +199,7 @@ public partial class Hud : CanvasLayer
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
     private HBoxContainer _scoutRow = null!, _fireRow = null!;
-    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _digInButton = null!, _digKindButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _autoCastButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
+    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _brandButton = null!, _caltropsButton = null!, _digInButton = null!, _digKindButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _autoCastButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Label _governorReportLabel = null!;
     private VBoxContainer _reserveBox = null!;
@@ -1522,6 +1522,17 @@ public partial class Hud : CanvasLayer
         _marchButton.Pressed += () => _control.ForceMarch();
         _marchButton.Visible = false;
         abilities.AddChild(_marchButton);
+
+        _brandButton = MakeToolButton("Firebrands  [Ctrl+Shift+F]");
+        _brandButton.Name = "firebrands";
+        _brandButton.ToggleMode = false;
+        _brandButton.Icon = UiIcons.Get("firebrand");
+        _brandButton.TooltipText = "Light a firebrand for each selected soldier, a wood apiece: for a minute their blows sear, and a seared troll's " +
+            "wounds stop closing for 10 seconds after the last touch of fire. Rain puts them out, and so does wading into water. Fire pots, " +
+            "lightning and casters' magic sear as well. (Every faction.)";
+        _brandButton.Pressed += () => _control.LightFirebrands();
+        _brandButton.Visible = false;
+        abilities.AddChild(_brandButton);
 
         _smokeButton = MakeToolButton("Smoke bomb  [Ctrl+B]");
         _smokeButton.Name = "smoke_bomb";
@@ -3977,6 +3988,33 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>
+    /// The Firebrands button: shown with soldiers who can carry one selected, greyed out when all of them carry one or it is
+    /// raining; says how many are lit and how long the first goes on burning.
+    /// </summary>
+    private void RefreshBrands()
+    {
+        var bearers = _control.OwnBrandBearers();
+        _brandButton.Visible = bearers.Count > 0;
+        if (bearers.Count == 0) return;
+        var u = _sim.Units;
+        int lit = 0, left = 0;
+        foreach (int id in bearers)
+        {
+            int i = u.IndexOf(id);
+            if (!_sim.Combat.Brand(i)) continue;
+            lit++;
+            left = Math.Max(left, _sim.Combat.BrandFor(i));
+        }
+        bool rain = !_sim.Fire.CanKindle;
+        _brandButton.Disabled = rain || lit == bearers.Count;
+        int s = (left + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond;
+        _brandButton.Text = rain ? "No firebrands in the rain"
+            : lit == 0 ? KeyBindings.Keys("Firebrands  [Ctrl+Shift+F]")
+            : lit == bearers.Count ? $"Firebrands lit ({s}s)"
+            : KeyBindings.Keys($"Firebrands ({lit}/{bearers.Count} lit)  [Ctrl+Shift+F]");
+    }
+
+    /// <summary>
     /// The Smoke bomb button: shown with units that can throw smoke bombs selected, greyed out with the seconds left until
     /// one of them is ready; says how many are ready.
     /// </summary>
@@ -4455,6 +4493,7 @@ public partial class Hud : CanvasLayer
         RefreshMolt();
         RefreshSmoke();
         RefreshMarch();
+        RefreshBrands();
         RefreshCaltrops();
         RefreshDigIn();
         RefreshGlamour();
@@ -6167,6 +6206,9 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.MoonlightOf(i) is > 0 and int moon) heals += u.Hp[i] < _sim.MaxHpOf(i) ? $" (healing under the moon, {moon}% a second)" : " (moonlit)"; // the Fey's Moonlit revels
             if (u.Marching[i] > 0) heals += $" (on a forced march, +{_sim.Combat.MarchOf(i)}%, {(u.Marching[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Settlers' Forced march
             else if (u.Winded[i] > 0) heals += $" (winded, {(u.Winded[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
+            if (_sim.Combat.Brand(i)) heals += $" (carrying a firebrand, {(_sim.Combat.BrandFor(i) + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s: its blows sear)"; // CombatSystem.Searing.cs
+            if (_sim.Combat.Seared(i)) heals += $" (seared: its wounds do not close for {(_sim.Combat.SearedFor(i) + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
+            else if (_sim.Content.Units[u.Def[i]].SearTicks > 0 && u.Hp[i] < _sim.MaxHpOf(i)) heals += " (its wounds close unless it is burned)";
             if (_sim.Combat.HearthOf(i) is > 0 and int hearth) heals += $" (fighting for hearth and home, -{hearth}% from hits)"; // the Settlers' Hearth and home
             if (_sim.Combat.BarkskinOf(i) is > 0 and int bark) heals += $" (barkskin, -{bark}% from hits)"; // the Elves' Barkskin
             if (_sim.Combat.Starlit(i)) heals += " (starsight)"; // the Elves' Starsight

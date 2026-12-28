@@ -669,6 +669,12 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Detail"/> the player it belongs to.
     /// </summary>
     EnemyFlankStrike,
+    /// <summary>
+    /// The player's army (<see cref="GameEvent.Subject"/>) on the march chose what to do about a toll town on its way:
+    /// <see cref="GameEvent.Def"/> is the city-state, <see cref="GameEvent.Detail"/> the choice (<see cref="Units.TollChoice"/>)
+    /// times 100000 plus the whole toll in gold (see <c>ArmySystem.Tolls.cs</c>).
+    /// </summary>
+    ArmyToll,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -860,6 +866,9 @@ public sealed partial class EventLog
         Add(player, GameEventKind.BoatTaken, x, u.Y[boat], z, u.Id[boat], u.Def[boat]);
         if (old >= 0 && old != player) Add(old, GameEventKind.BoatLost, x, u.Y[boat], z, u.Id[boat], u.Def[boat]);
     }
+
+    internal void ArmyToll(Units.Army a, CityState town, Units.TollChoice choice, int toll) =>
+        Add(a.Owner, GameEventKind.ArmyToll, town.X, town.Y, town.Z, a.Id, town.Def.Index, (int)choice * 100000 + Math.Min(toll, 99999));
 
     internal void TollUnpaid(CityState town, int player, int unit) =>
         Add(player, GameEventKind.TollUnpaid, town.X, town.Y, town.Z, unit, town.Def.Index);

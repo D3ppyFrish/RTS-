@@ -599,11 +599,11 @@
     "cost": { "food": 120, "stone": 40, "gold": 15 } },
 
   // Troll mercenaries, hired at the troll bridge by its holder: heavy infantry with a stony hide, whose wounds
-  // close fast, but only out of the daylight (nightRegen).
+  // close fast, but only out of the daylight (nightRegen), and not for 10 seconds after fire touches them (seared).
   { "id": "troll", "name": "Troll", "role": "heavy_infantry", "hiredFrom": "trolls",
     "description": "A hulking, grey-green troll with a stone maul: breaks lines and heals fast at night or under the ground, but not in the sun.",
     "speed": 4, "hp": 300, "model": "troll", "damage": 22, "attackTime": 1.8, "range": 1.5, "sight": 9,
-    "attack": "crush", "armor": { "head": 1, "torso": 2, "arms": 1, "legs": 1 }, "regen": 2, "nightRegen": true,
+    "attack": "crush", "armor": { "head": 1, "torso": 2, "arms": 1, "legs": 1 }, "regen": 2, "nightRegen": true, "seared": 10,
     "cost": { "food": 140, "gold": 30 } },
 
   // Centaur mercenaries, hired at the centaurs' camp by its holder: as fast as a rider, and the archers shoot from the

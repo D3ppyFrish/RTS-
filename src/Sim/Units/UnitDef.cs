@@ -231,6 +231,12 @@ public sealed class UnitDef
     public bool NightRegen { get; init; }
 
     /// <summary>
+    /// Ticks its <see cref="Regen"/> stops for once fire touches it (<c>"seared"</c> in the data, in seconds: the trolls);
+    /// 0 for a unit fire does not stop healing (see <c>CombatSystem.Searing.cs</c>).
+    /// </summary>
+    public int SearTicks { get; init; }
+
+    /// <summary>
     /// Percent of its hit points it heals each second while it stands rooted, not having moved since the last tick,
     /// even in a fight (<c>"rooted"</c> in the data; the Elves' treants); 0 for none. It heals at the fastest of this,
     /// its <see cref="Regen"/> and, out of the fight, the usual rate (see <c>CombatSystem.Rooted</c>).

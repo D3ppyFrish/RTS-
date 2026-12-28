@@ -6087,6 +6087,33 @@ the kobolds', the trolls', the centaurs' or the merfolk's section says otherwise
   - **Feuds** (60 seconds, `"toll": { "feud" }`): a player whose unit strikes the troll stone or a troll is at feud
     with the bridge until 60 seconds after the last blow: no toll is taken from them, and the trolls fight all their
     units on the toll ground. Breaking the stone ends the new holder's feud; their units cross free from then on.
+  - **Searing and firebrands** (`"seared": 10` on the troll in `units.json`, `CombatSystem.Searing.cs`): a troll's
+    wounds close unless it is burned. Fire that touches a troll stops its regeneration for 10 seconds, each touch
+    starting the time again: a blow or shot of fire, lightning or magic (fire pots, casters, the dragon's breath), a
+    blow of a soldier carrying a lit firebrand, burning oil, or standing in a fire's heat. Its ordinary healing out of
+    the fight is untouched. Any player can light **firebrands** (`FirebrandCommand`, the Firebrands button,
+    Ctrl+Shift+F) for the selected soldiers on foot or horseback (not workers, caravans, carts, casters, machines,
+    boats or flyers): 1 wood each from the storage nearest each, none lit while it rains (as no tree can be set alight
+    then) and none for one already carrying a lit brand. A firebrand burns 60 seconds and its blows sear; it goes out in
+    rain or a storm or when its bearer wades into water. Searings and firebrands are part of the state hash.
+  - **Armies at the troll bridge** (`ArmySystem.Tolls.cs`): an army on the march whose straight way passes within 24
+    columns of a toll town's danger (its square and bridge, the guards' reach and the safe-march margin), or that
+    stands by it already, chooses once what to do about it, and the choice shows as an alert and in its panel:
+    - **Fight** when its strength (each side's hit points times its blows a second, `ArmySystem.ChooseToll`) is at
+      least 3 times the guards', the trolls counting twice over while they heal (out of the daylight) unless the army
+      brings fire (a soldier whose blows sear, or firebrands it can light). It lights firebrands first for those who can
+      carry one if the trolls would heal, breaks the troll stone and, once the bridge is its player's, marches on free,
+      the toll now coming to them.
+    - **Pay** when the toll for all its soldiers is no more than a quarter of its player's gold and there is no feud:
+      it marches on and the toll is taken as it goes.
+    - **Go round** otherwise: the toll ground becomes one of its player's dangers for 300 seconds, so this army and
+      the rest plan their safe marches round it (see Armies, safe marches).
+    A bridge its player holds costs nothing; one an ally holds is paid for or gone round, never fought. Computer
+    players' waves from Normal up choose the same way (`AiPlayer.Tolls.cs`), lighting firebrands and storming, paying,
+    or turning their march round the ground; Easy and Classic walk on and pay or fight as they meet the trolls.
+  - `TrollTollTests` checks searing (10 seconds, every touch again, not by day), firebrands (a blow sears, wood paid,
+    burnt out, put out by rain, none lit without wood), the choice weighed (fight, pay, go round, by strength and
+    gold), a poor army going round the ground, a strong one storming the bridge and marching on, and the hash.
   - `TrollBridgeTests` checks the data, the bridge over the river on two seeds (walked across, nobody building on it),
     no bridge without a river, the toll paid and units let through, unpaid ones fought, the holder crossing free and
     getting the toll, feuds, and the trolls' regeneration by day, by night and under a roof.
