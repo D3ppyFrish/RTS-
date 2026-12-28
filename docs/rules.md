@@ -2143,6 +2143,43 @@ give, right after automation each tick, so a replay gives the same orders again.
     it, toward going back in.
   - The selection panel says who it fights with and where it stands ("With army 1: in place on its side, waiting for the others
     (1 of 2 in place)", "striking together", "marching to help army 2, which is losing"). Computer players from Normal up attack this way too (see "Joint attacks" under Winning and computer players). All numbers are first guesses.
+- **Calls for help** (`ArmySystem.Rescue.cs`, `ArmyRescueTests`): once a second, an army of a person's (not a computer player's)
+  with a goal calls for help when it is *losing* (fighting, with the enemy within 20 columns at 120% of its main body or more),
+  *pinned* (the same, when it will not fall back: reading the battle off, called to charge, or a battle plan), or has *fallen
+  back* outmatched and is regrouping (not lying in wait). The player's other armies weigh the call:
+  - *Who can come*: Answers calls on (`ArmyAnswerCommand`, the Answers calls button; on for a new army), reading the battle (a
+    Manual army never answers), not called to charge, going about its goal, its main body within 96 columns of the fight
+    (`RescueReach`; where the army calling stands, or where it fled from), not fighting, set upon or in trouble itself, not in a
+    siege, a joint attack, another rescue or the caller's host (its host helps it, see Fighting as one), not setting an ambush,
+    and not seeing off a raid on a town or caravan it guards.
+  - *In time*: each reckons when it would get there: the straight way and a quarter more (`WayPercent`) at the pace of its
+    slowest soldier. An army losing or pinned lasts twice its main body's hit points over the damage a second of the enemy round
+    it (`LastsPercent`; it hits back, and the enemy thins as it fights), and only those that get there sooner count. An army
+    that fell back is not being beaten now: all in reach count.
+  - *Can win*: soonest there first, they go until with the army calling (beaten down evenly until the last of them gets there)
+    they would weigh 150% of the enemy (`ReengagePercent`). If even all of them would not be a match (100%, `EvenPercent`),
+    nobody goes. The answer is coming, none in time, no match, or none free.
+  - *Round the flank*: the enemy's front faces the army it fights (with the two mixed up in one melee, it is reckoned across
+    the rescuer's way in). A rescuer goes for the spot 12 columns past the enemy's middle (`FlankDistance`) on their rear or
+    on either flank, whichever is nearest without walking through them, the rear let be 12 columns further (`RearBonus`). It
+    marches there without picking a fight (in formation if it marches in one), following the enemy as they move. Set upon on
+    the way, it fights at once.
+  - *The blow*: once its main body is within 6 columns of the spot (`FlankRadius`) it falls on them, its whole main body
+    marching on their middle, and every enemy within 10 columns of it (`FlankShakeRadius`; not monsters, heroes, ships or
+    machines) loses 20 morale from the rear or 10 from a flank (`RearMorale`, `SideMorale`). Called to help an army that fell
+    back, it waits there until that army goes back in (counting the rescuers round the enemy toward its odds), and they strike
+    together.
+  - *Fighting together*: a rescuer reading the battle counts the army it came for and the other rescuers as its own (they were
+    sent because together they win), and the army rescued counts the rescuers within 20 columns.
+  - *Back to its goal*: once the army it came for is out of trouble with no enemy round either of them for 8 seconds, or that
+    army fell back and the enemy it fled has gone, it takes up its own goal again ("Army 3 saved army 2"). It gives up after 150
+    seconds (`RescueSeconds`), if it falls back itself, if the army it came for is gone, or when given a new goal, a charge or
+    a retreat, or Answers calls is turned off.
+  - The player hears a horn and is told ("Army 2 is losing its fight and calls for help: army 3 is coming, there in about 9s,
+    round the enemy's flank"; again at most every 30 seconds unless the answer changes, `CallGapSeconds`), hears a horn when a
+    rescuer falls on them and when the army is saved. The panel says who is coming or why none is, and for a rescuer, who it
+    came for, from which side and when it gets there; a gold flag marks where it comes round. Computer players do not call yet.
+    All numbers are first guesses.
 - **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.

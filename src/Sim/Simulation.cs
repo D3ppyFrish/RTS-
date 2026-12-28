@@ -857,6 +857,7 @@ public sealed class Simulation
             case ArmyRallyCommand ar: Economy.Apply(ar); break;
             case ArmyStrengthCommand ak: Armies.Apply(ak); break;
             case ArmySenseCommand ase: Armies.Apply(ase); break;
+            case ArmyAnswerCommand aan: Armies.Apply(aan); break;
             case ArmySiegeCommand asg: Armies.Apply(asg); break;
             case ArmySiegeApproachCommand asa: Armies.Apply(asa); break;
             case ArmyTacticsCommand atc: Armies.Apply(atc); break;

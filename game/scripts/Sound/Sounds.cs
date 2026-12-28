@@ -614,6 +614,16 @@ public partial class Sounds : Node3D
                 PlayUi(Sfx.Ambush, 0.8f, minGap: 6);
                 _intensity = Math.Max(_intensity, 0.6f);
                 break;
+            case GameEventKind.ArmyCallsHelp:
+                PlayUi(Sfx.HelpHorn, 0.75f, minGap: 8);
+                break;
+            case GameEventKind.ArmyFlankStrike:
+                PlayUi(Sfx.ComboHorn, 0.8f, minGap: 3);
+                _intensity = Math.Max(_intensity, 0.6f);
+                break;
+            case GameEventKind.ArmyRescued:
+                PlayUi(Sfx.Promoted, 0.6f, minGap: 2);
+                break;
             case GameEventKind.DuelBegun:
                 PlayUi(Sfx.Ambush, 0.7f, minGap: 4);
                 _intensity = Math.Max(_intensity, 0.6f);

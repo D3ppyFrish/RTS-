@@ -578,6 +578,25 @@ public enum GameEventKind : byte
     /// </summary>
     ArmyGround,
     /// <summary>
+    /// One of the player's armies calls for help (see <c>Units/ArmySystem.Rescue.cs</c>): (x, z) is where it stands,
+    /// <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> why (<see cref="Units.CallWhy"/>) times 16 plus
+    /// the answer (<see cref="Units.CallAnswer"/>), and <see cref="GameEvent.Detail"/>, when armies are coming, the first to get
+    /// there (its id) times 10000, plus how many are coming (up to 9) times 1000, plus when it gets there (seconds, up to 999).
+    /// </summary>
+    ArmyCallsHelp,
+    /// <summary>
+    /// One of the player's armies come to a rescue falls on the enemy from the flank or rear: (x, z) is the enemy's middle,
+    /// <see cref="GameEvent.Subject"/> the rescuer's id, <see cref="GameEvent.Def"/> the side (<see cref="Units.FlankSide"/>),
+    /// <see cref="GameEvent.Detail"/> the army it came for.
+    /// </summary>
+    ArmyFlankStrike,
+    /// <summary>
+    /// One of the player's armies was saved: the enemy round it is beaten off and its rescuer goes back to its goal. (x, z) is
+    /// where the rescuer stands, <see cref="GameEvent.Subject"/> the army saved, <see cref="GameEvent.Def"/> the rescuer,
+    /// <see cref="GameEvent.Detail"/> the side it came from (<see cref="Units.FlankSide"/>).
+    /// </summary>
+    ArmyRescued,
+    /// <summary>
     /// A bounty was posted on a wild monster (see <c>Units/BountySystem.cs</c>); every player is told. (x, y, z) is where it
     /// was, <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> the gold.
     /// </summary>
@@ -1025,6 +1044,16 @@ public sealed partial class EventLog
 
     internal void ArmyBackIn(int player, int army, int x, int z, Units.BackInWhy why, int percent) =>
         Add(player, GameEventKind.ArmyBackIn, x, _sim.World.SurfaceHeight(x, z), z, army, (int)why, percent);
+
+    internal void ArmyCallsHelp(int player, int army, int x, int z, Units.CallWhy why, Units.CallAnswer answer, int lead, int count, int eta) =>
+        Add(player, GameEventKind.ArmyCallsHelp, x, _sim.World.SurfaceHeight(x, z), z, army, (int)why * 16 + (int)answer,
+            lead * 10000 + System.Math.Min(9, count) * 1000 + System.Math.Clamp(eta, 0, 999));
+
+    internal void ArmyFlankStrike(int player, int army, int ally, int x, int z, Units.FlankSide side) =>
+        Add(player, GameEventKind.ArmyFlankStrike, x, _sim.World.SurfaceHeight(x, z), z, army, (int)side, ally);
+
+    internal void ArmyRescued(int player, int ally, int rescuer, int x, int z, Units.FlankSide side) =>
+        Add(player, GameEventKind.ArmyRescued, x, _sim.World.SurfaceHeight(x, z), z, ally, rescuer, (int)side);
 
     internal void ArmyGround(int player, int army, int x, int z, Units.GroundWhy why) =>
         Add(player, GameEventKind.ArmyGround, x, _sim.World.SurfaceHeight(x, z), z, army, (int)why);

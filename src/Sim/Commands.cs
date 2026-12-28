@@ -607,6 +607,13 @@ public sealed record ArmyStrengthCommand(int PlayerId, int Army, bool On) : Comm
 public sealed record ArmySenseCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
 /// <summary>
+/// Turns answering calls for help on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Rescue.cs):
+/// on, it weighs another of its player's armies' call and, if it can get there in time and win, marches round to the enemy's
+/// flank or rear and falls on them; off, it keeps to its own goal.
+/// </summary>
+public sealed record ArmyAnswerCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
+/// <summary>
 /// Turns the siege plan on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Siege.cs): on, an
 /// army attacking a walled town picks a breach and sets its engines, ladders and soldiers to it; off, it attacks as before.
 /// </summary>
