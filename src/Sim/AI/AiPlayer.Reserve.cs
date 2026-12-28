@@ -5,8 +5,8 @@ using Rts.Sim.Units;
 
 namespace Rts.Sim.AI;
 
-// The reserve (Hard; issue #681, see "Reserve" under Winning and computer players in docs/rules.md): a single wave (one too small
-// for a joint attack, walking to a town it knows of) holds back ReservePercent of its soldiers, its fastest that are not machines
+// The reserve (Hard; issue #681, see "Reserve" under Winning and computer players in docs/rules.md): a single wave (one not split
+// into a joint attack, walking to a town it knows of or looking for one) holds back ReservePercent of its soldiers, its fastest that are not machines
 // or heroes. They follow the wave ReserveTrail columns behind it, on the way it came. When the wave's fight turns against it, the
 // wave calls for help (AiPlayer.Relief.cs) and the reserve is the first sent: formed into an army, it comes round the enemy's
 // flank or rear and falls on them, and the side it falls on hears the horn and sees it coming as for any relief. If the wave wins
@@ -46,12 +46,12 @@ public sealed partial class AiPlayer
     public int Reserves { get; private set; }
 
     /// <summary>
-    /// Hard: takes the reserve out of a single <paramref name="wave"/> about to set out for (gx, gz), unless it is too small,
-    /// its final push (which holds nothing back), or must go by ship. Those taken are left out of <paramref name="wave"/>.
+    /// Hard: takes the reserve out of a single <paramref name="wave"/> about to set out for (gx, gz) (a building it knows of, or
+    /// where it guesses their town is), unless it is too small, its final push (which holds nothing back), or must go by ship. Those taken are left out of <paramref name="wave"/>.
     /// </summary>
     private void HoldReserve(Simulation sim, List<int> wave, int gx, int gz, int building)
     {
-        if (!Hard || Pushing || building == 0 || wave.Count < ReserveFrom) return;
+        if (!Hard || Pushing || wave.Count < ReserveFrom) return;
         var u = sim.Units;
         var (cx, cz) = Centroid(sim, wave);
         if (ByLandFar(sim, sim.Walkable.NearestNode(cx, cz, -1), gx, gz)) return; // across the water: the wave goes as one
@@ -98,9 +98,9 @@ public sealed partial class AiPlayer
         }
         var (wx, wz) = Centroid(sim, _wave);
         var (cx, cz) = Centroid(sim, _reserve);
-        var (gx, gz) = Target(sim, _waveBuilding) is { } t ? (t.AX, t.AZ) : _reserveGoal;
-        // Won on its own: at their town, and no rival soldier round it. Set upon by more than it can take: to the wave.
-        bool won = _stage == null && Dist2(wx, wz, gx, gz) <= (long)JointThere * JointThere
+        var (gx, gz) = Target(sim, _waveBuilding) is { } t ? (t.AX, t.AZ) : _waveGuess ?? _reserveGoal;
+        // Won on its own: at the town it went for, and no rival soldier round it. Set upon by more than it can take: to the wave.
+        bool won = _stage == null && _waveBuilding != 0 && Dist2(wx, wz, gx, gz) <= (long)JointThere * JointThere
                    && NearestEnemy(sim, wx, wz, ArmySystem.SizeUpRadius, soldiersOnly: true) < 0;
         bool beset = !won && Losing(sim, _reserve, CallPercent, out _, out _, out _, out _);
         if (won || beset)

@@ -174,6 +174,11 @@ public sealed partial class AiPlayer
     private readonly List<int> _wave = new();
     private int _waveBuilding, _waveLair, _waveSize, _waves;
     private long _waveSent, _waveCheck;
+    // When the wave last got nearer the building it is going for (Hard gives a stuck wave up: see WaveStuckTicks).
+    private long _waveNearer;
+
+    /// <summary>Hard: a wave on its way that has got no nearer its target in this long (ticks) gives up and comes home.</summary>
+    public const int WaveStuckTicks = 4 * 60 * Tps;
     // At the target: since when no defender has fallen, and how many there were at the last look.
     private long _siegeSince;
     private int _siegeDefenders = int.MaxValue;
@@ -1047,7 +1052,18 @@ public sealed partial class AiPlayer
             if (far < _waveBest)
             {
                 _waveBest = far;
-                _waveCheck = sim.Tick;
+                _waveCheck = _waveNearer = sim.Tick;
+            }
+            // Hard: a wave that has got no nearer for WaveStuckTicks stands where it cannot walk on from (a free-for-all's
+            // wave of 180 stood idle on a plateau 199 columns short of a walled town for 12 minutes, and the match never ended):
+            // it gives up and comes home, where the next wave sets out afresh.
+            // A fight on the way is no stall.
+            if (Hard && NearestEnemy(sim, cx, cz, OutmatchedRadius, soldiersOnly: true) >= 0) _waveNearer = sim.Tick;
+            if (Hard && sim.Tick - _waveNearer > WaveStuckTicks)
+            {
+                Note(sim, $"its wave of {_wave.Count} has got no nearer their {foe.Kind} at {foe.X},{foe.Z} in {WaveStuckTicks / (60 * Tps)} minutes, {far} columns off: it gives up and comes home");
+                FallBack(sim, hall, issue);
+                return;
             }
             List<int>? again = null;
             if (sim.Tick - _waveCheck > 60 * Tps)
@@ -1068,6 +1084,7 @@ public sealed partial class AiPlayer
             if (again is { Count: > 0 }) issue(new AttackMoveCommand(Player, again.ToArray(), tx, tz));
             return;
         }
+        _waveNearer = sim.Tick; // there: it may stray from the target, after its defenders, and come back
         // At the target: fight its defenders while there are any, then bring it down. The wave goes for the
         // defender nearest the target, which may stand back out of sight of the door (issue #37). Defenders
         // that hold the wave up for SiegeStallTicks without one of them falling (out of reach, say) stop

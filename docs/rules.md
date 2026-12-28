@@ -6474,7 +6474,8 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   fires (their waves fight far from home, and they rarely lose a fight near it); against a person it is a party caught near
   their town that brings it.
 - **Reserve** (Hard, issue #681; `AI/AiPlayer.Reserve.cs`, tests in `AiReserveTests`): a single wave of 12 or more (one that
-  is not split into a joint attack, going on foot for a building it knows of, and not its final push) holds back 22% of its
+  is not split into a joint attack, going on foot for a building it knows of or to where it guesses their town is, and not
+  its final push) holds back 22% of its
   soldiers, at least 3 (`ReservePercent`, `LeastReserve`, `ReserveFrom`): its fastest that are not machines or heroes. They
   follow the wave 30 columns behind its middle, on the way it came (`ReserveTrail`), fighting what they meet. The wave calls
   on them sooner than on anyone else: once the rival soldiers it is at grips with weigh as much as it does
@@ -6482,7 +6483,7 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   enemy (`ReserveMatchPercent`), for their blow on the flank or rear shakes the enemy too. They go as any relief does (formed
   into an army, round the enemy's flank or rear, the horn heard by the side they fall on), soonest first, and join the wave
   when it is over. A wave so outweighed that it falls back does not call; its reserve comes home with it. If the wave wins on
-  its own (it is within 40 columns of the building it went for, and no rival soldier is within 20 columns of it) the reserve
+  its own (it is within 40 columns of the building it went for or has found, and no rival soldier is within 20 columns of it) the reserve
   walks up and joins it; set upon on its way by rivals weighing 120% of it, it runs to the wave. A person who sees it trailing
   the wave can pick it off or screen it before it gets to strike.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
