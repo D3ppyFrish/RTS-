@@ -8051,13 +8051,17 @@ columns of each other share one "Your buildings are under attack" alert, so one 
 after 20 seconds on screen, not counting time paused. Routine news (a building finished, a unit trained or promoted,
 research done, a hero's level, a rival leader's or the warlord's taunt, a band joined, tribute sent, an order posted or
 filled, a power or world event over, a bounty posted or withdrawn, the ground sounded, a trade deal begun or ended, a
-prisoner ransomed, a town's speciality) goes after 12 seconds, and is the first to drop off when the five are
+prisoner ransomed, a town's speciality, a bounty a rival claimed, and a scout report of a lair, a city-state or a town
+site) goes after 12 seconds, and is the first to drop off when the five are
 full, so it never pushes an attack or a warning off the column; news that comes to a column full of those is left out.
 Units trained, buildings finished and promotions each share one line however many there are and whatever they are
 ("Trained: Spearman x3, Archer, Worker x2", the newest first, past three "and 2 more"), since a town run by a governor
-turns out dozens a minute. With the column full of news that is not routine, the oldest that is not urgent goes before
+turns out dozens a minute. Scout reports of lairs, city-states and town sites share one gold line the same way
+("Scouts found: harpy lair, the hydra's lair, the troll bridge and 2 more"; issue #687), while an enemy town found keeps
+a line of its own and stays 20 seconds. Hovering the scout line lists every place it holds (up to 12, newest first) in
+full, and each click on it looks at the next one, newest first. With the column full of news that is not routine, the oldest that is not urgent goes before
 an urgent one: attacks on you, a town hall lost, warnings of weather, world events, rivals' powers, omens, survival
-waves, a dragon stirring, a boss on the rampage, a colossus, the waking, a curse brewing, and an ally's call or a rival's
+waves, a monster raid on its way to your town, a dragon stirring, a boss on the rampage, a colossus, the waking, a curse brewing, and an ally's call or a rival's
 offer that wants an answer. An alert longer than 64 characters wraps onto a second line, 520 pixels wide, rather than
 reaching across the middle of the screen. (A playtest of whole matches with a governor running the town counted up to
 50 new alert lines a minute in the late game, the column full for 50 seconds of each minute.)
