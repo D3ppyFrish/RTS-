@@ -92,6 +92,13 @@ public partial class DetailedUnits
         /// </summary>
         public int Move, LandedMove;
         public float Wind, Landed;
+        /// <summary>
+        /// The same moves by how they look in the body of a boss on two legs (see <c>DetailedUnits.Moves.cs</c>), the
+        /// seconds the one it winds up takes in all (or the one it landed took), and the seconds the one it landed
+        /// leaves it standing cracked open (0 for none).
+        /// </summary>
+        public MoveLook Look, LandedLook;
+        public float WindFor, Spent;
         /// <summary>Dead: how it falls.</summary>
         public Death? Death;
     }
@@ -208,7 +215,11 @@ public partial class DetailedUnits
         /// rigged, in the world, and the frame that was.
         /// </summary>
         public Vector3 Grip, Blade, Free;
+        /// <summary>Its weapon fist, whatever is in it, the front of its face and the middle of its breast, in the world.</summary>
+        public Vector3 Fist, Mouth, Breast;
         public int HandsFrame = -10;
+        /// <summary>For a boss: the move it was last drawn in (see <c>DetailedUnits.Moves.cs</c>).</summary>
+        public int InMove;
         /// <summary>For one with wings on its back: how far through a beat they are (radians), and whether the last beat counted was a downstroke.</summary>
         public float WingPhase;
         public bool WingDown;
