@@ -1080,6 +1080,8 @@ public sealed partial class ArmySystem
                     }
                     break;
                 }
+                // Every lair in reach is clear: the chests in reach next, looked over before anyone reaches for one (ArmySystem.Chests.cs).
+                if (ChestStep(a, body)) break;
                 // Every lair in reach is clear: back to the post, as an army holding a place.
                 var back = new List<int>();
                 foreach (int i in body)

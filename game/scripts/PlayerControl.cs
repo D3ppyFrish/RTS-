@@ -908,6 +908,8 @@ public partial class PlayerControl : Node
                 return;
             }
         }
+        // A treasure chest out in the wilds: opened, or (one you know for a mimic) attacked (MonsterSystem.Mimics.cs).
+        if (target <= 0 && ChestUnder(screen) is { } chest && OrderAtChest(own, chest)) return;
         if (target > 0 && OwnerOf(target) != LocalPlayer)
         {
             var u = _sim.Units;
@@ -1403,6 +1405,52 @@ public partial class PlayerControl : Node
         if (ruin is not { Searched: false }) return null;
         // A vault in the deep caves once you know of it (it is found from underground, not seen from above).
         return (ruin.Deep ? _sim.Ruins.Knows(LocalPlayer, ruin) : Fog.HasSeen(hit.X, hit.Z)) ? ruin : null;
+    }
+
+    /// <summary>
+    /// The treasure chest under the cursor (one that still looks shut, within a column and a half of where the click lands, on
+    /// ground you have seen), or null (see <c>MonsterSystem.Mimics.cs</c>).
+    /// </summary>
+    public TreasureChest? ChestUnder(Vector2 screen)
+    {
+        var mon = _sim.Monsters;
+        if (mon.Chests.Count == 0 || !VoxelRay.FromScreen(_rig.Camera, screen, World, HiddenFrom, out var hit, out _)) return null;
+        TreasureChest? best = null;
+        float bestD = 1.6f * 1.6f;
+        foreach (var c in mon.Chests)
+        {
+            if (!mon.LooksShut(c) || !Fog.HasSeen(c.X, c.Z)) continue;
+            var (cx, cy, cz) = mon.ChestAt(c);
+            if (Math.Abs(hit.Y - cy) > 2) continue;
+            float dx = hit.X + 0.5f - cx.ToFloat(), dz = hit.Z + 0.5f - cz.ToFloat(), d = dx * dx + dz * dz;
+            if (d < bestD) (best, bestD) = (c, d);
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// A right click on a chest: a chest you know for a mimic, the selected fighters attack it where it poses; any other, the
+    /// selected units that can open it go and open it. False if none of them can do either.
+    /// </summary>
+    private bool OrderAtChest(List<int> own, TreasureChest chest)
+    {
+        var u = _sim.Units;
+        float bs = ChunkMesher.BlockSize;
+        var (cx, cy, cz) = _sim.Monsters.ChestAt(chest);
+        var at = new Vector3(cx.ToFloat(), cy, cz.ToFloat()) * bs;
+        if (chest.IsMimic && chest.Knows(LocalPlayer))
+        {
+            var fighters = own.FindAll(id => _sim.Content.Units[u.Def[u.IndexOf(id)]].CanAttack);
+            if (fighters.Count == 0) return false;
+            _sim.Schedule(_sim.Tick, new AttackCommand(LocalPlayer, fighters.ToArray(), chest.Mimic));
+            _rings.ShowMarker(at, SelectionRenderer.Other);
+            return true;
+        }
+        var openers = own.FindAll(id => _sim.Ruins.CanSearch(u.IndexOf(id)));
+        if (openers.Count == 0) return false;
+        _sim.Schedule(_sim.Tick, new OpenChestCommand(LocalPlayer, openers.ToArray(), chest.Index));
+        _rings.ShowMarker(at, SelectionRenderer.Work);
+        return true;
     }
 
     /// <summary>The camp of a lost band still waiting under the cursor (its fire or the ground round it), if you have seen it.</summary>

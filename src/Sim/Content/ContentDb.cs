@@ -67,6 +67,8 @@ public sealed class ContentDb
     public IReadOnlyList<UnitDef> WildMonsters { get; internal set; } = Array.Empty<UnitDef>();
     /// <summary>True if any unit is living stone (<see cref="UnitDef.Stone"/>, the gargoyles).</summary>
     public bool AnyStone { get; internal set; }
+    /// <summary>The mimics (<see cref="UnitDef.Mimic"/>), in data order: the first places the treasure chests (MonsterSystem.Mimics.cs).</summary>
+    public IReadOnlyList<UnitDef> Mimics { get; internal set; } = Array.Empty<UnitDef>();
     /// <summary>The monsters whose lairs are in the map's cavern (a lair with <c>cavern</c>), in data order.</summary>
     public IReadOnlyList<UnitDef> CavernMonsters { get; internal set; } = Array.Empty<UnitDef>();
     /// <summary>The wild game whose herds are spread across the map (a unit with <c>game</c>), in data order (see <see cref="Units.MonsterSystem.PlaceHerds"/>).</summary>
