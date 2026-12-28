@@ -139,14 +139,15 @@ public partial class UnitRenderer
             if (t.Id == d.Id) (dx, dz) = (t.Dx.ToFloat(), t.Dz.ToFloat());
         float len = Mathf.Sqrt(dx * dx + dz * dz);
         if (len < 1e-4f) (dx, dz, len) = (Mathf.Sin(c.Yaw), Mathf.Cos(c.Yaw), 1f);
-        // Those fighting it: its foes near it whose mark it was.
+        // Those fighting it: its foes whose mark it was, and those close round it.
         var fighters = new List<int>();
-        float reach = size + 4f, x = d.X.ToFloat(), z = d.Z.ToFloat();
+        float reach = size + 4f, close = size + 2.5f, x = d.X.ToFloat(), z = d.Z.ToFloat();
+        var defs = _sim.Content.Units;
         for (int i = 0; i < u.Count; i++)
         {
-            if (u.Hp[i] <= 0 || u.Target[i] != d.Id) continue;
-            float ox = u.X[i].ToFloat() - x, oz = u.Z[i].ToFloat() - z;
-            if (ox * ox + oz * oz <= reach * reach) fighters.Add(u.Id[i]);
+            if (u.Hp[i] <= 0 || defs[u.Def[i]].Machine || defs[u.Def[i]].IsBoat || !_sim.Truces.Hostile(u.Owner[i], d.Owner)) continue;
+            float ox = u.X[i].ToFloat() - x, oz = u.Z[i].ToFloat() - z, far = ox * ox + oz * oz;
+            if (far <= close * close || (u.Target[i] == d.Id && far <= reach * reach)) fighters.Add(u.Id[i]);
         }
         if (d.Killer != 0 && !fighters.Contains(d.Killer)) fighters.Add(d.Killer);
         _bossFalls.Add(new BossFall
@@ -211,7 +212,7 @@ public partial class UnitRenderer
                 _rocked++;
             }
             // Its foes round it, not in a fight: arms up, now and then a jump, each starting in its own time.
-            float start = 0.3f + 0.5f * ((id * 2654435761u >> 24) / 255f);
+            float start = 0.3f + 0.5f * ((((uint)id * 2654435761u) >> 24) / 255f);
             float cheering = age - start;
             if (cheering > 0f && cheering < CheerSeconds && (fight < 0.2f || Array.IndexOf(f.Fighters, id) >= 0) && far < f.Size + 12f && _sim.Truces.Hostile(owner, f.Owner))
             {

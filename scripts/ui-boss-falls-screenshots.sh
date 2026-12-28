@@ -48,9 +48,9 @@ killboss
 ticks 70
 print
 shot $OUT/ui-boss-falls-hydra.png
-spawn dragon 206,409 1 7
+spawn dragon 166,424 1 7
 key escape
-camera 206,409 35 35 30
+camera 166,424 35 35 30
 ticks 30
 killboss
 ticks 50
