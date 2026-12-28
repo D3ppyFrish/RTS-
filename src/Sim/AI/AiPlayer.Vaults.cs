@@ -132,10 +132,13 @@ public sealed partial class AiPlayer
     private void GoDelve(Simulation sim, AncientRuin vault, List<int> ids, Action<Command> issue)
     {
         if (ids.Count == 0) return;
-        if (vault.Haunted && sim.Ruins.Guarded(vault)) KindleWardfires(sim, vault, ids, issue);
-        if (ids.Count == 0) return;
-        if (sim.Ruins.Guarded(vault)) issue(new AttackMoveCommand(Player, ids.ToArray(), vault.X, vault.Z, vault.Y + 1));
-        else issue(new SearchRuinCommand(Player, ids.ToArray(), vault.Index));
+        // A copy: those sent to the wardfires are taken out of it, not out of the party (ids is often the party itself, which
+        // KindleWardfires goes through: taking them out of the list it goes through threw).
+        var fight = new List<int>(ids);
+        if (vault.Haunted && sim.Ruins.Guarded(vault)) KindleWardfires(sim, vault, fight, issue);
+        if (fight.Count == 0) return;
+        if (sim.Ruins.Guarded(vault)) issue(new AttackMoveCommand(Player, fight.ToArray(), vault.X, vault.Z, vault.Y + 1));
+        else issue(new SearchRuinCommand(Player, fight.ToArray(), vault.Index));
     }
 
     /// <summary>

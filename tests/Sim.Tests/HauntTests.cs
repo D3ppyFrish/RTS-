@@ -329,4 +329,34 @@ public class HauntTests
         Assert.True(sim.Armies.Kindlers >= 3);
         RunUntil(sim, () => !sim.Ruins.Guarded(ruin), 3 * 60 * Tps, "the dead cleared by the army");
     }
+
+    /// <summary>
+    /// A delving party sent with some of it standing by a dark wardfire already: those are left at the fire, the rest sent at
+    /// the dead, and the party is kept whole. (Taking them out of the party while going through it threw, and stopped the
+    /// match.)
+    /// </summary>
+    [Fact]
+    public void ADelvingPartySentWithSomeAtAWardfireKeepsThemInTheParty()
+    {
+        var sim = WithHaunt();
+        var ruin = TheHaunt(sim);
+        var fire = ruin.Wardfires[0];
+        var ai = new AiPlayer(P0, 1, AiLevel.Normal);
+        // A rival too strong to send a wave at: the soldiers spare go delving.
+        for (int k = 0; k < 60; k++) Spawn(sim, P1, "knight", 100 + k % 10, 104 + k / 10);
+        // Knights at home, and (once delving is due) four standing by the first wardfire, seeing the ruin.
+        for (int k = 0; k < 30; k++) Spawn(sim, P0, "knight", 10 + k % 6, 14 + k / 6);
+        while (sim.Tick < AiPlayer.DelveTicks - Tps) sim.Step();
+        var atFire = Enumerable.Range(0, 4).Select(k => Spawn(sim, P0, "knight", fire.X + k % 2, fire.Z + k / 2)).ToArray();
+        for (int t = 0; t < 30 * Tps && ai.DelveTarget < 0; t++)
+        {
+            ai.Think(sim, c => sim.Schedule(sim.Tick, c));
+            sim.Step();
+        }
+        Assert.True(ai.DelveTarget >= 0, string.Join(" | ", ai.Journal.Select(j => j.Text).TakeLast(8)));
+        int sent = ai.DelvePartyIds.Count;
+        Assert.True(ai.DelvePartyIds.Any(atFire.Contains), $"party {string.Join(',', ai.DelvePartyIds)}, at the fire {string.Join(',', atFire)}: " + string.Join(",", atFire.Select(id => sim.Units.IndexOf(id) is var i && i >= 0 ? $"{sim.Units.X[i]},{sim.Units.Z[i]} t{sim.Units.Target[i]}" : "dead")) + $" fire {fire.X},{fire.Z}");
+        sim.Step();
+        Assert.Equal(sent, ai.DelvePartyIds.Count);
+    }
 }
