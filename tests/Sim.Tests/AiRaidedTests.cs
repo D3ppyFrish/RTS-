@@ -110,7 +110,8 @@ public class AiRaidedTests
     /// <summary>
     /// A warlord out hunting it is a force to reckon with. With soldiers enough for a wave at its rival, Hard sends
     /// none while his warband is out: nearly all of them are the guard it takes to be worth half again as much as it, and
-    /// they meet him together at home. Once he has been seen off the wave sets out.
+    /// they meet him together at home. Once he has been seen off a wave sets out, after him to his camp first
+    /// (AiPlayer.Warlord.cs) or at its rival.
     /// </summary>
     [Fact]
     public void WhileAWarbandHuntsItHardKeepsItsSoldiersAtHome()
@@ -138,7 +139,7 @@ public class AiRaidedTests
             return !ai.BigRaid && camp.Warlord == WarlordState.Mustering;
         }, 3 * 60 * Tps);
         Assert.True(home, $"the warlord to be seen off: {camp.Warlord}, his warband worth {ai.RaidPower}");
-        Assert.True(Play(sim, ai, () => ai.Waves == 1, 100 * Tps), $"doing {ai.Doing}, the guard {ai.GuardPercentNow(sim)}%\n"
+        Assert.True(Play(sim, ai, () => ai.Waves == 1 || ai.WarlordStrikes == 1, 100 * Tps), $"doing {ai.Doing}, the guard {ai.GuardPercentNow(sim)}%\n"
             + string.Join("\n", ai.Journal.Where(j => !j.Text.StartsWith("finds an enemy")).Select(j => $"{j.Tick / Tps}s {j.Text}")));
     }
 

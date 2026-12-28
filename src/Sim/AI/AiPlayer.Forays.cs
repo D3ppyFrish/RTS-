@@ -130,6 +130,7 @@ public sealed partial class AiPlayer
     {
         var u = sim.Units;
         if (_foray.Count > 0 || sim.Tick < Math.Max(_forayAt, ForayTiming.First) || _wave.Count > 0) return;
+        if (SavingForWave) return; // nearly a wave at home: those it would take are the wave's (AiPlayer.Warlord.cs)
 
         var (hx, hz) = Middle(hall);
         var ready = new List<int>(home);
