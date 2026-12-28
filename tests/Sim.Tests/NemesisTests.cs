@@ -206,4 +206,54 @@ public class NemesisTests
         Assert.True(NemesisSystem.Vengeful(c.Unit("stone_giant")));
         Assert.False(NemesisSystem.Vengeful(c.Unit("hydra"))); // its rampages go for the grudge instead
     }
+
+    /// <summary>
+    /// Set upon at its den once it is rested, a nemesis stays to see the fight out and lick its wounds before it sets out: it
+    /// does not walk off past the army that is fighting it.
+    /// </summary>
+    [Fact]
+    public void SetUponAtItsDenItStaysHomeUntilRestedAgain()
+    {
+        var (sim, _, giant) = GiantDen();
+        HurtWithArchers(sim, giant, 40);
+        RunUntil(sim, () => sim.Nemeses.Of(giant) != null, NemesisSystem.FightOverTicks + 2 * Tps, "the giant remembers the fight");
+        var n = sim.Nemeses.Of(giant)!;
+        sim.Run(NemesisSystem.RestTicks - 10 * Tps); // nearly rested
+        sim.Units.Hp[I(sim, giant)] = sim.MaxHpOf(I(sim, giant));
+        HurtWithArchers(sim, giant, 10); // a scuffle at its den, too light to scar it
+        long struck = sim.Tick;
+        Assert.True(n.VendettaTick >= struck + NemesisSystem.RestTicks - 240 * Tps, $"it rests again: may set out at {n.VendettaTick}, struck at {struck}");
+        sim.Units.Hp[I(sim, giant)] = sim.MaxHpOf(I(sim, giant));
+        sim.Run(30 * Tps);
+        Assert.Equal(VendettaState.Home, n.Vendetta);
+    }
+
+    /// <summary>
+    /// An army clearing the lairs weighs a nemesis with its scars, as a bounty's monster is weighed, and leaves its den be if it
+    /// cannot beat it; the same army takes on a plain giant's den.
+    /// </summary>
+    [Fact]
+    public void AnArmyClearingTheLairsLeavesANemesisItCannotBeat()
+    {
+        foreach (bool nemesis in new[] { true, false })
+        {
+            var (sim, _, giant) = GiantDen();
+            if (nemesis)
+            {
+                HurtWithArchers(sim, giant, 40);
+                RunUntil(sim, () => sim.Nemeses.Of(giant) != null, NemesisSystem.FightOverTicks + 2 * Tps, "the giant remembers the fight");
+            }
+            sim.Units.StopBleeding(I(sim, giant));
+            sim.Units.Hp[I(sim, giant)] = sim.MaxHpOf(I(sim, giant));
+            var men = Enumerable.Range(0, 16).Select(k => sim.SpawnUnit(0, k % 3 == 0 ? "archer" : "spearman", 90 + k % 4 * 2, 94 + k / 4 * 2)).ToArray();
+            sim.Schedule(sim.Tick, new ArmyCommand(0, men, 0));
+            sim.Step();
+            var army = sim.Armies.Of(men[0])!;
+            if (nemesis) Assert.False(sim.Armies.CanBeat(army, I(sim, giant)));
+            sim.Schedule(sim.Tick, new ArmyGoalCommand(0, army.Id, ArmyGoal.ClearLairs, 92, 96));
+            sim.Run(5 * Tps);
+            var lair = sim.Monsters.Lairs.Single(l => l.Pack.Contains(giant));
+            Assert.Equal(nemesis ? 0 : lair.Id, army.Target);
+        }
+    }
 }

@@ -332,6 +332,20 @@ public sealed class Army
     /// <summary>Why it calls for help now (None while it does not), and what came of its call.</summary>
     public CallWhy Calling { get; internal set; }
     public CallAnswer Answer { get; internal set; }
+    /// <summary>The monster it calls about (unit id), calling with <see cref="CallWhy.Beast"/>, else 0.</summary>
+    public int Beast { get; internal set; }
+    /// <summary>Coming to the rescue of an army at grips with a monster: the monster it marches on (unit id), else 0.</summary>
+    public int RescueBeast { get; internal set; }
+    /// <summary>
+    /// Watching a fight with a monster (see <c>ArmySystem.Rescue.cs</c>): since when (tick, or 0), which monster (unit id), and
+    /// its main body's hit points and the monster's then.
+    /// </summary>
+    internal long BeastWatch;
+    internal int BeastWatched;
+    internal long BeastOurs, BeastTheirs;
+    /// <summary>From the last look at the fight with a monster: how long (seconds) the army lasts and the monster does, as it goes.</summary>
+    public long BeastLasts { get; internal set; } = long.MaxValue;
+    public long BeastKill { get; internal set; } = long.MaxValue;
     /// <summary>When its call was last made heard (tick).</summary>
     internal long CalledTick;
 
@@ -1353,11 +1367,29 @@ public sealed partial class ArmySystem
             bool brewing = _sim.Monsters.BrewsAgainst(lair, a.Owner);
             if (!kept && !seen && !vault && !brewing && _sim.Vision.At(a.Owner, lair.X, lair.Z) == Sight.Unseen) continue;
             if (!kept && def.Rampage != null && lair.Monster.Dragon != null && !CanBringDown(a, lair)) continue; // knows when not to try
+            // A nemesis is weighed with its scars as a bounty's monster is (ArmySystem.Bounties.cs): an army does not feed its
+            // soldiers one batch after another to a beast it cannot beat.
+            if (NemesisOf(lair) is var nem && nem >= 0 && !CanBeat(a, nem, kept ? KeepOdds : BountyOdds)) continue;
             long ld = brewing ? -2 : kept ? -1 : Dist2(lair.X, lair.Z, a.PosX, a.PosZ);
             if (best != null && (ld > bestD || ld == bestD && lair.Id > best.Id)) continue;
             (best, bestD, beast, totem) = standing != null ? (lair, ld, -1, standing) : (lair, ld, near, null);
         }
         return best == null ? null : (best, beast, totem);
+    }
+
+    /// <summary>The nemesis of the lair's pack (an index; the strongest if more than one), or -1.</summary>
+    private int NemesisOf(Lair lair)
+    {
+        if (!_sim.Nemeses.Any) return -1;
+        var u = U;
+        int best = -1;
+        foreach (int id in lair.Pack)
+        {
+            int i = u.IndexOf(id);
+            if (i < 0 || u.Hp[i] <= 0 || _sim.Nemeses.Of(id) is not { } n) continue;
+            if (best < 0 || n.Rank > _sim.Nemeses.Of(u.Id[best])!.Rank) best = i;
+        }
+        return best;
     }
 
     /// <summary>The fewest ranged soldiers and engines an army clearing the lairs takes on a dragon with.</summary>
