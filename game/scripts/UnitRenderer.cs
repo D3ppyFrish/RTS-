@@ -38,7 +38,9 @@ public partial class UnitRenderer : Node3D
     /// on the deck. Aboard a boat it stands on the boat's deck, which rides well above the water (see
     /// <see cref="UnitModels.DeckHeight"/>). A boat, and those aboard with it, bobs gently on the water. 0 anywhere else.
     /// </summary>
-    public static float DeckOffset(Simulation sim, int i)
+    public static float DeckOffset(Simulation sim, int i) => DeckUnder(sim, i) + ShiftOf(sim.Units.Id[i]).Y;
+
+    private static float DeckUnder(Simulation sim, int i)
     {
         var u = sim.Units;
         if (u.Aboard[i] != 0 && u.IndexOf(u.Aboard[i]) is int b and >= 0)
@@ -57,6 +59,14 @@ public partial class UnitRenderer : Node3D
     /// along the big deck in their rows instead of bunched in the middle of it. Elsewhere where it stands.
     /// </summary>
     public static (float X, float Z) DrawnAt(Simulation sim, int i, float x, float z, float alpha)
+    {
+        // Climbing (UnitRenderer.Climbs.cs), it is drawn on its way.
+        var shift = ShiftOf(sim.Units.Id[i]);
+        (x, z) = SeatedAt(sim, i, x, z, alpha);
+        return (x + shift.X, z + shift.Z);
+    }
+
+    private static (float X, float Z) SeatedAt(Simulation sim, int i, float x, float z, float alpha)
     {
         var u = sim.Units;
         if (u.Aboard[i] == 0 || u.IndexOf(u.Aboard[i]) is not (int b and >= 0)) return (x, z);
@@ -112,7 +122,8 @@ public partial class UnitRenderer : Node3D
     /// A model put through its motions where it stands (--poses, --falls, --lab): scenery, to look at how units move.
     /// <see cref="Mode"/>: "strike" strikes over and over, a blow every <see cref="Period"/> seconds, one with a
     /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot;
-    /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "drift" is a shade's way of going;
+    /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "climb" goes up a face, over the edge and
+    /// back down off it; "drift" is a shade's way of going;
     /// "sleep" lies down asleep and gets up again;
     /// "fly" flies, diving now and then; "land" comes down, walks and takes off again (a flyer: <see cref="DetailedUnits.Motion.Fly"/>);
     /// "moves" winds up and lands a boss's telegraphed moves in turn: its own (<see cref="Moves"/>), or one of each of
@@ -817,6 +828,7 @@ void fragment() {
         _sim = sim;
         _yawById = new float[1024];
         _fog = fog;
+        Array.Clear(_shiftById); // whoever was on a ladder as the last match ended
         _material = new ShaderMaterial { Shader = new Shader { Code = ShaderCode } };
         var defs = sim.Content.Units;
         var worldBox = new Aabb(new Vector3(-8, -8, -8),
@@ -1027,24 +1039,26 @@ void fragment() {
             float px = u.PrevX[i].ToFloat(), pz = u.PrevZ[i].ToFloat();
             float cx = u.X[i].ToFloat(), cz = u.Z[i].ToFloat();
             float x = Mathf.Lerp(px, cx, alpha), z = Mathf.Lerp(pz, cz, alpha);
-            (x, z) = DrawnAt(_sim, i, x, z, alpha);
+            (x, z) = SeatedAt(_sim, i, x, z, alpha);
             int id = u.Id[i];
             // Thrown about by a combo move (see FindBlocks): drawn off its place for a moment, and off the ground.
             bool knocked = _knocks.TryGetValue(id, out var thrown);
             if (knocked) (x, z) = (x + thrown.X, z + thrown.Z);
-            float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + DeckOffset(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i], z);
+            float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + DeckUnder(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i], z);
             // Over a chasm opening or closing, it rides the ground down or up.
             y = SpellRenderer.Carried(x, z, u.Y[i], y);
 
             if (id >= _yawById.Length) Array.Resize(ref _yawById, Math.Max(id + 1, _yawById.Length * 2));
             if (id >= _drawnById.Length) Array.Resize(ref _drawnById, _yawById.Length);
             // Stepping up or down a block takes a tick; drawn, it rises or drops over a few frames instead of popping.
-            // A fall or a jump of more than a block and a half (boarding, a ladder) is drawn as it is.
+            // Up a ladder or a wall, down one or off a ledge, it is on its way (UnitRenderer.Climbs.cs); any other jump of
+            // more than a block and a half (boarding, say) is drawn as it is.
             ref var drawn = ref _drawnById[id];
-            if (!drawn.Seen || Math.Abs(y - drawn.Y) > 1.5f) (drawn.Y, drawn.VY) = (y, 0f);
+            (x, y, z) = StepClimb(i, id, x, y, z, alpha, delta, _modelByOwnerDef[LookOwner(i) & 7][LookDef(i)], out var climb);
+            if (climb != null || !drawn.Seen || Math.Abs(y - drawn.Y) > 1.5f) (drawn.Y, drawn.VY) = (y, 0f);
             else (drawn.Y, drawn.VY) = Follow(drawn.Y, drawn.VY, y, delta);
             y = drawn.Y;
-            drawn.Seen = true;
+            (drawn.X, drawn.Z, drawn.Seen) = (x, z, true);
             // Boarders crossing onto an enemy deck (or pirates coming back off a prize) leap from rail to rail.
             if (u.Aboard[i] != 0) (x, y, z) = Leap(id, u.Aboard[i], x, y, z, alpha);
             else if (_decks.Count > 0) _decks.Remove(id);
@@ -1159,9 +1173,11 @@ void fragment() {
                 (fx, fz) = (u.X[tended].ToFloat() - x, u.Z[tended].ToFloat() - z);
             // A boss turns to where its move will land.
             if (_acts.Count > 0 && defs[u.Def[i]].Boss != null && MoveFacing(id, out var mark)) (fx, fz) = (mark.X / bs - x, mark.Z / bs - z);
+            // On a face, to that; running after where it should be, the way it runs.
+            if (climb != null && ClimbFacing(climb, x, z, bs) is { } facing) (fx, fz) = (facing.X, facing.Y);
             // And to the ground it is moving.
             if (conjuring && dx * dx + dz * dz < 1e-5f) (fx, fz) = (castAt.X / bs - x, castAt.Z / bs - z);
-            if (fx * fx + fz * fz > 1e-6f) _yawById[id] = TurnTowards(_yawById[id], Mathf.Atan2(fx, fz), delta, IsEngine(defs[u.Def[i]]) ? HeavyTurn : IsCart(defs[u.Def[i]]) ? CartTurn : 1f);
+            if (fx * fx + fz * fz > 1e-6f) _yawById[id] = TurnTowards(_yawById[id], Mathf.Atan2(fx, fz), delta, IsEngine(defs[u.Def[i]]) ? HeavyTurn : IsCart(defs[u.Def[i]]) ? CartTurn : climb != null ? 1.8f : 1f);
             float yaw = _yawById[id];
             // Molting: it shudders where it stands, its shell splitting, and is drawn pale until the new one hardens.
             float pale = 0f;
@@ -1398,8 +1414,6 @@ void fragment() {
                         _gatherById[id] = mo.Since < 0.1f ? 0f : Mathf.MoveToward(_gatherById[id], GatherOf(in mo), delta * 5f);
                 }
                 bool drawnBefore = drawn.Detailed >= _frame - 2;
-                drawn.X = x;
-                drawn.Z = z;
                 drawn.Detailed = _frame;
                 // Its blows stopped on a foe's weapon or shield, and its own weapon or shield brought to a foe's blow.
                 Meet(i, id, ref mo, alpha, work == Strike.Jab && !conjuring && !tending && !def.IsRanged);
@@ -1439,6 +1453,7 @@ void fragment() {
                 if (mo.Asleep)
                     mo.Death = new DetailedUnits.Death(_lyingById[id], false, !def.Undead, false);
                 if (def.Stone != null) GargoyleMotion(i, id, alpha, delta, def, ref mo);
+                ClimbMotion(climb, at.Y, model, ref mo);
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
                 {
                     // A stroke of an axe at a tree bites into the trunk where its head comes down.
@@ -1470,6 +1485,7 @@ void fragment() {
             if (detailed && IsLed(defs[u.Def[i]]) && _detail.LeadStand(model) is { } lead && _batches.TryGetValue(_crewByOwner[u.Owner[i] & 7], out var leader))
                 Write(leader, c, s, (x + lead.X * c + lead.Y * s) * bs, y * bs, (z - lead.X * s + lead.Y * c) * bs, team);
         }
+        EndClimbs();
         DrawCorpses(alpha, detailed && camera != null, eye);
         foreach (var town in _sim.Cities.Towns)
             if (_fog.HasSeen(town.X, town.Z)) WriteTotem(town, bs);
@@ -1489,7 +1505,7 @@ void fragment() {
             var poser = Posers[k];
             var (mo, round) = PoseOf(poser, k);
             // A new id each round, so it stands up again at once rather than easing up off the ground.
-            _detail.Add(poser.Model, poser.At, poser.At.DistanceSquaredTo(eye), poser.Yaw, poser.Team, in mo, _time, poser.Moves == null ? -1000 - k - 100000 * (round & 1) : -1000 - k);
+            _detail.Add(poser.Model, poser.At + new Vector3(0f, mo.Lifted, 0f), poser.At.DistanceSquaredTo(eye), poser.Yaw, poser.Team, in mo, _time, poser.Moves == null ? -1000 - k - 100000 * (round & 1) : -1000 - k);
         }
         foreach (var e in Extras)
         {
@@ -1623,6 +1639,33 @@ void fragment() {
                 mo.Stride = Mathf.SmoothStep(0.8f, 1.1f, u) * (1f - Mathf.SmoothStep(2.4f, 2.6f, u)) + Mathf.SmoothStep(4.2f, 4.5f, u) * (1f - Mathf.SmoothStep(5.7f, 5.9f, u));
                 mo.Walk = Mathf.PosMod(t * pace, Mathf.Tau);
                 mo.Speed = LabSpeed * mo.Stride;
+                return (mo, 0);
+            }
+            case "climb":
+            {
+                // Up a face hand over hand (the first in the row slowly, the next fast, and so on), over the edge, back
+                // first over it and down again, letting go for the last of it, and up off its knees. Lifted as it goes
+                // (Lifted): there is nothing in the lab to climb.
+                const float up = 3f, top = 0.5f, rest = 0.7f;
+                float rate = k % 2 == 0 ? 0.6f : 2.3f, tall = _detail.HeightOf(p.Model), rise = 2.4f * tall;
+                float going = rise / rate, u = Mathf.PosMod(t, 2f * (going + top) + rest + up);
+                var climb = new DetailedUnits.ClimbMotion { Ahead = _detail.ClimbRoom(p.Model), Rails = true };
+                float edge = rise + 0.62f * tall, feet = 0f;
+                if (u < going) (feet, climb.Grip, climb.Pace) = (u * rate, Math.Min(1f, u / 0.15f), rate);
+                else if ((u -= going) < top) (feet, climb.Grip, climb.Over, climb.Pace) = (rise + 0.62f * tall * Mathf.SmoothStep(0f, 0.75f, u / top), 1f - Mathf.SmoothStep(0.5f, 0.9f, u / top), u / top, rate);
+                else if ((u -= top) < rest) feet = edge;
+                else if ((u -= rest) < top) (feet, climb.Grip, climb.Over, climb.Pace) = (edge - 0.62f * tall * Mathf.SmoothStep(0.25f, 1f, u / top), Mathf.SmoothStep(0f, 0.4f, u / top), 1f - u / top, -rate);
+                else if ((u -= top) < going * 0.7f) (feet, climb.Grip, climb.Pace) = (rise - u * rate, 1f, -rate);
+                else
+                {
+                    u -= going * 0.7f;
+                    feet = Math.Max(0f, 0.3f * rise - 8.5f * u * u);
+                    if (feet > 0f) (climb.Air, climb.Grip) = (Math.Min(1f, u / 0.12f), Math.Max(0f, 1f - u / 0.15f));
+                    else climb.Landed = Math.Max(0f, 1f - (u - MathF.Sqrt(0.3f * rise / 8.5f)) * 3.4f);
+                }
+                (climb.At, climb.Edge) = (p.At.Y + feet, p.At.Y + edge);
+                mo.Climb = climb;
+                mo.Lifted = feet;
                 return (mo, 0);
             }
             case "drift":
@@ -2010,7 +2053,7 @@ void fragment() {
                 PushX = away > 0.05f && !def.SiegeTower && !IsCart(def) ? ax / away * push : 0f,
                 PushZ = away > 0.05f && !def.SiegeTower && !IsCart(def) ? az / away * push : 0f,
                 Hop = away > 0.05f ? hop : 0f,
-                Drop = def.Flies ? Math.Max(0f, (was.Seen ? was.Y : d.Y) - _sim.Movement.GroundUnder((int)MathF.Floor(x), (int)MathF.Floor(z))) : 0f,
+                Drop = _climbs.TryGetValue(d.Id, out var climb) ? DropFrom(climb) : def.Flies ? Math.Max(0f, (was.Seen ? was.Y : d.Y) - _sim.Movement.GroundUnder((int)MathF.Floor(x), (int)MathF.Floor(z))) : 0f,
             });
         }
         _lastDeathTick = newest;

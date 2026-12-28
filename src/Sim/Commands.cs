@@ -614,6 +614,13 @@ public sealed record ArmySenseCommand(int PlayerId, int Army, bool On) : Command
 public sealed record ArmyAnswerCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
 /// <summary>
+/// Sends the player's army to the relief of the fight at column (X, Z) (see ArmySystem.Relief.cs): it marches round the enemy
+/// there to their flank or rear without picking a fight and falls on them, as an army answering a call does; X below 0 calls it
+/// off. Computer players save their parties and waves this way.
+/// </summary>
+public sealed record ArmyReliefCommand(int PlayerId, int Army, int X, int Z) : Command(PlayerId);
+
+/// <summary>
 /// Turns the siege plan on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Siege.cs): on, an
 /// army attacking a walled town picks a breach and sets its engines, ladders and soldiers to it; off, it attacks as before.
 /// </summary>
