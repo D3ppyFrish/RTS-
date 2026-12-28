@@ -247,7 +247,7 @@ void fragment() {
     /// <summary>Clods and pieces of turf thrown up as the ground breaks open.</summary>
     private void Spray(in Eruption e)
     {
-        var turf = Turf(e.At, out var soil);
+        var turf = TurfRound(e.At, out var soil);
         int n = (int)(44 * e.Power);
         for (int k = 0; k < n; k++)
         {
@@ -263,7 +263,7 @@ void fragment() {
     /// <summary>The ground where one came up: turf peeled back round it in slabs, soil heaped behind them.</summary>
     private void Broken(in Eruption e)
     {
-        var turf = Turf(e.At, out var soil);
+        var turf = TurfRound(e.At, out var soil);
         float left = 1f - Smooth(Part(e.Since, BrokenSeconds - 2.5f, BrokenSeconds)), size = 0.45f + 0.55f * e.Power;
         if (left <= 0f) return;
         int slabs = e.Power > 0.5f ? 15 : 8;
@@ -547,6 +547,23 @@ void fragment() {
         };
         // Torn off, it is seen from its dead underside as often as from above.
         return block is BlockType.Soil or BlockType.Crust ? EarthPale : ChunkMesher.ColorOf(block).Lightened(0.05f).Lerp(soil, 0.12f);
+    }
+
+    /// <summary>
+    /// The turf that lay over <paramref name="at"/> before something burst up through it: a burst blows a crater, and the
+    /// ground at the bottom of that is not what was torn open, so what lies round it is asked.
+    /// </summary>
+    private Color TurfRound(Vector3 at, out Color soil)
+    {
+        float bs = ChunkMesher.BlockSize;
+        for (int k = 0; k < 8; k++)
+        {
+            var p = at + new Vector3(Mathf.Cos(k * Mathf.Pi / 4f), 0f, Mathf.Sin(k * Mathf.Pi / 4f)) * (3f * bs);
+            int x = Math.Clamp(Mathf.FloorToInt(p.X / bs), 0, _sim.World.SizeX - 1), z = Math.Clamp(Mathf.FloorToInt(p.Z / bs), 0, _sim.World.SizeZ - 1);
+            if (_sim.World.Get(x, GroundTop(_sim, x, z), z) is BlockType.Stone or BlockType.Soil or BlockType.Crust) continue;
+            return Turf(p, out soil);
+        }
+        return Turf(at, out soil);
     }
 
     /// <summary>One of the shades <paramref name="soil"/> comes in.</summary>
