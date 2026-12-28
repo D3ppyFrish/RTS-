@@ -65,6 +65,8 @@ public sealed partial class CombatSystem
         if (u.Rout[j] > 0) w = w * RoutingWeight / 100;
         else if (u.Hp[j] * 3 <= _sim.MaxHpOf(j)) w = w * WoundedWeight / 100;
         if (def.IsRanged && target.Flies && Aloft(j)) w = w * SkyWeight / 100;
+        // In a gale, a shooter turns on the enemy its shots fly to with the wind (CombatSystem.Wind.cs).
+        if (def.IsRanged && _sim.Conditions.Windy) w = w * WindWeight(i, def, j) / 100;
         // A flyer is a raider: it goes over the line for the workers, carts and caravans as readily as for soldiers.
         if (def.Role != UnitRole.Flyer && (!target.CanAttack || target.Role is UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler)) w = w * HarmlessWeight / 100;
         return w == 100 ? d : d * w / 100;

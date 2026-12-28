@@ -645,6 +645,12 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Def"/> the chest's index.
     /// </summary>
     MimicSlain,
+    /// <summary>
+    /// A storm, a gale or a fog is coming (see <see cref="Conditions.WarnTicks"/>): <see cref="GameEvent.Def"/> is the
+    /// <see cref="Weather"/>, <see cref="GameEvent.Detail"/> the quarter a gale blows from (<see cref="Conditions.WindFrom"/>),
+    /// <see cref="GameEvent.Subject"/> the ticks until it comes. It has no place: (x, y, z) are -1.
+    /// </summary>
+    WeatherComing,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -725,6 +731,13 @@ public sealed partial class EventLog
         if (player < 0 || player >= Simulation.WildPlayer) return;
         _events.Add(new GameEvent(_nextSeq++, _sim.Tick, player, kind, x, y, z, subject, def, detail));
         if (_events.Count > Capacity) _events.RemoveRange(0, _events.Count - Capacity);
+    }
+
+    /// <summary>Weather <paramref name="w"/> comes in <paramref name="ticks"/> (a gale from quarter <paramref name="wind"/>): every player is told.</summary>
+    internal void WeatherComing(Weather w, int wind, long ticks)
+    {
+        for (int p = 0; p < Simulation.WildPlayer; p++)
+            Add(p, GameEventKind.WeatherComing, -1, -1, -1, (int)Math.Min(ticks, int.MaxValue), (int)w, wind);
     }
 
     /// <summary>A prisoner event (see <see cref="GameEventKind.SoldierCaptured"/>) for the player.</summary>

@@ -1215,8 +1215,11 @@ public sealed record SandboxChestCommand(int PlayerId, int X, int Z, bool Mimic)
 /// <summary>Test mode: blood spilled on every column within <paramref name="Radius"/> of (X, Z), <paramref name="Amount"/> on each.</summary>
 public sealed record SandboxBloodCommand(int PlayerId, int X, int Z, int Radius, int Amount) : Command(PlayerId);
 
-/// <summary>Test mode: the weather turns to <paramref name="Weather"/> now and stays for <paramref name="Hours"/> hours of the day.</summary>
-public sealed record SandboxWeatherCommand(int PlayerId, Weather Weather, int Hours) : Command(PlayerId);
+/// <summary>
+/// Test mode: the weather turns to <paramref name="Weather"/> now and stays for <paramref name="Hours"/> hours of the day;
+/// a gale blows from quarter <paramref name="Wind"/> (0 north, clockwise; -1 keeps the last).
+/// </summary>
+public sealed record SandboxWeatherCommand(int PlayerId, Weather Weather, int Hours, int Wind = -1) : Command(PlayerId);
 
 /// <summary>Test mode: the clock jumps to <paramref name="Minute"/> minutes into the day (0 to 1439), and the day goes on from there.</summary>
 public sealed record SandboxTimeCommand(int PlayerId, int Minute) : Command(PlayerId);

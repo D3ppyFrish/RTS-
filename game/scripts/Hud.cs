@@ -3834,7 +3834,8 @@ public partial class Hud : CanvasLayer
         var weather = cycle.Weather;
         string clock = $"{minutes / 60:00}:{minutes % 60:00}";
         string ground = _sim.Conditions.Wetness >= Conditions.MuddyFrom ? "  Muddy" : _sim.Conditions.Damp ? "  Damp" : "";
-        _dayButton.Text = !cycle.On ? "Day" : (weather == Weather.Clear ? clock : $"{clock}  {DayCycle.Name(weather)}") + ground;
+        string sky = weather == Weather.Gale ? $"Gale from {QuarterShort(_sim.Conditions.WindFrom)}" : DayCycle.Name(weather);
+        _dayButton.Text = !cycle.On ? "Day" : (weather == Weather.Clear ? clock : $"{clock}  {sky}") + ground;
         _dayButton.TooltipText = DescribeConditions(trueHour, weather);
         bool night = DayCycle.IsNight(hour);
         if (night != _dayIsNight)
@@ -3888,6 +3889,14 @@ public partial class Hud : CanvasLayer
     /// The tooltip of the time of day button: the time, the weather and what is coming, and what they do to
     /// sight and aim (see <see cref="Conditions"/>).
     /// </summary>
+    /// <summary>The short name of a quarter of the compass (0 north, clockwise): N, NE, E and so on.</summary>
+    public static string QuarterShort(int from) => new[] { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }[((from % 8) + 8) % 8];
+
+    /// <summary>What a gale from quarter <paramref name="from"/> does, for the tooltip and the warning.</summary>
+    public static string GaleWords(int from) =>
+        $"Shots with the wind (toward the {Conditions.Quarters[(from + 4) % 8]}) strike {Conditions.TailwindDamage}% harder; "
+        + $"shots into it miss {Conditions.GaleMiss}% more. Fires run downwind";
+
     private string DescribeConditions(float hour, Weather weather)
     {
         var cycle = _lighting.Cycle;
@@ -3900,15 +3909,19 @@ public partial class Hud : CanvasLayer
         if (c.Next != c.Weather)
         {
             float hours = (c.ChangesAt - _sim.Tick) / (float)Conditions.HourTicks;
-            sb.Append($" {DayCycle.Name(c.Next)} coming in about {Mathf.Max(1, Mathf.RoundToInt(hours))} h.");
+            string from = c.Next == Weather.Gale ? $" from the {Conditions.Quarters[c.WindFrom]}" : "";
+            sb.Append($" {DayCycle.Name(c.Next)}{from} coming in about {Mathf.Max(1, Mathf.RoundToInt(hours))} h.");
         }
+        if (c.Weather == Weather.Gale)
+            sb.Append($"\nA gale blows from the {Conditions.Quarters[c.WindFrom]}. {GaleWords(c.WindFrom)}, the swamp's mist is blown away "
+                + "and the ground dries fast. Put your archers upwind of the enemy.");
         int dark = c.SightPercent(-1, -1, false), lit = c.SightPercent(-1, -1, true);
         sb.Append($"\nUnits see {dark}% as far as on a clear day");
         if (lit > dark) sb.Append($", and {lit}% into the light of lanterns, torches, campfires and lava");
         sb.Append('.');
-        if (c.Part != DayPart.Day && c.Weather == Weather.Storm) sb.Append(" The storm has put out torches and campfires.");
+        if (c.Part != DayPart.Day && c.Weather is Weather.Storm or Weather.Gale) sb.Append($" The {DayCycle.Name(c.Weather).ToLowerInvariant()} has put out torches and campfires.");
         int hit = c.HitChance(-1, -1);
-        sb.Append(hit < 100 ? $"\nArchers and mages hit {hit}% of their shots at targets out of the light." : "\nEvery shot lands.");
+        sb.Append(hit < 100 ? $"\nArchers and mages hit {hit}% of their shots at targets out of the light." : c.Weather == Weather.Gale ? "" : "\nEvery shot lands.");
         sb.Append("\nIn the swamp, mist cuts sight by a quarter at night and in the morning.");
         int wet = c.Wetness;
         if (c.Damp)
