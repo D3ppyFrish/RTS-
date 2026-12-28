@@ -84,15 +84,18 @@ public class MimicTests
     [InlineData(7UL)]
     public void GeneratedMapsHaveChestsAndSomeAreMimics(ulong seed)
     {
-        Simulation Match()
+        Simulation Match(bool events = true)
         {
             var m = new Simulation(seed, RegionGenerator.DefaultSize, RegionGenerator.DefaultHeight, RegionGenerator.DefaultSize);
+            m.WorldEvents = events;
             m.PlaceStartingBuildings();
             m.SpawnStartingUnits(24);
             m.SpawnLairs();
             m.SpawnCities();
             return m;
         }
+        // Chests come with world events, as gargoyles come with day and night: without them the match is as it was.
+        Assert.Empty(Match(events: false).Monsters.Chests);
         var sim = Match();
         var chests = sim.Monsters.Chests;
         Assert.NotEmpty(chests);

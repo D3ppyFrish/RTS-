@@ -582,8 +582,9 @@ public sealed class Simulation
             // The gargoyle roosts after even those, and only with day and night on: they are creatures of the night
             // (MonsterSystem.Gargoyles.cs), and a match without it plays as it did before them.
             if (Mission == null && Survival < 0 && DayNight) Monsters.PlaceRoosts();
-            // The treasure chests last of all, some of them mimics (MonsterSystem.Mimics.cs).
-            if (Mission == null && Survival < 0) Monsters.PlaceChests();
+            // The treasure chests last of all, some of them mimics (MonsterSystem.Mimics.cs), and only with world events on:
+            // like the gargoyles with day and night, a match without them plays as it did before them.
+            if (Mission == null && Survival < 0 && WorldEvents) Monsters.PlaceChests();
         }
         return towns;
     }

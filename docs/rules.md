@@ -3121,7 +3121,7 @@ areas, and Orcs who beat a wolf keep it.
 - **Mimics pose as treasure chests** (`MimicTests`; `mimic` in `data/units.json` with its `mimic` block, `MimicDef`,
   `Units/MonsterSystem.Mimics.cs`, `TreasureChest`): 5 iron-bound **treasure chests** for each 512 by 512 blocks of map
   lie in the open country, at least 60 columns from every start, 36 from each other and 18 from any lair or town
-  (`PlaceChests`, not in missions or survival). About a third of them (`share` 35) are **mimics**: a mimic, 220 hit
+  (`PlaceChests`, only with world events on, as gargoyles come only with day and night, and not in missions or survival). About a third of them (`share` 35) are **mimics**: a mimic, 220 hit
   points, speed 4, a bite of 15, sits shut where the chest would be, and to every side it is a chest (`UnitStore.Posing`:
   not seen as a unit by anyone, so no unit, tower, army, automatic worker or computer player fights it unbidden;
   `VisionSystem.SeesUnit`).
