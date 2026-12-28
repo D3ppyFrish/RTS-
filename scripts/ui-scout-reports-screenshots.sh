@@ -36,7 +36,7 @@ wait 40
 shot $OUT/ui-scout-report-list.png
 key Space
 wait 2
-clickalert Sighted
+clickalert Scouts found
 wait 6
 print
 shot $OUT/ui-scout-report-clicked.png

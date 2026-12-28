@@ -1047,10 +1047,10 @@ public sealed class InputScript
                 Button(at, ButtonOf(parts), false, parts);
                 return false;
             }
-            case "clickalert" or "hoveralert" when parts.Length > 1:
+            case "hoveralert" when parts.Length > 1:
             {
-                // clickalert KIND [right] / hoveralert KIND: a click on (or the mouse resting on) the newest alert of that
-                // GameEventKind on the alerts column, wherever it is in the column.
+                // hoveralert KIND: the mouse resting on the newest alert of that GameEventKind on the alerts column, wherever
+                // it is in the column (clickalert WORDS below clicks one by its text).
                 var feed = main.FindChild("idle_button", recursive: true, owned: false)?.GetParent() as Alerts;
                 var b = Enum.TryParse<GameEventKind>(parts[1], out var kind) ? feed?.ButtonOf(kind) : null;
                 if (b == null)
@@ -1058,14 +1058,7 @@ public sealed class InputScript
                     GD.PrintErr($"Input script: no {parts[1]} alert on the column");
                     return true;
                 }
-                var at = b.GetGlobalRect().GetCenter();
-                if (parts[0] == "hoveralert")
-                {
-                    MoveMouse(at);
-                    return false;
-                }
-                Button(at, ButtonOf(parts), true);
-                Button(at, ButtonOf(parts), false);
+                MoveMouse(b.GetGlobalRect().GetCenter());
                 return false;
             }
             case "hoverui":
