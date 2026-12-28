@@ -75,13 +75,11 @@ public partial class UnitRenderer
     /// <summary>Seconds since <paramref name="f"/>'s death blow, as drawn.</summary>
     public float SinceFall(BossFall f, float alpha) => SinceDeath(f.Corpse.Death, alpha);
 
-    /// <summary>For <c>print</c>: bosses brought down so far, those landed, and of the living last frame, those rocked by a landing and those cheering one.</summary>
+    /// <summary>For <c>print</c>: bosses brought down so far, and how often (units by frames) the living were drawn rocked by one landing and cheering one.</summary>
     public int BossesFelled { get; private set; }
-    public int BossesLanded { get; private set; }
     public int BossRocked { get; private set; }
     public int BossCheered { get; private set; }
-    public int BossRaised { get; private set; }
-    private int _rocked, _cheered, _raised;
+    private int _rocked, _cheered;
 
     /// <summary>How fast a boss goes over against a man (1), by what it is: the heavier, the slower.</summary>
     private static float FallSpeed(string id) => id switch
@@ -173,10 +171,9 @@ public partial class UnitRenderer
     {
         if (all) _bossFalls.Clear();
         else _bossFalls.RemoveAll(f => SinceFall(f, alpha) > f.Stay + SinkSeconds);
-        BossRocked = _rocked;
-        BossCheered = _cheered;
-        BossRaised = _raised;
-        _rocked = _cheered = _raised = 0;
+        BossRocked += _rocked;
+        BossCheered += _cheered;
+        _rocked = _cheered = 0;
         // Those fighting a boss as it died hold their weapons up over it, as the one who struck the last blow does.
         foreach (var f in _bossFalls)
         {
