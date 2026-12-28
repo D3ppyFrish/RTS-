@@ -113,13 +113,14 @@ public partial class UnitRenderer : Node3D
     /// <see cref="Mode"/>: "strike" strikes over and over, a blow every <see cref="Period"/> seconds, one with a
     /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot;
     /// "fly" flies, diving now and then; "land" comes down, walks and takes off again (a flyer: <see cref="DetailedUnits.Motion.Fly"/>);
-    /// "moves" winds up and lands a boss's three kinds of telegraphed move in turn (<see cref="MoveLoopSeconds"/> each);
+    /// "moves" winds up and lands a boss's telegraphed moves in turn: its own (<see cref="Moves"/>), or one of each of
+    /// the three kinds (<see cref="MoveLoopSeconds"/> each);
     /// "die" dies over and over (rocked by a blow, then falling, lying, and standing again every
     /// <see cref="FallLoopSeconds"/>; <see cref="Kind"/> 0 falls back, 1 forwards, 2 onto its side, 3 with its head
     /// struck off); "reel" does all of it in turn every <see cref="ReelSeconds"/>. Positions in metres.
     /// </summary>
     public readonly record struct Poser(string Model, Vector3 At, float Yaw, Color Team, Strike Style, bool Shield,
-        string Mode = "strike", float Period = PoseSeconds, int Kind = 0);
+        string Mode = "strike", float Period = PoseSeconds, int Kind = 0, BossMoveDef[]? Moves = null);
     public readonly List<Poser> Posers = new();
 
     /// <summary>
@@ -284,6 +285,9 @@ public partial class UnitRenderer : Node3D
 
     /// <summary>For scripted tests: models with wings on their backs drawn with them on bones, and their wing beats (see <see cref="DetailedUnits.DescribeWings"/>).</summary>
     public string DescribeWings() => _detail.DescribeWings();
+
+    /// <summary>For scripted tests: riders astride a neck drawn on their bones and what they were drawn doing (see <see cref="DetailedUnits.DescribeAstride"/>).</summary>
+    public string DescribeAstride() => _detail.DescribeAstride();
 
     /// <summary>The way unit <paramref name="id"/> faces as drawn (level, length 1); false for one never drawn.</summary>
     public static bool Facing(int id, out Vector3 dir)
@@ -899,6 +903,7 @@ void fragment() {
             _strikeOfDef = new Strike[_sim.Content.Units.Count];
             for (int d = 0; d < _strikeOfDef.Length; d++) _strikeOfDef[d] = StrikeOf(_sim.Content.Units[d]);
         }
+        FindActs(alpha);
         foreach (var b in _batches.Values) b.Count = 0;
         for (int i = 0; i < u.Count; i++)
         {
@@ -1101,6 +1106,8 @@ void fragment() {
             // Standing, it turns to the one it tends.
             if (tending && dx * dx + dz * dz < 1e-5f && u.IndexOf(_tendById[id]) is int tended and >= 0)
                 (fx, fz) = (u.X[tended].ToFloat() - x, u.Z[tended].ToFloat() - z);
+            // A boss turns to where its move will land.
+            if (_acts.Count > 0 && defs[u.Def[i]].Boss != null && MoveFacing(id, out var mark)) (fx, fz) = (mark.X / bs - x, mark.Z / bs - z);
             // And to the ground it is moving.
             if (conjuring && dx * dx + dz * dz < 1e-5f) (fx, fz) = (castAt.X / bs - x, castAt.Z / bs - z);
             if (fx * fx + fz * fz > 1e-6f) _yawById[id] = TurnTowards(_yawById[id], Mathf.Atan2(fx, fz), delta);
@@ -1338,7 +1345,7 @@ void fragment() {
                     (mo.Flinch, mo.FlinchX, mo.FlinchZ) = (knock.F, knock.X * c - knock.Z * s, knock.X * s + knock.Z * c);
                 else mo.Flinch = 0f;
                 mo.Flourish = Math.Max(_flourishes.GetValueOrDefault(id), cheer);
-                if (def.Boss != null) BossMove(id, alpha, ref mo);
+                if (def.Boss != null) BossMove(id, ref mo);
                 (mo.Kneel, mo.Bound) = _captiveById.TryGetValue(id, out var cap) ? (cap.Kneel, cap.Bound) : (0f, 0f);
                 if (mo.Kneel > 0f) at.Y += 0.35f * mo.Kneel * bs; // the detailed rig kneels on its own legs
                 mo.Tumble = tumble;
@@ -1385,7 +1392,7 @@ void fragment() {
             var poser = Posers[k];
             var (mo, round) = PoseOf(poser, k);
             // A new id each round, so it stands up again at once rather than easing up off the ground.
-            _detail.Add(poser.Model, poser.At, poser.At.DistanceSquaredTo(eye), poser.Yaw, poser.Team, in mo, _time, -1000 - k - 100000 * (round & 1));
+            _detail.Add(poser.Model, poser.At, poser.At.DistanceSquaredTo(eye), poser.Yaw, poser.Team, in mo, _time, poser.Moves == null ? -1000 - k - 100000 * (round & 1) : -1000 - k);
         }
         foreach (var e in Extras)
         {
@@ -1424,29 +1431,10 @@ void fragment() {
         return true;
     }
 
-    /// <summary>
-    /// The telegraphed move boss <paramref name="id"/> is winding up, and the last it landed, for its body to show
-    /// (<see cref="DetailedUnits.Motion.Move"/>): 1 round itself, 2 on a foe, 3 thrown far.
-    /// </summary>
-    private void BossMove(int id, float alpha, ref DetailedUnits.Motion mo)
-    {
-        static int Kind(BossAim at) => at switch { BossAim.Self => 1, BossAim.Foe => 2, _ => 3 };
-        float now = _sim.Tick - 1 + alpha;
-        foreach (var w in _sim.Combat.Windups)
-        {
-            if (w.Boss != id) continue;
-            (mo.Move, mo.Wind) = (Kind(w.Move.At), Math.Clamp((now - w.Began) / Math.Max(1f, w.Lands - w.Began), 0.001f, 1f));
-        }
-        foreach (var l in _sim.Combat.Landings)
-        {
-            if (l.Boss != id) continue;
-            (mo.LandedMove, mo.Landed) = (Kind(l.Move.At), Math.Max(0f, (now - l.Tick) / Simulation.TicksPerSecond));
-        }
-    }
-
     /// <summary>What poser <paramref name="k"/> is doing now (see <see cref="Poser"/>), and which round of its loop it is on.</summary>
     private (DetailedUnits.Motion Motion, int Round) PoseOf(in Poser p, int k)
     {
+        int id = -1000 - k;
         var mo = new DetailedUnits.Motion { Style = p.Style, Finisher = -1, Period = p.Period, Since = 100f };
         float t = _time + k * 0.07f;
         float pace = 4f * Mathf.Tau / _detail.StrideBlocks(p.Model); // the walk cycle at four blocks a second
@@ -1487,6 +1475,19 @@ void fragment() {
             }
             case "moves":
             {
+                if (p.Moves is { Length: > 0 } own)
+                {
+                    // Its own, from the data.
+                    var (act, on) = LabMove(in p, id, own, t);
+                    mo.Fight = 1f;
+                    (mo.Since, mo.Until) = (9f, 9f);
+                    if (act is { } now)
+                    {
+                        Show(in now, ref mo);
+                        _acts.Add(now);
+                    }
+                    return (mo, on);
+                }
                 // A boss's telegraphed moves in turn, each wound up for most of a second, as long as they are in a
                 // match, and landed: round itself, on a foe, thrown far; every four seconds, in its fighting stance
                 // between them.
@@ -1504,7 +1505,7 @@ void fragment() {
                 // Struck at 0.5 s into the loop (rocked first by a blow that does not kill), dying at 0.8 s.
                 float u = Mathf.PosMod(t, FallLoopSeconds) - 0.8f;
                 if (u > -0.3f && u < 0f) (mo.Flinch, mo.FlinchZ) = (Envelope(u + 0.3f, 0.3f), -1f);
-                if (u > 0f) mo.Death = new DetailedUnits.Death(u, p.Kind == 1, p.Kind == 2 || Mounted(p.Model) || OnATail(p.Model), p.Kind == 3);
+                if (u > 0f) mo.Death = new DetailedUnits.Death(u * FallPace(p.Model), p.Kind == 1, p.Kind == 2 || Mounted(p.Model) || OnATail(p.Model), p.Kind == 3);
                 return (mo, (int)MathF.Floor(t / FallLoopSeconds));
             }
             case "reel":
@@ -1537,7 +1538,7 @@ void fragment() {
                 if (front > 0f) (mo.Flinch, mo.FlinchZ) = (front, -1f);
                 else if (flank > 0f) (mo.Flinch, mo.FlinchX) = (flank, 1f);
                 mo.Flourish = Flourishing(u - Last);
-                if (u > 9.3f) mo.Death = new DetailedUnits.Death(u - 9.3f, p.Kind == 1, p.Kind == 2 || Mounted(p.Model) || OnATail(p.Model), p.Kind == 3);
+                if (u > 9.3f) mo.Death = new DetailedUnits.Death((u - 9.3f) * FallPace(p.Model), p.Kind == 1, p.Kind == 2 || Mounted(p.Model) || OnATail(p.Model), p.Kind == 3);
                 return (mo, (int)MathF.Floor(t / ReelSeconds));
             }
             default:
@@ -1820,6 +1821,7 @@ void fragment() {
                 HeadOff = !d.Ranged && d.Part == BodyPart.Head && style == Strike.Swing && def.Bleeds && !def.Machine,
                 Wreck = def.Machine || def.SiegeTower,
                 Boat = def.IsBoat,
+                Slow = FallPace(def.Model),
                 PushX = away > 0.05f ? ax / away * push : 0f,
                 PushZ = away > 0.05f ? az / away * push : 0f,
                 Hop = away > 0.05f ? hop : 0f,
@@ -1861,9 +1863,16 @@ void fragment() {
     /// <summary>The models of riders on their mounts (and centaurs), who go over sideways rather than backwards.</summary>
     private static readonly HashSet<string> MountedModels = new()
     {
-        "rider", "lancer", "outrider", "horselord", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "raptor_rider", "giant_rider", "centaur_archer", "centaur_lancer", "pack_pony",
+        "rider", "lancer", "outrider", "horselord", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "raptor_rider", "centaur_archer", "centaur_lancer", "pack_pony",
     };
     private static bool Mounted(string model) => MountedModels.Contains(model[(model.LastIndexOf('/') + 1)..]);
+
+    /// <summary>
+    /// How fast a model goes over when it dies, against a man (1). The giant rider, a giant three men high with an orc
+    /// on its shoulders, comes down like a felled tree; and onto its face or its back as a man does, not its side: its
+    /// rider is on its shoulders, not its back (see <c>Detail/DetailedUnits.Astride.cs</c>).
+    /// </summary>
+    private static float FallPace(string model) => model.EndsWith("giant_rider", StringComparison.Ordinal) ? 0.5f : 1f;
 
     /// <summary>
     /// Whether a model has a fish's tail for legs (<see cref="RigDef.Tail"/>): struck down it goes over onto its side,

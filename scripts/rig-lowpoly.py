@@ -22,7 +22,11 @@ The file ("RIGC" version 1, gzipped, little endian) is read by game/scripts/Deta
 describes it. Parts: 1 pelvis, 2 chest, 3 head, 4-6 upper arm, forearm and hand on the -x side, 7-9 on the +x side,
 10-11 thigh and shin on the -x side, 12-13 on the +x side. A model with wings on its back (the backwings hint: the
 Fey's) has two parts more, 14 the wings on the -x side and 15 those on the +x side, each turning about where it grows
-from the back: its file is version 2, which has those two joints after the other 16.
+from the back: its file is version 2, which has those two joints after the other 16. A model with a rider astride its
+neck (the rider hint: the giant rider's orc) is rigged as the mount alone, and the rider is three parts more that go
+with the mount's chest: 16 the rider's body and legs, turning about its seat, 17 its head, about its own neck, and 18
+its weapon arm with what it holds, about its shoulder. Its file is version 3: the two wing joints (unused) and then
+those three, 21 joints in all.
 
 Usage: scripts/rig-lowpoly.py NAME [NAME ...]     (needs numpy and scipy; a few seconds a model)
        scripts/rig-lowpoly.py --all               every model in game/models/lowpoly without a rig file yet, but those
@@ -32,7 +36,8 @@ Usage: scripts/rig-lowpoly.py NAME [NAME ...]     (needs numpy and scipy; a few 
                                                   (needs Pillow), every part in its own colour with its joints
 
 Look at the map of every new rig: the upper arms are green, the forearms yellow, the hands and what they hold orange
-(the +x side's darker), the thighs and shins blue, the head pink, the chest grey, the hips white and wings violet. A thing in a hand
+(the +x side's darker), the thighs and shins blue, the head pink, the chest grey, the hips white and wings violet. A
+rider is salmon, its head dark red and its weapon arm with what it holds teal. A thing in a hand
 should be one colour from end to end; a quiver, a pack, a cloak and what is carried on a shoulder should be the
 chest's; each arm's line should run from the shoulder down the arm to the hand. Then see it move: the game's
 --lab=bend:NAME puts every joint through its range in the same colours. Each line this prints says what was found
@@ -135,12 +140,14 @@ LEG_L, LEG_R, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6
 # skyreaver's hide), not a cloak of the back's, however far behind the back they reach. hat: that share of the model's
 # height is a tall hat over the head (the witch's), left out of the height the body's parts are measured by. backwings:
 # thin sheets that grow from the back and stand out behind and beside the body are wings of their own (a fairy's), a
-# part each side, not the chest's or the head's (see backwings).
+# part each side, not the chest's or the head's (see backwings). rider: someone sits astride its neck (the giant
+# rider's orc): the rider is taken off first (astride) and the mount under it rigged as a person, the rider three parts
+# more on the mount's chest. nowrist: its hands hold nothing however big its fists are, and stay on their forearms.
 HINTS = {'sprite': {'backwings': True}, 'wisp': {'backwings': True}, 'thorn_knight': {'backwings': True},
          'fey_worker': {'backwings': True}, 'fey_healer': {'backwings': True}, 'fey_sapper': {'backwings': True}, 'enchanter': {'backwings': True},
          'glider': {'wings': True, 'thick': 0.03}, 'dragon': {'wings': True, 'thick': 0.02}, 'skyreaver': {'wings': True, 'thick': 0.035}, 'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
          'gnoll': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}, 'werewolf': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16},
-         'witch': {'hat': 0.17}}
+         'witch': {'hat': 0.17}, 'giant_rider': {'rider': True, 'nowrist': True, 'neck': 1.0, 'nod': 1.4, 'headw': 0.11}}
 
 def unlimbed():
     """The models the game draws in one piece (Unlimbed in Sculpted.Limbs.cs): --all leaves them alone."""
@@ -183,12 +190,194 @@ def centre(m):
     x, z = np.nonzero(m)
     return x.mean(), z.mean()
 
+def astride(F, lo, h, say):
+    """One that sits astride another's neck, its legs down over the chest either side of its mount's head (the
+    rider hint: the giant rider's orc): what is the rider's of the solid F, as {'all': its voxels, 'head': its head's,
+    'arm': its weapon arm's with what the hand holds, 'seat': where it turns on its mount, 'neck': where its head
+    turns, 'shoulder': where that arm turns}.
+
+    It is followed down from its top, slice by slice, through its head, its shoulders and its waist; where its thighs
+    part, its slice is a horseshoe open to the front, and where its mount's head comes up into the horseshoe's mouth it
+    sits. Over that everything is its own. Under it are its legs: what stands out from its mount's bulk (the mount with
+    everything thinner than its own trunk taken off), is joined to its thighs, and is neither in the mouth (the
+    mount's head) nor behind it (the mount's nape, which it sits on). Its head is over where its slices first swell
+    into shoulders. Its weapon arm is the one with the longer thing in its hand: cut off where it first stands clear
+    of the trunk beside it, as a person's is, with the shoulder over that, and everything it carries with it."""
+    X, Y, Z = F.shape
+    ya = int(lo + 0.5 * h)                                   # it is all in the upper half
+    top = F[:, ya:, :]
+    xs, zs = np.arange(X)[:, None], np.arange(Z)[None, :]
+    r0 = max(2, int(round(0.016 * h)))
+    Bo = opened(top, r0) & top
+    # followed down from its top to where its mount's head comes up between its thighs
+    yt = int(np.where(Bo.any((0, 2)))[0][-1])
+    prev = Bo[:, yt, :]
+    cxr = np.nonzero(prev.any(1))[0].mean()
+    track, front, seat = {yt: prev}, {}, None
+    for y in range(yt - 1, 0, -1):
+        sl, sn = ndi.label(Bo[:, y, :], structure=EIGHT)
+        ids = np.unique(sl[ndi.binary_dilation(prev, EIGHT)]); ids = ids[ids > 0]
+        if not len(ids): break
+        m = np.isin(sl, ids)
+        zm = np.nonzero(m[int(cxr - 0.03 * h):int(cxr + 0.03 * h) + 1, :].any(0))[0]
+        front[y] = int(zm[-1]) if len(zm) else -1
+        if y + 1 in front and yt - y > 0.08 * h and front[y] - front[y + 1] > 0.04 * h:
+            seat = y
+            break
+        track[y] = m; prev = m
+    if seat is None: raise ValueError('no rider found astride its neck')
+    shoe, zb = track[seat + 1], front[seat + 1]
+    al, an = ndi.label(shoe & (zs > zb), structure=EIGHT)
+    thighs = {}
+    for i in range(1, an + 1):
+        m = al == i
+        if m.sum() < (0.02 * h) ** 2: continue
+        k = 0 if centre(m)[0] < cxr else 1
+        if k not in thighs or m.sum() > thighs[k].sum(): thighs[k] = m
+    if len(thighs) < 2: raise ValueError('a rider with no thighs either side of its mount\'s head')
+    inner = int(np.nonzero(thighs[0].any(1))[0][-1]), int(np.nonzero(thighs[1].any(1))[0][0])
+    # its legs: what stands out from the mount's bulk under the seat, beside the mouth and before its own back
+    skin = max(2, int(round(0.009 * h)))
+    off = ndi.distance_transform_edt(~(opened(top, int(round(0.06 * h))) & top))
+    allowed = np.zeros(top.shape, bool)
+    allowed[:inner[0] + 1, :seat + 1, max(0, zb - int(0.02 * h)):] = True
+    allowed[inner[1]:, :seat + 1, max(0, zb - int(0.02 * h)):] = True
+    lab, n = ndi.label(top & (off > skin) & allowed, structure=ALL26)
+    seeds = np.zeros(top.shape, bool)
+    seeds[:, seat, :] = ndi.binary_dilation(top[:, seat + 1, :] & allowed[:, seat, :], EIGHT, iterations=2)
+    ids = np.unique(lab[seeds]); ids = ids[ids > 0]
+    legs = (ndi.distance_transform_edt(~np.isin(lab, ids)) <= skin + 0.5) & (off > 1.5) & top
+    legs[:, seat + 1:, :] = False
+    A = top.copy(); A[:, :seat + 1, :] = False
+    A |= legs
+    # its head: over the last slice before its shoulders (where its slices, going down, at once double)
+    ys = sorted(track, reverse=True)
+    area = ndi.median_filter(np.array([float(track[y].sum()) for y in ys]), size=5, mode='nearest')
+    tall = yt - seat
+    step = max(2, int(0.03 * tall))
+    k = next((i for i in range(int(0.05 * tall), min(len(ys), int(0.45 * tall)) - step) if area[i + step] >= 2 * area[i]), None)
+    if k is None: k = int(0.2 * tall)
+    yn = ys[k]
+    up = A.copy(); up[:, :yn, :] = False
+    lab, n = ndi.label(up, structure=ALL26)
+    ids = np.unique(lab[:, yn, :][ndi.binary_dilation(track[yn], EIGHT)]); ids = ids[ids > 0]
+    head = np.isin(lab, ids)
+    # its arms: each side's piece of its thick body that hangs from the shoulder clear of the trunk and goes on down
+    body = Bo & A
+    arms = {}
+    for side in (-1, 1):
+        trunk = track[yn]
+        for y in range(yn - 1, seat + int(0.25 * tall), -1):
+            sl, sn = ndi.label(body[:, y, :], structure=EIGHT)
+            under = ndi.binary_dilation(trunk, EIGHT, iterations=2)
+            mid = comp_at(sl, under)
+            if mid == 0: break
+            trunk = sl == mid
+            mx = np.nonzero(trunk.any(1))[0]
+            edge = mx[-1] if side > 0 else mx[0]
+            best = None
+            for i in range(1, sn + 1):
+                m = sl == i
+                if i == mid or m.sum() < (0.012 * h) ** 2 or not (m & under).any(): continue
+                px = np.nonzero(m.any(1))[0]
+                gap = (px[0] - edge) if side > 0 else (edge - px[-1])
+                if gap < 0 or gap > 0.12 * tall: continue
+                if best is None or m.sum() > best[0].sum(): best = (m, gap)
+            if best is None: continue
+            # it goes on down for a while, clear of the trunk
+            m, t2, ok = best[0], trunk, 0
+            for yy in range(y - 1, y - int(0.14 * tall) - 1, -1):
+                s2, n2 = ndi.label(body[:, yy, :], structure=EIGHT)
+                j, jt = comp_at(s2, ndi.binary_dilation(m, EIGHT)), comp_at(s2, ndi.binary_dilation(t2, EIGHT))
+                if j == 0 or j == jt: break
+                m, t2, ok = s2 == j, s2 == jt, ok + 1
+            if ok < int(0.1 * tall): continue
+            arms[side] = dict(y=y, cut=edge + side * (0.5 + best[1] / 2), mask=best[0], trunk=trunk)
+            break
+    # labels: 1 its body, 2 its head, 3 and 4 its arms; then each thing it wears or carries whole, with what holds it
+    Lr = np.zeros(top.shape, np.int8)
+    lab, n = ndi.label(body, structure=ALL26)                 # its own thick body: not a thick thing it holds
+    own = np.zeros(n + 1, bool)
+    for y, m in track.items(): own[np.unique(lab[:, y, :][m])] = True
+    own[0] = False
+    Lr[own[lab]] = 1
+    for side, a in arms.items():
+        k = 3 if side < 0 else 4
+        for y in range(a['y'], yn + 1):                       # the shoulder: beyond the cut, up to the neck
+            Lr[:, y, :][body[:, y, :] & ((xs - a['cut']) * side > 0)] = k
+        prev, trunk = a['mask'], a['trunk']
+        for y in range(a['y'], seat, -1):                     # the arm, down from where it stands clear
+            sl, sn = ndi.label(body[:, y, :], structure=EIGHT)
+            jt = comp_at(sl, ndi.binary_dilation(trunk, EIGHT))
+            ids = [i for i in np.unique(sl[ndi.binary_dilation(prev, EIGHT)]) if i > 0 and i != jt]
+            if not ids: break
+            prev = np.isin(sl, ids)
+            if jt: trunk = sl == jt
+            Lr[:, y, :][prev] = k
+    Lr[head] = 2
+    # what is left is thin. Skin goes with the thick part it lies on; each thing that stands off from the body (a
+    # spike, what a hand holds) goes whole with what carries it
+    bx = bbox(A)
+    Lc, Ac = Lr[bx], A[bx]
+    d, idx = ndi.distance_transform_edt(Lc == 0, return_indices=True)
+    near = Ac & (Lc == 0) & (d <= 1.2 * r0)
+    Lc[near] = Lc[idx[0][near], idx[1][near], idx[2][near]]
+    lab, n = ndi.label(Ac & (Lc == 0), structure=ALL26)
+    big = 0.0004 * tall ** 3
+    for i, box in enumerate(ndi.find_objects(lab), 1):
+        if box is None: continue
+        b2 = tuple(slice(max(0, s_.start - 1), s_.stop + 1) for s_ in box)
+        me = lab[b2] == i
+        cnt = np.bincount(Lc[b2][ndi.binary_dilation(me, ALL26) & ~me], minlength=5).astype(float); cnt[0] = 0
+        if cnt.sum() == 0: k = 1
+        else:
+            k = int(cnt.argmax())
+            # what a hand holds is the hand's, wherever else it rests
+            held = max((3, 4), key=lambda a: cnt[a])
+            if cnt[held] > 0 and me.sum() >= big: k = held
+        Lc[b2][me] = k
+    # its weapon arm: the one that carries more
+    vol = {side: int((Lr == (3 if side < 0 else 4)).sum()) for side in arms}
+    side = max(vol, key=vol.get) if vol else 0
+    karm = 3 if side < 0 else 4
+    arm = Lr == karm if side else np.zeros(top.shape, bool)
+    out = {}
+    def whole(m):
+        w = np.zeros(F.shape, bool); w[:, ya:, :] = m
+        return w
+    out['all'], out['head'], out['arm'] = whole(A), whole(Lr == 2), whole(arm)
+    at = lambda x, y, z: (float(x), float(y + ya), float(z))
+    # it turns on its mount about the middle of its waist, down at the seat
+    waist = min((y for y in track if seat + 0.2 * tall <= y <= seat + 0.6 * tall), key=lambda y: track[y].sum(), default=seat + 1)
+    wm = track[waist] & (Lr[:, waist, :] == 1)
+    wx, wz = centre(wm if wm.any() else track[waist])
+    out['seat'] = at(wx, seat + 1, wz)
+    nx, nz = centre(track[yn])
+    out['neck'] = at(nx, yn, nz)
+    if side:
+        # the arm turns about where it leaves the trunk: its voxels nearest the body
+        q = np.stack(np.nonzero(arm & Bo), 1)
+        d = ndi.distance_transform_edt(Lr != 1)[q[:, 0], q[:, 1], q[:, 2]]
+        root = q[d <= d.min() + 0.02 * h].mean(0)
+        out['shoulder'] = at(*root)
+    say('rider: sits at %.2f, neck %.2f, legs %d, head %d, %s' % (
+        (seat + ya - lo) / h, (yn + ya - lo) / h, legs.sum(), (Lr == 2).sum(),
+        ('weapon arm %s %d' % ('-x' if side < 0 else '+x', arm.sum())) if side else 'no arm found'))
+    return out
+
 def rig(name, hints=None, debug=False):
     hints = hints if hints is not None else HINTS.get(name, {})
     P, C = loadmesh(f'{LOW}/{name}.msh.gz')
     cells, pal = load(f'{LOW}/{name}.vox.gz')
     F, odd = voxelise(P, cells.shape, S)
-    R = Rig(); R.name = name; R.F = F; R.P = P; R.cells = cells; R.pal = pal
+    R = Rig(); R.name = name; R.P = P; R.cells = cells; R.pal = pal
+    R.rider, R.rnotes = None, []
+    if hints.get('rider'):
+        # one astride its neck is taken off first: what is left stands like a person
+        lo0, h0, _, _ = frame(F)
+        R.rider = astride(F, lo0, h0, R.rnotes.append)
+        F = F & ~R.rider['all']
+    R.F = F
     X, Y, Z = F.shape
     lo, h, cx, cz = frame(F)
     if 'hat' in hints: h = int(round(h * (1 - hints['hat'])))
@@ -617,10 +806,13 @@ def rig(name, hints=None, debug=False):
 
 # final parts
 PELVIS, CHEST, HEADP, UARM_L, FARM_L, HAND_L, UARM_R, FARM_R, HAND_R, THIGH_L, SHIN_L, THIGH_R, SHIN_R = range(1, 14)
-NAMES = ['-', 'pelvis', 'chest', 'head', 'uarmL', 'farmL', 'handL', 'uarmR', 'farmR', 'handR', 'thighL', 'shinL', 'thighR', 'shinR', 'wingL', 'wingR']
+NAMES = ['-', 'pelvis', 'chest', 'head', 'uarmL', 'farmL', 'handL', 'uarmR', 'farmR', 'handR', 'thighL', 'shinL', 'thighR', 'shinR', 'wingL', 'wingR',
+         'rider', 'riderHead', 'riderArm']
 # wings on the back (the backwings hint), each side's a part of the chest's
 WING_L, WING_R = 14, 15
-PARTS = 16
+# one astride its neck (the rider hint): its body with its legs, its head and its weapon arm with what that holds
+RIDER, RIDER_HEAD, RIDER_ARM = 16, 17, 18
+PARTS = 19
 SIX = ndi.generate_binary_structure(3, 1)
 DEBUG = False
 
@@ -677,6 +869,11 @@ def stage2(R, L):
         mm = m & (np.abs(np.arange(X)[:, None] - cx) <= R.headw)
         if not mm.any(): mm = m
         c = centre(mm); J['neck'] = (c[0], ny, c[1])
+    elif hints.get('nod') and (L == HEAD).any():
+        # the slope's level is over the body's top (the giant rider's head hangs before its hump, under the rider's
+        # seat): the head turns about the middle of the slope it is cut off on
+        hx, _, hz = (v.mean() for v in np.nonzero(L == HEAD))
+        J['neck'] = (hx, ny - hints['nod'] * (hz - cz), hz)
     else: J['neck'] = (cx, ny, cz)
     # ---- arms
     for key, (UA, FA, HA) in ((ARM_L, (UARM_L, FARM_L, HAND_L)), (ARM_R, (UARM_R, FARM_R, HAND_R))):
@@ -848,37 +1045,43 @@ def stage2(R, L):
         ids = np.unique(ob); ids = ids[ids > 0]
         todo = list(ids)
         corelab = sub.copy()
+        # each piece is looked at in its own box, a voxel wider all round (a big model has hundreds of them)
+        boxes = ndi.find_objects(ob)
+        def box(i):
+            return tuple(slice(max(0, s.start - 1), min(n, s.stop + 1)) for s, n in zip(boxes[i - 1], ob.shape))
         for rnd in range(6):
             left = []
             for i in todo:
-                me = ob == i
+                at = box(i)
+                me = ob[at] == i
                 near = ndi.binary_dilation(me, ALL26)
-                ring = near & (corelab > 0)
+                ring = near & (corelab[at] > 0)
                 first = ring.any()
-                if not first: ring = near & (sub > 0) & ~me
+                if not first: ring = near & (sub[at] > 0) & ~me
                 if not ring.any(): left.append(i); continue
-                lab = np.bincount(sub[ring], minlength=14).astype(float)
+                lab = np.bincount(sub[at][ring], minlength=14).astype(float)
                 k = int(lab.argmax())
                 # held in the fist: a good part of what it touches is the hand (or the cuff round it), or it is a long
                 # thing reaching out from the hand
-                inhand = float((ring & (beyond | (sub == HA))).sum())
+                inhand = float((ring & (beyond[at] | (sub[at] == HA))).sum())
                 if inhand >= 6:
                     if inhand >= 0.25 * lab.sum(): k = HA
                     elif me.sum() >= 30:
-                        q = np.stack(np.nonzero(me), 1) + off
+                        q = np.stack(np.nonzero(me), 1) + off + np.array([s.start for s in at])
                         ev = np.linalg.eigvalsh(np.cov((q - q.mean(0)).T))
                         if np.linalg.norm(q - W, axis=1).max() >= 0.12 * h and ev[1] / ev[2] < 0.3: k = HA
-                sub[me] = k
-                if k == HA and me.sum() > 0.00008 * h ** 3: held |= me
+                sub[at][me] = k
+                if k == HA and me.sum() > 0.00008 * h ** 3: held[at] |= me
             todo = left
             if not todo: break
         if todo:
             # what touches nothing in the arm hangs from the nearest of it: from what the hand holds, or else the forearm's
             near_ = ndi.distance_transform_edt(sub == 0, return_indices=True)[1]
             for i in todo:
-                me = ob == i
-                k = np.bincount(sub[tuple(ix[me] for ix in near_)], minlength=14)
-                sub[me] = HA if k[HA] > k.sum() / 2 else FA
+                at = box(i)
+                me = ob[at] == i
+                k = np.bincount(sub[tuple(ix[at][me] for ix in near_)], minlength=14)
+                sub[at][me] = HA if k[HA] > k.sum() / 2 else FA
         sub[Ab & (sub == 0)] = FA
         # the thing held: its line from the grip, its reach, whether it is a plate (a shield)
         item = None
@@ -1199,8 +1402,10 @@ PARENT = {CHEST: (PELVIS, 'waist', 0.8), HEADP: (CHEST, 'neck', 0.5),
           UARM_R: (CHEST, 'shoulderR', 1.0), FARM_R: (UARM_R, 'elbowR', 1.0), HAND_R: (FARM_R, 'wristR', 0.5),
           THIGH_L: (PELVIS, 'hipL', 0.9), SHIN_L: (THIGH_L, 'kneeL', 0.9),
           THIGH_R: (PELVIS, 'hipR', 0.9), SHIN_R: (THIGH_R, 'kneeR', 0.9),
-          WING_L: (CHEST, 'wingL', 1.0), WING_R: (CHEST, 'wingR', 1.0)}
+          WING_L: (CHEST, 'wingL', 1.0), WING_R: (CHEST, 'wingR', 1.0),
+          RIDER: (CHEST, 'seat', 0.5), RIDER_HEAD: (RIDER, 'riderNeck', 0.5), RIDER_ARM: (RIDER, 'riderShoulder', 1.0)}
 WING_JOINTS = ['wingL', 'wingR']
+RIDER_JOINTS = ['seat', 'riderNeck', 'riderShoulder']
 
 def tri_parts(T, P, near):
     """The part of each triangle: of the labelled fine voxel nearest a point just inside its middle; lone ones go with their neighbours."""
@@ -1325,6 +1530,12 @@ def export(name, out):
     assert P.shape == (X * S, Y * S, Z * S), (P.shape, cells.shape)
     rep = []
     if HINTS.get(name, {}).get('backwings'): backwings(R, P, J, rep)
+    if R.rider is not None:
+        # the one astride its neck, taken off before its mount was rigged, is put back as parts of its own
+        P[R.rider['all']] = RIDER; P[R.rider['head']] = RIDER_HEAD; P[R.rider['arm']] = RIDER_ARM
+        J['seat'], J['riderNeck'] = R.rider['seat'], R.rider['neck']
+        if 'shoulder' in R.rider: J['riderShoulder'] = R.rider['shoulder']
+        rep += R.rnotes
     # coarse voxels: the part most of each one's fine voxels have, else the nearest labelled voxel's
     blocks = P.reshape(X, S, Y, S, Z, S).transpose(0, 2, 4, 1, 3, 5).reshape(X, Y, Z, S ** 3)
     counts = np.stack([(blocks == p).sum(-1) for p in range(PARTS)], -1)
@@ -1357,11 +1568,11 @@ def export(name, out):
     elif shield('L') != shield('R'): weapon = 1 if shield('L') else -1
     else: weapon = 1 if 'shoulderR' in J else -1
     f = lambda p: tuple((np.array(p, float) + 0.5) / S)
-    winged = any(j in J for j in WING_JOINTS)
+    winged, ridden = any(j in J for j in WING_JOINTS), 'seat' in J
     b = bytearray(b'RIGC')
-    b += struct.pack('<i', 2 if winged else 1)
+    b += struct.pack('<i', 3 if ridden else 2 if winged else 1)
     b += struct.pack('<ffi', R.h / S, R.lo / S, weapon)
-    for j in JOINTS + (WING_JOINTS if winged else []):
+    for j in JOINTS + (WING_JOINTS if winged or ridden else []) + (RIDER_JOINTS if ridden else []):
         b += struct.pack('<3f', *(f(J[j]) if j in J else (float('nan'),) * 3))
     for s in 'LR':
         it, sh = info.get("item" + s), info.get("shield" + s)
@@ -1386,9 +1597,11 @@ def export(name, out):
 
 TINTS = {PELVIS: (235, 235, 235), CHEST: (150, 150, 160), HEADP: (255, 140, 200), UARM_L: (70, 210, 70), FARM_L: (255, 240, 70),
          HAND_L: (255, 120, 30), UARM_R: (20, 150, 20), FARM_R: (200, 180, 0), HAND_R: (200, 60, 0), THIGH_L: (70, 110, 255),
-         SHIN_L: (70, 210, 255), THIGH_R: (30, 60, 200), SHIN_R: (0, 150, 200), WING_L: (200, 130, 255), WING_R: (140, 70, 210)}
+         SHIN_L: (70, 210, 255), THIGH_R: (30, 60, 200), SHIN_R: (0, 150, 200), WING_L: (200, 130, 255), WING_R: (140, 70, 210),
+         RIDER: (230, 120, 110), RIDER_HEAD: (150, 60, 60), RIDER_ARM: (120, 230, 200)}
 BONES = (('shoulderL', 'elbowL'), ('elbowL', 'wristL'), ('wristL', 'handL'), ('shoulderR', 'elbowR'), ('elbowR', 'wristR'),
-         ('wristR', 'handR'), ('hipL', 'kneeL'), ('kneeL', 'ankleL'), ('hipR', 'kneeR'), ('kneeR', 'ankleR'), ('waist', 'neck'))
+         ('wristR', 'handR'), ('hipL', 'kneeL'), ('kneeL', 'ankleL'), ('hipR', 'kneeR'), ('kneeR', 'ankleR'), ('waist', 'neck'),
+         ('seat', 'riderNeck'))
 
 def picture(name, P, J, part, px=4):
     """The model from the front, the back and both sides, every triangle in its part's colour, its joints and bones drawn over it."""

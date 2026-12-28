@@ -51,10 +51,11 @@ public partial class DetailedUnits
         ArmAt wings = folded;
         float lift = 0f;
         // Fighting: rearing up and throwing itself down on what it strikes.
-        if (m.Fight > 0f || m.Flourish > 0f)
+        bool moving = WyvernMove(sk, in m, time, id, ref feel, out var move);
+        if (m.Fight > 0f || m.Flourish > 0f || moving)
         {
-            var (rear, lunge) = WyvernBlow(in m, time, id, ref feel);
-            float f = Math.Max(m.Fight, m.Flourish);
+            var (rear, lunge) = moving ? (move.Rear, move.Lunge) : WyvernBlow(in m, time, id, ref feel);
+            float f = moving ? 1f : Math.Max(m.Fight, m.Flourish);
             // Over a kill it rears up as high as it goes and roars at the sky, its wings spread wide.
             float roar = Math.Clamp(m.Flourish, 0f, 1f);
             rear = Math.Max(rear, roar);
@@ -88,6 +89,17 @@ public partial class DetailedUnits
                 nod += 0.3f * l;
                 ahead += 0.45f * l;
                 roll += 0.06f * l * (Chance(id + m.Blow, 5) < 0.5f ? 1f : -1f);
+            }
+        }
+        // One of its telegraphed moves (DetailedUnits.Moves.cs): the rest of it.
+        if (moving)
+        {
+            (nod, turn, sink) = (nod + move.Nod, turn + move.Turn, sink + move.Sink * leg);
+            j.Yaw += move.Yaw * ground;
+            if (move.Wings > 0f)
+            {
+                plant *= 1f - move.Wings;
+                wings = ArmAt.Between(wings, new ArmAt(-1.75f, 1.2f, 0.2f, 0.97f), move.Wings);
             }
         }
         // Rocked by a blow, it is thrown back off its forefeet; dying, it falls as the falling has it (DyingSkel, after this).
