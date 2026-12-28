@@ -551,7 +551,9 @@ public sealed class CommandLog
                 SandboxLairCommand x => string.Create(ci, $"{tick} sandbox-lair {x.PlayerId} {Name(x.Monster)} {x.X} {x.Z}"),
                 SandboxChestCommand x => string.Create(ci, $"{tick} sandbox-chest {x.PlayerId} {x.X} {x.Z} {(x.Mimic ? 1 : 0)}"),
                 SandboxBloodCommand x => string.Create(ci, $"{tick} sandbox-blood {x.PlayerId} {x.X} {x.Z} {x.Radius} {x.Amount}"),
-                SandboxWeatherCommand x => string.Create(ci, $"{tick} sandbox-weather {x.PlayerId} {EnumName(x.Weather)} {x.Hours}"),
+                SandboxWeatherCommand x => x.Wind >= 0
+                    ? string.Create(ci, $"{tick} sandbox-weather {x.PlayerId} {EnumName(x.Weather)} {x.Hours} {x.Wind}")
+                    : string.Create(ci, $"{tick} sandbox-weather {x.PlayerId} {EnumName(x.Weather)} {x.Hours}"),
                 SandboxTimeCommand x => string.Create(ci, $"{tick} sandbox-time {x.PlayerId} {x.Minute}"),
                 SandboxGoodsCommand x => string.Create(ci, $"{tick} sandbox-goods {x.PlayerId} {x.Owner} {x.Amount}"),
                 SandboxDamageCommand x => x.Kind == Economy.HitKind.Blow && x.FromX == int.MinValue && x.FromZ == int.MinValue
@@ -870,7 +872,7 @@ public sealed class CommandLog
                             "sandbox-lair" => new SandboxLairCommand(Int(f[2]), Name(f[3]), Int(f[4]), Int(f[5])),
                             "sandbox-chest" => new SandboxChestCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]) != 0),
                             "sandbox-blood" => new SandboxBloodCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
-                            "sandbox-weather" => new SandboxWeatherCommand(Int(f[2]), ParseEnum<Weather>(f[3]), Int(f[4])),
+                            "sandbox-weather" => new SandboxWeatherCommand(Int(f[2]), ParseEnum<Weather>(f[3]), Int(f[4]), f.Length > 5 ? Int(f[5]) : -1),
                             "sandbox-time" => new SandboxTimeCommand(Int(f[2]), Int(f[3])),
                             "sandbox-goods" => new SandboxGoodsCommand(Int(f[2]), Int(f[3]), Int(f[4])),
                             "sandbox-damage" => f.Length > 8

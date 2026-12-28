@@ -7192,11 +7192,12 @@ starting guesses to be tuned in playtests.
 
 - **Clock.** A day lasts 20 minutes of game time and a match starts at 8:00 (or at the hour set with
   `--time-of-day`). Dawn is 5:00 to 6:30, dusk 19:30 to 21:00, night in between.
-- **Weather** rolls in and out: clear, cloudy, rain, storm, or a morning fog. A spell lasts one to five
-  hours of the day, and when one begins the next is already decided, so the sky (and the HUD's tooltip)
+- **Weather** rolls in and out: clear, cloudy, rain, storm, a morning fog, or a gale. A spell lasts one to five
+  hours of the day (a gale at most three), and when one begins the next is already decided, so the sky (and the HUD's tooltip)
   shows it coming. What comes next leans on what there is: a clear sky clouds over before it rains, rain
   can build to a storm, a storm dies down to rain, and fog only rolls in during the early morning and
-  burns off by 11:00. The first three hours are clear. The rolls use the simulation's own random stream,
+  burns off by 11:00. A gale can blow up out of any weather but fog (about one spell in fourteen) and blows
+  itself out to clear, cloudy or rainy weather. The first three hours are clear. The rolls use the simulation's own random stream,
   stirred by how many units and buildings there are, so no two matches get the same weather, but every
   machine and every replay does. The weather is part of the state hash.
 - **Sight** (units and buildings under fog of war, and how far soldiers look for enemies): dusk and dawn
@@ -7218,10 +7219,30 @@ starting guesses to be tuned in playtests.
   50%. Roads, stone, planks and sand keep their pace, so a road is worth more in a wet spell. Wet fields
   grow more: farm work goes up to 25% faster, the wetter the faster. In a storm, felling a tree takes 25%
   longer. The ground stays muddy for hours after the rain has passed. Its wetness is part of the state hash.
+- **Gales** (`Conditions.Wind`, `Units/CombatSystem.Wind.cs`; tests in `GaleTests`). A gale blows from one of
+  eight quarters (north, north-east and so on round the compass), decided when it is forecast. A ranged shot at a
+  unit with the wind behind it (within 45 degrees of where the wind blows to) strikes 25% harder; one into the wind
+  (within 45 degrees of where it blows from) misses 25% more often (at least half still land); one across it is
+  as on a calm day. Shots at buildings are not blown about. A fire spreads two and a half times as readily to
+  the tree downwind of it and less than half as readily upwind, so a forest fire in a gale runs with the wind. A
+  gale blows out torches and campfires as a storm does, blows the swamp's mist away, leaves the air clear (sight
+  as on a clear day) and dries the ground fast (a quarter of the way an hour). So archers upwind of the enemy
+  have the better of an exchange of shots, and a side with the wind in its face does better to close in hand to
+  hand or wait for the gale to pass.
+- **Battle sense in a gale**: a player's archers (and anything else that shoots) picking a target on their own
+  weigh the wind: an enemy they would shoot with the wind counts as nearer (60% of its distance squared), one they
+  would shoot into it as further (160%), so they turn on the enemy their shots ride the wind to.
+- **Warnings.** An hour of the day (50 seconds) before a storm, a gale or a fog comes, every player gets an
+  alert that says what is coming, from where for a gale, and what it does: time to pull the archers round to the
+  upwind side, put up a lightning rod or lay an ambush in the fog. Weather that is no threat (clear, cloudy, rain)
+  is not warned of.
 - **Computer players** from Normal up hold a new wave at home while it rains on muddy ground (65% wet and
   more), unless the wave is twice as strong as the enemy army they know of, and for no more than three
-  hours of the day at a time; a wave already out keeps going. The Classic player marches whatever the
-  weather.
+  hours of the day at a time; a wave already out keeps going. In a gale, a wave that is at least half shooters
+  waits at home while the wind would blow in its face on the march (from where it would attack toward where it
+  stands, within 45 degrees), unless it is twice as strong, for no more than two hours of the day; a wave of
+  soldiers that fight hand to hand goes, and so does one with the wind at its back (`AiPlayer.Weather.cs`). The
+  Classic player marches whatever the weather.
 - **Torches and campfires** (`kind: light`) are cheap buildings: a 1-block post of planks two high, or a
   ring of stone one high, that workers build like any other.
 - **Lava** lies in a few pools up in the hills, well away from the starts. Nothing stands on it or digs
@@ -7238,7 +7259,10 @@ weather follow the rules' clock and weather; see [Controls and HUD](playing.md) 
 Overhead (`game/scripts/Atmosphere.cs`, a look only, no rule): low-poly clouds drift with the wind high over the
 land, a few on a clear day, more under cloud, the whole sky in rain, and their shadows slide over the ground,
 buildings and units below (cast from a picture of the clouds over the whole screen, from the sun's direction).
-Mist rolls through the low ground in banks, at dawn (gathering before sunrise, gone by 9:30), thick in fog and a
+In a gale the trees bend hard, the clouds, smoke and leaves race toward where it blows, and pale streaks of wind
+skim low over the land the same way (`Ambience.cs`, `GustCode`); the HUD's clock shows where it blows from (Gale
+from NW). Test mode's weather buttons have a Gale, and `--weather=gale --wind=N` (0 north, clockwise to 7
+north-west) starts a match in one. Mist rolls through the low ground in banks, at dawn (gathering before sunrise, gone by 9:30), thick in fog and a
 little in the rain, never over ground not yet seen. Flocks of birds wheel overhead by day (bats at night), none
 in rain or fog, and leaves blow past on the wind, a flurry in a storm. `scripts/ui-weather-screenshots.sh`.
 The leaves are lit as the land is, by the sun, the moon and the lamps, so by night they are dim flecks and not
