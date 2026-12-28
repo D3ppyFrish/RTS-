@@ -17,10 +17,12 @@ public partial class BuildingDressing
             case "town_hall": Hall(p, 0); break;
             case "great_hall": Hall(p, 1); break;
             case "castle_keep": Hall(p, 2); break;
+            case "citadel": Citadel(p); break;
             case "storehouse": Store(p, false); break;
             case "warehouse": Store(p, true); break;
             case "barracks": Barracks(p, false); break;
             case "great_barracks": Barracks(p, true); break;
+            case "fortress": Barracks(p, true); TowerFlags(p); break;
             case "siege_workshop": SiegeWorkshop(p); break;
             case "dock": Dock(p); break;
             case "smelter": Smithy(p, false); break;
@@ -340,6 +342,29 @@ public partial class BuildingDressing
                 if (p.Has((int)x, p.H, (int)z)) p.K.Flagpole(new Vector3(x, p.H + 0.6f, z), 1.6f, p.Team);
         }
         Goods(p, p.W + 0.6f, 1.0f, 70);
+    }
+
+    /// <summary>The citadel: the keep's door, banners and braziers, and a flag on every tower.</summary>
+    private static void Citadel(Place p)
+    {
+        Step(p);
+        DoorLantern(p);
+        Banners(p, 4.2f, 2.4f);
+        Put(p, p.DoorX - 0.6f, p.D + 1.4f, f => p.K.Brazier(f));
+        Put(p, p.DoorX + 1.6f, p.D + 1.4f, f => p.K.Brazier(f));
+        TowerFlags(p);
+        Goods(p, p.W + 0.6f, 1.0f, 70);
+    }
+
+    /// <summary>A flag in the owner's colour on top of each of the building's towers (its parts) whose top still stands.</summary>
+    private static void TowerFlags(Place p)
+    {
+        foreach (var part in p.B.Shape.Parts)
+        {
+            int x = part.X + part.SizeX / 2, z = part.Z + part.SizeZ / 2;
+            if (!p.Has(x, part.Top - 1, z)) continue;
+            p.K.Flagpole(new Vector3(x + 0.5f, part.Top, z + 0.5f), 1.6f, p.Team);
+        }
     }
 
     // --- Storage -------------------------------------------------------------------------------------------

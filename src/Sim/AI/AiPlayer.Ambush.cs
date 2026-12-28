@@ -105,6 +105,7 @@ public sealed partial class AiPlayer
         }
         if (sim.Tick < from || sim.Tick < _ambushNext) return;
         if (home.Count < party + AmbushKeep) return;
+        if (SavingForWave) return; // nearly a wave, its parties counted: those it would take are the wave's (AiPlayer.Warlord.cs)
         var (hx, hz) = Middle(hall);
         if (EnemyHall(sim, hx, hz) is not { } foe) return;
         // Learned (ArmySystem.Lessons.cs): lie in wait on the side that rival's raids keep coming from, not the straight way.

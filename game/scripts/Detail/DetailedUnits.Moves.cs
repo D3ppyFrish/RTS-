@@ -47,11 +47,34 @@ public enum MoveLook : byte
     Tail,
     /// <summary>A dragon's: reared up with its head to the sky.</summary>
     FireRain,
+    /// <summary>A beast's (<c>DetailedUnits.BeastMoves.cs</c>): up on its hind legs and down with all its weight.</summary>
+    Trample,
+    /// <summary>A beast's: its head to the ground, and heaved up and round.</summary>
+    Toss,
+    /// <summary>A beast's: braced under those on its back as they loose.</summary>
+    Volley,
+    /// <summary>A beast's: coiled, and right round with its tail out.</summary>
+    Lash,
+    /// <summary>A beast's: its jaws shut on a foe and its whole body wrenched over from side to side.</summary>
+    Wrench,
+    /// <summary>A beast's: its snout ploughed through the ground and thrown up out of it.</summary>
+    Churn,
+    /// <summary>All of a beast's heads drawn back and thrown in together.</summary>
+    Bites,
+    /// <summary>Its heads held up and apart, swelling, and thrown forward as they spit.</summary>
+    Spit,
+    /// <summary>A crawler's: over one arm with the other raised, and flung right round.</summary>
+    Thrash,
+    /// <summary>A crawler's: its head drawn back between its shoulders, and driven out behind its mandibles.</summary>
+    Shear,
+    /// <summary>A crawler's: reared with its head thrown back, and thrown forward as it spits.</summary>
+    Spray,
 }
 
 /// <summary>
 /// A boss on two legs (and the dragon, on all fours or on the wing) winding up its telegraphed moves in its body, as the
-/// cave wyrm does in its own way (<c>DetailedUnits.Serpents.cs</c>): the ring on the ground says where a move will land,
+/// cave wyrm does in its own way (<c>DetailedUnits.Serpents.cs</c>), and the beasts and the brood mother in theirs
+/// (<c>DetailedUnits.BeastMoves.cs</c>): the ring on the ground says where a move will land,
 /// and the boss itself which one is coming. Each is wound up well before it lands and held there shaking with the strain,
 /// comes down as the rules land it, and a boss cracked open after it stands bent over and heaving for breath for as long
 /// as it is open. The rules are the core's; this only looks.
@@ -82,6 +105,17 @@ public partial class DetailedUnits
         "breath" => MoveLook.Breath,
         "tail" => MoveLook.Tail,
         "firerain" => MoveLook.FireRain,
+        "trample" => MoveLook.Trample,
+        "toss" => MoveLook.Toss,
+        "volley" => MoveLook.Volley,
+        "lash" => MoveLook.Lash,
+        "roll" => MoveLook.Wrench,
+        "mud" => MoveLook.Churn,
+        "bite" => MoveLook.Bites,
+        "venom" => MoveLook.Spit,
+        "thrash" => MoveLook.Thrash,
+        "shear" => MoveLook.Shear,
+        "spray" => MoveLook.Spray,
         _ => kind switch { 1 => MoveLook.Sweep, 2 => MoveLook.Slam, _ => MoveLook.Drag },
     };
 
@@ -321,7 +355,7 @@ public partial class DetailedUnits
     private readonly int[] _movesWound = new int[Enum.GetValues<MoveLook>().Length], _movesLanded = new int[Enum.GetValues<MoveLook>().Length];
 
     /// <summary>
-    /// For scripted tests: the moves bosses on two legs (and the dragon) have been drawn winding up (<c>moves_wound</c>)
+    /// For scripted tests: the moves bosses (all but the wyrm, which counts its own) have been drawn winding up (<c>moves_wound</c>)
     /// and landing (<c>moves_landed</c>), each as NAME:COUNT by how it looks.
     /// </summary>
     public string DescribeMoves()

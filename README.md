@@ -705,7 +705,10 @@ hall (stone below, half-timbering above, a clock and bell tower with a spire) an
 a hoist); then the rest of the common buildings in the same style: the large house, manor, market, smelter (its
 furnace mouth always glowing: A 160), sawmill, mason's yard, hunter's and forester's lodges, fishing hut, quarry,
 mine, siege workshop, field hospital, listening post, dock, great hall, warehouse, great barracks, castle keep,
-shrine, sanctum, foundry and crystal lens; the Orcs' wolf lodge, the boar pen and the crab pots; and the great works:
+shrine, sanctum, foundry and crystal lens; the two top tiers, the citadel (curtain walls of cut stone, a round tower
+under a cone of slates on each corner, a great square tower through a steep slate roof, a gatehouse with a
+portcullis) and the fortress (a stone hall under red tiles, a square tower either side of its gate), each tower
+sculpted in the columns the building's blocks give it so that it goes over by itself; the Orcs' wolf lodge, the boar pen and the crab pots; and the great works:
 the Hall of Legends (a columned hall under a gilded dome), the Beast Throne (a hide longhouse, a throne of tusks),
 the Mountain King's hall (dressed stone, bronze doors, glowing runes), the Shrine of the Moonless Night (a pagoda
 behind a torii gate), the Eldertree (a vast tree, a door in its roots), the Brood Mother's mound (mud, reeds and
@@ -790,8 +793,11 @@ fell with fire or smoke on them, which went on in their wrecks), `jolt`), and wh
 at worst, on falling pieces (`falling_ms`, `falling_worst_ms`), on buildings' dressing, cut models and wrecks
 (`dressing_ms`, `dressing_worst_ms`) and on dust, chips and fire (`collapse_fx_ms`, `collapse_fx_worst_ms`;
 `FrameCost.cs`).
-`scripts/ui-collapse-screenshots.sh` brings a building down each way in test mode and checks them, and
-`scripts/ui-collapse-detail-screenshots.sh` follows one house close up as spearmen hack it down. To film one, run
+`scripts/ui-collapse-screenshots.sh` brings a building down each way in test mode and checks them,
+`scripts/ui-collapse-detail-screenshots.sh` follows one house close up as spearmen hack it down, and
+`scripts/ui-citadel-screenshots.sh` brings down the two buildings with towers of their own: a fortress blown apart,
+a citadel with one tower's top shot off first and then its towers going over one after another, its great tower
+last (`towers_fallen`, `tops_shot_off`, `tops_fallen`, `great_falls` and `fall_rumbles` in `print`). To film one, run
 the game with Godot's `--fixed-fps 60` and take a `shot` every few `ticks`: the frames then come at even steps of the
 match's clock however slowly they are drawn.
 
@@ -1121,8 +1127,20 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   the mouth or the breast as drawn (`DetailedUnits.Fists`, `MouthOf`, `BreastOf`) and arrives as the move lands: a
   boulder torn out of the ground, shedding earth, that breaks up where it hits; a stream of fire and the ground
   burning after it; fire falling out of the sky. A boss turns to where its move lands and not to the one it fights.
+  The hydra, the war mammoth, the swamp leviathan and the brood mother have theirs in
+  `Detail/DetailedUnits.BeastMoves.cs` (`BeastMovePoses`, `AimNeckMove` for the hydra's heads, `CrawlerMovePoses`):
+  the mammoth rears and comes down, throws its foe on its tusks and stands firm as its archers loose; the leviathan
+  whirls round with its tail out, bites and rolls, and ploughs up a wave of mud; the hydra strikes with all three heads
+  or spits from each; the brood mother flings herself round on her two arms, shears with her jaws and spits acid. What
+  comes out of them is in `CombatRenderer.Spouts.cs` (`DrawSpew`, `DrawMudWave`, `DrawVolley`), from their mouths and
+  the top of the howdah as drawn (`Mouths`, `PerchOf`). `CombatRenderer.Upheavals.cs` has what a move calls up where it
+  lands, stirring while it is wound up (`Stirring`) and going on by itself once it has landed (`Upheaval`): dead hands
+  for the bone colossus's grasp, the elder treant's roots running along under the grass and arching over its ring, the
+  shadow oni's claw, the Erlking's briars and moonfire, and under every slam, stamp and trample the ground cracking
+  and heaving up in slabs (`DrawBreak`).
   All of it is look only. `--moves=off` shows the rings alone, as before; `print` gives `moves_wound` and
-  `moves_landed` (`LOOK:COUNT,...`), `boss_boulders`, `boss_fires` and `boss_firerains`. In scripts `untilboss
+  `moves_landed` (`LOOK:COUNT,...`), `boss_boulders`, `boss_fires`, `boss_firerains`, `boss_spews`, `boss_mudwaves`,
+  `boss_volleys`, `boss_hands`, `boss_roots`, `boss_claws`, `boss_briars`, `boss_moonfires` and `boss_breaks`. In scripts `untilboss
   windup:MOVE` and `landed:MOVE` wait for the move of that id, `hurtboss` wounds every wild boss (some moves come only
   then) and `lookboss` puts the camera on the one winding up. `scripts/ui-boss-moves-screenshots.sh` checks them all.
 - **The giant hornet**, the one model that hangs in the air, is a hoverer, on bones of a fourth kind

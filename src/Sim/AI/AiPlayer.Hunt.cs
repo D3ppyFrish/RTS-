@@ -129,6 +129,7 @@ public sealed partial class AiPlayer
             if (!Huntable(sim, lair)) continue;
             bool raider = Raider(lair);
             if (bestRaider && !raider) continue;
+            if (!raider && SavingForWave) continue; // nearly a wave at home: only a camp that raids it (AiPlayer.Warlord.cs)
             long d = Dist2(hx, hz, lair.X, lair.Z);
             // Beyond its reach only a lair on its way to a far rival (AiPlayer.ClearWay.cs).
             bool far = d > (long)HuntReach * HuntReach;

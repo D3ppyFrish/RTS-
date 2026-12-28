@@ -66,6 +66,8 @@ public partial class DetailedUnits
         public RiderBlow Riding;
         /// <summary>Its neck is a body standing on its shoulders (a centaur): carried upright, never put down to the ground.</summary>
         public bool Upright;
+        /// <summary>The top of its forequarters and of what they carry (a howdah and its crew), as the model stands.</summary>
+        public Vector3 Perch;
         /// <summary>
         /// How much its rider holds out to a side, 0 (nothing much past its mount's flanks) to 1 (an axe at arm's length, twice as far out):
         /// that far a fallen rider rolls onto its back, so what it held lies on the ground and does not point at the sky.
@@ -116,7 +118,7 @@ public partial class DetailedUnits
             Pelvis = J(BeastBone.Hind), Waist = J(BeastBone.Fore), NeckAt = J(BeastBone.Neck), Skull = J(BeastBone.Head), Nose = E(BeastBone.Head),
             Hind = s.Part[(int)BeastBone.Hind], Fore = s.Part[(int)BeastBone.Fore], Neck = s.Part[(int)BeastBone.Neck],
             Head = s.Part[(int)BeastBone.Head], Tail = s.Part[(int)BeastBone.Tail], BoneOf = s.BoneOf,
-            Blow = s.Blow, Grazes = s.Grazes, Flank = s.Flank * u, Upright = s.Upright,
+            Blow = s.Blow, Grazes = s.Grazes, Flank = s.Flank * u, Upright = s.Upright, Perch = s.Perch * u,
         };
         if (s.Part[(int)BeastBone.Rider] >= 0 && s.Part[(int)BeastBone.RiderHead] >= 0)
         {
@@ -700,10 +702,12 @@ public partial class DetailedUnits
                 j.Pitch += 0.05f * down;
             }
         }
-        if (m.Fight > 0f)
+        // In a move of a boss's it is that much less in its ordinary fight.
+        float taken = TakenUp(in m);
+        if (m.Fight * (1f - taken) > 0f)
         {
             var st = BeastStriking(b, in m, time, id, ref feel);
-            float f = m.Fight;
+            float f = m.Fight * (1f - taken);
             j.Z += st.Z * size * f;
             j.Y += st.Y * size * f;
             j.Pitch = Mix(j.Pitch, st.Pitch, f);
@@ -747,6 +751,7 @@ public partial class DetailedUnits
                 feet[3 * k + 2] += st.Fore * leg * 0.45f * lead * f;
             }
         }
+        if (taken > 0f) AimBeastMove(rig, b, in m, time, id, taken, ref j, ref g, ref feel);
         // A blow stopped on a rider's shield, or a centaur's: braced behind it, and rocked back as it lands.
         if ((m.Guard > 0f || m.Jolt > 0f) && (b.Rider >= 0 || b.Upright))
         {
@@ -874,7 +879,7 @@ public partial class DetailedUnits
             }
         }
         if (m.Death is { } death) DyingBeast(b, death, id, ref j, ref feel);
-        if (b.Necks.Length > 0) AimNecks(b, in m, time, id, phase, ref j);
+        if (b.Necks.Length > 0) AimNecks(b, in m, time, id, phase, taken, ref j);
         if (Bend) Exercise(b, time, ref j);
         if (Splay > 0f)
             for (int k = 0; k < 4; k++) feet[3 * k] += MathF.Sign(b.Square[k].X) * Splay * 0.5f * leg;
@@ -934,8 +939,10 @@ public partial class DetailedUnits
     /// going for what the beast faces and the others for what stands to either side; struck, they are all thrown
     /// the way of the blow; over a kill they rear and roar at the sky together. Killed, they are thrown back and
     /// then go slack one at a time, and sink to lie along the ground beside the body as it comes to rest on its side.
+    /// As far as it is <paramref name="taken"/> up with one of its moves (<see cref="TakenUp"/>) they go into that together
+    /// (<see cref="AimNeckMove"/>).
     /// </summary>
-    private static void AimNecks(Beast b, in Motion m, float time, int id, float phase, ref BeastPose j)
+    private static void AimNecks(Beast b, in Motion m, float time, int id, float phase, float taken, ref BeastPose j)
     {
         // What a beast with one head does with it is not for these: only what its stride asks of them all is left there.
         j.NeckPitch = j.NeckYaw = j.HeadPitch = j.HeadYaw = j.HeadRoll = 0f;
@@ -1020,6 +1027,8 @@ public partial class DetailedUnits
                 if (hit > 0f && since >= 0f) stance.HeadYaw += (finisher ? 0.32f : 0.2f) * MathF.Sin(since * 38f) * hit;
                 p.Towards(in stance, m.Fight);
             }
+            // In one of its moves they are all in it together.
+            if (taken > 0f) AimNeckMove(b, n, in m, time, id, taken, ref p);
             if (m.Flinch > 0f)
             {
                 // Thrown the way of the blow, each a little differently, their heads snapping back.
@@ -1314,7 +1323,8 @@ public partial class DetailedUnits
             var add = MemoryMarshal.CreateSpan(ref stride.FootX0, BeastPose.Count);
             for (int k = 0; k < BeastPose.Count; k++) to[k] += add[k] * alive;
         }
-        PlaceBeast(rig, b, level, pos, yaw, team, in pose, in puppet.Beast, m.Death, id);
+        if (!again) CountMove(puppet, in m);
+        PlaceBeast(rig, b, level, pos, yaw, team, in pose, in puppet.Beast, m.Death, id, again ? null : puppet);
     }
 
     /// <summary>The steepest a beast's back tips to keep the feet of one end on the ground (a slope: rise over run).</summary>
@@ -1344,9 +1354,9 @@ public partial class DetailedUnits
     /// facing <paramref name="yaw"/>; a dead one (<paramref name="death"/>) rolled over onto its side about the feet
     /// on that side as far as it has fallen. <paramref name="stand"/> is its pose without its stride: each end of it
     /// comes down only as far as that needs to keep its feet on the ground (a lunge, a crouch), so its stride's own
-    /// rise and fall is as it was made.
+    /// rise and fall is as it was made. Where its mouths and the top of its back come to is kept in <paramref name="note"/>.
     /// </summary>
-    private void PlaceBeast(Rig rig, Beast b, Level level, Vector3 pos, float yaw, Color team, in BeastPose j, in BeastPose stand, Death? death, int id)
+    private void PlaceBeast(Rig rig, Beast b, Level level, Vector3 pos, float yaw, Color team, in BeastPose j, in BeastPose stand, Death? death, int id, Puppet? note)
     {
         var heading = M3.Heading(yaw + j.Yaw);
         var root = heading;
@@ -1519,6 +1529,23 @@ public partial class DetailedUnits
                 turn[b.RiderTail] = tail;
                 joint[b.RiderTail] = seat + rider.Of(b.RiderTailAt - b.Seat);
             }
+        }
+        if (note != null)
+        {
+            // What it spits comes out from between its jaws, a little short of the end of its nose.
+            Vector3 Jaws(int head, Vector3 skull, Vector3 nose, Span<M3> turns, Span<Vector3> joints) => at + root.Of(joints[head] + turns[head].Of((nose - skull) * 0.85f));
+            if (b.Necks.Length > 0)
+            {
+                note.MouthCount = Math.Min(3, b.Necks.Length);
+                for (int n = 0; n < note.MouthCount; n++)
+                {
+                    var jaws = Jaws(b.Necks[n].Head, b.Necks[n].Skull, b.Necks[n].Nose, turn, joint);
+                    if (n == 0) note.Mouth = jaws; else if (n == 1) note.Mouth1 = jaws; else note.Mouth2 = jaws;
+                }
+            }
+            else (note.MouthCount, note.Mouth) = (1, Jaws(b.Head, b.Skull, b.Nose, turn, joint));
+            note.Perch = at + root.Of(waist + fore.Of(b.Perch - b.Waist));
+            note.MouthsFrame = _frameNo;
         }
         // Each part about its joint, and, for its skin, how it is turned from the part above it.
         bool tinted = Splay > 0f || Bend;
