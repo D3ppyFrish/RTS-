@@ -912,7 +912,8 @@ public sealed partial class SpellSystem
 
     /// <summary>
     /// The ground closes over the chasm as it was: each block it took out that is open again (air, or water that
-    /// ran in) comes back, bottom up; ground that fell in stays. Units in it are lifted out onto the ground.
+    /// ran in) comes back, bottom up; ground that fell in stays. Units in it are lifted out onto the ground over them,
+    /// however deep they are.
     /// </summary>
     private void Close(Chasm chasm)
     {
@@ -932,7 +933,9 @@ public sealed partial class SpellSystem
         {
             int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt(), y = u.Y[i];
             if (!closed.Contains(((long)z << 20) | (long)x) || Walk.CanStand(w, x, y, z)) continue;
-            for (int up = y + 1; up <= y + ChasmDepth + Walk.Clearance && up < w.SizeY - 1; up++)
+            // All the way up: under chasms opened one in another's floor (and closed oldest first), the ground
+            // over the deepest has closed already, and a lift of one chasm's depth left them in the rock (issue #614).
+            for (int up = y + 1; up < w.SizeY - 1; up++)
                 if (Walk.CanStand(w, x, up, z))
                 {
                     u.Y[i] = up;
