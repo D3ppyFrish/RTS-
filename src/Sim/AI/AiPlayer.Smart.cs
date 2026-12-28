@@ -707,6 +707,7 @@ public sealed partial class AiPlayer
         Companies(sim, hall, issue); // mercenary companies (AiPlayer.Companies.cs)
         Mend(sim, hall, issue);
         RuinStep(sim, hall, home, GuardPercent, issue);
+        ChestStep(sim, hall, home, GuardPercent, issue); // treasure chests (AiPlayer.Chests.cs)
         if (_waveLair == 0) ScoutStep(sim, hall, home, issue);
         else home.Remove(_scout);
         DragonStep(sim, hall, home, issue); // a dragon over the town (AiPlayer.Dragon.cs)
