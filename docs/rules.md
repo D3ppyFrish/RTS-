@@ -1637,6 +1637,18 @@ its commands played back ends the same. An order of the player's always comes fi
   workers with a load, which would stay out of your stock for as long as they built. A site workers gave up on for
   now, and one in danger with take cover on, calls nobody. A town with no governor is yours to run: its sites wait
   for a worker to come free, as before.
+  **Gathering for the plan** (issue #51, `AutomationSystem.GovernorGather.cs`, `GovernorGatherTests`): an automatic
+  worker picks what to gather only when it has nothing to do, so a governor saving for a barracks short of stone could
+  wait for good while every worker cut wood it had plenty of. So on each look while it is saving up for a building
+  short of a good workers gather (food, wood, stone, iron ore, coal or gold), when fewer than a third of the town's
+  gatherers (at least 2, `PlanGatherers`) work that good, the governor moves one more over, one a look: the worker of
+  the good with the most of the town's gatherers on it (and more than on the good wanted, plus one) nearest the hall.
+  Only an automatic worker gathering block by block (not at a quarry, a farm or a lodge) with empty hands, whose
+  priority list gathers what is needed and names no good of its own: a worker told to cut wood keeps cutting wood.
+  Food gatherers stay while you have less than 200 food (`PlanFoodSpare`), and the last one always. It goes to the
+  nearest free quarry or mine of that good, else to the nearest block of it. Left alone, as for calls to a site:
+  workers you hold, sent to work yourself, taking cover or on their way to another town. Once the building is paid
+  for they stay at the new good until the next shortfall moves them on. The numbers are first guesses for playtesting.
   **Walls** (issue #317, `AutomationSystem.GovernorWalls.cs`): once a Defence governor wants nothing else
   (its barracks and watchtowers are up) and you have 12 workers, it walls the town: a square 28 columns out
   from the hall's middle, just outside the town, so nothing it builds stands in the way. It lays a side at a

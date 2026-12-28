@@ -158,6 +158,8 @@ public sealed partial class AutomationSystem
                 {
                     saving = true;
                     Note(hall, s, GovernorTask.Saving, def);
+                    // The town's gatherers are moved over to the good it is short of (AutomationSystem.GovernorGather.cs).
+                    if (Shortfall(p, def.Cost) is { Need: > 0 } shortOf) GatherForPlan(p, hall, shortOf.Good, cx, cz);
                 }
             }
             else if (GovernorBlueprint(p, hall, mode, cx, cz) is { } blueprint) { Refresh(); Note(hall, s, GovernorTask.Blueprint, blueprint: blueprint); } // AutomationSystem.GovernorBlueprints.cs
