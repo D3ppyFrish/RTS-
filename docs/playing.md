@@ -259,7 +259,9 @@ what it is doing, its load and morale, its level and experience and what its typ
 building's health, progress, goods, workers and training queue (with train buttons and a repeat
 button); a storehouse or town hall of yours has a Keep stocked button per good for its supply rules (click
 for more, right click for less; see [Supply rules](rules.md#automation)). Units that can evolve get a row of evolve buttons per type (hover one for what the form gains
-and gives up). Workers carrying goods have a load on their back in the goods' colour.
+and gives up). You can see what a worker brings home: a log or
+planks on the shoulder, food in a sack, cut stone or iron in both arms, and what it digs in a basket on its back (from far
+off, a box in the goods' colour).
 
 **The action camera** (`src/Sim/ActionDirector.cs` picks, `game/scripts/ActionCamera.cs` films; Shift+C or the
 **Action cam** button beside Encyclopedia) hands the camera to the game, for watching fights that run themselves or a

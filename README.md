@@ -1198,6 +1198,37 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `winding_pulls`, `storeys_raised`, `bridges_dropped` and `machine_wrecks`; `scripts/ui-machines-screenshots.sh`
   sets all three on a walled gate, wrecks them in the lab, and checks those counts and that there are none with both
   switched off.
+- **Carts and led beasts** (`Detail/DetailedUnits.Carts.cs`): the hauling cart is a machine too (`machines.py`'s `cart`:
+  a planked bed on two tall wheels, its sides in its owner's colour, and two shafts), drawn by an ox that is a beast
+  on bones of its own (`haulers.py`'s `ox`, its yoke stiff on its shoulders: the `yoke` hint in `scripts/rig-beast.py`).
+  The unit is in the middle of the two (`CartBehind`, `OxAhead`). The cart hangs from the ox's yoke as that was just
+  drawn (`Puppet.Yoke`), so it nods with the ox's step, swings after it and tips with the ground between them
+  (`DrawnByOx`). What it carries (`Motion.Cargo`, `Load`, `LoadColor` from `UnitRenderer.CargoOf`) lies in its bed as
+  logs, a heap of stone or sacks and a barrel, in the good's colour, half of it for half a load: each piece drops in
+  (`StepLoad`, `Lay`; the `load` parts, two for each sort) and is shot out over the side when the cart is brought down,
+  the ox rolling over in front of it. A mule and a pony have theirs roped on their backs on a wooden pack frame: logs,
+  a crate of stones or sacks (`machines.py`'s `pack`, `AddPack`), which goes with the back it lies on (`Puppet.Back`,
+  `BackTurn`; `BeastSkeleton.Back` finds the top of it in the model). Somebody of the owner's leads every ox, caravan's mule and pack pony
+  (`AddLeader`, `LeadStand`): walking at its head on its left with its rope in hand, going round it on their own feet as
+  it turns, half turned to it while it waits, and struck down with it. They are a look only, as the engines' crews are,
+  and `--crews=off` leaves them out. `print` adds `ox_carts`, `packs_on`, `beast_leaders` and `lead_ropes` (drawn in the last
+  frame), `loads_dropped` and `loads_shot`; `scripts/ui-oxcart-screenshots.sh` checks them in the lab
+  (`--lab=walk:cart,caravan,pack_pony,boar`), `scripts/ui-cart-screenshots.sh` in a match.
+- **Goods on foot** (`Detail/DetailedUnits.Burdens.cs`): a worker, or a raider with its loot, carries what it has where a
+  person would (`Burden`, from `UnitRenderer.BurdenOf`): a log or a bundle of boards on the shoulder with a hand on it, food
+  and herbs in a sack slung behind it on its cord, a dressed stone or a stack of ingots in both arms with its tool put
+  away (`HandsFull`, the empty-handed model the engines' crews have), and stone, ore, coal, crystal and gold in a basket on
+  its back that fills as it digs and goes back to the face empty. One with wings on its back carries all of it before it,
+  and the lizardfolk fill the basket they already wear (`RigDef.Basket`). The pieces are one model
+  (`scripts/restyle/machines.py burden`, a `load` part for each kind). Where they rest comes from the model itself
+  (`Skeleton.ShoulderTop`, `BackZ`, `BellyZ`, `HeadSide`, `BorneAt`), so they fit an orc and a dwarf alike. `StepBurden` moves
+  them: stooped to and lifted, laid by while the hands are wanted for longer work (a tree to fell, a site to build) and taken
+  up again, thrown off at the store, a basket tipped out over the shoulder, and dropped where the bearer is struck down
+  (`Loose`). It bends the pose to the weight: leaning away from a log, bent under a sack or a full basket, leaning back
+  against a stone. Far from the camera, on flyers and with `--machines=off` it is the plain box as before. `print` adds
+  `burdens` (drawn in the last frame), `burdens_lifted`, `burdens_laid_by`, `burdens_thrown`, `burdens_dropped` and
+  `logs_borne`, `boards_borne`, `sacks_borne`, `baskets_borne`, `blocks_borne`, `ingots_borne`; `--lab=carry:MODELS` puts workers
+  through every kind of goods in turn, and `scripts/ui-burden-screenshots.sh` checks both that and a real match.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
   rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is
@@ -1425,11 +1456,10 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `SleepSkel`, `UnitRenderer.Lying`; the dead of a barrow lie straight on their backs): `--lab=sleep:MODELS`. Scripted tests
   read `units_washed` and `units_lying_asleep`.
   The hauling beasts come from `scripts/restyle/haulers.py`: the caravan's grey-brown pack mule, the bay pack pony with its panniers of planks and stone, and
-  the cream ox pulling a planked cart on two spoked wheels are sculpted with the Painter like the deer (a tail is
+  the cream ox that draws the hauling cart (see "Carts and led beasts" above) are sculpted with the Painter like the deer (a tail is
   sculpted by `tail`, from inside the haunches out, so that it is one piece with the rump and not a loose
   piece hanging behind it). The beasts keep
-  their owner's colour on saddlebags, saddle cloth and the cart's cover through `TeamImportedRig` (with a bob, since
-  they walk), and the goods a hauler carries still sit on its back; `scripts/ui-restyle-haulers-screenshots.sh` stands
+  their owner's colour on saddlebags and saddle cloth, and the goods the mule and the pony carry are roped on their backs; `scripts/ui-restyle-haulers-screenshots.sh` stands
   them between the worker and spearman.
   The ships come from `scripts/restyle/ships.py`, sculpted a sixteenth of a block to the voxel (twice the Meshy step,
   so a ship stays light to draw) with the same Painter: planked hulls with strake seams, tarred below the water line and

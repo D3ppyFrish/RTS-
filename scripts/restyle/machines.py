@@ -29,13 +29,14 @@ from scipy.spatial import ConvexHull
 
 LOW = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'game', 'models', 'lowpoly'))
 
-KINDS = ['frame', 'wheel', 'arm', 'stone', 'drum', 'rope', 'log', 'chain', 'storey', 'bridge', 'flag']
-FRAME, WHEEL, ARM, STONE_, DRUM, ROPE_, LOG, CHAIN, STOREY, BRIDGE, FLAG = range(len(KINDS))
+KINDS = ['frame', 'wheel', 'arm', 'stone', 'drum', 'rope', 'log', 'chain', 'storey', 'bridge', 'flag', 'load']
+FRAME, WHEEL, ARM, STONE_, DRUM, ROPE_, LOG, CHAIN, STOREY, BRIDGE, FLAG, LOAD = range(len(KINDS))
 
 BEAM, BEAM_D, BEAM_L = (138, 96, 56), (108, 74, 44), (164, 118, 72)
 PLANK, PLANK_D, PLANK_L = (166, 121, 75), (138, 98, 60), (190, 146, 96)
 IRON, IRON_D, IRON_L = (112, 116, 128), (82, 85, 95), (152, 157, 168)
 ROPE, ROPE_D = (190, 160, 106), (146, 118, 74)
+WICKER, WICKER_D, WICKER_L = (184, 140, 84), (164, 121, 70), (199, 156, 98)
 LEATHER, LEATHER_D = (112, 72, 42), (80, 52, 32)
 HIDE = [(156, 118, 80), (138, 101, 66), (172, 134, 95), (122, 88, 58), (148, 126, 98)]
 STONE, STONE_D, STONE_L = (136, 132, 124), (108, 104, 98), (164, 160, 150)
@@ -499,7 +500,193 @@ def siege_tower(k):
         for s in (-1, 1): k.wheel(f, s * 39.4, s * 45.4, 12, z, 12)
 
 
-MACHINES = {'catapult': catapult, 'battering_ram': battering_ram, 'siege_tower': siege_tower}
+# --- the cart ---------------------------------------------------------------------------------------------------
+
+def sack(k, x, y, z, r, col, lean=0.0):
+    """A full sack standing with its middle at (x, y, z), tied at the neck."""
+    k.blob((x, y, z), r, col, n=20, lump=0.05, squash=(1, 1.12, 0.9), face=0.03)
+    k.rod((x + lean, y + r * 0.95, z), (x + 1.5 * lean, y + r * 1.35, z), r * 0.32, col, sides=6, r2=r * 0.46)
+    k.ring((x + lean, y + r * 1.04, z), 1, r * 0.26, r * 0.42, 0.7, ROPE_D, n=6)
+
+
+HITCH = 78      # how far ahead of the axle the ox's yoke is (haulers.py's ox: its ends at x 15, y 46.5)
+
+
+def cart(k):
+    """A farm cart on two tall wheels, its middle over the axle: a planked bed on a pair of long timbers, open sides of
+    rails between stakes with boards in its owner's colour, a tail board, and two shafts that rise along the ox's flanks
+    to the ends of its yoke. The ox is a beast of its own (haulers.py's ox), and the game turns the cart about the yoke
+    behind it. What it carries comes in three sorts (logs, a heap of stone, sacks and a barrel), each half a load and
+    the other half, in the owner's tones: the game shows the ones it has, coloured as its goods are."""
+    f = k.part(FRAME, -1, (0, 15, 0), (0, 15, 24))
+    for s in (-1, 1):
+        k.box(s * 9, 17, -27, s * 13, 21.4, 25, BEAM, bevel=1)                     # the timbers under the bed
+        way = ((13.6, 19.4, -4), (15.2, 23.5, 32), (15.4, 34, 58), (15, 45.8, HITCH + 1))   # the shafts
+        for n, (a, b) in enumerate(zip(way, way[1:])):
+            r0, r1 = 4.2 - 0.5 * n, 3.7 - 0.5 * n
+            k.beam((s * a[0], a[1], a[2]), (s * b[0], b[1], b[2] + (0.8 if n < 2 else 0)), r0, r0 + 0.5, (BEAM_L, BEAM, BEAM_L)[n], w2=r1, h2=r1 + 0.5, bevel=0.7)
+        for z, y in ((14, 21.4), (32, 23.5)):
+            k.box(s * 13, y - 3, z - 1.4, s * 17.8, y + 3, z + 1.4, IRON_D)
+        k.ring((s * 15, 46.5, HITCH), 2, 2.4, 4, 1, IRON, n=8)                        # the rings they are pinned to the yoke by
+    k.box(-16, 17.6, 20, 16, 21.6, 25.5, BEAM_D, bevel=1)                          # tied across, before and behind
+    k.box(-16, 17.6, -28, 16, 21.6, -23, BEAM_D, bevel=1)
+    for n, x in enumerate((-15.6, -10.3, -5.0, 0.3, 5.6, 10.6)):                     # the bed's planks
+        k.box(x, 21.4, -27.4 + (n * 5) % 3, x + 5, 23.2, 24.6 - (n * 7) % 3, (PLANK, PLANK_L, PLANK_D)[n % 3])
+    for s in (-1, 1):                                                               # the sides
+        for n, z in enumerate((-25.5, -9, 7.5, 23)):
+            k.box(s * 15.6, 17, z - 1.6, s * 18.6, 40 if n in (0, 3) else 38, z + 1.6, BEAM_L if n % 2 else BEAM, bevel=0.6)
+            k.box(s * 15.2, 25, z - 2, s * 19, 26.8, z + 2, IRON_D)
+        k.box(s * 14.2, 24, -26, s * 15.8, 31.6, 23.6, TEAM, jitter=0.03)
+        k.box(s * 14.2, 33.6, -26, s * 15.8, 37, 23.6, PLANK, bevel=0.5)
+    k.box(-15, 23.4, 22.4, 15, 31.6, 24.2, TEAM_D, jitter=0.03)                     # the front and tail boards
+    k.box(-15, 33.6, 22.4, 15, 37, 24.2, PLANK_L, bevel=0.5)
+    k.box(-15, 23.4, -27.2, 15, 32.6, -25.4, PLANK_D, bevel=0.5)
+    for x in (-9, 9): k.box(x - 1.4, 21, -28.2, x + 1.4, 33.4, -27, IRON_D)
+    k.rod((-24, 15, 0), (24, 15, 0), 2.6, IRON_D, sides=6)                         # the axle, in its blocks
+    for s in (-1, 1): k.box(s * 8.4, 11.6, -4.6, s * 13.6, 17.4, 4.6, BEAM_D, bevel=1)
+    k.rod((-17.1, 38, 23), (-17.1, 66, 23), 0.9, BEAM_D, sides=5)                    # a pennant at its corner
+    k.blob((-17.1, 67, 23), 1.6, IRON_L, n=8, lump=0)
+    for s in (-1, 1): k.wheel(f, s * 20.4, s * 24.4, 15, 0, 15, spokes=10)
+    k.part(FLAG, f, (-17.1, 60, 23), (-17.1, 60, 2))
+    k.hull([(-17.1 + d, y, z) for d in (-0.5, 0.5) for y, z in ((65, 22.2), (55, 22.2), (57.5, 4), (60, 1))], TEAM, jitter=0)
+    # Logs, three and then two more on top.
+    k.part(LOAD, f, (0, 23, 0), (0, 34, 0))
+    for n, (x, z0, z1) in enumerate(((-9.4, -31, 19), (0, -29, 21), (9.3, -32, 18))):
+        k.rod((x, 27.8, z0), (x, 27.8, z1), 4.6, TEAM if n != 1 else TEAM_D, sides=8, jitter=0.1)
+        for z in (z0, z1): k.rod((x, 27.8, z - 0.3), (x, 27.8, z + 0.3), 3.7, PLANK_L, sides=8)
+    k.part(LOAD, f, (0, 32, 0), (0, 41, 0))
+    for n, (x, z0, z1) in enumerate(((-4.6, -30, 20), (4.8, -28, 19))):
+        k.rod((x, 35.6, z0), (x, 35.6, z1), 4.4, TEAM_D if n else TEAM, sides=8, jitter=0.1)
+        for z in (z0, z1): k.rod((x, 35.6, z - 0.3), (x, 35.6, z + 0.3), 3.5, PLANK_L, sides=8)
+    # Stone, or anything else dug out of the ground, in a heap.
+    k.part(LOAD, f, (0, 23, 0), (0, 34, 0))
+    for n, (x, y, z, r) in enumerate(((-8, 28, -17, 6.4), (6, 28, -18, 6.8), (-6.6, 28, -3, 6.6), (7.6, 28, -4, 6.2), (-8, 28, 11, 6.2), (5.4, 28, 12, 6.8))):
+        k.blob((x, y, z), r, (TEAM, TEAM_D, TEAM, TEAM_DD, TEAM_D, TEAM)[n], n=14, lump=0.2)
+    k.part(LOAD, f, (0, 32, 0), (0, 41, 0))
+    for n, (x, y, z, r) in enumerate(((-1, 37, -13, 6.6), (3, 37.4, 2, 6.8), (-5, 36, 5, 5.6), (0, 42, -5, 5.4))):
+        k.blob((x, y, z), r, (TEAM, TEAM_D, TEAM_DD, TEAM)[n], n=14, lump=0.2)
+    # Sacks and a barrel.
+    k.part(LOAD, f, (0, 23, 0), (0, 34, 0))
+    for n, (x, z) in enumerate(((-7.6, -17), (6.8, -16.6), (-7.2, -2), (7.4, -1.6))): sack(k, x, 30, z, 6.9, (TEAM, TEAM_D, TEAM_D, TEAM)[n], lean=(-1, 1)[n % 2])
+    k.part(LOAD, f, (0, 23, 0), (0, 34, 0))
+    for y0, y1, r0, r1, col in ((23.4, 32.5, 6.2, 7.6, PLANK), (32.5, 42, 7.6, 6.2, PLANK_L)): k.rod((-6, y0, 13), (-6, y1, 13), r0, col, sides=10, r2=r1)
+    for y in (26, 39.4): k.ring((-6, y, 13), 1, 6.4, 7.7, 0.9, IRON_D, n=10)
+    sack(k, 7, 30, 12.6, 6.7, TEAM, lean=0.8)
+    sack(k, 0, 40, -10, 6.6, TEAM_D, lean=-0.8)
+
+
+def pack(k):
+    """What a mule or a pony has roped on its back, on a wooden pack frame whose foot is at its spine: logs, a crate of
+    stones, or sacks, in the owner's tones (the game shows the one it carries, coloured as its goods are)."""
+    f = k.part(FRAME, -1, (0, 0, 0), (0, 0, 12))
+    for s in (-1, 1):
+        k.box(s * 4, 0, -14, s * 9, 2, 14, PLANK if s < 0 else PLANK_D, bevel=0.6)
+        for z in (-9, 9): k.beam((s * 6, 0.6, z), (-s * 3.4, 9, z + s * 0.8), 2, 2, BEAM_L if s < 0 else BEAM)
+    for z in (-9, 9): k.box(-10, 0.6, z - 1.2, 10, 2.8, z + 1.2, BEAM_D)
+    def lashed(z, w, top):
+        way = ((-w, 1.5, z), (-w * 0.92, top - 5, z), (-w * 0.45, top, z), (w * 0.45, top, z), (w * 0.92, top - 5, z), (w, 1.5, z))
+        for a, b in zip(way, way[1:]): k.cord(a, b, 0.75)
+    k.part(LOAD, f, (0, 2, 0), (0, 14, 0))
+    for n, (x, y, z0, z1) in enumerate(((-8.2, 5.4, -20, 16), (0, 5.2, -18, 19), (8.2, 5.6, -21, 17), (-4.2, 12, -19, 17), (4.3, 12.2, -17, 18))):
+        k.rod((x, y, z0), (x, y, z1), 3.9, (TEAM, TEAM_D)[n % 2], sides=8, jitter=0.1)
+        for z in (z0, z1): k.rod((x, y, z - 0.3), (x, y, z + 0.3), 3.1, PLANK_L, sides=8)
+    for z in (-10, 9): lashed(z, 12.8, 17)
+    k.part(LOAD, f, (0, 2, 0), (0, 14, 0))
+    for s in (-1, 1):
+        for y in (2.4, 7): k.box(s * 10.6, y, -12, s * 12.4, y + 3.6, 12, PLANK if y < 5 else PLANK_D, bevel=0.4)
+        for y in (2.4, 7): k.box(-12, y, s * 11, 12, y + 3.6, s * 12.8, PLANK_D if y < 5 else PLANK_L, bevel=0.4)
+        for z in (-12, 12): k.box(s * 10, 1.6, z - 1, s * 13, 11.6, z + 1, BEAM_D)
+    for n, (x, y, z, r) in enumerate(((-5, 8, -5.6, 5.4), (5, 8, -5, 5.6), (-5, 8, 5.4, 5.6), (5.2, 8, 5.6, 5.2), (0, 13, 0.4, 5.4))):
+        k.blob((x, y, z), r, (TEAM, TEAM_D, TEAM_DD, TEAM, TEAM_D)[n], n=14, lump=0.2)
+    k.part(LOAD, f, (0, 2, 0), (0, 14, 0))
+    sack(k, -6.4, 8, -7, 6.2, TEAM, lean=-1)
+    sack(k, 6.4, 8.2, -6.6, 6.4, TEAM_D, lean=1)
+    sack(k, -6.2, 8.2, 6.8, 6.4, TEAM_D, lean=-1)
+    sack(k, 6.6, 8, 7, 6.2, TEAM, lean=1)
+    lashed(0, 12.6, 15)
+
+
+def burden(k):
+    """What a worker carries, a part for each kind of it, in the owner's tones (the game colours them as the goods are):
+    the miner's basket for the back, a log and a bundle of boards for the shoulder, a sack to hang behind it, a heap of
+    ore for the basket, and a dressed stone and a stack of ingots to hold in both arms. Each turns about where it rests
+    on the body: the basket, the stone and the ingots by the middle of the side against it, the log and the boards by
+    the shoulder under them, the sack by its neck. They stand apart along x only so their voxels do."""
+    f = k.part(FRAME, -1, (0, 16, 0), (0, 16, -18))
+    # The basket: woven staves between two rings, its back flat to the wearer.
+    sides = 8 if k.lod == 0 else 6
+    def round_(y, t):                                                               # a corner of its wall at height y
+        w = 8.2 + 3.6 * y / 24
+        return np.array((w * math.cos(t), y, -8.6 - 0.72 * w * math.sin(t)))
+    bands = 5 if k.lod == 0 else 1
+    for a in range(sides):
+        t0, t1 = ((a + d) * 2 * math.pi / sides for d in (0.5, 1.5))
+        mid = np.array((0, 0, -8.6))
+        for b in range(bands):
+            y0, y1 = 24 * b / bands, 24 * (b + 1) / bands
+            out = 0.5 * ((a + b) % 2) if k.lod == 0 else 0                           # over one stave, under the next
+            pts = []
+            for y in (y0, y1):
+                for t in (t0, t1):
+                    p = round_(y, t)
+                    q = (p - mid) * (1, 0, 1); q /= np.linalg.norm(q)
+                    pts += [p + q * out, p - q * 1.2]
+            k.hull(pts, (WICKER, WICKER_D, WICKER_L)[(a * 2 + b) % 3], jitter=0.05)
+        p, q = round_(24, t0), round_(24, t1)
+        k.rod(p, q, 1.5, WICKER_D if a % 2 else BEAM, sides=5, jitter=0.05)
+    k.hull([round_(y, (a + 0.5) * 2 * math.pi / sides) * (0.94, 1, 1) for a in range(sides) for y in (0, 2)], WICKER_D)
+    # A log: bark, pale ends, the stub of a branch.
+    x = -45
+    k.part(LOAD, f, (x, 0, 0), (x, 0, 25))
+    k.rod((x, 4.8, -27), (x, 4.8, 24), 5.0, TEAM, sides=9, r2=4.5, jitter=0)
+    for t, z0, z1 in ((0.5, -24, -4), (1.4, -8, 18), (2.5, -20, 6), (3.6, -12, 21), (5.2, -25, 2)):
+        c, s = math.cos(t), math.sin(t)
+        if k.lod == 0: k.beam((x + c * 4.5, 4.8 + s * 4.5, z0), (x + c * 4.3, 4.8 + s * 4.3, z1), 2.0, 1.0, TEAM_D, up=(-s, c, 0), jitter=0.1)
+    for z, r in ((-27, 4.0), (24, 3.6)): k.rod((x, 4.8, z - 0.4), (x, 4.8, z + 0.4), r, PLANK_L, sides=9)
+    k.rod((x - 2, 7, -9), (x - 7.4, 11.4, -11), 1.6, TEAM_D, sides=6, r2=1.2)
+    k.rod((x - 7.2, 11.2, -10.9), (x - 7.7, 11.6, -11.1), 1.0, PLANK_L, sides=6)
+    # Boards, tied in two places.
+    x = -80
+    k.part(LOAD, f, (x, 0, 0), (x, 0, 25))
+    for n, (d, z0, z1) in enumerate(((0, -27, 24), (-0.7, -25, 26), (0.6, -28, 22), (0, -24, 25))):
+        k.box(x + d - 4.8, n * 2.1, z0, x + d + 4.8, n * 2.1 + 1.9, z1, (TEAM, TEAM_D, TEAM, TEAM_DD)[n], bevel=0.3, jitter=0.04)
+    for z in (-15, 14):
+        k.box(x - 5.8, -0.5, z - 0.9, x + 5.8, 0.1, z + 0.9, ROPE_D)
+        k.box(x - 5.8, 8.3, z - 0.9, x + 5.8, 8.9, z + 0.9, ROPE)
+        for s in (-1, 1): k.box(x + s * 5.3, -0.4, z - 0.9, x + s * 6, 8.8, z + 0.9, ROPE)
+    # A sack, hanging by its neck.
+    x = 78
+    k.part(LOAD, f, (x, 26, 0), (x, 0, 0))
+    k.blob((x, 11, 0), 10.4, TEAM, n=30 if k.lod == 0 else 24, lump=0.05, squash=(0.98, 1.06, 0.9), jitter=0, face=0.05)
+    k.rod((x, 18, 0), (x, 23.4, 0), 6.4, TEAM, sides=8, r2=2.4, jitter=0)
+    k.rod((x, 23.2, 0), (x, 27.4, 0), 2.2, TEAM_D, sides=7, r2=4.0)
+    k.ring((x, 23.4, 0), 1, 1.8, 3.0, 0.9, ROPE_D, n=8)
+    if k.lod == 0:
+        k.beam((x - 5.6, 14, 8.0), (x - 1.0, 9.0, 9.3), 5, 0.7, TEAM_D, up=(0.2, 0.2, 1))        # a patch
+        k.cord((x + 1.4, 23.6, 2.6), (x + 2.8, 18.4, 5.6), 0.5)                          # the end of the string
+    # What is in the basket: heaped up over its rim.
+    x = 40
+    k.part(LOAD, f, (x, 16, 0), (x, 30, 0))
+    k.hull([(x + 9.6 * math.cos(a * math.pi / 4), y, -8.6 - 6.9 * math.sin(a * math.pi / 4)) for a in range(8) for y in (16, 21)], TEAM_DD)
+    for n, (a, y, b, r) in enumerate(((-6, 23, -11.6, 4.8), (5.6, 23, -12, 4.9), (-0.4, 23.4, -13, 4.6), (-6.2, 23.2, -5.4, 4.6), (6.2, 23, -5.2, 4.7), (0.4, 23.2, -4.6, 4.4), (-1.6, 27.4, -8.6, 4.9), (4.2, 26.6, -8.4, 3.8))):
+        k.blob((x + a, y, b), r, (TEAM, TEAM_D, TEAM, TEAM_DD, TEAM, TEAM_D, TEAM, TEAM_D)[n], n=13, lump=0.22)
+    # A dressed stone.
+    x = 115
+    k.part(LOAD, f, (x, 6.5, 0), (x, 6.5, 12))
+    k.box(x - 9, 0, 0, x + 9, 12.6, 11.6, TEAM, bevel=1.4, jitter=0, face=0.07)
+    if k.lod == 0:
+        for a, b in ((-5, 4), (1, 8), (4.4, 3.4), (-2.6, 9)): k.box(x + a - 1.7, b - 0.4, 11.3, x + a + 1.7, b + 0.4, 11.9, TEAM_DD)
+    # Ingots, five of them stacked.
+    x = 150
+    k.part(LOAD, f, (x, 6, 0), (x, 6, 12))
+    def ingot(c, y, z, col):
+        k.hull([(c + sx * (8.6 if top == 0 else 7.6), y + 4.2 * top, z + sz * (2.35 if top == 0 else 1.6)) for sx in (-1, 1) for sz in (-1, 1) for top in (0, 1)], col, jitter=0.05, face=0.08)
+    k.box(x - 9.6, 0, 0, x + 9.6, 1.4, 14.6, PLANK_D, bevel=0.3)
+    for n, z in enumerate((2.6, 7.3, 12.0)): ingot(x + (0.4, -0.5, 0.3)[n], 1.4, z, (TEAM, TEAM_D, TEAM)[n])
+    for n, z in enumerate((5.0, 9.7)): ingot(x + (-0.3, 0.6)[n], 5.6, z, (TEAM_D, TEAM)[n])
+
+
+MACHINES = {'catapult': catapult, 'battering_ram': battering_ram, 'siege_tower': siege_tower, 'cart': cart, 'pack': pack, 'burden': burden}
 
 
 # --- writing them -----------------------------------------------------------------------------------------------

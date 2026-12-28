@@ -85,6 +85,11 @@ public sealed class RigDef
     public bool Tail;
     /// <summary>One of the walking dead: it shambles, a leg dragged behind it, rather than marches (DetailedUnits.Dead.cs).</summary>
     public bool Shambles;
+    /// <summary>
+    /// One with a basket of its own on its back: where what it digs is heaped in it (x, y and z, in its sculpt units) and
+    /// how big (w), or 0 for none (DetailedUnits.Burdens.cs).
+    /// </summary>
+    public Vector4 Basket;
     /// <summary>Whether far out it is drawn in voxels four units across, for a model with no plain one (<see cref="UnitModels"/>).</summary>
     public bool Far;
     /// <summary>The file an imported model comes from, so it can be cut into limbs (see <see cref="Sculpted.CutLimbs"/>).</summary>
@@ -194,6 +199,8 @@ public partial class DetailedUnits : Node3D
     private sealed class Rig
     {
         public required Role[] Roles;
+        /// <summary>The model it is of: the same for a unit's own and for that with its hands empty (<see cref="BareHands"/>).</summary>
+        public string Model = "";
         /// <summary>Pivots in metres.</summary>
         public required Vector3[] Pivots;
         public required Level[] Levels;
@@ -230,8 +237,8 @@ public partial class DetailedUnits : Node3D
         public bool Pipe;
     }
 
-    /// <summary>What a shooter has ready for its next shot; and a stretch of a bow's string.</summary>
-    public enum Shaft { Arrow, Bolt, Dart, String }
+    /// <summary>What a shooter has ready for its next shot; and a stretch of a bow's string, or of the rope a beast is led by.</summary>
+    public enum Shaft { Arrow, Bolt, Dart, String, Rope }
 
     /// <summary>
     /// An arrow, bolt or dart in a shooter's hand, on its string or laid on its stock, or a stretch of bowstring: its
@@ -404,6 +411,7 @@ public partial class DetailedUnits : Node3D
         }
         if (rig != null)
         {
+            rig.Model = bare ? model[..^BareHands.Length] : model;
             rig.Body = Array.IndexOf(rig.Roles, Role.Body);
             rig.HasWeaponArm = Array.IndexOf(rig.Roles, Role.ArmB) >= 0;
             int free = Array.IndexOf(rig.Roles, Role.ArmA);
@@ -440,7 +448,9 @@ public partial class DetailedUnits : Node3D
     /// the plain model is drawn otherwise.
     /// </summary>
     public bool Covers(string model, float distanceSquared) =>
-        RigOf(model) is { } rig && LevelAt(rig, distanceSquared) != null;
+        RigOf(model) is { } rig && LevelAt(rig, distanceSquared) != null
+        // A cart in one piece (--machines=off) has no ox: its plain model does.
+        && (rig.Machine != null || model != "cart");
 
     private static Level? LevelAt(Rig rig, float d2)
     {
@@ -467,6 +477,8 @@ public partial class DetailedUnits : Node3D
         BeginSerpents();
         BeginHoverers();
         BeginMachines();
+        BeginCarts();
+        BeginBurdens();
         // Now and then, forget the units not drawn for a while.
         if (_frameNo % 600 == 0)
         {

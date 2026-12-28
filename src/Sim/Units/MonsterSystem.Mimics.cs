@@ -40,6 +40,8 @@ public sealed class TreasureChest
     internal readonly int[] Watch = new int[Simulation.WildPlayer + 1];
     // Ticks each player's openers have spent prying the lid.
     internal readonly int[] Pry = new int[Simulation.WildPlayer + 1];
+    // Ticks each player's first opener there has stood at it waiting for the rest of its party (MonsterSystem.PartyWaitTicks).
+    internal readonly int[] Wait = new int[Simulation.WildPlayer + 1];
 
     /// <summary>True if the player knows whether it is a mimic (they looked it over, or it sprang on them or in their sight).</summary>
     public bool Knows(int player) => (uint)player < 31 && (KnownBy & (1 << player)) != 0;
@@ -83,6 +85,12 @@ public enum ChestMomentKind : byte
 /// </summary>
 public sealed partial class MonsterSystem
 {
+    /// <summary>
+    /// Ticks at most that a player's opener at a chest waits for the rest of its party (others sent with it, still on their way)
+    /// before it reaches for the lid: units sent together open together, so the fastest of them does not face a mimic alone, and
+    /// while they wait the first there looks the chest over (and may find a mimic out, see <see cref="MimicDef.NoticeTicks"/>).
+    /// </summary>
+    public const int PartyWaitTicks = 20 * Simulation.TicksPerSecond;
     /// <summary>Ticks of prying a chest's lid takes (one unit; more do not make it quicker).</summary>
     public const int PryTicks = 2 * Simulation.TicksPerSecond;
     /// <summary>Columns from a chest within which a unit opens it (or is bitten).</summary>
@@ -330,6 +338,7 @@ public sealed partial class MonsterSystem
         var u = U;
         var (cx, cy, cz) = ChestAt(chest);
         int x = cx.FloorToInt(), z = cz.FloorToInt();
+        if ((uint)c.PlayerId <= Simulation.WildPlayer) chest.Wait[c.PlayerId] = 0;
         foreach (int i in _sim.OwnedUnits(c))
         {
             if (!_sim.Ruins.CanSearch(i)) continue;
@@ -473,18 +482,30 @@ public sealed partial class MonsterSystem
 
     /// <summary>
     /// Openers walk up to their chest; one that has another order, is fighting, can no longer open it, or stopped short gives up.
-    /// At the chest: a mimic springs on the first to get there; a real chest is pried by each player's openers, one tick of work a
-    /// tick, and opens for the first player to reach <see cref="PryTicks"/> (in chest order, then opener order).
+    /// A chest its player has found out for a mimic is no chest to them: their openers fall on it instead (caught napping, if it
+    /// still poses). At the chest, the first of a party there waits for the rest still on their way, up to
+    /// <see cref="PartyWaitTicks"/>. Then a mimic springs on the first to reach for it; a real chest is pried by each player's
+    /// openers, one tick of work a tick, and opens for the first player to reach <see cref="PryTicks"/> (in chest order, then
+    /// opener order).
     /// </summary>
     private void StepOpeners()
     {
         var u = U;
         Span<bool> pried = stackalloc bool[Simulation.WildPlayer + 1];
+        Span<int> waited = stackalloc int[Simulation.WildPlayer + 1]; // the chest (index + 1) each player's wait was counted on this tick
         for (int k = 0; k < _openers.Count; k++)
         {
             var (id, c, player) = _openers[k];
             var chest = _chests[c];
             int i = u.IndexOf(id);
+            if (i >= 0 && chest.IsMimic && chest.Knows(player) && u.Owner[i] == player && LooksShut(chest)
+                && u.IndexOf(chest.Mimic) is var m && m >= 0)
+            {
+                // Found out: strike it rather than reach for its lid.
+                _openers.RemoveAt(k--);
+                _sim.Combat.Apply(new AttackCommand(player, new[] { id }, chest.Mimic));
+                continue;
+            }
             var (cx, _, cz) = ChestAt(chest);
             bool walking = i >= 0 && u.Order[i] == UnitOrder.Move && u.OrderX[i] == cx.FloorToInt() && u.OrderZ[i] == cz.FloorToInt();
             bool at = i >= 0 && AtChest(i, chest);
@@ -497,6 +518,16 @@ public sealed partial class MonsterSystem
             }
             if (!at) continue;
             if (walking) u.Order[i] = UnitOrder.Idle; // close enough: it stops and reaches for the lid
+            if (chest.Wait[player] < PartyWaitTicks && PartyComing(chest, player))
+            {
+                // The rest of its party is on its way: it stands by the chest (looking it over) until they come.
+                if (waited[player] != c + 1)
+                {
+                    waited[player] = c + 1;
+                    chest.Wait[player]++;
+                }
+                continue;
+            }
             if (chest.Mimic != 0)
             {
                 // The lid flies open on teeth.
@@ -509,6 +540,19 @@ public sealed partial class MonsterSystem
             if (++chest.Pry[player] >= PryTicks) OpenChest(chest, i, player);
         }
         if (_openers.Count > 0) _openers.RemoveAll(o => _chests[o.Chest].Opened);
+    }
+
+    /// <summary>True if one of the player's openers of the chest is still walking to it.</summary>
+    private bool PartyComing(TreasureChest chest, int player)
+    {
+        var u = U;
+        foreach (var (id, c, p) in _openers)
+        {
+            if (c != chest.Index || p != player) continue;
+            int j = u.IndexOf(id);
+            if (j >= 0 && u.Hp[j] > 0 && u.Order[j] == UnitOrder.Move && !AtChest(j, chest)) return true;
+        }
+        return false;
     }
 
     /// <summary>The player's unit i pried the real chest open: its goods go into their storage nearest it.</summary>
@@ -601,6 +645,7 @@ public sealed partial class MonsterSystem
             mix(c.SprungAt); mix(c.CalmUntil);
             foreach (int w in c.Watch) mix(w);
             foreach (int w in c.Pry) mix(w);
+            foreach (int w in c.Wait) mix(w);
         }
         mix(_openers.Count);
         foreach (var (id, chest, player) in _openers) { mix(id); mix(chest); mix(player); }

@@ -75,6 +75,13 @@ public partial class DetailedUnits
         public int Rider = -1, RiderHead = -1, RiderArm = -1;
         public Vector3 Seat, RiderNeck, RiderShoulder;
         public float RiderArmSide = 1f;
+        /// <summary>Where goods it carries rest on it (see <see cref="Skeleton.ShoulderTop"/>), in metres.</summary>
+        public Vector3[] ShoulderTop = new Vector3[2];
+        public float BackZ, BellyZ;
+        public float[] HeadSide = new float[2];
+        /// <summary>Where what it digs is heaped in a basket of its own, in metres, and how big (0 for none; see <see cref="RigDef.Basket"/>).</summary>
+        public Vector3 Basket;
+        public float BasketSize;
     }
 
     private static float SideOf(int side) => side == 0 ? -1f : 1f;
@@ -97,9 +104,12 @@ public partial class DetailedUnits
             do up = Skeleton.Parent(up); while (s.Part[(int)up] < 0);
             sk.Above[p] = s.Part[(int)up];
         }
+        (sk.BackZ, sk.BellyZ) = (s.BackZ * u, s.BellyZ * u);
+        (sk.Basket, sk.BasketSize) = (new Vector3(s.Basket.X, s.Basket.Y, s.Basket.Z) * u, s.Basket.W);
         for (int side = 0; side < 2; side++)
         {
             float x = SideOf(side);
+            (sk.ShoulderTop[side], sk.HeadSide[side]) = (s.ShoulderTop[side] * u, s.HeadSide[side] * u);
             sk.HasArm[side] = s.HasArm[side];
             sk.ItemAxis[side] = s.ItemAxis[side];
             sk.ItemReach[side] = s.ItemReach[side] * u;
@@ -1248,6 +1258,8 @@ public partial class DetailedUnits
         public M3 Chest, Held;
         /// <summary>The front of its face (the end of a dragon's snout) and the middle of its breast.</summary>
         public Vector3 Mouth, Breast;
+        /// <summary>Where it bends at the waist: what lies on its chest turns about here with <see cref="Chest"/>.</summary>
+        public Vector3 Waist;
     }
 
     /// <summary>
@@ -1509,7 +1521,7 @@ public partial class DetailedUnits
     private void AddSkel(Rig rig, Skel sk, Level level, Vector3 pos, float yaw, Color team, in Motion m, float time, int id)
     {
         if (!_puppets.TryGetValue(id, out var puppet)) _puppets[id] = puppet = new Puppet { Frame = -10, Phase = Chance(id, 7) * MathF.Tau };
-        bool fresh = puppet.Frame != _frameNo - 1 || puppet.Rig != rig, again = puppet.Frame == _frameNo;
+        bool fresh = puppet.Frame != _frameNo - 1 || !Same(puppet.Rig, rig), again = puppet.Frame == _frameNo;
         // Its legs go round as fast as the ground goes by.
         var gait = rig.Shambles ? ShambleAt(sk, m.Speed) : GaitAt(sk, m.Speed);
         float was = puppet.Phase;
@@ -1518,13 +1530,15 @@ public partial class DetailedUnits
         var stride = default(Pose);
         var feel = Feel.Alive;
         AimSkel(rig, sk, in m, time, id, puppet.Phase, in gait, ref want, ref stride, ref feel);
+        // What it carries (DetailedUnits.Burdens.cs).
+        bool burdened = Burdened(puppet, in m);
+        if (burdened) StepBurden(sk, puppet, in m, pos, yaw, puppet.Phase, id, fresh, again, ref want, ref feel);
         if (!again && m.Death == null && (rig.Shambles || m.Drift > 0f)) CountDead(in m, rig.Shambles, puppet.Phase < was);
         if (fresh)
         {
             // Not drawn last frame (new, or back in view): it takes up its pose as it is.
             puppet.Pose = want;
             puppet.PoseVel = default;
-            puppet.Rig = rig;
         }
         else if (!again)
         {
@@ -1534,6 +1548,7 @@ public partial class DetailedUnits
             if (at.AimB < 0.02f) (at.BladeB, at.YawB, puppet.PoseVel.BladeB, puppet.PoseVel.YawB) = (want.BladeB, want.YawB, 0f, 0f);
             Follow(puppet, ref want, in feel, _delta);
         }
+        puppet.Rig = rig;
         puppet.Frame = _frameNo;
         // The stride on top of the pose it has come to, as far as its legs are its own to walk on (not once it is falling).
         var pose = puppet.Pose;
@@ -1559,11 +1574,14 @@ public partial class DetailedUnits
         if (sk.Winged) Beat(sk, puppet, ref pose, again, fresh, id);
         if (sk.Rider >= 0) CountRider(sk, puppet, ref pose, in m, again, fresh);
         _held = (m.Held0, m.Held1, m.Death == null ? m.Hold0 : 0f, m.Death == null ? m.Hold1 : 0f);
+        _onChest = default;
+        if (burdened) GripBurden(sk, puppet.Burden!, pos, yaw);
         PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, puppet.HandAt, puppet.MeetAt, out var grip, out var blade, out var hands, m.Death == null && !rig.Fours ? m.Tumble : 0f);
         if (!again && blade != Vector3.Zero && sk.Item[sk.Weapon] == Held.Rod)
             (puppet.Tip, puppet.TipFrame) = (grip + blade * sk.ItemReach[sk.Weapon], _frameNo);
         if (!again) (puppet.Grip, puppet.Blade, puppet.Free, puppet.HandsFrame) = (grip, blade, hands.Free, _frameNo);
         if (!again) (puppet.Fist, puppet.Mouth, puppet.Breast) = (hands.Weapon, hands.Mouth, hands.Breast);
+        if (burdened) AddBurden(sk, level, puppet, in m, in hands, pos, yaw, team, again);
         // The arrow or bolt it has ready.
         if (!again)
         {
@@ -1581,6 +1599,9 @@ public partial class DetailedUnits
     /// brought there (0..1; see <see cref="Motion.Hold0"/>).
     /// </summary>
     private (Vector3 At0, Vector3 At1, float Hold0, float Hold1) _held;
+
+    /// <summary>The same places as they lie on the chest of the unit being placed (its own as it stands, metres), and how far they are those rather than the ones in the world (0..1).</summary>
+    private (Vector3 At0, Vector3 At1, float Share) _onChest;
 
     /// <summary>
     /// Writes the parts of rigged <paramref name="rig"/> in pose <paramref name="j"/> standing at <paramref name="pos"/>
@@ -1770,6 +1791,8 @@ public partial class DetailedUnits
                 bool holds = work > 0.001f;
                 float bring = holds ? work : parry;
                 var goal = holds ? heading.T().Of((side == 0 ? _held.At0 : _held.At1) - pos) : handAt;
+                // On something it carries, which goes with its chest.
+                if (holds && _onChest.Share > 0f) goal = goal.Lerp(waist + chest.Of((side == 0 ? _onChest.At0 : _onChest.At1) - sk.Waist), _onChest.Share);
                 var to = chest.T().Of(goal - (waist + chest.Of(arm.Root - sk.Waist)));
                 float far = to.Length();
                 var mixed = far > 1e-4f ? way.Lerp(to / far, bring) : way;
@@ -1861,6 +1884,7 @@ public partial class DetailedUnits
         }
         (hands.Weapon, hands.Free, hands.Chest) = (at + root.Of(fist[sk.Weapon]), at + root.Of(fist[1 - sk.Weapon]), root.Times(chest));
         hands.Breast = at + root.Of(waist + chest.Of(sk.Breast - sk.Waist));
+        hands.Waist = at + root.Of(waist);
         hands.Mouth = sk.Head >= 0 ? at + root.Of(joint[sk.Head] + turn[sk.Head].Of(sk.Snout - sk.Neck)) : hands.Breast;
         // Each part about its joint, and, for its skin, how it is turned from the part above it.
         for (int p = 0; p < parts; p++)

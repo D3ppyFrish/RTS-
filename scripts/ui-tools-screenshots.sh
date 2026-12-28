@@ -61,6 +61,7 @@ ticks 3
 print
 ticks 220
 camera 172,397 20 50 18
+key ctrl+z
 wait 5
 print
 shot $OUT/ui-prospect-ore.png

@@ -131,9 +131,12 @@ LEGS = ((FUL, FLL), (FUR, FLR), (HUL, HLL), (HUR, HLR))
 #               their claws, which hang in front of its toes
 #   join        a leg or an arm has joined the body where a slice of it is this many times bigger than those before
 #               it (2.2 without): more for one that is heavy where it meets the body
+#   yoke        it wears a yoke across its neck: from and to which share of its length, and under which share of its
+#               height, that is. It lies on the forequarters, whole and stiff, and the neck starts in front of it
 #   rider_tail  its rider has a tail of its own behind its back (find_rider), which gets a bone
 BEASTS = {'wolf': {'tail_to': 0.33}, 'boar': {'head': 0.2}, 'deer': {'nose_under': 0.72, 'head': 0.55}, 'shade_stalker': {},
           'blight_hound': {}, 'blight_brute': {'head': 0.1}, 'blight_horror': {'head': 0.12}, 'pack_pony': {'tail_to': 0.15, 'head': 0.5},
+          'caravan': {'tail_to': 0.15, 'head': 0.5}, 'ox': {'tail_to': 0.15, 'head': 0.38, 'nose_under': 0.8, 'yoke': (0.55, 0.67, 0.84)},
           'rider': {'rider': True}, 'lancer': {'rider': True}, 'horselord': {'rider': True}, 'outrider': {'rider': True},
           'grave_rider': {'rider': True}, 'dune_captain': {'rider': True}, 'dune_lancer': {'rider': True}, 'dune_outrider': {'rider': True},
           'wolf_rider': {'rider': True}, 'tusker': {'rider': True}, 'wild_huntsman': {'rider': True},
@@ -654,6 +657,9 @@ def segment(name, hints, say):
     else:
         front_edge = max(np.nonzero(seen[k][-1][1])[1].max() for k in (FUL, FUR))
         d_neck = at_z(min(front_edge, z1)) + hints.get('neck', 0.02) * length
+        if 'yoke' in hints:
+            y0, y1 = (int(round(z0 + f * length)) for f in hints['yoke'][:2])
+            d_neck = at_z(y1 + 1)
         # the nose: the front of it, under its horns if those reach further
         under = Bt & (np.arange(Y)[None, :, None] <= lo + hints.get('nose_under', 1.0) * h)
         zn = int(np.where(under.any((0, 1)))[0].max())
@@ -710,6 +716,10 @@ def segment(name, hints, say):
         J[NECK] = (neck, head)
         J[HEAD] = (head, nose)
     info = {'height': h, 'length': length, 'lo': lo, 'has_tail': has_tail, 'above': MANY if necks else PARENT}
+    if 'yoke' in hints:
+        lies = Bt & (zz >= y0) & (zz <= y1) & (np.arange(Y)[None, :, None] <= lo + hints['yoke'][2] * h)
+        P[lies] = FORE + 1
+        info['stiff'] = lies & (D - at_z((y0 + y1) / 2) > 3) | lies & ~reach
     if load is not None:
         P[load['all']] = FORE + 1
         # its triangles are those on it: just inside it, or a hair off it, and not in the beast
