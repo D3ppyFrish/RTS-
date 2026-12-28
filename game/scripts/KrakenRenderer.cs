@@ -140,17 +140,18 @@ void fragment() {
     private readonly RandomNumberGenerator _random = new();
     private static readonly Dictionary<int, (float Down, Vector2 Pull, float Wring)> Holds = new();
     private float _slice = 100000f, _time;
+    private readonly FrameCost _cost = new();
     private int _breached, _wraps, _masts, _pulls, _lashes, _slaps, _inked, _dragged, _died, _limp;
 
     /// <summary>The renderer the game draws with.</summary>
     public static KrakenRenderer? Current { get; private set; }
 
-    /// <summary>For the scripted <c>print</c>: krakens drawn, arms that broke the surface, arms thrown round hulls and masts, pulls at a boat, lashes and slaps come down, clouds of ink, boats taken under, krakens killed and arms gone slack.</summary>
+    /// <summary>For the scripted <c>print</c>: krakens drawn, arms that broke the surface, arms thrown round hulls and masts, pulls at a boat, lashes and slaps come down, clouds of ink, boats taken under, krakens killed and arms gone slack, and what drawing them took.</summary>
     public string Describe()
     {
         int up = 0;
         foreach (var l in _looks.Values) if (l.Shown) up++;
-        return $"krakens_drawn={up} kraken_arms={_breached} kraken_wraps={_wraps} kraken_masts={_masts} kraken_pulls={_pulls} kraken_lashed={_lashes} kraken_slaps={_slaps} kraken_ink={_inked} kraken_drags={_dragged} kraken_deaths={_died} kraken_slack={_limp}";
+        return $"krakens_drawn={up} kraken_arms={_breached} kraken_wraps={_wraps} kraken_masts={_masts} kraken_pulls={_pulls} kraken_lashed={_lashes} kraken_slaps={_slaps} kraken_ink={_inked} kraken_drags={_dragged} kraken_deaths={_died} kraken_slack={_limp} {_cost.Take("kraken")}";
     }
 
     public void Init(Simulation sim, FogOfWar fog, SplashRenderer water)
@@ -207,6 +208,7 @@ void fragment() {
         var krakens = _sim.Monsters.Krakens;
         Holds.Clear();
         if (krakens.Count == 0 && _looks.Count == 0) return;
+        _cost.Begin();
         var u = _sim.Units;
         foreach (var k in krakens)
         {
@@ -229,6 +231,7 @@ void fragment() {
             _looks.Remove(id);
             _done.Add(id);
         }
+        _cost.End();
     }
 
     private Look Make(int id)

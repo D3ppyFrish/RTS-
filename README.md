@@ -1301,8 +1301,8 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   rolls over, the colour goes out of it, and it floats there some seconds before it sinks. It flinches, pale, from every
   hard blow, blinks, and looks where its next blow goes. It is a look only: when it closes, crushes and lashes are the
   rules' (`MonsterSystem.Kraken.cs`). `print` adds `krakens_drawn`, `kraken_arms` (broken the surface), `kraken_wraps`,
-  `kraken_masts`, `kraken_pulls`, `kraken_lashed`, `kraken_slaps`, `kraken_ink`, `kraken_drags`, `kraken_deaths` and
-  `kraken_slack` (arms fallen slack); the scripted `untilkraken STATE`, `lookkraken`, `hurtkraken` (it flees) and
+  `kraken_masts`, `kraken_pulls`, `kraken_lashed`, `kraken_slaps`, `kraken_ink`, `kraken_drags`, `kraken_deaths`,
+  `kraken_slack` (arms fallen slack) and `kraken_ms` (what drawing it took a frame); the scripted `untilkraken STATE`, `lookkraken`, `hurtkraken` (it flees) and
   `killkraken` put it through all of it, and `scripts/ui-kraken-screenshots.sh` checks it.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
