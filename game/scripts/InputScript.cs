@@ -578,6 +578,16 @@ public sealed class InputScript
                 _waitFrames = 2;
                 return false;
             }
+            case "killkraken":
+            case "hurtkraken":
+            {
+                // killkraken, hurtkraken: the newest living kraken struck dead, or down to a fifth of its hit points, at which
+                // it lets go and flees (test mode scripts only; MonsterSystem.Kraken.cs).
+                if (main.Sim is not { } sim) return true;
+                if (sim.Monsters.Krakens.LastOrDefault(k => !k.Done) is { } beast)
+                    sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, new[] { beast.Unit }, parts[0] == "killkraken" ? SandboxAction.Kill : SandboxAction.Wound));
+                return true;
+            }
             case "lookkraken":
             {
                 // lookkraken [YAW PITCH DISTANCE]: the camera on the newest kraken still alive: the ring its arms rise in

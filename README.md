@@ -1282,12 +1282,28 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   with the lookout clinging to it, it lists and goes down by whichever end has the deeper water under it, no steeper than the
   bed lets it (`UnitRenderer.WaterUnder`), its crew and everyone aboard thrown into the sea, where some swim a while
   (`Abandon`, `Overside`, `AddOverboard`); foam boils up where it was (`SplashRenderer.Founder`) and planks, a barrel and a
-  crate float there. One dragged under by the kraken goes down whole in its arms. It is a look only: where a boat is, when it
+  crate float there. One dragged under by the kraken is wrenched twice, loses its mast and goes down in its arms. It is a look only: where a boat is, when it
   fires and when it dies are the rules'. `--sailing=off` draws ships in one piece with nobody at work. `print` adds
   `ships_drawn`, `ship_hands`, `sails_set`, `sails_furled`, `sails_gybed`, `guns_kicked`, `balls_loaded`, `nets_cast`,
   `nets_hauled`, `ships_foundered`, `masts_broken`, `hands_overboard` and `ships_under` (the water closed over them);
   `scripts/ui-sailing-screenshots.sh` checks them. The camera sent to a spot at sea (an alert, the minimap) looks at the
   water's top and not at the bed under it.
+- The kraken is drawn as one moving animal (`KrakenRenderer.cs`): eight arms and a mantle, each a chain of points that
+  follow on springs where what it is doing would have them (`KrakenBody.cs`: `Stand`, `Throw`, `Wrap`, `Climb`, `Lie`,
+  `Trail`, `Sit`, `Swim`), covered anew every frame in one skin with suckers, eyes, lids and barnacles (`KrakenSkin.cs`).
+  Under the water it swims mantle first, a stroke at a time. Rising, its arms break the surface tips first, sway over the
+  boat and rear back half a second before they close: the time to sail out. Gripping, up to five go round the hull,
+  one winds up the mast (`DetailedUnits.BerthOf` says how the boat lies and where its mast is), and it squeezes in long
+  pulls, the rings on its skin lighting up blue along the arms, the boat heeled over to it and lower with each (`Hold`,
+  `Haul`); the arms left free rear back and come down in time with the rules' lashes. A boat dragged under is wrenched
+  twice, its mast breaks and it goes down in a whirl (`DragSeconds`). Beaten off it lets go in a cloud of ink and beats
+  the water, and hurt badly it dives in one. Killed, it goes stiff, its arms fall slack on the water one after another, it
+  rolls over, the colour goes out of it, and it floats there some seconds before it sinks. It flinches, pale, from every
+  hard blow, blinks, and looks where its next blow goes. It is a look only: when it closes, crushes and lashes are the
+  rules' (`MonsterSystem.Kraken.cs`). `print` adds `krakens_drawn`, `kraken_arms` (broken the surface), `kraken_wraps`,
+  `kraken_masts`, `kraken_pulls`, `kraken_lashed`, `kraken_slaps`, `kraken_ink`, `kraken_drags`, `kraken_deaths`,
+  `kraken_slack` (arms fallen slack) and `kraken_ms` (what drawing it took a frame); the scripted `untilkraken STATE`, `lookkraken`, `hurtkraken` (it flees) and
+  `killkraken` put it through all of it, and `scripts/ui-kraken-screenshots.sh` checks it.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
   rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is

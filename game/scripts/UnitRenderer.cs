@@ -2041,6 +2041,7 @@ void fragment() {
             if (def.FallsAsTree) continue; // a treant falls as a tree
             if (def.Ooze != null) continue; // an ooze splashes or boils away (OozeRenderer.cs)
             if (def.Mimic != null) continue; // a mimic flops open on its hoard (MimicRenderer.cs)
+            if (def.Lair?.Kraken != null) continue; // a kraken goes slack and sinks (KrakenRenderer.cs)
             float x = d.X.ToFloat(), z = d.Z.ToFloat();
             float ax = x - d.FromX.ToFloat(), az = z - d.FromZ.ToFloat();
             float away = Mathf.Sqrt(ax * ax + az * az);
@@ -2216,8 +2217,8 @@ void fragment() {
             if (c.Drop > 0f) y -= Math.Min(c.Drop, dropT <= 0f ? 0f : 0.5f * 19.6f * dropT * dropT);
             // A boat dragged under by a kraken goes down fast in its arms; any other settles slowly.
             // (a ship goes down as DetailedUnits.Ships.cs has it).
-            bool dragged = c.Boat && KrakenRenderer.DraggedDown(d.Id);
-            if (c.Boat) y += Bob(d.Id) - (dragged ? 2.2f * Mathf.Pow(Math.Max(0f, t) / KrakenRenderer.DragSeconds, 2f) : detailed && _detail.IsShip(c.Model) ? 0f : Math.Max(0f, t) * 0.5f);
+            bool dragged = c.Boat && KrakenRenderer.DraggedDown(_sim, d.Id);
+            if (c.Boat) y += Bob(d.Id) - (detailed && _detail.IsShip(c.Model) ? 0f : dragged ? 5f * Mathf.Pow(Math.Max(0f, t) / KrakenRenderer.DragSeconds, 2f) : Math.Max(0f, t) * 0.5f);
             else if (t > c.Stay) y -= (t - c.Stay) / SinkSeconds * c.Sink;
             var at = new Vector3(x * bs, y * bs, z * bs);
             var team = TeamColors[d.Owner & 7];
