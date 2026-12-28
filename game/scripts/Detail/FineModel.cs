@@ -218,6 +218,14 @@ public static class FineModel
 /// </summary>
 public static class DetailShader
 {
+    /// <summary>
+    /// What an instance's custom alpha says beside 1 for nothing: a colour washed over the whole unit, each of these
+    /// plus how strongly (0..1). Pale (a hive unit molting, an illusion, faerie fire), sickly green (the plague, acid),
+    /// flushed red (a swarm's frenzy, a blood rage), as the plain unit shader draws them too; and the cold light of a
+    /// haunted ruin's shade. <see cref="Whole"/> paints a part in the instance's colour alone, to see how it is rigged.
+    /// </summary>
+    public const float Pale = 2f, Sick = 4f, Flushed = 6f, Ghostly = 8f, Whole = 16f;
+
     public const string Code = @"
 shader_type spatial;
 render_mode cull_back;
@@ -238,6 +246,10 @@ varying vec3 v_local;
 varying vec3 v_nrm;
 varying float v_mat;
 varying float v_smooth;
+// The colour washed over it and how strongly (see Pale, Sick, Flushed and Ghostly).
+varying vec3 v_wash;
+varying float v_washed;
+varying float v_ghost;
 vec3 linear_of(vec3 c) { return mix(c, c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878), 0.85); }
 float hash(vec3 p) {
     p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -252,6 +264,11 @@ void vertex() {
     v_mat = UV.x;
     v_smooth = UV.y;
     v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+    float wash = INSTANCE_CUSTOM.a;
+    int kind = wash > 1.5 && wash < 15.5 ? int(floor(wash * 0.5)) : 0;
+    v_wash = kind == 1 ? vec3(0.93, 0.86, 0.74) : kind == 2 ? vec3(0.52, 0.62, 0.22) : kind == 3 ? vec3(0.86, 0.16, 0.10) : vec3(0.64, 0.78, 0.76);
+    v_washed = kind > 0 ? clamp(wash - float(kind) * 2.0, 0.0, 1.0) : 0.0;
+    v_ghost = kind == 4 ? 1.0 : 0.0;
 }
 void fragment() {
     if (v_world_y > slice_y) discard;
@@ -312,11 +329,16 @@ void fragment() {
         // and the tonemapper turns blue purple.
         if (v_col.a >= 0.5) col = mix(vec3(grey), col, 1.0 + 0.5 * pop * smoothstep(0.12, 0.35, sat));
         if (v_col.a >= 0.5) col = clamp((col - 0.45) * (1.0 + 0.35 * pop) + 0.5, 0.0, 1.0); // more contrast, a little brighter
+    }
+    if (v_washed > 0.0) col = mix(col, v_wash * shade, v_washed);
+    if (pop > 0.0) {
         // Lit from above like a painted miniature: tops of shapes brighter, undersides darker.
         col *= 1.0 + pop * (0.22 * max(v_nrm.y, 0.0) - 0.25 * max(-v_nrm.y, 0.0));
         // A rim of light in the owner's colour on the faces turned away from the camera.
         float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
-        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop;
+        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop * (1.0 - v_ghost);
+        // A shade is lit from within by a cold light, brightest where its edges thin out, that runs up it in bands.
+        if (v_ghost > 0.0) emit += vec3(0.42, 0.72, 0.70) * v_washed * (0.10 + rim * (0.75 + 0.35 * sin(v_world_y * 7.0 - TIME * 2.6)));
     }
     ALBEDO = linear_of(col);
     ROUGHNESS = rough;
@@ -336,7 +358,7 @@ void fragment() {
         .Replace("render_mode cull_back;", "render_mode cull_disabled;")
         .Replace("    v_col = COLOR;\n    v_local = VERTEX;", @"    v_col = CUSTOM0;
     // Looking at how a model is rigged: the whole part in the instance's colour, by how light it is.
-    if (INSTANCE_CUSTOM.a > 1.5) v_col = vec4(vec3(0.45 + 0.55 * dot(CUSTOM0.rgb, vec3(0.3333))), 0.0);
+    if (INSTANCE_CUSTOM.a > 15.5) v_col = vec4(vec3(0.45 + 0.55 * dot(CUSTOM0.rgb, vec3(0.3333))), 0.0);
     float follow = clamp(UV.y - 1.0, 0.0, 1.0);
     if (follow > 0.0) {
         vec4 back = normalize(mix(vec4(0.0, 0.0, 0.0, 1.0), COLOR, follow));

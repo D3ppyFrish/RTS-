@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Look check for the restyled last block-look units: the delver, the caravan mule, the pack pony and the ox cart, sculpted at the Meshy
+# Look check for the delver (scripts/restyle/wildfolk.py) and the caravan mule, the pack pony and the ox cart, sculpted at the Meshy
 # models' scale (scripts/restyle/haulers.py), in a row south of the west start between two of Sawyer's own models (the
 # worker and the spearman) for scale, each side's row shot close up from three quarters: the Settlers' in blue, the
 # Orcs' in their colour, so the owner's colour on bags, cloth and cover shows.

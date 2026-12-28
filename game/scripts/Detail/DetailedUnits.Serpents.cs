@@ -686,7 +686,7 @@ public partial class DetailedUnits
                     if (q.W < 0f) q = -q;
                 }
                 // Looking at how a model is cut (--lab=cut): each part in a colour of its own.
-                WriteSkinned(level.Parts[p], in m, o, tinted ? SerpentTint(c, p) : team, q, tinted ? 2f : 1f);
+                WriteSkinned(level.Parts[p], in m, o, tinted ? SerpentTint(c, p) : team, q, tinted);
                 if (level.Shadow != null) WriteSkinned(level.Shadow[p], in m, o, team, q);
             }
             else
