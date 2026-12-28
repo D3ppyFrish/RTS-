@@ -6486,20 +6486,21 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   journal says why when a group calls and none goes. Classic and Easy send none. In matches between computer players it seldom
   fires (their waves fight far from home, and they rarely lose a fight near it); against a person it is a party caught near
   their town that brings it.
-- **Reserve** (Hard, issue #681; `AI/AiPlayer.Reserve.cs`, tests in `AiReserveTests`): a single wave of 16 or more (one that
-  is not split into a joint attack, going on foot for a building it knows of, and not its final push; not one sent to where
-  it guesses their town is: Hard's first waves are of that kind, and without a fifth of them it won one match of the 20-seed
-  check fewer) holds back 22% of its
-  soldiers, at least 3 (`ReservePercent`, `LeastReserve`, `ReserveFrom`): its fastest that are not machines or heroes. They
-  follow the wave 30 columns behind its middle, on the way it came (`ReserveTrail`), fighting what they meet. The wave calls
-  on them sooner than on anyone else: once the rival soldiers it is at grips with weigh as much as it does
-  (`ReserveCallPercent`), and they go if the wave (worn down until they get there) and they together would weigh 75% of the
-  enemy (`ReserveMatchPercent`), for their blow on the flank or rear shakes the enemy too. They go as any relief does (formed
-  into an army, round the enemy's flank or rear, the horn heard by the side they fall on), soonest first, and join the wave
-  when it is over. A wave so outweighed that it falls back does not call; its reserve comes home with it. If the wave wins on
-  its own (it is within 40 columns of the building it went for, and no rival soldier is within 20 columns of it) the reserve
-  walks up and joins it; set upon on its way by rivals weighing 120% of it, it runs to the wave. A person who sees it trailing
-  the wave can pick it off or screen it before it gets to strike.
+- **Reserve** (Hard, issue #681; `AI/AiPlayer.Reserve.cs`, tests in `AiReserveTests`): a wave of 16 or more going on foot
+  for a building it knows of (a single wave, a joint attack or a siege army; not its final push; not one sent to where it
+  guesses their town is: Hard's first waves are of that kind, and without a fifth of them it won one match of the 20-seed
+  check fewer) holds back 22% of its soldiers, at least 3 (`ReservePercent`, `LeastReserve`, `ReserveFrom`): its fastest that
+  are not machines or heroes. A joint attack is planned for the whole wave, the reserve taken out of its host. They follow the
+  wave (or the armies of the joint attack) 30 columns behind its middle, on the way it came (`ReserveTrail`), fighting what
+  they meet. The wave calls on them sooner than on anyone else: once the rival soldiers it is at grips with weigh as much as
+  it does (`ReserveCallPercent`), and they go if the wave (worn down until they get there) and they together would weigh 75%
+  of the enemy (`ReserveMatchPercent`), for their blow on the flank or rear shakes the enemy too. They go as any relief does
+  (formed into an army, round the enemy's flank or rear, the horn heard by the side they fall on), soonest first, and join
+  the wave (a joint attack's first army) when it is over. A joint attack calls on its reserve only: help from home goes to it
+  as reinforcements, as before. A wave so outweighed that it falls back does not call; its reserve comes home with it. If the
+  wave wins on its own (it is within 40 columns of the building it went for, and no rival soldier is within 20 columns of
+  it) the reserve walks up and joins it; set upon on its way by rivals weighing 120% of it, it runs to the wave. A person who
+  sees it trailing the wave can pick it off or screen it before it gets to strike.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog
   horrors, crabs, wolves; not the cavern's, nor the dusk tree's warden unless it wants the tree: see "The dusk

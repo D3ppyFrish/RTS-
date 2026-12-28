@@ -9,7 +9,7 @@ using Xunit;
 namespace Rts.Sim.Tests;
 
 /// <summary>
-/// Hard's reserve (see <c>AiPlayer.Reserve.cs</c>, issue #681): a single wave holds back a share of its soldiers that follows it
+/// Hard's reserve (see <c>AiPlayer.Reserve.cs</c>, issue #681): a big wave holds back a share of its soldiers that follows it
 /// behind, goes to its relief round the enemy's flank when its fight turns, and joins it once it has won on its own.
 /// </summary>
 public class AiReserveTests
@@ -126,15 +126,38 @@ public class AiReserveTests
     }
 
     [Fact]
-    public void OnlyHardHoldsAReserveAndNotOutOfAJointAttack()
+    public void OnlyHardHoldsAReserve()
     {
         var (sim, ai) = Scene(AiLevel.Normal, 30);
         Play(sim, ai, () => ai.Wave.Count > 0, 4 * 60 * Tps);
         Assert.Empty(ai.ReserveIds);
         Assert.Equal(0, ai.Reserves);
-        (sim, ai) = Scene(AiLevel.Hard, 36, joint: true);
+    }
+
+    [Fact]
+    public void AJointAttackHoldsBackAReserveThatFollowsItAndJoinsItOnceItHasWon()
+    {
+        // A wave big enough to split: its reserve is taken out first, the rest goes as the joint attack's armies.
+        var (sim, ai) = Scene(AiLevel.Hard, 36, joint: true);
         Assert.True(Play(sim, ai, () => ai.JointArmies.Count > 0, 4 * 60 * Tps), Story(ai));
-        Assert.Equal(0, ai.Reserves);
+        Assert.Equal(1, ai.Reserves);
+        var reserve = ai.ReserveIds.ToList();
+        Assert.InRange(reserve.Count, AiPlayer.LeastReserve, 36 * 30 / 100);
+        foreach (int a in ai.JointArmies)
+            Assert.DoesNotContain(sim.Armies.Get(a)!.Members, reserve.Contains);
+        // It follows the joint attack's soldiers, behind them.
+        int Lead()
+        {
+            var ids = ai.JointArmies.SelectMany(a => sim.Armies.Get(a)?.Members ?? Enumerable.Empty<int>()).ToList();
+            return ids.Count == 0 ? 0 : Middle(sim, ids).X;
+        }
+        Assert.True(Play(sim, ai, () => Lead() >= 80, 3 * 60 * Tps), Story(ai));
+        Play(sim, ai, () => false, 5 * Tps);
+        Assert.True(Lead() - Middle(sim, reserve).X >= 12, $"{Lead()} and {Middle(sim, reserve).X}\n{Story(ai)}");
+        // Four holding spearmen are no match for it: at their town with nobody left, the reserve joins its host's first army.
+        Assert.True(Play(sim, ai, () => ai.Journal.Any(j => j.Text.Contains("has won at") && j.Text.Contains("joins it")), 3 * 60 * Tps), Story(ai));
+        Assert.Empty(ai.ReserveIds);
+        Assert.Contains(sim.Armies.Get(ai.JointArmies[0])!.Members, reserve.Contains);
     }
 
     [Fact]

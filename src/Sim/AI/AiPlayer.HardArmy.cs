@@ -344,13 +344,11 @@ public sealed partial class AiPlayer
                 {
                     Note(sim, $"sends a wave of {wave.Count} (worth {mine / 1000}k; it has seen {seen / 1000}k of theirs and reckons with {theirs / 1000}k)"
                         + (target is { } tt ? $" at their {tt.Kind} at {tt.X},{tt.Z}" : " to where it guesses their town is"));
+                    // A big wave on a building it knows of holds back a reserve that follows it, for the wave (or the joint
+                    // attack or siege army it becomes) to call on (AiPlayer.Reserve.cs).
+                    int held = HoldReserve(sim, wave, ex, ez, target?.Id ?? 0);
                     // A big wave on a town it can walk to is split into a joint attack (AiPlayer.Joint.cs).
-                    if (!LaunchJoint(sim, wave, target?.Id ?? 0, issue))
-                    {
-                        // A single wave holds back a reserve that follows it, for the wave to call on (AiPlayer.Reserve.cs).
-                        HoldReserve(sim, wave, ex, ez, target?.Id ?? 0);
-                        Launch(sim, wave, (ex, ez), target?.Id ?? 0, issue);
-                    }
+                    if (!LaunchJoint(sim, wave, target?.Id ?? 0, issue, held)) Launch(sim, wave, (ex, ez), target?.Id ?? 0, issue);
                     WaveSent();
                     _nearWave = false;
                     ResetLosses();

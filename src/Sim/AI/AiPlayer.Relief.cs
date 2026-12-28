@@ -112,7 +112,7 @@ public sealed partial class AiPlayer
         {
             // A wave with its reserve behind it calls sooner, in an even fight, and the reserve goes if with it the wave would
             // be near a match: its blow on the flank does the rest (AiPlayer.Reserve.cs).
-            bool reserve = name == "wave" && _reserve.Count >= LeastRelief;
+            bool reserve = name is "wave" or "joint attack" && _reserve.Count >= LeastRelief;
             if (!Losing(sim, group, reserve ? ReserveCallPercent : CallPercent, out long threat, out long dps, out int fx, out int fz)) continue;
             // A wave so outweighed that it falls back this second takes its reserve home with it, rather than sending it in.
             if (reserve && PowerOf(sim, group) * 100 < threat * LosingPercent) continue;
@@ -139,6 +139,8 @@ public sealed partial class AiPlayer
             if (live.Count >= LeastCaller) list.Add((name, live));
         }
         if (_waveLair == 0 && !JointOut) Add("wave", _wave);
+        // A joint attack (or siege army) calls on its reserve only: its armies help each other (ArmySystem.Joint.cs).
+        if (JointOut && _reserve.Count >= LeastRelief) Add("joint attack", JointMembers(sim));
         Add("foray party", _foray);
         Add("hunting party", _huntParty);
         Add("ruin party", _ruinParty);
@@ -202,7 +204,8 @@ public sealed partial class AiPlayer
         int keep = Level >= AiLevel.Hard ? Math.Max(LeastGuard, guard / 2) : Math.Max(LeastGuard, guard);
         int spare = home.Count - keep;
         bool elsewhere = EnemyAtTownElsewhere(sim, hx, hz, fx, fz);
-        if (spare > 0 && !elsewhere)
+        // A joint attack is sent help from home by JointReinforce, not by relief: its call is for its reserve.
+        if (spare > 0 && !elsewhere && name != "joint attack")
         {
             foreach (int id in home)
             {
@@ -212,7 +215,7 @@ public sealed partial class AiPlayer
                 free.Add((EtaOf(sim, new List<int> { id }, fx, fz), id, new List<int> { id }));
             }
         }
-        if (Level >= AiLevel.Hard && name != "foray party" && _foray.Count >= LeastRelief)
+        if (Level >= AiLevel.Hard && name is not ("foray party" or "joint attack") && _foray.Count >= LeastRelief)
         {
             var (px, pz) = Centroid(sim, _foray);
             if (Dist2(px, pz, fx, fz) <= (long)reach * reach && NearestEnemy(sim, px, pz, ArmySystem.SizeUpRadius, soldiersOnly: true) < 0)
@@ -221,7 +224,7 @@ public sealed partial class AiPlayer
             }
         }
         // The reserve following its wave (AiPlayer.Reserve.cs) answers the wave's call first, whatever is at home.
-        if (name == "wave" && _reserve.Count >= LeastRelief)
+        if (name is "wave" or "joint attack" && _reserve.Count >= LeastRelief)
             free.Add((EtaOf(sim, _reserve, fx, fz), -2, new List<int>(_reserve)));
         free.Sort((p, q) => p.Eta != q.Eta ? p.Eta.CompareTo(q.Eta) : p.Key.CompareTo(q.Key));
         // Soonest first, until with the group (worn down evenly until the last of them gets there) they would win.
@@ -310,6 +313,12 @@ public sealed partial class AiPlayer
             return;
         }
         issue(new ArmyCommand(Player, ids.ToArray(), -1));
+        if (_reliefFor == "joint attack" && _joint.Count > 0 && sim.Armies.Get(_joint[0]) != null)
+        {
+            issue(new ArmyCommand(Player, ids.ToArray(), _joint[0]));
+            Note(sim, $"its relief joins its joint attack ({ids.Count})");
+            return;
+        }
         if (_reliefFor == "wave" && _wave.Count > 0)
         {
             _wave.AddRange(ids);

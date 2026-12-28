@@ -46,17 +46,17 @@ public sealed partial class AiPlayer
     public int Reserves { get; private set; }
 
     /// <summary>
-    /// Hard: takes the reserve out of a single <paramref name="wave"/> about to set out for (gx, gz) (a building it knows of), unless it is too small, its final push (which holds nothing back), or must go by ship. Those taken are left out of <paramref name="wave"/>.
+    /// Hard: takes the reserve out of a single <paramref name="wave"/> about to set out for (gx, gz) (a building it knows of), unless it is too small, its final push (which holds nothing back), or must go by ship. Those taken are left out of <paramref name="wave"/>; how many.
     /// </summary>
-    private void HoldReserve(Simulation sim, List<int> wave, int gx, int gz, int building)
+    private int HoldReserve(Simulation sim, List<int> wave, int gx, int gz, int building)
     {
         // Not for a wave sent to where it guesses their town is: tried, Hard's first waves on the default map are of that kind,
         // and without a fifth of them they were beaten at the town they found (the reserve never called, the blows that wore
         // them down coming from towers and walls): Hard won one match of the 20-seed check fewer.
-        if (!Hard || Pushing || building == 0 || wave.Count < ReserveFrom) return;
+        if (!Hard || Pushing || building == 0 || wave.Count < ReserveFrom) return 0;
         var u = sim.Units;
         var (cx, cz) = Centroid(sim, wave);
-        if (ByLandFar(sim, sim.Walkable.NearestNode(cx, cz, -1), gx, gz)) return; // across the water: the wave goes as one
+        if (ByLandFar(sim, sim.Walkable.NearestNode(cx, cz, -1), gx, gz)) return 0; // across the water: the wave goes as one
         var pick = wave.FindAll(id => u.IndexOf(id) is var i && i >= 0 && !EngineAt(sim, i) && !LeadsWave(sim, i));
         // Its fastest first (horsemen come round a flank soonest), ties to the lower id.
         pick.Sort((a, b) =>
@@ -66,13 +66,14 @@ public sealed partial class AiPlayer
             return sa != sb ? sb.CompareTo(sa) : a.CompareTo(b);
         });
         int n = Math.Max(LeastReserve, wave.Count * ReservePercent / 100);
-        if (pick.Count < n || wave.Count - n < LeastCaller) return;
+        if (pick.Count < n || wave.Count - n < LeastCaller) return 0;
         _reserve.Clear();
         _reserve.AddRange(pick.GetRange(0, n));
         wave.RemoveAll(_reserve.Contains);
         _reserveGoal = (gx, gz);
         Reserves++;
         Note(sim, $"holds back {n} of the wave as its reserve, to follow {ReserveTrail} columns behind it");
+        return n;
     }
 
     /// <summary>
@@ -89,7 +90,9 @@ public sealed partial class AiPlayer
             Note(sim, "its reserve is lost");
             return;
         }
-        if (_wave.Count == 0 || _waveLair != 0 || JointOut)
+        // The soldiers it follows: the wave's, or those of the joint attack (or siege army) the wave was sent as.
+        var lead = JointOut ? JointMembers(sim) : _wave;
+        if (!JointOut && (_wave.Count == 0 || _waveLair != 0))
         {
             // The wave is over (beaten, called home, or gone into something else): the reserve comes home.
             var (rx, rz) = RallyAt(sim, hall, null);
@@ -98,19 +101,32 @@ public sealed partial class AiPlayer
             _reserve.Clear();
             return;
         }
-        var (wx, wz) = Centroid(sim, _wave);
+        if (lead.Count == 0) return; // its armies still being formed
+        var (wx, wz) = Centroid(sim, lead);
         var (cx, cz) = Centroid(sim, _reserve);
-        var (gx, gz) = Target(sim, _waveBuilding) is { } t ? (t.AX, t.AZ) : _waveGuess ?? _reserveGoal;
+        var (gx, gz) = JointOut ? (Target(sim, _jointBuilding) is { } jt ? (jt.AX, jt.AZ) : _jointAt)
+            : Target(sim, _waveBuilding) is { } t ? (t.AX, t.AZ) : _waveGuess ?? _reserveGoal;
+        string what = JointOut ? (_joint.Count == 1 && _feint == 0 ? "siege" : "joint attack") : "wave";
         // Won on its own: at the town it went for, and no rival soldier round it. Set upon by more than it can take: to the wave.
-        bool won = _stage == null && _waveBuilding != 0 && Dist2(wx, wz, gx, gz) <= (long)JointThere * JointThere
+        bool won = (JointOut || _stage == null && _waveBuilding != 0) && Dist2(wx, wz, gx, gz) <= (long)JointThere * JointThere
                    && NearestEnemy(sim, wx, wz, ArmySystem.SizeUpRadius, soldiersOnly: true) < 0;
         bool beset = !won && Losing(sim, _reserve, CallPercent, out _, out _, out _, out _);
         if (won || beset)
         {
-            Note(sim, won ? $"its wave has won at {gx},{gz}: its reserve of {_reserve.Count} joins it" : $"its reserve is set upon at {cx},{cz}: the {_reserve.Count} run to its wave");
-            _joining.AddRange(_reserve); // Reinforce walks them to the wave, and they are part of it once there
-            if (beset) issue(new MoveCommand(Player, _reserve.ToArray(), wx, wz));
-            else issue(new AttackMoveCommand(Player, _reserve.ToArray(), wx, wz));
+            Note(sim, won ? $"its {what} has won at {gx},{gz}: its reserve of {_reserve.Count} joins it" : $"its reserve is set upon at {cx},{cz}: the {_reserve.Count} run to its {what}");
+            if (JointOut && _joint.Count > 0)
+            {
+                // Into the host's first army, which they walk out to (as soldiers sent from home do: JointReinforce).
+                issue(new ArmyCommand(Player, _reserve.ToArray(), _joint[0]));
+                _jointSize += _reserve.Count;
+                _jointWorth += PowerOf(sim, _reserve);
+            }
+            else
+            {
+                _joining.AddRange(_reserve); // Reinforce walks them to the wave, and they are part of it once there
+                if (beset) issue(new MoveCommand(Player, _reserve.ToArray(), wx, wz));
+                else issue(new AttackMoveCommand(Player, _reserve.ToArray(), wx, wz));
+            }
             _reserve.Clear();
             return;
         }
