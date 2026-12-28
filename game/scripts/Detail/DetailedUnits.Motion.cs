@@ -137,6 +137,10 @@ public partial class DetailedUnits
         public float Room;
         /// <summary>Not dead but asleep where it lies, breathing (see <c>UnitRenderer.Lying</c>).</summary>
         public bool Asleep;
+        /// <summary>One on its way up or down a ladder, a wall or a bank, or jumping down off one (see <c>DetailedUnits.Climb.cs</c>).</summary>
+        public ClimbMotion Climb;
+        /// <summary>In the lab: how far off the ground it is drawn (metres).</summary>
+        public float Lifted;
     }
 
     /// <summary>

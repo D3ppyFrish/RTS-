@@ -52,6 +52,7 @@ scripts/ui-dig-screenshots.sh         # scripted dig tool: workers and sappers d
 scripts/ui-wall-screenshots.sh        # scripted walls: a gate placed, a wall drawn through it and built, upgraded twice, archers posted on it, a stone tower put onto it and a watchtower beside it
 scripts/ui-bridge-screenshots.sh      # scripted bridge: a deck drawn across a river and laid by the workers
 scripts/ui-ramp-screenshots.sh        # scripted ramp: a ramp drawn up a cliff, heaped by the workers and walked up
+scripts/ui-climbers-screenshots.sh    # scripted climbing: soldiers drawn going up a ladder, archers to their posts and down, a jump off a ledge
 scripts/ui-ladder-screenshots.sh      # scripted siege ladder: a ladder placed against a cliff, raised by the workers and climbed
 scripts/ui-siegetower-screenshots.sh  # scripted siege tower: rolled up to an enemy wall, its bridge let down, soldiers climbing over through it
 scripts/ui-dam-screenshots.sh         # scripted dam: a dam drawn across a channel, built, holding the water back, then its sluice opened
@@ -1229,6 +1230,21 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `burdens` (drawn in the last frame), `burdens_lifted`, `burdens_laid_by`, `burdens_thrown`, `burdens_dropped` and
   `logs_borne`, `boards_borne`, `sacks_borne`, `baskets_borne`, `blocks_borne`, `ingots_borne`; `--lab=carry:MODELS` puts workers
   through every kind of goods in turn, and `scripts/ui-burden-screenshots.sh` checks both that and a real match.
+- **Climbing and jumping** (`UnitRenderer.Climbs.cs`, `Detail/DetailedUnits.Climb.cs`): the rules take a unit up a ladder,
+  through a siege tower, off a wall or out of a pit at a stroke; it is drawn on the way. `StepClimb` watches where each
+  unit stands from tick to tick (`Between` finds the face it went up or down) and takes the drawn one along it, a stage at
+  a time (`ClimbStage`): to the foot, up hand over hand, over the edge, and after the rest at a run; back first over the
+  edge on the way down, letting go near the bottom. On one ladder they go one behind the other, closer and faster the
+  longer they have waited, so that nobody is long behind the rules. Clan Kage's climbers and archers on their way to a
+  post, whom the rules keep at the foot for a while, climb in step with that. A drop of two or three blocks is a jump: arms
+  out, knees up, and a crouch as it lands. Beasts, riders and anything else with no hands bound up instead. Whoever is
+  struck down on a face falls from there. In the pose (`ClimbSkel`, `GripFace`) each hand holds its place on the rails
+  or the stones while the body goes up past it, and then reaches for the next, the foot across from it stepping up with
+  it. Rings, health bars, icons, blood and clicks follow by `UnitRenderer.ShiftAt`. It is a look only: a unit at the top by
+  the rules fights and is struck there at once. `--climbs=off` leaves it out; `--lab=climb:MODELS` puts models through a
+  climb and a jump. `print` adds `on_faces` (now), `climbed_up`, `climbed_down`, `ladder_climbs`, `tower_climbs`, `jumps_down`,
+  `leaps_up`, `fell_climbing`, `most_on_faces` and `climb_late` (the longest anyone was drawn on a face after the rules had it
+  over, in seconds); `scripts/ui-climbers-screenshots.sh` checks them.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
   rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is

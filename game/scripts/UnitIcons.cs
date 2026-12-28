@@ -211,6 +211,9 @@ void fragment() {
             float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha);
             float z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha);
             float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + ChunkRenderer.GroundDrop(x, u.Y[i], z);
+            // Over a unit on a ladder, not over where it will come out (UnitRenderer.Climbs.cs).
+            var shift = UnitRenderer.ShiftAt(_sim, i);
+            (x, y, z) = (x + shift.X, y + shift.Y, z + shift.Z);
             float size = SizePerMetre * eye.DistanceTo(new Vector3(x, y, z) * bs);
             // Above the unit's head, clear of the model however far out the camera is.
             var p = new Vector3(x * bs, y * bs + 1.6f + size * 0.6f, z * bs);
