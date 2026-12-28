@@ -157,6 +157,7 @@ namespace Rts.Game;
 ///                         --streaks=off leaves out the streak a rigged unit's weapon leaves in the air as it cuts
 ///                         --beasts=off draws the beasts on four legs in one stiff piece, as before they had bones
 ///                         --wings=off holds wings on the back (the Fey's) still, as before they had bones
+///                         --moves=off shows bosses' telegraphed moves only as the ring on the ground, not in their bodies
 ///                         --astride=off holds a rider astride a neck (the giant rider's orc) as the model has him
 ///                         --crawlers=off does the same for those on many legs (the Deepfolk, the giant spider and crab)
 ///                         (see Detail/DetailedUnits.Beasts.cs)
@@ -819,6 +820,8 @@ public partial class Main : Node3D
         Detail.Sculpted.Hoverers = !(_args.TryGetValue("hoverers", out var hoverersArg) && hoverersArg == "off");
         // --wings=off: wings on the back (the Fey's) held as the model has them, not fanned and beaten.
         Detail.DetailedUnits.Wings = !(_args.TryGetValue("wings", out var wingsArg) && wingsArg == "off");
+        // --moves=off: bosses stand on guard as they wind up their telegraphed moves, only the ring on the ground to say so.
+        Detail.DetailedUnits.Moves = !(_args.TryGetValue("moves", out var movesArg) && movesArg == "off");
         // --astride=off: a rider astride a neck (the giant rider's orc) held as the model has him.
         Detail.DetailedUnits.Astride = !(_args.TryGetValue("astride", out var astrideArg) && astrideArg == "off");
         _unitRenderer = new UnitRenderer();
@@ -1838,7 +1841,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} " +
-               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 
@@ -2039,7 +2042,8 @@ public partial class Main : Node3D
             // work: hammering, chopping, hoeing and fishing, one after another along the row.
             if (work) (style, period) = (Works[n % Works.Length], UnitRenderer.WorkBeat(Works[n % Works.Length]));
             if (tend) (style, period) = (Detail.Strike.Tend, 2f);
-            _unitRenderer.Posers.Add(new UnitRenderer.Poser(model, new Vector3(x, y, z) * bs, labTurn, team, style, def is { Shield: > 0 }, mode, period, n % 4));
+            _unitRenderer.Posers.Add(new UnitRenderer.Poser(model, new Vector3(x, y, z) * bs, labTurn, team, style, def is { Shield: > 0 }, mode, period, n % 4,
+                mode == "moves" ? def?.Boss?.Moves : null));
             n++;
         }
         GD.Print($"Lab: {n} models, {mode}, from {fx},{fz + 4}, on ground for {found} of {across} columns");

@@ -40,7 +40,7 @@ public partial class DetailedUnits
     /// <summary>A rigged model's bones, ready to pose.</summary>
     private sealed class Skel
     {
-        public Vector3 Centre, Waist, Neck;
+        public Vector3 Centre, Waist, Neck, Snout, Breast;
         public int Pelvis, Chest, Head;
         public Limb[] Arm = new Limb[2], Leg = new Limb[2];
         public bool[] HasArm = new bool[2];
@@ -86,6 +86,7 @@ public partial class DetailedUnits
         {
             Waist = s.Waist * u, Neck = s.Neck * u, Centre = (s.Hip[0] + s.Hip[1]) / 2f * u,
             Pelvis = s.Part[(int)RigBone.Pelvis], Chest = s.Part[(int)RigBone.Chest], Head = s.Part[(int)RigBone.Head],
+            Snout = s.Snout * u, Breast = s.Breast * u,
             Weapon = s.Weapon, Item = s.Item, HasLegs = s.HasLeg[0] && s.HasLeg[1], BoneOf = s.BoneOf, Height = s.Height * u,
         };
         sk.Above = new int[s.BoneOf.Length];
@@ -942,8 +943,15 @@ public partial class DetailedUnits
             j.Nod = Mix(j.Nod, -0.3f, f);
             j.Y += 0.02f * size * f;
         }
+        // A boss's telegraphed move, over all of that.
+        if (!fours) AimMove(sk, rig, in m, time, id, ref j, ref g, ref feel);
         if (fours) OnAllFours(sk, rig, in m, time, id, phase, in gait, ref j, ref g, ref feel);
         if (m.Fly > 0f) Flap(sk, rig, in m, time, id, ref j, ref feel);
+        if (fours && Moving(in m, out var move, out float since, out _))
+        {
+            if (m.Fly > 0f) AloftMove(sk, in m, time, id, ref j, ref feel);
+            Whirled(sk, move, since, 1f, ref g);
+        }
         if ((m.Kneel > 0f || m.Bound > 0f) && !fours) CaptiveSkel(sk, rig, in m, time, id, ref j, ref feel);
         // (One with a rider on its shoulders does not roll: it lurches out of the way, see AimRider.)
         if (m.Tumble > 0f && m.Death == null && !fours && sk.Rider < 0) DodgeSkel(sk, rig, in m, ref j, ref feel);
@@ -1183,6 +1191,8 @@ public partial class DetailedUnits
     {
         public Vector3 Weapon, Free;
         public M3 Chest, Held;
+        /// <summary>The front of its face (the end of a dragon's snout) and the middle of its breast.</summary>
+        public Vector3 Mouth, Breast;
     }
 
     /// <summary>
@@ -1401,6 +1411,30 @@ public partial class DetailedUnits
         return false;
     }
 
+    /// <summary>Where both of unit <paramref name="id"/>'s fists were when it was drawn rigged, this frame or the last, whatever is in them; false for one not drawn so.</summary>
+    public bool Fists(int id, out Vector3 weapon, out Vector3 free)
+    {
+        bool drawn = _puppets.TryGetValue(id, out var puppet) && puppet.HandsFrame >= _frameNo - 1;
+        (weapon, free) = drawn ? (puppet!.Fist, puppet.Free) : (default, default);
+        return drawn;
+    }
+
+    /// <summary>The front of unit <paramref name="id"/>'s face when it was drawn rigged, this frame or the last; false for one not drawn so.</summary>
+    public bool MouthOf(int id, out Vector3 at)
+    {
+        bool drawn = _puppets.TryGetValue(id, out var puppet) && puppet.HandsFrame >= _frameNo - 1;
+        at = drawn ? puppet!.Mouth : default;
+        return drawn;
+    }
+
+    /// <summary>The middle of unit <paramref name="id"/>'s breast when it was drawn rigged, this frame or the last; false for one not drawn so.</summary>
+    public bool BreastOf(int id, out Vector3 at)
+    {
+        bool drawn = _puppets.TryGetValue(id, out var puppet) && puppet.HandsFrame >= _frameNo - 1;
+        at = drawn ? puppet!.Breast : default;
+        return drawn;
+    }
+
     /// <summary>
     /// Where unit <paramref name="id"/>'s weapon hand was and which way the thing in it pointed when it was drawn
     /// rigged, this frame or the last; false for one not drawn so, or with nothing in its hand.
@@ -1464,12 +1498,14 @@ public partial class DetailedUnits
             puppet.HandAt = pose.Parry < 0.03f ? hand : hand.Lerp(puppet.HandAt, keep);
             puppet.MeetAt = pose.Meet < 0.03f ? meet : meet.Lerp(puppet.MeetAt, keep);
         }
+        if (!again) CountMove(puppet, in m);
         if (sk.Winged) Beat(sk, puppet, ref pose, again, fresh, id);
         if (sk.Rider >= 0) CountRider(sk, puppet, ref pose, in m, again, fresh);
         PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, puppet.HandAt, puppet.MeetAt, out var grip, out var blade, out var hands, m.Death == null && !rig.Fours ? m.Tumble : 0f);
         if (!again && blade != Vector3.Zero && sk.Item[sk.Weapon] == Held.Rod)
             (puppet.Tip, puppet.TipFrame) = (grip + blade * sk.ItemReach[sk.Weapon], _frameNo);
         if (!again) (puppet.Grip, puppet.Blade, puppet.Free, puppet.HandsFrame) = (grip, blade, hands.Free, _frameNo);
+        if (!again) (puppet.Fist, puppet.Mouth, puppet.Breast) = (hands.Weapon, hands.Mouth, hands.Breast);
         // The arrow or bolt it has ready.
         if (!again)
         {
@@ -1755,6 +1791,8 @@ public partial class DetailedUnits
             hands.Held = root.Times(turn[held]);
         }
         (hands.Weapon, hands.Free, hands.Chest) = (at + root.Of(fist[sk.Weapon]), at + root.Of(fist[1 - sk.Weapon]), root.Times(chest));
+        hands.Breast = at + root.Of(waist + chest.Of(sk.Breast - sk.Waist));
+        hands.Mouth = sk.Head >= 0 ? at + root.Of(joint[sk.Head] + turn[sk.Head].Of(sk.Snout - sk.Neck)) : hands.Breast;
         // Each part about its joint, and, for its skin, how it is turned from the part above it.
         for (int p = 0; p < parts; p++)
         {
