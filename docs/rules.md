@@ -3393,6 +3393,14 @@ areas, and Orcs who beat a wolf keep it.
     finisher on a boss that is cracked open or at or under the finisher's mark is a crushing blow: 8% of the boss's hit
     points at once, at most once every 10 seconds for each boss, and it breaks the boss's wind-up and staggers it for a
     second (a gold burst where it lands).
+  - **Brought down** (looks only, nothing in the rules; `UnitRenderer.BossFalls.cs`, `CombatRenderer.BossFalls.cs`):
+    struck its death blow, a boss reels from it for half a second, shuddering, then goes over at its own pace, two and
+    a half times slower than a man for the stone giant, twice for the dragon, hydra and cave wyrm; a dragon shot out of
+    the air plummets. Everyone fighting it raises their weapon over it. As it lands a flash, a shock ring racing out,
+    a wall of dust rolling out from all along it and clods and chips thrown up; the camera is jolted (the Camera shake
+    option), units near are rocked away from it as the shock passes, and its foes round it cheer. It lies twice as long
+    as the common dead, coming apart as befits it (a giant crumbling, the dragon smouldering, the hydra in a slick of
+    swamp water, the wyrm's crystal light going out), then sinks away. A colossus gets the same after its topple.
   - The stone giant was given 2400 hit points and 50-damage blows with these: an army of about twenty minutes (twelve
     spearmen, ten archers, six mages, six knights, three healers) beats it in Survival's wave 10 most times, the army a
     match starts with never. All numbers are first guesses for playtesting.
