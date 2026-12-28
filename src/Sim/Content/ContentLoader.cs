@@ -911,6 +911,31 @@ public static class ContentLoader
             return flight;
         }
 
+        /// <summary>Living stone, from <c>"stone": { "blades": 25, "crush": 150, "wake": 3, "crack": 30, "mend": 4, "dive": 60, "down": 10, "prowl": 80 }</c>.</summary>
+        private StoneDef? Stone(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("stone", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "stone", $"{owner.Where}, stone", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"blades\": 25, \"crush\": 150, \"wake\": 3, \"crack\": 30, \"mend\": 4, \"dive\": 60, \"down\": 10, \"prowl\": 80 }");
+                return null;
+            }
+            o.Keys("blades", "crush", "wake", "crack", "mend", "dive", "down", "prowl");
+            if (!owner.E.TryGetProperty("flies", out _)) o.Error("a gargoyle \"flies\": it glides down off its perch");
+            return new StoneDef
+            {
+                Blades = o.Int("blades", 0, 100, 25),
+                Crush = o.Int("crush", 0, 500, 150),
+                Wake = o.Int("wake", 0, 16, 3),
+                CrackTicks = o.Int("crack", 1, 200, 30) * Tps / 10,
+                Mend = o.Int("mend", 0, 100, 0),
+                Dive = o.Int("dive", 0, 500, 0),
+                DownTicks = o.Int("down", 0, 100, 0) * Tps / 10,
+                Prowl = o.Int("prowl", 0, 256, 0),
+            };
+        }
+
         /// <summary>An ooze's ways, from <c>"ooze": { "splits": "ooze", "pieces": 2, "engulf": 90, "digest": 4, "corrode": 400, "burns": 200, "feed": 40 }</c>.</summary>
         private (string? Splits, OozeDef Def)? Ooze(Obj owner)
         {
@@ -1924,7 +1949,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "befriend", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "incorporeal", "flies", "boss", "dragon", "colossus", "ooze");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "befriend", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "incorporeal", "flies", "stone", "boss", "dragon", "colossus", "ooze");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -2029,6 +2054,7 @@ public static class ContentLoader
                 Gore = Gore(o),
                 Befriend = Befriend(o),
                 Flight = Flight(o),
+                Stone = Stone(o),
                 Dragon = Dragon(o),
                 Boss = Boss(o, o.Enum("attack", AttackKind.Slash, required: false)),
                 Colossus = Colossus(o),
@@ -4028,6 +4054,7 @@ public static class ContentLoader
                     }
                     case TechEffectType.Roads:
                     case TechEffectType.SpareWorkers:
+                    case TechEffectType.WallGargoyles:
                     case TechEffectType.MurderHoles:
                     case TechEffectType.Salvage:
                     case TechEffectType.FieldRepairs:
@@ -4838,6 +4865,7 @@ public static class ContentLoader
             }
             _db.LairMonsters = monsters.ToArray();
             _db.WildMonsters = wild.ToArray();
+            foreach (var u in _db.Units) if (u.Stone != null) _db.AnyStone = true;
             _db.CavernMonsters = cavern.ToArray();
             _db.GameAnimals = game.ToArray();
             _db.VaultGuards = vaultGuards.ToArray();

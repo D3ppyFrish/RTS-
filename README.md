@@ -1326,7 +1326,7 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   own colours, the owner's magenta and the lit colours kept (each lit speck keeps at least its nearest triangle). The
   voxel copy (`game/models/lowpoly/NAME.vox.gz`) stays as it is, cut into limbs as before and drawn far away; `MODELS`
   in the script lists what each needs (lit colours, glowing boxes, triangles, smoothing). These are the
-  city-states' centaurs, the delver, the catapult and battering ram, the caravan, pack pony and cart, the cave
+  city-states' centaurs, the catapult and battering ram, the caravan, pack pony and cart, the cave
   wyrm, blight horror, dusk warden, stone giant and the hydra (`scripts/restyle/boxmodels.py` reads its boxes out of
   `UnitModels.cs` into a voxel copy four times finer first). The werewolf is the low-poly gnoll made over by
   `scripts/restyle/werewolf.py` (a third as tall again, the flail gone, grey fur, a dark mane, lit silver eyes) and
@@ -1375,9 +1375,29 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   log on chains under a gabled roof of stitched hides. Unlike the people they keep their owner's colour: voxels painted
   magenta (green 0, red equal to blue) are drawn in it (`TeamImportedRig`, which also drops the bob so they roll);
   `scripts/ui-restyle-siege-screenshots.sh` stands them between the worker and spearman.
-  The last units in the old block look come from `scripts/restyle/haulers.py`: the delver is Sawyer's pathfinder in a
-  dark slate cloak with a lamp on its brow, a crystal-tipped staff for the spear (both lit) and a coil of rope with a
-  grapnel on its back; the caravan's grey-brown pack mule, the bay pack pony with its panniers of planks and stone, and
+  The last people in the block look are made the same way by `scripts/restyle/wildfolk.py [NAMES]`, which shares
+  `reshape.py`'s tools: the warlord is the Settlers' breachmaster in black iron with a horned helm, lit eyes, a skull on
+  his belt, a red cloak, a cleaver for the maul and his banner on a pole at his back; his marauders are the Orcs'
+  wolfheart with an axe, the Settlers' spearman with a hide shield and a spiked club, the militia with a pike and the
+  ranger with his bow, all in rust red with horns and war paint; the necromancer is the seer in tattered violet-black, a
+  horned skull on the staff; his risen dead are the militia rotted, a sleeve gone, ribs and a shin bare, one eye lit;
+  the skinchanger is the Elves' worker drawn out gaunt and grey with long fingers, the empty skin of the last worker it
+  was hung down its back; the vaults' sentinel is the Dwarves' rune golem in black stone, old bronze and violet
+  crystal; and the delver (Cave guides) is the archer hooded in slate with a lamp on the brow, a crystal-tipped staff
+  for the bow and a coil of rope on the back. What hangs on a body there (`drape`, `sheet`) is a thin closed sheet laid
+  just clear of it. The warlord's rig has the `behind` hint: what stands over the neck and well behind the middle of the
+  back (his banner) goes with the back, not with the head. The dead do not march: `Shambling` in `Sculpted.cs`
+  (`RigDef.Shambles`) gives the risen dead and the barrow wights a walk of their own (`Detail/DetailedUnits.Dead.cs`),
+  one leg dragged behind, the body lurching over the other, the head lolling, the arms out or hanging; a haunted ruin's
+  shade (`Motion.Drift`) leans the way it goes with its legs trailing. `scripts/ui-wildfolk-screenshots.sh` puts all
+  ten through their motions and sets the dead on militia; `--lab=drift:barrow_wight` shows the shade.
+  A colour washed over a unit (pale while molting, glowing or an illusion, green with the plague or acid, flushed red in a
+  swarm's frenzy or a blood rage) is part of what it is drawn with (`Motion.Wash`, `DetailShader.Pale` and those after it),
+  so it keeps its body and its motions; a haunted ruin's shade has a cold light of its own (`DetailShader.Ghostly`). Put to
+  sleep, a unit drops where it stands, curls up on its side and breathes, and gets up the way it went (`Motion.Asleep`,
+  `SleepSkel`, `UnitRenderer.Lying`; the dead of a barrow lie straight on their backs): `--lab=sleep:MODELS`. Scripted tests
+  read `units_washed` and `units_lying_asleep`.
+  The hauling beasts come from `scripts/restyle/haulers.py`: the caravan's grey-brown pack mule, the bay pack pony with its panniers of planks and stone, and
   the cream ox pulling a planked cart on two spoked wheels are sculpted with the Painter like the deer (a tail is
   sculpted by `tail`, from inside the haunches out, so that it is one piece with the rump and not a loose
   piece hanging behind it). The beasts keep

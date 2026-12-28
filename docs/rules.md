@@ -2942,6 +2942,38 @@ areas, and Orcs who beat a wolf keep it.
   **Whoever knocks the eyrie down** gets 60 food, 40 iron and 60 gold and its whole hoard, and Orcs or Settlers take up the
   **storm pinion** from its nest (a relic: +20 hit points, +3 damage). A harpy shot down out of the air plummets to the
   ground. All numbers are first guesses for playtesting.
+- **Gargoyles turn to stone by day** (`GargoyleTests`; `gargoyle` and `warden_gargoyle` in `data/units.json`, `stone` on a
+  unit, `UnitDef.Stone`/`StoneDef`, `UnitStore.Stone`/`Crack`, `MonsterSystem.Gargoyles.cs` (`PlaceRoosts`, `RaisePlinths`,
+  `Perched`, `Petrify`, `StartCrack`, `Disturb`, `KeepRoost`, `RoostPrey`, `Stooped`, `CarveWardens`, `KeepWardens`),
+  `CombatSystem.Damage`/`FindTarget`, `Lair.Perches`/`RoostNight`; only with day and night on, not in missions or
+  Survival): flyers that are not harpies. One **roost** for each 512 by 512 blocks of map stands on a hilltop in the hills,
+  placed after every other lair: a broken watch-post, a stone column three high with three plinths round it, and a
+  **gargoyle** crouched on each. A gargoyle is a horned thing of grey stone with bat wings and ember eyes, 160 hit points,
+  speed 6.5, crushing blows of 13 every 2.4 seconds, armour 2, sight 13; it does not bleed.
+  - **Stone by day**: a statue does nothing, and it looks like part of the ruin. Blades and arrows deal it **a quarter**
+    of their harm, hammers, clubs, workers' tools and siege stones **half again**, and it mends 4 hit points a second. No
+    one strikes at a statue on their own (only units with crushing blows pick one out); order the attack. Statues offer
+    no opening to a quick blade.
+  - **Cracking awake** (`crack`): at nightfall, or by day when a foe comes within 3 columns of one or anything hurts one,
+    the whole roost cracks, one after the other, taking 3 seconds while still stone. So a band of workers or hammers sent
+    by day gets its blows in first and the gargoyles fight it awake but at home, not in the dark.
+  - **The night's hunt** (`prowl`): by night the roost glides out over walls and water on the easiest prey within 70
+    columns (`PreyWeight`, as the harpies: workers, carts and stragglers first). Gargoyles do not fear lights, as the
+    werewolves do. The first blow out of a dive (**a stoop**) deals 75% more and knocks its prey down for 1.2 seconds; then
+    the gargoyle stays on the ground for 3.5 seconds, where swords and spears reach it, unlike a harpy that climbs away.
+  - **Dawn**: as the night ends the pack flies home and turns back to stone on its plinth. One still out when the sun is
+    up turns to stone where it is, far from home, for anyone to break.
+  - **Worth it**: each gargoyle killed pays 30 stone and 20 gold to its killer; clearing the roost pays 120 stone, 80
+    gold and 20 crystal, Orcs and Settlers take up the **Heartstone** (a relic: +30 hit points, +3 damage, +1 armour), and it
+    opens the discovery tech **Gargoyle wardens**.
+  - **Gargoyle wardens** (`wall_gargoyles` in `data/techs.json`, the `wall_gargoyles` effect, `EconomySystem.HasWallGargoyles`;
+    150 stone, 60 gold): the player's masons carve a **warden gargoyle** on each of their towers, up to 8. A warden is stone
+    as theirs are (140 hit points), cracks awake at nightfall or when a foe comes within 8 columns of its tower, falls on
+    foes within 16 columns of it and flies back to stone on the tower when none is left. A warden killed is carved again
+    a second later on a tower that still stands.
+  - **Computer players** (`AI/AiPlayer.Gargoyles.cs`, `RoostAwake`): a hunting party goes for a roost only by day and
+    leaves it at 18:30, before dusk; their defence meets gargoyles out hunting by night as any raider.
+  All numbers are first guesses for playtesting.
 - **Rockmaws burrow under the walls** (`RockmawTests`; `rockmaw` in `data/units.json`, `burrow` in its lair,
   `LairDef.Burrow`/`BurrowDef`, `maw_pit` in `data/buildings.json`, `MonsterSystem.Burrows.cs`): one **maw pit** for each
   512 by 512 blocks of map lies in the hills, a funnel of loose earth round a ring of standing teeth. Three **rockmaws**
@@ -3698,13 +3730,23 @@ takes it, so rivals race for the same prize (`Units/BountySystem.cs`, `BountyTes
 - **Claimed** by the player whose unit kills it (or beats it, for a taming faction): the gold goes into their storage
   nearest the kill, and every player is told who took it (`GameEventKind.BountyClaimed`). Killed by the wild, drowned,
   or gone off the map, the bounty is withdrawn (`GameEventKind.BountyWithdrawn`).
+- A growing den (the shade stalkers', whose pack grows every few minutes) has one bounty up at a time: once one of its
+  pack is posted, the harm the rest of the pack does goes onto that bounty (`DenBounty`, issue #665). A bounty on each
+  stalker that grew up made 16 to 39 alerts a match and a steady trickle of gold.
 - At most 5 are up at once (`MostPosted`). A new one worth more than the cheapest one up takes its place, and that one
   is withdrawn.
 - **Armies** take a hunt as a goal (*Hunt bounties*, `ArmyGoal.HuntBounties`, `ArmySystem.Bounties.cs`): the army waits
   at its spot and goes after the wanted monsters within 64 columns of it (`BountyReach`), the richest it can beat first.
   It weighs each before it goes: its soldiers that can reach the monster (only shots reach a flyer; a dragon wants 16 of
   them) must outweigh the monster and the wild beasts within 10 columns of it by half again (`BountyOdds`, hit points
-  together times damage a second together, `CanBeat`); once on a hunt it keeps on while it outweighs them at all. It goes
+  together times damage a second together, `CanBeat`). Damage is weighed as the blows land (`BlowsOn`): through the
+  other side's armour, with the role table and weaknesses (a shade lets most of a weapon through); a monster's sweeping
+  blow strikes 1 soldier plus 2 for every column it sweeps (`SplashHits`), and each boss move strikes everyone in its
+  ring as often as it comes round (those kept for when it is wounded count half); the monsters' healing in the fight
+  comes off the army's damage, and no more than 10 soldiers a monster strike it hand to hand at once (`MeleeRoom`; all
+  shots count). Weighed by bare damage, 14 spearmen took on a stone giant and none came home; now spearmen alone never
+  take it on, and an army of about 110 spearmen and archers does, and wins. Once on a hunt it keeps on while it weighs
+  at least 60% of them (`KeepOdds`): an army walking off a fight at grips is chased down. It goes
   where it sees the monster, else where the board says it was last seen; got there and seeing nothing, it gives that one
   up until the monster is seen doing harm somewhere else. Monsters at sea and under the ground are not for it.
 - **Computer players** (Easy up) send their hunting parties at a lair they know of with a bounty on one of its pack

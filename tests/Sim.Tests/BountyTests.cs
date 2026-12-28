@@ -156,6 +156,58 @@ public class BountyTests
     }
 
     [Fact]
+    public void AnArmyWeighsAMonstersArmourSweepAndBossMovesAndHowManyCanStrikeIt()
+    {
+        // Weighed by the bare damage on the cards, 14 spearmen looked a match for a stone giant: they hardly scratched
+        // it (armour 4, a sweeping blow, a ground slam) and none came home. Spearmen alone never take it on now.
+        var (sim, _) = Town();
+        int giant = sim.SpawnUnit(Wild, "stone_giant", 100, 100);
+        var men = Enumerable.Range(0, 60).Select(k => sim.SpawnUnit(0, "spearman", 20 + k % 10 * 2, 40 + k / 10 * 2)).ToArray();
+        sim.Schedule(sim.Tick, new ArmyCommand(0, men.Take(14).ToArray(), 0));
+        sim.Step();
+        var army = sim.Armies.All.Last();
+        Assert.False(sim.Armies.CanBeat(army, I(sim, giant)));
+        sim.Schedule(sim.Tick, new ArmyCommand(0, men, 0));
+        sim.Step();
+        Assert.False(sim.Armies.CanBeat(sim.Armies.All.Last(), I(sim, giant)), "no room round it for 60 blades");
+
+        // Its armour counts: a spearman's thrust does less to it than to a wolf, and its sweep strikes several at once.
+        var c = sim.Content;
+        Assert.True(sim.Armies.BlowsOn(c.Unit("spearman"), c.Unit("stone_giant")) < sim.Armies.BlowsOn(c.Unit("spearman"), c.Unit("wolf")));
+        Assert.Equal(5, ArmySystem.SplashHits(c.Unit("stone_giant").Splash, 20));
+        Assert.Equal(1, ArmySystem.SplashHits(c.Unit("wolf").Splash, 20));
+
+        // A werewolf is still a fair hunt for a handful.
+        int wolf = sim.SpawnUnit(Wild, "werewolf", 60, 100);
+        sim.Schedule(sim.Tick, new ArmyCommand(0, men.Take(8).ToArray(), 0));
+        sim.Step();
+        Assert.True(sim.Armies.CanBeat(sim.Armies.All.Last(), I(sim, wolf)));
+    }
+
+    [Fact]
+    public void AGrowingDenHasOneBountyUpThatTheWholePacksHarmFeeds()
+    {
+        // Issue #665: a bounty on every shade stalker that grew up flooded the board. One for the den at a time now.
+        var (sim, _) = Town();
+        var lair = sim.Monsters.Place(sim.Content.Unit("shade_stalker"), 70, 70)!;
+        Assert.True(lair.Pack.Count >= 3);
+        var men = Enumerable.Range(0, 6).Select(k => sim.SpawnUnit(0, "spearman", 64 + k % 3 * 2, 66 + k / 3 * 2)).ToArray();
+        foreach (int id in men) sim.Units.Hp[I(sim, id)] = 100000; // nobody dies, so the pack keeps doing harm
+        foreach (int id in lair.Pack) sim.Units.Hp[I(sim, id)] = 100000;
+        sim.Schedule(sim.Tick, new AttackMoveCommand(0, men, 70, 70));
+
+        RunUntil(sim, () => sim.Bounties.Posted.Count > 0, 120 * Tps, "a stalker is posted");
+        var b = Assert.Single(sim.Bounties.Posted);
+        Assert.Contains(b.Target, lair.Pack);
+        int harm = b.Harm;
+        sim.Run(30 * Tps);
+        Assert.Single(sim.Bounties.Posted);
+        Assert.Same(b, sim.Bounties.Posted[0]);
+        Assert.True(b.Harm > harm + BountySystem.PostAtHarm, $"the pack's harm feeds it: {harm} then {b.Harm}");
+        Assert.Equal(1, sim.Bounties.PostedCount);
+    }
+
+    [Fact]
     public void AGnollRaidIsNotPostedAsItSetsOut()
     {
         // Raids come often; a bounty on every one paid a steady trickle of gold. A raider is posted only once it has

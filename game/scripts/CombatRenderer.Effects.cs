@@ -624,6 +624,7 @@ void fragment() {
         DrawPowers(); // faction powers coming down and landing (CombatRenderer.Powers.cs)
         DrawCovens(); // witch covens brewing, their curses landing and lying on towns, the hexed (CombatRenderer.Coven.cs)
         DrawColossi(); // colossi coming and toppling (CombatRenderer.Colossi.cs)
+        DrawGargoyles(); // gargoyles cracking awake and turning to stone (CombatRenderer.Gargoyles.cs)
         DrawDuels(); // hero duels: challenges, the ring, parries, the finishing move (CombatRenderer.Duels.cs)
         DrawBossMoves(); // bosses' warning rings, their moves landing, and a boss cracked open (CombatRenderer.Bosses.cs)
         DrawThrows(); // the boulders and the fire their moves throw (CombatRenderer.Throws.cs)

@@ -30,6 +30,13 @@ public static partial class Sculpted
         return def;
     }
 
+    /// <summary>One of the walking dead (<see cref="RigDef.Shambles"/>).</summary>
+    private static RigDef Shambling(RigDef def)
+    {
+        def.Shambles = true;
+        return def;
+    }
+
     private static readonly FineMaterial OrcSkin = M(0.5f, 0.7f, 0.3f), OrcSkinDark = M(0.39f, 0.57f, 0.23f), OrcSkinLight = M(0.6f, 0.78f, 0.37f);
     private static readonly FineMaterial OrcEye = new(new Color(1f, 0.28f, 0.1f), Surface.Glow);
     private static readonly FineMaterial Bone = M(0.9f, 0.86f, 0.72f), BoneDark = M(0.74f, 0.69f, 0.55f);
@@ -227,7 +234,7 @@ public static partial class Sculpted
         ["gnoll"] = Low("gnoll"),
         // The barrow wight (scripts/restyle/wight.py, no Meshy model): the knight's low-poly model and rig repainted as a
         // dead knight in rusted mail and grave cloth, its eyes lit a cold blue (cut into limbs as a person is).
-        ["barrow_wight"] = Low("barrow_wight"),
+        ["barrow_wight"] = Shambling(Low("barrow_wight")),
         // The werewolf (scripts/restyle/werewolf.py, no Meshy model): the low-poly gnoll a third as tall again, its flail
         // gone, repainted grey with a dark mane and silver eyes lit; rigged as the gnoll is.
         ["werewolf"] = Low("werewolf", 1.6f, 1.5f),
@@ -261,6 +268,11 @@ public static partial class Sculpted
         // The harpy (scripts/restyle/harpy.py, no Meshy model): a lean bird-woman sculpted at the Meshy scale, her arms her
         // wings (grey feathers hanging behind each arm), rigged as a person is so the wings beat as the arms spread (Flap).
         ["harpy"] = Low("harpy"),
+        // The gargoyle (scripts/restyle/gargoyle.py, no Meshy model): living stone, ram-horned, its wings of stone membrane
+        // behind its arms (rigged so they beat as the arms spread, as the harpy's), its eyes and the cracks in its hide
+        // glowing like embers; by day the same shape weathered pale with lichen and dead eyes (DetailedUnits.Perch.cs).
+        ["gargoyle"] = LowLit("gargoyle", Color.Color8(255, 122, 30), Color.Color8(255, 184, 74)),
+        ["gargoyle_stone"] = Low("gargoyle_stone"),
         // The dragon, a wyvern sculpted in scripts/restyle/dragon.py: amber eyes and the fire in its throat lit; long, slow
         // strides. On the ground it goes on all fours, its folded wings its forelegs (DetailedUnits.Wyvern.cs, issue #578).
         ["dragon"] = OnAllFours(LowLit("dragon", 2.6f, 1.6f, Color.Color8(255, 196, 54), Color.Color8(255, 112, 28))),
@@ -272,6 +284,22 @@ public static partial class Sculpted
         // The pirates (no Meshy model): the Settlers' rigged foreman reshaped (scripts/restyle/reshape.py) into a man in a
         // red headscarf, an eyepatch and a striped shirt, a cutlass in the fist, so he moves on bones.
         ["pirate"] = LowLit("pirate"),
+        // The warlord and his four marauders (scripts/restyle/wildfolk.py, no Meshy model): the Settlers' breachmaster,
+        // wolfheart, spearman, militia and ranger made a warband in rust red, black iron, hide and horns, each with the
+        // gear of what he is; the warlord's eyes burning through his helm's slit, his banner on his back.
+        ["warlord"] = LowLit("warlord", 1.5f, 1.4f, Color.Color8(255, 140, 38)),
+        ["marauder"] = LowLit("marauder"),
+        ["marauder_shield"] = LowLit("marauder_shield"),
+        ["marauder_pike"] = LowLit("marauder_pike"),
+        ["marauder_bow"] = LowLit("marauder_bow"),
+        // From the same script: the necromancer (the seer in black, a horned skull on his staff, its eyes and his burning
+        // green), his risen dead (the militia rotted, ribs bare, one eye lit), the skinchanger (the Elves' worker drawn out
+        // gaunt and grey, a worker's empty skin down its back) and the vaults' sentinel (the rune golem in black stone, old
+        // bronze and violet crystal).
+        ["necromancer"] = LowLit("necromancer", WitchLight),
+        ["risen_dead"] = Shambling(LowLit("risen_dead", WitchLight)),
+        ["skinchanger"] = LowLit("skinchanger", Color.Color8(255, 246, 200)),
+        ["vault_sentinel"] = LowLit("vault_sentinel", 2.2f, 1.6f, Color.Color8(180, 120, 255)),
         // The rarer ones still sculpted (issue #303, scripts/restyle/monsters.py) at the Meshy models' scale in their noisy,
         // hand-painted way: the cave wyrm, the blight horror and the dusk tree's warden; the wyrm's crystals and the
         // warden's veins and specks lit.
@@ -291,11 +319,11 @@ public static partial class Sculpted
         ["bombard_ship"] = ShipImportedRig("bombard_ship", "res://models/bombard_ship.vox.gz", 14, 2, ShipLamp),
         // The pirates' sloop (scripts/restyle/ships.py): tarred black, a black sail with a bone-white skull.
         ["pirate_sloop"] = ShipImportedRig("pirate_sloop", "res://models/pirate_sloop.vox.gz", 9, 2, ShipLamp),
-        // The last units in the old block look (scripts/restyle/haulers.py): the delver is Sawyer's pathfinder dressed
-        // for the deep caves, its brow lamp and crystal staff lit; the caravan's mule, the pack pony and the ox cart
-        // are sculpted in the same hand-painted way and keep their owner's colour on bags, cloth and cover.
-        ["delver"] = LowLit("delver",
-            Color.Color8(255, 236, 150), Color.Color8(176, 120, 255), Color.Color8(222, 196, 255)),
+        // The last units in the old block look: the delver (scripts/restyle/wildfolk.py) is the archer dressed for the deep
+        // caves, his brow lamp and crystal staff lit; the caravan's mule, the pack pony and the ox cart
+        // (scripts/restyle/haulers.py) are sculpted in the same hand-painted way and keep their owner's colour on bags,
+        // cloth and cover.
+        ["delver"] = LowLit("delver", Color.Color8(255, 236, 150), Color.Color8(180, 120, 255)),
         ["caravan"] = LowLit("caravan", 1.3f, 1f),
         ["pack_pony"] = LowLit("pack_pony", 1.2f, 1f),
         ["cart"] = LowLit("cart", 1.6f, 0.4f),
@@ -313,6 +341,7 @@ public static partial class Sculpted
     };
 
     private static readonly Color GoblinEye = Color.Color8(255, 220, 40);
+    private static readonly Color WitchLight = Color.Color8(115, 255, 128);
     private static readonly Color BlightEye = Color.Color8(255, 82, 26);
     private static readonly Color BlightVein = Color.Color8(170, 70, 232), BlightVeinLight = Color.Color8(214, 150, 255);
 

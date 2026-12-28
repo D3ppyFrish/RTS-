@@ -83,6 +83,8 @@ public sealed class RigDef
     /// tail left lying along the ground (UnitRenderer.OnATail).
     /// </summary>
     public bool Tail;
+    /// <summary>One of the walking dead: it shambles, a leg dragged behind it, rather than marches (DetailedUnits.Dead.cs).</summary>
+    public bool Shambles;
     /// <summary>Whether far out it is drawn in voxels four units across, for a model with no plain one (<see cref="UnitModels"/>).</summary>
     public bool Far;
     /// <summary>The file an imported model comes from, so it can be cut into limbs (see <see cref="Sculpted.CutLimbs"/>).</summary>
@@ -197,6 +199,8 @@ public partial class DetailedUnits : Node3D
         public float StrideMetres, LegSwing, ArmSwing, Lean, Bob, Blow;
         /// <summary>On all fours on the ground (<see cref="RigDef.Fours"/>).</summary>
         public bool Fours;
+        /// <summary>It shambles rather than walks (<see cref="RigDef.Shambles"/>).</summary>
+        public bool Shambles;
         /// <summary>The side (+1 or -1 along x) its weapon arm is on, and the side of the leg that leads the walk (<see cref="Role.LegA"/>).</summary>
         public float WeaponSide = 1f, LegSide = -1f;
         /// <summary>How high its hips are (metres); 0 with no legs of its own.</summary>
@@ -368,7 +372,7 @@ public partial class DetailedUnits : Node3D
             {
                 Roles = def.Roles, Pivots = pivots, Levels = levels.ToArray(),
                 StrideMetres = def.StrideBlocks * ChunkMesher.BlockSize, LegSwing = def.LegSwing, ArmSwing = def.ArmSwing,
-                Lean = def.Lean, Bob = def.Bob * Sculpt.UnitSize, Blow = def.Blow, Fours = def.Fours,
+                Lean = def.Lean, Bob = def.Bob * Sculpt.UnitSize, Blow = def.Blow, Fours = def.Fours, Shambles = def.Shambles,
                 Skel = def.Bones is { } bones ? MakeSkel(bones) : null,
                 Beast = def.Beast is { } beast ? MakeBeast(beast) : null,
                 Crawler = def.Crawler is { } crawler ? MakeCrawler(crawler) : null,
@@ -442,6 +446,7 @@ public partial class DetailedUnits : Node3D
     {
         Drawn = 0;
         DrawnFine = 0;
+        _washedNow = _asleepNow = 0;
         _delta = Math.Clamp(delta, 0.0001f, 0.1f);
         _frameNo++;
         Shafts.Clear();
@@ -502,7 +507,7 @@ public partial class DetailedUnits : Node3D
         }
     }
 
-    private static void Write(Batch b, float m00, float m01, float m02, float ox, float m10, float m11, float m12, float oy,
+    private void Write(Batch b, float m00, float m01, float m02, float ox, float m10, float m11, float m12, float oy,
         float m20, float m21, float m22, float oz, Color tint)
     {
         // Capacity from our own buffer: asking the MultiMesh is a call into the engine, costly per part.
@@ -518,7 +523,7 @@ public partial class DetailedUnits : Node3D
         buf[o + 4] = m10; buf[o + 5] = m11; buf[o + 6] = m12; buf[o + 7] = oy;
         buf[o + 8] = m20; buf[o + 9] = m21; buf[o + 10] = m22; buf[o + 11] = oz;
         buf[o + 12] = 1; buf[o + 13] = 1; buf[o + 14] = 1; buf[o + 15] = 1;
-        buf[o + 16] = tint.R; buf[o + 17] = tint.G; buf[o + 18] = tint.B; buf[o + 19] = 1;
+        buf[o + 16] = tint.R; buf[o + 17] = tint.G; buf[o + 18] = tint.B; buf[o + 19] = _wash;
     }
 
     // ---- Models -------------------------------------------------------------------------------------

@@ -85,6 +85,7 @@ public sealed partial class AiPlayer
         // A barrow's dead rise again however often they are killed: only a party with a unit that heals, to say the rite at
         // it, goes (see MonsterSystem.Barrows.cs).
         if (def.Barrow != null && !HasHealer(sim)) return false;
+        if (RoostAwake(sim, lair)) return false; // a gargoyle roost only by day, while it is stone (AiPlayer.Gargoyles.cs)
         return !Smart || LairKnown(sim, lair) || Raider(lair); // a camp that raided it is known (AiPlayer.Raided.cs)
     }
 
@@ -191,6 +192,12 @@ public sealed partial class AiPlayer
             HuntsBrokenOff++;
             _shunned.Add((lair.Id, sim.Tick + ShunTicks));
             Note(sim, $"its hunting party breaks off from the {lair.Monster.Name} lair: {worth / 1000}k left against {pack / 1000}k");
+            EndHunt(sim, hall, issue, home: true);
+            return;
+        }
+        if (RoostAwake(sim, lair))
+        {
+            Note(sim, $"its hunting party leaves the {lair.Monster.Name} roost before nightfall");
             EndHunt(sim, hall, issue, home: true);
             return;
         }
