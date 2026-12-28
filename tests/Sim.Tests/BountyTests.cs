@@ -185,6 +185,29 @@ public class BountyTests
     }
 
     [Fact]
+    public void AGrowingDenHasOneBountyUpThatTheWholePacksHarmFeeds()
+    {
+        // Issue #665: a bounty on every shade stalker that grew up flooded the board. One for the den at a time now.
+        var (sim, _) = Town();
+        var lair = sim.Monsters.Place(sim.Content.Unit("shade_stalker"), 70, 70)!;
+        Assert.True(lair.Pack.Count >= 3);
+        var men = Enumerable.Range(0, 6).Select(k => sim.SpawnUnit(0, "spearman", 64 + k % 3 * 2, 66 + k / 3 * 2)).ToArray();
+        foreach (int id in men) sim.Units.Hp[I(sim, id)] = 100000; // nobody dies, so the pack keeps doing harm
+        foreach (int id in lair.Pack) sim.Units.Hp[I(sim, id)] = 100000;
+        sim.Schedule(sim.Tick, new AttackMoveCommand(0, men, 70, 70));
+
+        RunUntil(sim, () => sim.Bounties.Posted.Count > 0, 120 * Tps, "a stalker is posted");
+        var b = Assert.Single(sim.Bounties.Posted);
+        Assert.Contains(b.Target, lair.Pack);
+        int harm = b.Harm;
+        sim.Run(30 * Tps);
+        Assert.Single(sim.Bounties.Posted);
+        Assert.Same(b, sim.Bounties.Posted[0]);
+        Assert.True(b.Harm > harm + BountySystem.PostAtHarm, $"the pack's harm feeds it: {harm} then {b.Harm}");
+        Assert.Equal(1, sim.Bounties.PostedCount);
+    }
+
+    [Fact]
     public void AGnollRaidIsNotPostedAsItSetsOut()
     {
         // Raids come often; a bounty on every one paid a steady trickle of gold. A raider is posted only once it has

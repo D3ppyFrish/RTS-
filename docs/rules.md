@@ -3698,6 +3698,9 @@ takes it, so rivals race for the same prize (`Units/BountySystem.cs`, `BountyTes
 - **Claimed** by the player whose unit kills it (or beats it, for a taming faction): the gold goes into their storage
   nearest the kill, and every player is told who took it (`GameEventKind.BountyClaimed`). Killed by the wild, drowned,
   or gone off the map, the bounty is withdrawn (`GameEventKind.BountyWithdrawn`).
+- A growing den (the shade stalkers', whose pack grows every few minutes) has one bounty up at a time: once one of its
+  pack is posted, the harm the rest of the pack does goes onto that bounty (`DenBounty`, issue #665). A bounty on each
+  stalker that grew up made 16 to 39 alerts a match and a steady trickle of gold.
 - At most 5 are up at once (`MostPosted`). A new one worth more than the cheapest one up takes its place, and that one
   is withdrawn.
 - **Armies** take a hunt as a goal (*Hunt bounties*, `ArmyGoal.HuntBounties`, `ArmySystem.Bounties.cs`): the army waits
