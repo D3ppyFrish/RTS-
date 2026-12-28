@@ -142,12 +142,13 @@ LEG_L, LEG_R, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6
 # thin sheets that grow from the back and stand out behind and beside the body are wings of their own (a fairy's), a
 # part each side, not the chest's or the head's (see backwings). rider: someone sits astride its neck (the giant
 # rider's orc): the rider is taken off first (astride) and the mount under it rigged as a person, the rider three parts
-# more on the mount's chest. nowrist: its hands hold nothing however big its fists are, and stay on their forearms.
+# more on the mount's chest. behind: what stands over the neck farther than that share of its height behind the body's
+# middle is carried on the back (the warlord's banner), not the head's. nowrist: its hands hold nothing however big its fists are, and stay on their forearms.
 HINTS = {'sprite': {'backwings': True}, 'wisp': {'backwings': True}, 'thorn_knight': {'backwings': True},
          'fey_worker': {'backwings': True}, 'fey_healer': {'backwings': True}, 'fey_sapper': {'backwings': True}, 'enchanter': {'backwings': True},
          'glider': {'wings': True, 'thick': 0.03}, 'dragon': {'wings': True, 'thick': 0.02}, 'skyreaver': {'wings': True, 'thick': 0.035}, 'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
          'gnoll': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}, 'werewolf': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16},
-         'witch': {'hat': 0.17}, 'giant_rider': {'rider': True, 'nowrist': True, 'neck': 1.0, 'nod': 1.4, 'headw': 0.11}}
+         'witch': {'hat': 0.17}, 'warlord': {'hat': 0.4, 'behind': 0.15}, 'giant_rider': {'rider': True, 'nowrist': True, 'neck': 1.0, 'nod': 1.4, 'headw': 0.11}}
 
 def unlimbed():
     """The models the game draws in one piece (Unlimbed in Sculpted.Limbs.cs): --all leaves them alone."""
@@ -381,6 +382,9 @@ def rig(name, hints=None, debug=False):
     X, Y, Z = F.shape
     lo, h, cx, cz = frame(F)
     if 'hat' in hints: h = int(round(h * (1 - hints['hat'])))
+    if 'behind' in hints:                                    # its middle by its own shoulders, not by what stands over them
+        m = np.nonzero(F[int(cx - 0.1 * h):int(cx + 0.1 * h) + 1, int(lo + 0.74 * h):int(lo + 0.88 * h) + 1, :])[2]
+        cz = np.median(m)
     R.lo, R.h, R.cx, R.cz = lo, h, cx, cz
     r = max(2, int(round(hints.get('thick', 0.016) * h)))
     T = opened(F, r)
@@ -697,6 +701,11 @@ def rig(name, hints=None, debug=False):
                 R.notes.append(f'head: {took} behind it left to the body')
                 break
     R.Lthick = L.copy()
+    # a banner on the back is the trunk's however high over the head it stands
+    if 'behind' in hints:
+        m = F & (np.arange(Y)[None, :, None] > ny) & (zs[:, None, :] < cz - hints['behind'] * h)
+        L[m] = TORSO
+        R.notes.append(f'back: {int(m.sum())} over the neck and behind it left to the body')
     # the head's middle and how far it reaches, for telling what is the head's from what only stands by it
     hx, hy, hz = np.nonzero(L == HEAD)
     headc = np.array([hx.mean(), hy.mean(), hz.mean()]) if len(hx) else None
@@ -795,6 +804,7 @@ def rig(name, hints=None, debug=False):
         # what stands on that head (ears, a mane, a hat and the hood under it) goes with it, cut on the same slope
         up = np.arange(Y)[None, :, None] > ny - nod * (np.arange(Z)[None, None, :] - cz)
         worn = (L == TORSO) & up & (np.abs(np.arange(X)[:, None, None] - cx) <= wc)
+        if 'behind' in hints: worn[:, :, :max(0, int(np.ceil(cz - hints['behind'] * h)))] = False
         L[worn] = HEAD
         if worn.any(): R.notes.append('head: %d of what stands on it with it' % worn.sum())
     R.obj = obj

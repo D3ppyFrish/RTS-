@@ -111,7 +111,7 @@ public partial class UnitRenderer : Node3D
     /// <summary>
     /// A model put through its motions where it stands (--poses, --falls, --lab): scenery, to look at how units move.
     /// <see cref="Mode"/>: "strike" strikes over and over, a blow every <see cref="Period"/> seconds, one with a
-    /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot;
+    /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot; "drift" is a shade's way of going;
     /// "fly" flies, diving now and then; "land" comes down, walks and takes off again (a flyer: <see cref="DetailedUnits.Motion.Fly"/>);
     /// "moves" winds up and lands a boss's telegraphed moves in turn: its own (<see cref="Moves"/>), or one of each of
     /// the three kinds (<see cref="MoveLoopSeconds"/> each);
@@ -285,6 +285,9 @@ public partial class UnitRenderer : Node3D
 
     /// <summary>For scripted tests: models with wings on their backs drawn with them on bones, and their wing beats (see <see cref="DetailedUnits.DescribeWings"/>).</summary>
     public string DescribeWings() => _detail.DescribeWings();
+
+    /// <summary>For scripted tests: the walking dead drawn shambling and the shades drawn adrift (see <see cref="DetailedUnits.DescribeDead"/>).</summary>
+    public string DescribeDead() => _detail.DescribeDead();
 
     /// <summary>For scripted tests: riders astride a neck drawn on their bones and what they were drawn doing (see <see cref="DetailedUnits.DescribeAstride"/>).</summary>
     public string DescribeAstride() => _detail.DescribeAstride();
@@ -1349,6 +1352,7 @@ void fragment() {
                 (mo.Kneel, mo.Bound) = _captiveById.TryGetValue(id, out var cap) ? (cap.Kneel, cap.Bound) : (0f, 0f);
                 if (mo.Kneel > 0f) at.Y += 0.35f * mo.Kneel * bs; // the detailed rig kneels on its own legs
                 mo.Tumble = tumble;
+                mo.Drift = def.Incorporeal > 0 ? 1f : 0f;
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
                 {
                     // A stroke of an axe at a tree bites into the trunk where its head comes down.
@@ -1462,6 +1466,15 @@ void fragment() {
                 mo.Walk = Mathf.PosMod(t * pace, Mathf.Tau);
                 mo.Speed = LabSpeed;
                 return (mo, 0);
+            case "drift":
+            {
+                // A restless shade: hanging where it is, then going, and hanging again.
+                float u = Mathf.PosMod(t, 6f);
+                mo.Drift = 1f;
+                mo.Stride = Mathf.SmoothStep(1.5f, 2.1f, u) * (1f - Mathf.SmoothStep(5f, 5.6f, u));
+                mo.Speed = LabSpeed * mo.Stride;
+                return (mo, 0);
+            }
             case "paces":
             {
                 // From a slow walk up to the lab's speed, a step up every two and a half seconds: each gait of a beast in turn.

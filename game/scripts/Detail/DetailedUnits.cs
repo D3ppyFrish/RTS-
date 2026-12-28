@@ -83,6 +83,8 @@ public sealed class RigDef
     /// tail left lying along the ground (UnitRenderer.OnATail).
     /// </summary>
     public bool Tail;
+    /// <summary>One of the walking dead: it shambles, a leg dragged behind it, rather than marches (DetailedUnits.Dead.cs).</summary>
+    public bool Shambles;
     /// <summary>Whether far out it is drawn in voxels four units across, for a model with no plain one (<see cref="UnitModels"/>).</summary>
     public bool Far;
     /// <summary>The file an imported model comes from, so it can be cut into limbs (see <see cref="Sculpted.CutLimbs"/>).</summary>
@@ -197,6 +199,8 @@ public partial class DetailedUnits : Node3D
         public float StrideMetres, LegSwing, ArmSwing, Lean, Bob, Blow;
         /// <summary>On all fours on the ground (<see cref="RigDef.Fours"/>).</summary>
         public bool Fours;
+        /// <summary>It shambles rather than walks (<see cref="RigDef.Shambles"/>).</summary>
+        public bool Shambles;
         /// <summary>The side (+1 or -1 along x) its weapon arm is on, and the side of the leg that leads the walk (<see cref="Role.LegA"/>).</summary>
         public float WeaponSide = 1f, LegSide = -1f;
         /// <summary>How high its hips are (metres); 0 with no legs of its own.</summary>
@@ -368,7 +372,7 @@ public partial class DetailedUnits : Node3D
             {
                 Roles = def.Roles, Pivots = pivots, Levels = levels.ToArray(),
                 StrideMetres = def.StrideBlocks * ChunkMesher.BlockSize, LegSwing = def.LegSwing, ArmSwing = def.ArmSwing,
-                Lean = def.Lean, Bob = def.Bob * Sculpt.UnitSize, Blow = def.Blow, Fours = def.Fours,
+                Lean = def.Lean, Bob = def.Bob * Sculpt.UnitSize, Blow = def.Blow, Fours = def.Fours, Shambles = def.Shambles,
                 Skel = def.Bones is { } bones ? MakeSkel(bones) : null,
                 Beast = def.Beast is { } beast ? MakeBeast(beast) : null,
                 Crawler = def.Crawler is { } crawler ? MakeCrawler(crawler) : null,

@@ -76,6 +76,8 @@ public partial class DetailedUnits
         public float Fly, Dive;
         /// <summary>A prisoner (see <c>DetailedUnits.Captive.cs</c>): how far down on one knee it is, and how far its hands are bound behind it rather than up (0..1).</summary>
         public float Kneel, Bound;
+        /// <summary>A restless shade, which does not walk but hangs in the air: how far it drifts (0..1; see <c>DetailedUnits.Dead.cs</c>).</summary>
+        public float Drift;
         /// <summary>How far through a dive out of harm it is (0..1; 0 for none): a forward roll (see <c>DetailedUnits.Dodge.cs</c>).</summary>
         public float Tumble;
         /// <summary>

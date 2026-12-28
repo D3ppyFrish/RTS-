@@ -805,7 +805,10 @@ public partial class DetailedUnits
         float guard = Math.Max(m.Guard, m.Jolt);
         // Walking: each foot carried back along the ground and swung forward again, the hips riding over them and turning
         // with the stride, the chest and arms turning against the hips, leaning into a run.
-        if (s > 0f && sk.HasLegs)
+        bool shambles = rig.Shambles && sk.HasLegs, adrift = m.Drift > 0f && sk.HasLegs;
+        if (s > 0f && adrift) { }
+        else if (s > 0f && shambles) Shamble(sk, rig, in m, id, phase, in gait, ref g);
+        else if (s > 0f && sk.HasLegs)
         {
             float run = gait.Run;
             float u = phase / MathF.Tau;
@@ -864,6 +867,9 @@ public partial class DetailedUnits
             j.Turn += 0.22f * look * still * (1f - m.Fight);
             j.Tilt += 0.03f * shift * still;
         }
+        // The walking dead, and a shade adrift (DetailedUnits.Dead.cs).
+        if (adrift) Drift(sk, in m, time, id, ref j);
+        else if (shambles) Slouch(sk, in m, time, id, ref j);
         // A wyvern on all fours fights as a beast (OnAllFours), not as a person with a weapon.
         bool fours = rig.Fours && sk.HasLegs;
         if (m.Fight > 0f && !fours)
@@ -1456,12 +1462,14 @@ public partial class DetailedUnits
         if (!_puppets.TryGetValue(id, out var puppet)) _puppets[id] = puppet = new Puppet { Frame = -10, Phase = Chance(id, 7) * MathF.Tau };
         bool fresh = puppet.Frame != _frameNo - 1 || puppet.Rig != rig, again = puppet.Frame == _frameNo;
         // Its legs go round as fast as the ground goes by.
-        var gait = GaitAt(sk, m.Speed);
+        var gait = rig.Shambles ? ShambleAt(sk, m.Speed) : GaitAt(sk, m.Speed);
+        float was = puppet.Phase;
         if (!again) puppet.Phase = Mathf.PosMod(puppet.Phase + m.Speed * _delta * MathF.Tau / gait.Stride, MathF.Tau);
         var want = default(Pose);
         var stride = default(Pose);
         var feel = Feel.Alive;
         AimSkel(rig, sk, in m, time, id, puppet.Phase, in gait, ref want, ref stride, ref feel);
+        if (!again && m.Death == null && (rig.Shambles || m.Drift > 0f)) CountDead(in m, rig.Shambles, puppet.Phase < was);
         if (fresh)
         {
             // Not drawn last frame (new, or back in view): it takes up its pose as it is.
