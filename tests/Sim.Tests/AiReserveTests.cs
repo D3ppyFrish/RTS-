@@ -136,4 +136,22 @@ public class AiReserveTests
         Assert.True(Play(sim, ai, () => ai.JointArmies.Count > 0, 4 * 60 * Tps), Story(ai));
         Assert.Equal(0, ai.Reserves);
     }
+
+    [Fact]
+    public void AHardWaveThatGetsNoNearerForMinutesGivesUpAndComesHome()
+    {
+        var (sim, ai) = Scene(AiLevel.Hard, 30);
+        // A sheer ring of rock round their town, 6 high and no way through: the wave can walk no nearer than its foot.
+        for (int x = 130; x < 192; x++)
+        for (int z = 56; z <= 136; z++)
+        {
+            int d = Math.Max(Math.Abs(x - 170), Math.Abs(z - 96));
+            if (d is >= 36 and <= 38)
+                for (int y = Ground + 1; y <= Ground + 6; y++) sim.World.Set(x, y, z, BlockType.Stone);
+        }
+        Assert.True(Play(sim, ai, () => ai.Wave.Count > 0, 4 * 60 * Tps), Story(ai));
+        Assert.True(Play(sim, ai, () => ai.Journal.Any(j => j.Text.Contains("has got no nearer")), AiPlayer.WaveStuckTicks + 4 * 60 * Tps), Story(ai));
+        Assert.Contains(ai.Journal, j => j.Text.Contains("gives up and comes home"));
+        Assert.Empty(ai.Wave);
+    }
 }

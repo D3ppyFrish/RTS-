@@ -6,7 +6,7 @@ using Rts.Sim.Units;
 namespace Rts.Sim.AI;
 
 // The reserve (Hard; issue #681, see "Reserve" under Winning and computer players in docs/rules.md): a single wave (one not split
-// into a joint attack, walking to a town it knows of or looking for one) holds back ReservePercent of its soldiers, its fastest that are not machines
+// into a joint attack, walking to a town it knows of) holds back ReservePercent of its soldiers, its fastest that are not machines
 // or heroes. They follow the wave ReserveTrail columns behind it, on the way it came. When the wave's fight turns against it, the
 // wave calls for help (AiPlayer.Relief.cs) and the reserve is the first sent: formed into an army, it comes round the enemy's
 // flank or rear and falls on them, and the side it falls on hears the horn and sees it coming as for any relief. If the wave wins
@@ -46,12 +46,14 @@ public sealed partial class AiPlayer
     public int Reserves { get; private set; }
 
     /// <summary>
-    /// Hard: takes the reserve out of a single <paramref name="wave"/> about to set out for (gx, gz) (a building it knows of, or
-    /// where it guesses their town is), unless it is too small, its final push (which holds nothing back), or must go by ship. Those taken are left out of <paramref name="wave"/>.
+    /// Hard: takes the reserve out of a single <paramref name="wave"/> about to set out for (gx, gz) (a building it knows of), unless it is too small, its final push (which holds nothing back), or must go by ship. Those taken are left out of <paramref name="wave"/>.
     /// </summary>
     private void HoldReserve(Simulation sim, List<int> wave, int gx, int gz, int building)
     {
-        if (!Hard || Pushing || wave.Count < ReserveFrom) return;
+        // Not for a wave sent to where it guesses their town is: tried, Hard's first waves on the default map are of that kind,
+        // and without a fifth of them they were beaten at the town they found (the reserve never called, the blows that wore
+        // them down coming from towers and walls): Hard won one match of the 20-seed check fewer.
+        if (!Hard || Pushing || building == 0 || wave.Count < ReserveFrom) return;
         var u = sim.Units;
         var (cx, cz) = Centroid(sim, wave);
         if (ByLandFar(sim, sim.Walkable.NearestNode(cx, cz, -1), gx, gz)) return; // across the water: the wave goes as one
