@@ -261,4 +261,52 @@ public class ArmyRescueTests
         }
         Assert.Equal(Play(), Play());
     }
+
+    /// <summary>
+    /// A monster has no flank to turn and armies never fall back from one, so an army at grips with one watches how the fight
+    /// goes: losing its soldiers faster than it wears the stone giant down, it calls, and another army near enough marches
+    /// straight at the giant and falls on it.
+    /// </summary>
+    [Fact]
+    public void AnArmyLosingToAGiantCallsAndAnotherMarchesStraightAtIt()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(200, 16, 200, 3));
+        sim.Fog = false;
+        sim.Economy.PlaceFinished(0, sim.Content.Building("town_hall"), 10, 10);
+        var lair = sim.Monsters.Place(sim.Content.Unit("stone_giant"), 120, 120)!;
+        int giant = lair.Pack[0];
+        var weak = Form(sim, 0, 12, 100, 104, "archer");
+        var helper = Form(sim, 0, 24, 76, 100);
+        Goal(sim, helper, ArmyGoal.Hold, 76, 100);
+        Goal(sim, weak, ArmyGoal.Hold, 104, 106);
+        sim.Schedule(sim.Tick, new AttackCommand(0, weak.Members.ToArray(), giant)); // stir it up
+        RunUntil(sim, () => weak.Calling == CallWhy.Beast, 90 * Tps, "the army at grips with the giant calls: " +
+            $"{weak.Members.Count(sim.Units.Exists)} left, giant {sim.Units.Hp[sim.Units.IndexOf(giant)]}, lasts {weak.BeastLasts} kill {weak.BeastKill} at {weak.PosX},{weak.PosZ}");
+        Assert.Equal(giant, weak.Beast);
+        Assert.True(weak.BeastLasts < weak.BeastKill, $"it lasts {weak.BeastLasts}s, the giant {weak.BeastKill}s");
+        Assert.Contains(sim.Events.All, e => e.Kind == GameEventKind.ArmyCallsHelp && e.Def / 16 == (int)CallWhy.Beast);
+        RunUntil(sim, () => helper.RescueFor == weak.Id, 60 * Tps, $"help comes (answer {weak.Answer}, lasts {weak.BeastLasts} kill {weak.BeastKill}, eta {sim.Armies.Eta(helper, weak.PosX, weak.PosZ)}, left {weak.Members.Count(sim.Units.Exists)}, giant {sim.Units.Hp[sim.Units.IndexOf(giant)]})");
+        Assert.Equal(giant, helper.RescueBeast);
+        Assert.Equal(FlankSide.Straight, helper.Flank);
+        RunUntil(sim, () => helper.Rescue == RescueStep.Striking, 60 * Tps, "the rescuer falls on the giant");
+        Assert.Contains(sim.Events.All, e => e.Kind == GameEventKind.ArmyFlankStrike && e.Subject == helper.Id && e.Def == (int)FlankSide.Straight);
+    }
+
+    /// <summary>Gargoyles out hunting by night tear into a band of archers; an army with bows of its own comes to its rescue.</summary>
+    [Fact]
+    public void GargoylesFallingOnArchersAtNightBringHelp()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(200, 16, 160, 3));
+        sim.Fog = false;
+        sim.DayNight = true;
+        sim.DayStart = 20 * 60 + 58;
+        sim.Economy.PlaceFinished(0, sim.Content.Building("town_hall"), 170, 10);
+        var roost = sim.Monsters.Place(sim.Content.Unit("gargoyle"), 40, 80)!;
+        var weak = Form(sim, 0, 8, 80, 80, "archer");
+        var helper = Form(sim, 0, 9, 130, 80, "archer");
+        Goal(sim, weak, ArmyGoal.Hold, 80, 80);
+        Goal(sim, helper, ArmyGoal.Hold, 130, 80);
+        RunUntil(sim, () => helper.RescueFor == weak.Id, 90 * Tps, $"help comes (calling {weak.Calling}, answer {weak.Answer})");
+        Assert.Contains(roost.Pack, id => id == helper.RescueBeast);
+    }
 }

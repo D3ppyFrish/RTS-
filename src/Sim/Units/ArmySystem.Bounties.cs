@@ -84,14 +84,21 @@ public sealed partial class ArmySystem
     /// The army weighed against monster i and the beasts round it (see <see cref="CanBeat"/>): its side and theirs (hit
     /// points together times hundredths of hit points a second together), or why it does not weigh at all.
     /// </summary>
-    public readonly record struct HuntWeight(HuntWhy Why, long Ours, long Theirs)
+    public readonly record struct HuntWeight(HuntWhy Why, long Ours, long Theirs, long OurHp = 0, long TheirDps = 0)
     {
         /// <summary>The army's weight in percent of theirs (0 if it does not weigh at all), at most 9999.</summary>
         public int Percent => Why != HuntWhy.Weighed ? 0 : Theirs <= 0 ? 9999 : (int)Math.Min(9999, Ours * 100 / Theirs);
     }
 
     /// <summary>Weighs the army's soldiers that can reach monster i against it and the wild beasts round it (see <see cref="CanBeat"/>).</summary>
-    public HuntWeight Weigh(Army a, int i)
+    public HuntWeight Weigh(Army a, int i) => Weigh(new[] { a }, i);
+
+    /// <summary>
+    /// The same for several armies fighting it together (an army and those coming to its rescue, ArmySystem.Rescue.cs): their
+    /// soldiers counted as one crowd. <see cref="HuntWeight.OurHp"/> is their hit points together and
+    /// <see cref="HuntWeight.TheirDps"/> the hundredths of hit points a second the monsters take off them.
+    /// </summary>
+    public HuntWeight Weigh(IReadOnlyList<Army> armies, int i)
     {
         var u = U;
         var def = _sim.Content.Units[u.Def[i]];
@@ -101,6 +108,7 @@ public sealed partial class ArmySystem
         int shooters = 0, n = 0, melee = 0;
         long hp = 0, dps = 0, meleeDps = 0;
         var mine = new List<UnitDef>();
+        foreach (var a in armies)
         foreach (var m in a.Roll)
         {
             if (m.Healing || u.IndexOf(m.Id) is not (var j and >= 0)) continue;
@@ -141,7 +149,7 @@ public sealed partial class ArmySystem
         // Their healing in the fight comes off the army's blows.
         dps = Math.Max(0, dps - regen);
         // Many at once: hit points together times damage a second together (a crowd outlasts a lone giant).
-        return new HuntWeight(HuntWhy.Weighed, hp * dps, theirHp * theirDps);
+        return new HuntWeight(HuntWhy.Weighed, hp * dps, theirHp * theirDps, hp, theirDps);
     }
 
     /// <summary>Percent harder nemesis n strikes the army's soldiers like <paramref name="mine"/> on average (its scar's edge on those it scarred).</summary>
