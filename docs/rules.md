@@ -745,7 +745,7 @@ All the numbers are first guesses for playtesting.
     `--no-combos` with `--ai`): nobody covers, stands to a charge, checks, pincers or finishes, computer players train
     as they did without them, and the match plays as it did before there were any. Its log says so (`no-combos 1`,
     `CommandLog.NoCombos`), so it replays the same anywhere. The game and every other script leave them on;
-    CI's five AI matches (`scripts/ai-matches.sh`) are played without them, see [Winning and computer players](#winning-and-computer-players).
+    CI's AI matches (`scripts/ai-matches.sh`) are played without them, see [Winning and computer players](#winning-and-computer-players).
 - **Patching up the wounded** (`CombatSystem.PatchUp.cs`, `PatchUpTests`): a player's melee soldier (not an archer,
   caster, healer, machine, ship or worker) fighting on its own, an attack-move or a patrol, down to a third of its hit
   points with a healer of its side in sight, pulls back: it walks to 2 columns behind the nearest such healer, on the
@@ -6839,13 +6839,15 @@ line, prints the winner and fails if there is none:
 dotnet run -c Release --project tools/MatchRunner -- --ai --seed=3 --record=ai.log   # at most 40 minutes
 ```
 
-CI runs `scripts/ai-matches.sh`, issue #15's check: on seeds 1 to 5 (512×512 maps) every match must be
-won within 40 game minutes, and replaying its log must give the same hashes and winner. Since issue #47
-the matches are Hard against Classic with fog of war; Hard plays the Settlers there, and since
-it plays them balanced they are won in 23 to 34 minutes (20 to 27 before).
+CI runs `scripts/ai-matches.sh`, issue #15's check, Hard against Classic with fog of war (since issue #47; Hard
+plays the Settlers there) on seeds 1 to 20 of the default map, 40 game minutes at most each. Since issue #662 it
+judges Hard over all of them rather than each one, as a single seed flips on changes that have nothing to do with how
+it ends: Hard must win at least 16 of the 20 and the median of its winning times must be 29 minutes or less
+(develop when the check was made: 18 wins, median 26:18, the Classic player winning seeds 8 and 17). Replaying the
+logs of seeds 1 to 5 must give the same hashes and winner. Given seeds of its own, the script wants every one won.
 The check's matches are played without [combo moves](#combat) (`--no-combos`; `COMBOS=1 scripts/ai-matches.sh` plays
 them with), as they are without day and night, weather and world events: with combo moves the fights go a little
-differently, and on two of the five maps (seeds 1 and 3) Hard's waves then stall on the wild (the warlord's warband,
+differently, and on two of the first five maps (seeds 1 and 3) Hard's waves then stall on the wild (the warlord's warband,
 the hydra, the dragon) and on its own raiding parties until the 40 minutes run out. Over seeds 1 to 10 Hard won 10 of
 10 without combo moves and 8 of 10 with them (the other two undecided, not lost); no one combo is behind it, each
 turned off alone leaves a match undecided. Making Hard finish those wars with combo moves on is work of its own.

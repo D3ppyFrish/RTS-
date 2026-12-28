@@ -69,7 +69,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Computer players win five matches within 40 minutes, and each replays the same
+      - name: Hard wins 16 of 20 matches against Classic within 40 minutes, median under 29, and the first five replay the same
         run: bash scripts/ai-matches.sh build/ai-matches
       - uses: actions/upload-artifact@v4
         if: always()
