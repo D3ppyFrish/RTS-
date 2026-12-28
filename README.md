@@ -382,7 +382,7 @@ late spectator); in the game, `--net-host --net-map=NAME` hosts the map NAME fro
 steps such as `drag 500,300 900,600`, `click 1150,330 right`, `key space`, `key pagedown*14`,
 `camera X,Z YAW PITCH DISTANCE`, `shot PATH` and `print`, separated by `;` or new lines (the full list is
 in `game/scripts/InputScript.cs`; `clickworld X,Y,Z` clicks a block wherever the camera shows it, and
-`clickui NAME [right]` clicks (or right-clicks) a HUD button by name, such as `tech_roads` or `train_worker`; `clickmap X,Z [right] [ctrl]`
+`clickui NAME [right]` clicks (or right-clicks) a HUD button by name, such as `tech_roads` or `train_worker`; `hoverui NAME` rests the mouse on one (to show its tooltip); `clickalert KIND [right]` and `hoveralert KIND` do the same to the newest alert of that `GameEventKind` on the alerts column; `clickmap X,Z [right] [ctrl]`
 clicks the minimap where that column is drawn; `clickunit [N]` clicks where your Nth newest unit is drawn (`scripts/ui-canopy-screenshots.sh` clicks spearmen under the trees with it); `dragworld` drags
 between two blocks; `waitmatch` waits for a match started from the start screen; `untilend [FRAMES]` waits until the match is over for you, `untilfinale SECONDS` until the finale has played that long, and `skipfinale` skips the finale (`--finale=on` plays it in a scripted run); in test mode `damage X,Z AMOUNT [KIND [FROMX,FROMZ]]`
 hits the building on that column, as `scripts/ui-repair-screenshots.sh` does before its workers repair the wall; KIND says
