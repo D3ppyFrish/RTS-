@@ -6498,8 +6498,7 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   (formed into an army, round the enemy's flank or rear, the horn heard by the side they fall on), soonest first, and join
   the wave (a joint attack's first army) when it is over. A joint attack calls on its reserve only: help from home goes to it
   as reinforcements, as before. A wave so outweighed that it falls back does not call; its reserve comes home with it. If the
-  wave wins on its own (it is within 40 columns of the building it went for, and no rival soldier is within 20 columns of
-  it) the reserve walks up and joins it; set upon on its way by rivals weighing 120% of it, it runs to the wave. A person who
+  wave wins on its own (the building it was sent at has fallen, and no rival soldier is within 20 columns of it) the reserve walks up and joins it; set upon on its way by rivals weighing 120% of it, it runs to the wave. A person who
   sees it trailing the wave can pick it off or screen it before it gets to strike.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog

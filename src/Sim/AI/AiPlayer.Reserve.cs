@@ -38,6 +38,7 @@ public sealed partial class AiPlayer
 
     // Where the wave it trails was going when it set out (for the way it came), and how many reserves it has held back.
     private (int X, int Z) _reserveGoal;
+    private int _reserveFor; // the building (id) the wave it follows was sent at
 
     /// <summary>Hard: the soldiers of the reserve following its wave, by id.</summary>
     public IReadOnlyList<int> ReserveIds => _reserve;
@@ -71,6 +72,7 @@ public sealed partial class AiPlayer
         _reserve.AddRange(pick.GetRange(0, n));
         wave.RemoveAll(_reserve.Contains);
         _reserveGoal = (gx, gz);
+        _reserveFor = building;
         Reserves++;
         Note(sim, $"holds back {n} of the wave as its reserve, to follow {ReserveTrail} columns behind it");
         return n;
@@ -107,9 +109,10 @@ public sealed partial class AiPlayer
         var (gx, gz) = JointOut ? (Target(sim, _jointBuilding) is { } jt ? (jt.AX, jt.AZ) : _jointAt)
             : Target(sim, _waveBuilding) is { } t ? (t.AX, t.AZ) : _waveGuess ?? _reserveGoal;
         string what = JointOut ? (_joint.Count == 1 && _feint == 0 ? "siege" : "joint attack") : "wave";
-        // Won on its own: at the town it went for, and no rival soldier round it. Set upon by more than it can take: to the wave.
-        bool won = (JointOut || _stage == null && _waveBuilding != 0) && Dist2(wx, wz, gx, gz) <= (long)JointThere * JointThere
-                   && NearestEnemy(sim, wx, wz, ArmySystem.SizeUpRadius, soldiersOnly: true) < 0;
+        // Won on its own: the building it was sent at has fallen (or been taken; as the wave at it finds, AiPlayer.StepWave), and no rival soldier is round it. Only then:
+        // a wave at the foot of a wall with nobody out to meet it has not won yet, and its reserve stays back for its call.
+        // Set upon by more than it can take: to the wave.
+        bool won = (sim.Buildings.Get(_reserveFor) is not { } aim || !Rival(aim.Owner)) && NearestEnemy(sim, wx, wz, ArmySystem.SizeUpRadius, soldiersOnly: true) < 0;
         bool beset = !won && Losing(sim, _reserve, CallPercent, out _, out _, out _, out _);
         if (won || beset)
         {
