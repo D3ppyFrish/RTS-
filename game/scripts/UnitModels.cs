@@ -1643,8 +1643,8 @@ public static partial class UnitModels
             .Box(-12, 18, 7, -7, 18, 8, Bone).Box(6, 18, 7, 11, 18, 8, Bone)                   // the bone along each
             .Box(-17, 20, 6, -13, 20, 7, Bone).Box(12, 20, 6, 16, 20, 7, Bone)
             .Box(-17, 19, -6, -13, 19, -5, DragonDark).Box(12, 19, -6, 16, 19, -5, DragonDark), // ragged trailing edge
-        // The kraken, as it lies dead on the water (alive it is drawn by KrakenRenderer.cs): a great mottled purple dome of a
-        // mantle, two yellow eyes low on its front, and eight arms splayed out round it, pale suckers along each.
+        // The kraken in blocks, for its picture on panels (in the world KrakenRenderer.cs draws it, alive and dead): a great
+        // mottled purple dome of a mantle, two yellow eyes low on its front, and eight arms splayed out round it.
         "kraken" => new Builder()
             .Box(-7, 0, -7, 6, 3, 6, KrakenSkin).Box(-5, 4, -6, 4, 7, 4, KrakenSkin).Box(-3, 8, -5, 2, 9, 2, KrakenDark)
             .Box(-4, 4, 5, -2, 6, 5, HydraEye).Box(1, 4, 5, 3, 6, 5, HydraEye)

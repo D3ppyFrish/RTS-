@@ -59,7 +59,7 @@ void fragment() {
 }
 ";
 
-    private static readonly Color Foam = new(0.93f, 0.97f, 1f), Drop = new(0.82f, 0.92f, 1f), Blood = new(0.42f, 0.02f, 0.03f);
+    private static readonly Color Foam = new(0.93f, 0.97f, 1f), Drop = new(0.82f, 0.92f, 1f), Blood = new(0.42f, 0.02f, 0.03f), Ink = new(0.012f, 0.008f, 0.02f);
 
     private const int MaxMarks = 6000;
     /// <summary>Metres from the camera beyond which a unit's splashes are too small to be worth drawing.</summary>
@@ -67,7 +67,7 @@ void fragment() {
     /// <summary>How fast drops fall (metres a second a second): units are half a man's height.</summary>
     private const float Gravity = 6f;
 
-    private enum Kind : byte { Foam, Ring, Drop, Blood }
+    private enum Kind : byte { Foam, Ring, Drop, Blood, Ink }
 
     private struct Mark
     {
@@ -331,6 +331,46 @@ void fragment() {
         }
     }
 
+    // ---- What something as big as a kraken does to it (KrakenRenderer.cs) ---------------------------------------
+
+    /// <summary>A burst of water thrown up round <paramref name="on"/>, <paramref name="n"/> drops of it each <paramref name="size"/> metres; heard, too.</summary>
+    public void Burst(Vector3 on, float wide, float hard, int n, float size)
+    {
+        Splash(on, wide, hard, 0);
+        for (int k = 0; k < n; k++)
+        {
+            float a = (k + R(0f, 1f)) * MathF.Tau / n;
+            var out_ = new Vector3(MathF.Cos(a), 0f, MathF.Sin(a));
+            AddDrop(on + out_ * (wide * R(0.3f, 1f)), out_ * (R(0.3f, 1.3f) * (0.5f + hard)) + Vector3.Up * (R(1.2f, 3.1f) * (0.5f + 0.7f * hard)), on.Y, size * R(0.6f, 1.5f), wet: true);
+        }
+        for (int k = 0; k < 4; k++)
+        {
+            float a = R(0f, MathF.Tau);
+            var out_ = new Vector3(MathF.Cos(a), 0f, MathF.Sin(a));
+            AddFoam(on + out_ * (wide * R(0.2f, 0.9f)), out_ * R(0.1f, 0.5f), R(1.4f, 2.6f), wide * 0.5f, wide * 0.9f, 0.75f, churned: true);
+        }
+        Hear(on, Math.Min(1f, hard));
+    }
+
+    /// <summary>Water churned white.</summary>
+    public void Churn(Vector3 at, Vector3 way, float life, float from, float grow, float strength) => AddFoam(at, way, life * R(0.8f, 1.2f), from * R(0.8f, 1.2f), grow, strength, churned: true);
+
+    /// <summary>A ring running out.</summary>
+    public void Ripple(Vector3 at, float from, float grow, float life, float strength) => AddRing(at, from, grow, life, strength, Vector3.Zero);
+
+    /// <summary>A drop running or thrown off something, back into the water at <paramref name="floor"/>.</summary>
+    public void Shed(Vector3 at, Vector3 way, float size, float floor) => AddDrop(at, way, floor, size, wet: true);
+
+    /// <summary>A cloud of ink spreading in the water, longer than blood does and black.</summary>
+    public void Squirt(Vector3 at, Vector3 way, float from, float grow, float life, float strength)
+    {
+        if (_marks.Count >= MaxMarks) return;
+        _marks.Add(new Mark { Kind = Kind.Ink, At = at - Vector3.Up * 0.004f, Way = way, Life = life * R(0.85f, 1.15f), Size = from, Grow = grow, Strength = strength, Turn = R(0f, MathF.Tau) });
+    }
+
+    /// <summary>A cloud of blood in the water round something hurt.</summary>
+    public void Blooded(Vector3 at, float from, float grow, float life, float strength) => Bleed(at, from, grow, life, strength);
+
     /// <summary>A splash of <paramref name="n"/> drops all round, with rings and a patch of foam.</summary>
     private void Splash(Vector3 on, float wide, float hard, int n)
     {
@@ -452,7 +492,7 @@ void fragment() {
             // Bright as it is thrown up, fading as it spreads.
             float size = m.Size + m.Grow * MathF.Sqrt(t), a = m.Strength * (1f - t) * (m.Kind == Kind.Ring ? 1f - 0.5f * t : 1f) * Math.Min(1f, m.Age * 12f);
             // Each a hair above the last, so that none flickers through another.
-            Flat(m.At + Vector3.Up * (k * 1e-6f), size, size, m.Turn, m.Kind == Kind.Blood ? Blood : Foam, a, m.Kind, m.Kind == Kind.Ring ? m.Thick * (1f - 0.6f * t) : m.Thick, m.Turn, m.Bow);
+            Flat(m.At + Vector3.Up * (k * 1e-6f), size, size, m.Turn, m.Kind == Kind.Blood ? Blood : m.Kind == Kind.Ink ? Ink : Foam, a, m.Kind, m.Kind == Kind.Ring ? m.Thick * (1f - 0.6f * t) : m.Thick, m.Turn, m.Bow);
         }
         RenderingServer.MultimeshSetBuffer(_mesh.GetRid(), _buffer);
         _mesh.VisibleInstanceCount = _n;
