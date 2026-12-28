@@ -113,6 +113,34 @@ public class WorldEventTests
     }
 
     [Fact]
+    public void TheWalksToSharedGroundAreMadeAheadOneATickAndFindTheSameGround()
+    {
+        // Issue #685: a walk over a big map from each town in the tick the event came made that tick a stutter. They are
+        // made one a tick just before, and the event comes on time, where walks made on its own tick put it.
+        var ahead = WithStarts();
+        var fresh = WithStarts();
+        int due = (int)ahead.Happenings.NextAt;
+        ahead.Run(due - 2);
+        Assert.Equal(0, ahead.Happenings.WalkedAhead);
+        ahead.Run(1);
+        Assert.Equal(1, ahead.Happenings.WalkedAhead); // the first town's, two ticks before
+        ahead.Run(1);
+        Assert.Equal(2, ahead.Happenings.WalkedAhead); // the second's, the tick before
+        Assert.Empty(ahead.Happenings.Past);
+        ahead.Run(1);
+        var e = Assert.Single(ahead.Happenings.Past);
+        Assert.Equal(due, e.Tick);
+        Assert.Equal(0, ahead.Happenings.WalkedAhead); // used
+
+        fresh.Run(due);
+        fresh.Happenings.ForgetWalksAhead();
+        fresh.Run(1);
+        var f = Assert.Single(fresh.Happenings.Past);
+        Assert.Equal((e.Def, e.X, e.Y, e.Z), (f.Def, f.X, f.Y, f.Z));
+        Assert.Equal(ahead.StateHash(), fresh.StateHash());
+    }
+
+    [Fact]
     public void NoEventsComeInSurvival()
     {
         var sim = TestWorlds.Sim(TestWorlds.Flat(Size, 32, Size, Ground));

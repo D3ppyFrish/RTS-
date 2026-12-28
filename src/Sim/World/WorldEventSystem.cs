@@ -242,13 +242,20 @@ public sealed partial class WorldEventSystem
             }
             return;
         }
-        if (!Coming || t < NextAt || _order.Count == 0) return;
+        if (!Coming || _order.Count == 0) return;
+        PrepareWalks(); // on the first tick: making megabytes at once late in a match is a stutter of its own
+        if (t < NextAt)
+        {
+            WalkAhead(t);
+            return;
+        }
         for (int k = 0; k < _order.Count; k++)
         {
             var def = _order[_next];
             _next = (_next + 1) % _order.Count;
-            if (Announce(def) != null) return;
+            if (Announce(def) != null) { _walked.Clear(); return; }
         }
+        _walked.Clear();
         NextAt = t + GapTicks; // nothing could come: try again later
     }
 
@@ -449,53 +456,116 @@ public sealed partial class WorldEventSystem
     private bool[]? SharedGround()
     {
         var g = _sim.Walkable;
-        var w = _sim.World;
         var seats = Seats();
         if (seats.Count == 0) return null;
         int cols = g.SizeX * g.SizeZ;
         var count = new byte[cols];
-        var seen = new bool[g.NodeCount];
-        var colSeen = new bool[cols];
-        var open = new Queue<int>();
-        foreach (var (sx, sz) in seats)
+        foreach (var seat in seats)
         {
-            Array.Clear(seen);
-            Array.Clear(colSeen);
-            open.Clear();
-            for (int dz = -SeatReach; dz <= SeatReach; dz++)
-            for (int dx = -SeatReach; dx <= SeatReach; dx++)
-            {
-                int x = sx + dx, z = sz + dz;
-                if (!w.InBounds(x, 0, z)) continue;
-                int ground = Walk.GroundLevel(w, x, z);
-                int n = g.NearestNode(x, z, ground);
-                if (n < 0 || seen[n] || Math.Abs(g.Level(n) - ground) > 2) continue;
-                seen[n] = true;
-                open.Enqueue(n);
-            }
-            while (open.Count > 0)
-            {
-                int a = open.Dequeue();
-                int c = g.Column(a);
-                if (!colSeen[c])
-                {
-                    colSeen[c] = true;
-                    count[c]++;
-                }
-                for (int d = 0; d < 8; d++)
-                {
-                    int b = g.Step(a, d);
-                    if (b < 0 || seen[b]) continue;
-                    seen[b] = true;
-                    open.Enqueue(b);
-                }
-            }
+            // The walk from this town made in the ticks just before (see WalkAhead), or one now (kept for the next
+            // event tried this tick, should this one find no spot).
+            ulong[]? reached = null;
+            foreach (var (at, from, bits) in _walked)
+                if (from == seat && _sim.Tick - at <= WalkAheadTicks) { reached = bits; break; }
+            if (reached == null) _walked.Add((_sim.Tick, seat, reached = WalkFrom(seat, new ulong[(cols + 63) / 64])));
+            for (int c = 0; c < cols; c++)
+                if ((reached[c >> 6] & 1UL << c) != 0) count[c]++;
         }
         var shared = new bool[cols];
         bool any = false;
         for (int c = 0; c < cols; c++)
             if (count[c] == seats.Count) shared[c] = any = true;
         return any ? shared : null;
+    }
+
+    /// <summary>
+    /// Most ticks before an event is due that the walks from the towns for its shared ground (see SharedGround) are made
+    /// in: one town's a tick, so a match of many players never takes them all in one tick (issue #685).
+    /// </summary>
+    private const int WalkAheadTicks = 8;
+
+    // The walks made ahead: the tick, the town's seat, and the columns reached (a bit each).
+    private readonly List<(long Tick, (int X, int Z) Seat, ulong[] Columns)> _walked = new();
+
+    /// <summary>How many walks for the next event's shared ground are made ahead so far (for the tests).</summary>
+    public int WalkedAhead => _walked.Count;
+
+    /// <summary>Forgets the walks made ahead, so the event's own tick walks afresh (for the tests).</summary>
+    public void ForgetWalksAhead() => _walked.Clear();
+
+    /// <summary>
+    /// In the ticks just before the next event is due, one walk a tick from the towns of the players in, the last on the
+    /// tick before: on a big map a walk over the whole map takes some 15 ms, so all of them at once made the tick the
+    /// event came on a stutter. The ground is as it was a tick or a few before the event; the event still comes on time.
+    /// </summary>
+    private void WalkAhead(long t)
+    {
+        if (NextAt - t > WalkAheadTicks) return;
+        var seats = Seats();
+        int k = seats.Count - (int)(NextAt - t); // the seat whose walk is this tick's: the last on the tick before
+        if (k < 0 || k >= seats.Count) return;
+        if (k == 0) _walked.Clear();
+        var g = _sim.Walkable;
+        _walked.Add((t, seats[k], WalkFrom(seats[k], new ulong[(g.SizeX * g.SizeZ + 63) / 64])));
+    }
+
+    /// <summary>
+    /// Every column a unit can walk to from the ground round a town's seat, as a bit for each column (z * width + x) in
+    /// <paramref name="reached"/>, which it returns.
+    /// </summary>
+    private ulong[] WalkFrom((int X, int Z) seat, ulong[] reached)
+    {
+        var g = _sim.Walkable;
+        var w = _sim.World;
+        PrepareWalks();
+        // A bit per node, small enough to stay in the processor's cache, and a stack of nodes to go on from: each node
+        // goes on it once, and the order they are taken in changes nothing in what is reached.
+        var seen = _seen!;
+        var open = _open!;
+        Array.Clear(seen);
+        Span<int> offsets = stackalloc int[8];
+        for (int d = 0; d < 8; d++) offsets[d] = g.StepOffset(d);
+        int top = 0;
+        for (int dz = -SeatReach; dz <= SeatReach; dz++)
+        for (int dx = -SeatReach; dx <= SeatReach; dx++)
+        {
+            int x = seat.X + dx, z = seat.Z + dz;
+            if (!w.InBounds(x, 0, z)) continue;
+            int ground = Walk.GroundLevel(w, x, z);
+            int n = g.NearestNode(x, z, ground);
+            if (n < 0 || (seen[n >> 6] & 1UL << n) != 0 || Math.Abs(g.Level(n) - ground) > 2) continue;
+            seen[n >> 6] |= 1UL << n;
+            open[top++] = n;
+        }
+        while (top > 0)
+        {
+            int a = open[--top];
+            int c = a >> WalkGraph.LevelBits;
+            reached[c >> 6] |= 1UL << c;
+            // Every step out of the node at once (WalkGraph.Step reads them one at a time).
+            uint edges = g.Edges(a);
+            int first = c << WalkGraph.LevelBits;
+            for (int d = 0; edges != 0; d++, edges >>= 3)
+            {
+                if ((edges & 4) == 0) continue;
+                int b = first + offsets[d] + (int)(edges & 3);
+                if ((seen[b >> 6] & 1UL << b) != 0) continue;
+                seen[b >> 6] |= 1UL << b;
+                open[top++] = b;
+            }
+        }
+        return reached;
+    }
+
+    // WalkFrom's nodes reached and stack, kept for the match: made on its first walk.
+    private ulong[]? _seen;
+    private int[]? _open;
+
+    private void PrepareWalks()
+    {
+        var g = _sim.Walkable;
+        if (_open?.Length == g.NodeCount) return;
+        (_seen, _open) = (new ulong[(g.NodeCount + 63) / 64], new int[g.NodeCount]);
     }
 
     private bool StarFits(int x, int z) => Open(x, z, 7);
