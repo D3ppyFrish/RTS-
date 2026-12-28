@@ -248,6 +248,8 @@ MODELS = {
     'dusk_warden': {'glow': '4de6f2,d696f0', 'tris': 4500, 'smooth': 0.8},
     'hydra': {'glow': 'ffdb33', 'smooth': 3.2, 'tris': 5000},
     'harpy': {'smooth': 0.7},
+    # The gargoyle, awake (ember eyes and cracks) and as a statue: scripts/restyle/gargoyle.py.
+    'gargoyle': {'glow': 'ff7a1e,ffb84a', 'smooth': 0.6}, 'gargoyle_stone': {'smooth': 0.6},
     'dragon': {'glow': 'ffc436,ff701c', 'tris': 5000, 'smooth': 0.9},
     'glider': {'smooth': 0.7},
     'skyreaver': {'glow': 'ff3c1e', 'smooth': 0.7},

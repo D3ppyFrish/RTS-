@@ -74,7 +74,7 @@ public partial class UnitRenderer
     /// </summary>
     private static Weapon WeaponOf(UnitDef def) => def.Id switch
     {
-        "werewolf" or "harpy" or "dragon" => Weapon.None,
+        "werewolf" or "harpy" or "dragon" or "gargoyle" or "gargoyle_stone" => Weapon.None,
         // The swamp brood's blades are toothed with stone and bone.
         "scale_guard" or "swamp_king" or "bone_colossus" => Weapon.Wood,
         // Axes, glaives, hammers, maces and picks.

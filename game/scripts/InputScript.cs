@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Godot;
 using Rts.Sim;
+using Rts.Sim.Units;
 
 namespace Rts.Game;
 
@@ -181,6 +182,38 @@ public sealed class InputScript
     }
 
     /// <summary>True if unit <paramref name="id"/> is out on a lair's raid.</summary>
+    // Where lookgargoyle X,Z last asked to keep to (the gargoyles nearest there); none if X < 0.
+    private static Vector2 _gargoylesAt = new(-1, -1);
+
+    /// <summary>
+    /// A living gargoyle (a unit with <c>Stone</c>) awake, or any: the nearest to <paramref name="near"/> when it is given
+    /// (within 40 columns), else the one that woke last; -1 for none.
+    /// </summary>
+    private static int Gargoyles(Simulation sim, bool awake, Vector2 near = default)
+    {
+        var u = sim.Units;
+        bool Fits(int i) => u.Hp[i] > 0 && sim.Content.Units[u.Def[i]].Stone != null && (!awake || u.Stone[i] == 0);
+        if (near.X >= 0 && near != default)
+        {
+            int best = -1;
+            float bestD = 40f * 40f;
+            for (int i = 0; i < u.Count; i++)
+            {
+                if (!Fits(i)) continue;
+                float dx = u.X[i].ToFloat() - near.X, dz = u.Z[i].ToFloat() - near.Y, d = dx * dx + dz * dz;
+                if (d < bestD) (best, bestD) = (i, d);
+            }
+            return best;
+        }
+        var changes = sim.Monsters.Changes;
+        for (int k = changes.Count - 1; k >= 0; k--)
+            if (changes[k].Kind == StoneChangeKind.Woke && u.IndexOf(changes[k].Id) is >= 0 and var w && Fits(w))
+                return w;
+        for (int i = 0; i < u.Count; i++)
+            if (Fits(i)) return i;
+        return -1;
+    }
+
     private static bool Raiding(Simulation sim, int id)
     {
         foreach (var l in sim.Monsters.Lairs)
@@ -578,6 +611,24 @@ public sealed class InputScript
                 };
                 _untilWhat = $"a necromancer to be '{state}'";
                 _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilstoop":
+            {
+                // untilstoop [N [FRAMES]]: until gargoyles have stooped on N foes in all (MonsterSystem.Gargoyles.cs),
+                // giving up after FRAMES frames.
+                long want = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Monsters.Stoops >= want;
+                _untilWhat = $"gargoyles to stoop {want} times";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilawake":
+            {
+                // untilawake [FRAMES]: until a gargoyle has cracked awake out of its stone (MonsterSystem.Gargoyles.cs).
+                _until = () => main.Sim is { } sim && Gargoyles(sim, awake: true, _gargoylesAt) >= 0;
+                _untilWhat = "a gargoyle to wake";
+                _untilLeft = Int(parts, 1, 1800);
                 return false;
             }
             case "untilloot":
@@ -1247,6 +1298,36 @@ public sealed class InputScript
                 if (n == 0) return true;
                 main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookgargoyle":
+            {
+                // lookgargoyle [YAW PITCH DISTANCE]: the camera on a gargoyle (MonsterSystem.Gargoyles.cs): the one that
+                // stooped last if it is still awake, else any awake, else any at all.
+                if (main.Sim is not { } sim) return true;
+                // "stoop" first: where the last stoop knocked its prey flat.
+                if (parts.Length > 1 && parts[1] == "stoop")
+                {
+                    var stoops = sim.Monsters.Changes.Where(c => c.Kind == StoneChangeKind.Stoop).ToList();
+                    if (stoops.Count == 0) return true;
+                    main.FocusCamera(stoops[^1].X.FloorToInt(), stoops[^1].Z.FloorToInt(), parts.Length > 4 ? (float?)Float(parts[2]) : null,
+                        parts.Length > 4 ? Float(parts[3]) : 0, parts.Length > 4 ? Float(parts[4]) : 0);
+                    _waitFrames = 2;
+                    return false;
+                }
+                // "X,Z" first: from now on the gargoyles nearest there (one roost) rather than any.
+                int a = 1;
+                if (parts.Length > 1 && parts[1].Contains(','))
+                {
+                    _gargoylesAt = Point(parts[1]);
+                    a = 2;
+                }
+                int g = Gargoyles(sim, awake: true, _gargoylesAt);
+                if (g < 0) g = Gargoyles(sim, awake: false, _gargoylesAt);
+                if (g < 0) return true;
+                main.FocusCamera(sim.Units.X[g].FloorToInt(), sim.Units.Z[g].FloorToInt(), parts.Length > a + 2 ? (float?)Float(parts[a]) : null,
+                    parts.Length > a + 2 ? Float(parts[a + 1]) : 0, parts.Length > a + 2 ? Float(parts[a + 2]) : 0);
                 _waitFrames = 2;
                 return false;
             }
