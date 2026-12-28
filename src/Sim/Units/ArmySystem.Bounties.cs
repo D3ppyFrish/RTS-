@@ -69,10 +69,12 @@ public sealed partial class ArmySystem
     /// <see cref="BountyEscort"/> of it by <paramref name="odds"/> percent (see the notes at the top). Both sides are
     /// weighed by the blows as they land (<see cref="BlowsOn"/>): through the other's armour, with the role table and
     /// weaknesses, a sweeping blow (<see cref="UnitDef.Splash"/>) striking several soldiers in a crowd and a boss's moves
-    /// striking everyone in their ring, the monsters' healing in the fight taken off the army's blows, and no more of its
-    /// soldiers striking hand to hand than there is room for round them (<see cref="MeleeRoom"/> a monster). Weighed by
-    /// the bare damage on the unit cards, a stone giant (armour 4, a sweeping blow, a ground slam) looked a fair fight
-    /// for 14 spearmen; they hardly scratched it and none came home.
+    /// striking those in their ring who cannot step out in time (<see cref="BlowsOnArmy"/>), the monsters' healing in the
+    /// fight taken off the army's blows, and no more of its soldiers striking hand to hand than there is room for round
+    /// them (<see cref="MeleeRoom"/> a monster). At 100 percent it is an even fight (<see cref="Weigh(IReadOnlyList{Army}, int)"/>).
+    /// Weighed by the bare damage on the unit cards, a stone giant (armour 4, a sweeping blow, a ground slam) looked a fair
+    /// fight for 14 spearmen; they hardly scratched it and none came home (#666). Weighed with every ring landing on everyone
+    /// and the giant at grips all the fight, an army that beat it every time was weighed at a third of it (#675).
     /// </summary>
     public bool CanBeat(Army a, int i, int odds = BountyOdds)
     {
@@ -123,11 +125,18 @@ public sealed partial class ArmySystem
             if (nemesis != null) blows = blows * (100 - NemesisSystem.GuardAgainst(nemesis.Rank, nemesis.Scar, ours)) / 100;
             if (shoots) dps += blows;
             else { melee++; meleeDps += blows; }
-            if (mine.Count < WeighedAt) mine.Add(ours);
+            mine.Add(ours);
+        }
+        // The monsters' blows are weighed on a spread of them, not only the first on the roll (a roll led by its knights).
+        if (mine.Count > WeighedAt)
+        {
+            var spread = new List<UnitDef>(WeighedAt);
+            for (int k = 0; k < WeighedAt; k++) spread.Add(mine[k * mine.Count / WeighedAt]);
+            mine = spread;
         }
         if (n == 0) return new HuntWeight(flies ? HuntWhy.CannotReach : HuntWhy.NoSoldiers, 0, 0);
         if (def.Dragon != null && shooters < DragonShooters) return new HuntWeight(HuntWhy.TooFewShooters, 0, 0);
-        long theirHp = 0, theirDps = 0, regen = 0;
+        long theirHp = 0, theirDps = 0, regen = 0, biggest = 0;
         int them = 0;
         int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
         for (int k = 0; k < u.Count; k++)
@@ -138,18 +147,30 @@ public sealed partial class ArmySystem
             if (!beast.CanAttack || beast.IsGame) continue;
             them++;
             theirHp += u.Hp[k];
-            long blows = BlowsOnArmy(beast, mine, n);
+            biggest = Math.Max(biggest, u.Hp[k]);
+            long blows = BlowsOnArmy(beast, mine, n, melee, shooters);
             if (_sim.Nemeses.At(k) is { } nk) blows = blows * (100 + NemesisEdgeOn(nk, mine)) / 100;
             theirDps += blows;
             regen += (long)beast.Regen * beast.MaxHp; // percent of its hit points a second, in hundredths
+            // A boss that calls up others once wounded (the cave wyrm's brood): they have to be beaten too, and strike for
+            // the second half of the fight.
+            if (beast.Boss is { Summon: { } brood, SummonCount: > 0 } boss && !_sim.Combat.IsWounded(k))
+            {
+                theirHp += (long)brood.MaxHp * boss.SummonCount;
+                theirDps += BlowsOnArmy(brood, mine, n, melee, shooters) * boss.SummonCount / 2;
+            }
         }
         // Only so many can stand round a monster with a blade at once: the rest of a crowd waits its turn.
         int room = MeleeRoom * Math.Max(1, them);
         dps += melee <= room ? meleeDps : meleeDps * room / melee;
         // Their healing in the fight comes off the army's blows.
         dps = Math.Max(0, dps - regen);
-        // Many at once: hit points together times damage a second together (a crowd outlasts a lone giant).
-        return new HuntWeight(HuntWhy.Weighed, hp * dps, theirHp * theirDps, hp, theirDps);
+        // Many at once: hit points together times damage a second together (a crowd outlasts a lone giant). Each side's
+        // blows fall away as its bodies fall, one at a time: n bodies strike on average (n + 1) / 2n of the fight, so a
+        // crowd weighs at about half its blows and a lone monster at all of its own; at 100 it is an even fight.
+        long weightOurs = hp * dps * (n + 1) / (2L * n);
+        long theirs = theirHp <= 0 ? 0 : theirHp * theirDps * (theirHp + biggest) / (2 * theirHp);
+        return new HuntWeight(HuntWhy.Weighed, weightOurs, theirs, hp, theirDps);
     }
 
     /// <summary>Percent harder nemesis n strikes the army's soldiers like <paramref name="mine"/> on average (its scar's edge on those it scarred).</summary>
@@ -196,7 +217,7 @@ public sealed partial class ArmySystem
     /// <summary>How many soldiers fighting hand to hand can strike one monster at once (a ring round it).</summary>
     public const int MeleeRoom = 10;
 
-    /// <summary>How many of the army's soldiers the monsters' blows are weighed against (the first on its roll).</summary>
+    /// <summary>How many of the army's soldiers the monsters' blows are weighed against (spread along its roll).</summary>
     private const int WeighedAt = 12;
 
     /// <summary>
@@ -224,32 +245,106 @@ public sealed partial class ArmySystem
 
     /// <summary>
     /// Hundredths of hit points a second a monster of type <paramref name="them"/> takes off an army of
-    /// <paramref name="n"/> soldiers like <paramref name="mine"/>: its blows on them on average, on as many of them at
-    /// once as a sweeping blow reaches in a crowd (<see cref="SplashHits"/>), and its boss moves (each on everyone in
-    /// its ring, through the armour on their bodies, as often as it comes round; those kept for when it is wounded for
-    /// half the fight).
+    /// <paramref name="n"/> soldiers like <paramref name="mine"/>, <paramref name="melee"/> of them fighting hand to hand
+    /// and <paramref name="shooters"/> shooting: its blows on them on average, while it is not winding up a boss move or
+    /// standing spent after one (<see cref="BossBusyPermille"/>), on as many as a sweeping blow reaches in the crowd round
+    /// it (<see cref="SplashHits"/>), and its boss moves: each on the soldiers standing in its ring (those at grips with it
+    /// for a move round itself or its foe, the shooters for one at the back line) who cannot step out of it in time
+    /// (<see cref="CaughtPercent"/>), as often as it comes round (those kept for when it is wounded for half the fight).
     /// </summary>
-    private long BlowsOnArmy(UnitDef them, List<UnitDef> mine, int n)
+    private long BlowsOnArmy(UnitDef them, List<UnitDef> mine, int n, int melee, int shooters)
     {
         if (mine.Count == 0) return 0;
         long blows = 0;
         foreach (var t in mine) blows += BlowsOn(them, t);
-        blows = blows / mine.Count * SplashHits(them.Splash, n);
+        // Round it: those at grips with it, as many as there is room for; with none, the shooters it walks onto, spread out.
+        int crowd = melee > 0 ? Math.Min(melee, MeleeRoom) : 0;
+        int swept = crowd > 0 ? Math.Min(crowd, SplashHits(them.Splash, n)) : SpreadHits(them.Splash, n);
+        int chase = ChasePercent(them, mine);
+        blows = blows / mine.Count * swept * chase / 100;
         if (them.Boss is not { } boss) return blows;
+        blows = blows * (1000 - BossBusyPermille(boss)) / 1000;
         foreach (var move in boss.Moves)
         {
             if (move.Damage <= 0) continue;
-            long hit = 0;
-            foreach (var t in mine) hit += 100L * Units.Body.Damage(move.Damage, t.Body, BodyPart.Torso, move.Attack, t.Armour[(int)BodyPart.Torso]);
+            long hit = 0, caught = 0;
+            foreach (var t in mine)
+            {
+                hit += 100L * Units.Body.Damage(move.Damage, t.Body, BodyPart.Torso, move.Attack, t.Armour[(int)BodyPart.Torso]);
+                caught += CaughtPercent(move, t);
+            }
             int r = Math.Max(1, move.Radius.FloorToInt());
-            long more = hit / mine.Count * Math.Min(n, 1 + r * r) * Simulation.TicksPerSecond / Math.Max(1, move.EveryTicks);
+            int standing = move.At == BossAim.Far ? (shooters > 0 ? shooters : n) : (crowd > 0 ? crowd : n);
+            long more = hit / mine.Count * Math.Min(standing, 1 + r * r) * caught / mine.Count / 100
+                * Simulation.TicksPerSecond / Math.Max(1, move.EveryTicks);
+            if (move.At != BossAim.Far) more = more * chase / 100; // it has to close with them first
             blows += move.Wounded ? more / 2 : more; // kept for its second half
         }
         return blows;
     }
 
+    /// <summary>
+    /// Percent of a fight a monster of type <paramref name="them"/> fighting hand to hand is at grips with soldiers like
+    /// <paramref name="mine"/>: one slower than them on average is stepped back from and run rings round (archers skirmish,
+    /// soldiers dive out of its blows and moves), so it spends much of the fight walking after them: its pace over theirs,
+    /// cubed. In headless fights a stone giant (pace 3) against spearmen and archers (pace 4) swung at a fifth of its rate.
+    /// A flyer, a shooter or one at least as fast as them is at grips all the fight.
+    /// </summary>
+    public static int ChasePercent(UnitDef them, List<UnitDef> mine)
+    {
+        if (them.IsRanged || them.Flight != null || mine.Count == 0) return 100;
+        Fix64 pace = Fix64.Zero;
+        foreach (var t in mine) pace += t.Speed;
+        pace /= mine.Count;
+        if (them.Speed >= pace || pace <= Fix64.Zero) return 100;
+        Fix64 share = them.Speed / pace;
+        return Math.Max(1, (share * share * share * 100).FloorToInt());
+    }
+
     /// <summary>How many of n soldiers in a crowd a blow sweeping <paramref name="splash"/> columns round its target strikes.</summary>
     public static int SplashHits(Fix64 splash, int n) => splash <= Fix64.Zero ? 1 : Math.Min(n, 1 + (splash * 2).FloorToInt());
+
+    /// <summary>How many of n shooters standing apart a blow sweeping <paramref name="splash"/> columns round its target strikes.</summary>
+    public static int SpreadHits(Fix64 splash, int n) => splash <= Fix64.Zero ? 1 : Math.Min(n, 1 + splash.FloorToInt());
+
+    /// <summary>
+    /// The least percent of the soldiers in a boss move's ring weighed as caught by it: knocked down, hemmed in or holding
+    /// their ground, some never get out however long the wind-up.
+    /// </summary>
+    public const int CaughtLeast = 25;
+
+    /// <summary>
+    /// Percent of the soldiers like <paramref name="t"/> standing anywhere in boss move <paramref name="move"/>'s ring that
+    /// cannot step out of it before it lands (CombatSystem.Bosses.cs): they see the wind-up after
+    /// <see cref="CombatSystem.ReactTicks"/> and walk straight out to <see cref="CombatSystem.DodgeMargin"/> past its edge,
+    /// so those nearer its middle than the radius and margin less the way they walk in the time left are caught; at least
+    /// <see cref="CaughtLeast"/>.
+    /// </summary>
+    public static int CaughtPercent(BossMoveDef move, UnitDef t)
+    {
+        Fix64 r = Fix64.Max(Fix64.One, move.Radius);
+        Fix64 walk = t.Speed * Math.Max(0, move.WindupTicks - CombatSystem.ReactTicks) / Simulation.TicksPerSecond;
+        Fix64 inner = r + CombatSystem.DodgeMargin - walk; // nearer the middle than this, it is still in the ring as it lands
+        if (inner <= Fix64.Zero) return CaughtLeast;
+        if (inner >= r) return 100;
+        int share = (inner * inner * 100 / (r * r)).FloorToInt();
+        return Math.Max(CaughtLeast, share);
+    }
+
+    /// <summary>
+    /// Thousandths of a fight a boss spends winding up its moves or standing spent after them (cracked open), striking
+    /// no one (the moves kept for when it is wounded for half the fight).
+    /// </summary>
+    public static int BossBusyPermille(BossDef boss)
+    {
+        long busy = 0;
+        foreach (var move in boss.Moves)
+        {
+            long share = 1000L * (move.WindupTicks + move.ExposedTicks) / Math.Max(1, move.EveryTicks);
+            busy += move.Wounded ? share / 2 : share;
+        }
+        return (int)Math.Min(900, busy);
+    }
 
     /// <summary>The army hunting the bounties marches on its quarry (<see cref="Army.Target"/>), or back to its spot.</summary>
     private void HuntStep(Army a, List<int> body)
