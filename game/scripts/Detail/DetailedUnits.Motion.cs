@@ -154,6 +154,8 @@ public partial class DetailedUnits
         /// for one with all of its tail) and how raw the stump is (0..1).
         /// </summary>
         public float TailLost, TailRaw;
+        /// <summary>With no work in hand: sitting by a fire, talking, drinking (see <c>DetailedUnits.Leisure.cs</c>).</summary>
+        public Leisure Leisure;
         /// <summary>Not dead but asleep where it lies, breathing (see <c>UnitRenderer.Lying</c>).</summary>
         public bool Asleep;
         /// <summary>One on its way up or down a ladder, a wall or a bank, or jumping down off one (see <c>DetailedUnits.Climb.cs</c>).</summary>

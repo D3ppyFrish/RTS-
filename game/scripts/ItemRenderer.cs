@@ -18,8 +18,8 @@ namespace Rts.Game;
 /// its holder's colour, pale while nobody holds it, with a line over it while a side is taking it ("Orcs taking 40%").
 /// Each lost band's camp you have seen (see <see cref="BandSystem"/>) has two canvas tents and a flickering fire, with
 /// the band's sign (a tent by a fire) floating over it, until the band joins you or you see that it has gone.
-/// Each quest giver you have seen (see <see cref="QuestSystem"/>) stands by a lantern on a post, a hooded figure in a
-/// cloak, with a parchment scroll floating over them while their quest is open and not yet yours. A caravan quest's
+/// Each quest giver you have seen (see <see cref="QuestSystem"/>) waits by a lantern on a post (who they are:
+/// <c>ItemRenderer.Folk.cs</c>), with a parchment scroll floating over them while their quest is open and not yet yours. A caravan quest's
 /// stranded wagon lies on its side where it was lost. Over the goal of each quest you hold floats a gold mark,
 /// bobbing in its own light, so you can find it again (for a relic, over the relic or its bearer; once your unit
 /// bears it, over the giver it goes back to).
@@ -33,7 +33,7 @@ public partial class ItemRenderer : Node3D
     private readonly List<(MeshInstance3D Pole, MeshInstance3D Flag, Label3D Label)> _banners = new();
     private static readonly Color Unheld = new(0.88f, 0.86f, 0.8f);
     private float _time;
-    private readonly List<(MeshInstance3D TentA, MeshInstance3D TentB, Node3D Fire, OmniLight3D Glow)> _camps = new();
+    private readonly List<(Node3D Root, OmniLight3D Glow)> _camps = new();
     private readonly List<Node3D> _givers = new();
     private readonly List<Node3D> _wagons = new();
 
@@ -134,16 +134,11 @@ public partial class ItemRenderer : Node3D
             sprite.Visible = light.Visible = true;
 
             if (camps == _camps.Count) _camps.Add(MakeCamp());
-            var (tentA, tentB, fire, glow) = _camps[camps++];
-            var fireAt = new Vector3((band.X + 0.5f) * s, bottom, (band.Z + 0.5f) * s);
-            tentA.Position = fireAt + new Vector3(-2f * s, 0.7f * s, -1.2f * s);
-            tentB.Position = fireAt + new Vector3(1.6f * s, 0.6f * s, -2f * s);
-            float flicker = 0.85f + 0.15f * MathF.Sin(_time * 11f + band.Index) * MathF.Sin(_time * 7.3f);
-            fire.Position = fireAt;
-            _burning.Add((fireAt + new Vector3(0, 0.16f * s, 0), 0.55f, (band.Index * 0.618f + 0.2f) % 1f, false));
-            glow.Position = fireAt + new Vector3(0, 0.8f * s, 0);
-            glow.LightEnergy = 2.2f * flicker;
-            tentA.Visible = tentB.Visible = fire.Visible = glow.Visible = true;
+            var (camp, glow) = _camps[camps++];
+            camp.Position = new Vector3((band.X + 0.5f) * s, bottom, (band.Z + 0.5f) * s);
+            _burning.Add((camp.Position + new Vector3(0, 0.16f * s, 0), 0.55f, (band.Index * 0.618f + 0.2f) % 1f, false));
+            glow.LightEnergy = 2.2f * (0.85f + 0.15f * MathF.Sin(_time * 11f + band.Index) * MathF.Sin(_time * 7.3f));
+            camp.Visible = true;
         }
         int givers = 0, wagons = 0;
         foreach (var q in _sim.Quests.Quests)
@@ -230,14 +225,14 @@ public partial class ItemRenderer : Node3D
                 _fair ??= MakeFair();
                 _fair.Position = new Vector3((we.X + 0.5f) * s, we.Y * s, (we.Z + 0.5f) * s);
                 _fair.Visible = fairShown = true;
+                _fairCloth?.SetShaderParameter("t", _time);
             }
         }
         if (!fairShown && _fair != null) _fair.Visible = false;
         if (!wreckShown && _wreck != null) _wreck.Visible = false;
         for (int k = givers; k < _givers.Count; k++) _givers[k].Visible = false;
         for (int k = wagons; k < _wagons.Count; k++) _wagons[k].Visible = false;
-        for (int k = camps; k < _camps.Count; k++)
-            _camps[k].TentA.Visible = _camps[k].TentB.Visible = _camps[k].Fire.Visible = _camps[k].Glow.Visible = false;
+        for (int k = camps; k < _camps.Count; k++) _camps[k].Root.Visible = false;
         for (int k = shown; k < _pool.Count; k++) _pool[k].Sprite.Visible = _pool[k].Light.Visible = false;
         UpdateBanners();
     }
@@ -281,24 +276,20 @@ public partial class ItemRenderer : Node3D
     }
 
     /// <summary>A lost band's camp: two tents of pale and brown canvas, a fire of embers and its warm light.</summary>
-    private (MeshInstance3D, MeshInstance3D, Node3D, OmniLight3D) MakeCamp()
+    private (Node3D, OmniLight3D) MakeCamp()
     {
         float s = ChunkMesher.BlockSize;
-        MeshInstance3D Tent(Color colour, float size, float turn) => new()
+        var root = new Node3D();
+        AddChild(root);
+        Tent(root, new Vector3(-2.7f * s, 0, -2f * s), 0.95f, 0.94f, new Color(0.80f, 0.72f, 0.56f));
+        Tent(root, new Vector3(2.3f * s, 0, -2.6f * s), 0.8f, -0.72f, new Color(0.58f, 0.42f, 0.28f));
+        root.AddChild(Logs());
+        var glow = new OmniLight3D
         {
-            Mesh = new PrismMesh { Size = new Vector3(1.8f * size * s, 1.4f * size * s, 2.2f * size * s) },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = colour, Roughness = 0.95f },
-            Rotation = new Vector3(0, turn, 0),
+            OmniRange = 6f * s, LightEnergy = 2.2f, LightColor = new Color(1f, 0.6f, 0.3f), ShadowEnabled = false, Position = new Vector3(0, 0.8f * s, 0),
         };
-        var tentA = Tent(new Color(0.86f, 0.8f, 0.66f), 1f, 0.5f);
-        var tentB = Tent(new Color(0.62f, 0.45f, 0.3f), 0.85f, -0.35f);
-        var fire = Logs();
-        var glow = new OmniLight3D { OmniRange = 6f * s, LightEnergy = 2.2f, LightColor = new Color(1f, 0.6f, 0.3f), ShadowEnabled = false };
-        AddChild(tentA);
-        AddChild(tentB);
-        AddChild(fire);
-        AddChild(glow);
-        return (tentA, tentB, fire, glow);
+        root.AddChild(glow);
+        return (root, glow);
     }
 
     private Node3D? _fair, _wreck;
@@ -356,63 +347,6 @@ public partial class ItemRenderer : Node3D
         return root;
     }
 
-    /// <summary>
-    /// The travelling fair: three round pavilions striped in bright cloth under pointed roofs, pennants on poles between
-    /// them and a stack of crates and barrels in the middle, about the radius traders come to.
-    /// </summary>
-    private Node3D MakeFair()
-    {
-        float s = ChunkMesher.BlockSize;
-        var root = new Node3D { Scale = new Vector3(2f, 2f, 2f) };
-        Color[] cloth = { new(0.78f, 0.2f, 0.18f), new(0.2f, 0.42f, 0.72f), new(0.86f, 0.66f, 0.18f) };
-        var pale = new Color(0.92f, 0.88f, 0.78f);
-        for (int k = 0; k < 3; k++)
-        {
-            float a = k * Mathf.Tau / 3f + 0.4f;
-            var at = new Vector3(MathF.Cos(a) * 4.2f * s, 0, MathF.Sin(a) * 4.2f * s);
-            float size = k == 0 ? 1.25f : 1f;
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = new CylinderMesh { TopRadius = 1.5f * size * s, BottomRadius = 1.5f * size * s, Height = 1.8f * size * s, RadialSegments = 12 },
-                MaterialOverride = Matte(pale),
-                Position = at + new Vector3(0, 0.9f * size * s, 0),
-            });
-            // A band of the pavilion's colour round it, and its roof.
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = new CylinderMesh { TopRadius = 1.53f * size * s, BottomRadius = 1.53f * size * s, Height = 0.4f * size * s, RadialSegments = 12 },
-                MaterialOverride = Matte(cloth[k]),
-                Position = at + new Vector3(0, 1.55f * size * s, 0),
-            });
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = new CylinderMesh { TopRadius = 0.05f * s, BottomRadius = 1.8f * size * s, Height = 1.6f * size * s, RadialSegments = 12 },
-                MaterialOverride = Matte(cloth[k]),
-                Position = at + new Vector3(0, 2.6f * size * s, 0),
-            });
-            // Its pennant on a pole off its roof.
-            Box(root, new Vector3(0.07f * s, 1f * s, 0.07f * s), at + new Vector3(0, 3.8f * size * s, 0), new Color(0.35f, 0.25f, 0.15f));
-            Box(root, new Vector3(0.6f * s, 0.3f * s, 0.03f * s), at + new Vector3(0.3f * s, 4.1f * size * s, 0), cloth[(k + 1) % 3]);
-        }
-        var wood = new Color(0.55f, 0.38f, 0.22f);
-        Box(root, new Vector3(0.8f * s, 0.8f * s, 0.8f * s), new Vector3(0.2f * s, 0.4f * s, -0.3f * s), wood, new Vector3(0, 0.3f, 0));
-        Box(root, new Vector3(0.6f * s, 0.6f * s, 0.6f * s), new Vector3(0.3f * s, 1.1f * s, -0.2f * s), wood.Lightened(0.12f), new Vector3(0, -0.2f, 0));
-        for (int k = 0; k < 2; k++)
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = new CylinderMesh { TopRadius = 0.32f * s, BottomRadius = 0.32f * s, Height = 0.8f * s, RadialSegments = 10 },
-                MaterialOverride = Matte(wood.Darkened(0.2f)),
-                Position = new Vector3((-0.8f + k * 0.15f) * s, 0.4f * s, (0.5f + k * 0.7f) * s),
-            });
-        root.AddChild(new OmniLight3D
-        {
-            OmniRange = 9f * s, LightEnergy = 1.4f, LightColor = new Color(1f, 0.78f, 0.45f), ShadowEnabled = false,
-            Position = new Vector3(0, 2.5f * s, 0),
-        });
-        AddChild(root);
-        return root;
-    }
-
     private static StandardMaterial3D Matte(Color colour) => new() { AlbedoColor = colour, Roughness = 0.9f };
 
     private static MeshInstance3D Box(Node3D parent, Vector3 size, Vector3 at, Color colour, Vector3 turn = default)
@@ -427,27 +361,6 @@ public partial class ItemRenderer : Node3D
     {
         float s = ChunkMesher.BlockSize;
         var root = new Node3D { Scale = new Vector3(1.5f, 1.5f, 1.5f) };
-        var cloak = new Color(0.36f, 0.3f, 0.42f);
-        var body = new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 0.22f * s, BottomRadius = 0.42f * s, Height = 1.5f * s, RadialSegments = 8 },
-            MaterialOverride = Matte(cloak),
-            Position = new Vector3(0, 0.75f * s, 0),
-        };
-        root.AddChild(body);
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new SphereMesh { Radius = 0.26f * s, Height = 0.52f * s, RadialSegments = 8, Rings = 4 },
-            MaterialOverride = Matte(cloak.Darkened(0.2f)),
-            Position = new Vector3(0, 1.62f * s, 0),
-        });
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new SphereMesh { Radius = 0.16f * s, Height = 0.32f * s, RadialSegments = 8, Rings = 4 },
-            MaterialOverride = Matte(new Color(0.85f, 0.68f, 0.55f)),
-            Position = new Vector3(0, 1.6f * s, 0.13f * s),
-        });
-        Box(root, new Vector3(0.08f * s, 2.1f * s, 0.08f * s), new Vector3(0.38f * s, 1.05f * s, 0.12f * s), new Color(0.42f, 0.3f, 0.18f), new Vector3(0, 0, -0.08f));
         // The lantern on its post, a block and a half to the side.
         var post = new Color(0.33f, 0.23f, 0.14f);
         Box(root, new Vector3(0.16f * s, 2.6f * s, 0.16f * s), new Vector3(-1.4f * s, 1.3f * s, 0), post);

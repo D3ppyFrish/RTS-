@@ -1106,6 +1106,19 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   them and `lookburning YAW PITCH DISTANCE [dead]` looks at the last. `print` gives `caught_fire`, `burnt_out`, `doused`,
   `burnt_dead`, `alight`, `most_alight`, `flames_beaten`, `on_fire`, `body_flames`, `burn_lights` and `steamed`;
   `scripts/ui-burn-screenshots.sh` checks them.
+- **The folk at the camps** (`ItemRenderer.Folk.cs`, `Detail/DetailedUnits.Leisure.cs`): the people of the camps out in
+  the wild were statues, a stiff figure each, or a cone in a cloak. They are now drawn as units are, on their own bones,
+  and pass the time. A mercenary company sits on logs round its fire: they warm their hands, drink, talk to whoever sits
+  beside them and put an edge on their blades, while the captain walks up and down and a sentry goes round the tents; by
+  night most of them lie down on their bedrolls. A lost band is there in as many people as it has. Whoever comes near is
+  looked at, waved over and talked to; a giver whose quest you take shows you the way with an arm, and a company in
+  mourning bows its heads. The merchants of a stranded wagon sit by it. A travelling fair (`ItemRenderer.Fair.cs`:
+  striped pavilions with their doors drawn open, ropes, pennants and strings of flags) has a keeper at each pavilion,
+  visitors going from one to the next and a juggler in a ring of onlookers. All of it is the look only: the rules know
+  the camps, not who sits at them. What somebody at ease does is a `Leisure` in their `Motion`, each part of it from 0
+  to 1, so that one thing goes over into the next. `--camp-folk=off` leaves the camps empty; `--lab=rest:MODELS` puts a
+  model through all of it (`camp_folk`, `folk_sat`, `folk_talking`, `folk_asleep`, `folk_walking`, `folk_waving`,
+  `folk_bowed`, `folk_pointed`, `folk_cups`, `folk_juggled`, `wagons_at` in `print`).
 - **Fires and smoke** (`Ambience.Fire.cs`): every fire that stays where it is (torches, fire pits, camp fires, wardfires,
   burning woods and buildings, the breaches of buildings hit hard) and every column of smoke was a stepped pixel flame on
   a card and a string of grey cubes. Now a flame is made in the shader from soft noise climbing through it (`FireNoise`,
