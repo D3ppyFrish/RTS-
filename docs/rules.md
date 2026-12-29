@@ -5057,8 +5057,13 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
   (`SmokeRenderer.cs`) and each sleeper lying on its side where it fell (`UnitRenderer.cs`), a unit's panel says
   "asleep under a fey spell" and for how long, and while you pick the spot the hint says why a spot will not do. Computer
   players at every level have each ready enchanter with the mana cast it on the rival soldiers they see within its range,
-  on the spot that catches the most of them, if at least 3 (`AI/AiPlayer.Slumber.cs`, `SleepLeast`), and research it after
-  Moonlit revels. Every number is a first guess to be tuned in playtests.
+  on the spot that catches the most of them, if at least 3 (`AI/AiPlayer.Slumber.cs`, `SleepLeast`). With none in range
+  but such a bunch up to 12 columns further (`SleepStep`), the enchanter steps up to the edge of its range of them (at most
+  once every 3 seconds; neither its rally point nor growing a grove calls it back meanwhile) and casts once there. From
+  Easy up they research Glamour and then Enchanted sleep out of turn, right after their first two techs, once they have 2
+  enchanters and 100 mana (`AiPlayer.CasterSpells`, `SpellCasters`, `SpellMana`; the same goes for the Dwarves' runes of
+  warding and Clan Kage's darkness and curse); before that they research it after Moonlit revels. Every number is a first
+  guess to be tuned in playtests.
 - **Faerie fire** (`fey_faerie_fire`, 50 food and 40 wood, 40 seconds, after Glamour; the `faerie_fire` tech effect,
   `Units/CombatSystem.FaerieFire.cs`, `FaerieFireTests`; numbers in the effect in `data/techs.json`): the wisps'
   witchfire clings. A wisp's spark that lands on another player's unit (not a splash, not one a shield stops) outlines it
