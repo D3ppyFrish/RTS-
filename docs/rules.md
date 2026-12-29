@@ -1697,6 +1697,19 @@ its commands played back ends the same. An order of the player's always comes fi
   nothing grows onto a keep-clear zone. It pays only out of what you can spare, as for strengthening the wall: 100
   wood, and 60 stone when it takes stone, stay in hand after paying. The automatic workers build it like any
   upgrade. All numbers are first guesses for playtesting.
+  **Growing once staffed** (issue #51, the build order: `AutomationSystem.GovernorGrowth.cs`, `GovernorGrowthTests`):
+  once the town has all the workers its focus wants (30 for Growth), or its housing is full, a governor that found
+  nothing else to do no longer only waits for spare goods: it picks the next upgrade the same way and saves for it,
+  its report saying "Saving for a great hall: 130 stone short", moving gatherers onto the good it lacks, and orders
+  it as soon as it can pay (keeping any reserve you set) rather than once there is 100 wood to spare. While a stone
+  goal is short it wants a quarry until it has the goal's stone plus the reserve in hand, not only under 40 stone.
+  A goal that needs a good no worker gathers (cut stone for a citadel) is passed over. While its upgrade goes up the
+  report says "Upgrading to a great hall". Once the hall's next tier waits on a tech (masonry for the castle keep),
+  that tech is recommended in the research alert, and researched for it if you let the governor research. Found by
+  playtesting: a town at its 30 workers built nothing more for the rest of the match while wood piled up past 2,000.
+  A farm being upgraded now gets its builders: only builders count toward how many can work on a site or an
+  upgrade (`AutomationSystem._builders`), so the farm's own farmers no longer fill its one builder's place and hold
+  the upgrade, and every one after it, at its start for good.
   **Roads** (`AutomationSystem.GovernorRoads.cs`, `GovernorRoadTests`): once you have the Roads tech, a governor (Zones
   or On) paves its town, every 20 seconds (`RoadTicks`) when no building, blueprint or wall was ordered that turn and you have 8 workers
   (ahead of upgrading the town and strengthening the wall, which would otherwise spend the stone down first),
