@@ -75,6 +75,16 @@ public partial class DetailedUnits
         public int Rider = -1, RiderHead = -1, RiderArm = -1;
         public Vector3 Seat, RiderNeck, RiderShoulder;
         public float RiderArmSide = 1f;
+        /// <summary>
+        /// Its tail (see <c>DetailedUnits.Tails.cs</c>): each piece's part, where each starts and its tip as the model
+        /// stands, the way each lies and how long it is; how long and how thick (half across) it is in all, and whether
+        /// it is a heavy one, a lizard's, or a thin one, a rat's (1 to 0).
+        /// </summary>
+        public bool Tailed;
+        public int[] TailPart = new int[Skeleton.TailPieces];
+        public Vector3[] TailAt = new Vector3[Skeleton.TailPieces + 1], TailWay = new Vector3[Skeleton.TailPieces];
+        public float[] TailLen = new float[Skeleton.TailPieces];
+        public float TailLength, TailThick, TailHeavy;
         /// <summary>Where goods it carries rest on it (see <see cref="Skeleton.ShoulderTop"/>), in metres.</summary>
         public Vector3[] ShoulderTop = new Vector3[2];
         public float BackZ, BellyZ;
@@ -164,6 +174,7 @@ public partial class DetailedUnits
             if (s.HasRiderArm && s.Part[(int)RigBone.RiderArm] is >= 0 and var riderArm)
                 (sk.RiderArm, sk.RiderShoulder, sk.RiderArmSide) = (riderArm, s.RiderShoulder * u, s.RiderShoulder.X < s.Seat.X ? -1f : 1f);
         }
+        MakeTail(s, sk);
         // The walk leads with the leg opposite the weapon, so its arm swings forward with that leg's stride.
         sk.Lead = 1 - sk.Weapon;
         if (sk.HasLegs) sk.Stance = Math.Abs(sk.Leg[1].End.X - sk.Leg[0].End.X) / 2f;
@@ -988,6 +999,7 @@ public partial class DetailedUnits
         if (m.Tumble > 0f && m.Death == null && !fours && sk.Rider < 0) DodgeSkel(sk, rig, in m, ref j, ref feel);
         if ((m.Wade > 0f || m.Swim > 0f) && m.Death == null && !fours && (sk.HasLegs || rig.Tail)) WaterSkel(rig, sk, in m, time, id, phase, ref j, ref g, ref feel);
         if (m.Climb.Grip > 0f || m.Climb.Air > 0f || m.Climb.Landed > 0f) ClimbSkel(sk, in m, ref j, ref g, ref feel);
+        if (m.Jelly.Held && m.Death == null) JellySkel(sk, in m, time, id, ref j, ref feel);
         if (sk.Winged) AimWings(sk, in m, time, id, gait.Run, ref j);
         if (sk.Rider >= 0) AimRider(sk, in m, time, id, phase, ref j);
         if (m.Death is { } death) DyingSkel(sk, death, id, ref j, ref feel);
@@ -1580,6 +1592,9 @@ public partial class DetailedUnits
         if (burdened) GripBurden(sk, puppet.Burden!, pos, yaw);
         if (m.Climb.Grip > 0f && m.Death == null) GripFace(sk, in m.Climb, pos, yaw);
         _afloat = m.Swim > (m.Death == null ? 0f : 0.3f) && !rig.Fours && (sk.HasLegs || rig.Tail) && sk.Rider < 0 ? Afloat(rig, Math.Clamp(m.Swim, 0f, 1f), m.Death == null ? m.Water : m.Water - m.Sunk) : default;
+        _jelly = m.Death == null ? Afloat(in m.Jelly, time, id) : default;
+        if (_jelly.Held && !again) CountJelly(in m.Jelly);
+        StepTail(rig, sk, puppet, in m, pos, time, id, gait.Run, fresh, again);
         PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, puppet.HandAt, puppet.MeetAt, out var grip, out var blade, out var hands, m.Death == null && !rig.Fours ? m.Tumble : 0f);
         if (!again && blade != Vector3.Zero && sk.Item[sk.Weapon] == Held.Rod)
             (puppet.Tip, puppet.TipFrame) = (grip + blade * sk.ItemReach[sk.Weapon], _frameNo);
@@ -1644,6 +1659,7 @@ public partial class DetailedUnits
             at += heading.Of(about.X, about.Y + rest, about.Z) - root.Of(about.X, about.Y, about.Z);
             if (d.HeadOff) headSeconds = d.Seconds;
         }
+        else if (_jelly.Held) Suspend(sk, ref root, ref at);
         else if (tumble > 0f && sk.Rider < 0) Roll(tumble, rig.Size, heading, ref root, ref at);
         else Float(sk, heading, ref root, ref at);
         int parts = rig.Roles.Length;
@@ -1718,6 +1734,7 @@ public partial class DetailedUnits
         }
         turn[sk.Pelvis] = hipTurn;
         joint[sk.Pelvis] = centre;
+        if (sk.Tailed) PlaceTail(sk, in hipTurn, centre, in root, at, in heading, turn, joint);
         // The chest about the waist; the head about the neck.
         var chest = hipTurn;
         chest.TurnX(j.Lean);
@@ -1914,21 +1931,30 @@ public partial class DetailedUnits
                 q = turn[p].T().Times(turn[above]).Quat();
                 if (q.W < 0f) q = -q;
             }
+            // What is left of a tail that was shed (DetailedUnits.Tails.cs): a stump, raw at first.
+            float wash = _wash;
+            var hue = team;
+            if (sk.Tailed && _tail.State is { Grown: < 0.999f } stump && sk.BoneOf[p] >= RigBone.Tail1)
+            {
+                m = Stubbed(in m, sk.TailWay[sk.BoneOf[p] - RigBone.Tail1], stump.Grown);
+                hue = Raw(team, stump.Raw);
+            }
             if (level.Skinned)
             {
                 // Looking at how a model is cut (--lab=cut): each part in a colour of its own.
                 bool tinted = Splay > 0f || Bend;
-                WriteSkinned(level.Parts[p], in m, o, tinted ? BoneTints[(int)sk.BoneOf[p]] : team, q, tinted);
-                if (level.Shadow != null) WriteSkinned(level.Shadow[p], in m, o, team, q);
+                WriteSkinned(level.Parts[p], in m, o, tinted ? BoneTints[(int)sk.BoneOf[p]] : hue, q, tinted);
+                if (level.Shadow != null) WriteSkinned(level.Shadow[p], in m, o, hue, q);
             }
             else
             {
                 // Voxels are kept about the model's feet, not the part's joint.
                 var pivot = rig.Pivots[p];
                 o -= m.Of(pivot.X, pivot.Y, pivot.Z);
-                Write(level.Parts[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, team);
-                if (level.Shadow != null) Write(level.Shadow[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, team);
+                Write(level.Parts[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, hue);
+                if (level.Shadow != null) Write(level.Shadow[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, hue);
             }
+            _wash = wash;
         }
     }
 
@@ -1945,6 +1971,7 @@ public partial class DetailedUnits
         new(0.3f, 0.45f, 1f), new(0.3f, 0.85f, 1f), new(0.3f, 0.45f, 1f), new(0.3f, 0.85f, 1f),
         new(0.75f, 0.5f, 1f), new(0.75f, 0.5f, 1f),
         new(0.95f, 0.5f, 0.45f), new(0.6f, 0.25f, 0.25f), new(0.5f, 0.95f, 0.8f),
+        new(1f, 0.25f, 0.25f), new(1f, 0.8f, 0.2f), new(0.8f, 0.15f, 0.35f), new(1f, 0.65f, 0.35f), new(0.6f, 0f, 0.12f),
     };
 
     /// <summary>

@@ -113,6 +113,7 @@ public static class KeyBindings
             new("slice_selection", GameGroup, "Height slice to the selection's level", K(Key.End)),
             new("save", GameGroup, "Save the match", K(Key.F10)),
             new("sound", GameGroup, "Sound on, quiet, off", K(Key.F12)),
+            new("show_badges", GameGroup, "Show unit badges (hold)", K(Key.Quoteleft), HotkeyKind.Held),
 
             new("options", Panels, "Options", K(Key.F11)),
             new("encyclopedia", Panels, "Encyclopedia", K(Key.F1)),

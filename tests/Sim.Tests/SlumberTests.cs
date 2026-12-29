@@ -241,4 +241,24 @@ public class SlumberTests
             Assert.True(ai.SleepsCast >= 1);
         }
     }
+
+    [Fact]
+    public void ComputerPlayersSaveTheSleepForRivalsNotYetInTheFight()
+    {
+        var sim = AiTests.WithStarts(96, (30, 48));
+        sim.SetFaction(0, "fey");
+        Learn(sim, 0);
+        sim.Economy.Player(0).Mana = 200;
+        var hall = sim.Economy.TownHall(0)!;
+        sim.SpawnUnit(0, "enchanter", hall.X + 30, hall.Z);
+        for (int n = 0; n < 4; n++)
+        {
+            sim.SpawnUnit(1, "spearman", hall.X + 38, hall.Z - 1 + n);
+            sim.SpawnUnit(0, "sprite", hall.X + 37, hall.Z - 1 + n); // locked with its sprites: blows would wake them
+        }
+        var ai = new AiPlayer(0, 1, AiLevel.Normal);
+        var log = new List<Command>();
+        AiTests.PlayLogged(sim, new[] { ai }, log, () => false, 3 * Tps);
+        Assert.DoesNotContain(log, c => c is SlumberCommand);
+    }
 }

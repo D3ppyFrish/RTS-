@@ -974,6 +974,7 @@ public sealed class Simulation
             case RebuildCommand rb: Automation.Apply(rb); break;
             case ReserveCommand rs: Economy.Apply(rs); break;
             case TakeCoverCommand tc: Automation.Apply(tc); break;
+            case GovernorResearchCommand gr: Automation.Apply(gr); break;
             case GovernCommand gv: Automation.Apply(gv); break;
             case TownDefenceCommand td: Automation.Apply(td); break;
             case ZoneCommand zn: Economy.Apply(zn); break;

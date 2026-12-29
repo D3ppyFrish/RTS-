@@ -849,6 +849,15 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
+            case "untiltail":
+            {
+                // untiltail [N [FRAMES]]: until N tails (1) have been shed since the start (CombatSystem.ShedTail.cs), giving up after FRAMES frames.
+                int want = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Combat.TailsShed >= want;
+                _untilWhat = $"{want} tails to be shed";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "untilmimic" when parts.Length > 1:
             {
                 // untilmimic opened|sprung|bite|known|dead [N [FRAMES]]: until N real chests have been opened, mimics have sprung,
@@ -978,6 +987,14 @@ public sealed class InputScript
             case "key":
                 PressKey(parts[1]);
                 return false;
+            case "keydown":
+            case "keyup":
+            {
+                // keydown KEY / keyup KEY: holds a key down until its keyup (the badge key, say).
+                var held = KeyFromName(parts[1].ToLowerInvariant());
+                Input.ParseInputEvent(new InputEventKey { Keycode = held, PhysicalKeycode = held, Pressed = parts[0] == "keydown" });
+                return false;
+            }
             case "type":
             {
                 // Types the rest of the step into the focused text box, letter by letter (the chat line).
@@ -1665,6 +1682,42 @@ public sealed class InputScript
                 _waitFrames = 2;
                 return false;
             }
+            case "looklair" when parts.Length > 1:
+            {
+                // looklair MONSTER [YAW PITCH DISTANCE]: the camera on the newest den of that kind of monster still in the world.
+                if (main.Sim is not { } sim) return true;
+                Rts.Sim.Units.Lair? last = null;
+                foreach (var l in sim.Monsters.Lairs)
+                    if (l.Monster.Id == parts[1] && !l.Cleared) last = l;
+                if (last == null) return true;
+                main.FocusCamera(last.X, last.Z, parts.Length > 4 ? (float?)Float(parts[2]) : null,
+                    parts.Length > 4 ? Float(parts[3]) : 0, parts.Length > 4 ? Float(parts[4]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "looktail":
+            {
+                // looktail [YAW PITCH DISTANCE]: the camera on the unit that shed its tail last (the one with the longest still to grow).
+                if (main.Sim is not { } sim) return true;
+                int last = -1;
+                for (int i = 0; i < sim.Units.Count; i++)
+                    if (sim.Units.TailWait[i] > (last < 0 ? 0 : sim.Units.TailWait[last])) last = i;
+                if (last < 0) return true;
+                main.FocusCamera(sim.Units.X[last].FloorToInt(), sim.Units.Z[last].FloorToInt(), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookooze":
+            {
+                // lookooze [YAW PITCH DISTANCE]: the camera where the last thing befell an ooze (someone swallowed or freed, one split, burnt or fed).
+                if (main.Sim is not { } sim || sim.Combat.OozeMoments.Count == 0) return true;
+                var m = sim.Combat.OozeMoments[^1];
+                main.FocusCamera(m.X.FloorToInt(), m.Z.FloorToInt(), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
             case "looknecro":
             {
                 // looknecro [YAW PITCH DISTANCE]: the camera on the newest necromancer's marching dead (their middle), else on him.
@@ -1837,6 +1890,7 @@ public sealed class InputScript
         "semicolon" or ";" => Key.Semicolon,
         "slash" or "/" => Key.Slash,
         "backslash" => Key.Backslash,
+        "backtick" or "`" => Key.Quoteleft,
         "f1" => Key.F1,
         "f2" => Key.F2,
         "f3" => Key.F3,

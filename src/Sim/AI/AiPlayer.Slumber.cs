@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Rts.Sim.Automation;
 using Rts.Sim.Units;
 
 namespace Rts.Sim.AI;
@@ -30,14 +31,18 @@ public sealed partial class AiPlayer
             if (u.Owner[i] != Player || !combat.ReadyToSlumber(i)) continue;
             if (soldiers == null)
             {
-                // The rival soldiers it sees that could fall asleep and are awake.
+                // Its own fighters, to leave out the rival soldiers already locked with them: blows wake sleepers.
+                var own = new List<int>();
+                for (int f = 0; f < u.Count; f++)
+                    if (u.Owner[f] == Player && u.Rout[f] == 0 && CastSense.Fighter(sim, f) && !combat.IsIllusion(f)) own.Add(f);
+                // The rival soldiers it sees that could fall asleep, are awake and are not in the fight yet.
                 soldiers = new List<int>();
                 for (int e = 0; e < u.Count; e++)
                 {
                     if (!Rival(u.Owner[e]) || combat.IsAsleep(e) || !combat.Sleepable(e)) continue;
                     var def = sim.Content.Units[u.Def[e]];
                     if (!def.CanAttack || def.Role is UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler) continue;
-                    if (!sim.Vision.SeesUnit(Player, e)) continue;
+                    if (!sim.Vision.SeesUnit(Player, e) || CastSense.Engaged(sim, e, own)) continue;
                     soldiers.Add(e);
                 }
             }

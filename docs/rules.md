@@ -1266,7 +1266,7 @@ All the numbers are first guesses for playtesting.
   back to work by itself (one that is not waits for orders). Any order the player gives a called worker ends its call.
   The bell then rests until 2 minutes have passed from the ringing. The numbers are in the data (`radius`, `time`,
   `wait`, `percent`). Computer players ring it when at least 3 enemies they see are in their town and outnumber their
-  own soldiers there (`AiPlayer.Bell.cs`).
+  own soldiers there (`AiPlayer.Bell.cs`). A town governor rings it too when the workers can turn the raid (see Town defence in Automation).
 - **Hearth and home** (`settler_hearth`, the Settlers' tech after Watch bell, 50 food and 50 stone, 40 seconds; the
   `hearth` tech effect with a `radius` and a `percent`, `Units/CombatSystem.Hearth.cs`, `HearthTests`): men fight
   hardest with their own roofs behind them. Once researched, a unit of theirs within **10 columns of one of their
@@ -1595,6 +1595,12 @@ its commands played back ends the same. An order of the player's always comes fi
   order of the player's ends a worker's cover, and a worker the player sends to work stays at that work whatever
   danger comes, until it is done. Turning take cover off sends every worker taking cover back to work. The unit panel
   says "taking cover at the town hall until it is safe". All numbers are first guesses.
+- **Keeping clear of dens** (`AutomationSystem.Dens.cs`, found playtesting issue #702): automation sends no
+  automatic worker to gather a block when the straight way from the worker to it passes within a wild lair's guard
+  and 3 columns more (`DenMargin`) of a den the player has seen, whose lair is not cleared and whose pack is still
+  out. Herds of deer are not shunned, and once the monsters spare the player's workers (Beast lore) no den is. The
+  straight line is a guess at the way the worker walks. Before this, a governed town whose near woods were cut sent
+  worker after worker past the wolves by its start and lost one every 20 to 30 seconds.
 - **Supply rules** (`SupplyCommand`, the Keep stocked buttons of a selected storehouse or town hall,
   `EconomySystem.Supply.cs`): a storage building of yours can be told how much of each good to keep (25,
   50, 100 or 200 from the buttons; up to 500). Workers on supply duty there fetch the good it is shortest
@@ -1694,6 +1700,19 @@ its commands played back ends the same. An order of the player's always comes fi
   nothing grows onto a keep-clear zone. It pays only out of what you can spare, as for strengthening the wall: 100
   wood, and 60 stone when it takes stone, stay in hand after paying. The automatic workers build it like any
   upgrade. All numbers are first guesses for playtesting.
+  **Growing once staffed** (issue #51, the build order: `AutomationSystem.GovernorGrowth.cs`, `GovernorGrowthTests`):
+  once the town has all the workers its focus wants (30 for Growth), or its housing is full, a governor that found
+  nothing else to do no longer only waits for spare goods: it picks the next upgrade the same way and saves for it,
+  its report saying "Saving for a great hall: 130 stone short", moving gatherers onto the good it lacks, and orders
+  it as soon as it can pay (keeping any reserve you set) rather than once there is 100 wood to spare. While a stone
+  goal is short it wants a quarry until it has the goal's stone plus the reserve in hand, not only under 40 stone.
+  A goal that needs a good no worker gathers (cut stone for a citadel) is passed over. While its upgrade goes up the
+  report says "Upgrading to a great hall". Once the hall's next tier waits on a tech (masonry for the castle keep),
+  that tech is recommended in the research alert, and researched for it if you let the governor research. Found by
+  playtesting: a town at its 30 workers built nothing more for the rest of the match while wood piled up past 2,000.
+  A farm being upgraded now gets its builders: only builders count toward how many can work on a site or an
+  upgrade (`AutomationSystem._builders`), so the farm's own farmers no longer fill its one builder's place and hold
+  the upgrade, and every one after it, at its start for good.
   **Roads** (`AutomationSystem.GovernorRoads.cs`, `GovernorRoadTests`): once you have the Roads tech, a governor (Zones
   or On) paves its town, every 20 seconds (`RoadTicks`) when no building, blueprint or wall was ordered that turn and you have 8 workers
   (ahead of upgrading the town and strengthening the wall, which would otherwise spend the stone down first),
@@ -1723,16 +1742,27 @@ its commands played back ends the same. An order of the player's always comes fi
   want together, and each governed hall trains only while its own town is short. Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the
   ranged type you have fewest of, or spearmen until it has archers. Soldiers wait while a wanted building
-  waits for goods. No governor researches, in any mode: research stays your decision, and the techs its
-  focus needs are recommended to you in an alert instead (see Research recommendations below). Nothing is
+  waits for goods. No governor researches unless you let it: research stays your decision, and the techs its
+  focus needs are recommended to you in an alert instead (see Research recommendations below). The **Governors
+  research** button in a governed hall's panel (`GovernorResearchCommand`, for all your towns; on in an automated
+  start, issue #702) lets them: a tech that follows a governor's focus (Farming first) is then researched once you can
+  pay for it, keeping your reserves, whenever nothing is being researched or queued. Nothing is
   trained without room in the houses and a minute's food left for everyone. With a governor in your town hall, the houses and farms for all-automatic workers above come
   from the governor instead.
+  **Food without farms** (`AutomationSystem.GovernorFood.cs`, `GovernorFoodTests`, issue #702): while food is short
+  (under 100) and no farm can be built (Farming not researched), the governor puts up the food buildings that need no
+  tech: a hunter's lodge by the den of the nearest herd of deer you have seen within 48 columns of the hall (with more
+  than 2 deer and no lodge of yours already hunting it), else, every 30 seconds, it looks for room for a fishing hut at
+  the water's edge in the town. A storehouse goes up by one standing 18 or more columns from storage. One at a time,
+  none while one of them has a free place or is going up, at most 3 in all. Automatic workers staff them as any quarry.
   **The steward's report, reserves and rebuilding** (`AutomationSystem.GovernorReport.cs`, `ReserveCommand`,
   `StewardTests`): the governor finds where its next building goes even before you can pay for it, then saves up for
   it (soldiers wait meanwhile, as above). Every look it notes what it is doing, for the hall's panel: building, saving
   for a building (the good it is short of, how many more, and whether only because of your reserve), putting back a
   building the town lost, walling, upgrading, strengthening the wall, paving a road, or nothing wanted; with the
-  workers it has and wants. The note decides nothing and is not part of the match's state. **Reserves**
+  workers it has and wants. With nothing else to say it tells you what the town waits for (issue #702): **waiting** for
+  Farming while food is short and no farm can be built (and gatherers are moved to any food in reach), or **saving for
+  a worker** the hall wants (the good and how much more, with gatherers moved over to it as for a building). The note decides nothing and is not part of the match's state. **Reserves**
   (`ReserveCommand`, the Keep in reserve buttons, `PlayerEconomy.Reserve`, 0 to 5000 of each good): your governors
   never spend below them, on buildings, upgrades, walls, roads or training (the 100 wood and 60 stone kept for upgrades
   and walls, and the 100 stone kept for roads, become your reserve where it is more), and nor do rebuild orders, the
@@ -1772,6 +1802,15 @@ its commands played back ends the same. An order of the player's always comes fi
   Allies), it also calls your allies to help the town, as the Allies menu's Help my town does
   (`AllyCallCommand`), at most once every 2 minutes (`AllyHelpTicks`). Armies set to Defend the towns answer raids on
   their own as before.
+  **Raid response** (issue #51, `AutomationSystem.GovernorRaids.cs`, `GovernorRaidTests`): once you have Watch bell,
+  the governor **rings the hall's bell** itself when the enemies it sees within the bell's 24 columns of the hall
+  outweigh your soldiers there but not your soldiers and the workers there together, the workers' blows counted
+  twice as hard as the bell makes them. A raid the workers can turn is beaten at once; against a bigger one they keep
+  to cover instead (see Take cover). The bell then rests its 2 minutes as when you ring it, and the called workers go
+  back to work when the call ends. Once the alarm is over, the spare soldiers it **called to help stand down**: each,
+  once idle, walks back to where it stood when called. One you gave another order to, or that went into the town
+  guard or an army, stays where it is. With workers back from cover, repairs and rebuilding as before, the town goes
+  back to work on its own after a raid.
   **Modes** (issue #326, `GovernCommand`'s mode, `AutomationSystem.GovernorModes.cs`): a governor is Off, Zones
   or On, with its focus in both Zones and On. Everything above is how it runs a town in either mode; on top of that:
   - **Zones**: you paint zones round the town (`ZoneCommand`, a rectangle at most 64 columns on a side): homes,
@@ -1826,17 +1865,41 @@ its commands played back ends the same. An order of the player's always comes fi
   looks at the enemy fighters that player sees within 24 columns (and 8 levels) of one, and in this order: mages
   freeze an **ice bridge** over the water where it freezes at least 2 of them fast (see
   [Elemental combos](#elemental-combos)); they open a **chasm** on the line (across or along, through one of them) that catches the most of them, at least 3, and
-  nobody else; failing that they raise an **earth wall** across the way of at least 2 enemy melee fighters on the
+  nobody else; failing that (and only for casters without a chasm, see below) they raise an **earth wall** across the way of at least 2 enemy melee fighters on the
   move at the player's archers and casters, 4 to 16 columns off (none closer), halfway between and square to the
   way they come, if earth rises on 5 of its columns; marsh shamans **flood** the line under at least 2 enemies who
   are not amphibious, with nobody on it who is not amphibious and not an enemy; enchanters cast an **enchanted
-  sleep** on the spot catching the most enemy fighters, at least 3; shadow casters cast **darkness** on the spot
+  sleep** on the spot catching the most enemy fighters not yet in the fight, at least 3; shadow casters cast **darkness** on the spot
   blinding the most enemy shooters, at least 2; runesmiths carve a **rune of warding** under the spot warding the
   most of the player's soldiers in a fight, at least 3. Terrain spells are cast only by casters already in range of
   the line (as many as are, and the mana pays for, up to a group of three), so none walks into the fight; they stop
   the caster, so a caster walking where the player sent it, or with orders queued, is left to its walk. The rest
   are cast where the caster stands without stopping it. Spells cost their mana and waits as when cast by hand. The
   thresholds are the computer players' own.
+
+  **Holding a spell that would be wasted** (`Automation/CastSense.cs`, shared with the computer players): casters
+  time their spells with the rest of the side's fighters round them (its own and its allies', within 32 columns of a
+  caster) and hold a spell, and its mana, when it would do little:
+  - **the fight is won**: when the side's fighters there outweigh the enemy's 3 times over (hit points times damage
+    a second, so a few nearly beaten foes weigh little), no spell is cast at all and the mana is kept for the next fight;
+  - **sleep** goes only on enemies not yet in the fight: none within 3 columns (and 2 levels) of one of the side's
+    fighters, nor one a melee fighter of the side is going at. The next blow on a sleeper wakes it, so a sleep on the
+    brawl is wasted; on the enemy still coming it holds them out of the fight while the side fights the rest;
+  - **earth walls** are held while one of the mages knows Chasm: in open-field lab fights a wall shut off the side's own
+    archers' and mages' shots while the charge walked round its ends, and the same mana did far more as a chasm. A
+    caster with a wall and no chasm still raises it, but not while at least half as many of the side's melee fighters as
+    there are chargers stand by its shooters or out toward the charge (they meet it), not once they are already
+    fighting it (a wall would cut the fight in two), and not where it would rise within 2 columns of one of them.
+
+  Each caster on auto-cast keeps a note of why it last cast or held a spell (`AutomationSystem.CastNote`, not part of
+  the match's state); the auto-cast switch's tooltip shows the newest of the selected casters', with how long ago (the unit
+  panel is left as it was, so that it does not grow up over the world). A spell cast by hand always goes, and J switches auto-cast off for the selected casters. The
+  computer players use the same judgement: their mages open no chasm on a fight already won and raise no earth wall
+  with their own blades in front of their shooters, already fighting the charge or on the wall's line, and their
+  enchanters sleep only rivals not yet locked with their own soldiers. In 64 lab fights (8 kinds, 8 placings each) this
+  left the side on auto-cast better off in 7 kinds of fight; in a brawl already joined everywhere it kept the mana
+  rather than sleeping enemies that wake at once, and did slightly worse there. All the numbers are first guesses for
+  playtesting.
 
 `AutomationTests` has the issue's check: a town hall and five workers, given orders only at the start
 (all workers automatic, train workers on repeat, research farming), grow for 10 minutes without running out
@@ -4448,12 +4511,13 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   effect with `seconds`, `pace` and `every`) teaches the brood the lizard's oldest trick (`ShedTailTests`;
   `CombatSystem.ShedTail.cs`): a blow or shot that would kill one of their amphibious units (scale guards, blowpipers,
   marsh shamans, raptor riders; not workers, sappers or healers, who are everyone's) takes only its tail, if its tail
-  has grown. The blow deals nothing, draws no blood and carries no venom, web, hobble or stagger with it, and the unit
+  has grown. The blow deals nothing, sets nothing bleeding and carries no venom, web, hobble or stagger with it, and the unit
   darts off at **150%** of its pace for **4 seconds** (`Dashing`, `DashOf`), on whatever order it has, so the player
   can pull it back into the water to regenerate. Its tail grows back **60 seconds** later (`TailWait`); until then the
   next killing blow kills. It is worked out blow by blow against what the moment's earlier blows have already taken, so
   two blows landing together still kill, and a blast's splash, bleeding, poison and the rest are no blow and kill as
-  ever. Machines, ships and illusions shed no tails. The unit panel says "shed its tail, darting off", then "tail
+  ever. Machines, ships and illusions shed no tails. The tail is seen to be torn off and thrashes about on the ground
+  while its owner makes off with a stump, which grows back with it. The unit panel says "shed its tail, darting off", then "tail
   growing back (Ns)". Computer players research it after Blood in the water. The numbers are first guesses for
   playtesting.
 - **Numbing venom** (`reptile_numbing`, 40 food and 60 wood, 40 seconds, needs Lurkers' strike and Archery; a `numbing`
@@ -6531,6 +6595,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
     catapults, tunnels, ladders and climbers carry on as they would at the target; the idle are sent again every 5
     seconds (`AI/AiPlayer.Breach.cs`, `BreakThrough`). Before, waves of 150 and 220 stood at the last town's wall for
     the last ten minutes of seeds 2 and 8 of `ai-ffa.sh` (issue #614).
+  - A wave on its way that has got no nearer the building it goes for in 4 minutes, with no rival soldier within 20
+    columns of it, gives up and comes home (`WaveStuckTicks`, test in `AiReserveTests`): it stands where it cannot walk on
+    from. In a free-for-all a wave of 180 stood idle on a plateau 199 columns short of a walled town for 12 minutes, fed
+    with every soldier trained meanwhile, and the match never ended.
 - **Relief for its parties** (Normal and Hard; `AI/AiPlayer.Relief.cs`, tests in `AiReliefTests`): once a second, a group of
   its out in the field (the wave, a foray, hunting, ruin, totem, event or delving party, its ambush once sprung, a feint) at
   grips with rival soldiers it sees (one within 8 columns) weighing 120% of it or more within 20 columns calls for help
@@ -6546,6 +6614,26 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   journal says why when a group calls and none goes. Classic and Easy send none. In matches between computer players it seldom
   fires (their waves fight far from home, and they rarely lose a fight near it); against a person it is a party caught near
   their town that brings it.
+- **Reserve** (Hard, issue #681; `AI/AiPlayer.Reserve.cs`, tests in `AiReserveTests`): a wave of 16 or more going on foot
+  for a building it knows of (a single wave, a joint attack or a siege army; not its final push; not one sent to where it
+  guesses their town is: Hard's first waves are of that kind, and without a fifth of them it won one match of the 20-seed
+  check fewer) holds back 22% of its soldiers, at least 3 (`ReservePercent`, `LeastReserve`, `ReserveFrom`): its fastest that
+  are not machines or heroes. A joint attack is planned for the whole wave, the reserve taken out of its host. They follow the
+  wave (or the armies of the joint attack) 30 columns behind its middle, on the way it came (`ReserveTrail`), fighting what
+  they meet. The wave calls on them sooner than on anyone else: as soon as the rival soldiers it is at grips with weigh 40% of
+  it (`ReserveCallPercent`), a real fight even if it is winning, for they are held back to fall on the enemy once drawn in
+  (each army of a joint attack calls for itself, for they come at the town from different sides). They are called too once
+  what they follow, within 100 columns of the building it went for, is worn down below 75% of the most it has weighed
+  (`ReserveWornPercent`, `ReserveNear`): a wave bleeding under towers and walls or to shooters it cannot see meets no even
+  fight that would call them, and would die short of them; they go in on the building's side. Called by a fight, they go
+  if the wave (worn down until they get there) and they together would weigh 75% of the enemy (`ReserveMatchPercent`), for
+  their blow on the flank or rear shakes the enemy too. They go as any relief does
+  (formed into an army, round the enemy's flank or rear, the horn heard by the side they fall on), soonest first, and join
+  the wave (a joint attack's first army) when it is over. A joint attack calls on its reserve only: help from home goes to it
+  as reinforcements, as before. A wave so outweighed that it falls back does not call; its reserve comes home with it. If the
+  wave wins on its own, or has nothing to fall on (the building it was sent at has fallen, or the wave is within 40 columns
+  of it; and no rival soldier is within 20 columns of the wave) the reserve walks up and joins it in the assault; set upon on its way by rivals weighing 120% of it, it runs to the wave. A person who
+  sees it trailing the wave can pick it off or screen it before it gets to strike.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog
   horrors, crabs, wolves; not the cavern's, nor the dusk tree's warden unless it wants the tree: see "The dusk
@@ -8026,7 +8114,9 @@ next tier of its walls waits on (masonry, for stone; issue #423). Without one: w
 then what the fighting units of each kind of barracks the player has built need, in the barracks' order. A
 tech that needs another gives that one first; techs of another faction, not yet discovered or already
 researched are passed over, and the cost is not checked (you may save up). The same tech is not recommended
-to the same player again within 3 minutes. Only an event comes of it, so nothing in the match changes.
+to the same player again within 3 minutes. Only an event comes of it, so nothing in the match changes, unless the
+player lets their governors research (`GovernorResearchCommand`): then a tech that follows a governor's focus is
+researched instead of recommended, once they can pay for it keeping their reserves (`GovernorResearched` counts them).
 **Scout reports** (`src/Sim/EventLog.Sightings.cs`): once a second, each player hears of what their units came
 upon for the first time, once each (a `Sighted` event, shown as a gold "Scouts found ..." alert): a hostile
 rival's town hall on ground they have seen (not one hidden from them), the den of a lair of monsters that fight

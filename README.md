@@ -23,6 +23,7 @@ scripts/screenshot.sh out.png       # render the game to a PNG on a virtual scre
 scripts/ui-screenshots.sh [DIR]     # scripted mouse and keyboard: box select, pause, height slice
 scripts/ui-economy-screenshots.sh   # scripted economy: gather, research, build, train, road
 scripts/ui-combat-screenshots.sh    # scripted battle: attack-move, tunnel under a house
+scripts/ui-badges-screenshots.sh    # type badges over troops in a fight at the usual distance, the badge key held, far out
 scripts/ui-automation-screenshots.sh  # scripted automation: automatic workers, repeat, a house put up on its own
 scripts/ui-supply-screenshots.sh      # scripted supply rules: a storehouse told to keep stone and wood is stocked from the town hall
 scripts/ui-cart-screenshots.sh        # scripted carts: a cart trained at the town hall stocks a storehouse with stone, 20 a load
@@ -715,7 +716,7 @@ sculpted in the columns the building's blocks give it so that it goes over by it
 the Hall of Legends (a columned hall under a gilded dome), the Beast Throne (a hide longhouse, a throne of tusks),
 the Mountain King's hall (dressed stone, bronze doors, glowing runes), the Shrine of the Moonless Night (a pagoda
 behind a torii gate), the Eldertree (a vast tree, a door in its roots), the Brood Mother's mound (mud, reeds and
-eggs) and the Hollow Hill (a grassy hill with a round door). The Queen's Chamber keeps its hive earth. A chimney
+eggs) and the Hollow Hill (a grassy hill with a round door); and the oozes' pool. The Queen's Chamber keeps its hive earth. A chimney
 stands at the back corner, where the smoke rises. A faction can have its own model of a kind (`ID.FACTION.msh.gz`,
 drawn for that faction's buildings in place of `ID.msh.gz`: `BuildingModels.ModelOf`). Every faction but the
 Settlers and the Deepfolk has its own house, town hall, barracks and storehouse (`FACTION_STYLES` in the script): the
@@ -979,6 +980,29 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   they walk, strike and fall on bones as soldiers do. `scripts/ui-wings-screenshots.sh` puts the seven winged Fey
   and then the big monsters through everything in turn and checks those counts, that the wings are still with
   `--wings=off`, and which models stand on which bones.
+- **Tails** (`DetailedUnits.Tails`): the lizardfolk, the ratfolk, the kobolds, the gargoyles and the dragon have a
+  tail, and a rig can carry it as five bones more in a chain on the hips (`RigBone.Tail1` to `Tail5`; a rig file of
+  version 4). `scripts/rig-lowpoly.py` finds it for a model with the `tail` hint in its `HINTS`: from its end, what is
+  furthest out behind below the waist, it follows the solid home until that swells into the body, and cuts it in five
+  by length. In the game what a tail aims for follows what its owner is at (`AimTail`): it sways as the owner stands,
+  with a flick of the tip now and then; swings against the stride and streams out behind a run; is up and restless in
+  a fight, thrown out to the other side from a blow as it is wound up and flung round with it as it lands; goes down
+  as a third leg behind a raised shield, up over a foe cut down, round the knees of a prisoner; sculls from side to
+  side behind a swimmer, steers a flyer, hangs from a climber and is stone while a gargoyle is. How it gets there is
+  its own weight (`Swing`): each piece is a point on a spring pulled to where it aims to be from the piece before it,
+  slacker towards the tip and carried along only in part by its owner, so it lags in a turn, whips on when its owner
+  stops short, lies on the ground rather than going into it, and falls limp with the dead. A lizard's thick tail is
+  slow and wide, a rat's thin one quick and curling (`Skel.TailHeavy`). A tail that is shed (the Reptilians' Shed
+  tail) comes off (`DropTail`, from `UnitRenderer.Tails.cs`): what was the tail falls where it was, thrashes from side
+  to side and leaps off the ground for seven seconds, twitches, lies still and sinks away (`DrawLooseTails`), in a
+  spurt of blood (`CombatRenderer.Tails.cs`) and with a sound of its own (`Sfx.TailTear`), and its owner goes on with a
+  raw stump that grows back as the rules' wait runs out; the raptor under its rider drops its tail in one piece.
+  `--tails=off` holds tails as the models have them; `print` gives `tailed` (the most units drawn in a frame with
+  their tails on bones), `tail_lashes` (tails thrown round with a blow), `tails_dropped` (tails seen torn off),
+  `tail_stumps` (the most stumps drawn in a frame) and `loose_tails` (those on the ground now). The scripted input's
+  `untiltail [N [FRAMES]]` waits for N tails to be shed and `looktail [YAW PITCH DISTANCE]` looks at whoever shed
+  the last. `scripts/ui-tails-screenshots.sh` sets the brood on Clan Kage and checks those counts, and that nothing
+  moves with `--tails=off`.
 - **One astride a neck** (`DetailedUnits.Astride`): the giant rider is an orc sitting on a stone giant's shoulders,
   his legs hanging either side of its face, and a rig can carry such a rider as three bones more on the mount's
   chest: his body with his legs, turning about where he sits, his head on that, and his weapon arm with all it
@@ -1309,6 +1333,28 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `maw_crawls`, `maw_digs`, `maw_crests` (its back broken through the turf), `maw_bursts`, `maw_flops`, `maw_reels`,
   `maw_bites`, `maw_slams`, `maw_roars`, `maw_falls`, `dirt_flung`, `burrow_clods` (drawn now), `burst_clods`,
   `turf_ploughed`, `turf_slabs`, `burst_dusts` and `slam_dusts`; `scripts/ui-rockmaw-screenshots.sh` checks them.
+- **Oozes of real jelly** (`JellyBody.cs`, `JellySkin.cs`, `JellyLook.cs`, `OozeRenderer.cs`): each is a handful of
+  lumps on springs, a core with a bed and a ring of feet (`JellyBody`), that bulges where it creeps to, sways, leaps
+  (the small ones), rears and slaps, gapes where a blade opened it, dents where a blow landed and rings after either. The
+  lumps are covered anew every frame in one smooth skin (`JellySkin`: a field worked out on a grid, coarser further off,
+  the nearest few each frame and the rest by turns, on the machine's other cores), seen through with what is behind it bent, blurred
+  and stained the deeper the jelly is (`JellyLook`). In it float its heart, bubbles, old bones and skulls. Whoever it
+  swallows is closed over by fingers of slime and is really in there: beating at the skin from inside, less and less
+  as the life goes out of them, hanging limp in the end (`Detail/DetailedUnits.Jelly.cs`), dropped to the ground still
+  green when cut out (`UnitRenderer.Oozes.cs`). Split, it is drawn out into its two halves till the strands between them snap;
+  the smallest burst; burnt, it blisters, crusts over black with glowing cracks, steams, spits sparks and falls in to
+  ash (`CombatRenderer.Oozes.cs`). It leaves slime on the ground that dries from its edges in, puddles where it was
+  cut and scorched ground where it was burnt (`SlimeFilm.cs`). Its pool is a sculpted model (`ooze_pool` in
+  `scripts/restyle/buildings.py`): a bank of mud with boulders and bones, with slime heaving in it, running out between the
+  stones and now and then putting up an arm to feel about (`OozeRenderer.Pools`); it slops over when the pool is
+  struck, and splatters and drains when it is broken open. Its sounds are `Sfx.OozeCreep`, `OozeSlap`, `OozeGulp`,
+  `OozeSplit`, `OozeBoil` and `OozeBelch` (`Sounds.Oozes`). All of it is look only: whom it swallows, how fast it digests
+  them and what it splits into are the rules'. Scripted input: `untilooze swallow|split|burn|free [N [FRAMES]]` waits
+  for the Nth such moment, `lookooze [YAW PITCH DISTANCE]` puts the camera where the last one was, and
+  `looklair MONSTER [YAW PITCH DISTANCE]` on the newest den of a kind. `print` adds `jelly_skins` (worked out now),
+  `jelly_struggling` and `jelly_limp` (most inside at once), `ooze_swallows`, `ooze_partings`, `ooze_bursts`,
+  `ooze_boils`, `ooze_steamed`, `ooze_slaps`, `ooze_leaps`, `ooze_waves`, `ooze_gashes`, `ooze_dents`, `ooze_belches`,
+  `ooze_drops`, `ooze_pools_drawn`, `ooze_pools_broken` and `slime`; `scripts/ui-ooze-screenshots.sh` checks them.
 - The kraken is drawn as one moving animal (`KrakenRenderer.cs`): eight arms and a mantle, each a chain of points that
   follow on springs where what it is doing would have them (`KrakenBody.cs`: `Stand`, `Throw`, `Wrap`, `Climb`, `Lie`,
   `Trail`, `Sit`, `Swim`), covered anew every frame in one skin with suckers, eyes, lids and barnacles (`KrakenSkin.cs`).

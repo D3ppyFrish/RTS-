@@ -98,6 +98,8 @@ public sealed partial class AutomationSystem
     private bool _dirty = true;
     // Workers at each building (by id) on a build, farm, haul, supply or quarry job.
     private readonly Dictionary<int, int> _working = new();
+    // Builders at each building (its id): those building it, not farming or hauling there, for a building that wants builders.
+    private readonly Dictionary<int, int> _builders = new();
 
     // Bookkeeping (not hashed): when each worker (by id) may look for work again, the last job automation
     // gave it, places nobody is sent to until a tick, and when each player may look for room again.
@@ -465,7 +467,8 @@ public sealed partial class AutomationSystem
         if (b.Planned) return -1; // not started: the player starts it
         int working = _working.GetValueOrDefault(b.Id);
         // A bridge's deck is built from beside it: not before there is ground or deck to stand on there.
-        if (b.WantsBuilders) return working < MaxBuilders(b.Upgrade ?? b.Def) && (!b.Def.IsBridge || Economy.BridgeAccess(b, out _, out _, out _)) ? 0 : -1;
+        // Only its builders count: a farm being upgraded has its farmers at it too, who never build it.
+        if (b.WantsBuilders) return _builders.GetValueOrDefault(b.Id) < MaxBuilders(b.Upgrade ?? b.Def) && (!b.Def.IsBridge || Economy.BridgeAccess(b, out _, out _, out _)) ? 0 : -1;
         // A building its owner marked for salvage is building work: taking it down.
         if (b.Salvaging && b.Active) return working < MaxBuilders(b.Def) ? 0 : -1;
         // A damaged building its owner can repair, with nobody hostile near it, is building work too.
@@ -604,6 +607,7 @@ public sealed partial class AutomationSystem
             {
                 if (have[c.Kind] || KeptAway(misses, c.X, c.Z, tick) || !CanSend(c, ux, uy, uz, tick)) continue;
                 if (Unsafe(u.Owner[i], c.X, c.Y, c.Z)) continue; // not into danger (take cover)
+                if (PastDen(u.Owner[i], ux, uz, c.X, c.Z)) continue; // nor past a den (AutomationSystem.Dens.cs)
                 if (rings.Count > 0 && Gatherable[c.Kind].Block == BlockType.Wood && EconomySystem.Spared(rings, c.X, c.Z)) continue;
                 have[c.Kind] = true;
                 (hx[c.Kind], hy[c.Kind], hz[c.Kind]) = (c.X, c.Y, c.Z);
@@ -1021,6 +1025,7 @@ public sealed partial class AutomationSystem
         while (_stats.Count < players) _stats.Add(new Stats());
         foreach (var s in _stats) s.Clear();
         _working.Clear();
+        _builders.Clear();
         for (int i = 0; i < u.Count; i++)
         {
             var s = _stats[u.Owner[i]];
@@ -1043,6 +1048,7 @@ public sealed partial class AutomationSystem
             }
             if (u.Job[i] is UnitJob.Build or UnitJob.Farm or UnitJob.Haul or UnitJob.Supply or UnitJob.Quarry or UnitJob.Repair or UnitJob.Salvage)
                 _working[u.JobTarget[i]] = _working.GetValueOrDefault(u.JobTarget[i]) + 1;
+            if (u.Job[i] == UnitJob.Build) _builders[u.JobTarget[i]] = _builders.GetValueOrDefault(u.JobTarget[i]) + 1;
         }
         foreach (var b in Buildings.All)
         {

@@ -12,6 +12,11 @@ namespace Rts.Game;
 /// for monsters, a purse for caravans, a wheel for carts and an anchor for ships. The badge is in its owner's colour with a dark rim, or a gold
 /// rim for the forms units evolve into (see <see cref="EvolutionSystem"/>). Badges keep the same size on
 /// screen, face the camera, and fade in as the camera pulls back past <see cref="ShowFrom"/>.
+/// At the usual playing distance (from <see cref="NearFrom"/> out) a smaller badge also shows over every unit that
+/// fought in the last few seconds, so the spears, bows and horses of a busy fight can be told apart while the rest of
+/// the map stays clean; it fades out a second after the unit last struck or was struck. Options' Unit badges
+/// (<see cref="GameSettings.UnitBadges"/>) can turn these off, keep only the far ones, or show them over every unit,
+/// and holding the badge key (` by default) shows them over everyone at any distance.
 /// </summary>
 public partial class UnitIcons : Node3D
 {
@@ -22,6 +27,11 @@ public partial class UnitIcons : Node3D
     public const float ShowFrom = 70f, FullAt = 85f;
     /// <summary>Badge size as a share of its distance from the camera, so it stays about 20 pixels across.</summary>
     private const float SizePerMetre = 0.018f;
+    /// <summary>Camera distances (metres) over which the badges over fighting troops fade in, and their size at play distance.</summary>
+    public const float NearFrom = 26f, NearFull = 34f;
+    private const float NearSizePerMetre = 0.0135f;
+    /// <summary>How long after its last blow a unit keeps its badge at play distance, and the last part of that it fades over.</summary>
+    private const int FightTicks = 4 * Simulation.TicksPerSecond, FightFadeTicks = Simulation.TicksPerSecond;
     private const int Cell = 16;
 
     /// <summary>One 12 by 12 glyph per <see cref="UnitRole"/>, in its order; drawn in a 16 pixel cell.</summary>
@@ -137,6 +147,8 @@ void fragment() {
     public ShaderMaterial Material => _material;
     /// <summary>Badges drawn this frame (for scripted tests).</summary>
     public int Shown { get; private set; }
+    /// <summary>Of those, the ones shown only because the unit is fighting (for scripted tests).</summary>
+    public int ShownFighting { get; private set; }
 
     public void Init(Simulation sim, CameraRig rig, FogOfWar fog)
     {
@@ -186,10 +198,20 @@ void fragment() {
     /// <summary>Places the badges for this frame; <paramref name="alpha"/> is how far we are between ticks.</summary>
     public void UpdateFrame(float alpha)
     {
-        Shown = 0;
-        float fade = Mathf.Clamp((_rig.Distance - ShowFrom) / (FullAt - ShowFrom), 0, 1);
-        _node.Visible = fade > 0;
-        if (fade <= 0) return;
+        Shown = ShownFighting = 0;
+        var mode = GameSettings.UnitBadges;
+        bool held = KeyBindings.Held("show_badges");
+        float far = mode == UnitBadgeMode.Off ? 0 : Mathf.Clamp((_rig.Distance - ShowFrom) / (FullAt - ShowFrom), 0, 1);
+        // Badges at play distance: over fighting troops, over everyone, or none.
+        float near = Mathf.Clamp((_rig.Distance - NearFrom) / (NearFull - NearFrom), 0, 1);
+        bool nearAll = held || mode == UnitBadgeMode.Always;
+        bool nearFights = mode == UnitBadgeMode.InFights;
+        if (held) { far = 1; near = 1; }
+        else if (!nearAll && !nearFights) near = 0;
+        _node.Visible = far > 0 || near > 0;
+        if (!_node.Visible) return;
+        float sizePerMetre = Mathf.Lerp(NearSizePerMetre, SizePerMetre, far);
+        long tick = _sim.Tick;
 
         var u = _sim.Units;
         var defs = _sim.Content.Units;
@@ -207,6 +229,22 @@ void fragment() {
         for (int i = 0; i < u.Count; i++)
         {
             if (!_fog.Shows(i)) continue;
+            // Far out every unit has its badge; nearer in, all of them (held, or Always) or those in a fight.
+            float fade = far;
+            if (fade < 1 && near > 0)
+            {
+                float mine = 0;
+                if (nearAll) mine = 1;
+                else if (u.LastFight[i] > 0 && tick - u.LastFight[i] < FightTicks)
+                    mine = Mathf.Min(1f, (FightTicks - (tick - u.LastFight[i])) / (float)FightFadeTicks);
+                mine *= near;
+                if (mine > fade)
+                {
+                    if (far <= 0) ShownFighting += nearAll ? 0 : 1;
+                    fade = mine;
+                }
+            }
+            if (fade <= 0) continue;
             var def = defs[u.Def[i]];
             float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha);
             float z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha);
@@ -214,7 +252,7 @@ void fragment() {
             // Over a unit on a ladder, not over where it will come out (UnitRenderer.Climbs.cs).
             var shift = UnitRenderer.ShiftAt(_sim, i);
             (x, y, z) = (x + shift.X, y + shift.Y, z + shift.Z);
-            float size = SizePerMetre * eye.DistanceTo(new Vector3(x, y, z) * bs);
+            float size = sizePerMetre * eye.DistanceTo(new Vector3(x, y, z) * bs);
             // Above the unit's head, clear of the model however far out the camera is.
             var p = new Vector3(x * bs, y * bs + 1.6f + size * 0.6f, z * bs);
             var team = UnitRenderer.TeamColors[u.Owner[i] & 7];

@@ -16,7 +16,7 @@ public partial class OptionsPanel : CanvasLayer
     private static OptionsPanel? _open;
 
     private CheckButton _fullscreen = null!, _vsync = null!, _edge = null!, _softFocus = null!, _shake = null!, _battleAlerts = null!, _hints = null!;
-    private OptionButton _fps = null!, _scale = null!, _shadows = null!, _lighting = null!, _townLife = null!;
+    private OptionButton _fps = null!, _scale = null!, _shadows = null!, _lighting = null!, _townLife = null!, _badges = null!;
     private HSlider _volume = null!, _pan = null!, _rotate = null!;
     private Label _volumeText = null!, _panText = null!, _rotateText = null!;
     /// <summary>The effects, ambience and music sliders and their values, by <see cref="Sound.SoundGroup"/>.</summary>
@@ -102,6 +102,15 @@ public partial class OptionsPanel : CanvasLayer
         _townLife = Choice("options_town_life", new[] { 0, 1, 2 }, q => ((TownLifeLevel)q).ToString(), i => GameSettings.SetTownLife((TownLifeLevel)i));
         Row(column, "Town life", _townLife, "Full: townsfolk stroll between homes, market and well, animals wander, and goods pile up outside busy workshops; folk run indoors in a raid, cheer after it and go home at night. Low: fewer of them. Off: empty streets, a little faster. The look only: the game plays the same.", withValue: false);
 
+        _badges = Choice("options_unit_badges", new[] { 0, 1, 2, 3 }, m => (UnitBadgeMode)m switch
+        {
+            UnitBadgeMode.FarOut => "Far out",
+            UnitBadgeMode.InFights => "In fights",
+            UnitBadgeMode.Always => "Always",
+            _ => "Off",
+        }, i => GameSettings.SetUnitBadges((UnitBadgeMode)i));
+        Row(column, "Unit badges", _badges, $"A small badge over each unit, in its side's colour, showing what it is: a spear, a shield, a bow, a horse, a star... (gold-rimmed for evolved forms). Far out: only with the camera pulled far back. In fights: also over troops fighting at the usual distance. Always: over every unit at the usual distance. Hold {KeyBindings.Get("show_badges").Text} to see them over everyone at any distance.", withValue: false);
+
         Heading(column, "Camera");
         _pan = Slider("options_pan", 25, 300, 25, GameSettings.SetPanSpeed);
         _panText = Row(column, "Pan speed", _pan, "How fast the arrow keys, WASD and the screen edge move the camera.");
@@ -120,10 +129,11 @@ public partial class OptionsPanel : CanvasLayer
 
         Heading(column, "Alerts");
         _battleAlerts = Check("options_battle_alerts", "Battle reports", "After each battle, an alert that opens its report: who won, the losses, who stood out, what your armies decided and what to try next. Past reports stay under Battles in the alerts column either way.", GameSettings.SetBattleAlerts);
-        column.AddChild(_battleAlerts);
         _hints = Check("options_hints", "First-time hints", "A short note the first time a system becomes useful (battle plans, ambushes, spell combos, boss wind-ups, governors...), pointing at its button. Each shows once. The same notes are in the Encyclopedia's Guide tab.", GameSettings.SetHints);
         var hintRow = new HBoxContainer();
         hintRow.AddThemeConstantOverride("separation", 12);
+        // Battle reports share the hints' row, so the panel has room for the Unit badges row above.
+        hintRow.AddChild(_battleAlerts);
         hintRow.AddChild(_hints);
         var again = Hud.MakeButton("Show them again");
         again.Name = "options_hints_reset";
@@ -353,6 +363,7 @@ public partial class OptionsPanel : CanvasLayer
         _shadows.Select((int)GameSettings.Shadows);
         _lighting.Select((int)GameSettings.Lighting);
         _townLife.Select((int)GameSettings.TownLife);
+        _badges.Select((int)GameSettings.UnitBadges);
         _pan.Value = GameSettings.PanSpeed;
         _rotate.Value = GameSettings.RotateSpeed;
         _edge.ButtonPressed = GameSettings.EdgeScroll;

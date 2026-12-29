@@ -49,7 +49,7 @@ public sealed partial class AutomationSystem
         for (int k = first; k < all.Count && site == null; k++)
         {
             var b = all[k];
-            if (b.Owner != p || !b.WantsBuilders || b.CentreDistance2(cx, cz) > r2 || _working.GetValueOrDefault(b.Id) != 0) continue;
+            if (b.Owner != p || !b.WantsBuilders || b.CentreDistance2(cx, cz) > r2 || _builders.GetValueOrDefault(b.Id) != 0) continue;
             if (Wants(b, s) == 0 && !Avoided(-(long)b.Id, tick) && !Unsafe(p, b)) site = b;
         }
         if (site == null) return;
