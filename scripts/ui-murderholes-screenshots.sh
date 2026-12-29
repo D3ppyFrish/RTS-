@@ -19,6 +19,8 @@ field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 # x = 166 from z = 396 to 404, the gate at (166, 400); the archers stand east of it, the Orcs come from the west,
 # put down 3 columns out (163), inside the holes' reach, so the archers on the wall cannot shoot them all first.
 # The sim is paused the moment the first stone drops, so the shot shows it falling among the Orcs at the gate.
+# A gate drops a stone every 3 seconds only on those within 3 columns of it, and where the Orcs crowd at the gate (some
+# a column further out) shifts with anything else on the map, so the fight is watched for 15 seconds after the first.
 STEPS="
 wait 20
 clickui test_tab_world
@@ -67,7 +69,7 @@ key space
 wait 3
 shot $OUT/ui-murderholes-falling.png
 key space
-ticks 200
+ticks 300
 print
 camera 164,400 90 35 14
 wait 3

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for the harpies (UnitMovement.Flight.cs, CombatSystem.Flight.cs, MonsterSystem.Flyers.cs).
 # Seed 1234 in test mode: the test panel puts a harpy eyrie on the grass east of the west start (an eyrie placed in test
-# mode sends its first raid within seconds). Three harpies take wing and fly at the west town, high over the ground
+# mode sends its first raid within seconds; lairs check whether to raid once a second, in a phase set by the lair's id,
+# so the raid can set off a second later when more lairs are placed with the map: the check waits 140 ticks to be sure). Three harpies take wing and fly at the west town, high over the ground
 # (flying >= 3), shot on the way, over the town's soldiers and workers; then they take goods from its storage
 # (flyer_loads >= 1) and are shot flying them home.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
@@ -27,7 +28,7 @@ select test_item Harpy
 clickworld 165,g,404
 key escape
 key f1
-ticks 120
+ticks 140
 print
 lookflyers 210 20 24
 wait 10
