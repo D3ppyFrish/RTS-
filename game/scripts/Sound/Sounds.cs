@@ -42,8 +42,38 @@ public partial class Sounds : Node3D
     private readonly List<double> _voiceStart = new();
     /// <summary>Sounds dropped because every voice was busy with something that mattered more (for scripted checks).</summary>
     public int Dropped { get; private set; }
-    private readonly AudioStreamPlayer[] _music = new AudioStreamPlayer[3];
-    private readonly float[] _musicLevel = new float[3];
+    private readonly AudioStreamPlayer[] _music = new AudioStreamPlayer[4];
+    private readonly float[] _musicLevel = new float[4];
+    // The stingers over the music: two players, so one can ring on as the next starts.
+    private readonly AudioStreamPlayer[] _stingers = new AudioStreamPlayer[2];
+    private int _nextStinger;
+    // A stinger waiting for its beat: which, when (seconds on _now), the bar it lands in.
+    private Sting? _stingWaiting;
+    private double _stingAt;
+    private Sting? _stingPlaying;
+    private double _stingStarted = -100;
+    private readonly double[] _stingLast = { -100, -100, -100, -100, -100, -100 };
+    /// <summary>Stingers played since the match began, by kind (for scripted checks).</summary>
+    public Dictionary<Sting, int> Stung { get; } = new();
+    // The music ducking under a stinger, and the din and roar ducking under a huge moment (0..1, easing back).
+    private float _duck, _hush;
+    // The most intensity reached since the last aftermath, and how long it has been quiet since.
+    private float _peak, _calmFor;
+    // How hard the fighting heard was last frame, to hear the armies come to blows.
+    private float _fightWas;
+    // Units in a fight round the camera (any side), for the roar of a great host and the climax.
+    private int _fighters;
+    // Which kind each voice plays, and the most voices busy at once (for scripted checks).
+    private readonly List<Sfx> _voiceSfx = new();
+    /// <summary>The most world voices busy at once since the match began.</summary>
+    public int VoicesPeak { get; private set; }
+    // War drummers' charge left as last seen (id -> ticks), bosses heard falling (id -> landed), powers heard.
+    private readonly Dictionary<int, int> _drumLeft = new();
+    // When each unit last struck or shot (id -> tick), for how many are in the fight round the camera.
+    private readonly Dictionary<int, long> _struck = new();
+    private readonly List<int> _struckGone = new();
+    private readonly Dictionary<int, bool> _bossHeard = new();
+    private readonly List<int> _bossGone = new();
     // How fierce things are near the camera (0 calm .. 1 a big fight), what it is easing toward, and its parts.
     private float _intensity, _threat, _townNear;
     private int _enemiesNear;
@@ -182,6 +212,7 @@ public partial class Sounds : Node3D
             _voices.Add(p);
             _voiceWeight.Add(0);
             _voiceStart.Add(0);
+            _voiceSfx.Add(Sfx.Death);
         }
         for (int i = 0; i < _ui.Length; i++)
         {
@@ -200,10 +231,18 @@ public partial class Sounds : Node3D
             _loopLevel[l] = 0;
         }
         // The music's layers start together and are the same length, so they stay in step whatever is faded in.
+        // On a bus of their own under the music's, which ducks a little under loud fighting (a compressor keyed by the
+        // effects), so blows stay clear over it; the stingers play on the music's own bus, over the ducking.
+        string bed = MusicBed();
         for (int l = 0; l < _music.Length; l++)
         {
-            _music[l] = new AudioStreamPlayer { VolumeDb = -80f, Bus = SoundSettings.Bus(SoundGroup.Music) };
+            _music[l] = new AudioStreamPlayer { VolumeDb = -80f, Bus = bed };
             AddChild(_music[l]);
+        }
+        for (int k = 0; k < _stingers.Length; k++)
+        {
+            _stingers[k] = new AudioStreamPlayer { Bus = SoundSettings.Bus(SoundGroup.Music) };
+            AddChild(_stingers[k]);
         }
         _lastSeq = sim.Events.NextSeq - 1;
         _lastShotTick = sim.Tick - 1;
@@ -238,7 +277,7 @@ public partial class Sounds : Node3D
         _ready = true;
         if (fresh)
             GD.Print($"Sound bank made in {SoundBank.BuildMs:F0} ms, music in {MusicBank.BuildMs:F0} ms, off the main thread " +
-                     $"(layer peaks {MusicBank.Peaks[0]:F2} {MusicBank.Peaks[1]:F2} {MusicBank.Peaks[2]:F2}, all together {MusicBank.Peaks[3]:F2})");
+                     $"(layer peaks {MusicBank.Peaks[0]:F2} {MusicBank.Peaks[1]:F2} {MusicBank.Peaks[2]:F2} {MusicBank.Peaks[3]:F2}, all together {MusicBank.Peaks[4]:F2})");
         return true;
     }
 
@@ -251,6 +290,27 @@ public partial class Sounds : Node3D
         for (int i = 0; i < AudioServer.GetBusEffectCount(master); i++)
             if (AudioServer.GetBusEffect(master, i) is AudioEffectHardLimiter) return;
         AudioServer.AddBusEffect(master, new AudioEffectHardLimiter { CeilingDb = -1f, PreGainDb = 0f, Release = 0.1f });
+        // The effects glued by a gentle compressor first, so a hundred blows at once swell without slamming the limiter.
+        int fx = AudioServer.GetBusIndex(SoundSettings.Bus(SoundGroup.Effects));
+        if (fx >= 0 && AudioServer.GetBusEffectCount(fx) == 0)
+            AudioServer.AddBusEffect(fx, new AudioEffectCompressor { Threshold = -12f, Ratio = 3f, AttackUs = 8000f, ReleaseMs = 220f, Gain = 5f });
+    }
+
+    /// <summary>The bus the music's layers play on: under the music's, ducking under loud effects. Made once.</summary>
+    private static string MusicBed()
+    {
+        const string name = "MusicBed";
+        if (AudioServer.GetBusIndex(name) >= 0) return name;
+        AudioServer.AddBus();
+        int i = AudioServer.BusCount - 1;
+        AudioServer.SetBusName(i, name);
+        AudioServer.SetBusSend(i, SoundSettings.Bus(SoundGroup.Music));
+        AudioServer.AddBusEffect(i, new AudioEffectCompressor
+        {
+            Threshold = -22f, Ratio = 2.5f, AttackUs = 20000f, ReleaseMs = 600f, Gain = 0f,
+            Sidechain = SoundSettings.Bus(SoundGroup.Effects),
+        });
+        return name;
     }
 
     /// <summary>The camera's ground point, in metres.</summary>
@@ -282,6 +342,7 @@ public partial class Sounds : Node3D
         foreach (var shot in _sim.Combat.Shots)
         {
             if (shot.Tick <= _lastShotTick) continue;
+            _struck[shot.Attacker] = shot.Tick;
             int fx = shot.FromX.FloorToInt(), fz = shot.FromZ.FloorToInt(), tx = shot.ToX.FloorToInt(), tz = shot.ToZ.FloorToInt();
             bool seenFrom = _fog.Sees(fx, fz), seenTo = _fog.Sees(tx, tz);
             if (!seenFrom && !seenTo) continue;
@@ -497,6 +558,137 @@ public partial class Sounds : Node3D
         foreach (var p in c.Palls) if (p.Cast == tick && _fog.Sees(p.X, p.Z)) Want(Sfx.SpellDark, AtCell(p.X, p.Y, p.Z));
         foreach (var k in c.Clouds) if (k.Thrown == tick && Seen(k.X, k.Z)) Want(Sfx.SmokePuff, At(k.X, k.Y, k.Z));
         foreach (var w in c.Runes) if (w.Carved == tick && _fog.Sees(w.X, w.Z)) Want(Sfx.Ward, AtCell(w.X, w.Y, w.Z));
+        BigMoments(tick, bs);
+    }
+
+    /// <summary>
+    /// The moments a battle turns on, each heard where it happens and answered by the music: a faction power coming
+    /// down (rising to its landing, then a huge boom), a boss's death roar and its body hitting the ground, and a war
+    /// drummer beating the charge (a war cry, and the horns).
+    /// </summary>
+    private void BigMoments(long tick, float bs)
+    {
+        int me = PlayerControl.LocalPlayer;
+        foreach (var call in _sim.Powers.Calls)
+        {
+            if (!_fog.Sees(call.X, call.Z)) continue;
+            var at = new Vector3(call.X + 0.5f, call.Y + 1, call.Z + 0.5f) * bs;
+            if (call.Called == tick)
+            {
+                float seconds = (call.Lands - call.Called) / (float)Simulation.TicksPerSecond;
+                Want(Sfx.PowerRise, at, 2f, Mathf.Clamp(2.1f / Math.Max(0.5f, seconds), 0.5f, 1.6f));
+            }
+            if (call.Lands == tick)
+            {
+                Want(Sfx.PowerLand, at, 3f);
+                Moment(Sting.Power, at);
+            }
+        }
+        if (UnitRenderer.Live is { } r)
+        {
+            foreach (var f in r.BossFalls)
+            {
+                var at = new Vector3(f.X + 0.5f, f.Ground + 1.5f, f.Z + 0.5f) * bs;
+                bool seen = _fog.Sees((int)MathF.Floor(f.X), (int)MathF.Floor(f.Z));
+                if (!_bossHeard.TryGetValue(f.Id, out bool landed))
+                {
+                    _bossHeard[f.Id] = false;
+                    if (seen) Want(Sfx.BossDeath, at, 2f, Mathf.Clamp(1.2f - f.Size / 10f, 0.75f, 1.1f));
+                    continue;
+                }
+                if (landed || r.SinceFall(f, 1f) < f.Lands) continue;
+                _bossHeard[f.Id] = true;
+                if (!seen) continue;
+                var mid = new Vector3(f.MidX + 0.5f, f.Ground + 1f, f.MidZ + 0.5f) * bs;
+                Want(Sfx.BossThud, mid, 3f, Mathf.Clamp(1.15f - f.Size / 12f, 0.7f, 1.05f));
+                bool foe = me < 0 || f.Owner == Simulation.WildPlayer || _sim.Truces.Hostile(me, f.Owner);
+                Moment(foe ? Sting.Triumph : Sting.Dread, mid);
+            }
+            if (_bossHeard.Count > r.BossFalls.Count)
+            {
+                _bossGone.Clear();
+                foreach (int id in _bossHeard.Keys)
+                {
+                    bool live = false;
+                    foreach (var f in r.BossFalls) live |= f.Id == id;
+                    if (!live) _bossGone.Add(id);
+                }
+                foreach (int id in _bossGone) _bossHeard.Remove(id);
+            }
+        }
+        var u = _sim.Units;
+        var defs = _sim.Content.Units;
+        for (int i = 0; i < u.Count; i++)
+        {
+            if (defs[u.Def[i]].Drums == null) continue;
+            int id = u.Id[i], left = u.DrumLeft[i];
+            bool began = left > 0 && _drumLeft.TryGetValue(id, out int was) && was == 0;
+            _drumLeft[id] = left;
+            if (!began || !_fog.Shows(i)) continue;
+            var at = new Vector3(u.X[i].ToFloat(), u.Y[i] + 1, u.Z[i].ToFloat()) * bs;
+            Want(Sfx.WarCry, at, 1f);
+            Moment(Sting.Charge, at);
+        }
+        if (_drumLeft.Count > 256) _drumLeft.Clear();
+    }
+
+    /// <summary>How much each stinger matters when two come at once.</summary>
+    private static int Rank(Sting s) => s switch
+    {
+        Sting.Triumph => 5,
+        Sting.Power or Sting.Dread => 4,
+        Sting.Charge => 3,
+        Sting.Clash => 2,
+        _ => 1,
+    };
+
+    /// <summary>Seconds before the same stinger can play again.</summary>
+    private static double Gap(Sting s) => s switch
+    {
+        Sting.Clash => 25,
+        Sting.Charge => 8,
+        Sting.Dread => 10,
+        Sting.Aftermath => 30,
+        _ => 3,
+    };
+
+    /// <summary>
+    /// A big moment near the camera: the music answers with a stinger on its next half beat (if one of these matters
+    /// more is not ringing already), and the din and the roar draw back for a moment so it is heard.
+    /// </summary>
+    private void Moment(Sting s, Vector3 at)
+    {
+        if (at != Vector3.Inf && new Vector2(at.X - Focus.X, at.Z - Focus.Z).Length() > HearRange * 1.2f) return;
+        if (s is not (Sting.Clash or Sting.Aftermath)) _hush = 1f;
+        if (_now - _stingLast[(int)s] < Gap(s)) return;
+        if (_stingWaiting is { } w && Rank(w) >= Rank(s)) return;
+        if (_stingPlaying is { } p && Rank(p) > Rank(s) && _now - _stingStarted < 2.5) return;
+        _stingWaiting = s;
+        // In step with the music: on its next half beat.
+        float pos = _music[0].Playing ? _music[0].GetPlaybackPosition() + (float)AudioServer.GetTimeSinceLastMix() : 0f;
+        float half = MusicBank.Beat / 2, wait = half - pos % half;
+        if (wait < 0.04f || !_music[0].Playing) wait = 0;
+        _stingAt = _now + wait;
+    }
+
+    /// <summary>Plays the stinger waiting for its beat once the beat comes, in the key of the bar it lands in.</summary>
+    private void Stingers()
+    {
+        if (_stingWaiting is not { } s || _now < _stingAt) return;
+        _stingWaiting = null;
+        float pos = _music[0].Playing ? _music[0].GetPlaybackPosition() : 0f;
+        int bar = (int)(pos / MusicBank.BarSeconds);
+        var p = _stingers[_nextStinger];
+        _nextStinger = (_nextStinger + 1) % _stingers.Length;
+        p.Stream = MusicBank.StingOf(s);
+        p.PitchScale = MusicBank.StingPitch(bar);
+        p.VolumeDb = Mathf.LinearToDb(MusicBank.StingGains[(int)s]);
+        p.Play();
+        _stingPlaying = s;
+        _stingStarted = _now;
+        _stingLast[(int)s] = _now;
+        _duck = 1f;
+        Stung[s] = Stung.GetValueOrDefault(s) + 1;
     }
 
     /// <summary>A terrain spell, heard from the middle of the blocks it changed.</summary>
@@ -554,6 +746,8 @@ public partial class Sounds : Node3D
     private static float Weight(Sfx s) => s switch
     {
         Sfx.BossSlam or Sfx.BossWindup or Sfx.Finisher or Sfx.TowerFall => 4f,
+        Sfx.PowerLand or Sfx.BossThud or Sfx.BossDeath => 5f,
+        Sfx.PowerRise or Sfx.WarCry => 3.5f,
         Sfx.ComboCheck or Sfx.ComboPincer or Sfx.ComboCover or Sfx.ComboHorn => 3f,
         Sfx.Groan or Sfx.Whoosh or Sfx.TimberCrash or Sfx.MasonryCrash => 2.2f,
         Sfx.Blast or Sfx.Conduct or Sfx.Shatter or Sfx.Freeze or Sfx.SpellEarth or Sfx.SpellWater or Sfx.SpellDark or Sfx.SpellSleep => 2.5f,
@@ -597,6 +791,9 @@ public partial class Sounds : Node3D
                 if (n >= PerKindPerTick) continue;
                 _startedThisTick[s] = n + 1;
             }
+            // No more than a few of one kind at once, and room always kept for the big moments: a hundred blows
+            // played at once only blur into each other (the din carries the rest).
+            if ((IsHit(s) || IsBlow(s)) && (Busy(s) >= SameKindAtOnce || BusyBlows() >= BlowsAtOnce)) continue;
             if (!PlayAt(s, at, Weight(s) / Math.Max(1, score), gain, pitch)) continue;
             started++;
             if (IsBlow(s)) blowsPlayed++;
@@ -607,6 +804,23 @@ public partial class Sounds : Node3D
         foreach (var w in _pending)
             if (IsHit(w.Sound) || IsBlow(w.Sound) || w.Sound is Sfx.Blast or Sfx.Finisher or Sfx.BossSlam or Sfx.ArrowHit) fighting++;
         _fight = Math.Min(1f, _fight + fighting * 0.05f);
+    }
+
+    /// <summary>The most voices one kind of blow plays on at once, and blows of every kind together.</summary>
+    private const int SameKindAtOnce = 4, BlowsAtOnce = 18;
+
+    private int Busy(Sfx s)
+    {
+        int n = 0;
+        for (int i = 0; i < _voices.Count; i++) if (_voices[i].Playing && _voiceSfx[i] == s) n++;
+        return n;
+    }
+
+    private int BusyBlows()
+    {
+        int n = 0;
+        for (int i = 0; i < _voices.Count; i++) if (_voices[i].Playing && (IsHit(_voiceSfx[i]) || IsBlow(_voiceSfx[i]))) n++;
+        return n;
     }
 
     /// <summary>
@@ -639,12 +853,16 @@ public partial class Sounds : Node3D
         var p = _voices[pick];
         _voiceWeight[pick] = weight;
         _voiceStart[pick] = _now;
+        _voiceSfx[pick] = s;
         p.Stream = SoundBank.Effect(s, _rng.Next(SoundBank.Takes));
         p.PitchScale = pitch * (0.94f + 0.12f * (float)_rng.NextDouble());
         p.VolumeDb = Gain(s) + gainDb;
         p.Position = at;
         p.Play();
         Played[s] = Played.GetValueOrDefault(s) + 1;
+        int busy = 0;
+        foreach (var v in _voices) if (v.Playing) busy++;
+        VoicesPeak = Math.Max(VoicesPeak, busy);
         return true;
     }
 
@@ -662,6 +880,10 @@ public partial class Sounds : Node3D
         Sfx.ComboCover or Sfx.ComboPincer => -9f,
         Sfx.ComboHorn => -12f,
         Sfx.BossSlam or Sfx.TowerFall => -4f,
+        Sfx.PowerLand or Sfx.BossThud => -3f,
+        Sfx.BossDeath => -4f,
+        Sfx.PowerRise => -7f,
+        Sfx.WarCry => -8f,
         Sfx.MawBurst => -5f,
         Sfx.MawDig => -12f,
         Sfx.OozeCreep => -19f,
@@ -787,24 +1009,32 @@ public partial class Sounds : Node3D
             _din = Math.Max(0, _din - delta * 0.5f);
             _fight = Math.Max(0, _fight - delta * 0.3f);
         }
+        _duck = Math.Max(0, _duck - delta * 0.45f);
+        _hush = Math.Max(0, _hush - delta * 0.7f);
+        float fierce = Mathf.Clamp(_intensity, 0, 1);
+        // Birdsong, crickets and the town's bustle draw back under a fight, so it is the fight that is heard.
+        float hushed = 1 - 0.65f * fierce;
 
         Level(Loop.Wind, 0.18f + 0.35f * (1 - near) + (weather == Weather.Storm ? 0.35f : 0), delta);
-        Level(Loop.Birds, part == DayPart.Day && !wet ? 0.35f * near : part == DayPart.Twilight && !wet ? 0.12f * near : 0, delta);
-        Level(Loop.Crickets, part == DayPart.Night && !wet ? 0.3f * near : part == DayPart.Twilight && !wet ? 0.12f * near : 0, delta);
+        Level(Loop.Birds, (part == DayPart.Day && !wet ? 0.35f * near : part == DayPart.Twilight && !wet ? 0.12f * near : 0) * hushed, delta);
+        Level(Loop.Crickets, (part == DayPart.Night && !wet ? 0.3f * near : part == DayPart.Twilight && !wet ? 0.12f * near : 0) * hushed, delta);
         Level(Loop.Rain, weather == Weather.Storm ? 0.7f : weather == Weather.Rain ? 0.45f : 0, delta);
         Level(Loop.Fire, _fireNear * 0.8f, delta);
-        Level(Loop.Battle, Mathf.Clamp(_din, 0, 1) * 0.55f * Mathf.Lerp(0.5f, 1, near), delta);
+        Level(Loop.Battle, Mathf.Clamp(_din, 0, 1) * 0.55f * Mathf.Lerp(0.5f, 1, near) * (1 - 0.6f * _hush), delta);
+        // A great host in the fight round the camera roars, heard more the further out you look over it.
+        Level(Loop.Roar, Smooth(12, 90, _fighters) * 0.5f * Mathf.Lerp(0.7f, 1, 1 - near) * (1 - 0.6f * _hush), delta);
         // Folk in the street: by day, and hushed while there is fighting near.
         float awake = part == DayPart.Day ? 1 : part == DayPart.Twilight ? 0.6f : 0.25f;
         Level(Loop.Town, _townNear * 0.4f * awake * (wet ? 0.6f : 1) * near * (1 - Mathf.Clamp(_din, 0, 1)), delta);
         Music(delta, paused);
+        Stingers();
     }
 
     /// <summary>
     /// How fierce things are near the camera, from the blows heard (the din), the enemies in sight round the camera's
     /// ground point and a boss winding up there: 0 calm, about 0.4 enemies about, 1 a big fight.
     /// </summary>
-    public float Target => Mathf.Clamp(Math.Max(_fight, _threat) + (_bossNear ? 0.35f : 0), 0, 1);
+    public float Target => Mathf.Clamp(Math.Max(_fight, _threat) + (_bossNear ? 0.35f : 0) + 0.3f * Smooth(30, 120, _fighters) * _fight, 0, 1);
 
     /// <summary>
     /// How hard the fighting heard is (0..1): every hit, blow and blast near the camera adds to it, and it ebbs over a
@@ -828,9 +1058,28 @@ public partial class Sounds : Node3D
         float calm = 1 - Smooth(0.3f, 0.65f, i);
         float tension = Smooth(0.1f, 0.4f, i) * (1 - 0.3f * Smooth(0.7f, 1f, i));
         float battle = Smooth(0.45f, 0.85f, i);
-        Fade(MusicLayer.Calm, 0.55f * Math.Max(calm, 0.0f), delta);
-        Fade(MusicLayer.Tension, 0.6f * tension, delta);
-        Fade(MusicLayer.Battle, 0.7f * battle, delta);
+        float climax = Smooth(0.8f, 1f, i);
+        // Two armies coming to blows out of the quiet: the music crashes in.
+        if (_fight >= 0.35f && _fightWas < 0.35f) Moment(Sting.Clash, Vector3.Inf);
+        _fightWas = _fight;
+        // A great fight over: once it has been quiet a while, the music settles with a few bars of its own.
+        _peak = Math.Max(_peak, i);
+        if (_peak > 0.75f && target < 0.15f)
+        {
+            _calmFor += paused ? 0 : delta;
+            if (_calmFor > 5f)
+            {
+                Moment(Sting.Aftermath, Vector3.Inf);
+                _peak = 0;
+                _calmFor = 0;
+            }
+        }
+        else _calmFor = 0;
+        float bed = 1 - 0.5f * _duck; // under a stinger
+        Fade(MusicLayer.Calm, MusicBank.Gains[0] * Math.Max(calm, 0.0f) * bed, delta);
+        Fade(MusicLayer.Tension, MusicBank.Gains[1] * tension * bed, delta);
+        Fade(MusicLayer.Battle, MusicBank.Gains[2] * battle * bed, delta);
+        Fade(MusicLayer.Climax, MusicBank.Gains[3] * climax * bed, delta);
     }
 
     private static float Smooth(float a, float b, float x)
@@ -856,9 +1105,19 @@ public partial class Sounds : Node3D
         int me = PlayerControl.LocalPlayer;
         var u = _sim.Units;
         var defs = _sim.Content.Units;
-        int enemies = 0;
+        int enemies = 0, fighters = 0;
+        bool bossFighting = false;
         for (int i = 0; i < u.Count; i++)
         {
+            // In the fight: struck or shot in the last two seconds, or a boss after someone, seen near the camera.
+            bool struck = _struck.TryGetValue(u.Id[i], out long when) && _sim.Tick - when <= 2 * Simulation.TicksPerSecond;
+            bool boss = defs[u.Def[i]].Boss != null && (struck || u.Target[i] != 0);
+            if ((struck || boss) && _fog.Shows(i)
+                && new Vector2(u.X[i].ToFloat() * bs - Focus.X, u.Z[i].ToFloat() * bs - Focus.Z).Length() < range)
+            {
+                fighters++;
+                if (boss) bossFighting = true;
+            }
             int owner = u.Owner[i];
             if (owner == me || (me >= 0 && !_sim.Truces.Hostile(me, owner))) continue;
             var def = defs[u.Def[i]];
@@ -870,7 +1129,11 @@ public partial class Sounds : Node3D
         }
         _enemiesNear = enemies;
         _threat = enemies == 0 ? 0 : Mathf.Clamp(0.3f + enemies / 40f, 0, 0.55f);
-        _bossNear = false;
+        _fighters = fighters;
+        _struckGone.Clear();
+        foreach (var (id, when) in _struck) if (_sim.Tick - when > 2 * Simulation.TicksPerSecond) _struckGone.Add(id);
+        foreach (int id in _struckGone) _struck.Remove(id);
+        _bossNear = bossFighting;
         foreach (var w in _sim.Combat.Windups)
             if (_fog.Sees(w.X.FloorToInt(), w.Z.FloorToInt())
                 && new Vector2(w.X.ToFloat() * bs - Focus.X, w.Z.ToFloat() * bs - Focus.Z).Length() < range)
@@ -937,6 +1200,13 @@ public partial class Sounds : Node3D
             var at = new Vector3(mx + 0.5f, w.Y + w.Height * 0.5f, mz + 0.5f) * bs;
             // The bigger the building, the deeper its voice.
             float pitch = Mathf.Clamp(1.25f - w.Blocks / 500f, 0.7f, 1.25f);
+            // A wall, gate or tower coming down, or a great building: the music marks it (darkly when it is yours).
+            if (w.Def.IsRampart || w.Blocks >= 200)
+            {
+                int me = PlayerControl.LocalPlayer;
+                bool ours = me >= 0 && (w.Owner == me || !_sim.Truces.Hostile(me, w.Owner));
+                Moment(ours ? Sting.Dread : Sting.Clash, at);
+            }
             switch (w.Style)
             {
                 case CollapseStyle.Flattened: Want(Sfx.TowerFall, at, 0f, Math.Min(1.3f, pitch + 0.25f)); break;
@@ -978,9 +1248,12 @@ public partial class Sounds : Node3D
             }
         string loops = string.Join(",", LoopLevels());
         string music = string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"Calm:{_musicLevel[0]:F2},Tension:{_musicLevel[1]:F2},Battle:{_musicLevel[2]:F2}");
+            $"Calm:{_musicLevel[0]:F2},Tension:{_musicLevel[1]:F2},Battle:{_musicLevel[2]:F2},Climax:{_musicLevel[3]:F2}");
+        var stung = new List<string>();
+        foreach (Sting s in Enum.GetValues<Sting>()) if (Stung.TryGetValue(s, out int n)) stung.Add($"{s}:{n}");
         return $"sound={SoundSettings.Level.ToString().ToLowerInvariant()} sounds_played={total} sound_kinds={(kinds.Count > 0 ? string.Join(",", kinds) : "none")} loops={loops} " +
-               string.Create(System.Globalization.CultureInfo.InvariantCulture, $"music={music} intensity={_intensity:F2} enemies_near={_enemiesNear} sounds_dropped={Dropped}");
+               string.Create(System.Globalization.CultureInfo.InvariantCulture, $"music={music} intensity={_intensity:F2} enemies_near={_enemiesNear} sounds_dropped={Dropped} " +
+               $"stingers={(stung.Count > 0 ? string.Join(",", stung) : "none")} fighters_near={_fighters} voices_peak={VoicesPeak}");
     }
 
     private IEnumerable<string> LoopLevels()

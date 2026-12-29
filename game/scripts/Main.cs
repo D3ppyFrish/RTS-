@@ -90,6 +90,8 @@ namespace Rts.Game;
 ///                         room, so this makes room to try out training and hiring)
 ///   --raid=N              N of player 1's sappers stand beside your house nearest your start (with --houses)
 ///                         and are ordered to knock it down (to try out rebuild orders)
+///   --music-demo=PATH     write two minutes of the music to a WAV file at PATH, rising through a made-up battle with
+///                         its stingers and easing back (Sound/MusicDemo.cs), print its levels and quit
 ///   --battle=N            two armies of N soldiers each (every soldier type matches start with, in turn) face each other at
 ///                         the camera focus, yours to the west, with an enemy house to the north; both sides
 ///                         have 500 mana, so the mages can cast
@@ -334,6 +336,13 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         _args = ParseArgs();
+        if (_args.TryGetValue("music-demo", out var demoPath))
+        {
+            // The music rising and easing through a made-up battle, written to a WAV file (no match, no sound card).
+            GD.Print(Sound.MusicDemo.Write(demoPath));
+            GetTree().Quit();
+            return;
+        }
         TooltipWrap.Install(GetTree());
         UiStyle.Override = _args.TryGetValue("ui-look", out var look) ? look : null;
         _args.TryGetValue("screenshot", out _screenshotPath);

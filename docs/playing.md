@@ -417,10 +417,21 @@ chasms grind, floods surge, sleep spells shimmer down, palls of darkness breathe
 runes chime.
 Under it all the wind blows (stronger high up and in a storm), birds sing by day, crickets chirp at night,
 rain hisses, fire crackles near the camera, and round your own town folk talk in the street, a smith hammers and
-a cart rolls by (by day, hushed in a fight). **Music** plays under it all, made by the game like the rest: one
-piece in three layers that stay in step, calm strings and a lute while nothing threatens, a pulsing bass and drum
-coming in when enemy fighters show up near the camera, and war drums, brass and driving strings swelling over it
-as blows land and a boss winds up, settling slowly back once the fighting is over. Your alerts sound wherever the camera is: a war horn when your
+a cart rolls by (by day, hushed in a fight); birdsong and crickets draw back under a fight too. A great host fighting
+round the camera roars: a sea of voices and steel that swells with how many are in the fight. Big moments are heard
+over everything, the din drawing back for a moment so they land: a faction power coming down rises to its landing
+and lands in a huge boom, a boss struck dead roars as it goes and hits the ground with the deepest thud in the game,
+and a war drummer beating the charge sets its side yelling a war cry. **Music** plays under it all, made by the
+game like the rest: one piece of sixteen bars in four layers that stay in step, calm strings and a lute while
+nothing threatens (a flute taking up the theme in the second half), a pulsing bass and drum coming in when enemy
+fighters show up near the camera, war drums, brass and driving strings swelling over it as blows land (the horns
+taking up the theme), and at the height of a great battle (a boss in the fight, or a great host clashing) a
+choir, high strings and great drums over that; it settles slowly back once the fighting is over. The music answers
+the big moments with a phrase of its own, on its beat and in its key, ducking a little under it: a crash of drums
+and brass as two armies come to blows, a drum roll and horn call for a charge, a gong, drums and the choir ringing
+out when a boss is brought down, a choir and a boom for a faction power, low brass falling when one of your walls,
+gates or towers comes down (a crash when the enemy's does), and a few quiet bars of low strings and a far horn when
+a great fight is over. The music ducks a little under loud fighting, so blows stay clear over it. Your alerts sound wherever the camera is: a war horn when your
 units or buildings are attacked (at most every 20 seconds), a bell when a building is finished, a rising chime
 when research is done or a discovery made, a pluck when a unit is trained, a low falling horn when a town hall,
 a town or a site is lost, a rising horn when you take or bring down one of the enemy's, a drum and a clashing brass
