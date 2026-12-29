@@ -502,7 +502,7 @@ public sealed class PowerSystem
                 if (Math.Abs(u.Y[i] - u.Y[t]) <= 2 && dx * dx + dz * dz <= Fix64.FromInt(BurstReach * BurstReach)) { hit.Add(t); break; }
             }
         }
-        foreach (int t in hit) Strike(t, def.Amount, DownTicks);
+        foreach (int t in hit) Strike(c, t, def.Amount, DownTicks);
         return true;
     }
 
@@ -556,16 +556,13 @@ public sealed class PowerSystem
         return true;
     }
 
-    /// <summary>A blow by no one, and the struck knocked down (not machines, ships or bosses).</summary>
-    private void Strike(int t, int damage, int down)
+    /// <summary>A blow by no one, and the struck knocked down (not machines, ships or bosses), away from where the power came down.</summary>
+    private void Strike(Call c, int t, int damage, int down)
     {
         var u = U;
         var d = _sim.Content.Units[u.Def[t]];
         if (down > 0 && !d.Machine && !d.IsBoat && !_sim.Combat.IsBoss(t))
-        {
-            u.Stunned[t] = Math.Max(u.Stunned[t], down);
-            u.Cooldown[t] = Math.Max(u.Cooldown[t], down);
-        }
+            _sim.Combat.KnockDown(t, down, Fix64.FromInt(c.X) + Fix64.Half, Fix64.FromInt(c.Z) + Fix64.Half);
         if (damage > 0) _sim.Combat.Crush(t, damage);
         Struck++;
     }
@@ -660,7 +657,7 @@ public sealed class PowerSystem
         var thrown = new List<int>();
         for (int i = 0; i < u.Count; i++)
             if (u.Hp[i] > 0 && Hostile(c.Owner, u.Owner[i]) && u.Aboard[i] == 0 && Within(c, i)) thrown.Add(i);
-        foreach (int i in thrown) Strike(i, 0, def.Ticks);
+        foreach (int i in thrown) Strike(c, i, 0, def.Ticks);
         c.Count = opened;
         c.Ends = _sim.Tick + 1;
         return opened > 0 || thrown.Count > 0;
@@ -678,7 +675,7 @@ public sealed class PowerSystem
             if (u.Hp[i] <= 0 || u.Aboard[i] != 0 || !Hostile(c.Owner, u.Owner[i])) continue;
             if (flooded.Contains(((long)u.Z[i].FloorToInt() << 20) | (long)u.X[i].FloorToInt())) swept.Add(i);
         }
-        foreach (int i in swept) Strike(i, def.Amount, DownTicks);
+        foreach (int i in swept) Strike(c, i, def.Amount, DownTicks);
         c.Count = flooded.Count;
         return true;
     }

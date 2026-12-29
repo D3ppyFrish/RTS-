@@ -137,7 +137,8 @@ public partial class UnitRenderer : Node3D
     /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot;
     /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "climb" goes up a face, over the edge and
     /// back down off it; "wade" goes through water to its waist and "swim" lies down in it and swims, both now and then
-    /// standing still (there is no water to see); "drift" is a shade's way of going; "hurt" is wounded, each in the row somewhere else; "burrow" a rockmaw digging in and coming up;
+    /// standing still (there is no water to see); "drift" is a shade's way of going; "hurt" is wounded, each in the row somewhere else;
+    /// "down" is knocked off its feet and gets up again; "burrow" a rockmaw digging in and coming up;
     /// "sleep" lies down asleep and gets up again;
     /// "fly" flies, diving now and then; "land" comes down, walks and takes off again (a flyer: <see cref="DetailedUnits.Motion.Fly"/>);
     /// "moves" winds up and lands a boss's telegraphed moves in turn: its own (<see cref="Moves"/>), or one of each of
@@ -468,6 +469,9 @@ public partial class UnitRenderer : Node3D
         public float Slow = 1f;
         /// <summary>Seconds a boss reels from its death blow before it goes over (UnitRenderer.BossFalls.cs), seconds it lies before sinking, and how far (blocks) it sinks.</summary>
         public float Reel, Stay = CorpseSeconds, Sink = 1.2f;
+        /// <summary>One that lay knocked down when it was killed: how it lay, and how far (seconds) into its fall it was already (UnitRenderer.Downs.cs).</summary>
+        public KnockedOver? Down;
+        public float Past;
     }
     private readonly List<Corpse> _corpses = new();
 
@@ -1036,6 +1040,7 @@ void fragment() {
         _detail.BeginFrame(delta);
         _frame++;
         FindBlocks(alpha);
+        FindDowns();
         FindMeetings();
         bool detailed = DetailedUnits.Enabled;
         var camera = GetViewport()?.GetCamera3D();
@@ -1073,6 +1078,8 @@ void fragment() {
             // Thrown about by a combo move (see FindBlocks): drawn off its place for a moment, and off the ground.
             bool knocked = _knocks.TryGetValue(id, out var thrown);
             if (knocked) (x, z) = (x + thrown.X, z + thrown.Z);
+            // Knocked off its feet (UnitRenderer.Downs.cs): lying a little way off, or getting up from there.
+            var down = StepDown(i, id, alpha, ref x, ref z);
             float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + DeckUnder(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i], z);
             // Over a chasm opening or closing, it rides the ground down or up.
             y = SpellRenderer.Carried(x, z, u.Y[i], y);
@@ -1111,7 +1118,7 @@ void fragment() {
             y -= _sinkById[id];
             if (knocked) y += thrown.Up;
             // Standing in water, wading through it or swimming (UnitRenderer.Water.cs).
-            StepWater(i, id, x, y, z, delta, climb != null || knocked);
+            StepWater(i, id, x, y, z, delta, climb != null || knocked || down != null);
             float dx = cx - px, dz = cz - pz;
             // Fighting: the blend from walking to fighting eases in and out, so the weapon arm never jumps between the
             // two poses. It fights while it has a target and is striking or standing at it; chasing, it walks.
@@ -1255,6 +1262,7 @@ void fragment() {
             DetailedUnits.JellyMotion inside = default;
             if (swallowed || (id < _slimedById.Length && _slimedById[id] > 0f))
                 Swallowed(id, swallowed, delta, ref x, ref y, ref z, ref yaw, ref sick, out inside);
+            if (down != null) y += DownFacing(down, alpha, ref yaw);
             float s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
             var team = TeamColors[LookOwner(i) & 7];
             // A skinchanger in disguise (MonsterSystem.Skinchangers.cs) wears the shape of the worker it poses as; every
@@ -1283,9 +1291,9 @@ void fragment() {
                 y += 0.02f * Mathf.Sin(_time * 1.5f + id);
             }
             // Staggered by a dwarf's hammer blow (the Dwarves' Staggering blows): it reels where it stands, swaying side to side.
-            else if (u.Staggered[i] > 0) yaw += Mathf.Sin(_time * 14f + id) * 0.3f;
+            else if (u.Staggered[i] > 0 && down == null) yaw += Mathf.Sin(_time * 14f + id) * 0.3f;
             // Reeling from a combo's set-up (CombatSystem.Combos.cs): it sways off balance, wider and slower, wide open.
-            else if (u.Reeling[i] > 0) yaw += Mathf.Sin(_time * 9f + id) * 0.45f;
+            else if (u.Reeling[i] > 0 && down == null) yaw += Mathf.Sin(_time * 9f + id) * 0.45f;
             // Held by the Elves' grasping roots: sunk to the ankles in the ground, twisting to tear free.
             else if (u.Entangled[i] > 0)
             {
@@ -1319,6 +1327,7 @@ void fragment() {
             var at = new Vector3(x * bs, y * bs, z * bs);
             string model = _modelByOwnerDef[LookOwner(i) & 7][LookDef(i)];
             if (u.Stone[i] > 0 && _stoneByDef[u.Def[i]] != null) model += "_stone";
+            if (down != null) DownLands(down, model, at);
             float d2 = at.DistanceSquaredTo(eye);
             bool close = detailed && camera != null && !_sim.DuskTree.HasStaff(i) && _detail.Covers(model, d2) && InView(at);
             // What it carries: a cart drawn in full has it in its bed, a mule or a pony on a pack frame, and one on two legs on
@@ -1354,6 +1363,7 @@ void fragment() {
                 mo.Speed = _speedById[id] * bs;
                 mo.Fight = fight;
                 mo.Death = null;
+                mo.Down = null;
                 mo.Burden = DetailedUnits.Burden.None;
                 if (bears) Bear(i, work, ref mo);
                 if (def.Flies)
@@ -1493,6 +1503,7 @@ void fragment() {
                 if (mo.Jelly.Held) mo.Asleep = false;
                 if (mo.Asleep)
                     mo.Death = new DetailedUnits.Death(_lyingById[id], false, !def.Undead, false);
+                else if (down != null && !mo.Jelly.Held) DownMotion(down, ref mo);
                 if (def.Stone != null) GargoyleMotion(i, id, alpha, delta, def, ref mo);
                 WaterMotion(id, ref mo);
                 GoreMotion(i, id, def, delta, !drawnBefore, ref mo);
@@ -1524,7 +1535,7 @@ void fragment() {
             if (tumble > 0f) y += 0.5f * MathF.Sin(MathF.PI * tumble);
             // A siege tower with its bridge down is drawn as tall as the wall it reaches, the bridge level with the top.
             float tall = BridgeDown(i) is { } bridge ? bridge.Rungs * 8f / UnitModels.TowerBridgeVoxels : 1f;
-            Write(b, c, s, x * bs, (y + lift) * bs, z * bs, team, pale, sick, asleep, tall);
+            Write(b, c, s, x * bs, (y + lift) * bs, z * bs, team, pale, sick, asleep, tall, down != null ? DownTip(down) : 0f);
             // Too far off for a siege engine's parts to be told, its crew are still seen at it.
             if (detailed && IsEngine(defs[u.Def[i]]) && _batches.TryGetValue(_crewByOwner[u.Owner[i] & 7], out var crew))
                 foreach (var stand in _detail.CrewStands(model))
@@ -1757,6 +1768,28 @@ void fragment() {
                 if (parts.Length > 1 && u > 9f) mo.Death = new DetailedUnits.Death(u - 9f, false, false, true);
                 (mo.Gore.Blade, mo.Gore.Spatter) = (k % 5) * 0.25f is var red ? (red, red) : default;
                 return (mo, (int)MathF.Floor(t / Loop));
+            }
+            case "down":
+            {
+                // Knocked off its feet and up again (UnitRenderer.Downs.cs), onto its back and its face by turns, the next in
+                // the row the other way: LabDown seconds down each time.
+                const float Loop = 3.6f;
+                int round = (int)MathF.Floor(t / Loop);
+                float u = t - round * Loop - 0.8f, fall = Math.Clamp(0.4f * LabDown, 0.2f, 0.36f), rises = Math.Clamp(0.5f * LabDown, 0.36f, 0.95f) + UpLate;
+                mo.Fight = 1f;
+                (mo.Until, mo.Since) = (0f, 9f);
+                if (u <= 0f) return (mo, round);
+                var d = new KnockedOver
+                {
+                    Forward = ((round + k) & 1) == 1, Side = !_detail.GetsUp(p.Model), GetsUp = _detail.GetsUp(p.Model),
+                    Seconds = Falling(u, fall),
+                    Rise = Math.Clamp((u - (LabDown + UpLate - rises)) / rises, 0f, 1f),
+                };
+                if (d.Rise >= 1f) return (mo, round);
+                float h = Math.Min(1f, u / fall);
+                mo.Lifted = DownHop * 4f * h * (1f - h) * ChunkMesher.BlockSize;
+                DownMotion(d, ref mo);
+                return (mo, round);
             }
             case "drift":
             {
@@ -2155,6 +2188,7 @@ void fragment() {
             });
         }
         _lastDeathTick = newest;
+        for (int k = firstNew; k < _corpses.Count; k++) DieLying(_corpses[k]);
         foreach (var c in _corpses) if (c.Slow == 1f) Topple(c);
         // A boss brought down reels, goes over slowly and shakes the ground (UnitRenderer.BossFalls.cs).
         for (int k = firstNew; k < _corpses.Count; k++)
@@ -2252,7 +2286,7 @@ void fragment() {
             float t = SinceDeath(d, alpha);
             float lie = c.Boat ? 0.5f : c.Wreck ? 1.2f : 1.5f;
             // How far through its fall, by a man's time: a colossus goes over slowly, a boss after reeling from the blow.
-            float falling = (t - c.Reel) * c.Slow;
+            float falling = (t - c.Reel) * c.Slow + c.Past;
             // Knocked back as it falls, sliding to a stop.
             float knock = t <= 0f ? 0f : 1f - (1f - Math.Min(1f, t / 0.45f)) * (1f - Math.Min(1f, t / 0.45f));
             x += c.PushX * knock;
@@ -2276,6 +2310,7 @@ void fragment() {
             var mo = c.Was;
             Throes(c, t, ref mo, ref yaw);
             GoreOfDead(c, t, ref mo);
+            SinkBack(c, t, ref mo);
             mo.Dragged = dragged;
             if (c.Overboard && detailed)
             {

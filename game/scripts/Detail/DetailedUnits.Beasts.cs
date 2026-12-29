@@ -886,6 +886,7 @@ public partial class DetailedUnits
             }
         }
         if (m.Death is { } death) DyingBeast(b, death, id, ref j, ref feel);
+        if (m.Down is { } felled) DownBeast(b, felled, time, id, ref j, ref feel);
         if (b.Necks.Length > 0) AimNecks(b, in m, time, id, phase, taken, ref j);
         if (Bend) Exercise(b, time, ref j);
         if (Splay > 0f)
@@ -1332,6 +1333,7 @@ public partial class DetailedUnits
         }
         if (!again) CountMove(puppet, in m);
         _stump = m.TailLost > 0f ? (GrownBack(m.TailLost), Math.Clamp(m.TailRaw, 0f, 1f)) : (1f, 0f);
+        _kick = KickOf(in m, time, id);
         PlaceBeast(rig, b, level, pos, yaw, team, in pose, in puppet.Beast, m.Death, id, again ? null : puppet);
     }
 
@@ -1443,8 +1445,16 @@ public partial class DetailedUnits
                 bool upper = leg.End.X * side > 0f;
                 float out_ = (k < 2 ? 1f : -1f) * j.Splay * (upper ? 1.3f : 0.7f);
                 float droop = upper ? -side * 0.55f * j.Droop : side * 0.12f * j.Droop;
+                float fold = j.Fold * (upper ? 1.2f : 0.8f);
+                if (_kick.K > 0f)
+                {
+                    // Knocked over but alive, it runs lying down: every leg thrown out and drawn in again, one after another.
+                    float beat = _kick.Time * 15f + k * 2.2f;
+                    out_ += 0.75f * _kick.K * MathF.Sin(beat);
+                    fold += 0.45f * _kick.K * MathF.Cos(beat);
+                }
                 var way = new Vector3(droop, -1f, out_).Normalized();
-                var hang = top + end.Of(way) * ((leg.L1 + leg.L2) * (1f - 0.45f * Math.Clamp(j.Fold * (upper ? 1.2f : 0.8f), 0f, 1f)));
+                var hang = top + end.Of(way) * ((leg.L1 + leg.L2) * (1f - 0.45f * Math.Clamp(fold, 0f, 1f)));
                 foot = foot.Lerp(hang, loose);
             }
             Solve(foot - top, leg.L1, leg.L2, end.Of(b.Pole[k]), end.Of(new Vector3(0f, 1f, 0f)), out var d1, out var d2, out var n);

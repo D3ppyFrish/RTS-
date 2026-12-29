@@ -152,6 +152,10 @@ public enum Sfx
     BossThud,
     /// <summary>A charge: many voices raising a war cry together.</summary>
     WarCry,
+    /// <summary>One knocked off its feet hitting the ground, the breath going out of it.</summary>
+    BodyFall,
+    /// <summary>The same for one in plate or mail: its armour and what it carries clattering down with it.</summary>
+    ArmourFall,
 }
 
 /// <summary>The weapons a hit on a unit is heard by (an arrow or bolt counts on its own).</summary>
@@ -519,6 +523,28 @@ public static class SoundBank
                 }
                 for (int k = 0; k < 26; k++)
                     Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.02f, 0, 0.0004f, 0.003f), 1500), 0.55f, 0.8f + 1.6f * MathF.Sqrt((float)rng.NextDouble()));
+                return b;
+            }
+            case Sfx.BodyFall:
+            case Sfx.ArmourFall:
+            {
+                // The body flat on the turf, an arm or a leg after it, and the breath knocked out of it in a grunt.
+                bool steel = s == Sfx.ArmourFall;
+                var b = Synth.Buffer(steel ? 0.85f : 0.6f);
+                Synth.Tone(b, 0, 112 * v, 46 * v, 1.1f, 0.002f, 0.085f, 0.04f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.3f, 0, 0.002f, 0.05f), 620 * v), 1f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.2f, 0, 0.002f, 0.03f), 900 * v), 0.45f, 0.07f + 0.03f * (float)rng.NextDouble());
+                var grunt = Synth.Buffer(0.22f);
+                Synth.Saw(grunt, 0, 132 * v, 84 * v, 0.3f, 0.01f, 0.05f, 0.08f);
+                Synth.BandPass(grunt, 560 * v, 2.2f);
+                Synth.Mix(b, grunt, 0.35f, 0.03f);
+                if (!steel) return b;
+                for (int k = 0; k < 6; k++)
+                {
+                    var plate = Synth.Buffer(0.16f);
+                    Synth.Bell(plate, 0, (900 + 1500 * (float)rng.NextDouble()) * v, 0.24f, 0.028f, 1f, 1.83f, 2.71f, 4.2f);
+                    Synth.Mix(b, plate, 0.5f - 0.06f * k, 0.004f + 0.045f * k * (0.6f + 0.8f * (float)rng.NextDouble()));
+                }
                 return b;
             }
             case Sfx.TailTear:
