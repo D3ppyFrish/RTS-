@@ -38,7 +38,7 @@ wait 3
 shot $OUT/ui-march-marching.png
 ticks 600
 print
-camera 226,401 330 44 16
+lookunit archer 330 48 11
 wait 3
 shot $OUT/ui-march-winded.png
 "
