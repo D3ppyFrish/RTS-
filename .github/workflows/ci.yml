@@ -61,23 +61,45 @@ jobs:
           path: build/determinism
           retention-days: 7
 
-  ai-matches:
-    name: AI matches
+  # The AI check's 40 matches (scripts/ai-matches.sh), played in two jobs side by side, 20 each, and judged
+  # together in a third, "AI matches", so the check takes about as long as 20 matches did in one job.
+  ai-matches-play:
+    name: AI matches ${{ matrix.seeds }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        seeds: ["1-20", "21-40"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Hard wins 16 of 20 matches against Classic within 40 minutes, median under 29, and the first five replay the same
-        run: bash scripts/ai-matches.sh build/ai-matches
+      - name: Play seeds ${{ matrix.seeds }}, Hard against Classic for at most 40 minutes, seeds 1 to 5 replayed twice
+        run: |
+          first=${{ matrix.seeds }}; last=${first#*-}; first=${first%-*}
+          PLAY_ONLY=1 bash scripts/ai-matches.sh build/ai-matches $(seq "$first" "$last")
       - uses: actions/upload-artifact@v4
         if: always()
-        continue-on-error: true
         with:
-          name: ai-matches-${{ github.sha }}
+          name: ai-matches-${{ matrix.seeds }}-${{ github.sha }}
           path: build/ai-matches
           retention-days: 7
+
+  ai-matches:
+    name: AI matches
+    needs: ai-matches-play
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ai-matches-*-${{ github.sha }}
+          path: build/ai-matches
+          merge-multiple: true
+      - name: Hard wins 32 of 40 matches against Classic within 40 minutes, median under 29, and the first five replay the same
+        run: JUDGE_ONLY=1 bash scripts/ai-matches.sh build/ai-matches
 
   # The UI scripts, a shard of them per job (scripts/ci-ui-shard.sh deals every scripts/ui-*.sh round the shards
   # by name and runs this job's share, three at a time on the runner's four processors). One job per script
