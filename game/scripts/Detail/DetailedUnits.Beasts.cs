@@ -887,6 +887,7 @@ public partial class DetailedUnits
         }
         if (m.Fright.Any && m.Death == null) PanicBeast(rig, b, in m, time, id, ref j, ref feel);
         if (m.Snare.Any && m.Death == null) SnareBeast(rig, b, in m, time, id, ref j, ref feel);
+        if (m.Burn.Fire > 0f && m.Death == null) BurnBeast(rig, b, in m, time, id, ref j, ref feel);
         if (m.Death is { } death) DyingBeast(b, death, id, ref j, ref feel);
         if (m.Down is { } felled) DownBeast(b, felled, time, id, ref j, ref feel);
         if (b.Necks.Length > 0) AimNecks(b, in m, time, id, phase, taken, ref j);
@@ -1337,6 +1338,7 @@ public partial class DetailedUnits
         _stump = m.TailLost > 0f ? (GrownBack(m.TailLost), Math.Clamp(m.TailRaw, 0f, 1f)) : (1f, 0f);
         _kick = KickOf(in m, time, id);
         _snare = m.Death == null && !again ? m.Snare : default;
+        _tie = !again && (m.Burn.Any || _snare.Any);
         PlaceBeast(rig, b, level, pos, yaw, team, in pose, in puppet.Beast, m.Death, id, again ? null : puppet);
     }
 
@@ -1469,7 +1471,7 @@ public partial class DetailedUnits
             joint[leg.Lower] = top + upperTurn.Of(leg.Mid - leg.Root);
             stood[k] = foot;
         }
-        if (_snare.Any) AddTie(b, id, in root, at, in fore, in hind, joint, stood);
+        if (_tie) AddTie(b, id, in root, at, in fore, in hind, joint, stood);
         // The neck on the forequarters, the head on the neck, the tail on the hindquarters.
         if (b.Necks.Length > 0)
         {
@@ -1525,6 +1527,11 @@ public partial class DetailedUnits
             // Where it lies, for a lizard's that comes off (DetailedUnits.Tails.cs).
             if (b.TwoLegged && note != null) NoteTail(note, at + root.Of(joint[b.Tail]), root.Times(tail).Of(b.TailWay * (b.TailLength * _stump.Grown)));
         }
+        if (_tie)
+        {
+            var (withers, skull) = b.Necks.Length > 0 ? (joint[b.Necks[0].Lower], joint[b.Necks[0].Head]) : (joint[b.Neck], joint[b.Head]);
+            Tied[^1] = Tied[^1] with { Spined = true, Rump = at + root.Of(b.Tail >= 0 ? joint[b.Tail] : joint[b.Hind]), Withers = at + root.Of(withers), Skull = at + root.Of(skull) };
+        }
         if (b.Rider >= 0)
         {
             // Its rider, where it sits on the forequarters: upright for the most part however its mount is tipped under
@@ -1545,6 +1552,7 @@ public partial class DetailedUnits
             face.TurnX(j.RiderHeadPitch);
             turn[b.RiderHead] = face;
             joint[b.RiderHead] = seat + rider.Of(b.RiderNeck - b.Seat);
+            if (_tie) Tied[^1] = Tied[^1] with { Ridden = true, Seat = at + root.Of(seat), RiderNeck = at + root.Of(joint[b.RiderHead]) };
             if (b.RiderTail >= 0)
             {
                 // Its own tail lies along its mount's back: it goes with the mount under it rather than with the

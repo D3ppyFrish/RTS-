@@ -164,6 +164,8 @@ public enum Sfx
     RootGrip,
     /// <summary>Someone tearing loose of a web or of roots: a rip and the last of it snapping.</summary>
     TearFree,
+    /// <summary>Someone catching fire: a soft rush as the flames take hold, and the first crackle of them.</summary>
+    CatchFire,
 }
 
 /// <summary>The weapons a hit on a unit is heard by (an arrow or bolt counts on its own).</summary>
@@ -605,6 +607,27 @@ public static class SoundBank
                     Synth.Saw(b, at, f * 0.5f, f * 0.36f, 0.09f, 0.02f, 0.05f, 0.05f, 0.06f);
                 }
                 Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.7f, 0, 0.15f, 0.25f), 3600), 0.13f, 0.1f);
+                return b;
+            }
+            case Sfx.CatchFire:
+            {
+                // The air drawn into it, a dull whump as it goes up, and then flames fluttering and cloth crackling.
+                var b = Synth.Buffer(1.15f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.5f, 0, 0.05f, 0.13f), 620 * v), 1.5f);
+                Synth.Tone(b, 0.03f, 105 * v, 46 * v, 0.6f, 0.02f, 0.14f, 0.1f);
+                var flutter = Synth.BandPass(Synth.Noise(rng, 1.05f, 0, 0.09f, 0.34f), 950 * v, 0.6f);
+                for (int i = 0; i < flutter.Length; i++)
+                {
+                    float at = i / (float)Synth.Rate;
+                    flutter[i] *= 0.62f + 0.38f * MathF.Sin(MathF.Tau * (17f * at + 0.8f * MathF.Sin(MathF.Tau * 3.1f * at)));
+                }
+                Synth.Mix(b, flutter, 0.75f, 0.03f);
+                for (int k = 0; k < 16; k++)
+                {
+                    float at = 0.1f + 0.95f * (float)rng.NextDouble();
+                    var pop = Synth.BandPass(Synth.Noise(rng, 0.04f, 0, 0.0003f, 0.003f + 0.005f * (float)rng.NextDouble()), 1300 + 2800 * (float)rng.NextDouble(), 1.5f);
+                    Synth.Mix(b, pop, (0.5f + 1.1f * (float)rng.NextDouble()) * (1f - 0.6f * at), at);
+                }
                 return b;
             }
             case Sfx.TearFree:
