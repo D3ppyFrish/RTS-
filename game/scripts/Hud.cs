@@ -3657,6 +3657,9 @@ public partial class Hud : CanvasLayer
         _governorBox.AddChild(_reserveBox);
     }
 
+    /// <summary>"the wolf den at 171,216": a den named for the governor's report.</summary>
+    private static string DenWords(Rts.Sim.Units.Lair den) => $"the {den.Monster.Name.ToLowerInvariant()} den at {den.X},{den.Z}";
+
     /// <summary>The governor's last report as a line: "Building a house: housing is nearly full (12 of 30 workers)".</summary>
     private string GovernorReportText(Building hall)
     {
@@ -3665,6 +3668,7 @@ public partial class Hud : CanvasLayer
             : r.Building == null ? "" : Article(r.Building.Name.ToLowerInvariant());
         string why = r.Unit != null ? ": the town wants more workers"
             : r.Building == null ? "" : r.Building.UpgradeOf != null ? ": the town has its workers, so it grows next"
+            : r.Building.Plants > 0 ? (r.Den != null ? $": {DenWords(r.Den)} keeps the workers from the woods" : ": to keep the town in wood")
             : r.Building.IsQuarry ? (r.Building.Gives(Good.Food) ? ": food is short and no farm can be built" : ": the town is short of stone or ore")
             : r.Building.Kind switch
         {
@@ -3681,7 +3685,13 @@ public partial class Hud : CanvasLayer
         {
             GovernorTask.Building => $"Building {what}{why}",
             GovernorTask.Saving => $"Saving for {what}{why}: {r.Need} more {Goods.Name(r.Short).ToLowerInvariant()}" +
-                                   (r.Reserved ? " (you keep it in reserve)" : ""),
+                                   (r.Reserved ? " (you keep it in reserve)" : "") +
+                                   (r.Short == Good.Wood && r.Den != null ? $" ({DenWords(r.Den)} keeps the workers from the woods)" : ""),
+            GovernorTask.Planting => r.Den != null ? $"Planting trees at the forester's lodge: {DenWords(r.Den)} keeps the workers from the woods"
+                : "Planting trees at the forester's lodge to keep the town in wood",
+            GovernorTask.Blocked => r.Den != null ? $"Short of wood: {DenWords(r.Den)} keeps the workers from the woods. Clear it to cut there"
+                : "Short of wood",
+            GovernorTask.Cramped => $"No room to grow into {what}: raised ground or a building is in the way beside the hall. Clear it so the town can grow",
             GovernorTask.Rebuilding => $"Putting back the {r.Building?.Name.ToLowerInvariant() ?? "building"} the town lost",
             GovernorTask.Walling => "Walling the town",
             GovernorTask.Upgrading => r.Building != null ? $"Upgrading to {what}" : "Upgrading the town's buildings out of spare goods",
@@ -7044,9 +7054,12 @@ public partial class Hud : CanvasLayer
         // The Gravebound's mana is souls, harvested from the dying near them (EconomySystem.Souls.cs).
         if (econ.SoulsOf(player) is { } souls)
             _manaLabel.GetParent<Control>().TooltipText = $"Souls (your mana): every living unit that dies within {souls.Reach} columns of your units or buildings gives you {souls.PerDeath} (a hero {souls.Hero}), whoever killed it, and each town hall {souls.Hall} every {souls.HallTicks / Simulation.TicksPerSecond} seconds. Spent on your soldiers and spells. Souls harvested this match: {econ.SoulsHarvested}";
-        // The Fey's wellspring: mana from their town halls (EconomySystem.Nature.cs).
+        // A wellspring: mana from their town halls (the Fey, the Dwarves, Clan Kage; EconomySystem.Nature.cs).
         else if (econ.Faction(player).Wellspring is { } spring)
-            _manaLabel.GetParent<Control>().TooltipText = $"Mana: each of your town halls wells up {spring.Mana} every {spring.Ticks / Simulation.TicksPerSecond} seconds, and your fairy rings channel it from the trees round them. Spent on wisps, enchanters and spells.";
+            _manaLabel.GetParent<Control>().TooltipText = $"Mana: each of your town halls wells up {spring.Mana} every {spring.Ticks / Simulation.TicksPerSecond} seconds, "
+                + (_sim.Content.TryGetBuilding("shrine", out var shrine) && econ.Faction(player).Own(shrine).Nature != null
+                    ? "and your fairy rings channel it from the trees round them. Spent on wisps, enchanters and spells."
+                    : "and a shrine channels far more from crystal. Spent on your casters' spells.");
         // Clan honour, for a faction that keeps it (Clan Kage).
         _honourLabel.GetParent<Control>().Visible = econ.HonourOf(player) != null;
         _honourLabel.Text = econ.Honour(player).ToString(CultureInfo.InvariantCulture);

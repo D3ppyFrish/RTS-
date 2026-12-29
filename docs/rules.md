@@ -81,7 +81,9 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   the building it came from trains. It grows from its middle, half the extra columns on each side (the odd
   one on the far side), so it needs room round it: the new footprint must be on the map, keep the one-column
   gap from other buildings and from city-states, and the new ground must be within a block of the
-  building's level with nothing solid over it (the same as putting it down there). It is paid for when it is
+  building's level with nothing solid over it (the same as putting it down there). Rubble lying on the new ground
+  does not count: it is cleared away as the building grows over it (issue #726: a road the enemy tore up beside a
+  town hall left one block of stone rubble that kept the hall from growing for the rest of the match). It is paid for when it is
   ordered, and is builders' work; meanwhile the building works as it is, and nothing can be put on the ground
   it is to grow onto. Once the work is done, idle units on that ground are sent off it (it waits up to 10
   seconds for them), then the old building comes down and the new one stands whole on the levelled ground.
@@ -127,7 +129,8 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   (`StepShrine`; `mana` and `channelTime` in the data). It upgrades to a **crystal sanctum** (5 by 5, 80 stone and
   30 wood) that takes two keepers and channels twice as fast. Mana (`PlayerEconomy.Mana`) is a number for the
   player, not a good: nobody carries it, it cannot be captured or burned, and every player starts with 50,
-  enough for a spell or two before the first shrine. The Fey build no shrine and dig no crystal for it: their fairy
+  enough for a spell or two before the first shrine. The Dwarves' and Clan Kage's town halls well up a little of it
+  as well (see [The Dwarves](#the-dwarves) and [Clan Kage](#clan-kage)). The Fey build no shrine and dig no crystal for it: their fairy
   ring channels mana from the trees round it (see [The Fey](#the-fey)). Spells spend it (see Terrain magic). Automatic workers keep
   a shrine when there is crystal in storage, but do not dig crystal on their own: the caverns are dangerous, so
   sending workers there is the player's call. Test mode's goods cheat and `--goods` also give mana; both sides
@@ -1228,7 +1231,8 @@ All the numbers are first guesses for playtesting.
   pour it like anyone (Hard already posts archers on its walls and by its gates). The unit panel of your unit on a wall
   says "boiling oil ready" or "heating oil" with the seconds left, and of a unit in it "burning in boiling oil". The game
   draws an iron pot over the edge tipping, the dark stream falling from its lip, a splash, and a pool burning under black
-  smoke that lights the wall (steaming in the rain) (`SiegeRenderer.cs`; `ui-oil-screenshots.sh`).
+  smoke that lights the wall (steaming in the rain) (`SiegeRenderer.cs`; `ui-oil-screenshots.sh`), and whoever is caught
+  in it on fire (`UnitRenderer.Burns.cs`; `ui-burn-screenshots.sh`).
 - **Damage in stages** (look only, `SiegeRenderer.cs`): a wall, gate or tower that has lost a quarter of what it can take
   shows hairline cracks across some of its faces, more and wider at half (branching) and at three quarters (with chips
   knocked out of the face and dust trickling off its top), and the blocks beside a gap knocked in it are always a stage
@@ -1615,6 +1619,16 @@ its commands played back ends the same. An order of the player's always comes fi
   out. Herds of deer are not shunned, and once the monsters spare the player's workers (Beast lore) no den is. The
   straight line is a guess at the way the worker walks. Before this, a governed town whose near woods were cut sent
   worker after worker past the wolves by its start and lost one every 20 to 30 seconds.
+- **Wood when a den is in the way** (`AutomationSystem.GovernorWood.cs`, issue #720): a den counts as keeping the
+  player's workers from the woods when it turned one back from a wood block in the last 20 seconds and no worker of
+  theirs has found wood to cut since (`DenBlockingWood`). A governed town with less than 200 wood then puts up a
+  forester's lodge after its houses and food: at least 10 columns from the hall, the way there clear of known dens,
+  with room for 6 saplings; a second once the first is fully worked. Automatic workers leave a lodge alone, so the
+  governor sends the town's workers there itself, one each look (idle ones first, then a spare gatherer), and lets
+  them go back to other work once the town has 600 wood. The trees grow by the town and its wood cutters fell them.
+  The report names the den ("Saving for a house: 20 more wood (the wolf den at 171,216 keeps the workers from the
+  woods)", "Planting trees at the forester's lodge: ..."), says "Short of wood: ... Clear it to cut there" when no
+  lodge can be built, and an alert points at the den once. The governor sends no soldiers at the den. First guesses.
 - **Supply rules** (`SupplyCommand`, the Keep stocked buttons of a selected storehouse or town hall,
   `EconomySystem.Supply.cs`): a storage building of yours can be told how much of each good to keep (25,
   50, 100 or 200 from the buttons; up to 500). Workers on supply duty there fetch the good it is shortest
@@ -1674,6 +1688,14 @@ its commands played back ends the same. An order of the player's always comes fi
   nearest free quarry or mine of that good, else to the nearest block of it. Left alone, as for calls to a site:
   workers you hold, sent to work yourself, taking cover or on their way to another town. Once the building is paid
   for they stay at the new good until the next shortfall moves them on. The numbers are first guesses for playtesting.
+  **Food and goods to spare** (issue #726, `AutomationSystem.GovernorGather.cs`, `GovernorPlentyTests`): playing a
+  spread of seeds, most governed towns held 4,000 to 8,000 food by minute 30 with 24 of their 30 workers farming,
+  while the stone their next hall waited on came in from three quarrymen. So while a governed town holds 1,000 food
+  or more (`FarmPlenty`) its farms take no new workers and are not upgraded, and a governor saving up may move a
+  farmer too (counting farmers as food gatherers). When it is not saving, on each look it moves one gatherer (a
+  farmer, or one gathering block by block) off a good the town holds 2,000 or more of (`Glut`) to the good most
+  needed, while that good is under 500: the first, most needed first, with a free quarry or a block in reach. Once
+  food runs under 1,000 the farms fill again. First guesses for playtesting.
   **Walls** (issue #317, `AutomationSystem.GovernorWalls.cs`): once a Defence governor wants nothing else
   (its barracks and watchtowers are up) and you have 12 workers, it walls the town: a square 28 columns out
   from the hall's middle, just outside the town, so nothing it builds stands in the way. It lays a side at a
@@ -1707,7 +1729,7 @@ its commands played back ends the same. An order of the player's always comes fi
   smelters; Defence at storehouses (a warehouse cannot be captured or burned), barracks, the hall, houses, farms
   and smelters. The hall is always worth growing (a great hall, then a castle keep, then a citadel once there is cut
   stone to spare: a governor puts up no mason's yard itself); a house only while fewer than
-  8 places are free in your housing; a farm while every farm place is worked; a barracks under Army or Defence, or
+  8 places are free in your housing; a farm while every farm place is worked and the town holds under 1,000 food; a barracks under Army or Defence, or
   for a Growth governor in On mode keeping its guard; a storehouse under Defence or once you have seen an enemy
   building; a smelter while 40 iron ore waits in store. Of a kind, the one nearest the hall goes first; one with no
   room to grow is passed over, and a tier you lack the tech for (masonry for a manor, a castle keep, a citadel or a
@@ -1721,7 +1743,12 @@ its commands played back ends the same. An order of the player's always comes fi
   nothing else to do no longer only waits for spare goods: it picks the next upgrade the same way and saves for it,
   its report saying "Saving for a great hall: 130 stone short", moving gatherers onto the good it lacks, and orders
   it as soon as it can pay (keeping any reserve you set) rather than once there is 100 wood to spare. While a stone
-  goal is short it wants a quarry until it has the goal's stone plus the reserve in hand, not only under 40 stone.
+  goal is short it wants a quarry until it has the goal's stone plus the reserve in hand, not only under 40 stone,
+  and while every quarry it has is fully worked it puts up another, up to 3 (`GoalQuarries`), while all their places
+  come to no more than a third of its workers (issue #726: a great hall took six and a half minutes to save 106
+  stone with three quarrymen and no stone in reach). If the hall has no room to grow into its next tier (raised
+  ground or a building beside it) and the town has nothing else to grow, the report says "No room to grow into a
+  great hall" (`GovernorTask.Cramped`) rather than "Watching".
   A goal that needs a good no worker gathers (cut stone for a citadel) is passed over. While its upgrade goes up the
   report says "Upgrading to a great hall". Once the hall's next tier waits on a tech (masonry for the castle keep),
   that tech is recommended in the research alert, and researched for it if you let the governor research. Found by
@@ -4399,6 +4426,10 @@ hard to bring down, and an enemy that kills one of theirs pays for it for the re
   - The **runesmith** (caster, 60 hit points) hurls rune-struck stones (9 crushing damage at 7 blocks, splashing) and
     casts Earth Wall and Chasm (see [Terrain magic](#terrain-magic)), but not Ice Bridge or Grow Forest. 50 food and
     30 stone; needs Basic magic.
+- **Hearth-runes** (`"wellspring"` in `data/factions.json`, `FactionDef.Wellspring`, `EconomySystem.StepWellspring`, as
+  the Fey's; `EarlyFactionTests`): a trait of theirs from the start. The runes cut in the hearthstone of every finished
+  town hall of theirs give them **1 mana every 4 seconds** (15 a minute), a quarter of a crystal shrine, so their
+  runesmiths carve a rune now and then before any crystal comes home from the deep. A shrine still gives far more.
 - **Born miners**: with Better tools, Dwarf workers sound the ground (prospecting) in 6 seconds, quicker than a foreman,
   and 16 columns round them instead of 12; they fell trees as the Orcs' and Deepfolk's workers do.
 - **Stonework** (`stonework` in `data/buildings.json`): the wall tool lays dwarf stonework where everyone else lays a
@@ -4511,7 +4542,8 @@ hard to bring down, and an enemy that kills one of theirs pays for it for the re
   great work, the **Mountain King's hall** (see [Ascendancy and great works](#ascendancy-and-great-works)). With their
   soldiers the Dwarves hack the dusk tree down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
-Computer players play the Dwarves as a balanced faction: they wall their town with stonework (the wall tool's building,
+Computer players play the Dwarves as a balanced faction. They leave out Horse breeding (the ironshield stands in for the
+rider) and any other tech of everyone's that opens nothing they can use (`AiPlayer.Brood.cs`, `HasNoUse`), and they wall their town with stonework (the wall tool's building,
 `AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder, Staggering blows, Braced crossbows, Tunnel fighters, Deep-hewn stone, Giant-slayers, Avenge the fallen, Bring down the roof and Runes of warding, after their other techs, and with fog of
 war on they see the units that bear them a grudge. At every level their ready runesmiths with the mana carve a rune of
 warding under their own soldiers in a fight within range, on the spot that wards the most of them, if at least 3
@@ -4703,6 +4735,11 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   - The **shadow caster** (caster, 45 hit points) hurls bolts of shadow (9 crushing damage at 8 blocks) that curse
     whoever they strike with dread: each that lands takes 8 morale, as a hornet's sting (`fear`). No terrain magic.
     50 food and 20 wood; needs Basic magic.
+- **The hidden shrine** (`"wellspring"` in `data/factions.json`, `FactionDef.Wellspring`, `EconomySystem.StepWellspring`,
+  as the Fey's; `EarlyFactionTests`): a trait of theirs from the start. A shrine to the shadow hidden under every
+  finished town hall of theirs gives them **1 mana every 4 seconds** (15 a minute), a quarter of a crystal shrine, so
+  their shadow casters have a step, a pall or a curse now and then before any crystal comes home. A shrine still gives
+  far more.
 - **Hiding** (`"camouflage"`, `UnitDef.Camouflage`): a shinobi or kunoichi standing still (no order to go anywhere, no
   job, nothing to fight, no attack, attack-move, patrol or guard order, not running, not aboard a ship) is hidden, as a
   Reptilian lying in the water (`CombatSystem.Hiding`, `Lurking`): with fog of war on, its enemies see it only within 3
@@ -5086,7 +5123,10 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
   once every 3 seconds; neither its rally point nor growing a grove calls it back meanwhile) and casts once there. From
   Easy up they research Glamour and then Enchanted sleep out of turn, right after their first two techs, once they have 2
   enchanters and 100 mana (`AiPlayer.CasterSpells`, `SpellCasters`, `SpellMana`; the same goes for the Dwarves' runes of
-  warding and Clan Kage's darkness and curse); before that they research it after Moonlit revels. Every number is a first
+  warding and Clan Kage's shadow step, darkness and curse, and, whatever their mana, for the Elves' Grasping roots,
+  `CasterArts`). A spell whose techs before it are not researched yet brings in the first of them it can research
+  (Basic magic, the Book of Grudges, Shadow step) instead: they start with their casters, but came to Basic magic late
+  in the match or never, so the spells behind it never came either (issue #723). Before that they research it after Moonlit revels. Every number is a first
   guess to be tuned in playtests.
 - **Faerie fire** (`fey_faerie_fire`, 50 food and 40 wood, 40 seconds, after Glamour; the `faerie_fire` tech effect,
   `Units/CombatSystem.FaerieFire.cs`, `FaerieFireTests`; numbers in the effect in `data/techs.json`): the wisps'

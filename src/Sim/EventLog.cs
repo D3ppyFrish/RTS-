@@ -691,6 +691,11 @@ public enum GameEventKind : byte
     TurnedToStone,
     /// <summary>One of the player's statues was left too long and crumbled: (x, y, z) is where, <see cref="GameEvent.Def"/> its unit type.</summary>
     StatueCrumbled,
+    /// A den the player knows of keeps their automatic workers from the only woods in reach (see
+    /// AutomationSystem.GovernorWood.cs): told once per den, while a governed town of theirs is short of wood. (x, y, z) is
+    /// the den, <see cref="GameEvent.Subject"/> the lair's id and <see cref="GameEvent.Def"/> the monster's unit type.
+    /// </summary>
+    DenBlocksWood,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -1025,6 +1030,10 @@ public sealed partial class EventLog
     /// <summary>The quest the player took is gone; <paramref name="by"/> ended it (-1 for nobody).</summary>
     internal void QuestLost(int player, World.Quest q, int by) =>
         Add(player, GameEventKind.QuestLost, q.GoalX, q.GoalY, q.GoalZ, by, q.Index);
+
+    /// <summary>The den keeps the player's automatic workers from the woods (see <see cref="GameEventKind.DenBlocksWood"/>).</summary>
+    internal void DenBlocksWood(int player, Units.Lair lair) =>
+        Add(player, GameEventKind.DenBlocksWood, lair.X, lair.Y, lair.Z, lair.Id, lair.Monster.Index);
 
     /// <summary>The player cleared the lair.</summary>
     internal void LairCleared(int player, Units.Lair lair) =>

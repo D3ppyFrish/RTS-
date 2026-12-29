@@ -1087,6 +1087,25 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `untilsnared web|roots|ice|sand|free|now [N [FRAMES]]` waits for N of them and `looksnared YAW PITCH DISTANCE` looks at
   the last. `print` gives `caught_web`, `caught_roots`, `caught_ice`, `caught_sand`, `torn_free`, `held_now`, `heaves`,
   `held_stiff`, `in_silk`, `in_roots`, `in_sand` and `strands_parted`; `scripts/ui-snare-screenshots.sh` checks them.
+- **On fire** (`UnitRenderer.Burns.cs`, `Detail/DetailedUnits.Burns.cs`, `CombatRenderer.Burns.cs`): a unit that stood
+  in burning oil or a burning wood, by lava, or was hit by a fire pot or the dragon's breath used to lose hit points and
+  look as it did before. Now it is on fire (`FindBurns`, `InFire`, `StepBurn`, `Motion.Burn`), and it still is for a
+  second or two after it is out of what lit it, for less in the rain. The rules are as they were: this is only how it
+  looks. The flames climb it from where they caught and stand all over its body, leaning with the wind and left behind as
+  it runs (`DrawFlames`, `OnBody`), with sparks, smoke, burning drops and the light of it on the ground. What it does
+  about it is up to what it is at (`BurnSkel`): standing, it beats at them with a bare hand, on its chest, shoulder, side,
+  thigh or the back of its head, stamping (`Pat`, `PatFlames`); running, it flails; in a fight it fights on, wincing;
+  after, it coughs. A beast bucks and its rider burns with it (`BurnBeast`), one on many legs jerks round on the spot
+  (`BurnCrawler`), and a machine burns along its frame (`Hull`). Water puts it out at once in a cloud of steam
+  (`DrawSteam`). It is scorched patch by patch for a while after (`v_char` in `DetailShader`, washes `Charred` and
+  `Burning`). One that the fire kills stumbles on blind for a few steps, falls, kicks and burns down to a black shape with
+  its limbs drawn up (`DieBurning`, `Pyre`, `PyreSkel`); one struck down alight burns where it lies. The dragon, shades,
+  oozes, boats and what is made of stone do not catch. It is heard (`Sfx.CatchFire`, the cries, a hiss in the water).
+  `--burns=off` has them as they used to be; `--lab=burn:MODELS` puts a row through it, by turns beating at it, running,
+  fighting on and burning to death. The scripted `untilburning caught|out|doused|dead|now [N [FRAMES]]` waits for N of
+  them and `lookburning YAW PITCH DISTANCE [dead]` looks at the last. `print` gives `caught_fire`, `burnt_out`, `doused`,
+  `burnt_dead`, `alight`, `most_alight`, `flames_beaten`, `on_fire`, `body_flames`, `burn_lights` and `steamed`;
+  `scripts/ui-burn-screenshots.sh` checks them.
 - **One astride a neck** (`DetailedUnits.Astride`): the giant rider is an orc sitting on a stone giant's shoulders,
   his legs hanging either side of its face, and a rig can carry such a rider as three bones more on the mount's
   chest: his body with his legs, turning about where he sits, his head on that, and his weapon arm with all it

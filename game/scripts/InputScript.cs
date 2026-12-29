@@ -924,6 +924,17 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
+            case "untilburning":
+            {
+                // untilburning caught|out|doused|dead|now [N [FRAMES]]: until N units (1) have been seen catching fire, putting it out,
+                // put out by water or burning to death, or are alight or smoking now (UnitRenderer.Burns.cs), giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "now";
+                int want = Int(parts, 2, 1);
+                _until = () => main.BurnSeen(what) >= want;
+                _untilWhat = $"{want} units on fire ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
             case "untiltail":
             {
                 // untiltail [N [FRAMES]]: until N tails (1) have been shed since the start (CombatSystem.ShedTail.cs), giving up after FRAMES frames.
@@ -1839,6 +1850,13 @@ public sealed class InputScript
             {
                 // looksnared YAW PITCH DISTANCE: the camera on whoever was caught last (UnitRenderer.Snares.cs).
                 main.LookAtSnared(Float(parts[1]), Float(parts[2]), Float(parts[3]));
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookburning":
+            {
+                // lookburning YAW PITCH DISTANCE [dead]: the camera on whoever caught fire last, or where the last one burnt to death (UnitRenderer.Burns.cs).
+                main.LookAtBurning(Float(parts[1]), Float(parts[2]), Float(parts[3]), parts.Length > 4 && parts[4] == "dead");
                 _waitFrames = 2;
                 return false;
             }

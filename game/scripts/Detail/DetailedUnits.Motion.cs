@@ -115,6 +115,8 @@ public partial class DetailedUnits
         public Fright Fright;
         /// <summary>What has hold of it: a web, roots, ice or quicksand (see <c>DetailedUnits.Snares.cs</c>).</summary>
         public Snare Snare;
+        /// <summary>On fire, or smoking from it (see <c>DetailedUnits.Burns.cs</c>).</summary>
+        public Burn Burn;
         /// <summary>The blood on it, its own and others' (see <c>DetailedUnits.Gore.cs</c>).</summary>
         public Gore Gore;
         /// <summary>How badly it is hurt in a leg, in its body, in an arm and altogether, each 0 to 1: how it limps, holds itself and tires.</summary>

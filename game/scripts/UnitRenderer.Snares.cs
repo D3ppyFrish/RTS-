@@ -65,25 +65,29 @@ public partial class UnitRenderer
         {
             int k = _detail.Tied.FindIndex(t => t.Id == id);
             if (k >= 0) { _ties.Add((_detail.Tied[k], ground)); continue; }
-            float yaw = id >= 0 && id < _yawById.Length ? _yawById[id] : stands;
-            Vector3 ahead = new(MathF.Sin(yaw), 0f, MathF.Cos(yaw)), aside = new(ahead.Z, 0f, -ahead.X);
-            var up = Vector3.Up * tall;
-            if (!beast)
-            {
-                var leg = aside * (0.1f * tall);
-                _ties.Add((new DetailedUnits.Tie(id, snare, at - leg, at - leg + up * 0.25f, at + leg, at + leg + up * 0.25f, at + up * 0.46f, at + up * 0.52f, at + up * 0.7f,
-                    at - aside * (0.2f * tall) + up * 0.45f, at + aside * (0.2f * tall) + up * 0.45f, at + up * 0.9f, ahead, aside, 0.17f * tall, 0.12f * tall, tall, false), ground));
-                continue;
-            }
-            // A beast, lying along on a leg at each corner.
-            Vector3 front = ahead * (0.3f * tall), wide = aside * (0.15f * tall), knee = up * 0.22f;
-            _ties.Add((new DetailedUnits.Tie(id, snare, at + front - wide, at + front - wide + knee, at + front + wide, at + front + wide + knee, at - front + up * 0.5f, at + up * 0.5f, at + front + up * 0.5f,
-                at - wide + up * 0.5f, at + wide + up * 0.5f, at + front * 1.6f + up * 0.7f, ahead, aside, 0.17f * tall, 0.2f * tall, tall, true)
-            {
-                Foot2 = at - front - wide, Knee2 = at - front - wide + knee, Foot3 = at - front + wide, Knee3 = at - front + wide + knee,
-            }, ground));
+            _ties.Add((StandIn(id, snare, at, id >= 0 && id < _yawById.Length ? _yawById[id] : stands, tall, beast), ground));
         }
         return _ties;
+    }
+
+    /// <summary>Where the body of one drawn too far off to say is, as near as can be told: standing at <paramref name="at"/> (metres), <paramref name="tall"/> metres high, facing <paramref name="yaw"/>.</summary>
+    private static DetailedUnits.Tie StandIn(int id, in DetailedUnits.Snare snare, Vector3 at, float yaw, float tall, bool beast)
+    {
+        Vector3 ahead = new(MathF.Sin(yaw), 0f, MathF.Cos(yaw)), aside = new(ahead.Z, 0f, -ahead.X);
+        var up = Vector3.Up * tall;
+        if (!beast)
+        {
+            var leg = aside * (0.1f * tall);
+            return new DetailedUnits.Tie(id, snare, at - leg, at - leg + up * 0.25f, at + leg, at + leg + up * 0.25f, at + up * 0.46f, at + up * 0.52f, at + up * 0.7f,
+                at - aside * (0.2f * tall) + up * 0.45f, at + aside * (0.2f * tall) + up * 0.45f, at + up * 0.9f, ahead, aside, 0.17f * tall, 0.12f * tall, tall, false);
+        }
+        // A beast, lying along on a leg at each corner.
+        Vector3 front = ahead * (0.3f * tall), wide = aside * (0.15f * tall), knee = up * 0.22f;
+        return new DetailedUnits.Tie(id, snare, at + front - wide, at + front - wide + knee, at + front + wide, at + front + wide + knee, at - front + up * 0.5f, at + up * 0.5f, at + front + up * 0.5f,
+            at - wide + up * 0.5f, at + wide + up * 0.5f, at + front * 1.6f + up * 0.7f, ahead, aside, 0.17f * tall, 0.2f * tall, tall, true)
+        {
+            Foot2 = at - front - wide, Knee2 = at - front - wide + knee, Foot3 = at - front + wide, Knee3 = at - front + wide + knee,
+        };
     }
 
     /// <summary>Lets go of those that are gone or free.</summary>

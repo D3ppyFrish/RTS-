@@ -192,6 +192,11 @@ public sealed partial class AutomationSystem
         if (_reports.TryGetValue(hall.Id, out var said) && said.Task == GovernorTask.Watching && said.Tick == _sim.Tick
             && NoteWaiting(hall, s, cx, cz)) saving = true;
 
+        TendForest(hall, s, cx, cz); // foresters while wood is short, and the den keeping the town from the woods (AutomationSystem.GovernorWood.cs)
+
+        if (!saving && !(_reports.TryGetValue(hall.Id, out var now) && now.Task == GovernorTask.Saving && now.Tick == _sim.Tick))
+            EaseGlut(p, hall); // gatherers off a good piled up, to one the town is short of (AutomationSystem.GovernorGather.cs)
+
         DefendTown(hall, focus, cx, cz); // town guard, alarm and calls for help (AutomationSystem.TownDefence.cs)
 
         if (saving) return;
@@ -361,6 +366,7 @@ public sealed partial class AutomationSystem
             && (def = Unlocked(p, BuildingKind.Farm)) != null && Spot(p, def, hall, mode, out x, out z))
             return (def, x, z);
         if (WantedFoodHut(p, hall, mode, s, cx, cz) is { Def: not null } hut) return hut; // food without farms (AutomationSystem.GovernorFood.cs)
+        if (WantedForest(p, hall, mode, s, cx, cz) is { Def: not null } forest) return forest; // wood grown at home (AutomationSystem.GovernorWood.cs)
         if (WantsQuarry(p, s, cx, cz, StoneWanted(p, hall, s, cx, cz)) && (def = QuarryFor(p, Good.Stone)) != null && Spot(p, def, hall, mode, out x, out z))
             return (def, x, z);
         if (WantedCamp(p, mode, cx, cz) is { Def: not null } c) return c; // a storehouse by far work (AutomationSystem.GovernorCamps.cs)

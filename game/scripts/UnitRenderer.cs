@@ -474,6 +474,9 @@ public partial class UnitRenderer : Node3D
         /// <summary>One that lay knocked down when it was killed: how it lay, and how far (seconds) into its fall it was already (UnitRenderer.Downs.cs).</summary>
         public KnockedOver? Down;
         public float Past;
+        /// <summary>One that burns where it lies (UnitRenderer.Burns.cs): how black it is by now (0..1), and whether, burnt to death, it runs blind for as long as <see cref="Reel"/> has it first, and how far (blocks).</summary>
+        public bool Burns, Stumbles;
+        public float Char, Stumble;
     }
     private readonly List<Corpse> _corpses = new();
 
@@ -826,6 +829,7 @@ varying float v_sick;
 varying float v_frenzy;
 // A unit a basilisk's stare is turning to stone is drawn greying to a statue (custom alpha 10 + how far).
 varying float v_stone;
+varying float v_char;
 // Colours are picked as on screen (sRGB) and turned linear for lighting, like the terrain's.
 vec3 linear_of(vec3 c) { return mix(c, c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878), 0.85); }
 void vertex() {
@@ -835,13 +839,15 @@ void vertex() {
     v_sick = INSTANCE_CUSTOM.a > 3.5 && INSTANCE_CUSTOM.a < 5.5 ? clamp(INSTANCE_CUSTOM.a - 4.0, 0.0, 1.0) : 0.0;
     v_frenzy = INSTANCE_CUSTOM.a > 5.5 && INSTANCE_CUSTOM.a < 7.5 ? clamp(INSTANCE_CUSTOM.a - 6.0, 0.0, 1.0) : 0.0;
     v_stone = INSTANCE_CUSTOM.a > 9.5 && INSTANCE_CUSTOM.a < 11.5 ? clamp(INSTANCE_CUSTOM.a - 10.0, 0.0, 1.0) : 0.0;
+    v_char = INSTANCE_CUSTOM.a > 13.5 ? clamp(INSTANCE_CUSTOM.a - 14.0, 0.0, 1.0) : INSTANCE_CUSTOM.a > 11.5 ? clamp(INSTANCE_CUSTOM.a - 12.0, 0.0, 1.0) : 0.0;
     v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 void fragment() {
     if (v_world_y > slice_y) discard;
     vec3 albedo = v_col.a < 0.5 ? v_team * v_col.r : v_col.rgb;
-    ALBEDO = linear_of(mix(mix(mix(albedo, vec3(0.93, 0.86, 0.74), v_pale), vec3(0.52, 0.62, 0.22), v_sick), vec3(0.86, 0.16, 0.10), v_frenzy) * (1.0 - v_stone)
-        + vec3(0.56, 0.55, 0.52) * v_stone);
+    albedo = mix(mix(mix(albedo, vec3(0.93, 0.86, 0.74), v_pale), vec3(0.52, 0.62, 0.22), v_sick), vec3(0.86, 0.16, 0.10), v_frenzy);
+    albedo = mix(albedo, vec3(0.56, 0.55, 0.52), v_stone);
+    ALBEDO = linear_of(mix(albedo, vec3(0.08, 0.07, 0.065), 0.93 * v_char));
     ROUGHNESS = 0.9;
 }
 ";
@@ -1062,6 +1068,7 @@ void fragment() {
         FindDowns();
         FindFrights();
         FindSnares();
+        FindBurns();
         FindMeetings();
         bool detailed = DetailedUnits.Enabled;
         var camera = GetViewport()?.GetCamera3D();
@@ -1145,6 +1152,8 @@ void fragment() {
             var snare = StepSnare(i, id, defs[u.Def[i]], alpha, delta, down != null || knocked || climb != null || u.Aboard[i] != 0 || u.Engulfed[i] != 0 || u.Asleep[i] > 0 && u.Petrified[i] == 0 || _sim.Combat.Aloft(i), x, ref y, z, pace);
             // Standing in water, wading through it or swimming (UnitRenderer.Water.cs).
             StepWater(i, id, x, y, z, delta, climb != null || knocked || down != null);
+            // On fire, or smoking and black from it (UnitRenderer.Burns.cs).
+            var burn = StepBurn(i, id, defs[u.Def[i]], alpha, delta, u.Aboard[i] != 0 || u.Engulfed[i] != 0 || _sim.Combat.Aloft(i), x, y, z, pace, out float scorched);
             float dx = cx - px, dz = cz - pz;
             // Fighting: the blend from walking to fighting eases in and out, so the weapon arm never jumps between the
             // two poses. It fights while it has a target and is striking or standing at it; chasing, it walks.
@@ -1500,6 +1509,7 @@ void fragment() {
                 mo.Flourish = Math.Max(_flourishes.GetValueOrDefault(id), cheer) * (1f - fright.Panic);
                 mo.Fright = fright;
                 mo.Snare = snare;
+                mo.Burn = burn;
                 if (IsEngine(def))
                 {
                     // A siege engine: its crew, and for a tower the wall it lets its bridge down onto.
@@ -1528,6 +1538,7 @@ void fragment() {
                 mo.Drift = def.Incorporeal > 0 ? 1f : 0f;
                 (mo.Glare, mo.Stare) = def.Gaze != null ? GlareOf(i, id, delta) : (0f, 0f);
                 mo.Wash = def.Incorporeal > 0 ? DetailShader.Ghostly + Math.Clamp(pale, 0.01f, 1f) : stone > 0f ? DetailShader.Stone + stone : WashOf(pale, sick, 0f);
+                if (mo.Wash == 0f) mo.Wash = scorched;
                 // Put to sleep it drops where it stands and curls up on its side, and gets up again as it wakes; swallowed,
                 // it is curled up already. The dead lie still on their backs.
                 mo.Asleep = Lying(id, asleep, swallowed || !drawnBefore, def.Role == UnitRole.Monster ? 0.45f : 1f, delta) > 0f;
@@ -1596,6 +1607,8 @@ void fragment() {
             var poser = Posers[k];
             var (mo, round) = PoseOf(poser, k);
             if (mo.Snare.Any) _held.Add((-1000 - k - 100000 * (round & 1), mo.Snare, poser.At + new Vector3(0f, mo.Lifted, 0f), poser.Yaw, poser.At.Y, _detail.Tall(poser.Model), _detail.OnFourLegs(poser.Model)));
+            if (mo.Burn.Any)
+                AddBurning(poser.Moves == null ? -1000 - k - 100000 * (round & 1) : -1000 - k, mo.Burn, poser.At, poser.Yaw, poser.Model, new Vector3(MathF.Sin(poser.Yaw), 0f, MathF.Cos(poser.Yaw)) * (mo.Speed * bs));
             // A new id each round, so it stands up again at once rather than easing up off the ground.
             _detail.Add(poser.Model, poser.At + new Vector3(0f, mo.Lifted, 0f), poser.At.DistanceSquaredTo(eye), poser.Yaw, poser.Team, in mo, _time, poser.Moves == null ? -1000 - k - 100000 * (round & 1) : -1000 - k);
         }
@@ -1853,6 +1866,39 @@ void fragment() {
                 if (u >= 0f) mo.Snare = new DetailedUnits.Snare(kind, held, u, Math.Max(0f, Until - u), u < Until ? 99f : u - Until);
                 if (kind == DetailedUnits.SnareKind.Sand) mo.Lifted = -held * SandStuck * (_detail.HeightOf(p.Model) / 0.97f) * ChunkMesher.BlockSize * (0.55f + 0.45f * Mathf.SmoothStep(3f, 4f, u));
                 return (mo, 0);
+            }
+            case "burn":
+            {
+                // On fire (UnitRenderer.Burns.cs): the first in the row stands and beats it out, the next runs with it, the
+                // third fights on, the fourth burns to death.
+                const float Loop = 11f;
+                float u = Mathf.PosMod(t, Loop) - 0.8f;
+                int kind = k % 4;
+                float until = kind == 3 ? 1.6f : 4.2f;
+                mo.Stride = kind == 1 ? 1f - Mathf.SmoothStep(4.6f, 5f, u) : 0f;
+                mo.Speed = LabSpeed * mo.Stride * (u > 0f ? 1.2f : 0.8f);
+                if (kind == 2)
+                {
+                    float beat = Math.Max(0.8f, p.Period), at = Mathf.PosMod(t, beat);
+                    (mo.Fight, mo.Since, mo.Until, mo.Blow) = (1f, at, beat - at, (int)(t / beat));
+                }
+                if (!Burns || u < 0f) return (mo, (int)MathF.Floor(t / Loop));
+                float fire = Math.Clamp(u * 2.6f, 0f, 1f), gone = u - until;
+                if (kind == 3 && gone > 0f)
+                {
+                    const float Reel = 1.1f;
+                    float lies = Math.Max(0f, gone - Reel), left = 1f - Mathf.SmoothStep(PyreSeconds - 1.2f, PyreSeconds, lies), stage = Math.Clamp(gone / Reel, 0f, 1f);
+                    if (stage < 1f) (mo.Stride, mo.Speed) = (StumbleSlows(stage, slope: true) * 0.7f, StumblePace * StumbleSlows(stage, slope: true));
+                    mo.Death = new DetailedUnits.Death(lies, true, Mounted(p.Model) || OnATail(p.Model), false);
+                    mo.Burn = new DetailedUnits.Burn(left, 1f + gone, 99f, left > 0f ? 1f : Math.Max(0f, 1f - (lies - PyreSeconds) / 3f), false, stage, true);
+                    mo.Wash = (left > 0f ? DetailShader.Burning : DetailShader.Charred) + Mathf.Lerp(0.19f + 0.2f * Math.Min(gone, Reel), 1f, Mathf.SmoothStep(0f, PyreSeconds - 0.4f, lies));
+                    return (mo, (int)MathF.Floor(t / Loop));
+                }
+                bool over = gone > 0f;
+                float dying = over ? Math.Clamp(1f - 1.6f * gone, 0f, 1f) : fire;
+                mo.Burn = new DetailedUnits.Burn(dying, u, over ? gone : 99f, over ? Math.Clamp(1f - 0.4f * gone, 0f, 1f) : Math.Min(1f, 2f * u), false);
+                mo.Wash = (dying > 0f ? DetailShader.Burning : DetailShader.Charred) + Math.Clamp(0.12f * Math.Min(u, until), 0.01f, Scorched);
+                return (mo, (int)MathF.Floor(t / Loop));
             }
             case "drift":
             {
@@ -2220,7 +2266,7 @@ void fragment() {
             (doing.Flinch, doing.Flourish, doing.Guard, doing.Jolt, doing.Finisher) = (0f, 0f, 0f, 0f, -1);
             doing.Asleep = false;
             // A shade goes out as it was, a cold light; a statue crumbles as stone.
-            if (def.Incorporeal == 0 && doing.Wash < DetailShader.Stone + 0.99f) doing.Wash = 0f;
+            if (def.Incorporeal == 0 && (doing.Wash < DetailShader.Stone + 0.99f || doing.Wash >= DetailShader.Charred)) doing.Wash = 0f;
             if (ship) (doing.WaterFore, doing.WaterAft) = WaterUnder(x, z, yaw, 0.38f * _detail.ShipLength(_modelByOwnerDef[d.Owner & 7][d.Def]) / ChunkMesher.BlockSize);
             (doing.Fly, doing.Dive) = (0f, 0f); // a flyer shot down falls limp, its wings no longer beating
             _corpses.Add(new Corpse
@@ -2257,6 +2303,7 @@ void fragment() {
         // A boss brought down reels, goes over slowly and shakes the ground (UnitRenderer.BossFalls.cs).
         for (int k = firstNew; k < _corpses.Count; k++)
             if (defs[_corpses[k].Death.Def] is { Boss: not null, IsBoat: false } boss) FellBoss(_corpses[k], boss);
+        for (int k = firstNew; k < _corpses.Count; k++) DieBurning(_corpses[k], defs[_corpses[k].Death.Def]);
         _corpses.RemoveAll(c => SinceDeath(c.Death, alpha) > c.Stay + SinkSeconds);
         _flourishes.Clear();
         foreach (var c in _corpses)
@@ -2355,6 +2402,13 @@ void fragment() {
             float knock = t <= 0f ? 0f : 1f - (1f - Math.Min(1f, t / 0.45f)) * (1f - Math.Min(1f, t / 0.45f));
             x += c.PushX * knock;
             z += c.PushZ * knock;
+            // Burning to death it runs on blind for a few steps before it goes down (UnitRenderer.Burns.cs).
+            if (c.Stumbles)
+            {
+                float ran = c.Stumble * StumbleSlows(Math.Clamp(t / c.Reel, 0f, 1f));
+                x += MathF.Sin(c.Yaw) * ran;
+                z += MathF.Cos(c.Yaw) * ran;
+            }
             // Thrown back over sloping ground, it follows the ground.
             float y = c.Y + ChunkRenderer.GroundDrop(x, d.Y, z) - ChunkRenderer.GroundDrop(c.X, d.Y, c.Z);
             // Thrown clear by a finisher, it leaves the ground on the way.
@@ -2376,6 +2430,7 @@ void fragment() {
             Throes(c, t, ref mo, ref yaw);
             GoreOfDead(c, t, ref mo);
             SinkBack(c, t, ref mo);
+            Pyre(c, t, at, ref mo, ref yaw);
             mo.Dragged = dragged;
             if (c.Overboard && detailed)
             {

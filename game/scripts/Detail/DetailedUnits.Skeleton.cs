@@ -1006,6 +1006,8 @@ public partial class DetailedUnits
         if (m.Fright.Any && m.Death == null && !fours && sk.HasLegs) PanicSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
         // Held by a web, by roots or by the sand under it (DetailedUnits.Snares.cs).
         if (m.Snare.Any && m.Death == null && !fours && sk.HasLegs) SnareSkel(rig, sk, in m, time, id, phase, ref j, ref g, ref feel);
+        // On fire (DetailedUnits.Burns.cs).
+        if (m.Burn.Any && m.Death is null or { Seconds: <= 0f } && !fours && sk.HasLegs) BurnSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
         // A boss's telegraphed move, over all of that.
         if (!fours) AimMove(sk, rig, in m, time, id, ref j, ref g, ref feel);
         if (fours) OnAllFours(sk, rig, in m, time, id, phase, in gait, ref j, ref g, ref feel);
@@ -1026,6 +1028,7 @@ public partial class DetailedUnits
         if (sk.Rider >= 0) AimRider(sk, in m, time, id, phase, ref j);
         var standing = j;
         if (m.Death is { } death) DyingSkel(sk, death, id, ref j, ref feel);
+        if (m.Burn.Dead && m.Death is { Seconds: > 0f } burnt && !fours && sk.HasLegs) PyreSkel(sk, in m.Burn, burnt, time, id, ref j);
         if (m.Down != null && !fours && sk.HasLegs && !rig.Tail && sk.Rider < 0) DownSkel(sk, in m, in standing, time, id, ref j, ref feel);
         if (m.Asleep && m.Death is { } bed) SleepSkel(bed, time, id, ref j);
         if (Bend) Exercise(sk, time, ref j);
@@ -1565,6 +1568,7 @@ public partial class DetailedUnits
         // Its legs go round as fast as the ground goes by.
         var gait = rig.Shambles ? ShambleAt(sk, m.Speed) : GaitAt(sk, m.Speed);
         if (m.Fright.Panic > 0f && !rig.Shambles) gait = Bolting(sk, in gait, m.Fright.Panic);
+        if (m.Burn.Fire > 0f && !rig.Shambles && (m.Death == null || m.Burn.Dead)) gait = Bolting(sk, in gait, 0.75f * m.Burn.Fire * (1f - Math.Clamp(m.Fight, 0f, 1f)));
         if (m.Snare is { Hold: > 0f, Kind: SnareKind.Web or SnareKind.Sand }) gait = Dragging(in gait, m.Snare.Hold);
         float was = puppet.Phase;
         if (!again) puppet.Phase = Mathf.PosMod(puppet.Phase + m.Speed * _delta * MathF.Tau / gait.Stride, MathF.Tau);
@@ -1622,6 +1626,7 @@ public partial class DetailedUnits
         if (burdened) GripBurden(sk, puppet.Burden!, pos, yaw);
         if (!again) Clutch(puppet, sk, in m, burdened, fresh, id);
         if (puppet.Clutch > 0f && !burdened && m.Hold0 + m.Hold1 <= 0f) HoldWound(puppet, sk, in m, pos, yaw, id);
+        if (m.Burn.Fire > 0f && !burdened && sk.HasLegs) PatFlames(sk, in m, pos, time, id, again);
         if (_getting.Up > 0f) PlantHands(sk, in m, pos, yaw);
         if (m.Climb.Grip > 0f && m.Death == null) GripFace(sk, in m.Climb, pos, yaw);
         _afloat = m.Swim > (m.Death == null ? 0f : 0.3f) && !rig.Fours && (sk.HasLegs || rig.Tail) && sk.Rider < 0 ? Afloat(rig, Math.Clamp(m.Swim, 0f, 1f), m.Death == null ? m.Water : m.Water - m.Sunk) : default;
@@ -1634,7 +1639,7 @@ public partial class DetailedUnits
         if (!again) (puppet.Grip, puppet.Blade, puppet.Free, puppet.HandsFrame) = (grip, blade, hands.Free, _frameNo);
         if (!again) (puppet.Fist, puppet.Mouth, puppet.Breast) = (hands.Weapon, hands.Mouth, hands.Breast);
         if (burdened) AddBurden(sk, level, puppet, in m, in hands, pos, yaw, team, again);
-        if (!again && m.Snare.Any && m.Death == null) AddTie(rig, sk, in m, id, in hands);
+        if (!again && (m.Burn.Any || m.Snare.Any && m.Death == null)) AddTie(rig, sk, in m, id, in hands);
         // The arrow or bolt it has ready.
         if (!again)
         {

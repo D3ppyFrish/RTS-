@@ -177,12 +177,14 @@ public class SwampKingTests
     public void ComputerReptiliansSkipHorsesAndTheSunWhenTheyDoNothing()
     {
         var sim = Flat();
-        sim.SetFaction(1, "dwarves");
+        sim.SetFaction(1, "settlers");
         var brood = new AiPlayer(0, 1, AiLevel.Hard);
-        var dwarves = new AiPlayer(1, 1, AiLevel.Hard);
+        var other = new AiPlayer(1, 1, AiLevel.Hard);
         var horses = sim.Content.Tech("horse_breeding");
         Assert.True(brood.HasNoUse(sim, horses));            // the scale guard stands in for the rider
-        Assert.False(dwarves.HasNoUse(sim, horses));         // only the brood skips
+        Assert.False(other.HasNoUse(sim, horses));           // the Settlers ride
+        sim.SetFaction(1, "dwarves");
+        Assert.True(other.HasNoUse(sim, horses));            // and the Dwarves, with their hearth-runes, ride no horses either
         Assert.False(brood.HasNoUse(sim, sim.Content.Tech("archery")));
         Assert.False(brood.HasNoUse(sim, sim.Content.Tech("reptile_lurkers")));
         Assert.False(brood.HasNoUse(sim, sim.Content.Tech("reptile_raptors")));

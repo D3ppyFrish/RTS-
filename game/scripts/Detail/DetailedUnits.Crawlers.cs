@@ -427,6 +427,7 @@ public partial class DetailedUnits
         }
         if (m.Fright.Any && m.Death == null) PanicCrawler(rig, in m, leg, time, id, ref j, ref feel);
         if (m.Snare.Any && m.Death == null) SnareCrawler(rig, in m, leg, time, id, ref j);
+        if (m.Burn.Fire > 0f && m.Death == null) BurnCrawler(rig, in m, leg, time, id, ref j);
         if (m.Death is { } death) DyingCrawler(c, death, id, ref j, ref feel);
         if (m.Down is { } felled) DownCrawler(felled, time, id, ref j, ref feel);
         if (Bend) Exercise(c, time, ref j);
