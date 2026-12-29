@@ -242,6 +242,7 @@ Controls:
 | Ctrl+1..9, 1..9 | assign a control group, recall it (press twice to centre the camera on it) |
 | Space, - and + | pause (orders still work), slower and faster: 0.5x, 1x, 2x, 4x. In a networked match Space calls one of your 3 pauses for everyone or ends anyone's pause, and the speed is fixed (see [Multiplayer](rules.md#multiplayer)) |
 | Enter | in a networked match, talk: opens the chat line at the bottom left; Enter sends to everyone, Esc closes it. Messages show over the map in the sender's colour for 20 seconds, a spectator's in grey marked "(watching)" (see [Multiplayer](rules.md#multiplayer)) |
+| ` (hold) | unit badges over every unit you can see, at any distance: a small square in its side's colour with what it is drawn on it (see Unit badges below) |
 | F12 | sound on, quiet or off (also the Sound button under Surrender and Save at the top right); kept for the next match and the next time you play |
 | F1 | Encyclopedia: every unit, building and tech, opened on your faction (also the Encyclopedia button beside Options; in test mode F1 hides the test panel instead); Esc shuts it |
 | F11 | Options (also the Options button beside Sound): volume, graphics, camera and hotkeys; Esc or F11 shuts it |
@@ -302,6 +303,15 @@ camera looks at, and each new alert flashes a ring where it happened for 5 secon
 the camera there; right click to send the selected units there keeping their shape, Ctrl+right click to attack-move
 them, as on open ground. The land is redrawn a few rows a frame, so digging, building and the fog show within a
 fraction of a second.
+**Unit badges.** A small square badge in its side's colour shows what a unit is: a pick for workers, a spear for
+line infantry, a shield for heavy infantry, a bow for archers, a horse for riders, a shovel for sappers, a star
+for casters, a bomb for siege, a paw for monsters, a purse for caravans, a wheel for carts, an anchor for ships and
+wings for flyers; the forms units evolve into have a gold rim. With the camera pulled far back every unit you can
+see has one. At the usual playing distance a smaller one comes up over each unit fighting, so the spears, bows and
+horses of a busy fight can be told apart and which side each is on, while the rest of the map stays clean; it fades
+a few seconds after the unit last struck or was struck. Holding ` shows them over everyone at any distance, and the
+Options panel's Unit badges sets when they show.
+
 A soldier with a veteran rank wears gold chevrons over its head, one a rank (a Champion's paler gold); when it rises
 a rank they pop up larger, a gold ring swells out from under it and an alert says so, and its unit panel names its
 rank, what the rank gives and its valour toward the next (see [Veteran ranks](rules.md#veteran-ranks)).
@@ -466,6 +476,10 @@ user://). The match goes on behind the panel.
   and cheer at the hall and market, and at night most go home, a few staying out round the fires (Orcs, Dwarves
   and Fey stay up late; Reptilians and Clan Kage are all in by dark). It is a look only: they cannot be clicked,
   take no orders and change nothing in the match. *Low* shows fewer of them, *Off* none.
+
+  **Unit badges**: *In fights* (the default): the type badges over units show over every unit with the camera far
+  out, and over the units fighting at the usual playing distance. *Far out*: only with the camera far out.
+  *Always*: over every unit at the usual distance too. *Off*: never. Holding ` shows them whatever this says.
 - **Camera:** pan speed and turn speed (25% to 300%), and edge scrolling: the camera pans when the mouse touches
   the edge of the window (on by default; it waits while a mouse button is held, so a box drag near the edge stays put).
   Soft focus up close (on by default): with the camera brought in close, the land far behind what you look at
