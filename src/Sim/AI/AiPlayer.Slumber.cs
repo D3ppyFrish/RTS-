@@ -14,6 +14,20 @@ public sealed partial class AiPlayer
     /// <summary>Fewest rival soldiers a sleep must catch for its enchanter to cast it.</summary>
     public const int SleepLeast = 3;
 
+    /// <summary>
+    /// Columns past its range a ready enchanter looks for a bunch to put to sleep: one there, and none in range, has it
+    /// step up to within its range of them (at most once every SleepStepTicks), to cast the moment it gets there. Without
+    /// it enchanters stood 10 to 25 columns behind the rivals coming at their army, out of range, until the rivals were
+    /// in the fight and a sleep would only be broken by the next blow.
+    /// </summary>
+    public const int SleepStep = 12, SleepStepTicks = 3 * Tps;
+    private readonly SortedDictionary<int, long> _sleepStep = new();
+    /// <summary>Times its enchanters stepped up to cast a sleep.</summary>
+    public int SleepSteps { get; private set; }
+
+    /// <summary>True while enchanter <paramref name="id"/> is stepping up to cast a sleep: no other errand takes it off it.</summary>
+    private bool SteppingToSleep(Simulation sim, int id) => _sleepStep.TryGetValue(id, out long at) && sim.Tick - at < SleepStepTicks;
+
     /// <summary>Sleeps its enchanters have cast on rival soldiers.</summary>
     public int SleepsCast { get; private set; }
 
@@ -49,17 +63,32 @@ public sealed partial class AiPlayer
             if (soldiers.Count < SleepLeast) return;
             int cx = u.X[i].FloorToInt(), cz = u.Z[i].FloorToInt();
             long range2 = (long)rules.Range * rules.Range, radius2 = (long)rules.Radius * rules.Radius;
-            int best = 0, bx = 0, bz = 0;
+            long reach2 = (long)(rules.Range + SleepStep) * (rules.Range + SleepStep);
+            int best = 0, bx = 0, bz = 0, far = 0, fx = 0, fz = 0;
             foreach (int s in soldiers)
             {
                 int sx = u.X[s].FloorToInt(), sz = u.Z[s].FloorToInt();
-                if (Dist2(cx, cz, sx, sz) > range2) continue;
+                long d2 = Dist2(cx, cz, sx, sz);
+                if (d2 > reach2) continue;
                 int caught = 0;
                 foreach (int o in soldiers)
                     if (Math.Abs(u.Y[o] - u.Y[s]) <= rules.Height && Dist2(sx, sz, u.X[o].FloorToInt(), u.Z[o].FloorToInt()) <= radius2) caught++;
-                if (caught > best) (best, bx, bz) = (caught, sx, sz);
+                if (d2 <= range2) { if (caught > best) (best, bx, bz) = (caught, sx, sz); }
+                else if (caught > far) (far, fx, fz) = (caught, sx, sz);
             }
-            if (best < SleepLeast) continue;
+            if (best < SleepLeast)
+            {
+                // None in range, but a bunch a little further off: it steps up to the edge of its range of them.
+                if (far >= SleepLeast && (sim.Tick - _sleepStep.GetValueOrDefault(u.Id[i], long.MinValue / 2)) >= SleepStepTicks)
+                {
+                    _sleepStep[u.Id[i]] = sim.Tick;
+                    long dx = cx - fx, dz = cz - fz, d = Math.Max(1, IntMath.ISqrt(dx * dx + dz * dz));
+                    int keep = rules.Range - 2;
+                    issue(new MoveCommand(Player, new[] { u.Id[i] }, fx + (int)(dx * keep / d), fz + (int)(dz * keep / d)));
+                    SleepSteps++;
+                }
+                continue;
+            }
             issue(new SlumberCommand(Player, new[] { u.Id[i] }, bx, bz));
             mana -= rules.Mana;
             SleepsCast++;
