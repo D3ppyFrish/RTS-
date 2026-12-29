@@ -716,7 +716,7 @@ sculpted in the columns the building's blocks give it so that it goes over by it
 the Hall of Legends (a columned hall under a gilded dome), the Beast Throne (a hide longhouse, a throne of tusks),
 the Mountain King's hall (dressed stone, bronze doors, glowing runes), the Shrine of the Moonless Night (a pagoda
 behind a torii gate), the Eldertree (a vast tree, a door in its roots), the Brood Mother's mound (mud, reeds and
-eggs) and the Hollow Hill (a grassy hill with a round door). The Queen's Chamber keeps its hive earth. A chimney
+eggs) and the Hollow Hill (a grassy hill with a round door); and the oozes' pool. The Queen's Chamber keeps its hive earth. A chimney
 stands at the back corner, where the smoke rises. A faction can have its own model of a kind (`ID.FACTION.msh.gz`,
 drawn for that faction's buildings in place of `ID.msh.gz`: `BuildingModels.ModelOf`). Every faction but the
 Settlers and the Deepfolk has its own house, town hall, barracks and storehouse (`FACTION_STYLES` in the script): the
@@ -1289,6 +1289,49 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `nets_hauled`, `ships_foundered`, `masts_broken`, `hands_overboard` and `ships_under` (the water closed over them);
   `scripts/ui-sailing-screenshots.sh` checks them. The camera sent to a spot at sea (an alert, the minimap) looks at the
   water's top and not at the bed under it.
+- **Rockmaws that dig** (`LowPolyMaw.cs`, `Detail/Sculpted.Maws.cs`, `Detail/DetailedUnits.Maws.cs`): built in code in
+  forty-seven stiff pieces (`MawParts`, a piece a `MawBone`): seven rings of body, each with a plate of rock hinged on its
+  back, a mouth that is all of its head with five jaws and two rings of teeth turning against each other in it, two
+  digging claws, eight stub legs, a tail spike and feelers. Its body is a chain of points on the ground: the front goes
+  where the unit does and rears, lunges and turns on springs (`MawPose`), and each ring is dragged after the one ahead
+  (`Behind`), bending no more than its plates let it and keeping its length over the edge of a crater (`KeepLength`).
+  Digging in it rears, drives its maw down and is drawn after it over the lip of the hole a heave at a time, its claws
+  flinging the dirt back, the tail last. Under the ground it is still drawn, so shallow that the rocks on its back cut
+  the turf in a row (`UnitRenderer.DrawUnder`). Bursting up it comes straight out its own height and more, turning, its jaws
+  wide, and falls forward full length; driven up by a listening post it flops out and lies reeling. It bites from above
+  and from the side and tears with its claws, roars over a kill, and dies thrashing, curling up on its back.
+  What it does to the ground is `BurrowRenderer.cs`: dirt out of the hole and the hole itself, turf shouldered aside
+  over its back, slabs of turf thrown open round where it comes up, clods in the air (`Throw`, `Fly`), and the furrow it
+  leaves, in the colours of the ground there (`TurfRound`: the turf from before the crater); the dust and the jolt are
+  `CombatRenderer.Burrows.cs`, and its sounds `Sfx.MawDig`, `MawChurn` and `MawBurst` (`Sounds.Burrowers`). All of it is
+  look only: when it digs, how fast it goes and where it comes up are the rules'. Far off, or with `--maws=off`, it is the
+  plain model sinking into the ground, with a mound going along over it. `--lab=burrow:rockmaw,rockmaw` digs two in and
+  brings the first up bursting and the second driven, then the other way about. `print` adds `maws` (drawn at most),
+  `maw_crawls`, `maw_digs`, `maw_crests` (its back broken through the turf), `maw_bursts`, `maw_flops`, `maw_reels`,
+  `maw_bites`, `maw_slams`, `maw_roars`, `maw_falls`, `dirt_flung`, `burrow_clods` (drawn now), `burst_clods`,
+  `turf_ploughed`, `turf_slabs`, `burst_dusts` and `slam_dusts`; `scripts/ui-rockmaw-screenshots.sh` checks them.
+- **Oozes of real jelly** (`JellyBody.cs`, `JellySkin.cs`, `JellyLook.cs`, `OozeRenderer.cs`): each is a handful of
+  lumps on springs, a core with a bed and a ring of feet (`JellyBody`), that bulges where it creeps to, sways, leaps
+  (the small ones), rears and slaps, gapes where a blade opened it, dents where a blow landed and rings after either. The
+  lumps are covered anew every frame in one smooth skin (`JellySkin`: a field worked out on a grid, coarser further off,
+  the nearest few each frame and the rest by turns, on the machine's other cores), seen through with what is behind it bent, blurred
+  and stained the deeper the jelly is (`JellyLook`). In it float its heart, bubbles, old bones and skulls. Whoever it
+  swallows is closed over by fingers of slime and is really in there: beating at the skin from inside, less and less
+  as the life goes out of them, hanging limp in the end (`Detail/DetailedUnits.Jelly.cs`), dropped to the ground still
+  green when cut out (`UnitRenderer.Oozes.cs`). Split, it is drawn out into its two halves till the strands between them snap;
+  the smallest burst; burnt, it blisters, crusts over black with glowing cracks, steams, spits sparks and falls in to
+  ash (`CombatRenderer.Oozes.cs`). It leaves slime on the ground that dries from its edges in, puddles where it was
+  cut and scorched ground where it was burnt (`SlimeFilm.cs`). Its pool is a sculpted model (`ooze_pool` in
+  `scripts/restyle/buildings.py`): a bank of mud with boulders and bones, with slime heaving in it, running out between the
+  stones and now and then putting up an arm to feel about (`OozeRenderer.Pools`); it slops over when the pool is
+  struck, and splatters and drains when it is broken open. Its sounds are `Sfx.OozeCreep`, `OozeSlap`, `OozeGulp`,
+  `OozeSplit`, `OozeBoil` and `OozeBelch` (`Sounds.Oozes`). All of it is look only: whom it swallows, how fast it digests
+  them and what it splits into are the rules'. Scripted input: `untilooze swallow|split|burn|free [N [FRAMES]]` waits
+  for the Nth such moment, `lookooze [YAW PITCH DISTANCE]` puts the camera where the last one was, and
+  `looklair MONSTER [YAW PITCH DISTANCE]` on the newest den of a kind. `print` adds `jelly_skins` (worked out now),
+  `jelly_struggling` and `jelly_limp` (most inside at once), `ooze_swallows`, `ooze_partings`, `ooze_bursts`,
+  `ooze_boils`, `ooze_steamed`, `ooze_slaps`, `ooze_leaps`, `ooze_waves`, `ooze_gashes`, `ooze_dents`, `ooze_belches`,
+  `ooze_drops`, `ooze_pools_drawn`, `ooze_pools_broken` and `slime`; `scripts/ui-ooze-screenshots.sh` checks them.
 - The kraken is drawn as one moving animal (`KrakenRenderer.cs`): eight arms and a mantle, each a chain of points that
   follow on springs where what it is doing would have them (`KrakenBody.cs`: `Stand`, `Throw`, `Wrap`, `Climb`, `Lie`,
   `Trail`, `Sit`, `Swim`), covered anew every frame in one skin with suckers, eyes, lids and barnacles (`KrakenSkin.cs`).

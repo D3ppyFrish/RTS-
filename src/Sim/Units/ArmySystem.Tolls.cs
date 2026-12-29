@@ -20,7 +20,7 @@ public enum TollChoice : byte
 /// <summary>
 /// Pay, fight or go round (see "Armies at the troll bridge" in docs/rules.md): an army on the march that comes within
 /// <see cref="TollWatch"/> columns of a toll town's ground on its way (the straight way to where it is going passes within
-/// it, or it is already by it) chooses once what to do about it (<see cref="ChooseToll"/>):
+/// it, or it is already by it) chooses once what to do about it (<see cref="ChooseToll"/>), and keeps that choice for the rest of its march:
 /// <list type="bullet">
 /// <item><b>Fight</b> when it is strong enough to take the town (<see cref="FightOdds"/> times the guards, reckoned as hit
 /// points times blows a second; trolls healing out of the daylight count twice over unless the army brings fire): it breaks
@@ -166,11 +166,9 @@ public sealed partial class ArmySystem
         // Storming a town keeps it the town on its way until it is taken.
         CityState? town = a.Toll == TollChoice.Fight && a.TollTown != 0 ? _sim.Cities.Get(a.TollTown) : null;
         town ??= TollAhead(a.Owner, a.PosX, a.PosZ, tx, tz);
-        if (town == null)
-        {
-            a.TollTown = 0;
-            return false;
-        }
+        // No toll town ahead: the last one it chose about is remembered for the rest of this march, so an army whose way
+        // wavers round the town's edge (or that comes back by it) keeps its choice and does not announce it again.
+        if (town == null) return false;
         if (a.TollTown != town.Id)
         {
             a.TollTown = town.Id;
