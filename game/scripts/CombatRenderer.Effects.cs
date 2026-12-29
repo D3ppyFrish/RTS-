@@ -630,6 +630,7 @@ void fragment() {
         DrawLoaded();
         DrawPowers(); // faction powers coming down and landing (CombatRenderer.Powers.cs)
         DrawTrolls(now); // firebrands, seared trolls, trolls' wounds closing and the bridge's toll changing hands (CombatRenderer.Trolls.cs)
+        DrawReserves(); // armies' reserves going round the enemy and falling on them (CombatRenderer.Reserve.cs)
         DrawCovens(); // witch covens brewing, their curses landing and lying on towns, the hexed (CombatRenderer.Coven.cs)
         DrawColossi(); // colossi coming and toppling (CombatRenderer.Colossi.cs)
         DrawBossFalls(alpha); // bosses brought down: shock, dust, debris, what they are made of (CombatRenderer.BossFalls.cs)
@@ -639,6 +640,7 @@ void fragment() {
         DrawThrows(); // the boulders and the fire their moves throw (CombatRenderer.Throws.cs)
         DrawOozes(); // the steam and fire off an ooze burning away (CombatRenderer.Oozes.cs)
         DrawDowns(); // the dust of those knocked off their feet (CombatRenderer.Downs.cs)
+        DrawPanic(); // and of those running for their lives (CombatRenderer.Panic.cs)
         DrawBurrows(); // the dust of burrowers digging, ploughing and bursting up (CombatRenderer.Burrows.cs)
         DrawRelicPowers(); // hero relics' quakes, wards, war horns and shrouds (CombatRenderer.Relics.cs)
         DrawTeamwork(now); // soldiers teaming up on combo moves: cover, checks, pincers, finishers (CombatRenderer.Teamwork.cs)

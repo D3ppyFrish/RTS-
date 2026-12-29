@@ -87,7 +87,7 @@ public partial class Hud : CanvasLayer
     private Button _armyMoreButton = null!;
     private static bool _armyFineOpen;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyWayButton = null!, _armyTacticsButton = null!, _armyLearnButton = null!, _armyRotateButton = null!, _armyAnswerButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyWayButton = null!, _armyTacticsButton = null!, _armyLearnButton = null!, _armyRotateButton = null!, _armyReserveButton = null!, _armyAnswerButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     // The general (ArmySystem.General.cs): the selected army under it or not, and the war it runs.
     private Button _armyGeneralButton = null!, _generalOffButton = null!;
@@ -2661,6 +2661,15 @@ public partial class Hud : CanvasLayer
                                         "most change places a second, so the line holds. Badly hurt soldiers still leave to heal as before. " +
                                         "Off: each soldier fights where it stands until it is badly hurt.";
         _armyRotateButton.Toggled += on => _control.SetArmyRotates(on);
+        _armyReserveButton = MakeToolButton("Holds reserve");
+        _armyReserveButton.Name = "army_reserve";
+        _armyReserveButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
+        _armyReserveButton.TooltipText = $"On: an army of {ArmySystem.ReserveFrom} or more holds back its fastest soldiers (riders and the like, a quarter of " +
+                                         "it at most) as a reserve that trails behind the line. Once the enemy is drawn into the fight, or the line is " +
+                                         "worn down, the reserve swings round to their flank or rear and falls on them with drums, shaking their morale. " +
+                                         "A gold flag marks where it is going. Against a stronger enemy coming at it the reserve stays in the line, and " +
+                                         "an army with no soldiers faster than its line holds none. Off: the whole army fights as one.";
+        _armyReserveButton.Toggled += on => _control.SetArmyReserve(on);
         // How it fights: formation, stance and fall back, wrapped to the panel's width.
         var judgment = Flow(_armyFine, "army_judgment");
         judgment.AddChild(RowHeading("Its judgment:"));
@@ -2710,6 +2719,7 @@ public partial class Hud : CanvasLayer
         judgment.AddChild(_armyTacticsButton);
         judgment.AddChild(_armyLearnButton);
         judgment.AddChild(_armyRotateButton);
+        judgment.AddChild(_armyReserveButton);
         var losses = Flow(_armyFine, "army_losses");
         losses.AddChild(RowHeading("Its losses:"));
         losses.AddChild(_armyKeepButton);
@@ -2828,6 +2838,7 @@ public partial class Hud : CanvasLayer
         if (a.Adapts) on.Add("adapts");
         if (a.Learns) on.Add("learns");
         if (a.Rotates) on.Add("swaps wounded");
+        if (a.HoldsReserve) on.Add("holds a reserve");
         if (a.Siege) on.Add("plans sieges");
         on.Add(a.Stance switch { UnitStance.Hold => "holds its ground", UnitStance.Retreat => "hurt soldiers walk home", _ => "chases" });
         on.Add(a.FallBack == 0 ? "never falls back" : $"falls back at {a.FallBack}%");
@@ -3226,7 +3237,7 @@ public partial class Hud : CanvasLayer
         _armyHeadline.Text = $"Army {army.Id}: {doing}{state}";
         _armyLabel.Text = $"{army.Count} soldiers, {body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
-                          KeepText(army) + RescueText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + RotationText(army) + PlanText(army) + GeneralText(army)
+                          KeepText(army) + RescueText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + RotationText(army) + ReserveText(army) + PlanText(army) + GeneralText(army)
                           + (_sim.Armies.LessonText(army) is { } lesson ? "\n" + lesson : "")
                           + (_sim.Armies.LearningText(army) is { } learned ? "\n" + learned : "");
         var general = _sim.Armies.GeneralOf(PlayerControl.LocalPlayer);
@@ -3275,6 +3286,8 @@ public partial class Hud : CanvasLayer
         _armyLearnButton.Text = army.Learns ? "Learns" : "Learns: off";
         _armyRotateButton.SetPressedNoSignal(army.Rotates);
         _armyRotateButton.Text = army.Rotates ? "Swaps wounded" : "Swaps wounded: off";
+        _armyReserveButton.SetPressedNoSignal(army.HoldsReserve);
+        _armyReserveButton.Text = army.HoldsReserve ? "Holds reserve" : "Holds reserve: off";
         _armyAnswerButton.SetPressedNoSignal(army.AnswersCalls);
         _armyAnswerButton.Text = army.AnswersCalls ? "Answers calls" : "Answers calls: off";
         _armyAnswerButton.Disabled = !army.ReadsBattle;
@@ -3386,6 +3399,9 @@ public partial class Hud : CanvasLayer
         if (breather > 0) where.Add($"{breather} catching breath");
         return $"\nSwapping out the wounded: {a.RestingCount} resting behind the line ({string.Join(", ", where)}), fresh soldiers in their places";
     }
+
+    /// <summary>For an army holding a reserve: what the reserve is doing (see ArmySystem.Reserve.cs).</summary>
+    private string ReserveText(Army a) => _sim.Armies.ReserveText(a) is { Length: > 0 } t ? "\n" + t : "";
 
     /// <summary>For an army adapting to the enemy: the tactics it fights with now (see ArmySystem.Tactics.cs).</summary>
     private string TacticsText(Army a)

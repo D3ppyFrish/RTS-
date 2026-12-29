@@ -829,6 +829,13 @@ public partial class Alerts : VBoxContainer
             GameEventKind.ArmyBackIn => ($"Army {e.Subject} goes back in: {ArmySystem.BackInText((BackInWhy)e.Def)}" +
                 (e.Detail > 0 ? $" (at {e.Detail}% of the enemy it fled)" : " (the enemy it fled is gone)"), ScoutColour),
             GameEventKind.ArmyCallsHelp => (CallText(e), (CallAnswer)(e.Def % 16) == CallAnswer.Coming ? ScoutColour : AttackColour),
+            GameEventKind.ArmyReserve => ((ReserveNews)(e.Def / 16)) switch
+            {
+                ReserveNews.Goes => ($"Army {e.Subject} sends its reserve of {e.Detail} round the enemy's " +
+                    ((FlankSide)(e.Def % 16) switch { FlankSide.Rear => "rear", FlankSide.Left => "left flank", _ => "right flank" }), ScoutColour),
+                ReserveNews.Strikes => ($"Army {e.Subject}'s reserve falls on the enemy {ArmySystem.FlankWords((FlankSide)(e.Def % 16))}: they waver", GoodColour),
+                _ => ($"Army {e.Subject}'s reserve is caught on its way round and falls on the enemy where it is", ScoutColour),
+            },
             GameEventKind.ArmyFlankStrike => ($"Army {e.Subject} falls on the enemy {ArmySystem.FlankWords((FlankSide)e.Def)} " +
                 (e.Detail > 0 ? $"to save army {e.Detail}" : "to relieve your soldiers there"), GoodColour),
             // A rival's relief (ArmySystem.Relief.cs): the horn, the first sight of it, and its blow, so that it comes as no surprise.

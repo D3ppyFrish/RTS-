@@ -3955,6 +3955,14 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Turns holding back a reserve on or off for the selected army (see <see cref="ArmyReserveCommand"/>).</summary>
+    public void SetArmyReserve(bool on)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmyReserveCommand(LocalPlayer, a.Id, on));
+        Changed?.Invoke();
+    }
+
     /// <summary>Turns answering calls for help on or off for the selected army (see <see cref="ArmyAnswerCommand"/>).</summary>
     public void SetArmyAnswers(bool on)
     {
@@ -5833,6 +5841,7 @@ public partial class PlayerControl : Node
                $"army_counters={(a?.Counters == true ? 1 : 0)} army_counter={(a != null && _sim.Armies.CounterPlan(a).Unit is { } cu ? cu.Id : "none")} " +
                $"army_learns={(a?.Learns == true ? 1 : 0)} army_learned={(a is { Learned: not ArmyTactic.None } ? Lower(a.Learned).Replace(", ", "+") : "none")} " +
                $"army_rotates={(a?.Rotates == true ? 1 : 0)} army_resting={a?.RestingCount ?? 0} army_swaps={a?.Swaps ?? 0} " +
+               $"army_reserve={(a?.HoldsReserve == true ? 1 : 0)} army_reserve_step={(a != null ? Lower(a.Reserve) : "none")} army_reserve_count={a?.ReserveCount ?? 0} army_reserve_strikes={a?.ReserveStrikes ?? 0} " +
                $"army_reads={(a?.ReadsBattle == true ? 1 : 0)} army_answers={(a?.AnswersCalls == true ? 1 : 0)} army_rescue={a?.RescueFor ?? 0} army_rescue_step={a?.Rescue.ToString().ToLowerInvariant() ?? "none"} army_calling={a?.Calling.ToString().ToLowerInvariant() ?? "none"} " +
                $"army_adapts={(a?.Adapts == true ? 1 : 0)} army_tactics={(a is { Tactics: not ArmyTactic.None } ? Lower(a.Tactics).Replace(", ", "+") : "none")} " +
                $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} army_kept={(a is { Keep: true } ? a.KeptAt : 0)} " +

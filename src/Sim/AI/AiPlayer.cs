@@ -122,10 +122,49 @@ public sealed partial class AiPlayer
         for (int i = 0; i < order.Length; i++)
         {
             if (i == DiscoveriesAfter && Smart)
+            {
                 foreach (var tech in sim.Content.Techs)
                     if (tech.Discovery != Discovery.None && sim.Economy.Discovered(Player, tech.Discovery)) yield return tech.Id;
+                foreach (string id in CasterSpells)
+                    if (SpellDue(sim, id)) yield return id;
+            }
             yield return order[i];
         }
+    }
+
+    /// <summary>
+    /// The spells its casters cast in a fight (AiPlayer.Glamour.cs, .Slumber.cs, .Wards.cs, .Darkness.cs, .Curse.cs), as techs. Each
+    /// comes in early (see <see cref="SpellDue"/>) once it has the casters for it and the mana to cast it, instead of
+    /// waiting at the end of the order behind dozens of techs, where it never came: the Fey trained up to 16 enchanters
+    /// and banked over 3,000 mana without ever learning Enchanted sleep.
+    /// </summary>
+    public static readonly string[] CasterSpells = { "fey_glamour", "fey_slumber", "dwarf_wards", "kage_darkness", "kage_curse" };
+    /// <summary>Casters of a spell, and mana in hand, it has before it researches the spell out of turn.</summary>
+    public const int SpellCasters = 2, SpellMana = 100;
+
+    /// <summary>
+    /// True for a spell tech of <see cref="CasterSpells"/> it can research now (its faction's, not yet researched, the
+    /// techs before it researched), with at least <see cref="SpellCasters"/> of a unit the tech teaches the spell and
+    /// <see cref="SpellMana"/> mana in hand: with less, the research would only buy a spell it has no mana for.
+    /// </summary>
+    private bool SpellDue(Simulation sim, string id)
+    {
+        if (!sim.Content.TryGetTech(id, out var tech)) return false;
+        var econ = sim.Economy;
+        if (econ.Player(Player).Mana < SpellMana || econ.HasTech(Player, tech)) return false;
+        if (tech.Faction != null && tech.Faction != econ.Faction(Player)) return false;
+        foreach (var before in tech.Requires)
+            if (!econ.HasTech(Player, before)) return false;
+        var u = sim.Units;
+        foreach (var e in tech.Effects)
+        {
+            if (e.Unit == null) continue;
+            int n = 0;
+            for (int i = 0; i < u.Count && n < SpellCasters; i++)
+                if (u.Owner[i] == Player && u.Hp[i] > 0 && sim.Content.Units[u.Def[i]] == e.Unit) n++;
+            if (n >= SpellCasters) return true;
+        }
+        return false;
     }
 
     /// <summary>True once one of its units has been caught in a web (see <see cref="Wanted"/>).</summary>

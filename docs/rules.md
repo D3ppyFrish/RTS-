@@ -2318,6 +2318,37 @@ give, right after automation each tick, so a replay gives the same orders again.
   fair to the side it falls on: every rival who sees the fight hears the enemy's horn when it sets out ("An enemy horn sounds
   at the fight ... Watch your flanks"), is told once when it first comes into their sight and from which way, and when it
   strikes.
+- **The reserve** (`ArmySystem.Reserve.cs`, `ArmyReserveTests`): an army of a person's (not a computer player's: they hold back
+  reserves of their own, see "Reserve" under Winning and computer players) holds back a reserve when Holds reserve is on (on for a
+  new army and in the Smart, Cautious and Hold the line styles; off in Aggressive and Manual, `ArmyReserveCommand`).
+  - *Held back*: going about its goal on its own (not falling back, called to charge, in a joint attack, a rescue, a relief, a
+    siege plan or an ambush), with at least 12 soldiers in its main body (`ReserveFrom`) and no enemy round it, it holds back a
+    quarter of them (`ReservePercent`, at least 3, `LeastReserve`): its soldiers that walk at least a quarter faster than the
+    pace most of its line walks at (`ReservePacePercent`; riders), melee first, fastest first, never machines, heroes, colossi,
+    casters, healers or flyers. With fewer than 3 such, it holds none: tried with foot, the reserve was still on its way round
+    when the line, a quarter short, lost the fight.
+  - *Trailing*: they walk 16 columns behind the main body's middle (`ReserveTrail`), away from the way it heads (the enemy it
+    sees within 40 columns, else its goal), and count in its odds when it reads the battle wherever they are.
+  - *A stronger enemy*: an enemy seen within 40 columns, not yet in the fight, that weighs more than 110% of the whole army
+    (`ReserveOutweighedPercent`) has the reserve back in the line: held back against it, the weaker side only lost more.
+  - *Going round*: once a quarter of the main body is at grips (`ReserveEngagedPercent`) with an enemy weighing at least 40% of
+    it (`ReserveCallPercent`), or the main body fighting is worn below 75% of the most it weighed (`ReserveWornPercent`), the
+    reserve goes round as a rescuer does: the enemy's front faces the main body, and it goes for the spot 12 columns past their
+    middle on their rear or a flank, whichever it gets to soonest without walking through them, the rear let be 12 columns
+    further. It marches there without picking a fight (in a line across the way to them if the army marches in formation),
+    following them as they move. With nothing to turn (the main body fights buildings or a monster), or set upon itself (a third
+    of it at grips), it joins the fight at once.
+  - *The blow*: once within 6 columns of the spot it falls on them: war drums, every enemy within 10 columns of their middle loses
+    20 morale from the rear or 10 from a flank (as a rescuer's blow), and it charges through their middle. Caught on its way, or
+    not there within 25 seconds (`ReserveFlankSeconds`), it falls on them where it is, without the shake. 6 seconds after it
+    strikes (`ReserveStrikeSeconds`) it is one with the main body again, and it is held back anew once the army has had no enemy
+    round it for 8 seconds (`ReserveQuietSeconds`). Gone (the enemy beaten or run) before it strikes, it rejoins the line.
+  - *Fair*: every rival who sees the fight hears the enemy's horn when it sets out ("Watch your flanks") and is told when it strikes.
+    The player hears a horn and is told when it sets out ("Army 2 sends its reserve of 4 round the enemy's left flank") and when it
+    strikes; the panel says what the reserve does and when it gets round.
+  - *Measured*: mirror fights of 16 to 24 soldiers on open ground, two armies meeting and one attacking a town the other holds, 32
+    matchups of 16 fights each on fresh seeds: the side with the reserve won 47 more fights than without it, and kept far more of
+    its strength. It does worst where riders are a third of both armies (a few fights fewer won). All numbers are first guesses.
 - **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.
@@ -5035,8 +5066,13 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
   (`SmokeRenderer.cs`) and each sleeper lying on its side where it fell (`UnitRenderer.cs`), a unit's panel says
   "asleep under a fey spell" and for how long, and while you pick the spot the hint says why a spot will not do. Computer
   players at every level have each ready enchanter with the mana cast it on the rival soldiers they see within its range,
-  on the spot that catches the most of them, if at least 3 (`AI/AiPlayer.Slumber.cs`, `SleepLeast`), and research it after
-  Moonlit revels. Every number is a first guess to be tuned in playtests.
+  on the spot that catches the most of them, if at least 3 (`AI/AiPlayer.Slumber.cs`, `SleepLeast`). With none in range
+  but such a bunch up to 12 columns further (`SleepStep`), the enchanter steps up to the edge of its range of them (at most
+  once every 3 seconds; neither its rally point nor growing a grove calls it back meanwhile) and casts once there. From
+  Easy up they research Glamour and then Enchanted sleep out of turn, right after their first two techs, once they have 2
+  enchanters and 100 mana (`AiPlayer.CasterSpells`, `SpellCasters`, `SpellMana`; the same goes for the Dwarves' runes of
+  warding and Clan Kage's darkness and curse); before that they research it after Moonlit revels. Every number is a first
+  guess to be tuned in playtests.
 - **Faerie fire** (`fey_faerie_fire`, 50 food and 40 wood, 40 seconds, after Glamour; the `faerie_fire` tech effect,
   `Units/CombatSystem.FaerieFire.cs`, `FaerieFireTests`; numbers in the effect in `data/techs.json`): the wisps'
   witchfire clings. A wisp's spark that lands on another player's unit (not a splash, not one a shield stops) outlines it
@@ -8059,8 +8095,9 @@ cannot change a normal match, a computer players' match or the determinism check
   runs out and would flood the land.
 - **Units**: heal (full health, wounds and bleeding gone, morale back), kill (as by falling ground: they
   fall and bleed, and nobody gets the kill), remove, bleed (bleeding from the legs for 12 seconds), wound (down
-  to a fifth of their hit points, not bleeding) or season (the most experience there is) the selected units, anyone's; and play the other side (with fog
-  of war off).
+  to a fifth of their hit points, not bleeding), break (brought down to 1 hit point and routing, to be taken prisoner),
+  frighten (all their morale gone, unhurt: they break and run by the rules, and rally) or season (the most experience
+  there is) the selected units, anyone's; and play the other side (with fog of war off).
 - **World**: the weather (for four hours) and the time of day, with day and night on; 1000 more of every
   good, or every tech, for either side.
 - **Cheats**, for either side: instant building (sites go up at once, with or without workers), instant

@@ -425,6 +425,7 @@ public partial class DetailedUnits
             j.ClawSwingL = Mix(j.ClawSwingL, 0.35f + 0.3f * shake, f);
             j.ClawSwingR = Mix(j.ClawSwingR, 0.35f - 0.3f * shake, f);
         }
+        if (m.Fright.Any && m.Death == null) PanicCrawler(rig, in m, leg, time, id, ref j, ref feel);
         if (m.Death is { } death) DyingCrawler(c, death, id, ref j, ref feel);
         if (m.Down is { } felled) DownCrawler(felled, time, id, ref j, ref feel);
         if (Bend) Exercise(c, time, ref j);

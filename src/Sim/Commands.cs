@@ -658,6 +658,9 @@ public sealed record ArmyLearnCommand(int PlayerId, int Army, bool On) : Command
 /// </summary>
 public sealed record ArmyRotateCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
+/// <summary>Turns holding back a reserve on or off for one of the player's armies (see <c>Units/ArmySystem.Reserve.cs</c>).</summary>
+public sealed record ArmyReserveCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
 /// <summary>
 /// Marks the player's soldiers as stepped back behind the line (on) or back in it (off): one stepped back chases nobody from
 /// where it rests (see ArmySystem.Rotation.cs). Computer players' waves swap out their wounded with it. Not a
@@ -1307,6 +1310,8 @@ public enum SandboxAction : byte
     /// (see <see cref="Units.PrisonerSystem"/>), or kills it.
     /// </summary>
     Break,
+    /// <summary>Its nerve gone but not a scratch on it: it breaks and runs by the rules at once, if it is one that can.</summary>
+    Frighten,
 }
 
 /// <summary>Test mode: does the action to the units (by id), whoever owns them.</summary>
