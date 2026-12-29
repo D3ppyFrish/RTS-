@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Rts.Sim.Economy;
 using Rts.Sim.Units;
 
 namespace Rts.Sim.AI;
@@ -9,8 +10,9 @@ namespace Rts.Sim.AI;
 // A town hall behind its owner's wall has no way to its door: the wave walked up to the wall, stopped there (as near as
 // it could get), was sent on at the door again, and stood there. On seeds 2 and 8 of ai-ffa, waves of 150 and 220 stood
 // at the last town hall's wall, or round the hall inside it, for the last ten minutes of the match. Now, once most of the
-// wave stands idle within StoppedReach of its target, it is sent at the building itself: units sent at a building they
-// cannot get to break through its owner's wall on the way (CombatSystem's Breach), and those that can get to it hit it.
+// wave stands idle within StoppedReach of its target, by a wall of theirs it knows of, it is sent at the building itself:
+// units sent at a building they cannot get to break through its owner's wall on the way (CombatSystem's Breach), and
+// those that can get to it hit it. Held up by ground it cannot cross, with no wall by it, the wave gives up as before.
 public sealed partial class AiPlayer
 {
     /// <summary>A wave stopped this near (columns) its target, most of it idle, is sent at the building itself.</summary>
@@ -48,7 +50,7 @@ public sealed partial class AiPlayer
             // Not yet: only once most of it stands idle, as near as it can get.
             var idle = NotFighting(sim, _wave);
             idle.RemoveAll(id => u.Order[u.IndexOf(id)] != UnitOrder.Idle);
-            if (2 * idle.Count <= _wave.Count) return false;
+            if (2 * idle.Count <= _wave.Count || !WallBy(cx, cz, foe.Owner)) return false;
             _breachOn = target.Id;
             _breachSent = long.MinValue / 2;
             Note(sim, $"its wave of {_wave.Count} has stopped short of their {foe.Kind} at {foe.X},{foe.Z}, {IntMath.ISqrt(d2)} columns off, and goes at it, through the wall");
@@ -71,5 +73,19 @@ public sealed partial class AiPlayer
         }
         if (go.Count > 0) issue(new AttackBuildingCommand(Player, go.ToArray(), target.Id));
         return true;
+    }
+
+    /// <summary>How near the wave (columns) a wall, gate or tower of theirs it knows of holds it up.</summary>
+    public const int WallByReach = 16;
+
+    // True if it knows of a wall, gate or tower of the owner's within WallByReach of (x, z): what holds the wave up is a
+    // wall it can break through, not ground it cannot cross (a wave held up by that gives up, see WaveStuckTicks).
+    private bool WallBy(int x, int z, int owner)
+    {
+        long r2 = (long)WallByReach * WallByReach;
+        foreach (var k in _known.Values)
+            if (k.Owner == owner && k.Kind is BuildingKind.Wall or BuildingKind.Gate or BuildingKind.Tower
+                && Dist2(k.X, k.Z, x, z) <= r2) return true;
+        return false;
     }
 }

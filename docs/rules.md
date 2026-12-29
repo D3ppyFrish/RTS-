@@ -6590,7 +6590,8 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
     of theirs it saw. Before, with one rival left, the Orcs on seed 1 of `ai-ffa.sh` searched the far side of the map
     round the Deepfolk's razed town for half an hour while the Elves stood on their own coast.
   - On Hard, a wave out on a rival building that has stopped short of it, most of it standing idle more than 14 and no more
-    than 36 columns off (as near as it can get, at the wall round the town), is sent at the building itself rather than on
+    than 36 columns off (as near as it can get), with a wall, gate or tower of theirs it knows of within 16 columns of
+    it, is sent at the building itself rather than on
     at its door again: those that cannot get to it break through the wall on the way (see "Walls and gates"), and its
     catapults, tunnels, ladders and climbers carry on as they would at the target; the idle are sent again every 5
     seconds (`AI/AiPlayer.Breach.cs`, `BreakThrough`). Before, waves of 150 and 220 stood at the last town's wall for
