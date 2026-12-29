@@ -775,6 +775,7 @@ public partial class UnitRenderer : Node3D
     /// <summary>The totem carved over the pole of totem building <paramref name="totem"/>, painted <paramref name="colour"/>.</summary>
     private void WriteTotem(Building totem, Color colour, float bs)
     {
+        if (BuildingModels.Shows(_sim, totem)) return; // sculpted: there is no pole to carve
         var def = totem.Def;
         int x = def.SizeX / 2 + totem.X, z = def.SizeZ / 2 + totem.Z;
         int top = 0;

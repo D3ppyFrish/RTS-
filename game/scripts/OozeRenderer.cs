@@ -38,7 +38,7 @@ public partial class OozeRenderer : Node3D
     private readonly Dictionary<int, Ooze> _oozes = new();
     private readonly List<Ooze> _dying = new();
     private readonly List<JellyHeap> _heaps = new();
-    private readonly Dictionary<int, JellyHeap> _pools = new();
+    private readonly Dictionary<int, Pool> _pools = new();
     private readonly List<JellyHeap> _work = new();
     private readonly List<Drop> _drops = new();
     private readonly List<int> _gone = new();
@@ -151,7 +151,7 @@ void fragment() {
         return $"oozes_drawn={_drawn} ooze_splits={c.OozesSplit} ooze_burnt={c.OozesBurnt} swallowed={c.Swallowed.Count} swallowed_total={c.UnitsSwallowed} "
             + $"swallowed_freed={c.SwallowedFreed} swallowed_digested={c.SwallowedDigested} splits_drawn={_splitsNow} burns_drawn={_burnsNow} slime={_film.Slimed} "
             + $"jelly_skins={_skins} ooze_partings={_splits} ooze_boils={_burns} ooze_bursts={_bursts} ooze_swallows={_swallows} ooze_slaps={_slaps} ooze_leaps={_leaps} ooze_waves={_waves} "
-            + $"ooze_gashes={_gashes} ooze_dents={_dents} ooze_belches={_belches} ooze_drops={_thrown}";
+            + $"ooze_gashes={_gashes} ooze_dents={_dents} ooze_belches={_belches} ooze_drops={_thrown} ooze_pools_drawn={_poolsDrawn} ooze_pools_broken={_poolsBroken}";
     }
 
     /// <summary>The radius (metres) of the ball an ooze of this kind would make, by its hit points: a great ooze as tall as a man.</summary>
@@ -221,7 +221,7 @@ void fragment() {
             o.Body.Step(in o.Doing, step, LandAt);
             if (o.Body.EndAge > (o.Body.Ends == JellyBody.Ending.Boiled ? JellyBody.BoilSeconds : JellyBody.BurstSeconds)) _dying.RemoveAt(k);
         }
-        Prey();
+        Prey(eye);
         Cover(eye, step);
         foreach (var o in _oozes.Values)
         {
@@ -494,7 +494,7 @@ void fragment() {
     }
 
     // Whoever is in one: where they are to be drawn.
-    private void Prey()
+    private void Prey(Vector3 eye)
     {
         _held.Clear();
         foreach (var o in _oozes.Values)
@@ -505,6 +505,9 @@ void fragment() {
             var stood = b.SwallowFrom + Vector3.Up * 0.5f;
             // Adrift: turned slowly over, drawn up and let sink again.
             var rest = b.Middle + new Vector3(0.05f * MathF.Sin(_time * 0.9f + o.Own * 9f), 0.03f + 0.05f * MathF.Sin(_time * 1.3f + o.Own * 5f), 0.05f * MathF.Cos(_time * 0.7f + o.Own * 7f)) * (b.R / 0.6f);
+            // Nearer the side of it that is looked at, or little of them would be seen through it.
+            var near = (eye - rest) with { Y = 0f };
+            if (near.LengthSquared() > 0.01f) rest += near.Normalized() * 0.24f * b.R;
             _held[o.Holds] = new DetailedUnits.JellyMotion(true, t < JellyBody.SwallowSeconds ? stood.Lerp(rest, go) : rest, t < JellyBody.SwallowSeconds ? go : 1f, o.Doing.Life, t);
         }
     }
@@ -542,18 +545,18 @@ void fragment() {
             if (o.Holds != 0 && b.SwallowAge > 0.8f && b.Ends == JellyBody.Ending.None) Struggle(o, heap.Skin);
             heap.Colour = b.Swell > 0f ? o.Colour.Lerp(o.Colour.Lightened(0.12f), b.Swell) : o.Colour;
             heap.Cooked = b.Cooked;
+            heap.Held = o.Holds != 0 && b.Ends == JellyBody.Ending.None ? Mathf.SmoothStep(0.25f, 1.1f, b.SwallowAge) : 0f;
             heap.Cell = Math.Clamp(b.R * 0.082f, 0.026f, 0.05f);
             heap.Cell = Math.Max(heap.Cell, Math.Min(0.14f, far * 0.0019f));
             _work.Add(heap);
         }
         for (int k = used; k < _heaps.Count; k++) _heaps[k].Hide();
-        Pools(eye);
+        Pools(eye, step);
         // Each is worked out by itself, side by side; only handing them over is for this thread.
         if (_work.Count == 1) _work[0].Skin.Make(_work[0].Cell);
         else if (_work.Count > 1) Parallel.ForEach(_work, h => h.Skin.Make(h.Cell));
         foreach (var h in _work) h.Send();
         _skins = _work.Count;
-        _ = step;
     }
 
     /// <summary>Seconds from one shove of whoever is inside against the skin to the next.</summary>
@@ -577,46 +580,114 @@ void fragment() {
         }
     }
 
-    // The pools they well up out of: a skin of slime heaving between the stones of the rim, blistering, and now and then an
-    // arm of it put up to feel about.
-    private void Pools(Vector3 eye)
+    /// <summary>One of the pools as it is drawn: its slime, what had been knocked out of its bank last frame, and how long ago it was broken open (below 0: it stands).</summary>
+    private sealed class Pool
+    {
+        public required JellyHeap Slime;
+        public int Hurt;
+        public float Broken = -1f, Slosh, Laid = -1f;
+    }
+
+    /// <summary>Which ways the slime runs out over a pool's bank, between its boulders (see <c>ooze_pool</c> in scripts/restyle/buildings.py), and seconds a broken pool takes to run out.</summary>
+    private static readonly float[] RunsOut = { 1.55f, 3.87f, 0f };
+    private const float EmptySeconds = 1.5f;
+
+    // The pools they well up out of: slime filling the hollow of the bank, heaving and blistering, running out between the
+    // boulders and down over the mud, and now and then an arm of it put up to feel about. Struck, it slops over; broken open,
+    // it runs out and is gone.
+    private void Pools(Vector3 eye, float delta)
     {
         float bs = ChunkMesher.BlockSize;
         foreach (var lair in _sim.Monsters.Lairs)
         {
             if (lair.Monster.Ooze == null) continue;
-            bool shown = !lair.Cleared && _fog.Sees(lair.X, lair.Z);
-            if (!_pools.TryGetValue(lair.Id, out var heap))
+            bool seen = _fog.Sees(lair.X, lair.Z);
+            if (!_pools.TryGetValue(lair.Id, out var pool))
             {
-                if (!shown) continue;
-                _pools[lair.Id] = heap = new JellyHeap(this);
+                if (!seen || lair.Cleared) continue;
+                _pools[lair.Id] = pool = new Pool { Slime = new JellyHeap(this) };
             }
-            var mid = new Vector3(lair.X + 0.5f, lair.Y, lair.Z + 0.5f) * bs;
-            float far = mid.DistanceTo(eye);
-            if (!shown || far > 90f)
+            var totem = _sim.Monsters.TotemOf(lair);
+            bool stands = !lair.Cleared && totem is { Active: true };
+            // In its bank of mud it fills the hollow; where that is not drawn (blocks), it lies on the ground.
+            float full = totem != null && BuildingModels.Shows(_sim, totem) ? 0.74f : pool.Broken >= 0f ? 0.5f : 0.1f;
+            var foot = new Vector3(lair.X + 0.5f, lair.Y, lair.Z + 0.5f) * bs;
+            var mid = foot + Vector3.Up * full * bs;
+            if (!stands && pool.Broken < 0f)
             {
-                heap.Hide();
+                pool.Broken = 0f;
+                if (seen)
+                {
+                    Throw(mid, Vector3.Up * 2.2f, 26, 1.9f, 0.075f, Green);
+                    _film.Lay(foot, 1.5f, 1.3f);
+                    _poolsBroken++;
+                }
+            }
+            if (pool.Broken >= 0f) pool.Broken += delta;
+            float far = mid.DistanceTo(eye), ebb = pool.Broken < 0f ? 0f : Math.Min(1f, pool.Broken / EmptySeconds);
+            if (!seen || far > 90f || ebb >= 1f)
+            {
+                pool.Slime.Hide();
                 continue;
             }
+            int hurt = totem == null ? 0 : totem.Lost * 1000 + totem.Damage;
+            if (hurt > pool.Hurt && stands)
+            {
+                pool.Slosh = 1f;
+                Throw(mid + Vector3.Up * 0.05f, Vector3.Up * 1.5f, 4, 0.9f, 0.045f, Green);
+            }
+            (pool.Hurt, pool.Slosh) = (hurt, pool.Slosh * MathF.Exp(-2.2f * delta));
+            if (stands && _time - pool.Laid > 2.5f)
+            {
+                // The ground round it never dries.
+                pool.Laid = _time;
+                foreach (float a in RunsOut)
+                    _film.Lay(foot + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * 2.35f * bs, 0.42f, 0.95f);
+                _film.Lay(foot + new Vector3(-1.5f, 0f, 1.9f) * bs, 0.3f, 0.7f);
+            }
             if (far > 40f && (_frame & 1) == 0) continue;
-            var skin = heap.Skin;
+            _poolsDrawn = Math.Max(_poolsDrawn, 1);
+            var skin = pool.Slime.Skin;
             skin.Clear();
             int id = lair.Id;
+            float heave = 0.045f + 0.1f * pool.Slosh, quick = 1f + 3f * pool.Slosh, wide = 1f + 0.9f * Mathf.SmoothStep(0f, 1f, ebb), low = -0.42f * Mathf.SmoothStep(0f, 1f, ebb) * full * bs, thin = 1f - 0.75f * ebb * ebb;
             for (int k = 0; k < 13; k++)
             {
-                float a = k * 2.4f, out_ = 0.16f * MathF.Sqrt(k), beat = _time * (0.9f + 0.13f * (k % 5)) + k * 1.7f + id;
-                skin.Ball(mid + new Vector3(MathF.Cos(a) * out_, 0.02f + 0.045f * MathF.Sin(beat), MathF.Sin(a) * out_), 0.17f + 0.02f * MathF.Sin(beat * 0.7f));
+                float a = k * 2.4f, out_ = 0.115f * MathF.Sqrt(k) * wide, beat = _time * (0.9f + 0.13f * (k % 5)) * quick + k * 1.7f + id;
+                skin.Ball(mid + new Vector3(MathF.Cos(a) * out_, low - 0.03f + heave * MathF.Sin(beat), MathF.Sin(a) * out_), (0.17f + 0.02f * MathF.Sin(beat * 0.7f)) * thin);
             }
-            for (int k = 0; k < 5; k++)
+            for (int k = 0; k < 5 && ebb == 0f; k++)
             {
                 // A blister: swelling up out of it, faster and faster, and gone.
                 float beat = _time * (0.42f + 0.06f * k) + k * 0.37f + id * 0.3f, t = beat - MathF.Floor(beat);
                 uint h = Hash(id * 7 + k, (int)MathF.Floor(beat));
-                float a = (h & 1023) / 1023f * Mathf.Tau, out_ = 0.42f * MathF.Sqrt(((h >> 10) & 255) / 255f), size = (0.05f + 0.1f * t * t) * (0.7f + 0.5f * ((h >> 18) & 255) / 255f);
+                float a = (h & 1023) / 1023f * Mathf.Tau, out_ = 0.34f * MathF.Sqrt(((h >> 10) & 255) / 255f), size = (0.05f + 0.1f * t * t) * (0.7f + 0.5f * ((h >> 18) & 255) / 255f);
                 skin.Ball(mid + new Vector3(MathF.Cos(a) * out_, 0.08f + 0.12f * t, MathF.Sin(a) * out_), size);
             }
+            if (full > 0.6f)
+                foreach (float a in RunsOut)
+                {
+                    // Over the lip, down the bank and out over the ground, thicker lumps of it sliding down as they come.
+                    var way = new Vector3(MathF.Cos(a), 0f, MathF.Sin(a));
+                    var aside = new Vector3(-way.Z, 0f, way.X);
+                    Vector3 Down(float t, float off = 0f) => foot + aside * off + (t < 0.3f ? way * Mathf.Lerp(0.8f, 1.38f, t / 0.3f) + Vector3.Up * Mathf.Lerp(0.66f, 0.78f, t / 0.3f)
+                        : way * Mathf.Lerp(1.38f, 2.25f, (t - 0.3f) / 0.7f) + Vector3.Up * (0.78f - 0.78f * MathF.Pow((t - 0.3f) / 0.7f, 0.85f))) * bs;
+                    for (int k = -1; k <= 1; k += 2)
+                    {
+                        // Two streams side by side, wandering, so that it lies broad and flat.
+                        float wander = 0.03f * MathF.Sin(_time * 0.4f + 2f * k + a);
+                        skin.Rope(Down(0f, 0.05f * k), Down(0.3f, 0.055f * k), 0.1f, 0.075f);
+                        skin.On(Down(0.65f, 0.07f * k + wander), 0.06f);
+                        skin.On(Down(1f, 0.13f * k), 0.045f);
+                    }
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float t = Mathf.PosMod(_time * 0.11f + 0.5f * k + a, 1f), size = MathF.Sin(Math.Min(1f, t * 1.15f) * Mathf.Pi);
+                        skin.Ball(Down(t, 0.05f * MathF.Sin(9f * t + 3f * k)), 0.03f + 0.075f * size);
+                    }
+                }
             float turn = Mathf.PosMod(_time + id * 3f, 7f);
-            if (turn < 2.6f)
+            if (turn < 2.6f && ebb == 0f)
             {
                 float o = MathF.Pow(MathF.Sin(turn / 2.6f * Mathf.Pi), 0.7f), a = Hash(id, (int)((_time + id * 3f) / 7f)) % 628 / 100f;
                 var way = new Vector3(MathF.Cos(a), 0f, MathF.Sin(a));
@@ -627,10 +698,12 @@ void fragment() {
                 skin.On(tip, 0.05f);
                 skin.Ball(tip, 0.07f * o);
             }
-            (heap.Colour, heap.Cooked, heap.Cell) = (Green, 0f, Math.Max(0.042f, far * 0.0019f));
-            _work.Add(heap);
+            (pool.Slime.Colour, pool.Slime.Cooked, pool.Slime.Cell) = (Green, 0f, Math.Max(0.04f, far * 0.0019f));
+            _work.Add(pool.Slime);
         }
     }
+
+    private int _poolsDrawn, _poolsBroken;
 
     // ---- what floats in them ----------------------------------------------------------------------------------------
 
@@ -723,7 +796,7 @@ void fragment() {
         o.Laid += delta;
         if (at.DistanceSquaredTo(o.LaidAt) > 0.09f * b.R || o.Laid > 2.5f)
         {
-            _film.Lay(at, 1.05f * b.R, 0.62f);
+            _film.Lay(at, 0.85f * b.R, 0.55f);
             (o.Laid, o.LaidAt) = (0f, at);
         }
         // Seared, it steams and spits; a raised arm drips.

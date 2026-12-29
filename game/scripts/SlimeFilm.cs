@@ -31,7 +31,7 @@ void vertex() {
 void fragment() {
     if (v_world.y > slice_y) discard;
     float left = UV.x - max(0.0, now - UV.y) * dries;
-    float rag = 0.07 * sin(v_world.x * 41.0 + 3.0 * sin(v_world.z * 23.0)) * sin(v_world.z * 37.0 + 2.0 * sin(v_world.x * 19.0));
+    float rag = 0.075 * sin(v_world.x * 15.0 + 2.0 * sin(v_world.z * 8.0)) * sin(v_world.z * 13.0 + 2.0 * sin(v_world.x * 7.0));
     float film = left + rag;
     float edge = smoothstep(0.2, 0.3, film);
     if (edge < 0.01) discard;

@@ -2440,6 +2440,78 @@ def crab_pots():
         blob(1.5 + (k % 3) * 0.1, D + 0.45 + (k // 3) * 0.1, 0.35, 0.08, 0.06, 0.05, (0.85, 0.35, 0.22), lump=0.3)
 
 
+def ooze_pool():
+    """The oozes' pool in the swamp, 3 by 3 (a lair's totem): a bank of wet mud thrown up round a hollow, slimed boulders
+    set round its lip, and what is left of those who went in: ribs, a skull, a helmet, a sword stood in the mud. The slime
+    in it, heaving and running out between the stones, is the game's (OozeRenderer.Pools); its bed is green for far off."""
+    MUD, MUD_D, MUD_W = (0.30, 0.22, 0.13), (0.21, 0.15, 0.09), (0.16, 0.13, 0.08)
+    BED, SLIME, SLIME_D = (0.16, 0.42, 0.08), (0.34, 0.70, 0.16), (0.20, 0.50, 0.10)
+    BONE_, RUST = (0.86, 0.82, 0.68), (0.42, 0.24, 0.14)
+    c = 1.5
+    sides = 16
+    # The bank: rings of corners from its foot on the ground up over the lip and down into the hollow.
+    rings = [(2.15, 0.0), (1.95, 0.22), (1.62, 0.62), (1.36, 0.86), (1.16, 0.84), (1.02, 0.6), (0.96, 0.4)]
+    wob = [[(1 + rng.uniform(-0.06, 0.06), rng.uniform(-0.05, 0.05)) for _ in range(sides)] for _ in rings]
+    for part, col in (((0, 1, 2), MUD), ((2, 3), MUD_D), ((3, 4, 5, 6), MUD_W)):
+        bm = bmesh.new()
+        made = []
+        for r in part:
+            rad, z = rings[r]
+            made.append([bm.verts.new((c + math.cos(2 * math.pi * k / sides) * rad * wob[r][k][0],
+                                       c + math.sin(2 * math.pi * k / sides) * rad * wob[r][k][0],
+                                       z + (wob[r][k][1] if r else 0.0))) for k in range(sides)])
+        for lo, hi in zip(made, made[1:]):
+            for k in range(sides):
+                n = (k + 1) % sides
+                bm.faces.new((lo[k], lo[n], hi[n]))
+                bm.faces.new((lo[k], hi[n], hi[k]))
+        bank(bm, c, col)
+    cyl(c, c, 0.4, 1.06, 0.08, BED, verts=sides)
+    # Boulders round the lip, gaps left where the slime runs out (at the angles the game runs it: see Pools).
+    for k, (a, r, s, h) in enumerate(((0.35, 1.36, 0.42, 0.5), (0.95, 1.42, 0.3, 0.34), (2.05, 1.38, 0.46, 0.58), (2.7, 1.44, 0.3, 0.32),
+                                      (3.3, 1.36, 0.4, 0.46), (4.45, 1.4, 0.36, 0.42), (5.05, 1.36, 0.48, 0.62), (5.7, 1.46, 0.28, 0.3))):
+        x, y = c + math.cos(a) * r, c + math.sin(a) * r
+        blob(x, y, 0.72, s * 0.95, s * 0.8, h, STONE_D if k % 2 else STONE, lump=0.3)
+        if k % 3 != 1:  # slime over its crown
+            blob(x - math.cos(a) * 0.05, y - math.sin(a) * 0.05, 0.72 + h * 0.72, s * 0.72, s * 0.62, h * 0.34, SLIME if k % 2 else SLIME_D, lump=0.25)
+    for (a, r, s) in ((0.7, 2.05, 0.16), (2.4, 2.1, 0.2), (3.8, 2.0, 0.14), (5.4, 2.12, 0.18)):
+        blob(c + math.cos(a) * r, c + math.sin(a) * r, 0.08, s, s * 0.85, s * 0.8, STONE_D, lump=0.3)
+    # Ribs standing out of the bank, bent over inward.
+    for k in range(4):
+        a = 1.36 + k * 0.17
+        for q in range(4):
+            def at(t):
+                r, z = 1.95 - 0.95 * t * t, 0.15 + (0.95 - 0.08 * abs(k - 1.5)) * math.sin(t * 1.9)
+                return (c + math.cos(a) * r, c + math.sin(a) * r, z)
+            beam(at(q / 4), at((q + 1) / 4), 0.085 - 0.013 * q, BONE_)
+    # A skull on the bank with its sockets to the south, and a helmet rolled beside it.
+    sx, sy = c + math.cos(4.75) * 1.86, c + math.sin(4.75) * 1.86
+    blob(sx, sy, 0.62, 0.2, 0.22, 0.19, BONE_, lump=0.05)
+    box(sx - 0.1, sy - 0.22, 0.4, sx + 0.1, sy - 0.02, 0.53, BONE_, 0.02)
+    for d in (-0.08, 0.08):
+        blob(sx + d, sy - 0.19, 0.62, 0.05, 0.05, 0.055, (0.08, 0.06, 0.05), lump=0.0)
+    hx, hy = c + math.cos(0.66) * 2.0, c + math.sin(0.66) * 2.0
+    blob(hx, hy, 0.3, 0.2, 0.2, 0.21, RUST, lump=0.06)
+    cyl(hx, hy, 0.22, 0.25, 0.05, IRON, verts=8)
+    # A sword stood in the mud.
+    bx, by = c + math.cos(3.0) * 1.9, c + math.sin(3.0) * 1.9
+    beam((bx, by, 0.1), (bx - 0.12, by + 0.05, 1.0), 0.07, (0.45, 0.42, 0.38), h=0.03)
+    beam((bx - 0.27, by + 0.05, 0.98), (bx + 0.05, by + 0.05, 1.06), 0.06, RUST)
+    beam((bx - 0.12, by + 0.05, 1.0), (bx - 0.16, by + 0.07, 1.26), 0.055, TIMBER_D)
+
+
+def bank(bm, c, col):
+    """An open sheet of earth round a middle c, c: its faces turned up and out (nothing closes it, so they are not told by its inside)."""
+    me = bpy.data.meshes.new('p')
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.z < 0: f.normal_flip()
+    bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new('p', me)
+    bpy.context.scene.collection.objects.link(o)
+    return add(o, col, 0.12)
+
+
 def plinth(W, D, h=0.6, col=STONE, col_l=STONE_L, steps=3):
     """A great work's stepped stone plinth over its whole footprint."""
     for k in range(steps):
@@ -3472,7 +3544,8 @@ MODELS = {'house': house, 'barracks': barracks, 'town_hall': town_hall, 'storeho
           'shrine': shrine, 'sanctum': sanctum, 'foundry': foundry, 'crystal_lens': crystal_lens,
           'wolf_lodge': wolf_lodge, 'boar_pen': boar_pen, 'crab_pots': crab_pots, 'hall_of_legends': hall_of_legends,
           'beast_throne': beast_throne, 'mountain_hall': mountain_hall, 'moonless_shrine': moonless_shrine,
-          'eldertree': eldertree, 'spawning_mound': spawning_mound, 'hollow_hill': hollow_hill}
+          'eldertree': eldertree, 'spawning_mound': spawning_mound, 'hollow_hill': hollow_hill,
+          'ooze_pool': ooze_pool}
 for _f, _style in FACTION_STYLES.items():
     for _kind in SIZES:
         MODELS[f'{_kind}.{_f}'] = (lambda s=_style, k=_kind: (lambda: s(k)))()

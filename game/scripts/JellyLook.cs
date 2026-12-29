@@ -36,7 +36,8 @@ float lumps(vec3 p) {
 }
 void fragment() {
     if (v_world.y > slice_y) discard;
-    float thick = UV.x, cooked = UV.y;
+    // Below 0: how far it is clear for whoever is inside to be made out.
+    float thick = UV.x, cooked = max(0.0, UV.y), held = max(0.0, -UV.y);
     vec3 jelly = linear_of(COLOR.rgb);
     // The skin creeps a little of itself.
     vec3 n = normalize(NORMAL);
@@ -54,7 +55,7 @@ void fragment() {
     }
     float path = min(gap, deep);
     // The deeper it lies the more it is blurred.
-    vec2 blur = vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]) * path * 0.045 / max(0.1, -VERTEX.z);
+    vec2 blur = vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]) * path * mix(0.045, 0.024, held) / max(0.1, -VERTEX.z);
     vec3 seen = texture(screen_tex, uv).rgb * 0.16;
     for (int k = 0; k < 8; k++) {
         float turn = float(k) * 2.3999;
@@ -64,20 +65,23 @@ void fragment() {
     seen = linear_of(seen);
 #endif
     // It is lit already: what is bright in it is not to blaze when it is lit over again.
-    seen *= 0.8 / (1.0 + 1.6 * max(seen.r, max(seen.g, seen.b)));
-    vec3 soak = mix(vec3(0.75, 0.08, 0.65), vec3(14.0), cooked);
+    // (and what was made vivid once is not to be made vivid twice, where someone is to be known by it).
+    seen = pow(seen, vec3(mix(1.0, 0.7, held)));
+    seen = mix(seen, vec3(dot(seen, vec3(0.3, 0.55, 0.15))), 0.3 * held);
+    seen *= mix(0.8, 0.95, held) / (1.0 + 1.6 * max(seen.r, max(seen.g, seen.b)));
+    vec3 soak = mix(vec3(0.75, 0.08, 0.65) * mix(1.0, 0.7, held), vec3(14.0), cooked);
     vec3 clear = exp(-soak * path) * (1.0 - 0.55 * pow(1.0 - facing, 3.0));
     // Its own colour, the more the deeper: pale and yellow where it is thin, dark in the middle of it.
     float body = 1.0 - exp(-1.3 * path);
-    vec3 own = mix(jelly * vec3(1.35, 1.2, 1.0), jelly * vec3(0.5, 0.78, 0.5), smoothstep(0.12, 0.85, path));
+    vec3 own = mix(jelly * vec3(1.35, 1.2, 1.0), jelly * mix(vec3(0.5, 0.78, 0.5), vec3(0.8, 1.0, 0.75), held), smoothstep(0.12, 0.85, path));
     float grain = 0.5 + 0.5 * lumps(v_world);
     // Fire: it goes brown and then black from the thin places inward, embers in the cracks of the crust.
     float crust = clamp(cooked * 1.9 - 0.9 * grain, 0.0, 1.0);
     own = mix(own, mix(vec3(0.30, 0.20, 0.05), mix(vec3(0.03, 0.026, 0.022), vec3(0.11, 0.10, 0.09), smoothstep(0.55, 0.95, grain) * smoothstep(0.7, 1.0, cooked)), smoothstep(0.35, 0.9, crust)), smoothstep(0.0, 0.5, crust));
     // Light comes down into it from above.
     float above = 0.62 + 0.5 * (0.5 + 0.5 * normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz).y);
-    ALBEDO = own * mix(body * 0.55 * above, 1.0, crust);
-    vec3 glow = jelly * vec3(0.55, 1.0, 0.35) * (0.10 + 0.17 * (1.0 - smoothstep(0.0, 0.35, path)) + 0.13 * smoothstep(0.3, 0.9, path)) * above * (1.0 - crust);
+    ALBEDO = own * mix(body * mix(0.55, 0.42, held) * above, 1.0, crust);
+    vec3 glow = jelly * vec3(0.55, 1.0, 0.35) * (0.10 + 0.17 * (1.0 - smoothstep(0.0, 0.35, path)) + 0.13 * smoothstep(0.3, 0.9, path)) * above * (1.0 - crust) * mix(1.0, 0.72, held);
     // Its edge, pale where the sky lies in it.
     float rim = pow(1.0 - facing, 2.6) * (0.35 + 0.65 * above);
     ALBEDO = mix(ALBEDO, vec3(0.62, 0.8, 0.55), 0.55 * rim * (1.0 - crust));
@@ -107,6 +111,8 @@ void fragment() {
     /// <summary>What colour it is, how far cooked (0..1), and how wide the cells of its grid are to be (metres).</summary>
     public Color Colour;
     public float Cooked, Cell;
+    /// <summary>How clear it is (0..1), for whoever is inside it to be made out.</summary>
+    public float Held;
     /// <summary>Whether it is made again this frame, or shown as it was (far off, every other frame does).</summary>
     public bool Fresh;
 
@@ -143,7 +149,7 @@ void fragment() {
         Array.Fill(_at, Skin.At[0], n, _at.Length - n);
         Array.Fill(_normal, Vector3.Up, n, _normal.Length - n);
         Array.Clear(_faces, m, _faces.Length - m);
-        for (int k = 0; k < n; k++) _uv[k] = new Vector2(Skin.Thick[k], Cooked);
+        for (int k = 0; k < n; k++) _uv[k] = new Vector2(Skin.Thick[k], Held > 0f ? -Held : Cooked);
         Array.Fill(_colours, Colour);
         _arrays[(int)Mesh.ArrayType.Vertex] = _at;
         _arrays[(int)Mesh.ArrayType.Normal] = _normal;

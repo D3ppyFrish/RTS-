@@ -101,8 +101,8 @@ public partial class DetailedUnits
     {
         if (!g.Held) return default;
         float k = Mathf.SmoothStep(0f, 1f, Math.Clamp(g.In, 0f, 1f)), fight = Fighting(g.Life), own = Chance(id, 3) * 7f;
-        float over = 0.75f + 0.5f * MathF.Sin(g.Since * 0.42f + own) + 0.14f * fight * MathF.Sin(time * 3.3f + own);
-        float side = 0.7f * MathF.Sin(g.Since * 0.33f + own * 1.6f) + 0.16f * fight * MathF.Sin(time * 2.7f + own * 2f);
+        float over = 0.3f + 0.35f * MathF.Sin(g.Since * 0.42f + own) + 0.45f * (1f - fight) + 0.14f * fight * MathF.Sin(time * 3.3f + own);
+        float side = 0.45f * MathF.Sin(g.Since * 0.33f + own * 1.6f) + 0.16f * fight * MathF.Sin(time * 2.7f + own * 2f);
         return (true, g.Middle, over * k, side * k);
     }
 

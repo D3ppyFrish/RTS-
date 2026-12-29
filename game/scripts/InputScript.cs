@@ -1678,6 +1678,16 @@ public sealed class InputScript
                 _waitFrames = 2;
                 return false;
             }
+            case "lookooze":
+            {
+                // lookooze [YAW PITCH DISTANCE]: the camera where the last thing befell an ooze (someone swallowed or freed, one split, burnt or fed).
+                if (main.Sim is not { } sim || sim.Combat.OozeMoments.Count == 0) return true;
+                var m = sim.Combat.OozeMoments[^1];
+                main.FocusCamera(m.X.FloorToInt(), m.Z.FloorToInt(), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
             case "looknecro":
             {
                 // looknecro [YAW PITCH DISTANCE]: the camera on the newest necromancer's marching dead (their middle), else on him.
