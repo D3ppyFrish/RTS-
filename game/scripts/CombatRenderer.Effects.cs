@@ -181,6 +181,8 @@ void fragment() {
         Stone,
         /// <summary>A stroke of work (see <c>CombatRenderer.Work.cs</c>): no missile, what the tool knocks off what it lands on.</summary>
         Work,
+        /// <summary>A lizard's tail torn off (see <c>CombatRenderer.Tails.cs</c>).</summary>
+        Tail,
         /// <summary>A building finished: the dust of the last of the work settling round it.</summary>
         Raised,
         /// <summary>A healer's heal (see <c>CombatRenderer.Heals.cs</c>): light from its staff to the one healed.</summary>
@@ -602,6 +604,7 @@ void fragment() {
         TakeWork();
         TakeHeals();
         TakeSpells();
+        TakeTails(); // lizards' tails torn off (CombatRenderer.Tails.cs)
         double now = _sim.Tick - 1 + (double)alpha;
         // The match's own clock (an hour of it, round and round): what flickers stands still while the game does.
         _time = (float)(now / Simulation.TicksPerSecond % 3600.0);

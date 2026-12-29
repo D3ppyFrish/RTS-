@@ -325,6 +325,8 @@ public partial class UnitRenderer : Node3D
 
     /// <summary>For scripted tests: models with wings on their backs drawn with them on bones, and their wing beats (see <see cref="DetailedUnits.DescribeWings"/>).</summary>
     public string DescribeWings() => _detail.DescribeWings();
+    /// <summary>For scripted tests: tails drawn on their bones, lashes and tails shed (see <see cref="DetailedUnits.DescribeTails"/>).</summary>
+    public string DescribeTails() => _detail.DescribeTails();
 
     /// <summary>For scripted tests: the walking dead drawn shambling and the shades drawn adrift, the units drawn washed over with a colour and those lying asleep (see <see cref="DetailedUnits.DescribeDead"/>).</summary>
     public string DescribeDead() => $"{_detail.DescribeDead()} {_detail.DescribeWashed()}";
@@ -1026,6 +1028,7 @@ void fragment() {
         float bs = ChunkMesher.BlockSize;
         _time += delta;
         Strokes.Clear();
+        TornTails.Clear();
         ClearWater();
         _detail.BeginFrame(delta);
         _frame++;
@@ -1490,6 +1493,7 @@ void fragment() {
                 if (def.Stone != null) GargoyleMotion(i, id, alpha, delta, def, ref mo);
                 WaterMotion(id, ref mo);
                 ClimbMotion(climb, at.Y, model, ref mo);
+                TailMotion(i, id, yaw, alpha, team, ref mo);
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
                 {
                     // A ship drawn in its parts from too far off for its crew to be: they are still seen aboard.
@@ -1556,6 +1560,9 @@ void fragment() {
         }
         AddDens();
         foreach (var (node, lair) in _dens) node.Visible = !lair.Used && _fog.HasSeen(lair.X, lair.Z); // a used den is gone
+
+        // Tails shed, thrashing where they fell (Detail/DetailedUnits.Tails.cs).
+        if (detailed && camera != null) _detail.DrawLooseTails(eye, at => InView(at) && _fog.Sees(Mathf.FloorToInt(at.X / bs), Mathf.FloorToInt(at.Z / bs)));
 
         _detail.EndFrame();
         foreach (var b in _batches.Values)

@@ -4454,12 +4454,13 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   effect with `seconds`, `pace` and `every`) teaches the brood the lizard's oldest trick (`ShedTailTests`;
   `CombatSystem.ShedTail.cs`): a blow or shot that would kill one of their amphibious units (scale guards, blowpipers,
   marsh shamans, raptor riders; not workers, sappers or healers, who are everyone's) takes only its tail, if its tail
-  has grown. The blow deals nothing, draws no blood and carries no venom, web, hobble or stagger with it, and the unit
+  has grown. The blow deals nothing, sets nothing bleeding and carries no venom, web, hobble or stagger with it, and the unit
   darts off at **150%** of its pace for **4 seconds** (`Dashing`, `DashOf`), on whatever order it has, so the player
   can pull it back into the water to regenerate. Its tail grows back **60 seconds** later (`TailWait`); until then the
   next killing blow kills. It is worked out blow by blow against what the moment's earlier blows have already taken, so
   two blows landing together still kill, and a blast's splash, bleeding, poison and the rest are no blow and kill as
-  ever. Machines, ships and illusions shed no tails. The unit panel says "shed its tail, darting off", then "tail
+  ever. Machines, ships and illusions shed no tails. The tail is seen to be torn off and thrashes about on the ground
+  while its owner makes off with a stump, which grows back with it. The unit panel says "shed its tail, darting off", then "tail
   growing back (Ns)". Computer players research it after Blood in the water. The numbers are first guesses for
   playtesting.
 - **Numbing venom** (`reptile_numbing`, 40 food and 60 wood, 40 seconds, needs Lurkers' strike and Archery; a `numbing`
