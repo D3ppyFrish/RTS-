@@ -1263,7 +1263,7 @@ All the numbers are first guesses for playtesting.
   back to work by itself (one that is not waits for orders). Any order the player gives a called worker ends its call.
   The bell then rests until 2 minutes have passed from the ringing. The numbers are in the data (`radius`, `time`,
   `wait`, `percent`). Computer players ring it when at least 3 enemies they see are in their town and outnumber their
-  own soldiers there (`AiPlayer.Bell.cs`).
+  own soldiers there (`AiPlayer.Bell.cs`). A town governor rings it too when the workers can turn the raid (see Town defence in Automation).
 - **Hearth and home** (`settler_hearth`, the Settlers' tech after Watch bell, 50 food and 50 stone, 40 seconds; the
   `hearth` tech effect with a `radius` and a `percent`, `Units/CombatSystem.Hearth.cs`, `HearthTests`): men fight
   hardest with their own roofs behind them. Once researched, a unit of theirs within **10 columns of one of their
@@ -1769,6 +1769,15 @@ its commands played back ends the same. An order of the player's always comes fi
   Allies), it also calls your allies to help the town, as the Allies menu's Help my town does
   (`AllyCallCommand`), at most once every 2 minutes (`AllyHelpTicks`). Armies set to Defend the towns answer raids on
   their own as before.
+  **Raid response** (issue #51, `AutomationSystem.GovernorRaids.cs`, `GovernorRaidTests`): once you have Watch bell,
+  the governor **rings the hall's bell** itself when the enemies it sees within the bell's 24 columns of the hall
+  outweigh your soldiers there but not your soldiers and the workers there together, the workers' blows counted
+  twice as hard as the bell makes them. A raid the workers can turn is beaten at once; against a bigger one they keep
+  to cover instead (see Take cover). The bell then rests its 2 minutes as when you ring it, and the called workers go
+  back to work when the call ends. Once the alarm is over, the spare soldiers it **called to help stand down**: each,
+  once idle, walks back to where it stood when called. One you gave another order to, or that went into the town
+  guard or an army, stays where it is. With workers back from cover, repairs and rebuilding as before, the town goes
+  back to work on its own after a raid.
   **Modes** (issue #326, `GovernCommand`'s mode, `AutomationSystem.GovernorModes.cs`): a governor is Off, Zones
   or On, with its focus in both Zones and On. Everything above is how it runs a town in either mode; on top of that:
   - **Zones**: you paint zones round the town (`ZoneCommand`, a rectangle at most 64 columns on a side): homes,

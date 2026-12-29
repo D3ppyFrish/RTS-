@@ -24,10 +24,13 @@ namespace Rts.Sim.Automation;
 ///    the hall, nearest first, until the town's side outweighs the enemy by half again, attack-move to the nearest
 ///    enemy, and the player gets an alert (<see cref="GameEventKind.TownNeedsHelp"/>), also when nobody was near to
 ///    send. Still outweighed with every spare soldier sent, it calls the player's allies to help the town too (see
-///    <see cref="CallAllies"/>). Armies set to defend the towns answer raids on their own (see ArmySystem.cs).
+///    <see cref="CallAllies"/>). Armies set to defend the towns answer raids on their own (see ArmySystem.cs). Once
+///    the alarm is over, the soldiers it called go back to where they stood (AutomationSystem.GovernorRaids.cs).
 /// 4. When an ooze has swallowed one of the player's units within <see cref="AlarmReach"/> of the hall (see
 ///    CombatSystem.Oozes.cs), it sends up to <see cref="RescueParty"/> spare soldiers within <see cref="HelpReach"/> to
 ///    cut it out, shooters and casters first (blades only split the ooze), less those of the player's already on it.
+/// 5. With Watch bell it rings the hall's bell when the town's workers can turn a raid its soldiers alone would lose
+///    (AutomationSystem.GovernorRaids.cs).
 /// </summary>
 public sealed partial class AutomationSystem
 {
@@ -74,10 +77,12 @@ public sealed partial class AutomationSystem
             hall.AlarmUntil = tick + AlarmTicks;
         }
 
+        StandDown(hall, p); // help called earlier goes back once the alarm is over (AutomationSystem.GovernorRaids.cs)
         KeepTownGuard(hall, focus, p, cx, cz);
         if (_sim.Combat.Swallowed.Count > 0) Rescue(hall, p);
 
         if (enemy < 0) return;
+        RingIfOverrun(hall, p); // the watch bell (AutomationSystem.GovernorRaids.cs)
         long ours = Defenders(hall, p);
         if (theirs <= ours || hall.HelpCalled != 0 && tick - hall.HelpCalled < HelpTicks) return;
         hall.HelpCalled = tick;
@@ -138,14 +143,9 @@ public sealed partial class AutomationSystem
         int best = -1, bestD = int.MaxValue;
         for (int t = 0; t < u.Count; t++)
         {
-            int owner = u.Owner[t];
-            if (owner == p || u.Hp[t] <= 0 || u.Subdued[t] || u.Aboard[t] != 0 || u.Guise[t] != 0) continue; // nor a skinchanger in disguise
-            if (u.Town[t] != 0 && owner == Simulation.WildPlayer || !_sim.Truces.Hostile(p, owner)) continue;
-            long power = _sim.Armies.Power(t);
-            if (power <= 0) continue;
             int d = hall.ColumnDistance(u.X[t].FloorToInt(), u.Z[t].FloorToInt());
-            if (d > AlarmReach || !_sim.Vision.SeesUnit(p, t)) continue;
-            theirs += power;
+            if (d > AlarmReach || !Threatens(t, p)) continue; // nor a skinchanger in disguise
+            theirs += _sim.Armies.Power(t);
             if (d < bestD || d == bestD && u.Id[t] < u.Id[best])
             {
                 best = t;
@@ -190,6 +190,7 @@ public sealed partial class AutomationSystem
         {
             if (ours > need) break;
             ids.Add(id);
+            NoteHelper(hall, i);
             ours += _sim.Armies.Power(i);
         }
         if (ids.Count > 0) Issue(new AttackMoveCommand(p, ids.ToArray(), hall.AlarmX, hall.AlarmZ));
