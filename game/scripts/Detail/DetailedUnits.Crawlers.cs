@@ -425,7 +425,9 @@ public partial class DetailedUnits
             j.ClawSwingL = Mix(j.ClawSwingL, 0.35f + 0.3f * shake, f);
             j.ClawSwingR = Mix(j.ClawSwingR, 0.35f - 0.3f * shake, f);
         }
+        if (m.Fright.Any && m.Death == null) PanicCrawler(rig, in m, leg, time, id, ref j, ref feel);
         if (m.Death is { } death) DyingCrawler(c, death, id, ref j, ref feel);
+        if (m.Down is { } felled) DownCrawler(felled, time, id, ref j, ref feel);
         if (Bend) Exercise(c, time, ref j);
         if (Splay > 0f) j.Spread += Splay;
     }
@@ -574,6 +576,7 @@ public partial class DetailedUnits
             for (int k = 0; k < CrawlerPose.Count; k++) to[k] += add[k] * alive;
         }
         if (!again) CountMove(puppet, in m);
+        _kick = KickOf(in m, time, id);
         PlaceCrawler(rig, c, level, pos, yaw, team, in pose, in puppet.CrawlerVel, puppet.Phase / MathF.Tau, stride * alive, in pace, m.Death, id, walking && !again, again ? null : puppet);
     }
 
@@ -683,7 +686,15 @@ public partial class DetailedUnits
             {
                 // Limp: hanging from the body, folded in over its belly, knees out; a last few twitches once it is down.
                 float fold = Math.Clamp(j.Curl + 0.16f * twitch * MathF.Sin(since * (21f + 3f * k) + k * 2.3f), 0f, 1f);
-                var way = new Vector3(-c.Side[k] * Mix(0.1f, 0.75f, fold), -1f, 0.3f * (leg.End.Z - leg.Root.Z) / (leg.L1 + leg.L2)).Normalized();
+                float fore = 0.3f * (leg.End.Z - leg.Root.Z) / (leg.L1 + leg.L2);
+                if (_kick.K > 0f)
+                {
+                    // On its back but alive, it claws at the air, every leg in its own time.
+                    float beat = _kick.Time * 16f + k * 2.3f;
+                    fold = Math.Clamp(fold + _kick.K * (0.42f * MathF.Sin(beat) - 0.3f), 0f, 1f);
+                    fore += 0.45f * _kick.K * MathF.Cos(beat);
+                }
+                var way = new Vector3(-c.Side[k] * Mix(0.1f, 0.75f, fold), -1f, fore).Normalized();
                 var hang = top + body.Of(way) * ((leg.L1 + leg.L2) * Mix(0.95f, 0.5f, fold));
                 foot = foot.Lerp(hang, loose);
                 pole = pole.Lerp(new Vector3(c.Side[k], -0.25f, 0f), loose).Normalized();

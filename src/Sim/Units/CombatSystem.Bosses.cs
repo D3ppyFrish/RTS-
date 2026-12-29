@@ -349,8 +349,10 @@ public sealed partial class CombatSystem
             }
             if (move.DownTicks > 0 && !target.Machine && !target.IsBoat)
             {
-                u.Stunned[j] = Math.Max(u.Stunned[j], move.DownTicks);
-                u.Cooldown[j] = Math.Max(u.Cooldown[j], move.DownTicks);
+                // Away from the middle of the ring, or from the boss for one right under the blow.
+                Fix64 dx = u.X[j] - b.X, dz = u.Z[j] - b.Z;
+                bool under = dx * dx + dz * dz < Fix64.Half * Fix64.Half;
+                KnockDown(j, move.DownTicks, under ? u.X[i] : b.X, under ? u.Z[i] : b.Z, move);
             }
             if (_hitBy[j] == 0) _hitBy[j] = u.Id[i];
             struck++;

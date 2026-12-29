@@ -350,6 +350,7 @@ public partial class TestPanel : CanvasLayer
                  {
                      ("Heal", SandboxAction.Heal), ("Kill", SandboxAction.Kill), ("Remove", SandboxAction.Remove),
                      ("Bleed", SandboxAction.Bleed), ("Veteran", SandboxAction.Veteran), ("Wound", SandboxAction.Wound), ("Break", SandboxAction.Break),
+                     ("Frighten", SandboxAction.Frighten),
                  })
         {
             var a = action;

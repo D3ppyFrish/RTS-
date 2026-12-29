@@ -125,6 +125,24 @@ public partial class Sounds : Node3D
         _splashes.Heard.Clear();
     }
 
+    /// <summary>Those knocked off their feet hitting the ground (UnitRenderer.Downs.cs), a big one deeper and louder.</summary>
+    private void Downed()
+    {
+        if (UnitRenderer.Live is not { } units) return;
+        foreach (var (at, size, steel) in units.DownsHeard)
+            Want(steel ? Sfx.ArmourFall : Sfx.BodyFall, at, Mathf.Clamp(3f * (size - 1f), -3f, 6f), Mathf.Clamp(1.1f - 0.25f * (size - 1f), 0.6f, 1.15f));
+        units.DownsHeard.Clear();
+    }
+
+    /// <summary>Those whose nerve goes crying out as they break (UnitRenderer.Panic.cs), the bigger the deeper.</summary>
+    private void Panicked()
+    {
+        if (UnitRenderer.Live is not { } units) return;
+        foreach (var (at, size, mounted) in units.PanicsHeard)
+            Want(Sfx.PanicCry, at, 0f, mounted ? 1f : Mathf.Clamp(1.15f - 0.3f * (size - 1f), 0.6f, 1.25f));
+        units.PanicsHeard.Clear();
+    }
+
     /// <summary>
     /// The rockmaws and the ground they go through: claws in the dirt as one digs in, a grumble under the turf that comes
     /// along with it, and the burst. Those driven up by a listening post come up with less of a bang.
@@ -437,6 +455,8 @@ public partial class Sounds : Node3D
             else Want(l.Broke || l.Blocks >= 12 ? Sfx.Rumble : Sfx.StoneDrop, at);
         }
         Splashes();
+        Downed();
+        Panicked();
         Burrowers(tick, bs);
         Oozes(tick, bs);
         Collapses(tick, bs);
@@ -661,7 +681,7 @@ public partial class Sounds : Node3D
         _stingAt = _now + wait;
     }
 
-    /// <summary>Plays the stinger waiting for its beat once the beat comes, in the key of the bar it lands in.</summary>
+    /// <summary>Plays the stinger waiting for its beat once the beat comes, as written for the chord of the bar it lands in.</summary>
     private void Stingers()
     {
         if (_stingWaiting is not { } s || _now < _stingAt) return;
@@ -670,8 +690,8 @@ public partial class Sounds : Node3D
         int bar = (int)(pos / MusicBank.BarSeconds);
         var p = _stingers[_nextStinger];
         _nextStinger = (_nextStinger + 1) % _stingers.Length;
-        p.Stream = MusicBank.StingOf(s);
-        p.PitchScale = MusicBank.StingPitch(bar);
+        p.Stream = MusicBank.StingOf(s, bar);
+        p.PitchScale = 1;
         p.VolumeDb = Mathf.LinearToDb(MusicBank.StingGains[(int)s]);
         p.Play();
         _stingPlaying = s;
@@ -749,6 +769,8 @@ public partial class Sounds : Node3D
         Sfx.MawChurn => 1.4f,
         Sfx.OozeCreep => 0.5f,
         Sfx.TailTear => 2f,
+        Sfx.BodyFall or Sfx.ArmourFall => 1.3f,
+        Sfx.PanicCry => 1.6f,
         Sfx.OozeGulp or Sfx.OozeSplit or Sfx.OozeBoil or Sfx.OozeBelch => 2.4f,
         _ => 1f,
     };
@@ -877,6 +899,8 @@ public partial class Sounds : Node3D
         Sfx.MawDig => -12f,
         Sfx.OozeCreep => -19f,
         Sfx.TailTear => -8f,
+        Sfx.BodyFall or Sfx.ArmourFall => -9f,
+        Sfx.PanicCry => -11f,
         Sfx.OozeSlap => -11f,
         Sfx.OozeGulp or Sfx.OozeSplit => -7f,
         Sfx.OozeBoil or Sfx.OozeBelch => -9f,

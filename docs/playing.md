@@ -329,7 +329,15 @@ blood the way it went (chips off a thing of stone) and one stopped by a shield t
 flashes light the ground and the units round them for a moment. The wounded show it: blood soaks through where they
 are hurt and drips from there, a bad wound spurts now and then, the blade that did it is red, and it all dries away
 once they are mended. One hurt in the leg limps, one hurt in the body holds its belly, one hurt in an arm lets it
-hang, and one near its end is bowed over and gasps, so you can see who wants pulling out of the line. Seen close up, an archer takes each arrow
+hang, and one near its end is bowed over and gasps, so you can see who wants pulling out of the line. Whoever is
+knocked off its feet (gored by a tusker, trampled in a stampede, caught in a giant's slam) is thrown flat the way the
+blow went, lies there dazed with a hand to its head and gets up again as it comes to: sitting up, or pushing itself
+up on its hands, and onto its feet. A horse goes over with its rider and kicks till it is up, and an insect lies on its
+back clawing at the air. As long as one is down it cannot strike back. Soldiers whose nerve is going lean away from the
+fight, and when it goes they show it: they cry out, start back with their hands up and run for their lives, arms
+flailing or bent double under a shield, looking back over their shoulders and stumbling, or cower where they are if
+there is nowhere to run. A horse rears and bolts. Once they rally they get their breath, straighten up and lift their
+weapons again. Seen close up, an archer takes each arrow
 from the quiver, lays it on the bow and draws it back on the string, which springs straight again as the arrow
 goes; a crossbowman cranks, takes a bolt from the belt and lays it on the stock, and a blowpiper loads a dart.
 A healer with someone to tend turns to them and lifts its staff, light gathering at its head; the heal crosses to

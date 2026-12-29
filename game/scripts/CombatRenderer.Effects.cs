@@ -379,7 +379,7 @@ void fragment() {
         $"mana_casts={_spells?.Casts.Found ?? 0} casts_drawn={_castsDrawn} " +
         $"held_arrows={_held[(int)Detail.DetailedUnits.Shaft.Arrow]} held_bolts={_held[(int)Detail.DetailedUnits.Shaft.Bolt]} " +
         $"held_darts={_held[(int)Detail.DetailedUnits.Shaft.Dart]} bowstrings={_held[(int)Detail.DetailedUnits.Shaft.String]} " +
-        TreeCuts.Describe() + " " + DescribeCombos() + " " + DescribeTeamwork() + " " + TrollLooks + " " + DescribeCollapses() + " " + DescribeBossFalls();
+        TreeCuts.Describe() + " " + DescribeCombos() + " " + DescribeTeamwork() + " " + DescribeCharges() + " " + TrollLooks + " " + DescribeCollapses() + " " + DescribeBossFalls();
 
     /// <summary>Lets the effects ask where a unit's staff or blade is as drawn (see <see cref="UnitRenderer.WeaponTip"/>).</summary>
     public void Follow(UnitRenderer units) => _units = units;
@@ -639,6 +639,8 @@ void fragment() {
         DrawBossMoves(); // bosses' warning rings, their moves landing, and a boss cracked open (CombatRenderer.Bosses.cs)
         DrawThrows(); // the boulders and the fire their moves throw (CombatRenderer.Throws.cs)
         DrawOozes(); // the steam and fire off an ooze burning away (CombatRenderer.Oozes.cs)
+        DrawDowns(); // the dust of those knocked off their feet (CombatRenderer.Downs.cs)
+        DrawPanic(); // and of those running for their lives (CombatRenderer.Panic.cs)
         DrawBurrows(); // the dust of burrowers digging, ploughing and bursting up (CombatRenderer.Burrows.cs)
         DrawRelicPowers(); // hero relics' quakes, wards, war horns and shrouds (CombatRenderer.Relics.cs)
         DrawTeamwork(now); // soldiers teaming up on combo moves: cover, checks, pincers, finishers (CombatRenderer.Teamwork.cs)

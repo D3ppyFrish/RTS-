@@ -41,9 +41,9 @@ public partial class DetailedUnits
     {
         var (over, rise) = _afloat;
         float mid = sk.Centre.Y, t = death.Seconds;
-        root.TurnX(Mix(over, death.Lie, Mathf.SmoothStep(0f, 0.8f, t)));
+        root.TurnX(Mix(over, LiesAt(death), Mathf.SmoothStep(0f, 0.8f, t)));
         // As high over the bottom as one that fell on land (PlaceSkel).
-        float bed = 0.29f * rig.Size * MathF.Sin(death.Lie);
+        float foot = 0.12f * rig.Size, bed = foot + RestsAt(sk, death with { Forward = true, Side = false }, rig.Size, foot);
         at += heading.Of(0f, Mix(mid + rise, bed, Mathf.SmoothStep(0.1f, 1.3f, t)), 0f) - root.Of(0f, mid, 0f);
     }
 

@@ -152,6 +152,12 @@ public enum Sfx
     BossThud,
     /// <summary>A charge: many voices raising a war cry together.</summary>
     WarCry,
+    /// <summary>One knocked off its feet hitting the ground, the breath going out of it.</summary>
+    BodyFall,
+    /// <summary>The same for one in plate or mail: its armour and what it carries clattering down with it.</summary>
+    ArmourFall,
+    /// <summary>One whose nerve has gone crying out as it breaks and runs.</summary>
+    PanicCry,
 }
 
 /// <summary>The weapons a hit on a unit is heard by (an arrow or bolt counts on its own).</summary>
@@ -519,6 +525,49 @@ public static class SoundBank
                 }
                 for (int k = 0; k < 26; k++)
                     Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.02f, 0, 0.0004f, 0.003f), 1500), 0.55f, 0.8f + 1.6f * MathF.Sqrt((float)rng.NextDouble()));
+                return b;
+            }
+            case Sfx.BodyFall:
+            case Sfx.ArmourFall:
+            {
+                // The body flat on the turf, an arm or a leg after it, and the breath knocked out of it in a grunt.
+                bool steel = s == Sfx.ArmourFall;
+                var b = Synth.Buffer(steel ? 0.85f : 0.6f);
+                Synth.Tone(b, 0, 112 * v, 46 * v, 1.1f, 0.002f, 0.085f, 0.04f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.3f, 0, 0.002f, 0.05f), 620 * v), 1f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.2f, 0, 0.002f, 0.03f), 900 * v), 0.45f, 0.07f + 0.03f * (float)rng.NextDouble());
+                var grunt = Synth.Buffer(0.22f);
+                Synth.Saw(grunt, 0, 132 * v, 84 * v, 0.3f, 0.01f, 0.05f, 0.08f);
+                Synth.BandPass(grunt, 560 * v, 2.2f);
+                Synth.Mix(b, grunt, 0.35f, 0.03f);
+                if (!steel) return b;
+                for (int k = 0; k < 6; k++)
+                {
+                    var plate = Synth.Buffer(0.16f);
+                    Synth.Bell(plate, 0, (900 + 1500 * (float)rng.NextDouble()) * v, 0.24f, 0.028f, 1f, 1.83f, 2.71f, 4.2f);
+                    Synth.Mix(b, plate, 0.5f - 0.06f * k, 0.004f + 0.045f * k * (0.6f + 0.8f * (float)rng.NextDouble()));
+                }
+                return b;
+            }
+            case Sfx.PanicCry:
+            {
+                // A yell that jumps up out of the throat, cracks and tails off as whoever it is gets away; each voice its own.
+                var b = Synth.Buffer(0.95f);
+                float p = (190 + 110 * (float)rng.NextDouble()) * v, held = 0.12f + 0.16f * (float)rng.NextDouble();
+                var voice = Synth.Buffer(0.95f);
+                Synth.Saw(voice, 0, p * 0.8f, p * 1.45f, 0.5f, 0.02f, 0.09f, 0.05f, 0.01f);
+                Synth.Saw(voice, 0.11f, p * 1.5f, p * 1.2f, 0.6f, 0.03f, held, 0.1f, 0.05f);
+                Synth.Saw(voice, 0.2f + held, p * 1.15f, p * 0.7f, 0.42f, 0.03f, 0.08f, 0.22f, 0.06f);
+                var a = (float[])voice.Clone();
+                var e = (float[])voice.Clone();
+                Synth.BandPass(voice, 820 * v, 3.2f);
+                Synth.BandPass(a, 1350 * v, 4f);
+                Synth.BandPass(e, 2700 * v, 5f);
+                Synth.Mix(b, voice, 1f);
+                Synth.Mix(b, a, 0.75f);
+                Synth.Mix(b, e, 0.22f);
+                // The breath in it.
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.5f, 0, 0.04f, 0.16f), 1500 * v, 1.2f), 0.1f, 0.05f);
                 return b;
             }
             case Sfx.TailTear:

@@ -230,6 +230,30 @@ public class SandboxTests
     }
 
     [Fact]
+    public void FrightenedUnitsRunFromTheEnemyUnhurtAndRally()
+    {
+        var sim = TestSim();
+        Do(sim, new SandboxUnitCommand(0, 1, "spearman", 30, 30, 1));
+        Do(sim, new SandboxUnitCommand(0, 0, "spearman", 36, 30, 1));
+        Do(sim, new SandboxUnitCommand(0, 1, "boar", 50, 50, 1));
+        int a = sim.Units.Id[0], boar = sim.Units.Id[2], hp = sim.Units.Hp[0];
+        sim.Units.Stance[1] = Units.UnitStance.Hold;
+        var x = sim.Units.X[0];
+        Do(sim, new SandboxUnitsCommand(0, new[] { a, boar }, SandboxAction.Frighten));
+        sim.Step();
+        Assert.True(sim.Units.Rout[sim.Units.IndexOf(a)] > 0);
+        Assert.Equal(0, sim.Units.Rout[sim.Units.IndexOf(boar)]); // monsters never break
+        for (int t = 0; t < 40; t++) sim.Step();
+        int i = sim.Units.IndexOf(a);
+        Assert.Equal(hp, sim.Units.Hp[i]);
+        Assert.True(sim.Units.X[i] < x - Fix64.FromInt(2), $"it only got from {x} to {sim.Units.X[i]}");
+        for (int t = 0; t < Units.CombatSystem.RoutTicks; t++) sim.Step();
+        i = sim.Units.IndexOf(a);
+        Assert.Equal(0, sim.Units.Rout[i]);
+        Assert.True(sim.Units.Morale[i] >= Units.CombatSystem.RallyMorale);
+    }
+
+    [Fact]
     public void ClearRemovesUnitsAndBuildingsNearby()
     {
         var sim = TestSim();

@@ -88,7 +88,7 @@ public partial class DetailedUnits
         public float TailLength, TailThick, TailHeavy;
         /// <summary>Where goods it carries rest on it (see <see cref="Skeleton.ShoulderTop"/>), in metres.</summary>
         public Vector3[] ShoulderTop = new Vector3[2];
-        public float BackZ, BellyZ;
+        public float BackZ, BellyZ, FrontZ, RearZ;
         public float[] HeadSide = new float[2];
         /// <summary>Where what it digs is heaped in a basket of its own, in metres, and how big (0 for none; see <see cref="RigDef.Basket"/>).</summary>
         public Vector3 Basket;
@@ -115,7 +115,7 @@ public partial class DetailedUnits
             do up = Skeleton.Parent(up); while (s.Part[(int)up] < 0);
             sk.Above[p] = s.Part[(int)up];
         }
-        (sk.BackZ, sk.BellyZ) = (s.BackZ * u, s.BellyZ * u);
+        (sk.BackZ, sk.BellyZ, sk.FrontZ, sk.RearZ) = (s.BackZ * u, s.BellyZ * u, s.FrontZ * u, s.RearZ * u);
         (sk.Basket, sk.BasketSize) = (new Vector3(s.Basket.X, s.Basket.Y, s.Basket.Z) * u, s.Basket.W);
         for (int side = 0; side < 2; side++)
         {
@@ -1002,6 +1002,8 @@ public partial class DetailedUnits
             j.Nod = Mix(j.Nod, -0.3f, f);
             j.Y += 0.02f * size * f;
         }
+        // Its nerve going, or gone (DetailedUnits.Panic.cs).
+        if (m.Fright.Any && m.Death == null && !fours && sk.HasLegs) PanicSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
         // A boss's telegraphed move, over all of that.
         if (!fours) AimMove(sk, rig, in m, time, id, ref j, ref g, ref feel);
         if (fours) OnAllFours(sk, rig, in m, time, id, phase, in gait, ref j, ref g, ref feel);
@@ -1020,7 +1022,9 @@ public partial class DetailedUnits
         if (m.Jelly.Held && m.Death == null) JellySkel(sk, in m, time, id, ref j, ref feel);
         if (sk.Winged) AimWings(sk, in m, time, id, gait.Run, ref j);
         if (sk.Rider >= 0) AimRider(sk, in m, time, id, phase, ref j);
+        var standing = j;
         if (m.Death is { } death) DyingSkel(sk, death, id, ref j, ref feel);
+        if (m.Down != null && !fours && sk.HasLegs && !rig.Tail && sk.Rider < 0) DownSkel(sk, in m, in standing, time, id, ref j, ref feel);
         if (m.Asleep && m.Death is { } bed) SleepSkel(bed, time, id, ref j);
         if (Bend) Exercise(sk, time, ref j);
         if (Splay > 0f)
@@ -1556,6 +1560,7 @@ public partial class DetailedUnits
         bool fresh = puppet.Frame != _frameNo - 1 || !Same(puppet.Rig, rig), again = puppet.Frame == _frameNo;
         // Its legs go round as fast as the ground goes by.
         var gait = rig.Shambles ? ShambleAt(sk, m.Speed) : GaitAt(sk, m.Speed);
+        if (m.Fright.Panic > 0f && !rig.Shambles) gait = Bolting(sk, in gait, m.Fright.Panic);
         float was = puppet.Phase;
         if (!again) puppet.Phase = Mathf.PosMod(puppet.Phase + m.Speed * _delta * MathF.Tau / gait.Stride, MathF.Tau);
         var want = default(Pose);
@@ -1607,9 +1612,11 @@ public partial class DetailedUnits
         if (sk.Rider >= 0) CountRider(sk, puppet, ref pose, in m, again, fresh);
         _held = (m.Held0, m.Held1, m.Death == null ? m.Hold0 : 0f, m.Death == null ? m.Hold1 : 0f);
         _onChest = default;
+        _getting = m.Down is { Rise: > 0f } up && m.Death is { } lay && sk.HasLegs && !rig.Fours && !rig.Tail && sk.Rider < 0 ? (Math.Min(1f, up.Rise), lay) : default;
         if (burdened) GripBurden(sk, puppet.Burden!, pos, yaw);
         if (!again) Clutch(puppet, sk, in m, burdened, fresh, id);
         if (puppet.Clutch > 0f && !burdened && m.Hold0 + m.Hold1 <= 0f) HoldWound(puppet, sk, in m, pos, yaw, id);
+        if (_getting.Up > 0f) PlantHands(sk, in m, pos, yaw);
         if (m.Climb.Grip > 0f && m.Death == null) GripFace(sk, in m.Climb, pos, yaw);
         _afloat = m.Swim > (m.Death == null ? 0f : 0.3f) && !rig.Fours && (sk.HasLegs || rig.Tail) && sk.Rider < 0 ? Afloat(rig, Math.Clamp(m.Swim, 0f, 1f), m.Death == null ? m.Water : m.Water - m.Sunk) : default;
         _jelly = m.Death == null ? Afloat(in m.Jelly, time, id) : default;
@@ -1642,6 +1649,22 @@ public partial class DetailedUnits
     /// <summary>The same places as they lie on the chest of the unit being placed (its own as it stands, metres), and how far they are those rather than the ones in the world (0..1).</summary>
     private (Vector3 At0, Vector3 At1, float Share) _onChest;
 
+    /// <summary>How far over one struck down lies: flat out on its face or its back, its feet no lower than its neck.</summary>
+    private static float LiesAt(in Death death) => death.Side ? death.Lie : death.Lie + (MathF.PI / 2f - 1.5f);
+
+    /// <summary>
+    /// How far above the ground one lying down turns, so that what is under it (its front, or its back and the
+    /// cloak or pack on it) lies on the ground: a thin one lies lower than a stout one.
+    /// </summary>
+    private static float RestsAt(Skel sk, in Death death, float size, float foot)
+    {
+        float most = size * 0.17f;
+        if (death.Side) return most;
+        // On its face, its head is turned to the side: a cheek on the ground, not its nose.
+        float deep = death.Forward ? Math.Max(sk.FrontZ, (sk.Neck.Z + sk.Snout.Z) / 2f) : -sk.RearZ;
+        return Math.Clamp(deep + size * 0.02f - foot, 0f, most);
+    }
+
     /// <summary>
     /// Writes the parts of rigged <paramref name="rig"/> in pose <paramref name="j"/> standing at <paramref name="pos"/>
     /// facing <paramref name="yaw"/>; a dead one (<paramref name="death"/>) gone over about its feet as far as it has
@@ -1670,14 +1693,15 @@ public partial class DetailedUnits
             // Over about its heels (falling back), its toes (falling forward) or its side, coming to rest on its
             // back rather than half sunk into the ground.
             float body = d.HeadOff ? d.Seconds - 0.22f : d.Seconds;
-            float over = Toppled(body, d.Lie);
-            float foot = rig.Size * 0.12f, rest = Math.Abs(MathF.Sin(over)) * rig.Size * 0.17f;
+            float over = Toppled(body, LiesAt(d));
+            float foot = rig.Size * 0.12f, rest = Math.Abs(MathF.Sin(over)) * RestsAt(sk, d, rig.Size, foot);
             Vector3 about;
             if (d.Side) { root.TurnZ(over); about = new Vector3(foot, 0f, 0f); }
             else if (d.Forward) { root.TurnX(over); about = new Vector3(0f, 0f, foot); }
             else { root.TurnX(-over); about = new Vector3(0f, 0f, -foot); }
             at += heading.Of(about.X, about.Y + rest, about.Z) - root.Of(about.X, about.Y, about.Z);
             if (d.HeadOff) headSeconds = d.Seconds;
+            if (_getting.Up > 0f) GetUp(rig, sk, in heading, pos, ref root, ref at);
         }
         else if (_jelly.Held) Suspend(sk, ref root, ref at);
         else if (tumble > 0f && sk.Rider < 0) Roll(tumble, rig.Size, heading, ref root, ref at);
@@ -1704,6 +1728,8 @@ public partial class DetailedUnits
                 float x = SideOf(side);
                 var hip = centre + hipTurn.Of(leg.Root - sk.Centre);
                 var planted = leg.End + new Vector3(x * (a ? j.FootAX : j.FootBX), a ? j.FootAY : j.FootBY, a ? j.FootAZ : j.FootBZ);
+                // Getting up, it is tipped over still, but its feet are on the ground it stands up from.
+                if (_getting.Up > 0f) planted = root.T().Of(pos + heading.Of(planted) - at);
                 float length = leg.L1 + leg.L2;
                 var hang = hip + hipTurn.Of(Way(a ? j.LegA : j.LegB, j.LegSpread, 0f, x)) * (length * (1f - 0.45f * (a ? j.KneeA : j.KneeB)));
                 foot2[side] = planted.Lerp(hang, Math.Clamp(j.Loose, 0f, 1f));
@@ -1715,6 +1741,7 @@ public partial class DetailedUnits
                     float flat = new Vector2(to.X - from.X, to.Z - from.Z).LengthSquared();
                     float reach = length * 0.985f;
                     float need = from.Y - (to.Y + MathF.Sqrt(MathF.Max(0f, reach * reach - flat)));
+                    if (_getting.Up > 0f) need *= Stages(_getting.Up).Stand;
                     sink = Math.Max(sink, need * (1f - j.Loose));
                 }
             }
@@ -1833,7 +1860,7 @@ public partial class DetailedUnits
                 // Warding, or at work on a machine: the hand (the fist, for that) to the place given, as far as the arm reaches.
                 bool holds = work > 0.001f;
                 float bring = holds ? work : parry;
-                var goal = holds ? heading.T().Of((side == 0 ? _held.At0 : _held.At1) - pos) : handAt;
+                var goal = !holds ? handAt : _getting.Up > 0f ? root.T().Of((side == 0 ? _held.At0 : _held.At1) - at) : heading.T().Of((side == 0 ? _held.At0 : _held.At1) - pos);
                 // On something it carries, which goes with its chest.
                 if (holds && _onChest.Share > 0f) goal = goal.Lerp(waist + chest.Of((side == 0 ? _onChest.At0 : _onChest.At1) - sk.Waist), _onChest.Share);
                 var to = chest.T().Of(goal - (waist + chest.Of(arm.Root - sk.Waist)));

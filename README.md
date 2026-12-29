@@ -471,7 +471,7 @@ Every sound and all the music are written by the game itself in code (`game/scri
 building blocks, `SoundBank.cs` the effects and loops, `MusicBank.cs` the music and its stingers, `Sounds.cs` what
 plays when); there are no sound files and nothing recorded or sampled from elsewhere. The music is a loop of 16 bars
 in four layers (`MusicLayer`: calm, tension, battle, climax) faded by `Sounds.Target`, and six stingers (`Sting`)
-played on its next half beat and pitched to the bar's chord (`MusicBank.StingPitch`) when a big moment lands
+played on its next half beat, each written for every chord of the loop (`MusicBank.StingChord`) so it sounds in the bar's chord and tempo, when a big moment lands
 (`Sounds.Moment`). The buses: `Master` (hard limiter at -1 dB), `Effects` (a gentle compressor), `Ambience`, `Music`
 (the stingers) and `MusicBed` under it (the layers, ducked by a compressor keyed by `Effects`). `print` gives
 `sound_kinds`, `loops` (with `Roar`, the host fighting), `music` (with `Climax`), `stingers`, `fighters_near` and
@@ -1037,6 +1037,40 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   [OWNER|neck]]` looks at whoever is hurt the worst or the last neck. `print` gives `bloodied`, `red_blades`, `limping`
   and `clutching` (the most drawn in a frame), `blood_drops`, `most_blood_drops`, `blood_fallen`, `blood_spurts`,
   `necks_spurting` and `blood_spots`; `scripts/ui-wounds-screenshots.sh` checks them.
+- **Knocked flat** (`UnitRenderer.Downs.cs`, `Detail/DetailedUnits.Downs.cs`): the core notes every unit a blow puts
+  on the ground (`CombatSystem.Knockdowns`: who, for how long, where the blow came from and which boss's move it was,
+  kept 10 ticks and no part of the state; whatever knocks units down calls `CombatSystem.KnockDown`). A unit so struck
+  is thrown the way the blow went, onto its back or its face by which way it was facing, using the pose of the dead
+  (`Motion.Death`) with `Motion.Down` saying that it is alive. It lies there dazed, a hand to its head, and gets up by the
+  time the rules let it act: from its back it sits up on a hand planted behind it, crouches and stands, from its face it
+  pushes itself up on both hands, gets a foot under it and stands (`Stages`, `GetUp`: where its hips go; `DownSkel`: the
+  pose; `PlantHands`). Beasts and those riding them go over on their side, legs running and head thrown up
+  (`DownBeast`), those on many legs on their back, clawing at the air (`DownCrawler`), and come up the way they went
+  down. One killed as it lies stays down (`DieLying`), a tail or roots that hold a unit where it stands do not lay it
+  flat, and models far off tip over as well. A body lying down, dead or not, rests on the ground by its own model's
+  front or back (`RestsAt`, from `Skeleton.FrontZ`/`RearZ`: row by row, most of its height no further out). Dust goes up where each lands (`CombatRenderer.Downs.cs`) with a thud, or a
+  clatter for plate and mail (`Sfx.BodyFall`, `Sfx.ArmourFall`). `--downs=off` leaves them on their feet as they used to
+  be; `--lab=down:MODELS` knocks a row down again and again, on their backs and their faces by turns, for `--lab-down`
+  seconds (1.8). The scripted input's `untildown back|face|side|up|killed|now|any [N [FRAMES]]` waits for N of them and
+  `lookdown YAW PITCH DISTANCE` looks at the last (`lookunit UNIT [YAW PITCH DISTANCE]` at the newest unit of a type). `print` gives `knocked_flat`, `flat_on_back`, `flat_on_face`,
+  `flat_on_side`, `flat_now`, `got_up`, `killed_lying` and `down_dusts`; `scripts/ui-knockdown-screenshots.sh` checks them.
+- **Running for their lives** (`UnitRenderer.Panic.cs`, `Detail/DetailedUnits.Panic.cs`): a unit whose morale runs out
+  (`UnitStore.Rout`) used to turn and walk off. Now it is followed from its nerve going to its getting it back, on the
+  match's clock (`StepPanic`, `Motion.Fright`). In a fight at under 55 morale it wavers: leaning away, its weapon
+  unsteady. As it breaks it is thrown back on its heels with its hands up, held there a moment (up to 0.3 seconds
+  longer for some, so a line does not break as one) while the rules already have it running, and makes that up in its
+  first strides; what is drawn over it goes with it (`ShiftAt`). It runs in one of three ways (`FlightOf`): arms
+  flailing over its head, head down and arms pumping, or bent double under an arm or its shield, looks back over a
+  shoulder and stumbles now and then (`Running`), and with nowhere to run it cowers where it is (`PanicSkel`).
+  Rallying, it gets its breath, straightens up and lifts its weapon. A horse rears and bolts with its neck stretched
+  out and its rider flat along it (`PanicBeast`), those on many legs back off and scuttle (`PanicCrawler`), and models
+  far off tip and rock (`PanicTip`). It cries out (`Sfx.PanicCry`) and its heels throw up dirt
+  (`CombatRenderer.Panic.cs`). `--panic=off` has them walk off as they used to; `--lab=flee:MODELS` puts a row through
+  the whole of it again and again. In test mode the scripted `frighten OWNER` breaks a side's nerve
+  (`SandboxAction.Frighten`), `untilpanic broke|rallied|cowered|wavered|now [N [FRAMES]]` waits for N of them and
+  `lookpanic YAW PITCH DISTANCE` looks at the last. `print` gives `nerves_broke`, `nerves_rallied`, `nerves_cowered`,
+  `nerves_wavered`, `in_flight`, `shaking`, `looks_back`, `stumbles`, `rears` and `heels_kicked`;
+  `scripts/ui-panic-screenshots.sh` checks them.
 - **One astride a neck** (`DetailedUnits.Astride`): the giant rider is an orc sitting on a stone giant's shoulders,
   his legs hanging either side of its face, and a rig can carry such a rider as three bones more on the mount's
   chest: his body with his legs, turning about where he sits, his head on that, and his weapon arm with all it

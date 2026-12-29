@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for swapping out the wounded (ArmySystem.Rotation.cs). Seed 1234, test mode, a battle
-# setup (--battle=8) at 260,416 with eight more spearmen of yours behind your line (`spawn`): you select all your soldiers
+# setup (--battle=8) at 260,416 with eight more spearmen of yours behind your line and four more of the enemy's behind theirs, so the
+# fronts grind on even when riders charge home (`spawn`): you select all your soldiers
 # (a drag round them), press F8 (army 1) and have it hold the place where the enemy stands, fighting on (Reads battle off). As the fronts
 # grind, its hurt soldiers at the front change places with fresh ones waiting behind (read the moment the first rests
 # behind the line: `untilrest`); the army panel says how many rest and where. Swaps wounded: off turns it off, and those resting go back in. Saves PNGs to OUT_DIR and fails if the UI state
@@ -19,6 +20,7 @@ field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 STEPS="
 wait 20
 spawn spearman 250,416 8
+spawn spearman 270,416 4 1
 ticks 2
 camera 252,410 0 55 34
 wait 5

@@ -385,8 +385,9 @@ public sealed partial class MonsterSystem
     {
         Stoops++;
         if (t >= 0) Note(t, StoneChangeKind.Stoop);
-        if (def.Stone is { DownTicks: > 0 } stone && t >= 0 && _sim.Combat.Staggerable(t))
-            U.Stunned[t] = Math.Max(U.Stunned[t], stone.DownTicks);
+        if (def.Stone is not { DownTicks: > 0 } stone || t < 0 || !_sim.Combat.Staggerable(t)) return;
+        U.Stunned[t] = Math.Max(U.Stunned[t], stone.DownTicks);
+        _sim.Combat.NoteDown(t, stone.DownTicks, U.X[i], U.Z[i]);
     }
 
     // --- Wall wardens --------------------------------------------------------------------------------------

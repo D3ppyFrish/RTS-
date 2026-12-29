@@ -698,6 +698,20 @@ All the numbers are first guesses for playtesting.
   round that soldier, 4 columns out to the side of the way it does not stand on, then straight at its target once past.
   Riding at the back line it does not turn on the soldiers it passes (an enemy archer, caster or healer it can hit
   still turns it). The numbers are first guesses for playtesting.
+- **Cavalry charges** (`CombatSystem.Charges.cs`, `ChargeTests`; no tech, every faction): a melee rider (the cavalry
+  role, not a tusker, whose gore run is its own) builds up a **run** as it rides, a column for every column it covers up
+  to 24, and loses it when it stands. Riding at a foe it means to strike, it **gallops**: up to 30% faster, at full pace
+  once the run is 6 columns. Its first blow after a run of 6 or more is a **charge**: 75% harder, the struck **knocked
+  down** for 0.75 seconds (it neither walks nor strikes, and loses 15 morale), and up to 2 more foes within 1.5 columns of
+  it **bowled over**, each dealt 40% of the blow and down for half a second. Riders, heroes, bosses, monsters' big beasts
+  and machines keep their feet, and a boss takes a charge as an ordinary blow; a treant, a tree, is neither knocked down nor frightened by one. **Braced spears stop it**: a charge checked on a spear (see the spear check below), on the
+  front of a shield wall or on a foe with a standing spearman of its side within 2 columns lands as an ordinary blow,
+  with no knock-down. **Riders pick their moment**: a rider fighting on its own weighs a target with braced spears, a
+  shield wall or a standing spearman beside it three times as far, an enemy wavering (under 50 morale) or already
+  fighting another of its side as nearer, so it goes for the flanks, the archers and the shaken. **Wheeling out**: after
+  2 blows locked in a melee with a foe that is not nearly dead, a rider fighting on its own (not on an attack order,
+  guarding or holding its ground) rides 10 columns straight away from it and turns to charge again, its run built on
+  the way out. The numbers are first guesses for playtesting.
 - **Combo moves** (`CombatSystem.Combos.cs`, `ComboTests`; no tech, every faction): a player's soldiers of different kinds
   team up by themselves when the fight suits (a computer player's too; wild monsters do not, but can be set up), so a
   mixed army does more than the sum of its parts:
@@ -1639,7 +1653,9 @@ its commands played back ends the same. An order of the player's always comes fi
   each look, when a site or an upgrade of yours in its town (within 48 columns of the hall) wants a builder and has
   none, none of your units is building anything, and none of your automatic workers that build is idle (it would
   take the site at its next turn), the governor sends the nearest of your automatic workers that is gathering with
-  empty hands to build it, if its priority list puts building before that gathering (the standard list does). One
+  empty hands to build it, if its priority list puts building before that gathering (the standard list does); with
+  nobody gathering, the nearest worker at a farm or a quarry instead (a town of farmers and quarry workers otherwise
+  left its castle keep without a builder for good). One
   worker, and only while nobody builds: a builder goes on from one site to the next by itself, so a wall laid in
   forty stretches calls one worker, not forty, and the rest of the work is left to whoever comes free. Left at
   their work: workers you hold, workers you sent to their work yourself (they keep at it until it is done) and
@@ -1713,6 +1729,12 @@ its commands played back ends the same. An order of the player's always comes fi
   A farm being upgraded now gets its builders: only builders count toward how many can work on a site or an
   upgrade (`AutomationSystem._builders`), so the farm's own farmers no longer fill its one builder's place and hold
   the upgrade, and every one after it, at its start for good.
+  Iron for it: iron counts as a good the town can make once you may build a smelter, so the castle keep's 10 iron is
+  saved for too. While the goal is short of iron the governor puts up a smelter if the town has none (then a mine
+  by ore, as for any smelter), its gatherers dig iron ore, and the report says "Saving for a castle keep: 10 iron
+  short". Without Smelting it says "Waiting for you to research Smelting" instead of "Watching". Found by
+  playtesting: a town with its great hall sat "Watching" for the rest of the match, 24 of its 30 workers farming
+  5,000 food, because nobody dug ore without a smelter nor built a smelter without ore.
   **Roads** (`AutomationSystem.GovernorRoads.cs`, `GovernorRoadTests`): once you have the Roads tech, a governor (Zones
   or On) paves its town, every 20 seconds (`RoadTicks`) when no building, blueprint or wall was ordered that turn and you have 8 workers
   (ahead of upgrading the town and strengthening the wall, which would otherwise spend the stone down first),
@@ -4219,7 +4241,8 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
     it holds it. The unit panel says "rooted".
   - **Falling as a tree** (`"fallsAsTree"`, `UnitDef.FallsAsTree`, `SpellSystem.GrowTreeAt`): where a treant dies a
     full-grown tree springs up on the tree-grid square it lay on, as Grow Forest grows one, if that square has room (no
-    building, water, unit or anything else in the way). The fallen are cover for archers and a screen in the way, and
+    building, water, unit or anything else in the way); where only units stand on it (riders crowding round the treant
+    they cut down), it springs up once they move off, if within 10 seconds (`CombatSystem.FallenWait`). The fallen are cover for archers and a screen in the way, and
     wood for the workers.
 - **Forest veil** (`elf_veil`, 50 wood and 40 food, needs Archery; the `veil` tech effect with a `radius`,
   `CombatSystem.Veil.cs`): the glade folk learn to stand as still as the trees. Once researched, a unit of theirs
@@ -8057,8 +8080,9 @@ cannot change a normal match, a computer players' match or the determinism check
   runs out and would flood the land.
 - **Units**: heal (full health, wounds and bleeding gone, morale back), kill (as by falling ground: they
   fall and bleed, and nobody gets the kill), remove, bleed (bleeding from the legs for 12 seconds), wound (down
-  to a fifth of their hit points, not bleeding) or season (the most experience there is) the selected units, anyone's; and play the other side (with fog
-  of war off).
+  to a fifth of their hit points, not bleeding), break (brought down to 1 hit point and routing, to be taken prisoner),
+  frighten (all their morale gone, unhurt: they break and run by the rules, and rally) or season (the most experience
+  there is) the selected units, anyone's; and play the other side (with fog of war off).
 - **World**: the weather (for four hours) and the time of day, with day and night on; 1000 more of every
   good, or every tech, for either side.
 - **Cheats**, for either side: instant building (sites go up at once, with or without workers), instant
