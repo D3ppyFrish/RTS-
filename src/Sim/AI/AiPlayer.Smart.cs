@@ -1199,7 +1199,6 @@ public sealed partial class AiPlayer
         Chasms(sim, ids, enemies, walled, issue); // mages that open a chasm are left to it, like a shield wall
         if (walled.Count == before) EarthWalls(sim, ids, enemies, walled, issue); // or raise a wall before a charge
         Floods(sim, ids, enemies, walled, issue); // shamans flood the ground under them
-        CoverCasters(sim, ids, enemies, walled, issue); // casters step back behind the blades (AiPlayer.Casters.cs)
         var orders = new SortedDictionary<int, List<int>>();
         foreach (int id in ids)
         {

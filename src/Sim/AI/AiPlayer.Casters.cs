@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Rts.Sim.Content;
 using Rts.Sim.Units;
 
@@ -12,15 +11,10 @@ namespace Rts.Sim.AI;
 // casters, and the mana from their shrines, hearth-runes and wellsprings piled up with nobody to spend it.
 //
 // Now, once its casters have a use (the mana to cast, or a tech of theirs researched), a barracks of its keeps
-// CastersWanted of them in the army: 2, and one more for every CasterSoldiers soldiers it has, up to 4. While it has fewer,
+// CastersWanted of them in the army: 2, and one more for every CasterSoldiers soldiers past twice that, up to 4. While it has fewer,
 // a caster weighs CasterWeight at the barracks, enough to come next most times without filling the army with them. And
 // with the mana in hand but fewer than SpellCasters of its casters left and no Basic magic to train more, Basic magic comes
 // in out of turn, as the spells do (see SpellDue).
-//
-// From Normal up its casters in a fight also keep out of reach of the blades (CoverCasters): a caster with a rival melee
-// fighter within CoverRadius columns steps back behind the nearest blade of its own between them, or straight away from it
-// if there is none, CoverStep columns, at most once every CoverTicks. Ranged troops step back from blades on their own
-// (skirmishing, CombatSystem.BattleSense.cs), but casters do not, and the casters went down first in every fight.
 public sealed partial class AiPlayer
 {
     /// <summary>
@@ -102,79 +96,5 @@ public sealed partial class AiPlayer
                 if (e.Unit == caster) return true;
         }
         return false;
-    }
-
-    /// <summary>How near (columns) a rival melee fighter comes before one of its casters steps back from it.</summary>
-    public const int CoverRadius = 4;
-
-    /// <summary>How far (columns) a caster steps back.</summary>
-    public const int CoverStep = 5;
-
-    /// <summary>A caster steps back at most once in this long (ticks).</summary>
-    public const int CoverTicks = 3 * Tps;
-
-    /// <summary>How far (columns) from a caster a blade of its own may stand to shelter it.</summary>
-    public const int CoverShelter = 8;
-
-    /// <summary>How many times its casters have stepped back out of reach of the blades.</summary>
-    public int CasterCovers { get; private set; }
-
-    // When each caster (by id) last stepped back.
-    private readonly SortedDictionary<int, long> _covered = new();
-
-    /// <summary>
-    /// From Normal up: its casters among <paramref name="ids"/> with a rival melee fighter of <paramref name="enemies"/>
-    /// within <see cref="CoverRadius"/> step back behind the nearest blade of their own (see the top of this file). Those it
-    /// moves are added to <paramref name="moved"/>, so the fighting leaves them be.
-    /// </summary>
-    private void CoverCasters(Simulation sim, List<int> ids, List<int> enemies, List<int> moved, Action<Command> issue)
-    {
-        if (!Skilled || !KeepsCasters) return;
-        var u = sim.Units;
-        long tick = sim.Tick;
-        foreach (int id in ids)
-        {
-            int i = u.IndexOf(id);
-            if (i < 0 || u.Rout[i] > 0 || moved.Contains(id)) continue;
-            var def = sim.Content.Units[u.Def[i]];
-            if (def.Role != UnitRole.Caster || def.Hero) continue;
-            if (_covered.TryGetValue(id, out long last) && tick - last < CoverTicks) continue;
-            int cx = u.X[i].FloorToInt(), cz = u.Z[i].FloorToInt();
-            int foe = -1;
-            long foeD = (long)CoverRadius * CoverRadius + 1;
-            foreach (int e in enemies)
-            {
-                var ed = sim.Content.Units[u.Def[e]];
-                if (ed.IsRanged || !ed.CanAttack || ed.BuildingsOnly || u.Rout[e] > 0 || ed.Role is UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler) continue;
-                long d = Dist2(cx, cz, u.X[e].FloorToInt(), u.Z[e].FloorToInt());
-                if (d < foeD) (foe, foeD) = (e, d);
-            }
-            if (foe < 0) continue;
-            int fx = u.X[foe].FloorToInt(), fz = u.Z[foe].FloorToInt();
-            // The nearest blade of its own, if one stands near: the caster goes behind it, away from the foe.
-            int shelter = -1;
-            long shelterD = (long)CoverShelter * CoverShelter + 1;
-            foreach (int oid in ids)
-            {
-                int o = u.IndexOf(oid);
-                if (o < 0 || o == i || u.Rout[o] > 0) continue;
-                var od = sim.Content.Units[u.Def[o]];
-                if (od.IsRanged || !od.CanAttack || od.Role is UnitRole.Caster or UnitRole.Siege or UnitRole.Sapper || od.Machine) continue;
-                long d = Dist2(cx, cz, u.X[o].FloorToInt(), u.Z[o].FloorToInt());
-                if (d < shelterD) (shelter, shelterD) = (o, d);
-            }
-            int ax = shelter >= 0 ? u.X[shelter].FloorToInt() : cx, az = shelter >= 0 ? u.Z[shelter].FloorToInt() : cz;
-            long dx = ax - fx, dz = az - fz, len = Math.Max(1, IntMath.ISqrt(dx * dx + dz * dz));
-            int step = shelter >= 0 ? CoverStep / 2 + 1 : CoverStep;
-            int gx = Math.Clamp(ax + (int)(dx * step / len), 1, sim.World.SizeX - 2);
-            int gz = Math.Clamp(az + (int)(dz * step / len), 1, sim.World.SizeZ - 2);
-            _covered[id] = tick;
-            moved.Add(id);
-            issue(new MoveCommand(Player, new[] { id }, gx, gz));
-            CasterCovers++;
-        }
-        if (_covered.Count > 64)
-            foreach (int gone in new List<int>(_covered.Keys))
-                if (!u.Exists(gone)) _covered.Remove(gone);
     }
 }

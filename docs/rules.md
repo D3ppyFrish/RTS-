@@ -6530,9 +6530,7 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   8 soldiers past 16, up to 4 (`CastersWanted`), and while it has fewer a caster weighs 48 at the barracks
   (`CasterWeight`), so the fallen are trained again; with fewer than 2 of its starting casters left and the mana for
   them (or the Elves' Grasping roots to learn) it researches Basic magic, which every caster needs, out of turn, right
-  after its first two techs, and its casters' techs come before the discovery techs there. From Normal up, in a fight a
-  caster with a rival melee fighter within 4 columns steps back behind the nearest blade of its own, or 5 columns
-  straight away, at most once every 3 seconds (`CoverCasters`): ranged troops skirmish on their own, casters do not.
+  after its first two techs, and its casters' techs come before the discovery techs there.
   Before, it never trained casters past its starting ones, and banked hundreds of mana with nobody to spend it.
   Its first wave waits until 5 minutes (meeting the classic player's 3-minute wave
   at home, by the town hall, wins that fight), and a wave sets out when big enough and not much weaker

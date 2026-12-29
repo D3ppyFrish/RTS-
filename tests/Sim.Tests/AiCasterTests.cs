@@ -9,7 +9,7 @@ namespace Rts.Sim.Tests;
 /// <summary>
 /// Computer players keeping casters (issue #729, <c>AiPlayer.Casters.cs</c>): from Easy up, once its casters have a use it
 /// keeps <see cref="AiPlayer.CastersWanted"/> of them in its army and retrains them as they fall, brings in Basic magic to
-/// train them when its starting ones are gone, and from Normal up its casters step back from the blades in a fight.
+/// train them when its starting ones are gone.
 /// </summary>
 public class AiCasterTests
 {
@@ -116,32 +116,5 @@ public class AiCasterTests
         var before = Town("kage", "shadow_caster", 0, 2 * AiPlayer.SpellMana);
         before.Economy.Grant(0, before.Content.Tech("basic_magic"));
         Assert.True(new AiPlayer(0, 1, AiLevel.Hard) { KeepsCasters = false }.TrainWeight(before, caster) < AiPlayer.CasterWeight);
-    }
-
-    /// <summary>Its town with a caster at home and a rival swordsman coming at it, played for a few seconds.</summary>
-    private static (Simulation Sim, AiPlayer Ai, int Caster, int Foe) Raided(bool keeps)
-    {
-        var sim = Town("settlers", "mage", 0, 0);
-        var hall = sim.Economy.TownHall(0)!;
-        int x = hall.MaxX + 6, z = hall.MaxZ + 6;
-        int caster = sim.SpawnUnit(0, "mage", x, z);
-        for (int n = 0; n < 3; n++) sim.SpawnUnit(0, "spearman", x - 4 - n, z - 4);
-        int foe = sim.SpawnUnit(1, "spearman", x + 2, z + 1);
-        var ai = new AiPlayer(0, 1, AiLevel.Hard) { KeepsCasters = keeps };
-        for (int t = 0; t < 6 * Tps; t++)
-        {
-            ai.Think(sim, c => sim.Schedule(sim.Tick, c));
-            sim.Step();
-        }
-        return (sim, ai, caster, foe);
-    }
-
-    [Fact]
-    public void ItsCastersStepBackFromTheBlades()
-    {
-        var (_, ai, _, _) = Raided(keeps: true);
-        Assert.True(ai.CasterCovers > 0);
-        var (_, before, _, _) = Raided(keeps: false);
-        Assert.Equal(0, before.CasterCovers);
     }
 }
