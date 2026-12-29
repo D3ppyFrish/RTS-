@@ -32,7 +32,7 @@ ticks 4
 key f1
 spawn scale_guard 157,402 4
 spawn raptor_rider 160,404 1
-spawn kunoichi 159,398 9 1
+spawn kunoichi 159,398 12 1
 camera 158,400 30 30 8
 ticks 30
 "

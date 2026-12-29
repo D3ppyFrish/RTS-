@@ -132,7 +132,7 @@ public class TreantTests
         for (int z = 66; z <= 74; z++)
             Assert.False(BlockInfo.IsTrunk(sim.World.Get(x, Stand, z)), "no tree where the warden fell");
 
-        // A treant that falls with someone standing on its spot leaves no tree.
+        // A treant that falls with someone standing on its spot leaves no tree then (see AFallenTreantsTreeWaitsForRoom).
         var crowd = Flat();
         int t2 = crowd.SpawnUnit(Elves, "treant", 40, 40);
         crowd.SpawnUnit(Elves, "glade_warden", 40, 40);
@@ -142,6 +142,26 @@ public class TreantTests
         crowd.Schedule(0, new AttackCommand(Settlers, new[] { s3 }, t2));
         RunUntil(crowd, () => Index(crowd, t2) < 0, 20 * Tps, "the treant falls");
         Assert.Equal(0, crowd.Combat.TreesFallen);
+    }
+
+    /// <summary>A treant cut down with someone standing on its spot springs up as a tree once they move off it.</summary>
+    [Fact]
+    public void AFallenTreantsTreeWaitsForRoom()
+    {
+        var sim = Flat();
+        int treant = sim.SpawnUnit(Elves, "treant", 40, 40);
+        int warden = sim.SpawnUnit(Elves, "glade_warden", 40, 40);
+        int spearman = sim.SpawnUnit(Settlers, "spearman", 42, 40);
+        sim.Units.Hp[Index(sim, treant)] = 1;
+        sim.Units.Hp[Index(sim, spearman)] = sim.Units.Hp[Index(sim, warden)] = 10000;
+        sim.Schedule(0, new AttackCommand(Settlers, new[] { spearman }, treant));
+        RunUntil(sim, () => Index(sim, treant) < 0, 20 * Tps, "the treant falls");
+        Assert.Equal(0, sim.Combat.TreesFallen);
+        sim.Schedule(sim.Tick, new MoveCommand(Elves, new[] { warden }, 40, 60));
+        sim.Schedule(sim.Tick, new MoveCommand(Settlers, new[] { spearman }, 60, 40));
+        RunUntil(sim, () => sim.Combat.TreesFallen > 0, CombatSystem.FallenWait, "a tree once the ground clears");
+        var (x0, z0, _) = Trees.Footprint(sim.World, 40, 40);
+        Assert.True(BlockInfo.IsTrunk(sim.World.Get(x0, Stand, z0)), "a tree where the treant fell");
     }
 
     /// <summary>Rooting is part of the state: the same runs hash the same.</summary>

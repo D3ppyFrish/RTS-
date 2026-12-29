@@ -160,6 +160,8 @@ public sealed partial class UnitMovement
         var full = _sim.Economy.SpeedPerTick(u.Owner[i], _sim.Content.Units[u.Def[i]]);
         int spur = Math.Max(_sim.Combat.SpurOf(i), _sim.Combat.ChargeOf(i)); // a hero leading the charge, or a drummer beating one, near it
         if (spur > 0) full = full * (100 + spur) / 100;
+        int gallop = _sim.Combat.GallopOf(i); // a rider's charge gathering pace (CombatSystem.Charges.cs)
+        if (gallop > 0) full = full * (100 + gallop) / 100;
         if (u.Tired[i] > 0) full = full * _sim.Combat.PaceOf(i) / 100; // tired after a stampede
         if (u.Soft[i] > 0) full = full * _sim.Combat.MoltPace(i) / 100; // soft after molting
         if (u.Webbed[i] > 0) full = full * u.WebPace[i] / 100; // caught in a giant spider's silk

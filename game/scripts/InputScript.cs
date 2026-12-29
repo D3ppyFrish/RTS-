@@ -369,7 +369,7 @@ public sealed class InputScript
             }
             case "untilteam":
             {
-                // untilteam KIND [N]: until N (1) combo moves of that kind (cover, check, charge, pincer, finisher) have been made
+                // untilteam KIND [N]: until N (1) combo moves of that kind (cover, check, charge, pincer, finisher; impact, bowled, wheel for cavalry charges) have been made
                 // (CombatSystem.Combos.cs); kill: until a finisher that killed its mark is among those just made.
                 string kind = parts.Length > 1 ? parts[1].ToLowerInvariant() : "finisher";
                 int most = parts.Length > 2 ? Int(parts, 2, 1) : 1;
@@ -386,6 +386,9 @@ public sealed class InputScript
                     "check" => sim.Combat.SpearChecks,
                     "charge" => sim.Combat.CounterCharges,
                     "pincer" => sim.Combat.Pincers,
+                    "impact" => sim.Combat.ChargeImpacts, // a rider's charge landing (CombatSystem.Charges.cs)
+                    "bowled" => sim.Combat.BowledOver,
+                    "wheel" => sim.Combat.Wheels,
                     "kill" => Kills(sim),
                     _ => sim.Combat.ComboFinishers,
                 } >= most;

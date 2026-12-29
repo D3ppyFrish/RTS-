@@ -698,6 +698,20 @@ All the numbers are first guesses for playtesting.
   round that soldier, 4 columns out to the side of the way it does not stand on, then straight at its target once past.
   Riding at the back line it does not turn on the soldiers it passes (an enemy archer, caster or healer it can hit
   still turns it). The numbers are first guesses for playtesting.
+- **Cavalry charges** (`CombatSystem.Charges.cs`, `ChargeTests`; no tech, every faction): a melee rider (the cavalry
+  role, not a tusker, whose gore run is its own) builds up a **run** as it rides, a column for every column it covers up
+  to 24, and loses it when it stands. Riding at a foe it means to strike, it **gallops**: up to 30% faster, at full pace
+  once the run is 6 columns. Its first blow after a run of 6 or more is a **charge**: 75% harder, the struck **knocked
+  down** for 0.75 seconds (it neither walks nor strikes, and loses 15 morale), and up to 2 more foes within 1.5 columns of
+  it **bowled over**, each dealt 40% of the blow and down for half a second. Riders, heroes, bosses, monsters' big beasts
+  and machines keep their feet, and a boss takes a charge as an ordinary blow; a treant, a tree, is neither knocked down nor frightened by one. **Braced spears stop it**: a charge checked on a spear (see the spear check below), on the
+  front of a shield wall or on a foe with a standing spearman of its side within 2 columns lands as an ordinary blow,
+  with no knock-down. **Riders pick their moment**: a rider fighting on its own weighs a target with braced spears, a
+  shield wall or a standing spearman beside it three times as far, an enemy wavering (under 50 morale) or already
+  fighting another of its side as nearer, so it goes for the flanks, the archers and the shaken. **Wheeling out**: after
+  2 blows locked in a melee with a foe that is not nearly dead, a rider fighting on its own (not on an attack order,
+  guarding or holding its ground) rides 10 columns straight away from it and turns to charge again, its run built on
+  the way out. The numbers are first guesses for playtesting.
 - **Combo moves** (`CombatSystem.Combos.cs`, `ComboTests`; no tech, every faction): a player's soldiers of different kinds
   team up by themselves when the fight suits (a computer player's too; wild monsters do not, but can be set up), so a
   mixed army does more than the sum of its parts:
@@ -4196,7 +4210,8 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
     it holds it. The unit panel says "rooted".
   - **Falling as a tree** (`"fallsAsTree"`, `UnitDef.FallsAsTree`, `SpellSystem.GrowTreeAt`): where a treant dies a
     full-grown tree springs up on the tree-grid square it lay on, as Grow Forest grows one, if that square has room (no
-    building, water, unit or anything else in the way). The fallen are cover for archers and a screen in the way, and
+    building, water, unit or anything else in the way); where only units stand on it (riders crowding round the treant
+    they cut down), it springs up once they move off, if within 10 seconds (`CombatSystem.FallenWait`). The fallen are cover for archers and a screen in the way, and
     wood for the workers.
 - **Forest veil** (`elf_veil`, 50 wood and 40 food, needs Archery; the `veil` tech effect with a `radius`,
   `CombatSystem.Veil.cs`): the glade folk learn to stand as still as the trees. Once researched, a unit of theirs

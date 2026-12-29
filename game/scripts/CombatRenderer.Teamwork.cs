@@ -139,6 +139,7 @@ public partial class CombatRenderer
         _fade = 1f;
         // A big fight full of combos: fewer bits to each.
         _detail = Math.Clamp(20f / Math.Max(1, combat.Combos.Count), 0.4f, 1f);
+        DrawGallops(); // riders' run-ups into a charge (CombatRenderer.Charges.cs)
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Hp[i] <= 0 || !_fog.Shows(i)) continue;
@@ -166,10 +167,12 @@ public partial class CombatRenderer
                 case ComboKind.CounterCharge: DrawCharge(age, by, foe, team); break;
                 case ComboKind.Pincer: DrawPincer(in c, at, age, seed, by, partner, foe, team); break;
                 case ComboKind.Finisher: DrawFinisher(in c, at, age, seed, by); break;
+                case ComboKind.ChargeImpact: DrawImpact(in c, at, age, seed, by, foe, team); break; // CombatRenderer.Charges.cs
+                case ComboKind.Trampled: DrawBowled(in c, at, age, seed, by, foe); break;
             }
             // The counter-charge's word stands over the rider they go for, with the spear check's.
             var wordAt = c.Kind == ComboKind.CounterCharge && foe >= 0 ? TeamAt(foe, 1.3f) : at;
-            if (words < MostWords && Say(in c, wordAt, age, words)) words++;
+            if (c.Kind != ComboKind.Trampled && words < MostWords && Say(in c, wordAt, age, words)) words++;
         }
         _fade = 1f;
         _teamPlaced.Clear();
@@ -554,6 +557,7 @@ public partial class CombatRenderer
             ComboKind.SpearCheck => "Checked!",
             ComboKind.CounterCharge => "Counter-charge!",
             ComboKind.Pincer => "Pincer!",
+            ComboKind.ChargeImpact => c.Killed ? "Ridden down!" : "Charge!",
             _ => how switch
             {
                 Finish.RunThrough => c.Killed ? "Ridden down!" : "Run through!",
@@ -569,6 +573,7 @@ public partial class CombatRenderer
             ComboKind.SpearCheck => TeamSpark,
             ComboKind.CounterCharge => TeamGold,
             ComboKind.Pincer => new Color(1f, 0.62f, 0.3f),
+            ComboKind.ChargeImpact => new Color(1f, 0.86f, 0.55f),
             _ => run >= 3 ? TeamGold : new Color(1f, 0.35f, 0.25f),
         };
         if (slot == _teamWords.Count)
