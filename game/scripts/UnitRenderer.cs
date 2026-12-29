@@ -635,12 +635,10 @@ public partial class UnitRenderer : Node3D
                 case ComboKind.Pincer:
                     Knock(c.Target, c.By, 0.3f, 0f, since, 0.3f, fresh);
                     break;
-                // A rider's charge (CombatSystem.Charges.cs) throws the struck back off its feet, and shoves those it bowls over.
-                case ComboKind.ChargeImpact when !c.Killed:
-                    Knock(c.Target, c.By, 1.1f, 0.35f, since, 0.7f, fresh);
-                    break;
-                case ComboKind.Trampled:
-                    Knock(c.Target, c.By, 0.7f, 0.2f, since, 0.55f, fresh);
+                // A rider's charge (CombatSystem.Charges.cs): those it knocks off their feet go down as every knockdown does
+                // (UnitRenderer.Downs.cs); one it cannot (a rider, a monster, a treant) is only shoved back.
+                case ComboKind.ChargeImpact when !c.Killed && !KnockedDownAt(c.Target, c.Tick):
+                    Knock(c.Target, c.By, 0.5f, 0.1f, since, 0.45f, fresh);
                     break;
                 case ComboKind.Finisher when !c.Killed:
                 {
@@ -652,6 +650,14 @@ public partial class UnitRenderer : Node3D
             }
         }
         if (combos.Count > 0) _knockSeen = Math.Max(_knockSeen, combos[^1].Tick);
+    }
+
+    /// <summary>True if unit <paramref name="id"/> was knocked off its feet at <paramref name="tick"/> (CombatSystem.Knockdowns).</summary>
+    private bool KnockedDownAt(int id, long tick)
+    {
+        foreach (var k in _sim.Combat.Knockdowns)
+            if (k.Unit == id && k.Tick == tick) return true;
+        return false;
     }
 
     /// <summary>

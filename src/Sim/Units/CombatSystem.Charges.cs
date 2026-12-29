@@ -236,8 +236,7 @@ public sealed partial class CombatSystem
         if (Frightened(t)) u.Morale[t] = Math.Max(0, u.Morale[t] - morale);
         if (!Knockable(t)) return;
         u.Downed[t] = Math.Max(u.Downed[t], ticks);
-        u.Stunned[t] = Math.Max(u.Stunned[t], ticks);
-        u.Cooldown[t] = Math.Max(u.Cooldown[t], ticks);
+        KnockDown(t, ticks, u.X[i], u.Z[i]); // the stun, and the fall drawn (CombatSystem.Knockdowns.cs)
         Fix64 dx = u.X[t] - u.X[i], dz = u.Z[t] - u.Z[i];
         Fix64 len = Fix64.Sqrt(dx * dx + dz * dz);
         if (len > Fix64.Zero) (u.DownX[t], u.DownZ[t]) = ((dx * 100 / len).FloorToInt(), (dz * 100 / len).FloorToInt());

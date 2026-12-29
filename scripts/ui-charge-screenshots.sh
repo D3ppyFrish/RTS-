@@ -44,7 +44,7 @@ mapfile -t states < <(grep '^UI tick' "$LOG")
 [ "${#states[@]}" -eq 3 ] || fail "expected 3 printed states, got ${#states[@]}"
 [ "$(field "${states[0]}" charge_trails)" -gt 0 ] || fail "no rider drawn galloping in"
 [ "$(field "${states[1]}" charges)" -gt 0 ] || fail "no charge landed"
-[ "$(field "${states[1]}" team_knocks)" -gt 0 ] || fail "nobody drawn thrown back by the charge"
+[ "$(field "${states[1]}" knocked_flat)" -gt 0 ] || fail "nobody drawn knocked off their feet by the charge"
 [ "$(field "${states[2]}" wheels)" -gt 0 ] || fail "no rider wheeled out"
 for f in gallop impact wheel; do [ -s "$OUT/ui-charge-$f.png" ] || fail "missing ui-charge-$f.png"; done
 echo "UI charge test passed: $OUT"
