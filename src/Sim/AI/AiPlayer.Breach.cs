@@ -35,7 +35,9 @@ public sealed partial class AiPlayer
         }
         var (cx, cz) = Centroid(sim, _wave);
         long d2 = Dist2(cx, cz, foe.AX, foe.AZ);
-        if (d2 <= (long)SiegeRadius * SiegeRadius || d2 > (long)StoppedReach * StoppedReach || MostAt(sim, foe.AX, foe.AZ))
+        // A ladder or siege tower of the wave's up the wall is its way over (AiPlayer.Ladders.cs): left to that.
+        if (d2 <= (long)SiegeRadius * SiegeRadius || d2 > (long)StoppedReach * StoppedReach || MostAt(sim, foe.AX, foe.AZ)
+            || WaveLadder(sim) != null)
         {
             _breachOn = 0;
             return false;
