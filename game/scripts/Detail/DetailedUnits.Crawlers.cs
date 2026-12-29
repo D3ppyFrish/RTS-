@@ -425,6 +425,7 @@ public partial class DetailedUnits
             j.ClawSwingL = Mix(j.ClawSwingL, 0.35f + 0.3f * shake, f);
             j.ClawSwingR = Mix(j.ClawSwingR, 0.35f - 0.3f * shake, f);
         }
+        if (m.Ail.Any && m.Death == null && m.Down == null) AilCrawler(rig, in m, leg, time, id, ref j, ref feel);
         if (m.Fright.Any && m.Death == null) PanicCrawler(rig, in m, leg, time, id, ref j, ref feel);
         if (m.Snare.Any && m.Death == null) SnareCrawler(rig, in m, leg, time, id, ref j);
         if (m.Burn.Fire > 0f && m.Death == null) BurnCrawler(rig, in m, leg, time, id, ref j);

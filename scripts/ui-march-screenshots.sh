@@ -56,5 +56,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[1]}" forced_marches)" -ge 5 ] || fail "no forced marches counted: ${UI[1]}"
 [ "$(field "${UI[2]}" marching)" -eq 0 ] || fail "still marching after the march: ${UI[2]}"
 [ "$(field "${UI[2]}" winded)" -ge 5 ] || fail "the soldiers are not winded after the march: ${UI[2]}"
+[ "$(field "${UI[2]}" winded_now)" -ge 5 ] || fail "the winded do not show it: ${UI[2]}"
+[ "$(field "${UI[2]}" winded_breaths)" -ge 5 ] || fail "the winded were not drawn breathing hard: ${UI[2]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 2 ] || fail "missing screenshots"
 echo "UI forced march screenshot test OK: $OUT"
