@@ -178,24 +178,100 @@ public sealed partial class AiPlayer
     /// </summary>
     private (int X, int Z)? AroundGuesses(Simulation sim, List<(int X, int Z)> guesses, int x, int z)
     {
-        if (!Hard || !SeveralRivals(sim)) return null;
+        if (!Hard || !FreeForAll(sim)) return null;
         var w = sim.World;
         long r2 = (long)GuessArea * GuessArea;
+        // A hidden village is not seen from afar: there a place is done only once it has been gone to (see WaveLooked).
+        bool hidden = RivalHides(sim);
+        // The near ground round every guess first, then the rest: a town hall stands within a few columns of the
+        // point across the map from its own, and the ground round a guess whose owner is out (by another's hand, so
+        // unknown to it) took the wave ten minutes to search before it went on to the next (issue #614, seed 2).
+        for (int pass = 0; pass < 2; pass++)
         foreach (var g in guesses)
         {
+            long reach = pass == 0 ? r2 / 4 : r2;
             (int X, int Z)? best = null;
             long bestD = long.MaxValue;
             for (int gz = ScoutGrid / 2; gz < w.SizeZ; gz += ScoutGrid)
             for (int gx = ScoutGrid / 2; gx < w.SizeX; gx += ScoutGrid)
             {
                 long dg = Dist2(g.X, g.Z, gx, gz);
-                if (dg > r2 || _scouted.Contains((gx, gz)) || sim.Vision.At(Player, gx, gz) != Sight.Unseen) continue;
+                if (dg > reach || _scouted.Contains((gx, gz)) || !hidden && sim.Vision.At(Player, gx, gz) != Sight.Unseen) continue;
                 long d = 2 * dg + Dist2(x, z, gx, gz);
                 if (d < bestD) (bestD, best) = (d, (gx, gz));
             }
             if (best != null) return best;
         }
         return null;
+    }
+
+    // Who owned the enemy building it last saw (see _lastFoe), and where the town halls it knew of and has forgotten (razed,
+    // taken, their owner out) stood, with whose they were.
+    private int _lastFoeOwner = -1;
+    private readonly List<(int X, int Z, int Owner)> _goneTowns = new();
+
+    /// <summary>A rival's town hall it knew of is forgotten: where it stood is kept (see <see cref="LiveGuesses"/>).</summary>
+    private void KnewTown(Foe hall)
+    {
+        if (Hard && !_goneTowns.Contains((hall.X, hall.Z, hall.Owner))) _goneTowns.Add((hall.X, hall.Z, hall.Owner));
+    }
+
+    /// <summary>True if the match began with two or more rivals: a free-for-all, however many of them are left.</summary>
+    private bool FreeForAll(Simulation sim)
+    {
+        int n = 0;
+        // Not by Rival: a side beaten out of the match is at peace with everyone (MatchSystem), and was a rival all the same.
+        foreach (int p in sim.Match.Players)
+            if (p != Player && !sim.Allies.Allied(Player, p)) n++;
+        return n >= 2;
+    }
+
+    /// <summary>
+    /// Where it last saw an enemy building, the place its search for the rest starts from. Hard: none if that building's
+    /// owner is out of the match. Before, with one rival left, its waves and scout searched the ground round the town
+    /// of the rival it had just razed, across the map from the last one, for half an hour (seed 1 of ai-ffa, issue #614).
+    /// </summary>
+    private (int X, int Z)? LastFoe(Simulation sim) =>
+        Hard && _lastFoeOwner >= 0 && sim.Match.Players.Count > 0 && !sim.Match.InPlay(_lastFoeOwner) ? null : _lastFoe;
+
+    /// <summary>
+    /// Hard, in a free-for-all: its guesses at a rival's town (see HallGuesses) less those within <see cref="GuessArea"/>
+    /// of the town hall of a rival out of the match. That guess was that rival's town: the rivals left are elsewhere.
+    /// All of them if none is left.
+    /// </summary>
+    private List<(int X, int Z)> LiveGuesses(Simulation sim, List<(int X, int Z)> guesses)
+    {
+        if (!Hard || _goneTowns.Count == 0 || !FreeForAll(sim) || sim.Match.Players.Count == 0) return guesses;
+        long r2 = (long)GuessArea * GuessArea;
+        var live = guesses.FindAll(g => !_goneTowns.Exists(t => !sim.Match.InPlay(t.Owner) && Dist2(t.X, t.Z, g.X, g.Z) <= r2));
+        return live.Count > 0 ? live : guesses;
+    }
+
+    /// <summary>Hard looking for a rival's hidden village (see RivalHides): a place is looked at only by going there.</summary>
+    private bool HiddenSearch(Simulation sim) => Hard && RivalHides(sim);
+
+    /// <summary>
+    /// Hard, its wave looking for a hidden village: true once it has looked at the place (gx, gz), its middle at (cx, cz):
+    /// within <see cref="HiddenLook"/> of it, or most of the wave stopped within <see cref="ScoutGrid"/> and
+    /// <see cref="LookShort"/> of it (it is sent short of the place, and may get no nearer). The place is then done (and
+    /// every place of the scout grid the wave's middle passes as near), as its scout's are. Before, only its scout's passing
+    /// counted: a wave sent to a place it had seen from afar took it as looked at, was sent there again at once as not done,
+    /// and on seed 4 of ai-ffa stood there for the last eight minutes of the match (issue #614).
+    /// </summary>
+    private bool WaveLooked(Simulation sim, int gx, int gz, int cx, int cz)
+    {
+        PassBy(cx, cz);
+        if (_scouted.Contains((gx, gz))) return true;
+        long d2 = Dist2(cx, cz, gx, gz);
+        bool there = d2 <= (long)HiddenLook * HiddenLook;
+        if (!there && d2 <= (long)(ScoutGrid + LookShort) * (ScoutGrid + LookShort))
+        {
+            var idle = NotFighting(sim, _wave);
+            idle.RemoveAll(id => sim.Units.Order[sim.Units.IndexOf(id)] != UnitOrder.Idle);
+            there = 2 * idle.Count > _wave.Count;
+        }
+        if (there) _scouted.Add((gx, gz));
+        return there;
     }
 
     /// <summary>The most of a rival's army (-1: of all of them) it has seen at once lately (see <see cref="PeakTicks"/>).</summary>
