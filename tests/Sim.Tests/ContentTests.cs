@@ -602,7 +602,8 @@ public class ContentTests
         Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'war_mammoth': \"faction\" is \"orcs\", which is not a faction"));
         Assert.Contains(e.Errors, m => m.StartsWith("techs.json: tech 'orc_war_mammoth': \"faction\" is \"orcs\", which is not a faction"));
         Assert.Contains("units.json: unit 'gargoyle', lair, prizes, orcs: \"orcs\" is not a faction", e.Errors); // and the gargoyles' prize
-        Assert.Equal(57, e.Errors.Count);
+        Assert.Contains("units.json: unit 'basilisk', lair, prizes, orcs: \"orcs\" is not a faction", e.Errors); // and the basilisk's
+        Assert.Equal(58, e.Errors.Count);
     }
 
     [Fact]

@@ -585,6 +585,8 @@ public sealed class Simulation
             // The treasure chests last of all, some of them mimics (MonsterSystem.Mimics.cs), and only with world events on:
             // like the gargoyles with day and night, a match without them plays as it did before them.
             if (Mission == null && Survival < 0 && WorldEvents) Monsters.PlaceChests();
+            // The basilisks' lairs after everything else, so that the rest lie where they did before them (CombatSystem.Gaze.cs).
+            if (Mission == null && Survival < 0) Monsters.PlaceBasilisks();
         }
         return towns;
     }

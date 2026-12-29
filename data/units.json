@@ -1404,5 +1404,23 @@
     "description": "A little blob of green slime the size of a dog, quick and hungry, the last of a split ooze. It is too small to swallow anyone or to split again: one good blow ends it.",
     "speed": 4, "hp": 35, "model": "oozeling", "damage": 4, "attackTime": 1, "range": 1, "sight": 7,
     "attack": "crush", "body": "beast", "bleeds": false,
-    "ooze": { "corrode": 200, "burns": 200 } }
+    "ooze": { "corrode": 200, "burns": 200 } },
+
+  // The basilisk (see "gaze" on a unit; CombatSystem.Gaze.cs): a great crowned lizard alone in a ring of the statues it
+  // made, in the hills. Every "every" tenths of a second it rears up and its eyes kindle for "warn" tenths (the warning),
+  // then for "stare" tenths stone creeps over every foe within "range" columns, in its "cone" (percent of straight ahead)
+  // and a clear line; "stone" tenths of it make a statue. Its eyes are fixed once it rears up ("track" degrees a second it
+  // would follow its prey while the prey is still in them: 0, so a quick step aside escapes), and turn to what it fights at "turn". Shields halve it and a shield-bearer or a statue in front
+  // screens those behind. A statue crumbles after "hold" seconds unless freed: its friends chip it free ("free" seconds of
+  // one friend's work), and the basilisk's death frees them all. Flyers, machines and ships are never stoned.
+  // First guesses for playtesting.
+  { "id": "basilisk", "name": "Basilisk", "role": "monster",
+    "description": "A great grey-green lizard as long as a cart, low on four splayed legs, a crest like a crown on its head and a frill round its throat. It lairs alone in the hills among the statues of those who came for it before. Every seven seconds it rears up, its frill flaring and its eyes kindling green, and a moment later it stares: stone creeps up whoever stands in its eyes, within 11 blocks, until they are statues. Get out of its eyes, behind a rock, a wall or a shield, or come at it from the side and behind, where it cannot look. Statues crumble after 45 seconds, but their friends can chip them free, and killing the basilisk brings every statue it made back to life.",
+    "speed": 3.5, "hp": 420, "model": "basilisk", "damage": 15, "attackTime": 1.6, "range": 1.6, "sight": 12,
+    "attack": "slash", "body": "beast", "armor": { "body": 3 },
+    "gaze": { "range": 11, "cone": 70, "warn": 15, "stare": 30, "every": 70, "turn": 120, "track": 0, "stone": 25, "hold": 45, "free": 6 },
+    "bounty": { "gold": 40, "stone": 20 },
+    "lair": { "lore": "The basilisk's eyes go dull as it falls, and all round the ring the statues crack: grey flakes fall from faces that blink and gasp, and men who stood in stone for years stagger out of it. In the hollow under the biggest stone lies what the brave and the greedy brought it: swords and coin, and a heap of the crystal it liked to lie on.",
+      "pack": 1, "guard": 10, "leash": 16, "reward": { "gold": 120, "stone": 60, "crystal": 30 }, "biome": "hills", "count": 1,
+      "prizes": { "orcs": { "relic": "basilisk_eye" }, "settlers": { "relic": "basilisk_eye" } } } }
 ]
