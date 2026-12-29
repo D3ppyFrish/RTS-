@@ -1092,6 +1092,7 @@ public sealed partial class AiPlayer
             int i = u.IndexOf(id);
             if (Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), rx, rz) <= (long)Slack * Slack) continue;
             if (_rallied.TryGetValue(id, out long sent) && sim.Tick - sent < RallyAgainTicks) continue;
+            if (SteppingToSleep(sim, id)) continue; // an enchanter stepping up to cast a sleep (AiPlayer.Slumber.cs)
             _scratch.Add(id);
             _rallied[id] = sim.Tick;
         }
