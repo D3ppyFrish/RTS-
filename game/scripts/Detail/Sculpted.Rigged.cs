@@ -87,6 +87,8 @@ public sealed class Skeleton
     /// </summary>
     public Vector3[] ShoulderTop = new Vector3[2];
     public float BackZ, BellyZ;
+    /// <summary>What it lies on, on its face and on its back: how far forward its front is and how far back its back, most of its body's height no further out.</summary>
+    public float FrontZ, RearZ;
     public float[] HeadSide = new float[2];
     /// <summary>See <see cref="RigDef.Basket"/>.</summary>
     public Vector4 Basket;
@@ -379,6 +381,7 @@ public static partial class Sculpted
         var back = new System.Collections.Generic.List<float>();
         var belly = new System.Collections.Generic.List<float>();
         var head = new[] { new System.Collections.Generic.List<float>(), new System.Collections.Generic.List<float>() };
+        var rows = new System.Collections.Generic.List<float>?[g.Y];
         for (int s = 0; s < 2; s++) sk.ShoulderTop[s] = sk.Shoulder[s];
         for (int k = 0; k < part.Length; k++)
         {
@@ -388,6 +391,7 @@ public static partial class Sculpted
             if (bone == (int)RigBone.Head) head[x < sk.Neck.X ? 0 : 1].Add(Math.Abs(x - sk.Neck.X) + 0.5f);
             if (bone is (int)RigBone.Chest or (int)RigBone.Pelvis && Math.Abs(x - sk.Waist.X) < 7f && y > sk.Waist.Y - 3f)
             {
+                if (y < sk.Neck.Y) (rows[k / g.X % g.Y] ??= new()).Add(z + 0.5f);
                 if (y > high) back.Add(z - 0.5f);
                 if (y < high) belly.Add(z + 0.5f);
             }
@@ -404,6 +408,11 @@ public static partial class Sculpted
         }
         sk.BackZ = At(back, 0.02f, sk.Waist.Z - 7f);
         sk.BellyZ = At(belly, 0.98f, sk.Waist.Z + 6f);
+        // Row by row from its hips to its neck, leaving out a buckle or a strap standing out from the row.
+        var (fronts, rears) = (new System.Collections.Generic.List<float>(), new System.Collections.Generic.List<float>());
+        foreach (var row in rows)
+            if (row is { Count: > 3 }) { row.Sort(); fronts.Add(row[^4]); rears.Add(row[3] - 1f); }
+        (sk.FrontZ, sk.RearZ) = (At(fronts, 0.75f, sk.BellyZ), At(rears, 0.25f, sk.BackZ));
         for (int s = 0; s < 2; s++) sk.HeadSide[s] = At(head[s], 0.95f, 6f);
     }
 
