@@ -3034,8 +3034,8 @@ areas, and Orcs who beat a wolf keep it.
     that he fell (none into water), and the harpy dives on him again where he lies. **Shoot it down**: a harpy that loses
     18 hit points while it carries one (or is killed, stunned, put to sleep, frozen, webbed or brought down) lets go at
     once, and just after the grab that is hardly a fall. Shooters weigh a harpy carrying one of their side as far nearer
-    (15%), blades 40%. **Keep together**: soldiers in company are only raked. The player is warned ("A harpy has snatched one
-    of your spearmen into the air"). Armies with judgment read harpies about (the `Skyward` tactic,
+    (15%), blades 40%. **Keep together**: soldiers in company are only raked. The player is warned ("A harpy has snatched your
+    spearman up into the air"). Armies with judgment read harpies about (the `Skyward` tactic,
     `ArmySystem.Talons.cs`): their shooters go at the harpies, the one carrying a soldier of theirs first, and a soldier of
     the main body standing off on his own with nothing to fight walks back in to the nearest of the rest. Computer players
     turn their shooters at home within 30 columns, and any within 14, on a harpy carrying one of theirs

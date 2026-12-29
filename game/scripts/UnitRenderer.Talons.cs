@@ -45,7 +45,7 @@ public partial class UnitRenderer
             Array.Resize(ref _swingById, n);
             Array.Resize(ref _swingVel, n);
         }
-        int frame = (int)Engine.GetFramesDrawn();
+        int frame = (int)Engine.GetProcessFrames(); // scripted runs draw only some frames
         if (frame != _talonsFrame)
         {
             (TalonsCarrying, TalonsHeld, TalonsFalling, TalonsLanding) = (Math.Max(TalonsCarrying, _carryingNow), Math.Max(TalonsHeld, _heldNow), Math.Max(TalonsFalling, _fallingNow), Math.Max(TalonsLanding, _landingNow));

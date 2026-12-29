@@ -19,31 +19,33 @@ LOG="$OUT/ui-talons.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
   godot --path game --rendering-driver opengl3 -- --test-mode --input="
 wait 20
-camera 190,404 30 55 40
+camera 168,404 30 55 40
 wait 5
 key f1
-spawn spearman 190,404 1 0
-spawn harpy 190,420 1 7
+key f5
+spawn spearman 168,404 1 0
+spawn harpy 168,411 1 7
 untiltalons grab 1200
-looktalons 200 20 16
-wait 3
+looktalons 200 30 14
+wait 2
 shot $OUT/ui-talons-grab.png
 untiltalons carry 600
-looktalons 200 12 18
-wait 8
+looktalons 200 28 18
+wait 3
 shot $OUT/ui-talons-carried.png
 print
 untiltalons land 600
-looktalons 200 25 16
-wait 4
+looktalons 200 25 14
+wait 2
 shot $OUT/ui-talons-landed.png
 print
-spawn spearman 230,404 1 0
-spawn archer 236,410 4 0
-spawn harpy 230,420 1 7
+spawn spearman 172,392 1 0
+spawn harpy 172,399 1 7
+untiltalons grab 1200
+spawn archer 177,392 4 0
 untiltalons shot 1800
-looktalons 200 18 18
-wait 6
+looktalons 200 32 16
+wait 3
 shot $OUT/ui-talons-shot.png
 print
 " 2>&1 | grep -E "^(UI|Saved|Screenshot|Input script)" > "$LOG"
