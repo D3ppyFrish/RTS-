@@ -32,6 +32,11 @@ namespace Rts.Sim.Automation;
 /// the caster stands, without stopping it. Each spell costs its mana and waits as when cast by hand; automation casts
 /// nothing the player could not, and stops when the mana runs out.
 ///
+/// Casters time their spells with the side's fighters round them and hold one that would be wasted (see
+/// <see cref="CastSense"/>): nothing on a fight already won, a sleep only on enemies not yet in the fight, and an earth
+/// wall only from casters with no chasm to keep the mana for, never with the side's own blades before its shooters, in
+/// the fight or on the line. Each caster's last reason is kept for its unit panel (<see cref="CastNote"/>).
+///
 /// Whether a unit auto-casts is part of the state (<see cref="UnitStore.AutoCast"/>); a player's trained units take
 /// their default (<see cref="Economy.PlayerEconomy.AutoCast"/>, on from the start). Computer players turn it off at
 /// the start, since they cast their own spells. The thresholds are the computer players' own, first guesses for playtesting.
@@ -65,6 +70,41 @@ public sealed partial class AutomationSystem
 
     /// <summary>Spells automation has cast for players' casters on auto-cast since the match began (tests, the HUD).</summary>
     public long AutoCasts { get; private set; }
+    /// <summary>Times a caster on auto-cast held a spell it could have cast because it would have been wasted (tests, the HUD).</summary>
+    public long AutoCastsHeld { get; private set; }
+
+    /// <summary>
+    /// Why each caster on auto-cast last cast or held a spell, by unit id, with the tick: shown in its unit panel. Only
+    /// read by the HUD and tests, never by the rules, so it is not part of the match's state.
+    /// </summary>
+    private readonly SortedDictionary<int, (long Tick, string Text)> _castNotes = new();
+
+    /// <summary>Why the caster with this id last cast or held a spell on auto-cast, and when (tick); null if it never has.</summary>
+    public string? CastNote(int id, out long tick)
+    {
+        if (_castNotes.TryGetValue(id, out var n)) { tick = n.Tick; return n.Text; }
+        tick = -1;
+        return null;
+    }
+
+    private void Noted(IEnumerable<int> ids, string text)
+    {
+        foreach (int id in ids) _castNotes[id] = (_sim.Tick, text);
+    }
+
+    private void Cast(int[] ids, string text)
+    {
+        Noted(ids, text);
+        AutoCasts++;
+    }
+
+    private void Held(int i, string text)
+    {
+        _castNotes[U.Id[i]] = (_sim.Tick, text);
+        AutoCastsHeld++;
+    }
+
+    private static string Of(int n, string one, string many) => n == 1 ? $"1 {one}" : $"{n} {many}";
 
     private readonly List<(int X, int Z, int Y, bool Room)> _castPlan = new();
     private readonly SortedSet<long> _castColumns = new();
@@ -117,6 +157,14 @@ public sealed partial class AutomationSystem
             casters.Add(i);
         }
         if (casters.Count == 0) return;
+        if (_castNotes.Count > 0)
+        {
+            // Forget the notes of casters that are gone.
+            List<int>? gone = null;
+            foreach (var id in _castNotes.Keys)
+                if (!u.Exists(id)) (gone ??= new List<int>()).Add(id);
+            if (gone != null) foreach (int id in gone) _castNotes.Remove(id);
+        }
 
         // The enemy fighters the player sees near its casters.
         var enemies = new List<int>();
@@ -133,16 +181,48 @@ public sealed partial class AutomationSystem
             enemy[e] = true;
         }
 
+        // The side's own fighters there (and its allies'): what the spells are timed with.
+        var friends = new List<int>();
+        if (enemies.Count > 0)
+        {
+            long near2 = (long)(LookRadius + FriendMargin) * (LookRadius + FriendMargin);
+            for (int f = 0; f < u.Count; f++)
+            {
+                if ((u.Owner[f] != p && !_sim.Allies.Allied(p, u.Owner[f])) || u.Rout[f] > 0 || !CastSense.Fighter(_sim, f)) continue;
+                if (_sim.Combat.IsIllusion(f) || !Near(f, casters, near2, LookHeight)) continue;
+                friends.Add(f);
+            }
+            if (CastSense.Won(_sim, friends, enemies))
+            {
+                // The fight here is won without magic: keep the mana for the next one.
+                foreach (int i in casters)
+                    if (ReadyForAny(i)) Held(i, "saving mana: this fight is already won");
+                return;
+            }
+        }
+
         var casting = new List<int>(); // ids of casters given a spell this look
         if (enemies.Count > 0)
         {
             AutoFreeze(p, casters, enemies, casting); // freeze the waders fast first: the set-up for lightning and heavy blows
-            if (!AutoChasm(p, casters, enemies, enemy, casting)) AutoEarthWall(p, casters, enemies, casting);
+            if (!AutoChasm(p, casters, enemies, enemy, casting)) AutoEarthWall(p, casters, enemies, friends, casting);
             AutoFlood(p, casters, enemies, enemy, casting);
-            AutoSleep(p, casters, enemies, casting);
+            AutoSleep(p, casters, enemies, friends, casting);
             AutoDark(p, casters, enemies, casting);
         }
         AutoWard(p, casters, casting);
+    }
+
+    /// <summary>Columns beyond <see cref="LookRadius"/> from a caster within which the side's own fighters count for timing.</summary>
+    public const int FriendMargin = 8;
+
+    /// <summary>True if caster i could cast one of its auto-cast spells now, mana aside (for notes on holding).</summary>
+    private bool ReadyForAny(int i)
+    {
+        var spells = _sim.Spells;
+        var combat = _sim.Combat;
+        return spells.CanCast(i, Spell.Chasm) || spells.CanCast(i, Spell.EarthWall) || spells.CanCast(i, Spell.Flood)
+            || combat.ReadyToSlumber(i) || combat.ReadyToDarken(i) || combat.ReadyToWard(i);
     }
 
     // --- Terrain spells --------------------------------------------------------------------------
@@ -183,7 +263,7 @@ public sealed partial class AutomationSystem
         var group = Nearest(mages, (x1 + x2) / 2, (z1 + z2) / 2, k);
         Issue(new IceBridgeCommand(p, group, x1, z1, x2, z2));
         casting.AddRange(group);
-        AutoCasts++;
+        Cast(group, $"froze {Of(caught, "enemy", "enemies")} fast in the ice, for lightning and heavy blows");
     }
 
     private bool AutoChasm(int p, List<int> casters, List<int> enemies, bool[] enemy, List<int> casting)
@@ -276,11 +356,11 @@ public sealed partial class AutomationSystem
         var group = Nearest(free, (bx1 + bx2) / 2, (bz1 + bz2) / 2, bk);
         Issue(spell == Spell.Flood ? new FloodCommand(p, group, bx1, bz1, bx2, bz2) : new ChasmCommand(p, group, bx1, bz1, bx2, bz2));
         casting.AddRange(group);
-        AutoCasts++;
+        Cast(group, spell == Spell.Flood ? $"flooded the ground under {Of(best, "enemy", "enemies")}" : $"opened a chasm under {Of(best, "enemy", "enemies")} bunched together");
         return true;
     }
 
-    private void AutoEarthWall(int p, List<int> casters, List<int> enemies, List<int> casting)
+    private void AutoEarthWall(int p, List<int> casters, List<int> enemies, List<int> friends, List<int> casting)
     {
         int cost = SpellSystem.ManaCost(Spell.EarthWall);
         int mana = Economy.Player(p).Mana;
@@ -318,6 +398,13 @@ public sealed partial class AutomationSystem
             chargers++;
         }
         if (chargers < WallLeast) return;
+        if (mages.Exists(m => _sim.Spells.Has(m, Spell.Chasm)))
+        {
+            // In an open fight a wall shuts off its own shooters' shots while the charge walks round it: a chasm under
+            // them does far more for the mana, so mages that know one keep it for that.
+            foreach (int m in mages) Held(m, "holding the earth wall: keeping the mana for a chasm, which does more against a charge in the open");
+            return;
+        }
         long sx = 0, sz = 0;
         foreach (int s in shooters)
         {
@@ -328,6 +415,24 @@ public sealed partial class AutomationSystem
         int cx = (int)(ex / chargers), cz = (int)(ez / chargers);
         int px = (rx + cx) / 2, pz = (rz + cz) / 2;
 
+        // The side's own blades already standing between its shooters and the charge meet it: a wall would only cut
+        // them off from the shooters behind.
+        var melee = friends.FindAll(f => !_sim.Content.Units[u.Def[f]].IsRanged && _sim.Content.Units[u.Def[f]].Role is not (UnitRole.Siege or UnitRole.Caster));
+        foreach (int e in enemies)
+        {
+            var edef = _sim.Content.Units[u.Def[e]];
+            if (edef.IsRanged || edef.Role == UnitRole.Siege || !CastSense.Engaged(_sim, e, melee)) continue;
+            // The fight is joined at the front: a wall now only cuts it in two.
+            foreach (int m in mages) Held(m, "holding the earth wall: our blades are already fighting the charge");
+            return;
+        }
+        int screen = CastSense.Screen(_sim, melee, rx, rz, cx, cz, ChargeReach);
+        if (CastSense.Screened(screen, chargers))
+        {
+            foreach (int m in mages) Held(m, $"holding the earth wall: {Of(screen, "of our blades stands", "of our blades stand")} between our shooters and the charge");
+            return;
+        }
+
         long range2 = (long)(SpellSystem.CastRange - 1) * (SpellSystem.CastRange - 1);
         mages.RemoveAll(m => Dist2(m, px, pz) > range2);
         if (mages.Count == 0) return;
@@ -337,33 +442,48 @@ public sealed partial class AutomationSystem
         bool alongZ = Math.Abs(cx - rx) >= Math.Abs(cz - rz);
         int x1 = alongZ ? px : px - half, z1 = alongZ ? pz - half : pz;
         int x2 = alongZ ? px : px + half - 1, z2 = alongZ ? pz + half - 1 : pz;
+        int among = CastSense.OnLine(_sim, melee, x1, z1, x2, z2);
+        if (among > 0)
+        {
+            foreach (int m in mages) Held(m, $"holding the earth wall: it would rise among {Of(among, "of our blades", "of our blades")}");
+            return;
+        }
         _sim.Spells.Plan(x1, z1, x2, z2, _castPlan, k);
         int room = 0;
         foreach (var c in _castPlan)
             if (c.Room) room++;
         if (room < WallRoomLeast) return;
         var group = Nearest(mages, px, pz, k);
+
         Issue(new EarthWallCommand(p, group, x1, z1, x2, z2));
         casting.AddRange(group);
-        AutoCasts++;
+        Cast(group, $"raised an earth wall before {Of(chargers, "enemy", "enemies")} charging our shooters");
     }
 
     // --- Spells cast on a spot -------------------------------------------------------------------
 
-    private void AutoSleep(int p, List<int> casters, List<int> enemies, List<int> casting)
+    private void AutoSleep(int p, List<int> casters, List<int> enemies, List<int> friends, List<int> casting)
     {
         var combat = _sim.Combat;
         var rules = _sim.Content.Combat.Slumber;
-        var sleepable = enemies.FindAll(e => !combat.IsAsleep(e) && combat.Sleepable(e));
+        var awake = enemies.FindAll(e => !combat.IsAsleep(e) && combat.Sleepable(e));
+        // Only those not yet locked in the fight: the next blow on a sleeper wakes it, so a sleep on the brawl is wasted.
+        // Asleep, the ones still coming stand out of it while the side fights the rest.
+        var sleepable = awake.FindAll(e => !CastSense.Engaged(_sim, e, friends));
         foreach (int i in casters)
         {
-            if (Economy.Player(p).Mana < rules.Mana || sleepable.Count < SleepLeast) return;
+            if (Economy.Player(p).Mana < rules.Mana) return;
             if (casting.Contains(U.Id[i]) || !combat.ReadyToSlumber(i)) continue;
+            if (sleepable.Count < SleepLeast)
+            {
+                if (awake.Count >= SleepLeast) Held(i, "holding the sleep: the enemy here is already locked with our soldiers, whose blows would wake them");
+                return;
+            }
             int best = BestSpot(i, sleepable, rules.Range, rules.Radius, rules.Height, out int bx, out int bz);
             if (best < SleepLeast) continue;
             Issue(new SlumberCommand(p, new[] { U.Id[i] }, bx, bz));
             casting.Add(U.Id[i]);
-            AutoCasts++;
+            Cast(new[] { U.Id[i] }, $"put {Of(Math.Min(best, rules.Most), "enemy", "enemies")} to sleep before they reached our line");
             Caught(sleepable, bx, bz, rules.Radius); // the next enchanter picks others
         }
     }
@@ -382,7 +502,7 @@ public sealed partial class AutomationSystem
             if (best < DarkLeast) continue;
             Issue(new DarknessCommand(p, new[] { u.Id[i] }, bx, bz));
             casting.Add(u.Id[i]);
-            AutoCasts++;
+            Cast(new[] { u.Id[i] }, $"blinded {Of(best, "enemy shooter", "enemy shooters")} in a pall of darkness");
             Caught(shooters, bx, bz, rules.Radius);
         }
     }
@@ -414,7 +534,7 @@ public sealed partial class AutomationSystem
             if (best < WardLeast) continue;
             Issue(new WardCommand(p, new[] { u.Id[i] }, bx, bz));
             casting.Add(u.Id[i]);
-            AutoCasts++;
+            Cast(new[] { u.Id[i] }, $"carved a rune of warding under {Of(best, "of our soldiers", "of our soldiers")} in the fight");
             Caught(fighting, bx, bz, rules.Radius);
         }
     }

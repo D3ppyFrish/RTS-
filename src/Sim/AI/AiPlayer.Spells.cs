@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Rts.Sim.Automation;
 using Rts.Sim.Economy;
 using Rts.Sim.Units;
 
@@ -14,6 +15,8 @@ namespace Rts.Sim.AI;
 // way of enemy melee soldiers on the move at its archers and mages (at least WallLeast of them, between ChargeClose
 // and ChargeReach columns from the nearest; none closer, where a wall would only wall in the fight): halfway between its shooters and the chargers, square to the way they come,
 // if earth rises on at least WallRoomLeast of its columns.
+// Neither is cast when it would be wasted (Automation/CastSense.cs): no chasm on a fight its soldiers have already won, and
+// no wall while its own blades stand before its shooters, are already fighting the charge, or stand on the wall's line.
 public sealed partial class AiPlayer
 {
     /// <summary>Fewest enemy melee soldiers charging its archers and mages for its mages to wall them off.</summary>
@@ -55,6 +58,7 @@ public sealed partial class AiPlayer
             mages.Add(i);
         }
         if (mages.Count == 0) return;
+        if (CastSense.Won(sim, Fighters(sim, ids), enemies)) return; // won without magic: the mana is kept (see CastSense)
         int casters = Math.Min(Math.Min(mages.Count, SpellSystem.MaxGroup), mana / cost);
         int half = SpellSystem.WallLength(casters) / 2; // the longest line a group of them opens
         long range2 = (long)(SpellSystem.CastRange - 1) * (SpellSystem.CastRange - 1);
@@ -133,11 +137,13 @@ public sealed partial class AiPlayer
         var spells = sim.Spells;
         var mages = new List<int>();
         var shooters = new List<int>();
+        var melee = new List<int>();
         foreach (int id in ids)
         {
             int i = u.IndexOf(id);
             if (i < 0 || u.Aboard[i] != 0 || u.Rout[i] > 0) continue;
             var def = sim.Content.Units[u.Def[i]];
+            if (def.Role != UnitRole.Siege && !def.IsRanged && def.Role != UnitRole.Caster && CastSense.Fighter(sim, i)) melee.Add(i);
             if (def.Role == UnitRole.Siege || !(def.IsRanged || def.Role == UnitRole.Caster)) continue;
             shooters.Add(i);
             if (!casting.Contains(id) && spells.CanCast(i, Spell.EarthWall) && !spells.Casting(id)) mages.Add(i);
@@ -170,6 +176,13 @@ public sealed partial class AiPlayer
         int rx = (int)(sx / shooters.Count), rz = (int)(sz / shooters.Count);
         int cx = (int)(ex / chargers), cz = (int)(ez / chargers);
         int px = (rx + cx) / 2, pz = (rz + cz) / 2;
+        // Its own blades already between its shooters and the charge meet it: a wall would cut them off (see CastSense).
+        if (CastSense.Screened(CastSense.Screen(sim, melee, rx, rz, cx, cz, ChargeReach), chargers)) return;
+        foreach (int e in enemies)
+        {
+            var edef = sim.Content.Units[u.Def[e]];
+            if (!edef.IsRanged && edef.Role != UnitRole.Siege && CastSense.Engaged(sim, e, melee)) return; // joined: a wall cuts the fight in two
+        }
 
         // The mages in range of the wall's middle cast it, as many as are ready and the mana pays for.
         long range2 = (long)(SpellSystem.CastRange - 1) * (SpellSystem.CastRange - 1);
@@ -187,6 +200,7 @@ public sealed partial class AiPlayer
         bool alongZ = Math.Abs(cx - rx) >= Math.Abs(cz - rz);
         int x1 = alongZ ? px : px - half, z1 = alongZ ? pz - half : pz;
         int x2 = alongZ ? px : px + half - 1, z2 = alongZ ? pz + half - 1 : pz;
+        if (CastSense.OnLine(sim, melee, x1, z1, x2, z2) > 0) return; // it would rise among its own blades
         spells.Plan(x1, z1, x2, z2, _chasmPlan, casters);
         int room = 0;
         foreach (var c in _chasmPlan)
@@ -199,6 +213,19 @@ public sealed partial class AiPlayer
         casting.AddRange(group);
         WallsRaised++;
         Note(sim, $"raises an earth wall before {chargers} charging enemies with {casters} mage{(casters == 1 ? "" : "s")}");
+    }
+
+    /// <summary>The fighters (unit indices) among <paramref name="ids"/>.</summary>
+    private static List<int> Fighters(Simulation sim, List<int> ids)
+    {
+        var u = sim.Units;
+        var list = new List<int>();
+        foreach (int id in ids)
+        {
+            int i = u.IndexOf(id);
+            if (i >= 0 && u.Rout[i] == 0 && CastSense.Fighter(sim, i)) list.Add(i);
+        }
+        return list;
     }
 
     private static long Key(int x, int z) => ((long)x << 32) | (uint)z;

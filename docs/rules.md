@@ -1849,17 +1849,41 @@ its commands played back ends the same. An order of the player's always comes fi
   looks at the enemy fighters that player sees within 24 columns (and 8 levels) of one, and in this order: mages
   freeze an **ice bridge** over the water where it freezes at least 2 of them fast (see
   [Elemental combos](#elemental-combos)); they open a **chasm** on the line (across or along, through one of them) that catches the most of them, at least 3, and
-  nobody else; failing that they raise an **earth wall** across the way of at least 2 enemy melee fighters on the
+  nobody else; failing that (and only for casters without a chasm, see below) they raise an **earth wall** across the way of at least 2 enemy melee fighters on the
   move at the player's archers and casters, 4 to 16 columns off (none closer), halfway between and square to the
   way they come, if earth rises on 5 of its columns; marsh shamans **flood** the line under at least 2 enemies who
   are not amphibious, with nobody on it who is not amphibious and not an enemy; enchanters cast an **enchanted
-  sleep** on the spot catching the most enemy fighters, at least 3; shadow casters cast **darkness** on the spot
+  sleep** on the spot catching the most enemy fighters not yet in the fight, at least 3; shadow casters cast **darkness** on the spot
   blinding the most enemy shooters, at least 2; runesmiths carve a **rune of warding** under the spot warding the
   most of the player's soldiers in a fight, at least 3. Terrain spells are cast only by casters already in range of
   the line (as many as are, and the mana pays for, up to a group of three), so none walks into the fight; they stop
   the caster, so a caster walking where the player sent it, or with orders queued, is left to its walk. The rest
   are cast where the caster stands without stopping it. Spells cost their mana and waits as when cast by hand. The
   thresholds are the computer players' own.
+
+  **Holding a spell that would be wasted** (`Automation/CastSense.cs`, shared with the computer players): casters
+  time their spells with the rest of the side's fighters round them (its own and its allies', within 32 columns of a
+  caster) and hold a spell, and its mana, when it would do little:
+  - **the fight is won**: when the side's fighters there outweigh the enemy's 3 times over (hit points times damage
+    a second, so a few nearly beaten foes weigh little), no spell is cast at all and the mana is kept for the next fight;
+  - **sleep** goes only on enemies not yet in the fight: none within 3 columns (and 2 levels) of one of the side's
+    fighters, nor one a melee fighter of the side is going at. The next blow on a sleeper wakes it, so a sleep on the
+    brawl is wasted; on the enemy still coming it holds them out of the fight while the side fights the rest;
+  - **earth walls** are held while one of the mages knows Chasm: in open-field lab fights a wall shut off the side's own
+    archers' and mages' shots while the charge walked round its ends, and the same mana did far more as a chasm. A
+    caster with a wall and no chasm still raises it, but not while at least half as many of the side's melee fighters as
+    there are chargers stand by its shooters or out toward the charge (they meet it), not once they are already
+    fighting it (a wall would cut the fight in two), and not where it would rise within 2 columns of one of them.
+
+  Each caster on auto-cast keeps a note of why it last cast or held a spell (`AutomationSystem.CastNote`, not part of
+  the match's state); the auto-cast switch's tooltip shows the newest of the selected casters', with how long ago (the unit
+  panel is left as it was, so that it does not grow up over the world). A spell cast by hand always goes, and J switches auto-cast off for the selected casters. The
+  computer players use the same judgement: their mages open no chasm on a fight already won and raise no earth wall
+  with their own blades in front of their shooters, already fighting the charge or on the wall's line, and their
+  enchanters sleep only rivals not yet locked with their own soldiers. In 64 lab fights (8 kinds, 8 placings each) this
+  left the side on auto-cast better off in 7 kinds of fight; in a brawl already joined everywhere it kept the mana
+  rather than sleeping enemies that wake at once, and did slightly worse there. All the numbers are first guesses for
+  playtesting.
 
 `AutomationTests` has the issue's check: a town hall and five workers, given orders only at the start
 (all workers automatic, train workers on repeat, research farming), grow for 10 minutes without running out

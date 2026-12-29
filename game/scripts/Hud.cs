@@ -1659,10 +1659,7 @@ public partial class Hud : CanvasLayer
         _autoCastButton = MakeToolButton("Auto-cast: on  [J]");
         _autoCastButton.Name = "auto_cast";
         _autoCastButton.ToggleMode = false;
-        _autoCastButton.TooltipText = "The selected casters cast their spells on their own at good moments: a chasm under bunched enemies, " +
-            "an earth wall before a charge at your archers, a flood under enemy soldiers, an enchanted sleep, a pall of darkness on enemy " +
-            "shooters, a rune of warding under your soldiers in a fight. They pay mana and wait as when you cast by hand, never walk into " +
-            "the fight to cast, and leave a caster you sent somewhere to its walk. On from the start; J switches it for the selected casters.";
+        _autoCastButton.TooltipText = AutoCastTip;
         _autoCastButton.Pressed += () => _control.ToggleAutoCast();
         _autoCastButton.Visible = false;
         // Beside Set fire rather than a row of its own, so a selection with casters neither grows the panel up over the
@@ -4271,6 +4268,13 @@ public partial class Hud : CanvasLayer
             : "Curse of ruin  [Ctrl+R]");
     }
 
+    private const string AutoCastTip = "The selected casters cast their spells on their own at good moments: a chasm under bunched enemies, " +
+        "a flood under enemy soldiers, an enchanted sleep on enemies still coming, a pall of darkness on enemy shooters, a rune of " +
+        "warding under your soldiers in a fight. They hold a spell that would be wasted: none on a fight already won, no sleep on " +
+        "enemies locked with your soldiers (blows wake them), and the mana kept for a chasm rather than a wall. They pay mana and wait " +
+        "as when you cast by hand, never walk into the fight to cast, and leave a caster you sent somewhere to its walk; a spell you " +
+        "cast yourself always goes. The last reason any of them cast or held a spell is below. On from the start; J switches it for the selected casters.";
+
     /// <summary>The auto-cast switch: shown with casters selected that auto-cast can cast for; says whether they do.</summary>
     private void RefreshAutoCast()
     {
@@ -4282,6 +4286,13 @@ public partial class Hud : CanvasLayer
             if (_sim.Units.AutoCast[_sim.Units.IndexOf(id)]) on++;
         string state = on == casters.Count ? "on" : on == 0 ? "off" : $"{on} of {casters.Count}";
         _autoCastButton.Text = KeyBindings.Keys($"Auto-cast: {state} [J]");
+        // Why the casters last cast or held a spell on their own (AutomationSystem.CastNote), newest first.
+        string why = "";
+        long newest = -1;
+        foreach (int id in casters)
+            if (_sim.Automation.CastNote(id, out long at) is { } note && at > newest) (newest, why) = (at, note);
+        _autoCastButton.TooltipText = AutoCastTip
+            + (newest < 0 ? "" : $"\nLast: {why} ({(_sim.Tick - newest) / Simulation.TicksPerSecond}s ago)");
     }
 
     /// <summary>
