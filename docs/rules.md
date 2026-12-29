@@ -1228,7 +1228,8 @@ All the numbers are first guesses for playtesting.
   pour it like anyone (Hard already posts archers on its walls and by its gates). The unit panel of your unit on a wall
   says "boiling oil ready" or "heating oil" with the seconds left, and of a unit in it "burning in boiling oil". The game
   draws an iron pot over the edge tipping, the dark stream falling from its lip, a splash, and a pool burning under black
-  smoke that lights the wall (steaming in the rain) (`SiegeRenderer.cs`; `ui-oil-screenshots.sh`).
+  smoke that lights the wall (steaming in the rain) (`SiegeRenderer.cs`; `ui-oil-screenshots.sh`), and whoever is caught
+  in it on fire (`UnitRenderer.Burns.cs`; `ui-burn-screenshots.sh`).
 - **Damage in stages** (look only, `SiegeRenderer.cs`): a wall, gate or tower that has lost a quarter of what it can take
   shows hairline cracks across some of its faces, more and wider at half (branching) and at three quarters (with chips
   knocked out of the face and dust trickling off its top), and the blocks beside a gap knocked in it are always a stage

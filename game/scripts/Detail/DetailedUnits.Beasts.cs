@@ -1527,6 +1527,11 @@ public partial class DetailedUnits
             // Where it lies, for a lizard's that comes off (DetailedUnits.Tails.cs).
             if (b.TwoLegged && note != null) NoteTail(note, at + root.Of(joint[b.Tail]), root.Times(tail).Of(b.TailWay * (b.TailLength * _stump.Grown)));
         }
+        if (_tie)
+        {
+            var (withers, skull) = b.Necks.Length > 0 ? (joint[b.Necks[0].Lower], joint[b.Necks[0].Head]) : (joint[b.Neck], joint[b.Head]);
+            Tied[^1] = Tied[^1] with { Spined = true, Rump = at + root.Of(b.Tail >= 0 ? joint[b.Tail] : joint[b.Hind]), Withers = at + root.Of(withers), Skull = at + root.Of(skull) };
+        }
         if (b.Rider >= 0)
         {
             // Its rider, where it sits on the forequarters: upright for the most part however its mount is tipped under

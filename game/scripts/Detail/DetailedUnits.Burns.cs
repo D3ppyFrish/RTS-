@@ -27,8 +27,8 @@ public partial class DetailedUnits
     private const float CatchSeconds = 0.5f, CoughSeconds = 1.5f;
 
     /// <summary>For scripted tests: slaps at flames so far, and those that kicked about as they burnt to death.</summary>
-    private int _pats, _burntDown;
-    public string DescribeBurns() => $"flames_beaten={_pats} burnt_down={_burntDown}";
+    private int _pats;
+    public string DescribeBurns() => $"flames_beaten={_pats}";
 
     /// <summary>One slap at the flames: how far through it is (0..1..0: the hand on it at 1), which one, and at what (0 chest, 1 the other shoulder, 2 its side, 3 its thigh, 4 the back of its head).</summary>
     private static (float Near, int N, int At) Pat(int id, float time)
@@ -263,6 +263,24 @@ public partial class DetailedUnits
             j.RiderHeadYaw += 0.4f * toss2 * f;
         }
         (feel.Root, feel.Body) = (Math.Max(feel.Root, 28f), Math.Max(feel.Body, 23f));
+    }
+
+    /// <summary>
+    /// Where the frame of a machine drawn as <paramref name="model"/> is, so that it burns from end to end: standing at
+    /// <paramref name="at"/>, turned by <paramref name="yaw"/>, <paramref name="tall"/> metres high. Null for anything else.
+    /// </summary>
+    public Tie? Hull(string model, int id, Vector3 at, float yaw, float tall)
+    {
+        if (RigOf(model)?.Machine is not { } c) return null;
+        float front = c.FrontAxle > c.BackAxle ? c.FrontAxle : 0.4f * tall, back = c.FrontAxle > c.BackAxle ? c.BackAxle : -0.4f * tall;
+        float wide = c.Track > 0f ? c.Track : 0.3f * tall;
+        Vector3 ahead = new(MathF.Sin(yaw), 0f, MathF.Cos(yaw)), aside = new(ahead.Z, 0f, -ahead.X), axle = Vector3.Up * (0.2f * tall), deck = Vector3.Up * (0.5f * tall);
+        Vector3 fore = at + ahead * front, hind = at + ahead * back;
+        return new Tie(id, default, fore - aside * wide, fore - aside * wide + axle, fore + aside * wide, fore + aside * wide + axle, hind + deck, (fore + hind) * 0.5f + deck, fore + deck,
+            (fore + hind) * 0.5f + deck - aside * wide, (fore + hind) * 0.5f + deck + aside * wide, fore + ahead * (0.1f * tall) + deck * 1.5f, ahead, aside, wide, 0.4f * tall, tall, true)
+        {
+            Foot2 = hind - aside * wide, Knee2 = hind - aside * wide + axle, Foot3 = hind + aside * wide, Knee3 = hind + aside * wide + axle,
+        };
     }
 
     /// <summary>One on many legs on fire: rocking and jerking round on the spot, up on its legs and down again.</summary>

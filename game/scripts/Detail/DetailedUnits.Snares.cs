@@ -43,6 +43,11 @@ public partial class DetailedUnits
         public Vector3 Knee2 { get; init; }
         public Vector3 Foot3 { get; init; }
         public Vector3 Knee3 { get; init; }
+        /// <summary>Whether it is known how a beast's back lies: where its tail, its neck and its head join.</summary>
+        public bool Spined { get; init; }
+        public Vector3 Rump { get; init; }
+        public Vector3 Withers { get; init; }
+        public Vector3 Skull { get; init; }
         /// <summary>Whether someone rides it, and where that rider's hips and neck are.</summary>
         public bool Ridden { get; init; }
         public Vector3 Seat { get; init; }

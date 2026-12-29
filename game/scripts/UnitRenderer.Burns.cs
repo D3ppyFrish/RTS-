@@ -45,7 +45,7 @@ public partial class UnitRenderer
     private readonly List<int> _burntOut = new();
     /// <summary>Those a shot or a blast of fire has struck, by the tick it is seen to get to them.</summary>
     private readonly Dictionary<int, long> _litAt = new();
-    private readonly List<(int Id, DetailedUnits.Burn Burn, Vector3 At, float Yaw, float Ground, float Tall, bool Beast, Vector3 Way)> _burning = new();
+    private readonly List<(int Id, DetailedUnits.Burn Burn, Vector3 At, float Yaw, float Ground, float Tall, bool Beast, Vector3 Way, string Model)> _burning = new();
     private readonly List<Blaze> _blazes = new();
     private long _burnTick = -1;
     private bool _burnStep;
@@ -87,12 +87,14 @@ public partial class UnitRenderer
     public IReadOnlyList<Blaze> Blazes()
     {
         _blazes.Clear();
-        foreach (var (id, burn, at, stands, ground, tall, beast, way) in _burning)
+        foreach (var (id, burn, at, stands, ground, tall, beast, way, model) in _burning)
         {
             int k = _detail.Tied.FindIndex(t => t.Id == id);
             // (The dead too far off to tell lie along the ground.)
             bool lies = burn.Dead && burn.Dying >= 1f;
-            _blazes.Add(new Blaze(k >= 0 ? _detail.Tied[k] : StandIn(id, default, at, id >= 0 && id < _yawById.Length ? _yawById[id] : stands, lies ? 0.4f * tall : tall, beast || lies), burn, ground, way));
+            float yaw = !burn.Dead && id >= 0 && id < _yawById.Length ? _yawById[id] : stands, high = lies ? 0.4f * tall : tall;
+            var tie = k >= 0 ? _detail.Tied[k] : _detail.Hull(model, id, at, yaw, high) ?? StandIn(id, default, at, yaw, high, beast || lies);
+            _blazes.Add(new Blaze(tie, burn, ground, way));
         }
         return _blazes;
     }
@@ -124,8 +126,9 @@ public partial class UnitRenderer
             foreach (var (id, at) in _litAt) if (at < tick - 2 * Simulation.TicksPerSecond) _burntOut.Add(id);
             foreach (int id in _burntOut) _litAt.Remove(id);
         }
+        // (What was done in the tick the match stood at last time carries that tick.)
         var shots = _sim.Combat.Shots;
-        for (int k = shots.Count - 1; k >= 0 && shots[k].Tick > _burnTick; k--)
+        for (int k = shots.Count - 1; k >= 0 && shots[k].Tick >= _burnTick; k--)
         {
             var shot = shots[k];
             if (shot.Blocked || shot.Attacker <= 0 || u.IndexOf(shot.Attacker) is not (int by and >= 0)) continue;
@@ -136,7 +139,7 @@ public partial class UnitRenderer
             if (shot.Splash) LightRound(shot.ToX.ToFloat(), shot.ToZ.ToFloat(), def.Splash.ToFloat(), u.Owner[by], lands);
         }
         foreach (var l in _sim.Combat.Landings)
-            if (l.Tick > _burnTick && l.Move.Burns > 0)
+            if (l.Tick >= _burnTick && l.Move.Burns > 0)
                 LightRound(l.X.ToFloat(), l.Z.ToFloat(), l.Move.Radius.ToFloat(), u.IndexOf(l.Boss) is int b and >= 0 ? u.Owner[b] : -1, l.Tick);
         _burnTick = tick;
     }
@@ -248,7 +251,7 @@ public partial class UnitRenderer
 
     private void AddBurning(int id, in DetailedUnits.Burn burn, Vector3 at, float yaw, string model, Vector3 way)
     {
-        _burning.Add((id, burn, at, yaw, at.Y, _detail.Tall(model), _detail.OnFourLegs(model), way));
+        _burning.Add((id, burn, at, yaw, at.Y, _detail.Tall(model), _detail.OnFourLegs(model), way, model));
         _mostAlight = Math.Max(_mostAlight, _burning.Count);
     }
 

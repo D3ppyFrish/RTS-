@@ -69,9 +69,10 @@ public partial class CombatRenderer
                 var (foot, knee) = t.Leg(k / 4 % 4);
                 return ((knee + (t.Middle - knee) * 0.35f).Lerp(foot, 0.85f * r), t.Aside * side, 0.8f);
             }
-            if (k % 8 == 4) return (t.Breast.Lerp(t.Head, 0.2f + 0.9f * r) + Vector3.Up * (0.2f * t.Deep), Vector3.Up, 1.05f);
-            var spine = (t.Hips - t.Ahead * (0.25f * t.Deep)).Lerp(t.Breast + t.Ahead * (0.5f * t.Deep), r2);
-            var on = k % 4 == 0 ? Vector3.Up * (0.75f * t.Deep) : t.Aside * (side * 0.8f * t.Wide) + Vector3.Up * (0.3f * t.Deep);
+            var withers = t.Spined ? t.Withers : t.Breast + t.Ahead * (0.5f * t.Deep);
+            if (k % 8 == 4) return (withers.Lerp(t.Spined ? t.Skull : t.Head, 1.15f * r) + Vector3.Up * (0.3f * t.Deep), Vector3.Up, 1.05f);
+            var spine = (t.Spined ? t.Rump : t.Hips - t.Ahead * (0.25f * t.Deep)).Lerp(withers, r2);
+            var on = k % 4 == 0 ? Vector3.Up * ((t.Spined ? 0.4f : 0.75f) * t.Deep) : t.Aside * (side * 0.8f * t.Wide) + Vector3.Up * (0.3f * t.Deep);
             return (spine + on, on.Normalized(), 1.25f);
         }
         var across = t.Aside * (1.3f * t.Wide * (r2 - 0.5f));
@@ -119,7 +120,7 @@ public partial class CombatRenderer
             float length = big * size * (0.25f + 0.33f * r3 * r3) * (lies ? 0.85f : 1f) * grow;
             var lick = new Vector3(MathF.Sin(_time * 9f + k * 2.1f), 0f, MathF.Cos(_time * 8f + k * 1.7f)) * (0.12f * length);
             // Half of them on this side of it as it is seen, the rest behind.
-            var near = (_eye - at).Normalized() * ((k * 7 % 5 < 3 ? 0.10f : -0.02f) * big * size);
+            var near = (_eye - at).Normalized() * ((k * 7 % 5 < 3 ? 0.10f : -0.02f) * big * size + (t.Beast && k % 4 == 0 ? 0.55f * t.Wide : 0f));
             var foot = at + near + away * (0.012f * big) + Vector3.Up * (0.10f * big * u);
             var lean = (blown * 2.4f).LimitLength(1.35f) * length + lick + away * (0.10f * length);
             Tongue(foot, length * (1f - 0.35f * Math.Min(1f, pace * 0.35f)), big * size * (0.115f + 0.05f * r3), lean, 0.8f * grow, FireRed, Ember, FlameCore);
