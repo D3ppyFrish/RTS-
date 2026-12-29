@@ -198,7 +198,7 @@ public partial class Hud : CanvasLayer
     private Label _researchLabel = null!;
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
-    private HBoxContainer _scoutRow = null!, _fireRow = null!;
+    private HBoxContainer _scoutRow = null!, _fireRow = null!, _digRow = null!;
     private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _brandButton = null!, _caltropsButton = null!, _digInButton = null!, _digKindButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _autoCastButton = null!, _caveInButton = null!, _sabotageButton = null!, _undermineButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Label _governorReportLabel = null!;
@@ -1447,7 +1447,13 @@ public partial class Hud : CanvasLayer
                                  "Workers carry what they dig to storage; sappers dig twice as fast and leave it.";
         _digButton.Pressed += () => _control.ToggleDig();
         _digButton.Visible = false;
-        column.AddChild(_digButton);
+        _digButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        // Undermine goes beside Dig an area (made with the abilities below) rather than a row of its own, so selecting
+        // sappers neither grows the panel up over the build panel nor wider over the ground.
+        _digRow = new HBoxContainer { Visible = false };
+        _digRow.AddThemeConstantOverride("separation", 4);
+        _digRow.AddChild(_digButton);
+        column.AddChild(_digRow);
 
         _workerPrioritiesButton = MakeToolButton("Work priorities  [Ctrl+J]");
         _workerPrioritiesButton.Name = "worker_priorities";
@@ -1679,14 +1685,15 @@ public partial class Hud : CanvasLayer
         abilities.AddChild(_caveInButton);
         _undermineButton = MakeToolButton("Undermine  [Shift+M]");
         _undermineButton.Name = "undermine";
-        _undermineButton.Icon = UiIcons.Get("undermine");
+        // No icon, like Dig an area beside it: an icon makes the row taller, and the panel would grow up over the build panel.
         _undermineButton.TooltipText = "Click an enemy wall, gate or tower: the selected sappers dig a mine gallery under it from outside, " +
             $"prop it with timber ({EconomySystem.PropWood} wood a prop) and, once it is dug, fire the props. {EconomySystem.PropBurnTicks / Simulation.TicksPerSecond} " +
             "seconds later they burn through and the wall above comes down. The defenders may hear the digging: if they break into the gallery, " +
             "or water gets in, the props are spoilt. Up to " + EconomySystem.GalleryCrew + " sappers dig one gallery.";
         _undermineButton.Pressed += () => _control.ToggleUndermine();
         _undermineButton.Visible = false;
-        abilities.AddChild(_undermineButton);
+        _undermineButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _digRow.AddChild(_undermineButton);
         var sabotage = _sim.Content.Combat.Sabotage;
         _sabotageButton = MakeToolButton("Sabotage  [Ctrl+N]");
         _sabotageButton.Name = "sabotage";
@@ -4626,6 +4633,7 @@ public partial class Hud : CanvasLayer
         _prospectButton.SetPressedNoSignal(_control.Tool == PlayerControl.ToolMode.Prospect);
         _kindleButton.Visible = _control.OwnKindlers().Count > 0 || _control.Tool == PlayerControl.ToolMode.Kindle;
         _fireRow.Visible = _kindleButton.Visible || _autoCastButton.Visible;
+        _digRow.Visible = _digButton.Visible || _undermineButton.Visible;
         _kindleButton.SetPressedNoSignal(_control.Tool == PlayerControl.ToolMode.Kindle);
         RefreshEvolveRows();
         RefreshSkillRow();
