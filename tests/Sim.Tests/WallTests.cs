@@ -222,6 +222,32 @@ public class WallTests
         Assert.Equal(UnitOrder.Idle, sim.Units.Order[Index(sim, enemy)]);
     }
 
+    /// <summary>
+    /// An enemy sent from far off at a place inside a ring of wall with a gate walks up to the wall, as near as it can get.
+    /// Before, its search for the nearest place it could get to went in through the owner's gate, which is shut to it, so it
+    /// took a place inside as the nearest, found no way there and stood where it was: a computer player's wave of fifty
+    /// stood at home for twelve minutes, sent at a walled town hall across the map (seed 6 of ai-ffa, issue #614).
+    /// </summary>
+    [Fact]
+    public void AnEnemySentFromFarOffAtAPlaceInsideAWalledTownWalksUpToTheWall()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(192, 16, 192, Ground));
+        Ring(sim, 0, gate: true);
+        var ids = new int[4];
+        for (int k = 0; k < ids.Length; k++) ids[k] = sim.SpawnUnit(1, "spearman", 160 + k, 170);
+        sim.Schedule(0, new MoveCommand(1, ids, 35, 35));
+        sim.Schedule(0, new AttackMoveCommand(1, new[] { ids[3] }, 35, 35));
+        sim.Step();
+        RunUntil(sim, () => ids.All(id => sim.Units.Order[Index(sim, id)] == UnitOrder.Idle), 90 * Tps, "them to stop");
+        foreach (int id in ids)
+        {
+            int i = Index(sim, id);
+            int d = IntMath.Distance(sim.Units.X[i].FloorToInt(), sim.Units.Z[i].FloorToInt(), 35, 35);
+            Assert.True(d <= 12, $"stopped {d} columns from the middle of the ring");
+            Assert.False(Inside(sim, id));
+        }
+    }
+
     [Fact]
     public void ABreachedWallFallsInPiecesAndLetsTheEnemyIn()
     {

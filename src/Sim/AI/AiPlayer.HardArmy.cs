@@ -285,7 +285,7 @@ public sealed partial class AiPlayer
                 RotateWave(sim, issue); // swapping out the wounded at the front (AiPlayer.Rotation.cs)
                 Micro(sim, _wave, issue);
                 Reinforce(sim, home, issue);
-                if (TollWave(sim, issue) || IceCross(sim, issue) || Ferry(sim, issue) || ShadowStepWave(sim, issue) || Marching(sim, issue) || Seeking(sim, hall, issue)) return;
+                if (TollWave(sim, issue) || IceCross(sim, issue) || Ferry(sim, issue) || ShadowStepWave(sim, issue) || Marching(sim, issue) || Seeking(sim, hall, issue) || BreakThrough(sim, issue)) return;
             }
             else Doing = "lair";
             StepWave(sim, hall, issue);

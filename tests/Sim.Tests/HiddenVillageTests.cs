@@ -244,4 +244,39 @@ public class HiddenVillageTests
             Assert.True(Play(sim, new[] { ai }, () => ai.KnowsEnemyHall, 90 * Tps), $"{level} to find the hidden town hall");
         }
     }
+
+    /// <summary>
+    /// Hard's wave looking for a hidden village is done with a place once it has gone there, and goes on to the next. Before,
+    /// a place it had seen from afar counted as looked at, and as not looked at too (only its scout going there made it so),
+    /// so the wave was sent to the same place again and again: on seed 4 of ai-ffa a wave of thirty stood on one spot for the
+    /// last eight minutes of the match (issue #614).
+    /// </summary>
+    [Fact]
+    public void HardsWaveLookingForAHiddenVillageGoesOnFromEachPlace()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(192, 16, 192, Ground));
+        sim.SetFaction(0, "settlers");
+        sim.SetFaction(1, "kage");
+        sim.Map.Starts.Add(new StartArea(0, 20, Stand, 96));
+        sim.Map.Starts.Add(new StartArea(1, 166, Stand, 130)); // not where it guesses: it has to look round there
+        sim.PlaceStartingBuildings();
+        sim.Fog = true;
+        sim.TestMode = true;
+        // A house of theirs on its own, by a watchtower of its own: the wave goes for that, razes it and looks for the rest.
+        var own = sim.Economy.TownHall(0)!;
+        var (hx, hz) = (own.X + own.Def.SizeX / 2, own.Z + own.Def.SizeZ / 2);
+        var house = Place(sim, 1, "house", 191 - hx - 2, 191 - hz - 12); // by the place across the map, where it guesses their town is
+        Place(sim, 0, "watchtower", 191 - hx - 6, 191 - hz - 12);
+        // Nobody fast enough to scout with: its crystal lens gives it the look at their house it waits for before a wave.
+        Place(sim, 0, "crystal_lens", 30, 120);
+        for (int k = 0; k < 12; k++) sim.SpawnUnit(0, "spearman", 8 + k % 20, 108 + k / 20, Stand);
+        var ai = new AiPlayer(0, 1, AiLevel.Hard) { JointAttacks = false };
+        string Story() => string.Join("\n", ai.Journal.Select(j => $"{j.Tick / Tps}s {j.Text}"));
+        // It takes them to have at least the army it started with: the rest come after.
+        Play(sim, new[] { ai }, () => false, Tps);
+        for (int k = 12; k < 40; k++) sim.SpawnUnit(0, "spearman", 8 + k % 20, 108 + k / 20, Stand);
+        Assert.True(Play(sim, new[] { ai }, () => ai.Journal.Any(j => j.Text.Contains("its wave looks for the rest")), 3 * 60 * Tps), Story());
+        Assert.Null(sim.Buildings.Get(house.Id));
+        Assert.True(Play(sim, new[] { ai }, () => ai.KnowsEnemyHall, 5 * 60 * Tps), Story());
+    }
 }
