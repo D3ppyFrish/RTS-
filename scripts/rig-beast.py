@@ -142,7 +142,7 @@ BEASTS = {'wolf': {'tail_to': 0.33}, 'boar': {'head': 0.2}, 'deer': {'nose_under
           'wolf_rider': {'rider': True}, 'tusker': {'rider': True}, 'wild_huntsman': {'rider': True},
           'centaur_archer': {'torso': True}, 'centaur_lancer': {'torso': True},
           'war_mammoth': {'load': True, 'tail': 0.15}, 'swamp_leviathan': {'load': True, 'tail_to': 0.3},
-          'hydra': {'heads': 3}, 'raptor_rider': {'rider': True, 'rider_tail': True, 'arms': True, 'join': 4}}
+          'hydra': {'heads': 3}, 'basilisk': {'tail_to': 0.45}, 'raptor_rider': {'rider': True, 'rider_tail': True, 'arms': True, 'join': 4}}
 
 
 def geodesic(mask, seeds):

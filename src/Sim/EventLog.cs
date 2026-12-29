@@ -682,6 +682,15 @@ public enum GameEventKind : byte
     /// how many soldiers the reserve has.
     /// </summary>
     ArmyReserve,
+    /// <summary>
+    /// A basilisk has fixed its stare on the player's unit (see <c>Units/CombatSystem.Gaze.cs</c>): (x, y, z) is the unit,
+    /// <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> the basilisk's unit type.
+    /// </summary>
+    BasiliskStare,
+    /// <summary>The player's unit was turned to stone by a basilisk: (x, y, z) is the statue, <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> its unit type.</summary>
+    TurnedToStone,
+    /// <summary>One of the player's statues was left too long and crumbled: (x, y, z) is where, <see cref="GameEvent.Def"/> its unit type.</summary>
+    StatueCrumbled,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -953,6 +962,14 @@ public sealed partial class EventLog
 
     internal void VaultFound(int player, World.AncientRuin vault, bool told) =>
         Add(player, GameEventKind.VaultFound, vault.X, vault.Y + 1, vault.Z, 0, vault.Index, told ? 1 : 0);
+
+    /// <summary>A basilisk's stare on the player's unit <paramref name="unit"/> (Units/CombatSystem.Gaze.cs): fixed on it, turning it to stone, or its statue crumbling.</summary>
+    internal void Stone(int player, GameEventKind kind, int x, int y, int z, int unit, int def)
+    {
+        // A stare is told as an attack is, once a place every few seconds.
+        if (kind == GameEventKind.BasiliskStare && !Throttle(player, x, z)) return;
+        Add(player, kind, x, y, z, unit, def);
+    }
 
     /// <summary>A treasure chest's moment for the player (Units/MonsterSystem.Mimics.cs): opened, sprung, spotted or a mimic slain.</summary>
     internal void Chest(int player, GameEventKind kind, Units.TreasureChest chest, int x, int y, int z, int unitId) =>

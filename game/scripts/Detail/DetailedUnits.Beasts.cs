@@ -885,6 +885,7 @@ public partial class DetailedUnits
                 j.RiderYaw = Mix(j.RiderYaw, 0f, f);
             }
         }
+        if (m.Glare > 0f && m.Death == null) Glare(b, in m, time, id, ref j);
         if (m.Fright.Any && m.Death == null) PanicBeast(rig, b, in m, time, id, ref j, ref feel);
         if (m.Snare.Any && m.Death == null) SnareBeast(rig, b, in m, time, id, ref j, ref feel);
         if (m.Death is { } death) DyingBeast(b, death, id, ref j, ref feel);

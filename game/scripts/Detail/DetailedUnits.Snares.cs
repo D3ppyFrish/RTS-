@@ -15,7 +15,7 @@ namespace Rts.Game.Detail;
 // UnitRenderer.Snares.cs's say.
 public partial class DetailedUnits
 {
-    public enum SnareKind { None, Web, Roots, Ice, Sand }
+    public enum SnareKind { None, Web, Roots, Ice, Sand, Stone }
 
     /// <summary>
     /// What holds a unit: how fast (<paramref name="Hold"/>, 0..1), the seconds since it was caught and until it is let
@@ -204,7 +204,7 @@ public partial class DetailedUnits
     private static void SnareBeast(Rig rig, Beast b, in Motion m, float time, int id, ref BeastPose j, ref Feel feel)
     {
         var snare = m.Snare;
-        if (snare.Kind == SnareKind.Ice) return;
+        if (snare.Kind is SnareKind.Ice or SnareKind.Stone) return;
         float k = Math.Clamp(snare.Hold, 0f, 1f), s = Math.Clamp(m.Stride, 0f, 1f), leg = b.LegLength, size = rig.Size, calm = 1f - 0.7f * m.Fight;
         var (pull, bout) = Heaving(id, snare.Since);
         float way = ((bout + id) & 1) == 0 ? 1f : -1f, toss = MathF.Sin(time * 11f + id * 1.3f), tremble = pull * MathF.Sin(time * 39f + id);
@@ -253,7 +253,7 @@ public partial class DetailedUnits
     private static void SnareCrawler(Rig rig, in Motion m, float leg, float time, int id, ref CrawlerPose j)
     {
         var snare = m.Snare;
-        if (snare.Kind == SnareKind.Ice) return;
+        if (snare.Kind is SnareKind.Ice or SnareKind.Stone) return;
         float k = Math.Clamp(snare.Hold, 0f, 1f) * (1f - 0.5f * m.Fight), size = rig.Size, burst = Burst(snare.Freed);
         var (pull, bout) = Heaving(id, snare.Since);
         float way = ((bout + id) & 1) == 0 ? 1f : -1f, tremble = pull * MathF.Sin(time * 43f + id);
@@ -270,12 +270,13 @@ public partial class DetailedUnits
     }
 
     /// <summary>
-    /// One fast in the ice stays as it was the moment it was struck: <paramref name="pose"/> is put back to that, but for
-    /// a shudder as the ice is about to let it go. Out of it, it goes on from there.
+    /// One fast in the ice, or turned to stone by a basilisk's stare, stays as it was the moment it was struck:
+    /// <paramref name="pose"/> is put back to that, but for a shudder as the ice is about to let it go or as its friends
+    /// chip the stone off it. Out of it, it goes on from there.
     /// </summary>
     private void Stiffen(Puppet puppet, in Motion m, float time, int id, ref Pose pose)
     {
-        if (m.Snare.Kind != SnareKind.Ice || m.Snare.Hold <= 0f || m.Death != null)
+        if (m.Snare.Kind is not (SnareKind.Ice or SnareKind.Stone) || m.Snare.Hold <= 0f || m.Death != null)
         {
             if (!puppet.Iced) return;
             puppet.Iced = false;
@@ -289,7 +290,7 @@ public partial class DetailedUnits
             _iced++;
         }
         pose = puppet.IcePose;
-        float shake = MathF.Sin(time * 53f + id) * (0.15f + 0.85f * Ease(Seg(0.9f - m.Snare.Left, 0f, 0.8f)));
+        float shake = MathF.Sin(time * 53f + id) * ((m.Snare.Kind == SnareKind.Stone ? 0f : 0.15f) + 0.85f * Ease(Seg(0.9f - m.Snare.Left, 0f, 0.8f)));
         pose.Roll += 0.014f * shake;
         pose.Nod += 0.02f * shake;
         pose.Twist += 0.016f * shake;

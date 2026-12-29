@@ -153,6 +153,12 @@ public static partial class UnitModels
     private static readonly Color SoulFire = new(0.72f, 0.45f, 1f);
     private static readonly Color RisenFlesh = new(0.64f, 0.68f, 0.55f);
     private static readonly Color RisenRag = new(0.52f, 0.44f, 0.32f);
+    private static readonly Color BasiliskScale = new(0.38f, 0.47f, 0.33f);
+    private static readonly Color BasiliskDark = new(0.24f, 0.31f, 0.22f);
+    private static readonly Color BasiliskBelly = new(0.78f, 0.74f, 0.5f);
+    private static readonly Color BasiliskCrown = new(0.85f, 0.75f, 0.44f);
+    private static readonly Color BasiliskFrill = new(0.69f, 0.24f, 0.2f);
+    private static readonly Color BasiliskEye = new(0.47f, 1f, 0.43f);
     private static readonly Color HydraScale = new(0.22f, 0.42f, 0.26f);
     private static readonly Color KrakenSkin = new(0.42f, 0.13f, 0.30f);
     private static readonly Color KrakenDark = new(0.26f, 0.07f, 0.19f);
@@ -1654,6 +1660,34 @@ public static partial class UnitModels
             .Box(6, 0, 6, 14, 1, 7, KrakenDark).Box(-14, 0, 6, -7, 1, 7, KrakenSkin)
             .Box(6, 0, -8, 14, 1, -7, KrakenSkin).Box(-14, 0, -8, -7, 1, -7, KrakenDark)
             .Box(-1, 2, 9, 0, 2, 18, KrakenSucker).Box(9, 2, -1, 18, 2, 0, KrakenSucker),
+        // The basilisk: a great grey-green lizard low on four splayed legs, a pale belly, a ridge of dark spines down
+        // its back and long tail, a crown of bone spines round its skull, a red frill fanned round its throat and eyes
+        // of green fire (lit). Close up: the low-poly model of scripts/restyle/basilisk.py.
+        "basilisk" => new Builder()
+            .Box(-13, 0, 6, -10, 2, 10, BasiliskDark).Box(9, 0, 6, 12, 2, 10, BasiliskDark)       // feet, splayed out
+            .Box(-13, 0, -9, -10, 2, -5, BasiliskDark).Box(9, 0, -9, 12, 2, -5, BasiliskDark)
+            .Box(-12, 3, 6, -7, 6, 9, BasiliskScale).Box(6, 3, 6, 11, 6, 9, BasiliskScale)       // elbows and knees high
+            .Box(-12, 3, -9, -7, 6, -6, BasiliskScale).Box(6, 3, -9, 11, 6, -6, BasiliskScale)
+            .Box(-13, 0, 11, -13, 0, 11, Dark).Box(12, 0, 11, 12, 0, 11, Dark)                    // claws
+            .Box(-7, 2, -12, 6, 9, 12, BasiliskScale)                                            // the long barrel
+            .Box(-6, 1, -10, 5, 1, 10, BasiliskBelly)                                            // its pale belly
+            .Box(-1, 10, -12, 0, 11, 12, BasiliskDark)                                           // the ridge of its back
+            .Box(-1, 12, -8, 0, 12, -8, BasiliskDark).Box(-1, 12, -3, 0, 13, -3, BasiliskDark)    // spines on it
+            .Box(-1, 12, 2, 0, 13, 2, BasiliskDark).Box(-1, 12, 7, 0, 12, 7, BasiliskDark)
+            .Box(-4, 3, -19, 3, 7, -13, BasiliskScale).Box(-3, 2, -26, 2, 5, -20, BasiliskScale)  // the tail, tapering
+            .Box(-2, 1, -32, 1, 3, -27, BasiliskDark).Box(-1, 1, -36, 0, 1, -33, BasiliskDark)
+            .Box(-4, 5, 13, 3, 10, 16, BasiliskScale)                                            // the neck
+            .Box(-3, 5, 13, 2, 6, 16, BasiliskBelly)
+            .Box(-11, 3, 15, 10, 14, 15, BasiliskFrill)                                          // the frill round its throat
+            .Box(-11, 3, 15, -11, 14, 15, Dark).Box(10, 3, 15, 10, 14, 15, Dark).Box(-11, 14, 15, 10, 14, 15, Dark)
+            .Box(-4, 7, 16, 3, 12, 21, BasiliskScale)                                            // the skull
+            .Box(-3, 7, 22, 2, 10, 26, BasiliskScale).Box(-3, 6, 16, 2, 6, 25, BasiliskBelly)    // snout and jaw
+            .Box(-3, 7, 24, -3, 7, 26, Bone).Box(2, 7, 24, 2, 7, 26, Bone)                        // teeth
+            .Box(-5, 10, 19, -5, 11, 20, BasiliskEye).Box(4, 10, 19, 4, 11, 20, BasiliskEye)      // eyes of green fire
+            .Box(-4, 13, 16, -4, 15, 16, BasiliskCrown).Box(-2, 13, 16, -2, 17, 15, BasiliskCrown) // the crown of spines
+            .Box(1, 13, 16, 1, 17, 15, BasiliskCrown).Box(3, 13, 16, 3, 15, 16, BasiliskCrown)
+            .Box(-4, 13, 17, 3, 13, 18, BasiliskCrown)
+            .Box(-6, 9, -8, 5, 9, -6, TeamDark),                                                 // a band, once it is someone's
         "hydra" => new Builder()
             .Box(-10, 0, 3, -6, 6, 7, HydraDark).Box(5, 0, 3, 9, 6, 7, HydraDark)              // front legs
             .Box(-10, 0, -9, -6, 6, -5, HydraDark).Box(5, 0, -9, 9, 6, -5, HydraDark)          // hind legs

@@ -222,7 +222,7 @@ public sealed partial class CombatSystem
         u.GazeLeft[i] = gaze.WarnTicks + gaze.StareTicks;
         Stares++;
         Shift(i, ShiftKind.Warned);
-        _sim.Events.UnitAttacked(u.Owner[victim], u.Owner[i], u.X[victim].FloorToInt(), u.Y[victim], u.Z[victim].FloorToInt(), u.Id[victim], u.Def[victim]);
+        _sim.Events.Stone(u.Owner[victim], GameEventKind.BasiliskStare, u.X[victim].FloorToInt(), u.Y[victim], u.Z[victim].FloorToInt(), u.Id[victim], u.Def[i]);
         DodgeGaze(i, gaze);
     }
 
@@ -359,6 +359,7 @@ public sealed partial class CombatSystem
         Hold(j);
         Petrifications++;
         Shift(j, ShiftKind.Petrified);
+        _sim.Events.Stone(u.Owner[j], GameEventKind.TurnedToStone, u.X[j].FloorToInt(), u.Y[j], u.Z[j].FloorToInt(), u.Id[j], u.Def[j]);
         // Whatever stared at it looks for someone else.
         for (int k = 0; k < u.Count; k++)
             if (u.Target[k] == u.Id[j]) u.ClearCombat(k);
@@ -559,6 +560,7 @@ public sealed partial class CombatSystem
     {
         StatuesCrumbled++;
         Shift(j, ShiftKind.Crumbled);
+        _sim.Events.Stone(U.Owner[j], GameEventKind.StatueCrumbled, U.X[j].FloorToInt(), U.Y[j], U.Z[j].FloorToInt(), U.Id[j], U.Def[j]);
     }
 
     private void HashGaze(Action<long> mix)
