@@ -81,7 +81,9 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   the building it came from trains. It grows from its middle, half the extra columns on each side (the odd
   one on the far side), so it needs room round it: the new footprint must be on the map, keep the one-column
   gap from other buildings and from city-states, and the new ground must be within a block of the
-  building's level with nothing solid over it (the same as putting it down there). It is paid for when it is
+  building's level with nothing solid over it (the same as putting it down there). Rubble lying on the new ground
+  does not count: it is cleared away as the building grows over it (issue #726: a road the enemy tore up beside a
+  town hall left one block of stone rubble that kept the hall from growing for the rest of the match). It is paid for when it is
   ordered, and is builders' work; meanwhile the building works as it is, and nothing can be put on the ground
   it is to grow onto. Once the work is done, idle units on that ground are sent off it (it waits up to 10
   seconds for them), then the old building comes down and the new one stands whole on the levelled ground.
@@ -1685,6 +1687,14 @@ its commands played back ends the same. An order of the player's always comes fi
   nearest free quarry or mine of that good, else to the nearest block of it. Left alone, as for calls to a site:
   workers you hold, sent to work yourself, taking cover or on their way to another town. Once the building is paid
   for they stay at the new good until the next shortfall moves them on. The numbers are first guesses for playtesting.
+  **Food and goods to spare** (issue #726, `AutomationSystem.GovernorGather.cs`, `GovernorPlentyTests`): playing a
+  spread of seeds, most governed towns held 4,000 to 8,000 food by minute 30 with 24 of their 30 workers farming,
+  while the stone their next hall waited on came in from three quarrymen. So while a governed town holds 1,000 food
+  or more (`FarmPlenty`) its farms take no new workers and are not upgraded, and a governor saving up may move a
+  farmer too (counting farmers as food gatherers). When it is not saving, on each look it moves one gatherer (a
+  farmer, or one gathering block by block) off a good the town holds 2,000 or more of (`Glut`) to the good most
+  needed, while that good is under 500: the first, most needed first, with a free quarry or a block in reach. Once
+  food runs under 1,000 the farms fill again. First guesses for playtesting.
   **Walls** (issue #317, `AutomationSystem.GovernorWalls.cs`): once a Defence governor wants nothing else
   (its barracks and watchtowers are up) and you have 12 workers, it walls the town: a square 28 columns out
   from the hall's middle, just outside the town, so nothing it builds stands in the way. It lays a side at a
@@ -1718,7 +1728,7 @@ its commands played back ends the same. An order of the player's always comes fi
   smelters; Defence at storehouses (a warehouse cannot be captured or burned), barracks, the hall, houses, farms
   and smelters. The hall is always worth growing (a great hall, then a castle keep, then a citadel once there is cut
   stone to spare: a governor puts up no mason's yard itself); a house only while fewer than
-  8 places are free in your housing; a farm while every farm place is worked; a barracks under Army or Defence, or
+  8 places are free in your housing; a farm while every farm place is worked and the town holds under 1,000 food; a barracks under Army or Defence, or
   for a Growth governor in On mode keeping its guard; a storehouse under Defence or once you have seen an enemy
   building; a smelter while 40 iron ore waits in store. Of a kind, the one nearest the hall goes first; one with no
   room to grow is passed over, and a tier you lack the tech for (masonry for a manor, a castle keep, a citadel or a
@@ -1732,7 +1742,12 @@ its commands played back ends the same. An order of the player's always comes fi
   nothing else to do no longer only waits for spare goods: it picks the next upgrade the same way and saves for it,
   its report saying "Saving for a great hall: 130 stone short", moving gatherers onto the good it lacks, and orders
   it as soon as it can pay (keeping any reserve you set) rather than once there is 100 wood to spare. While a stone
-  goal is short it wants a quarry until it has the goal's stone plus the reserve in hand, not only under 40 stone.
+  goal is short it wants a quarry until it has the goal's stone plus the reserve in hand, not only under 40 stone,
+  and while every quarry it has is fully worked it puts up another, up to 3 (`GoalQuarries`), while all their places
+  come to no more than a third of its workers (issue #726: a great hall took six and a half minutes to save 106
+  stone with three quarrymen and no stone in reach). If the hall has no room to grow into its next tier (raised
+  ground or a building beside it) and the town has nothing else to grow, the report says "No room to grow into a
+  great hall" (`GovernorTask.Cramped`) rather than "Watching".
   A goal that needs a good no worker gathers (cut stone for a citadel) is passed over. While its upgrade goes up the
   report says "Upgrading to a great hall". Once the hall's next tier waits on a tech (masonry for the castle keep),
   that tech is recommended in the research alert, and researched for it if you let the governor research. Found by

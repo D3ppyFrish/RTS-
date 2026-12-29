@@ -42,6 +42,11 @@ public enum GovernorTask
     /// no forester's lodge it can put up: only clearing the den helps.
     /// </summary>
     Blocked,
+    /// <summary>
+    /// The staffed town's hall cannot grow into its next tier (<see cref="GovernorReport.Building"/>): ground or a
+    /// building is in the way beside it (issue #726), so the player has to clear it.
+    /// </summary>
+    Cramped,
 }
 
 /// <summary>

@@ -194,6 +194,9 @@ public sealed partial class AutomationSystem
 
         TendForest(hall, s, cx, cz); // foresters while wood is short, and the den keeping the town from the woods (AutomationSystem.GovernorWood.cs)
 
+        if (!saving && !(_reports.TryGetValue(hall.Id, out var now) && now.Task == GovernorTask.Saving && now.Tick == _sim.Tick))
+            EaseGlut(p, hall); // gatherers off a good piled up, to one the town is short of (AutomationSystem.GovernorGather.cs)
+
         DefendTown(hall, focus, cx, cz); // town guard, alarm and calls for help (AutomationSystem.TownDefence.cs)
 
         if (saving) return;

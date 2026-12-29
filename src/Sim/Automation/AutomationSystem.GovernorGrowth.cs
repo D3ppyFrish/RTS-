@@ -28,6 +28,10 @@ namespace Rts.Sim.Automation;
 ///   goal is short of iron the governor puts up a smelter if the town has none (see <see cref="WantsSmelterFor"/>), its
 ///   gatherers dig iron ore (a smelter makes ore worth gathering, see <see cref="Needs"/>), and the report says it is
 ///   saving for the goal. A smelter it cannot build yet is waited for: "Waiting for you to research Smelting".
+/// - **Room for it** (issue #726: on seed 3 a hall stayed a town hall from minute 13 to 30, the report reading
+///   "Watching", because one block of rubble from a road the enemy tore up lay beside it): rubble no longer keeps a
+///   building from growing (it is cleared as the building grows over it), and a hall with no room to grow for any
+///   other reason (a rise in the ground, a building beside it) says so: "No room to grow into a great hall".
 /// </summary>
 public sealed partial class AutomationSystem
 {
@@ -90,7 +94,7 @@ public sealed partial class AutomationSystem
             Note(hall, s, GovernorTask.Upgrading, growing);
             return true;
         }
-        if (UpgradeGoal(p, hall, s, cx, cz) is not ({ } b, { } to)) return WaitForSmelter(p, hall, s);
+        if (UpgradeGoal(p, hall, s, cx, cz) is not ({ } b, { } to)) return WaitForSmelter(p, hall, s) || NoteCramped(p, hall, s, cx, cz);
         if (Economy.CanAffordKeeping(p, to.Cost))
         {
             Issue(new UpgradeCommand(p, Array.Empty<int>(), b.Id, Stretch: false));
@@ -120,6 +124,18 @@ public sealed partial class AutomationSystem
             if ((tech = FirstMissing(p, want)) != null) break;
         if (tech == null) return false;
         Note(hall, s, GovernorTask.Waiting, smelter, tech: tech);
+        return true;
+    }
+
+    /// <summary>
+    /// When the staffed town's hall has no room to grow into its next tier (ground or a building in the way beside it)
+    /// and the town has nothing else to grow, notes that (rather than "Watching", issue #726). True if so.
+    /// </summary>
+    private bool NoteCramped(int p, Building hall, Stats s, int cx, int cz)
+    {
+        if (!Staffed(hall, s) || hall.Def.Upgrade is not { } next || !Economy.Unlocked(p, next) || UpgradeGoingUp(p, cx, cz)) return false;
+        if (Economy.CanUpgrade(hall) != PlaceResult.Blocked) return false;
+        Note(hall, s, GovernorTask.Cramped, next);
         return true;
     }
 

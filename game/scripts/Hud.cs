@@ -3691,6 +3691,7 @@ public partial class Hud : CanvasLayer
                 : "Planting trees at the forester's lodge to keep the town in wood",
             GovernorTask.Blocked => r.Den != null ? $"Short of wood: {DenWords(r.Den)} keeps the workers from the woods. Clear it to cut there"
                 : "Short of wood",
+            GovernorTask.Cramped => $"No room to grow into {what}: raised ground or a building is in the way beside the hall. Clear it so the town can grow",
             GovernorTask.Rebuilding => $"Putting back the {r.Building?.Name.ToLowerInvariant() ?? "building"} the town lost",
             GovernorTask.Walling => "Walling the town",
             GovernorTask.Upgrading => r.Building != null ? $"Upgrading to {what}" : "Upgrading the town's buildings out of spare goods",
