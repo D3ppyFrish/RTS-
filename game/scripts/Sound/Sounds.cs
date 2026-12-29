@@ -950,6 +950,13 @@ public partial class Sounds : Node3D
             case GameEventKind.ArmyCallsHelp:
                 PlayUi(Sfx.HelpHorn, 0.75f, minGap: 8);
                 break;
+            case GameEventKind.ArmyReserve when e.Def / 16 == (int)ReserveNews.Goes:
+                PlayUi(Sfx.HelpHorn, 0.6f, minGap: 6);
+                break;
+            case GameEventKind.ArmyReserve:
+                PlayUi(Sfx.ComboHorn, 0.85f, minGap: 3);
+                _intensity = Math.Max(_intensity, 0.7f);
+                break;
             case GameEventKind.ArmyFlankStrike:
                 PlayUi(Sfx.ComboHorn, 0.8f, minGap: 3);
                 _intensity = Math.Max(_intensity, 0.6f);

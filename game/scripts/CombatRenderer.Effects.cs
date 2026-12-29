@@ -630,6 +630,7 @@ void fragment() {
         DrawLoaded();
         DrawPowers(); // faction powers coming down and landing (CombatRenderer.Powers.cs)
         DrawTrolls(now); // firebrands, seared trolls, trolls' wounds closing and the bridge's toll changing hands (CombatRenderer.Trolls.cs)
+        DrawReserves(); // armies' reserves going round the enemy and falling on them (CombatRenderer.Reserve.cs)
         DrawCovens(); // witch covens brewing, their curses landing and lying on towns, the hexed (CombatRenderer.Coven.cs)
         DrawColossi(); // colossi coming and toppling (CombatRenderer.Colossi.cs)
         DrawBossFalls(alpha); // bosses brought down: shock, dust, debris, what they are made of (CombatRenderer.BossFalls.cs)

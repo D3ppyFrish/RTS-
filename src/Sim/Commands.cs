@@ -658,6 +658,9 @@ public sealed record ArmyLearnCommand(int PlayerId, int Army, bool On) : Command
 /// </summary>
 public sealed record ArmyRotateCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
+/// <summary>Turns holding back a reserve on or off for one of the player's armies (see <c>Units/ArmySystem.Reserve.cs</c>).</summary>
+public sealed record ArmyReserveCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
 /// <summary>
 /// Marks the player's soldiers as stepped back behind the line (on) or back in it (off): one stepped back chases nobody from
 /// where it rests (see ArmySystem.Rotation.cs). Computer players' waves swap out their wounded with it. Not a

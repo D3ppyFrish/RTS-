@@ -554,16 +554,19 @@ public sealed partial class ArmySystem
     /// for) or a flank, whichever it gets to soonest without walking through them, the rear let be <see cref="RearBonus"/>
     /// columns further. With every way through them, the nearest.
     /// </summary>
-    private FlankSide PickFlank(Army b, int ex, int ez)
+    private FlankSide PickFlank(Army b, int ex, int ez) => PickFlank(b.PosX, b.PosZ, b.FaceDX, b.FaceDZ, ex, ez);
+
+    /// <summary><see cref="PickFlank(Army, int, int)"/> for whoever comes from (x, z), the enemy's front facing (faceDX, faceDZ) (1024 a column).</summary>
+    private FlankSide PickFlank(int x, int z, int faceDX, int faceDZ, int ex, int ez)
     {
         FlankSide best = FlankSide.Rear, nearest = FlankSide.Rear;
         long bestD = long.MaxValue, nearestD = long.MaxValue;
         foreach (var side in new[] { FlankSide.Rear, FlankSide.Left, FlankSide.Right })
         {
-            var (fx, fz) = FlankSpot(b, side, ex, ez);
-            long d = IntMath.ISqrt(Dist2(b.PosX, b.PosZ, fx, fz)) - (side == FlankSide.Rear ? RearBonus : 0);
+            var (fx, fz) = FlankSpot(faceDX, faceDZ, side, ex, ez);
+            long d = IntMath.ISqrt(Dist2(x, z, fx, fz)) - (side == FlankSide.Rear ? RearBonus : 0);
             if (d < nearestD) (nearest, nearestD) = (side, d);
-            if (PastEnemy(b.PosX, b.PosZ, fx, fz, ex, ez) || d >= bestD) continue;
+            if (PastEnemy(x, z, fx, fz, ex, ez) || d >= bestD) continue;
             (best, bestD) = (side, d);
         }
         return bestD == long.MaxValue ? nearest : best;
@@ -573,9 +576,12 @@ public sealed partial class ArmySystem
     /// The spot <see cref="FlankDistance"/> columns past the enemy's middle (ex, ez) on that side, the enemy's front facing the
     /// way the rescuer took it to face when it set out (<see cref="Army.FaceDX"/>).
     /// </summary>
-    private (int X, int Z) FlankSpot(Army b, FlankSide side, int ex, int ez)
+    private (int X, int Z) FlankSpot(Army b, FlankSide side, int ex, int ez) => FlankSpot(b.FaceDX, b.FaceDZ, side, ex, ez);
+
+    /// <summary><see cref="FlankSpot(Army, FlankSide, int, int)"/> with the enemy's front facing (faceDX, faceDZ) (1024 a column).</summary>
+    private (int X, int Z) FlankSpot(int faceDX, int faceDZ, FlankSide side, int ex, int ez)
     {
-        long dx = b.FaceDX, dz = b.FaceDZ;
+        long dx = faceDX, dz = faceDZ;
         var (ox, oz) = side switch
         {
             FlankSide.Left => (-dz, dx),
@@ -677,17 +683,20 @@ public sealed partial class ArmySystem
     }
 
     /// <summary>The enemy within <see cref="FlankShakeRadius"/> of their middle loses morale to a blow from the flank or rear.</summary>
-    private void Shake(Army a, int ex, int ez)
+    private void Shake(Army a, int ex, int ez) => Shake(a.Owner, a.Flank, ex, ez);
+
+    /// <summary>The same for a blow by <paramref name="owner"/>'s soldiers from <paramref name="side"/>.</summary>
+    private void Shake(int owner, FlankSide side, int ex, int ez)
     {
         var u = U;
         var hit = new List<int>();
         long r2 = (long)FlankShakeRadius * FlankShakeRadius;
         for (int t = 0; t < u.Count; t++)
         {
-            if (u.Hp[t] <= 0 || u.Owner[t] >= Simulation.WildPlayer || !_sim.Truces.Hostile(a.Owner, u.Owner[t])) continue;
+            if (u.Hp[t] <= 0 || u.Owner[t] >= Simulation.WildPlayer || !_sim.Truces.Hostile(owner, u.Owner[t])) continue;
             if (Dist2(u.X[t].FloorToInt(), u.Z[t].FloorToInt(), ex, ez) <= r2) hit.Add(t);
         }
-        if (hit.Count > 0) _sim.Combat.ShakeAmbushed(hit, a.Flank == FlankSide.Rear ? RearMorale : SideMorale);
+        if (hit.Count > 0) _sim.Combat.ShakeAmbushed(hit, side == FlankSide.Rear ? RearMorale : SideMorale);
     }
 
     /// <summary>

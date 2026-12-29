@@ -675,6 +675,13 @@ public enum GameEventKind : byte
     /// times 100000 plus the whole toll in gold (see <c>ArmySystem.Tolls.cs</c>).
     /// </summary>
     ArmyToll,
+    /// <summary>
+    /// The player's army's reserve (see <c>ArmySystem.Reserve.cs</c>) sets out round the enemy or falls on them: (x, z) is the
+    /// enemy's middle, <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> what happened
+    /// (<see cref="Units.ReserveNews"/>) times 16 plus the side (<see cref="Units.FlankSide"/>), <see cref="GameEvent.Detail"/>
+    /// how many soldiers the reserve has.
+    /// </summary>
+    ArmyReserve,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -1137,6 +1144,9 @@ public sealed partial class EventLog
 
     internal void EnemyReliefSighted(int player, int owner, int army, int x, int z, int fx, int fz) =>
         Add(player, GameEventKind.EnemyReliefSighted, x, _sim.World.SurfaceHeight(x, z), z, army, owner, fx * 4096 + fz);
+
+    internal void ArmyReserve(int player, int army, int x, int z, Units.ReserveNews news, Units.FlankSide side, int count) =>
+        Add(player, GameEventKind.ArmyReserve, x, _sim.World.SurfaceHeight(x, z), z, army, (int)news * 16 + (int)side, count);
 
     internal void EnemyFlankStrike(int player, int owner, int army, int x, int z, Units.FlankSide side) =>
         Add(player, GameEventKind.EnemyFlankStrike, x, _sim.World.SurfaceHeight(x, z), z, army, (int)side, owner);

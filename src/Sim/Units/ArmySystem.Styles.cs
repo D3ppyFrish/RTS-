@@ -3,7 +3,7 @@ namespace Rts.Sim.Units;
 /// <summary>
 /// A ready-made fighting style for an army (see "Fighting styles" under Armies in docs/rules.md): one click that sets its
 /// battle plan, how it marches and holds, when it falls back, and which of its own judgments it uses (reading the battle,
-/// adapting to the enemy, learning, swapping out the wounded, the siege plan). What it trains and where it goes are left alone.
+/// adapting to the enemy, learning, swapping out the wounded, the siege plan, holding a reserve). What it trains and where it goes are left alone.
 /// </summary>
 public enum ArmyStyle : byte
 {
@@ -23,7 +23,7 @@ public enum ArmyStyle : byte
 
 /// <summary>Everything a fighting style sets on an army.</summary>
 public readonly record struct StyleSettings(BattlePlan Plan, bool Formation, UnitStance Stance, int FallBack,
-    bool ReadsBattle, bool Adapts, bool Learns, bool Rotates, bool Siege);
+    bool ReadsBattle, bool Adapts, bool Learns, bool Rotates, bool Siege, bool Reserve);
 
 public sealed partial class ArmySystem
 {
@@ -34,17 +34,18 @@ public sealed partial class ArmySystem
     /// <summary>What a style sets. All first guesses; <see cref="ArmyStyle.Smart"/> is exactly a new army's settings.</summary>
     public static StyleSettings StyleOf(ArmyStyle style) => style switch
     {
-        ArmyStyle.Cautious => new(BattlePlan.Cautious, true, UnitStance.Hold, 50, true, true, true, true, true),
-        ArmyStyle.Aggressive => new(BattlePlan.Aggressive, false, UnitStance.Aggressive, 0, true, true, true, false, true),
-        ArmyStyle.HoldTheLine => new(BattlePlan.HoldTheLine, true, UnitStance.Hold, 0, true, true, true, true, true),
-        ArmyStyle.Manual => new(BattlePlan.None, true, UnitStance.Aggressive, 0, false, false, false, false, false),
-        _ => new(BattlePlan.None, true, UnitStance.Aggressive, 0, true, true, true, true, true),
+        ArmyStyle.Cautious => new(BattlePlan.Cautious, true, UnitStance.Hold, 50, true, true, true, true, true, true),
+        // Aggressive throws everything in at once: no reserve held back.
+        ArmyStyle.Aggressive => new(BattlePlan.Aggressive, false, UnitStance.Aggressive, 0, true, true, true, false, true, false),
+        ArmyStyle.HoldTheLine => new(BattlePlan.HoldTheLine, true, UnitStance.Hold, 0, true, true, true, true, true, true),
+        ArmyStyle.Manual => new(BattlePlan.None, true, UnitStance.Aggressive, 0, false, false, false, false, false, false),
+        _ => new(BattlePlan.None, true, UnitStance.Aggressive, 0, true, true, true, true, true, ReserveByDefault),
     };
 
     /// <summary>The style the army's settings match, or <see cref="ArmyStyle.Own"/> if none (a plan whose rules were changed is its own).</summary>
     public static ArmyStyle StyleOf(Army a)
     {
-        var now = new StyleSettings(a.Plan, a.Formation, a.Stance, a.FallBack, a.ReadsBattle, a.Adapts, a.Learns, a.Rotates, a.Siege);
+        var now = new StyleSettings(a.Plan, a.Formation, a.Stance, a.FallBack, a.ReadsBattle, a.Adapts, a.Learns, a.Rotates, a.Siege, a.HoldsReserve);
         foreach (var s in Styles)
             if (StyleOf(s) == now && (a.Plan == BattlePlan.None || SameRules(a, a.Plan))) return s;
         return ArmyStyle.Own;
@@ -68,6 +69,7 @@ public sealed partial class ArmySystem
         if (a.Learns != s.Learns) Apply(new ArmyLearnCommand(p, id, s.Learns));
         if (a.Rotates != s.Rotates) Apply(new ArmyRotateCommand(p, id, s.Rotates));
         if (a.Siege != s.Siege) Apply(new ArmySiegeCommand(p, id, s.Siege));
+        if (a.HoldsReserve != s.Reserve) Apply(new ArmyReserveCommand(p, id, s.Reserve));
     }
 
     private static bool SameRules(Army a, BattlePlan plan)

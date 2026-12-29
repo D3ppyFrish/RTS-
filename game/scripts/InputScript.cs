@@ -940,6 +940,22 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "untilreserve":
+            {
+                // untilreserve STEP [FRAMES]: until an army of yours has its reserve at that step (trailing, flanking or striking;
+                // ArmySystem.Reserve.cs).
+                var want = parts.Length > 1 ? parts[1] : "striking";
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var a in sim.Armies.All)
+                        if (a.Owner == PlayerControl.LocalPlayer && a.Reserve.ToString().Equals(want, StringComparison.OrdinalIgnoreCase)) return true;
+                    return false;
+                };
+                _untilWhat = $"an army of yours to have its reserve {want}";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "untilrest":
             {
                 // untilrest [FRAMES]: until a soldier of an army of yours rests behind the line, swapped out (ArmySystem.Rotation.cs).
