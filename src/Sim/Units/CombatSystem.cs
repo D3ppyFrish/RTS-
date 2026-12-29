@@ -361,6 +361,7 @@ public sealed partial class CombatSystem
         while (old < _heals.Count && _heals[old].Tick <= tick - HealingTicks) old++;
         _heals.RemoveRange(0, old);
         DropOldFinishes(tick);
+        DropOldKnockdowns(tick);
 
         StepBleeding();
         StepPoison();

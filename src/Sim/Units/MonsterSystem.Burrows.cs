@@ -337,8 +337,7 @@ public sealed partial class MonsterSystem
             _sim.Combat.Crush(j, braced ? def.Burst / 2 : def.Burst);
             _burstStruck.Add(j);
             if (braced || jd.Machine || jd.Hero) continue;
-            u.Stunned[j] = Math.Max(u.Stunned[j], def.KnockTicks);
-            u.Cooldown[j] = Math.Max(u.Cooldown[j], def.KnockTicks);
+            _sim.Combat.KnockDown(j, def.KnockTicks, u.X[i], u.Z[i]);
             _burstHit.Add(j);
         }
         // Each player it came up among, or by whose storage, hears of it, with how many of theirs it threw down.
