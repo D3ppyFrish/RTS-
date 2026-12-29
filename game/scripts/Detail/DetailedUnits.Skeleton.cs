@@ -1004,6 +1004,8 @@ public partial class DetailedUnits
         }
         // Its nerve going, or gone (DetailedUnits.Panic.cs).
         if (m.Fright.Any && m.Death == null && !fours && sk.HasLegs) PanicSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
+        // Held by a web, by roots or by the sand under it (DetailedUnits.Snares.cs).
+        if (m.Snare.Any && m.Death == null && !fours && sk.HasLegs) SnareSkel(rig, sk, in m, time, id, phase, ref j, ref g, ref feel);
         // A boss's telegraphed move, over all of that.
         if (!fours) AimMove(sk, rig, in m, time, id, ref j, ref g, ref feel);
         if (fours) OnAllFours(sk, rig, in m, time, id, phase, in gait, ref j, ref g, ref feel);
@@ -1296,6 +1298,8 @@ public partial class DetailedUnits
         public Vector3 Mouth, Breast;
         /// <summary>Where it bends at the waist: what lies on its chest turns about here with <see cref="Chest"/>.</summary>
         public Vector3 Waist;
+        /// <summary>Its hips, and the ankle and knee of the leg on its -x and on its +x side.</summary>
+        public Vector3 Hips, Foot0, Knee0, Foot1, Knee1;
     }
 
     /// <summary>
@@ -1561,6 +1565,7 @@ public partial class DetailedUnits
         // Its legs go round as fast as the ground goes by.
         var gait = rig.Shambles ? ShambleAt(sk, m.Speed) : GaitAt(sk, m.Speed);
         if (m.Fright.Panic > 0f && !rig.Shambles) gait = Bolting(sk, in gait, m.Fright.Panic);
+        if (m.Snare is { Hold: > 0f, Kind: SnareKind.Web or SnareKind.Sand }) gait = Dragging(in gait, m.Snare.Hold);
         float was = puppet.Phase;
         if (!again) puppet.Phase = Mathf.PosMod(puppet.Phase + m.Speed * _delta * MathF.Tau / gait.Stride, MathF.Tau);
         var want = default(Pose);
@@ -1596,6 +1601,7 @@ public partial class DetailedUnits
             var add = MemoryMarshal.CreateSpan(ref stride.FootAX, Pose.Count);
             for (int k = 0; k < Pose.Count; k++) to[k] += add[k] * alive;
         }
+        Stiffen(puppet, in m, time, id, ref pose);
         // Where its hand goes to ward and where the blades meet: taken as they are given while nothing of them shows,
         // then followed, so a new place does not jerk the arm across. A blow it stops drives hand and blade back at it.
         if (!again)
@@ -1628,6 +1634,7 @@ public partial class DetailedUnits
         if (!again) (puppet.Grip, puppet.Blade, puppet.Free, puppet.HandsFrame) = (grip, blade, hands.Free, _frameNo);
         if (!again) (puppet.Fist, puppet.Mouth, puppet.Breast) = (hands.Weapon, hands.Mouth, hands.Breast);
         if (burdened) AddBurden(sk, level, puppet, in m, in hands, pos, yaw, team, again);
+        if (!again && m.Snare.Any && m.Death == null) AddTie(rig, sk, in m, id, in hands);
         // The arrow or bolt it has ready.
         if (!again)
         {
@@ -1955,6 +1962,12 @@ public partial class DetailedUnits
         (hands.Weapon, hands.Free, hands.Chest) = (at + root.Of(fist[sk.Weapon]), at + root.Of(fist[1 - sk.Weapon]), root.Times(chest));
         hands.Breast = at + root.Of(waist + chest.Of(sk.Breast - sk.Waist));
         hands.Waist = at + root.Of(waist);
+        hands.Hips = at + root.Of((sk.Leg[0].Root + sk.Leg[1].Root) * 0.5f);
+        if (sk.HasLegs)
+        {
+            (hands.Foot0, hands.Knee0) = (at + root.Of(foot2[0]), at + root.Of(joint[sk.Leg[0].Lower]));
+            (hands.Foot1, hands.Knee1) = (at + root.Of(foot2[1]), at + root.Of(joint[sk.Leg[1].Lower]));
+        }
         hands.Mouth = sk.Head >= 0 ? at + root.Of(joint[sk.Head] + turn[sk.Head].Of(sk.Snout - sk.Neck)) : hands.Breast;
         if (_gore.Open != 0) PlaceWounds(sk, in root, at, turn, joint);
         // Each part about its joint, and, for its skin, how it is turned from the part above it.

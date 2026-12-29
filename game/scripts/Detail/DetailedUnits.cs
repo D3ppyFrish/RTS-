@@ -488,6 +488,7 @@ public partial class DetailedUnits : Node3D
         _delta = Math.Clamp(delta, 0.0001f, 0.1f);
         _frameNo++;
         Shafts.Clear();
+        Tied.Clear();
         BeginBeasts();
         BeginCrawlers();
         BeginSerpents();
