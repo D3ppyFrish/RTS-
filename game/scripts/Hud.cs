@@ -3651,7 +3651,8 @@ public partial class Hud : CanvasLayer
         string what = r.Unit != null ? Article(r.Unit.Name.ToLowerInvariant())
             : r.Building == null ? "" : Article(r.Building.Name.ToLowerInvariant());
         string why = r.Unit != null ? ": the town wants more workers"
-            : r.Building == null ? "" : r.Building.IsQuarry ? (r.Building.Gives(Good.Food) ? ": food is short and no farm can be built" : ": the town is short of stone or ore")
+            : r.Building == null ? "" : r.Building.UpgradeOf != null ? ": the town has its workers, so it grows next"
+            : r.Building.IsQuarry ? (r.Building.Gives(Good.Food) ? ": food is short and no farm can be built" : ": the town is short of stone or ore")
             : r.Building.Kind switch
         {
             BuildingKind.House => ": housing is nearly full",
@@ -3670,7 +3671,7 @@ public partial class Hud : CanvasLayer
                                    (r.Reserved ? " (you keep it in reserve)" : ""),
             GovernorTask.Rebuilding => $"Putting back the {r.Building?.Name.ToLowerInvariant() ?? "building"} the town lost",
             GovernorTask.Walling => "Walling the town",
-            GovernorTask.Upgrading => "Upgrading the town's buildings out of spare goods",
+            GovernorTask.Upgrading => r.Building != null ? $"Upgrading to {what}" : "Upgrading the town's buildings out of spare goods",
             GovernorTask.Strengthening => "Strengthening the town's wall out of spare goods",
             GovernorTask.Paving => "Paving a road",
             GovernorTask.Blueprint => $"Building your blueprint {r.Blueprint}",
