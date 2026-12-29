@@ -1616,6 +1616,16 @@ its commands played back ends the same. An order of the player's always comes fi
   out. Herds of deer are not shunned, and once the monsters spare the player's workers (Beast lore) no den is. The
   straight line is a guess at the way the worker walks. Before this, a governed town whose near woods were cut sent
   worker after worker past the wolves by its start and lost one every 20 to 30 seconds.
+- **Wood when a den is in the way** (`AutomationSystem.GovernorWood.cs`, issue #720): a den counts as keeping the
+  player's workers from the woods when it turned one back from a wood block in the last 20 seconds and no worker of
+  theirs has found wood to cut since (`DenBlockingWood`). A governed town with less than 200 wood then puts up a
+  forester's lodge after its houses and food: at least 10 columns from the hall, the way there clear of known dens,
+  with room for 6 saplings; a second once the first is fully worked. Automatic workers leave a lodge alone, so the
+  governor sends the town's workers there itself, one each look (idle ones first, then a spare gatherer), and lets
+  them go back to other work once the town has 600 wood. The trees grow by the town and its wood cutters fell them.
+  The report names the den ("Saving for a house: 20 more wood (the wolf den at 171,216 keeps the workers from the
+  woods)", "Planting trees at the forester's lodge: ..."), says "Short of wood: ... Clear it to cut there" when no
+  lodge can be built, and an alert points at the den once. The governor sends no soldiers at the den. First guesses.
 - **Supply rules** (`SupplyCommand`, the Keep stocked buttons of a selected storehouse or town hall,
   `EconomySystem.Supply.cs`): a storage building of yours can be told how much of each good to keep (25,
   50, 100 or 200 from the buttons; up to 500). Workers on supply duty there fetch the good it is shortest
