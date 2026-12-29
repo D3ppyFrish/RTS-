@@ -1859,8 +1859,8 @@ its commands played back ends the same. An order of the player's always comes fi
     fighting it (a wall would cut the fight in two), and not where it would rise within 2 columns of one of them.
 
   Each caster on auto-cast keeps a note of why it last cast or held a spell (`AutomationSystem.CastNote`, not part of
-  the match's state); its unit panel shows it for 20 seconds, and the auto-cast switch's tooltip shows the newest of the
-  selected casters'. A spell cast by hand always goes, and J switches auto-cast off for the selected casters. The
+  the match's state); the auto-cast switch's tooltip shows the newest of the selected casters', with how long ago (the unit
+  panel is left as it was, so that it does not grow up over the world). A spell cast by hand always goes, and J switches auto-cast off for the selected casters. The
   computer players use the same judgement: their mages open no chasm on a fight already won and raise no earth wall
   with their own blades in front of their shooters, already fighting the charge or on the wall's line, and their
   enchanters sleep only rivals not yet locked with their own soldiers. In 64 lab fights (8 kinds, 8 placings each) this
