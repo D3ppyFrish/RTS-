@@ -138,7 +138,8 @@ public partial class UnitRenderer : Node3D
     /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "climb" goes up a face, over the edge and
     /// back down off it; "wade" goes through water to its waist and "swim" lies down in it and swims, both now and then
     /// standing still (there is no water to see); "drift" is a shade's way of going; "hurt" is wounded, each in the row somewhere else;
-    /// "flee" wavers, breaks, runs for its life, cowers and rallies;
+    /// "flee" wavers, breaks, runs for its life, cowers and rallies; "snare" is caught in a web, by roots, in quicksand or
+    /// in the ice (each in the row by the next) and comes free;
     /// "down" is knocked off its feet and gets up again; "burrow" a rockmaw digging in and coming up;
     /// "sleep" lies down asleep and gets up again;
     /// "fly" flies, diving now and then; "land" comes down, walks and takes off again (a flyer: <see cref="DetailedUnits.Motion.Fly"/>);
@@ -1043,6 +1044,7 @@ void fragment() {
         FindBlocks(alpha);
         FindDowns();
         FindFrights();
+        FindSnares();
         FindMeetings();
         bool detailed = DetailedUnits.Enabled;
         var camera = GetViewport()?.GetCamera3D();
@@ -1122,6 +1124,8 @@ void fragment() {
             _sinkById[id] = Mathf.MoveToward(_sinkById[id], sinkTo, delta * sinkRate);
             y -= _sinkById[id];
             if (knocked) y += thrown.Up;
+            // Held by a web, by roots or by the ice, or down in quicksand (UnitRenderer.Snares.cs).
+            var snare = StepSnare(i, id, defs[u.Def[i]], alpha, delta, down != null || knocked || climb != null || u.Aboard[i] != 0 || u.Engulfed[i] != 0 || u.Asleep[i] > 0 || _sim.Combat.Aloft(i), x, ref y, z, pace);
             // Standing in water, wading through it or swimming (UnitRenderer.Water.cs).
             StepWater(i, id, x, y, z, delta, climb != null || knocked || down != null);
             float dx = cx - px, dz = cz - pz;
@@ -1300,7 +1304,7 @@ void fragment() {
             // Reeling from a combo's set-up (CombatSystem.Combos.cs): it sways off balance, wider and slower, wide open.
             else if (u.Reeling[i] > 0 && down == null) yaw += Mathf.Sin(_time * 9f + id) * 0.45f;
             // Held by the Elves' grasping roots: sunk to the ankles in the ground, twisting to tear free.
-            else if (u.Entangled[i] > 0)
+            else if (u.Entangled[i] > 0 && !Snares)
             {
                 y -= 0.18f;
                 yaw += Mathf.Sin(_time * 22f + id) * 0.12f;
@@ -1475,6 +1479,7 @@ void fragment() {
                 else mo.Flinch = 0f;
                 mo.Flourish = Math.Max(_flourishes.GetValueOrDefault(id), cheer) * (1f - fright.Panic);
                 mo.Fright = fright;
+                mo.Snare = snare;
                 if (IsEngine(def))
                 {
                     // A siege engine: its crew, and for a tower the wall it lets its bridge down onto.
@@ -1569,6 +1574,7 @@ void fragment() {
         {
             var poser = Posers[k];
             var (mo, round) = PoseOf(poser, k);
+            if (mo.Snare.Any) _held.Add((-1000 - k - 100000 * (round & 1), mo.Snare, poser.At + new Vector3(0f, mo.Lifted, 0f), poser.At.Y, _detail.Tall(poser.Model), false));
             // A new id each round, so it stands up again at once rather than easing up off the ground.
             _detail.Add(poser.Model, poser.At + new Vector3(0f, mo.Lifted, 0f), poser.At.DistanceSquaredTo(eye), poser.Yaw, poser.Team, in mo, _time, poser.Moves == null ? -1000 - k - 100000 * (round & 1) : -1000 - k);
         }
@@ -1810,6 +1816,21 @@ void fragment() {
                 (mo.Until, mo.Since) = (0f, 9f);
                 mo.Fright = new DetailedUnits.Fright(waver, out_ ? 1f : back >= 0f ? Math.Max(0f, 1f - 3f * back) : 0f, broke >= 0f ? broke : 99f, back >= 0f ? back : 99f);
                 return (mo, (int)(t / 13f));
+            }
+            case "snare":
+            {
+                // Caught (UnitRenderer.Snares.cs): the first in the row in a web, the next by roots, in quicksand and in the
+                // ice; walking on through the web and the sand for a while, then standing, then free.
+                const float Loop = 8f, Until = 6f;
+                float u = Mathf.PosMod(t, Loop) - 0.7f;
+                var kind = (k % 4) switch { 0 => DetailedUnits.SnareKind.Web, 1 => DetailedUnits.SnareKind.Roots, 2 => DetailedUnits.SnareKind.Sand, _ => DetailedUnits.SnareKind.Ice };
+                bool walks = kind is DetailedUnits.SnareKind.Web or DetailedUnits.SnareKind.Sand;
+                float held = Math.Clamp(u * (kind == DetailedUnits.SnareKind.Sand ? 1f : 5f), 0f, 1f) * (1f - Math.Clamp((u - Until) * 5f, 0f, 1f));
+                mo.Stride = walks ? 1f - Mathf.SmoothStep(3f, 3.4f, u) : 1f - Mathf.SmoothStep(-0.1f, 0.1f, u);
+                mo.Speed = LabSpeed * mo.Stride * (u > 0f ? 0.4f : 1f);
+                if (u >= 0f) mo.Snare = new DetailedUnits.Snare(kind, held, u, Math.Max(0f, Until - u), u < Until ? 99f : u - Until);
+                if (kind == DetailedUnits.SnareKind.Sand) mo.Lifted = -held * SandStuck * (_detail.HeightOf(p.Model) / 0.97f) * ChunkMesher.BlockSize * (0.55f + 0.45f * Mathf.SmoothStep(3f, 4f, u));
+                return (mo, 0);
             }
             case "drift":
             {

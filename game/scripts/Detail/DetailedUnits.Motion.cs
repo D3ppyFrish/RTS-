@@ -108,6 +108,8 @@ public partial class DetailedUnits
         public float Wash;
         /// <summary>How frightened it is: wavering, running for its life, pulling itself together (see <c>DetailedUnits.Panic.cs</c>).</summary>
         public Fright Fright;
+        /// <summary>What has hold of it: a web, roots, ice or quicksand (see <c>DetailedUnits.Snares.cs</c>).</summary>
+        public Snare Snare;
         /// <summary>The blood on it, its own and others' (see <c>DetailedUnits.Gore.cs</c>).</summary>
         public Gore Gore;
         /// <summary>How badly it is hurt in a leg, in its body, in an arm and altogether, each 0 to 1: how it limps, holds itself and tires.</summary>
@@ -259,6 +261,9 @@ public partial class DetailedUnits
         public Joints At, Vel;
         /// <summary>For a rigged unit: its pose, how fast each number of it is moving, and how far through its stride it is (radians).</summary>
         public Pose Pose, PoseVel;
+        /// <summary>For one fast in the ice: the pose it was struck in, which it keeps till it is out.</summary>
+        public Pose IcePose;
+        public bool Iced;
         /// <summary>How far its free hand is brought to a wound of its own (0..1), and whether that is on its other arm (or on its body).</summary>
         public float Clutch;
         public bool ClutchArm;

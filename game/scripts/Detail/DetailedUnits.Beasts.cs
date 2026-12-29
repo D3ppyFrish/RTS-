@@ -886,6 +886,7 @@ public partial class DetailedUnits
             }
         }
         if (m.Fright.Any && m.Death == null) PanicBeast(rig, b, in m, time, id, ref j, ref feel);
+        if (m.Snare.Any && m.Death == null) SnareBeast(rig, b, in m, time, id, ref j, ref feel);
         if (m.Death is { } death) DyingBeast(b, death, id, ref j, ref feel);
         if (m.Down is { } felled) DownBeast(b, felled, time, id, ref j, ref feel);
         if (b.Necks.Length > 0) AimNecks(b, in m, time, id, phase, taken, ref j);

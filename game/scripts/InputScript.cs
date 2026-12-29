@@ -882,6 +882,17 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
+            case "untilsnared":
+            {
+                // untilsnared web|roots|ice|sand|free|now [N [FRAMES]]: until N units (1) have been seen caught in a web, by roots, in ice
+                // or in quicksand, or coming free of web or roots, or are held now (UnitRenderer.Snares.cs), giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "now";
+                int want = Int(parts, 2, 1);
+                _until = () => main.SnareSeen(what) >= want;
+                _untilWhat = $"{want} units caught ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
             case "untiltail":
             {
                 // untiltail [N [FRAMES]]: until N tails (1) have been shed since the start (CombatSystem.ShedTail.cs), giving up after FRAMES frames.
@@ -1741,6 +1752,13 @@ public sealed class InputScript
             {
                 // lookpanic YAW PITCH DISTANCE: the camera on whoever's nerve broke last (UnitRenderer.Panic.cs).
                 main.LookAtPanic(Float(parts[1]), Float(parts[2]), Float(parts[3]));
+                _waitFrames = 2;
+                return false;
+            }
+            case "looksnared":
+            {
+                // looksnared YAW PITCH DISTANCE: the camera on whoever was caught last (UnitRenderer.Snares.cs).
+                main.LookAtSnared(Float(parts[1]), Float(parts[2]), Float(parts[3]));
                 _waitFrames = 2;
                 return false;
             }

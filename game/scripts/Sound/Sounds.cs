@@ -143,6 +143,16 @@ public partial class Sounds : Node3D
         units.PanicsHeard.Clear();
     }
 
+    /// <summary>Those caught in a web or by roots, and those tearing loose of them (UnitRenderer.Snares.cs).</summary>
+    private void Snared()
+    {
+        if (UnitRenderer.Live is not { } units) return;
+        foreach (var (at, kind, freed) in units.SnaresHeard)
+            if (kind is Detail.DetailedUnits.SnareKind.Web or Detail.DetailedUnits.SnareKind.Roots)
+                Want(freed ? Sfx.TearFree : kind == Detail.DetailedUnits.SnareKind.Web ? Sfx.WebCatch : Sfx.RootGrip, at);
+        units.SnaresHeard.Clear();
+    }
+
     /// <summary>
     /// The rockmaws and the ground they go through: claws in the dirt as one digs in, a grumble under the turf that comes
     /// along with it, and the burst. Those driven up by a listening post come up with less of a bang.
@@ -457,6 +467,7 @@ public partial class Sounds : Node3D
         Splashes();
         Downed();
         Panicked();
+        Snared();
         Burrowers(tick, bs);
         Oozes(tick, bs);
         Collapses(tick, bs);
@@ -771,6 +782,8 @@ public partial class Sounds : Node3D
         Sfx.TailTear => 2f,
         Sfx.BodyFall or Sfx.ArmourFall => 1.3f,
         Sfx.PanicCry => 1.6f,
+        Sfx.WebCatch or Sfx.RootGrip => 1.7f,
+        Sfx.TearFree => 1.4f,
         Sfx.OozeGulp or Sfx.OozeSplit or Sfx.OozeBoil or Sfx.OozeBelch => 2.4f,
         _ => 1f,
     };
@@ -901,6 +914,8 @@ public partial class Sounds : Node3D
         Sfx.TailTear => -8f,
         Sfx.BodyFall or Sfx.ArmourFall => -9f,
         Sfx.PanicCry => -11f,
+        Sfx.WebCatch or Sfx.RootGrip => -8f,
+        Sfx.TearFree => -9f,
         Sfx.OozeSlap => -11f,
         Sfx.OozeGulp or Sfx.OozeSplit => -7f,
         Sfx.OozeBoil or Sfx.OozeBelch => -9f,
