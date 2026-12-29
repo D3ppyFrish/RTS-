@@ -115,6 +115,31 @@ public partial class Sounds : Node3D
             if (at == tick && _fog.Sees(x, z)) Want(Sfx.MawBurst, new Vector3(x + 0.5f, y + 1f, z + 0.5f) * bs, burst ? 0f : -4f, burst ? 1f : 1.12f);
     }
 
+    /// <summary>The oozes: the squelch of one creeping along, an arm of it coming down, and what becomes of them and of those they swallow. The bigger, the deeper.</summary>
+    private void Oozes(long tick, float bs)
+    {
+        var u = _sim.Units;
+        var defs = _sim.Content.Units;
+        for (int i = 0; i < u.Count; i++)
+        {
+            var def = defs[u.Def[i]];
+            if (def.Ooze == null || (tick + u.Id[i] * 7L) % 17 != 0 || (u.X[i] == u.PrevX[i] && u.Z[i] == u.PrevZ[i])) continue;
+            if (_fog.Sees(u.X[i].FloorToInt(), u.Z[i].FloorToInt())) Want(Sfx.OozeCreep, Of(i), pitch: Deep(def));
+        }
+        foreach (var s in _sim.Combat.Shots)
+            if (s.Tick == tick && !s.Dropped && u.IndexOf(s.Attacker) is int a and >= 0 && defs[u.Def[a]] is { Ooze: not null } by && _fog.Sees(s.ToX.FloorToInt(), s.ToZ.FloorToInt()))
+                Want(Sfx.OozeSlap, new Vector3(s.ToX.ToFloat(), s.ToY + 1, s.ToZ.ToFloat()) * bs, pitch: Deep(by));
+        foreach (var m in _sim.Combat.OozeMoments)
+        {
+            int x = m.X.FloorToInt(), z = m.Z.FloorToInt();
+            if (m.Tick != tick || m.Kind == OozeMoment.Freed || !_fog.Sees(x, z)) continue;
+            Want(m.Kind switch { OozeMoment.Split => Sfx.OozeSplit, OozeMoment.Burnt => Sfx.OozeBoil, OozeMoment.Swallowed => Sfx.OozeGulp, _ => Sfx.OozeBelch },
+                new Vector3(m.X.ToFloat(), m.Y + 0.5f, m.Z.ToFloat()) * bs);
+        }
+        Vector3 Of(int i) => new Vector3(u.X[i].ToFloat(), u.Y[i] + 0.5f, u.Z[i].ToFloat()) * bs;
+        static float Deep(Rts.Sim.Units.UnitDef def) => def.MaxHp >= 200 ? 0.86f : def.MaxHp >= 80 ? 1.05f : 1.35f;
+    }
+
     public void Init(Simulation sim, FogOfWar fog, CameraRig rig)
     {
         _sim = sim;
@@ -350,6 +375,7 @@ public partial class Sounds : Node3D
         }
         Splashes();
         Burrowers(tick, bs);
+        Oozes(tick, bs);
         Collapses(tick, bs);
 
         // Lightning: thunder wherever it fell in sight, loud near and rolling far off.
@@ -525,6 +551,8 @@ public partial class Sounds : Node3D
         Sfx.Wade => 0.4f,
         Sfx.MawBurst => 3.5f,
         Sfx.MawChurn => 1.4f,
+        Sfx.OozeCreep => 0.5f,
+        Sfx.OozeGulp or Sfx.OozeSplit or Sfx.OozeBoil or Sfx.OozeBelch => 2.4f,
         _ => 1f,
     };
 
@@ -622,6 +650,10 @@ public partial class Sounds : Node3D
         Sfx.BossSlam or Sfx.TowerFall => -4f,
         Sfx.MawBurst => -5f,
         Sfx.MawDig => -12f,
+        Sfx.OozeCreep => -19f,
+        Sfx.OozeSlap => -11f,
+        Sfx.OozeGulp or Sfx.OozeSplit => -7f,
+        Sfx.OozeBoil or Sfx.OozeBelch => -9f,
         Sfx.MawChurn => -9f,
         Sfx.TimberCrash or Sfx.MasonryCrash => -7f,
         Sfx.Groan or Sfx.Whoosh => -9f,

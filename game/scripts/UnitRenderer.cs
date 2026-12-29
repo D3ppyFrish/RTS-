@@ -329,6 +329,9 @@ public partial class UnitRenderer : Node3D
     /// <summary>For scripted tests: the walking dead drawn shambling and the shades drawn adrift, the units drawn washed over with a colour and those lying asleep (see <see cref="DetailedUnits.DescribeDead"/>).</summary>
     public string DescribeDead() => $"{_detail.DescribeDead()} {_detail.DescribeWashed()}";
 
+    /// <summary>For scripted tests: those drawn inside an ooze (see <see cref="DetailedUnits.DescribeJelly"/>).</summary>
+    public string DescribeJelly() => _detail.DescribeJelly();
+
     /// <summary>For scripted tests: riders astride a neck drawn on their bones and what they were drawn doing (see <see cref="DetailedUnits.DescribeAstride"/>).</summary>
     public string DescribeAstride() => _detail.DescribeAstride();
 
@@ -772,6 +775,7 @@ public partial class UnitRenderer : Node3D
     /// <summary>The totem carved over the pole of totem building <paramref name="totem"/>, painted <paramref name="colour"/>.</summary>
     private void WriteTotem(Building totem, Color colour, float bs)
     {
+        if (BuildingModels.Shows(_sim, totem)) return; // sculpted: there is no pole to carve
         var def = totem.Def;
         int x = def.SizeX / 2 + totem.X, z = def.SizeZ / 2 + totem.Z;
         int top = 0;
@@ -1238,14 +1242,13 @@ void fragment() {
             if (frenzy > 0) sick = -(0.15f + 0.3f * Math.Min(1f, frenzy / 40f) * (0.75f + 0.25f * Mathf.Sin(_time * 7f + id)));
             // In the Orcs' blood rage: flushed a deep red that pulses like a heartbeat.
             else if (pale == 0f && sick == 0f && _sim.Combat.Raging(i)) sick = -(0.35f + 0.15f * Mathf.Max(0f, Mathf.Sin(_time * 9f + id)));
-            // Swallowed by an ooze (CombatSystem.Oozes.cs): curled up on its side inside the jelly, turning slowly as it is
-            // digested, tinged green through it (OozeRenderer.cs draws the ooze round it).
+            // Swallowed by an ooze (CombatSystem.Oozes.cs): inside the jelly OozeRenderer.cs draws round it, struggling and then
+            // limp (see DetailedUnits.Jelly.cs), or, for what has no such bones or is seen from far off, curled up on its side
+            // and turning slowly. Green with it, and for a while after it is let out.
             bool swallowed = u.Engulfed[i] != 0;
-            if (swallowed)
-            {
-                yaw += _time * 0.8f + id;
-                if (sick == 0f) sick = 0.45f;
-            }
+            DetailedUnits.JellyMotion inside = default;
+            if (swallowed || (id < _slimedById.Length && _slimedById[id] > 0f))
+                Swallowed(id, swallowed, delta, ref x, ref y, ref z, ref yaw, ref sick, out inside);
             float s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
             var team = TeamColors[LookOwner(i) & 7];
             // A skinchanger in disguise (MonsterSystem.Skinchangers.cs) wears the shape of the worker it poses as; every
@@ -1263,7 +1266,6 @@ void fragment() {
             if (swallowed)
             {
                 asleep = true;
-                y += 0.55f + 0.1f * Mathf.Sin(_time * 1.7f + id);
                 // Lying on its side its head points along (-c, s) (see Write): drawn back by half its length, so the body,
                 // not its feet, is at the middle of the ooze.
                 x += c * 0.75f;
@@ -1481,6 +1483,8 @@ void fragment() {
                 // Put to sleep it drops where it stands and curls up on its side, and gets up again as it wakes; swallowed,
                 // it is curled up already. The dead lie still on their backs.
                 mo.Asleep = Lying(id, asleep, swallowed || !drawnBefore, def.Role == UnitRole.Monster ? 0.45f : 1f, delta) > 0f;
+                mo.Jelly = inside.Held && _detail.Struggles(model) ? inside : default;
+                if (mo.Jelly.Held) mo.Asleep = false;
                 if (mo.Asleep)
                     mo.Death = new DetailedUnits.Death(_lyingById[id], false, !def.Undead, false);
                 if (def.Stone != null) GargoyleMotion(i, id, alpha, delta, def, ref mo);
@@ -2051,6 +2055,7 @@ void fragment() {
             var def = defs[d.Def];
             if (def.FallsAsTree) continue; // a treant falls as a tree
             if (def.Ooze != null) continue; // an ooze splashes or boils away (OozeRenderer.cs)
+            if (Oozes != null && Oozes.Digested(d.Id)) continue; // nothing is left of one digested but what floats in the ooze
             if (def.Mimic != null) continue; // a mimic flops open on its hoard (MimicRenderer.cs)
             if (def.Lair?.Kraken != null) continue; // a kraken goes slack and sinks (KrakenRenderer.cs)
             float x = d.X.ToFloat(), z = d.Z.ToFloat();
