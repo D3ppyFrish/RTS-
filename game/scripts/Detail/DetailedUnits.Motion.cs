@@ -106,6 +106,13 @@ public partial class DetailedUnits
         /// <see cref="DetailShader.Pale"/> and those after it); 0 for none.
         /// </summary>
         public float Wash;
+        /// <summary>
+        /// Climbing out of the ground: how far through that it is (0 for one that is not, up to 1), and whether it is a tree
+        /// that wakes rather than one of the dead; and the seconds since it evolved, 0 for one that has not just now (see
+        /// <c>DetailedUnits.Arrivals.cs</c>).
+        /// </summary>
+        public float Unearth, Evolve;
+        public bool Wakes;
         /// <summary>How frightened it is: wavering, running for its life, pulling itself together (see <c>DetailedUnits.Panic.cs</c>).</summary>
         public Fright Fright;
         /// <summary>What has hold of it: a web, roots, ice or quicksand (see <c>DetailedUnits.Snares.cs</c>).</summary>
@@ -408,7 +415,7 @@ public partial class DetailedUnits
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         Drawn++;
         if (level.Near) DrawnFine++;
-        _wash = m.Wash > 0f ? m.Wash : 1f;
+        _wash = m.Wash != 0f ? m.Wash : 1f;
         if (m.Wash > 0f) _washed = Math.Max(_washed, ++_washedNow);
         if (m.Asleep) _asleep = Math.Max(_asleep, ++_asleepNow);
         Bloody(in m, id);

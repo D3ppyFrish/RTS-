@@ -40,6 +40,8 @@ public partial class UnitRenderer
     private readonly List<Husk> _husks = new();
     private readonly Dictionary<int, long> _sprang = new();
     private readonly List<int> _sprangOver = new();
+    /// <summary>The brood a power called up (by id): the tick it was first there.</summary>
+    private readonly Dictionary<int, long> _called = new();
     private int _shellsShed, _hiveSprang, _shellSerial;
 
     public enum HiveMoment { Sprang, Split, Out, Crumbled }
@@ -67,14 +69,15 @@ public partial class UnitRenderer
     {
         (mo.Sprung, mo.Molt) = (0f, 0f);
         var u = _sim.Units;
-        if (!Hive || u.BurstLeft[i] <= 0 && u.Molting[i] <= 0 && u.Soft[i] <= 0) return;
+        // A hive's brood called up by its power bursts out the same way (UnitRenderer.Arrivals.cs saw it come).
+        bool called = _called.Count > 0 && _called.ContainsKey(id);
+        if (!Hive || u.BurstLeft[i] <= 0 && u.Molting[i] <= 0 && u.Soft[i] <= 0 && !called) return;
         if (!_detail.Sheds(model)) return;
         long tick = _sim.Tick;
-        if (u.BurstLeft[i] > 0 && u.Molting[i] <= 0)
+        if ((u.BurstLeft[i] > 0 || called) && u.Molting[i] <= 0)
         {
-            int all = CombatSystem.BurstSeconds * Simulation.TicksPerSecond;
-            long up = tick - (all - u.BurstLeft[i]);
-            float since = (all - u.BurstLeft[i] - 1 + alpha) / Simulation.TicksPerSecond - SprungApart * ((id * 7919 & 15) / 15f);
+            long up = u.BurstLeft[i] > 0 ? tick - (CombatSystem.BurstSeconds * Simulation.TicksPerSecond - u.BurstLeft[i]) : _called[id];
+            float since = (tick - up - 1 + alpha) / Simulation.TicksPerSecond - SprungApart * ((id * 7919 & 15) / 15f);
             if (since > 0f && since < DetailedUnits.SprungSeconds)
             {
                 mo.Sprung = since;

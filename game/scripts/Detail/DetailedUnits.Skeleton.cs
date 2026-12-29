@@ -1008,6 +1008,8 @@ public partial class DetailedUnits
         if (m.Fright.Any && m.Death == null && !fours && sk.HasLegs) PanicSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
         // Stood its ground until it has taken root (DetailedUnits.Rooting.cs).
         if (m.Rooted > 0f && m.Death == null && !fours && sk.HasLegs) RootSkel(rig, sk, in m, time, id, still, ref j, ref feel);
+        // Become something else (DetailedUnits.Arrivals.cs).
+        if (m.Evolve > 0f && m.Death == null && !fours && sk.HasLegs) EvolveSkel(rig, sk, in m, time, id, ref j, ref feel);
         // Held by a web, by roots or by the sand under it (DetailedUnits.Snares.cs).
         if (m.Snare.Any && m.Death == null && !fours && sk.HasLegs) SnareSkel(rig, sk, in m, time, id, phase, ref j, ref g, ref feel);
         // On fire (DetailedUnits.Burns.cs).
@@ -1027,6 +1029,7 @@ public partial class DetailedUnits
         if (m.Tumble > 0f && m.Death == null && !fours && sk.Rider < 0) DodgeSkel(sk, rig, in m, ref j, ref feel);
         if ((m.Wade > 0f || m.Swim > 0f) && m.Death == null && !fours && (sk.HasLegs || rig.Tail)) WaterSkel(rig, sk, in m, time, id, phase, ref j, ref g, ref feel);
         if (m.Climb.Grip > 0f || m.Climb.Air > 0f || m.Climb.Landed > 0f) ClimbSkel(sk, in m, ref j, ref g, ref feel);
+        if (m.Unearth > 0f && m.Death == null && !fours && sk.HasLegs) UnearthSkel(rig, sk, in m, time, id, ref j, ref feel);
         if (m.Jelly.Held && m.Death == null) JellySkel(sk, in m, time, id, ref j, ref feel);
         if (sk.Winged) AimWings(sk, in m, time, id, gait.Run, ref j);
         if (sk.Rider >= 0) AimRider(sk, in m, time, id, phase, ref j);

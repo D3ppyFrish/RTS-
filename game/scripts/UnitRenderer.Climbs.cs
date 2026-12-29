@@ -20,8 +20,8 @@ public partial class UnitRenderer
     /// <summary>--climbs=off: units are at the top or the bottom at once, as the rules have it.</summary>
     public static bool Climbing { get; set; } = true;
 
-    /// <summary>What a climber is at: getting to the foot (or the edge), over the edge, on the face, over the top, in the air, a beast's leap, and running to where the rules have it.</summary>
-    private enum ClimbStage { Approach, Over, Face, Top, Fall, Leap, CatchUp }
+    /// <summary>What a climber is at: getting to the foot (or the edge), over the edge, on the face, over the top, in the air, a beast's leap, and running to where the rules have it; and the ways one arrives (UnitRenderer.Arrivals.cs): out of a door, out of the ground, a jump aboard or ashore.</summary>
+    private enum ClimbStage { Approach, Over, Face, Top, Fall, Leap, CatchUp, Door, Grave, Bound, Aside }
 
     /// <summary>A way up or down between two columns: the lower one it hangs in, which way the face is from there, and the levels at its foot and its top (blocks, as drawn).</summary>
     private readonly record struct Face(float X, float Z, float FaceX, float FaceZ, float Low, float High, bool Up, bool Rungs, bool Tower)
@@ -46,8 +46,18 @@ public partial class UnitRenderer
         public float Grip, Landed, Pace, Run;
         /// <summary>Seconds since the rules had it at the other end, and the order they set out in.</summary>
         public float Behind;
+        /// <summary>Where it was drawn the frame before.</summary>
+        public (float X, float Y, float Z)? Last;
         public int Seq;
         public int Frame;
+        /// <summary>One arriving: how long it waits its turn, whether it is a tree that wakes, and whether it goes aboard rather than ashore.</summary>
+        public float Wait;
+        /// <summary>The building it walks out of, or the boat it jumps to or from (its id).</summary>
+        public int Door;
+        /// <summary>One put ashore: how far from where the rules have it it lands, clear of the boat's side, and where the rules had it then (blocks).</summary>
+        public Vector3 Off;
+        public float HeldX, HeldZ;
+        public bool Wood, Aboard;
     }
 
     /// <summary>Where a unit stood in the rules when it was last drawn, to tell when it goes up or down more than a step.</summary>
@@ -56,6 +66,8 @@ public partial class UnitRenderer
         public int Frame, Level;
         public long Tick;
         public float X, Z;
+        /// <summary>The boat it was aboard, 0 for none.</summary>
+        public int Aboard;
     }
 
     private readonly Dictionary<int, Climb> _climbs = new();
@@ -104,9 +116,24 @@ public partial class UnitRenderer
         if (id >= _stoodById.Length) Array.Resize(ref _stoodById, Math.Max(id + 1, _stoodById.Length * 2));
         ref var stood = ref _stoodById[id];
         var was = stood;
-        stood = new Stood { Frame = _frame, Level = u.Y[i], Tick = _sim.Tick, X = u.X[i].ToFloat(), Z = u.Z[i].ToFloat() };
+        stood = new Stood { Frame = _frame, Level = u.Y[i], Tick = _sim.Tick, X = u.X[i].ToFloat(), Z = u.Z[i].ToFloat(), Aboard = u.Aboard[i] };
         _climbs.TryGetValue(id, out climb);
         var def = _sim.Content.Units[u.Def[i]];
+        if (Arrivals)
+        {
+            // New this moment, or gone aboard or ashore (UnitRenderer.Arrivals.cs).
+            if (_newborn.Count > 0 && _newborn.Remove(id) && climb == null) climb = ComesIn(i, id, def, model, x, y, z);
+            else if (was.Frame >= _frame - 1 && was.Aboard != stood.Aboard && (was.Aboard == 0 || stood.Aboard == 0) && _sim.Tick - was.Tick <= MostTicks
+                && u.Hp[i] > 0 && _drawnById[id].Seen && MathF.Abs(_drawnById[id].X - x) + MathF.Abs(_drawnById[id].Z - z) < 14f)
+                climb = Jumps(i, id, stood.Aboard != 0 ? stood.Aboard : was.Aboard, stood.Aboard != 0, climb);
+            if (climb != null && (Arrives(climb.Stage) || stood.Aboard != 0 && climb.Stage == ClimbStage.CatchUp))
+            {
+                climb.Behind += delta;
+                if (climb.Stage == ClimbStage.CatchUp) Go(id, climb, x, y, z, delta, model);
+                else Come(id, climb, x, y, z, delta, model, def);
+                return Came(id, ref climb, x, y, z, delta);
+            }
+        }
         // Not the ones that fly, sail, burrow, are carried, or have just come into view or gone a long way at once.
         bool able = Climbing && !def.Flies && !def.IsBoat && !def.Machine && !def.SiegeTower && u.Aboard[i] == 0 && u.Engulfed[i] == 0 && u.Penned[i] == 0;
         if (!able || was.Frame < _frame - 1 || _sim.Tick - was.Tick > MostTicks)
@@ -162,13 +189,22 @@ public partial class UnitRenderer
             if (climb.On.Up) _climbFalls++;
             else climb.On = climb.On with { Up = true };
         }
-        float before = climb.Y, bx = climb.X, bz = climb.Z;
         if (climb.Timed) Hold(climb, along, delta, model);
         else Go(id, climb, x, y, z, delta, model);
+        return Came(id, ref climb, x, y, z, delta);
+    }
+
+    /// <summary>What a climb came to this frame: how fast it went, how far it is drawn from where the rules have it, and whether it is done.</summary>
+    private (float X, float Y, float Z) Came(int id, ref Climb? going, float x, float y, float z, float delta)
+    {
+        var climb = going!;
+        climb.Frame = _frame;
+        var (bx, before, bz) = climb.Last ?? (climb.X, climb.Y, climb.Z);
+        climb.Last = (climb.X, climb.Y, climb.Z);
         if (delta > 1e-5f)
         {
             float run = MathF.Sqrt((climb.X - bx) * (climb.X - bx) + (climb.Z - bz) * (climb.Z - bz)) / delta;
-            climb.Run = Mathf.Lerp(climb.Run, climb.Stage is ClimbStage.Approach or ClimbStage.CatchUp ? run : 0f, 1f - MathF.Exp(-delta * 16f));
+            climb.Run = Mathf.Lerp(climb.Run, climb.Stage is ClimbStage.Approach or ClimbStage.CatchUp or ClimbStage.Door ? run : 0f, 1f - MathF.Exp(-delta * 16f));
             climb.Pace = Mathf.Lerp(climb.Pace, (climb.Y - before) / delta, 1f - MathF.Exp(-delta * 16f));
         }
         climb.Landed = Math.Max(0f, climb.Landed - delta * 3.4f);
@@ -181,7 +217,7 @@ public partial class UnitRenderer
             && MathF.Abs(climb.X - x) + MathF.Abs(climb.Z - z) < 0.06f && MathF.Abs(climb.Y - y) < 0.1f)
         {
             Drop(id);
-            climb = null;
+            going = null;
         }
         return at;
     }
@@ -466,6 +502,8 @@ public partial class UnitRenderer
         {
             ClimbStage.Over or ClimbStage.Face or ClimbStage.Top => new Vector2(c.On.FaceX, c.On.FaceZ),
             ClimbStage.Approach when c.On.Up => new Vector2(c.On.FaceX, c.On.FaceZ),
+            ClimbStage.Door => new Vector2(c.On.FaceX, c.On.FaceZ),
+            ClimbStage.Bound when MathF.Abs(x - c.FromX) + MathF.Abs(z - c.FromZ) > 0.2f => new Vector2(x - c.FromX, z - c.FromZ),
             _ => null,
         };
     }
@@ -508,7 +546,7 @@ public partial class UnitRenderer
         mo.Fight *= 1f - Math.Max(c.Grip, mo.Climb.Air);
         mo.Guard *= 1f - c.Grip;
         // On its feet it goes as fast as it is drawn going, not as the rules have it.
-        float run = c.Stage is ClimbStage.Approach or ClimbStage.CatchUp ? c.Run : 0f;
+        float run = c.Stage is ClimbStage.Approach or ClimbStage.CatchUp or ClimbStage.Door ? c.Run : 0f;
         mo.Speed = run * bs;
         mo.Stride = Math.Min(1f, run / 1.2f) * (1f - c.Grip);
     }

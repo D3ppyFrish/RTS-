@@ -164,6 +164,23 @@ public partial class Sounds : Node3D
         units.RootsHeard.Clear();
     }
 
+    /// <summary>Doors opening for those who walk out and falling shut (DoorRenderer.cs), the dead and the trees climbing out of the ground, one changing as it evolves, feet on a deck and on the shore (UnitRenderer.Arrivals.cs).</summary>
+    private void Comings()
+    {
+        if (UnitRenderer.Live is not { } units) return;
+        foreach (var (what, at, size) in units.ArrivalsHeard)
+            switch (what)
+            {
+                case UnitRenderer.Arrival.Shut: Want(Sfx.Hammer, at, -8f, 0.5f); break; // a door fallen shut
+                case UnitRenderer.Arrival.Grave or UnitRenderer.Arrival.Back: Want(Sfx.HiveBurst, at, -4f, 0.72f); break;
+                case UnitRenderer.Arrival.Wood: Want(Sfx.Grow, at, 0f, 0.8f); break;
+                case UnitRenderer.Arrival.Evolved: Want(Sfx.Ward, at, 0f, Mathf.Clamp(1.3f - 0.15f * size, 0.8f, 1.25f)); break;
+                case UnitRenderer.Arrival.Aboard: Want(Sfx.Hammer, at, -7f, 0.62f); break; // feet on the deck
+                case UnitRenderer.Arrival.Ashore: Want(Sfx.BodyFall, at, -9f, 1.3f); break;
+            }
+        units.ArrivalsHeard.Clear();
+    }
+
     /// <summary>Those catching fire: the flames taking hold and a cry; and going out: a hiss of steam in water, a last breath of it otherwise (UnitRenderer.Burns.cs).</summary>
     private void Burnt()
     {
@@ -495,6 +512,7 @@ public partial class Sounds : Node3D
         Panicked();
         Snared();
         Hive();
+        Comings();
         Burnt();
         Burrowers(tick, bs);
         Oozes(tick, bs);
