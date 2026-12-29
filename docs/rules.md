@@ -3192,7 +3192,9 @@ areas, and Orcs who beat a wolf keep it.
     within 240, and halts 4 columns short of a chest it has not looked over to look it over first (up to 12 seconds). Easy and
     Normal walk straight up, sent together, so they can be bitten. Normal and Hard fall on a mimic they have found out, or one
     that springs on them, if they outweigh it, and leave it alone for 10 minutes if not. They know a chest is a mimic only as
-    a player would: by finding it out, or by its bite. The classic level leaves chests be.
+    a player would: by finding it out, or by its bite. A chest they have once seen lying open (opened by anyone, or a
+    mimic killed) they remember as empty, out of sight or not, and never send a party to again. The classic level leaves
+    chests be.
 - **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
   `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
   blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed
@@ -6110,7 +6112,8 @@ the kobolds', the trolls', the centaurs' or the merfolk's section says otherwise
     rain or a storm or when its bearer wades into water. Searings and firebrands are part of the state hash.
   - **Armies at the troll bridge** (`ArmySystem.Tolls.cs`): an army on the march whose straight way passes within 24
     columns of a toll town's danger (its square and bridge, the guards' reach and the safe-march margin), or that
-    stands by it already, chooses once what to do about it, and the choice shows as an alert and in its panel:
+    stands by it already, chooses once what to do about it, and the choice shows as an alert and in its panel. It keeps
+    that choice for the rest of its march, even if its way wavers off the town's edge and back, so the alert comes once:
     - **Fight** when its strength (each side's hit points times its blows a second, `ArmySystem.ChooseToll`) is at
       least 3 times the guards', the trolls counting twice over while they heal (out of the daylight) unless the army
       brings fire (a soldier whose blows sear, or firebrands it can light). It lights firebrands first for those who can

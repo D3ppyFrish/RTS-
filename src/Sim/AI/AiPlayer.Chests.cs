@@ -65,6 +65,14 @@ public sealed partial class AiPlayer
     private long _chestSent, _chestAt = -1, _chestLookSince = -1;
     private bool _chestFooled, _chestSeenThrough;
     private readonly List<(int Chest, long Until)> _shunnedChests = new();
+    // The chests it has seen lying open (by chest index, in the order seen): empty for good, whether it still sees them or not.
+    private readonly List<int> _emptyChests = new();
+
+    /// <summary>Remembers that the chest lies open: no party goes after it again.</summary>
+    private void KnownEmpty(TreasureChest chest)
+    {
+        if (!_emptyChests.Contains(chest.Index)) _emptyChests.Add(chest.Index);
+    }
 
     /// <summary>The chest party: with one out it keeps it going (see <see cref="StepChest"/>); with none it may send one. The party is taken out of <paramref name="home"/>.</summary>
     private void ChestStep(Simulation sim, Building hall, List<int> home, int guardPercent, Action<Command> issue)
@@ -126,14 +134,19 @@ public sealed partial class AiPlayer
     }
 
     /// <summary>
-    /// A chest a party may go after: seen, not shunned, still shut as far as it knows (it saw nobody open it), and not a known
+    /// A chest a party may go after: seen, not shunned, still shut as far as it knows (it never saw it lying open), and not a known
     /// mimic unless it fights them. It never uses what it does not know: an unknown mimic is just a chest to it.
     /// </summary>
     private bool ChestWorthIt(Simulation sim, TreasureChest chest, bool fightMimics)
     {
         if (sim.Vision.At(Player, chest.X, chest.Z) == Sight.Unseen) return false;
         bool visible = sim.Vision.At(Player, chest.X, chest.Z) == Sight.Visible;
-        if (chest.Opened && (chest.OpenedBy == Player || visible)) return false;
+        if (chest.Opened && (chest.OpenedBy == Player || visible))
+        {
+            KnownEmpty(chest);
+            return false;
+        }
+        if (_emptyChests.Contains(chest.Index)) return false; // seen open, though out of sight now
         bool awake = chest.IsMimic && !sim.Monsters.LooksShut(chest) && !chest.Opened;
         if (awake) return false; // a mimic roaming about its spot is a monster, not a chest: it waits for it to pose again
         if (chest.IsMimic && chest.Knows(Player) && !fightMimics) return false;
@@ -184,6 +197,9 @@ public sealed partial class AiPlayer
                 else ChestsTaken++;
             }
             Note(sim, $"its chest party is done: the chest at {chest.X},{chest.Z} is {(chest.OpenedBy == Player ? (chest.IsMimic ? "a dead mimic" : "opened") : "taken by another")}");
+            // Seen open by another: it knows the chest is empty from now on, in sight or not (else it would send a party to the
+            // empty chest again as soon as its party had walked home out of sight of it).
+            if (chest.OpenedBy != Player) KnownEmpty(chest);
             EndChest(sim, hall, issue, home: true, shun: false);
             return;
         }
