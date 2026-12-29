@@ -65,7 +65,7 @@ public partial class UnitRenderer
     }
 
     /// <summary>Steps unit <paramref name="i"/>, one of those that take root, through it: <paramref name="held"/> while something else has hold of it, or it does not stand on the ground.</summary>
-    private void RootMotion(int i, int id, UnitDef def, string model, Vector3 at, float yaw, float pace, float delta, bool held, ref DetailedUnits.Motion mo)
+    private void RootMotion(int i, int id, UnitDef def, string model, Vector3 at, float yaw, float pace, float delta, bool held, bool drawnBefore, ref DetailedUnits.Motion mo)
     {
         (mo.Rooted, mo.Settled) = (0f, 0f);
         if (!Rooting || def.Rooted <= 0) return;
@@ -73,7 +73,8 @@ public partial class UnitRenderer
         if (!_rooters.TryGetValue(id, out var r))
         {
             if (!stands) return;
-            _rooters[id] = r = new Rooter { Frame = _frame - 1000 };
+            // One that has been watched all along takes root now, for the first time.
+            _rooters[id] = r = new Rooter { Frame = drawnBefore ? _frame - 1 : _frame - 1000 };
         }
         bool seen = r.Frame >= _frame - 3;
         r.Frame = _frame;
