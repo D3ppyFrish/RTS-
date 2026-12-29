@@ -21,18 +21,21 @@ public sealed partial class AutomationSystem
     public const int DenMargin = 3;
 
     /// <summary>True if the straight way from (x0, z0) to (x1, z1) passes a den the player's automatic workers keep clear of (see above).</summary>
-    private bool PastDen(int p, int x0, int z0, int x1, int z1)
+    private bool PastDen(int p, int x0, int z0, int x1, int z1) => DenOnWay(p, x0, z0, x1, z1) != null;
+
+    /// <summary>The first den (in lair order) the straight way from (x0, z0) to (x1, z1) passes that the player's automatic workers keep clear of, or null.</summary>
+    private Lair? DenOnWay(int p, int x0, int z0, int x1, int z1)
     {
-        if (Economy.SparesWorkers(p)) return false;
+        if (Economy.SparesWorkers(p)) return null;
         foreach (var lair in _sim.Monsters.Lairs)
         {
             if (lair.Cleared || lair.Pack.Count == 0 || lair.Monster.Lair is not { } def) continue;
             long r = def.Guard + DenMargin;
             if (SegmentDistance2(x0, z0, x1, z1, lair.X, lair.Z) > r * r) continue;
             if (_sim.Vision.At(p, lair.X, lair.Z) == Sight.Unseen) continue;
-            return true;
+            return lair;
         }
-        return false;
+        return null;
     }
 
     /// <summary>Squared distance (columns) from (px, pz) to the nearest point of the line from (x0, z0) to (x1, z1), in whole columns.</summary>

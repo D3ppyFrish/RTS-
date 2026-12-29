@@ -661,6 +661,7 @@ public partial class Alerts : VBoxContainer
             GameEventKind.QuestLost => (QuestText(e, q => e.Subject >= 0 && e.Subject < Simulation.WildPlayer
                 ? $"{q.Def.Name} is gone: the {Faction(e.Subject)} finished it first"
                 : $"{q.Def.Name} can no longer be done"), Hud.PlainColour),
+            GameEventKind.DenBlocksWood => ($"The {Lower(content.Units[e.Def].Name)} den keeps your workers from the woods: clear it to cut there", AttackColour),
             GameEventKind.LairCleared => ($"You cleared a {Lower(content.Units[e.Def].Name)} lair: click to see what you found", GoodColour),
             GameEventKind.BandNeedsRoom => (e.Def >= 0 && e.Def < _sim.Bands.Bands.Count
                 ? $"{Capital(_sim.Bands.Bands[e.Def].Def.Name)} will come once you have room for {_sim.Bands.Bands[e.Def].Def.Workers}: build houses"
