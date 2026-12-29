@@ -32,7 +32,8 @@ namespace Rts.Sim.Automation;
 ///    fighting type the player has fewest of, Defence the ranged type they have fewest of (or else line
 ///    infantry). Soldiers wait while a wanted building is waiting for goods, so the town keeps up with its
 ///    army. Nothing is trained without room in the houses, or without a minute's food left for everyone.
-/// 4. It researches nothing: research stays the player's choice. The techs its focus needs (farming first,
+/// 4. It researches nothing unless the player lets it (<see cref="GovernorResearchCommand"/>, on in an automated start):
+///    research stays the player's choice. The techs its focus needs (farming first,
 ///    then smelting for Growth, the barracks' soldiers' techs for Army, archery for Defence) are recommended
 ///    to the player in an alert instead (see <see cref="Recommend"/>, issue #329). Until archery is
 ///    researched, Defence trains line infantry.
@@ -80,13 +81,13 @@ public sealed partial class AutomationSystem
     /// <summary>
     /// The orders that start a player's match automated (issue #325), to be scheduled on the match's first
     /// tick: every worker of theirs automatic, and those trained later too (<see cref="AutomateAllCommand"/>),
-    /// and a governor with the <see cref="GovernorFocus.Growth"/> focus in their first town hall (the
+    /// their governors researching what their focus needs (<see cref="GovernorResearchCommand"/>, issue #702), and a governor with the <see cref="GovernorFocus.Growth"/> focus in their first town hall (the
     /// finished one with the lowest id). Both are the player's own orders, so they turn off as always and a
     /// replay plays them back. Nothing for a player with no workers and no town hall.
     /// </summary>
     public static List<Command> AutomatedStart(Simulation sim, int player)
     {
-        var orders = new List<Command> { new AutomateAllCommand(player, true) };
+        var orders = new List<Command> { new AutomateAllCommand(player, true), new GovernorResearchCommand(player, true) };
         Building? first = null;
         foreach (var b in sim.Buildings.All)
             if (b.Owner == player && b.Def.Kind == BuildingKind.TownHall && (b.Active || sim.Landings.Camp(player) == b)
@@ -185,6 +186,10 @@ public sealed partial class AutomationSystem
                 Refresh();
             }
         }
+
+        // With nothing else to say, what the town waits for: a tech, or goods for its next worker (AutomationSystem.GovernorFood.cs).
+        if (_reports.TryGetValue(hall.Id, out var said) && said.Task == GovernorTask.Watching && said.Tick == _sim.Tick
+            && NoteWaiting(hall, s, cx, cz)) saving = true;
 
         DefendTown(hall, focus, cx, cz); // town guard, alarm and calls for help (AutomationSystem.TownDefence.cs)
 
@@ -350,6 +355,7 @@ public sealed partial class AutomationSystem
         if (foodShort && s.FreeFarmSlots == 0 && s.FarmSlots < Math.Max(2, s.Workers / 3)
             && (def = Unlocked(p, BuildingKind.Farm)) != null && Spot(p, def, hall, mode, out x, out z))
             return (def, x, z);
+        if (WantedFoodHut(p, hall, mode, s, cx, cz) is { Def: not null } hut) return hut; // food without farms (AutomationSystem.GovernorFood.cs)
         if (WantsQuarry(p, s, cx, cz) && (def = QuarryFor(p, Good.Stone)) != null && Spot(p, def, hall, mode, out x, out z))
             return (def, x, z);
         if (WantedCamp(p, mode, cx, cz) is { Def: not null } c) return c; // a storehouse by far work (AutomationSystem.GovernorCamps.cs)
