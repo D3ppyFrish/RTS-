@@ -6,7 +6,8 @@ using Rts.Sim.Units;
 namespace Rts.Sim.AI;
 
 // Glamour (the Fey's, see "The Fey" in docs/rules.md), at every level. A player whose casters can weave illusions has
-// each ready one with a rival soldier it can see within GlamourClose columns weave them, so the rival's blows and shots
+// each ready one with a rival soldier it can see within GlamourClose columns (RichGlamourClose with mana to spare, see
+// AiPlayer.Surplus.cs) weave them, so the rival's blows and shots
 // go on the decoys. Its illusions that stand with nothing to fight are sent on at the nearest rival soldier it sees within
 // DecoyReach columns of them (an attack-move), to draw the fight; they are never part of the army (see Soldiers).
 public sealed partial class AiPlayer
@@ -22,15 +23,20 @@ public sealed partial class AiPlayer
     {
         var u = sim.Units;
         var combat = sim.Combat;
+        int close = ManaRich(sim) ? RichGlamourClose : GlamourClose;
         List<int>? weave = null;
         bool illusions = false;
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Owner[i] != Player) continue;
             if (u.Illusion[i] > 0) illusions = true;
-            else if (combat.ReadyToGlamour(i) && EnemyClose(sim, i, GlamourClose)) (weave ??= new()).Add(u.Id[i]);
+            else if (combat.ReadyToGlamour(i) && EnemyClose(sim, i, close)) (weave ??= new()).Add(u.Id[i]);
         }
-        if (weave != null) issue(new GlamourCommand(Player, weave.ToArray()));
+        if (weave != null)
+        {
+            issue(new GlamourCommand(Player, weave.ToArray()));
+            GlamoursCast += weave.Count;
+        }
         if (!illusions) return;
         // Idle illusions, by the rival soldier they go at (by index), so that those going at the same one go together.
         var orders = new SortedDictionary<int, List<int>>();
