@@ -225,6 +225,7 @@ public partial class ItemRenderer : Node3D
                 _fair ??= MakeFair();
                 _fair.Position = new Vector3((we.X + 0.5f) * s, we.Y * s, (we.Z + 0.5f) * s);
                 _fair.Visible = fairShown = true;
+                _fairCloth?.SetShaderParameter("t", _time);
             }
         }
         if (!fairShown && _fair != null) _fair.Visible = false;
@@ -342,63 +343,6 @@ public partial class ItemRenderer : Node3D
                 Rotation = new Vector3(Mathf.Pi / 2, turn, 0),
             });
         Box(root, new Vector3(0.8f * s, 0.5f * s, 0.55f * s), new Vector3(-3f * s, 0.6f * s, 1.4f * s), wood.Darkened(0.25f), new Vector3(0.1f, 0.7f, 0));
-        AddChild(root);
-        return root;
-    }
-
-    /// <summary>
-    /// The travelling fair: three round pavilions striped in bright cloth under pointed roofs, pennants on poles between
-    /// them and a stack of crates and barrels in the middle, about the radius traders come to.
-    /// </summary>
-    private Node3D MakeFair()
-    {
-        float s = ChunkMesher.BlockSize;
-        var root = new Node3D { Scale = new Vector3(2f, 2f, 2f) };
-        Color[] cloth = { new(0.78f, 0.2f, 0.18f), new(0.2f, 0.42f, 0.72f), new(0.86f, 0.66f, 0.18f) };
-        var pale = new Color(0.92f, 0.88f, 0.78f);
-        for (int k = 0; k < 3; k++)
-        {
-            float a = k * Mathf.Tau / 3f + 0.4f;
-            var at = new Vector3(MathF.Cos(a) * 4.2f * s, 0, MathF.Sin(a) * 4.2f * s);
-            float size = k == 0 ? 1.25f : 1f;
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = new CylinderMesh { TopRadius = 1.5f * size * s, BottomRadius = 1.5f * size * s, Height = 1.8f * size * s, RadialSegments = 12 },
-                MaterialOverride = Matte(pale),
-                Position = at + new Vector3(0, 0.9f * size * s, 0),
-            });
-            // A band of the pavilion's colour round it, and its roof.
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = new CylinderMesh { TopRadius = 1.53f * size * s, BottomRadius = 1.53f * size * s, Height = 0.4f * size * s, RadialSegments = 12 },
-                MaterialOverride = Matte(cloth[k]),
-                Position = at + new Vector3(0, 1.55f * size * s, 0),
-            });
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = new CylinderMesh { TopRadius = 0.05f * s, BottomRadius = 1.8f * size * s, Height = 1.6f * size * s, RadialSegments = 12 },
-                MaterialOverride = Matte(cloth[k]),
-                Position = at + new Vector3(0, 2.6f * size * s, 0),
-            });
-            // Its pennant on a pole off its roof.
-            Box(root, new Vector3(0.07f * s, 1f * s, 0.07f * s), at + new Vector3(0, 3.8f * size * s, 0), new Color(0.35f, 0.25f, 0.15f));
-            Box(root, new Vector3(0.6f * s, 0.3f * s, 0.03f * s), at + new Vector3(0.3f * s, 4.1f * size * s, 0), cloth[(k + 1) % 3]);
-        }
-        var wood = new Color(0.55f, 0.38f, 0.22f);
-        Box(root, new Vector3(0.8f * s, 0.8f * s, 0.8f * s), new Vector3(0.2f * s, 0.4f * s, -0.3f * s), wood, new Vector3(0, 0.3f, 0));
-        Box(root, new Vector3(0.6f * s, 0.6f * s, 0.6f * s), new Vector3(0.3f * s, 1.1f * s, -0.2f * s), wood.Lightened(0.12f), new Vector3(0, -0.2f, 0));
-        for (int k = 0; k < 2; k++)
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = new CylinderMesh { TopRadius = 0.32f * s, BottomRadius = 0.32f * s, Height = 0.8f * s, RadialSegments = 10 },
-                MaterialOverride = Matte(wood.Darkened(0.2f)),
-                Position = new Vector3((-0.8f + k * 0.15f) * s, 0.4f * s, (0.5f + k * 0.7f) * s),
-            });
-        root.AddChild(new OmniLight3D
-        {
-            OmniRange = 9f * s, LightEnergy = 1.4f, LightColor = new Color(1f, 0.78f, 0.45f), ShadowEnabled = false,
-            Position = new Vector3(0, 2.5f * s, 0),
-        });
         AddChild(root);
         return root;
     }

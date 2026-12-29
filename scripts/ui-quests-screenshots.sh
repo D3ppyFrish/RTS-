@@ -53,5 +53,6 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[1]}" quests_taken)" -eq 0 ] || fail "no quest should be taken yet: ${UI[1]}"
 [ "$(field "${UI[3]}" quests_taken)" -eq 1 ] || fail "standing by the giver should take her quest: ${UI[3]}"
 [[ "$(field "${UI[3]}" alert_kinds)" == *QuestTaken* ]] || fail "taking the quest should come up as an alert: ${UI[3]}"
+[ "$(field "${UI[3]}" folk_pointed)" -ge 1 ] || fail "the giver should point the way once her quest is taken: ${UI[3]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 3 ] || fail "missing screenshots"
 echo "UI quests screenshot test OK: $OUT"

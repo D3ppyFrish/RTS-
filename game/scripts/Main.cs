@@ -165,6 +165,7 @@ namespace Rts.Game;
 ///                         --panic=off leaves units whose nerve breaks walking away as if nothing were the matter (UnitRenderer.Panic.cs)
 ///                         --snares=off shows nothing on units caught in a web and only a wobble on those held by roots (UnitRenderer.Snares.cs)
 ///                         --burns=off shows nothing on units that fire burns, as before (UnitRenderer.Burns.cs)
+///                         --camp-folk=off leaves the camps of companies, bands and quest givers and the fair without their people (ItemRenderer.Folk.cs)
 ///                         --gore=off leaves blood off bodies and weapons, and the wounded walking and standing as the whole do (Detail/DetailedUnits.Gore.cs)
 ///                         --tails=off holds tails (the lizardfolk's, ratfolk's, dragon's) as the models have them, and a shed one is just gone (Detail/DetailedUnits.Tails.cs)
 ///                         --moves=off shows bosses' telegraphed moves only as the ring on the ground, not in their bodies

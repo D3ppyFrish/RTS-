@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Rts.Game.Detail;
 using Rts.Sim;
@@ -68,6 +69,8 @@ public partial class ItemRenderer
         public float Show, ShowYaw;
         public bool Taken, Done;
         public readonly List<Node3D> Things = new();
+        /// <summary>Whether its logs and bedrolls show just now.</summary>
+        public bool Shown;
     }
 
     private readonly Dictionary<int, Camp> _peopled = new();
@@ -85,7 +88,8 @@ public partial class ItemRenderer
     /// <summary>What the people at the camps are at, for the scripted checks.</summary>
     public string DescribeFolk() =>
         $"camp_folk={_folkDrawn} folk_sat={_folkSat} folk_talking={_folkTalking} folk_asleep={_folkAsleep} folk_walking={_folkWalking} " +
-        $"folk_waving={_folkWaving} folk_bowed={_folkBowed} folk_pointed={_folkPointed} folk_cups={_cupsNow.Count} folk_juggled={_ballsNow.Count}";
+        $"folk_waving={_folkWaving} folk_bowed={_folkBowed} folk_pointed={_folkPointed} folk_cups={_cupsNow.Count} folk_juggled={_ballsNow.Count} " +
+        $"wagons_at={string.Join(";", _sim.Quests.Quests.Where(q => q.Def.Kind == QuestKind.Caravan).Select(q => $"{q.GoalX},{q.GoalZ}"))}";
 
     /// <summary>
     /// Moves the people at every camp you have seen on by <paramref name="dt"/> seconds of game time and hands them to the
@@ -101,11 +105,18 @@ public partial class ItemRenderer
         _folkTime += dt;
         float s = ChunkMesher.BlockSize;
         int me = PlayerControl.LocalPlayer;
+        foreach (var camp in _peopled.Values) camp.Shown = false;
         for (int k = 0; k < _sim.Mercs.Companies.Count; k++)
         {
             var co = _sim.Mercs.Companies[k];
             bool home = co.State is CompanyState.Camped or CompanyState.Broken;
-            if (!home || co.Y * s > _sliceY || !_fog.HasSeen(co.X, co.Z)) continue;
+            if (co.Y * s > _sliceY || !_fog.HasSeen(co.X, co.Z)) continue;
+            if (!home)
+            {
+                // Their tents stay while they are away, and what lies about them.
+                if (_peopled.TryGetValue(1000 + k, out var left)) left.Shown = true;
+                continue;
+            }
             int at = co.State == CompanyState.Camped ? co.AtCamp + 1 : co.AtCamp;
             var camp = CampAt(1000 + k, co.X, co.Y, co.Z, (at << 1) | (co.State == CompanyState.Broken ? 1 : 0), out bool fresh);
             if (fresh) Muster(camp, co, units);
@@ -141,7 +152,13 @@ public partial class ItemRenderer
                 camp.Show = Math.Max(0f, camp.Show - dt);
                 StepCamp(camp, dt, units);
             }
-            if (q.Def.Kind == QuestKind.Caravan && q.Open && q.GoalY * s <= _sliceY && _fog.HasSeen(q.GoalX, q.GoalZ))
+            if (q.Def.Kind != QuestKind.Caravan || q.GoalY * s > _sliceY || !_fog.HasSeen(q.GoalX, q.GoalZ)) continue;
+            if (!q.Open)
+            {
+                // Gone; the wagon stands until you look away from it, unless you saw them off yourself.
+                if (_peopled.TryGetValue(4000 + q.Index, out var left)) left.Shown = !_fog.Sees(q.GoalX, q.GoalZ) && q.DoneBy != me;
+            }
+            else
             {
                 var camp = CampAt(4000 + q.Index, q.GoalX, q.GoalY, q.GoalZ, 0, out bool fresh);
                 if (fresh) Stranded(camp, q, units);
@@ -157,6 +174,8 @@ public partial class ItemRenderer
             camp.Eager = true;
             StepCamp(camp, dt, units);
         }
+        foreach (var camp in _peopled.Values)
+            foreach (var t in camp.Things) t.Visible = camp.Shown;
         DrawThings();
     }
 
@@ -167,6 +186,7 @@ public partial class ItemRenderer
         float s = ChunkMesher.BlockSize;
         var middle = new Vector3((x + 0.5f) * s, y * s, (z + 0.5f) * s);
         fresh = camp.Key != key || camp.Middle != middle;
+        camp.Shown = true;
         if (!fresh) return camp;
         foreach (var t in camp.Things) t.QueueFree();
         camp.Things.Clear();

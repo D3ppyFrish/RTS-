@@ -149,7 +149,7 @@ public partial class DetailedUnits
         if (l.Cup > 0f && !shield)
         {
             float c = Ease(l.Cup), up = Ease(l.Sip);
-            var at = ArmAt.Between(new ArmAt(-1.0f, 0.16f, -0.22f, 0.66f, float.NaN, 0f, 0.2f), new ArmAt(-1.98f, 0.10f, -0.62f, 0.56f, float.NaN, 0f, 0.55f), up);
+            var at = ArmAt.Between(new ArmAt(-1.0f, 0.16f, -0.22f, 0.66f, float.NaN, 0f, 0.2f), new ArmAt(-2.22f, 0.02f, -0.95f, 0.54f, float.NaN, 0f, 0.6f), up);
             SetArm(ref j.ArmA, ref j.SpreadA, ref j.SweepA, ref j.ReachA, ref j.ElbowA, ref j.AimA, ref j.BladeA, ref j.YawA, at, c);
             j.Nod -= 0.24f * up * c;
             j.Lean -= 0.10f * up * c;

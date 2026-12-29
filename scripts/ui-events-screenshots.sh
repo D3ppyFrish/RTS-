@@ -3,8 +3,8 @@
 # events on, each with one event announced 5 seconds in (--event=ID, at tick 100):
 #   1. great_starfall: the alert and the top bar's event button tell of it; the spot it will strike is marked for
 #      everyone; the great star streaks down the sky, then lands, leaving a crater with gold and crystal in its floor.
-#   2. travelling_fair: its pavilions go up between the towns; with a unit of yours by them, its offers are buttons in
-#      the top bar, and one is traded.
+#   2. travelling_fair: its pavilions go up between the towns, its people about them and a juggler; with a unit of
+#      yours by them, its offers are buttons in the top bar, and one is traded.
 #   3. blood_moon: the light goes red while it is up.
 #   4. great_migration: the first band of the great herd of elk on its way across the land.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
@@ -78,6 +78,7 @@ mapfile -t UI < <(grep '^UI ' "$OUT/ui-events-fair.log")
 [ "$(field "${UI[0]}" event_on)" -eq 1 ] || fail "the fair should be open"
 [ "$(field "${UI[1]}" at_fair)" -eq 1 ] || fail "a unit of yours should be at the fair"
 [ "$(field "${UI[2]}" fair_traded)" -ge 1 ] || fail "a lot should have been traded at the fair"
+[ "$(field "${UI[1]}" folk_juggled)" -ge 3 ] || fail "the fair should have its people and a juggler: ${UI[1]}"
 
 MOON="
 wait 20
