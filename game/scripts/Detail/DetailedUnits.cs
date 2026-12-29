@@ -205,6 +205,8 @@ public partial class DetailedUnits : Node3D
     private sealed class Rig
     {
         public required Role[] Roles;
+        /// <summary>Whether it is a model with what it holds taken out of its hands (<see cref="BareHands"/>).</summary>
+        public bool Bare;
         /// <summary>The model it is of: the same for a unit's own and for that with its hands empty (<see cref="BareHands"/>).</summary>
         public string Model = "";
         /// <summary>Pivots in metres.</summary>
@@ -426,6 +428,7 @@ public partial class DetailedUnits : Node3D
         if (rig != null)
         {
             rig.Model = bare ? model[..^BareHands.Length] : model;
+            rig.Bare = bare;
             rig.Body = Array.IndexOf(rig.Roles, Role.Body);
             rig.HasWeaponArm = Array.IndexOf(rig.Roles, Role.ArmB) >= 0;
             int free = Array.IndexOf(rig.Roles, Role.ArmA);
