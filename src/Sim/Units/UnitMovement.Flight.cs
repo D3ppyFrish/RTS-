@@ -93,7 +93,9 @@ public sealed partial class UnitMovement
                 if (ax != x || az != z) top = Math.Max(top, GroundUnder(ax, az));
             }
         }
-        return Math.Min(w.SizeY - 2, top + def.Flight!.Height);
+        // Carrying one off it climbs higher still, to drop it from a height (CombatSystem.Talons.cs).
+        int rise = u.Clutch[i] != 0 && def.Flight!.Lift is { } lift ? lift.Rise : 0;
+        return Math.Min(w.SizeY - 2, top + def.Flight!.Height + rise);
     }
 
     /// <summary>
@@ -104,6 +106,7 @@ public sealed partial class UnitMovement
     {
         var speed = _sim.Economy.SpeedPerTick(u.Owner[i], def);
         if (def.Flight!.Ground > 0 && _sim.Combat.Grounded(i)) speed = speed * CombatSystem.GroundedPace / 100; // crawling, brought down
+        if (u.Clutch[i] != 0 && def.Flight.Lift is { } lift) speed = speed * lift.Pace / 100; // laden with a soldier in its talons (CombatSystem.Talons.cs)
         bool chase = u.Order[i] == UnitOrder.Chase;
         Fix64 dx, dz;
         int t = chase && u.Target[i] != 0 ? u.IndexOf(u.Target[i]) : -1;

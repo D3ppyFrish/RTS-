@@ -189,6 +189,7 @@ public sealed partial class AiPlayer
         DragonStep(sim, hall, home, issue); // a dragon over the town (AiPlayer.Dragon.cs)
         KrakenStep(sim, home, issue); // a kraken holding one of its ships (AiPlayer.Kraken.cs)
         OozeStep(sim, home, issue); // an ooze holding one of its units (AiPlayer.Oozes.cs)
+        HarpyStep(sim, home, issue); // a harpy carrying one of its soldiers off (AiPlayer.Harpies.cs)
         HuntStep(sim, hall, home, HomeGuardPercent(sim, home), issue);
         DelveStep(sim, hall, home, HomeGuardPercent(sim, home), issue);
         EventStep(sim, hall, home, HomeGuardPercent(sim, home), issue); // world events (AiPlayer.WorldEvents.cs)

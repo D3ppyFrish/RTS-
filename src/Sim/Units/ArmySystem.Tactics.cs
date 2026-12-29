@@ -34,6 +34,8 @@ public enum ArmyTactic : ushort
     Bait = 2048,
     /// <summary>Its riders keep to the open: they leave foes in the water and bog to the foot and step out of rough ground.</summary>
     OpenGround = 4096,
+    /// <summary>Flyers that snatch soldiers up are about: its shots go at them, the one carrying a soldier of its side first, and its stragglers close up (ArmySystem.Talons.cs).</summary>
+    Skyward = 8192,
 }
 
 /// <summary>
@@ -306,6 +308,8 @@ public sealed partial class ArmySystem
             if (mix.Big >= 0) t |= ArmyTactic.GangUp;
             // Oozes (CombatSystem.Oozes.cs): blades only split them, so shots and casters take them, and a great ooze is no
             // great foe to pile on.
+            // Harpies (CombatSystem.Talons.cs): they lift only soldiers alone, and let go when shot.
+            if (TalonsNear(a)) t |= ArmyTactic.Skyward;
             if (OozesNear(a))
             {
                 t |= ArmyTactic.Scorch;
@@ -367,6 +371,7 @@ public sealed partial class ArmySystem
         if (t == ArmyTactic.None) return false;
 
         if ((t & ArmyTactic.Scorch) != 0) Scorch(a, body);
+        if ((t & ArmyTactic.Skyward) != 0) Skyward(a, body);
         if ((t & ArmyTactic.Hunt) != 0) HuntSoft(a, body);
         if ((t & ArmyTactic.OpenGround) != 0) KeepToOpen(a, body);
         if ((t & ArmyTactic.Escort) != 0) EscortColossus(a, body, mine);

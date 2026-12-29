@@ -339,6 +339,7 @@ public partial class BattleReportPanel : PanelContainer
             ArmyTactic.Perch => "The enemy in sight: its archers took the high ground over them.",
             ArmyTactic.Bait => "A stronger enemy came at it: it drew them onto good ground of its own rather than meet them in the open.",
             ArmyTactic.OpenGround => "Foes in the water and bog: its riders kept to the open and left those to the foot.",
+            ArmyTactic.Skyward => "Harpies about: its shots went at them, the one carrying a soldier first, and its stragglers closed up.",
             ArmyTactic.Scorch => "Oozes that split under blades: its shots and casters took them, and its blades cut out the swallowed.",
             _ => "It changed how it fights.",
         },

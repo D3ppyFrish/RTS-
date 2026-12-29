@@ -675,6 +675,12 @@ public enum GameEventKind : byte
     /// times 100000 plus the whole toll in gold (see <c>ArmySystem.Tolls.cs</c>).
     /// </summary>
     ArmyToll,
+    /// <summary>
+    /// A flyer snatched one of the player's soldiers up into the air (see <c>Units/CombatSystem.Talons.cs</c>): (x, y, z) is
+    /// where, <see cref="GameEvent.Subject"/> the soldier's id, <see cref="GameEvent.Def"/> its unit type and
+    /// <see cref="GameEvent.Detail"/> the flyer's unit type.
+    /// </summary>
+    Snatched,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -1052,6 +1058,10 @@ public sealed partial class EventLog
     /// <summary>Tells the player an ooze of type <paramref name="ooze"/> swallowed their unit <paramref name="id"/> (of type <paramref name="def"/>) at (x, y, z).</summary>
     internal void Swallowed(int player, int x, int y, int z, int id, int def, int ooze) =>
         Add(player, GameEventKind.Swallowed, x, y, z, id, def, ooze);
+
+    /// <summary>Tells the player a flyer of type <paramref name="flyer"/> snatched their soldier <paramref name="id"/> (of type <paramref name="def"/>) up at (x, y, z).</summary>
+    internal void Snatched(int player, int x, int y, int z, int id, int def, int flyer) =>
+        Add(player, GameEventKind.Snatched, x, y, z, id, def, flyer);
 
     /// <summary>Tells the player their unit <paramref name="id"/> (of type <paramref name="def"/>) fell out of a killed ooze alive at (x, y, z).</summary>
     internal void SwallowedFreed(int player, int x, int y, int z, int id, int def) =>

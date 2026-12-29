@@ -22,7 +22,7 @@ namespace Rts.Game.Detail;
 public partial class DetailedUnits
 {
     /// <summary>What a unit is doing, for drawing it (see <see cref="Add"/>).</summary>
-    public struct Motion
+    public partial struct Motion
     {
         /// <summary>The walk cycle's phase (radians), and how much of a stride it takes (0 standing, 1 walking).</summary>
         public float Walk, Stride;
@@ -772,6 +772,7 @@ public partial class DetailedUnits
         }
         if (m.Kneel > 0f || m.Bound > 0f) Captive(rig, in m, time, id, ref j, ref feel);
         if (m.Tumble > 0f && m.Death == null) Dodge(rig, in m, ref j, ref feel);
+        if (m.Talons.Any) Talons(rig, in m, time, id, ref j, ref feel); // in a harpy's talons (DetailedUnits.Talons.cs)
         if (m.Death is { } death) Dying(rig, death, id, ref j, ref feel);
         if (Splay > 0f)
         {

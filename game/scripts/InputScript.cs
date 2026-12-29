@@ -785,6 +785,37 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "untiltalons":
+            {
+                // untiltalons grab|carry|shot|drop|land [FRAMES]: until a harpy snatches a soldier up, is carrying one, is
+                // shot so it lets go, drops one, or one lands from a fall (Units/CombatSystem.Talons.cs).
+                string kind = parts.Length > 1 ? parts[1] : "grab";
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    var c = sim.Combat;
+                    if (kind == "carry") return Enumerable.Range(0, sim.Units.Count).Any(i => sim.Units.Clutched[i] != 0 && sim.Units.Y[i] > sim.Movement.GroundUnder(sim.Units.X[i].FloorToInt(), sim.Units.Z[i].FloorToInt()) + 2);
+                    var want = kind switch { "shot" => Rts.Sim.Units.TalonMoment.Shot, "drop" => Rts.Sim.Units.TalonMoment.Drop, "land" => Rts.Sim.Units.TalonMoment.Landed, _ => Rts.Sim.Units.TalonMoment.Grab };
+                    return c.TalonMoments.Any(m => m.Kind == want && m.Tick >= sim.Tick - 2);
+                };
+                _untilWhat = $"a harpy's talons: {kind}";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "looktalons":
+            {
+                // looktalons [YAW PITCH DISTANCE]: the camera on the latest soldier in a harpy's talons or falling from them,
+                // or on the latest talon moment.
+                if (main.Sim is not { } sim) return true;
+                int x = -1, z = -1;
+                var held = sim.Combat.Taloned;
+                if (held.Count > 0 && sim.Units.IndexOf(held[^1]) is var t and >= 0) (x, z) = (sim.Units.X[t].FloorToInt(), sim.Units.Z[t].FloorToInt());
+                else if (sim.Combat.TalonMoments.Count > 0) (x, z) = (sim.Combat.TalonMoments[^1].X.FloorToInt(), sim.Combat.TalonMoments[^1].Z.FloorToInt());
+                if (x < 0) return true;
+                main.FocusCamera(x, z, parts.Length > 3 ? (float?)Float(parts[1]) : null, parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
             case "untilaloft":
             {
                 // untilaloft [N [FRAMES]]: until N of the players' flyers are up in the air (UnitMovement.Flight.cs).

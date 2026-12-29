@@ -744,6 +744,14 @@ public sealed class UnitStore
     /// </summary>
     public int[] Low = Array.Empty<int>();
     /// <summary>
+    /// Talons (see <see cref="FlightDef.Lift"/>, <c>CombatSystem.Talons.cs</c>). On a flyer: the unit (id) it has snatched up
+    /// and carries (0 for none), ticks it still carries it before it lets go, and its hit points when it took hold (hurt
+    /// enough since, it lets go). On the one carried: the flyer (id) that has it (0 for none). On one let go: ticks it has
+    /// been falling (0 when it is on its feet), the level it was let go from, the flyer (id) that dropped it, and the hit points it loses a level it falls beyond a safe drop.
+    /// </summary>
+    public int[] Clutch = Array.Empty<int>(), ClutchLeft = Array.Empty<int>(), ClutchHp = Array.Empty<int>(), Clutched = Array.Empty<int>(),
+        Plunge = Array.Empty<int>(), PlungeFrom = Array.Empty<int>(), PlungeBy = Array.Empty<int>(), PlungeHurt = Array.Empty<int>();
+    /// <summary>
     /// A gargoyle (see <see cref="UnitDef.Stone"/>, <c>MonsterSystem.Gargoyles.cs</c>): 1 while it is stone (a statue that
     /// neither moves nor fights, hard to hurt but for a hammer), 0 while it is awake.
     /// </summary>
@@ -871,6 +879,7 @@ public sealed class UnitStore
         GlowBy[i] = 0;
         Molting[i] = Soft[i] = 0;
         Low[i] = 0;
+        Clutch[i] = ClutchLeft[i] = ClutchHp[i] = Clutched[i] = Plunge[i] = PlungeFrom[i] = PlungeBy[i] = PlungeHurt[i] = 0;
         Stone[i] = Crack[i] = 0;
         Posing[i] = Snap[i] = 0;
         RunAX[i] = RunAZ[i] = RunBX[i] = RunBZ[i] = RunLeft[i] = Fix64.Zero;
@@ -985,6 +994,7 @@ public sealed class UnitStore
             Mix(Penned[i]); Mix(PenFor[i]); Mix(RunStage[i]); Mix(RunDef[i]); Mix(Tired[i]); Mix(Webbed[i]); Mix(WebPace[i]); Mix(Hobbled[i]); Mix(HobblePace[i]); Mix(Bewitched[i]); Mix(BewitchCut[i]); Mix(HexUntil[i]); Mix(HexBy[i]); Mix(HexCut[i]); Mix(HexPace[i]); Mix(Corroded[i]); Mix(CorrodeMore[i]); Mix(Staggered[i]); Mix(StaggerFree[i]); Mix(Frozen[i]); Mix(Avenging[i]); Mix(AvengeMore[i]); Mix(Lusting[i]); Mix(LustPace[i]); Mix(Entangled[i]); Mix(EntangleFree[i]); Mix(Glowing[i]); Mix(GlowBy[i]); Mix(Dashing[i]); Mix(TailWait[i]); Mix(Dived[i]); Mix(Poisoned[i]); Mix(PoisonRate[i]); Mix(NumbPace[i]); Mix(SpitWait[i]);
             Mix(Plagued[i]); Mix(PlagueFree[i]);
             Mix(Molting[i]); Mix(Soft[i]);
+            Mix(Clutch[i]); Mix(ClutchLeft[i]); Mix(ClutchHp[i]); Mix(Clutched[i]); Mix(Plunge[i]); Mix(PlungeFrom[i]); Mix(PlungeBy[i]); Mix(PlungeHurt[i]);
             Mix(Low[i]); Mix(Stone[i]); Mix(Crack[i]); Mix(Posing[i]); Mix(Snap[i]);
             Mix(RunAX[i].Raw); Mix(RunAZ[i].Raw); Mix(RunBX[i].Raw); Mix(RunBZ[i].Raw); Mix(RunLeft[i].Raw);
         }
@@ -1031,6 +1041,8 @@ public sealed class UnitStore
         Plagued[to] = Plagued[from]; PlagueFree[to] = PlagueFree[from];
         Molting[to] = Molting[from]; Soft[to] = Soft[from];
         Low[to] = Low[from];
+        Clutch[to] = Clutch[from]; ClutchLeft[to] = ClutchLeft[from]; ClutchHp[to] = ClutchHp[from]; Clutched[to] = Clutched[from];
+        Plunge[to] = Plunge[from]; PlungeFrom[to] = PlungeFrom[from]; PlungeBy[to] = PlungeBy[from]; PlungeHurt[to] = PlungeHurt[from];
         Stone[to] = Stone[from]; Crack[to] = Crack[from];
         Posing[to] = Posing[from]; Snap[to] = Snap[from];
         RunAX[to] = RunAX[from]; RunAZ[to] = RunAZ[from]; RunBX[to] = RunBX[from]; RunBZ[to] = RunBZ[from]; RunLeft[to] = RunLeft[from];
@@ -1086,6 +1098,8 @@ public sealed class UnitStore
         Array.Resize(ref Plagued, capacity); Array.Resize(ref PlagueFree, capacity);
         Array.Resize(ref Molting, capacity); Array.Resize(ref Soft, capacity);
         Array.Resize(ref Low, capacity);
+        Array.Resize(ref Clutch, capacity); Array.Resize(ref ClutchLeft, capacity); Array.Resize(ref ClutchHp, capacity); Array.Resize(ref Clutched, capacity);
+        Array.Resize(ref Plunge, capacity); Array.Resize(ref PlungeFrom, capacity); Array.Resize(ref PlungeBy, capacity); Array.Resize(ref PlungeHurt, capacity);
         Array.Resize(ref Stone, capacity); Array.Resize(ref Crack, capacity);
         Array.Resize(ref Posing, capacity); Array.Resize(ref Snap, capacity);
         Array.Resize(ref RunAX, capacity); Array.Resize(ref RunAZ, capacity); Array.Resize(ref RunBX, capacity);

@@ -3409,6 +3409,7 @@ public partial class Hud : CanvasLayer
         if ((a.Tactics & ArmyTactic.Kite) != 0) parts.Add("archers keeping out of reach");
         if ((a.Tactics & ArmyTactic.Spread) != 0) parts.Add("spread out against area attacks");
         if ((a.Tactics & ArmyTactic.Scorch) != 0) parts.Add("shots and spells on the oozes");
+        if ((a.Tactics & ArmyTactic.Skyward) != 0) parts.Add("shooting the harpies down, keeping together");
         if ((a.Tactics & ArmyTactic.DigIn) != 0) parts.Add(a.DigKind == FieldWorkKind.Camp ? "pitching camp for its hurt" : $"digging in ({WorkName(a.DigKind)})");
         return "\nTactics: " + string.Join(", ", parts);
     }
