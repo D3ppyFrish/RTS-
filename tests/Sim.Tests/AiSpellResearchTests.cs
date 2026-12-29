@@ -136,8 +136,8 @@ public class AiSpellResearchTests
         kage.Economy.Grant(0, kage.Content.Tech("kage_shadow_step"));
         Assert.Equal("kage_darkness", FirstResearch(kage, AiLevel.Hard));
 
-        // Too few casters, or no mana for the spells: Basic magic waits its turn in the order.
-        Assert.NotEqual("basic_magic", FirstResearch(Town("kage", "shadow_caster", AiPlayer.SpellCasters - 1, 2 * AiPlayer.SpellMana), AiLevel.Hard));
+        // No mana for the spells: Basic magic waits its turn in the order. (Too few casters with the mana bring it in all
+        // the same, to train more: see AiCasterTests.)
         Assert.NotEqual("basic_magic", FirstResearch(Town("kage", "shadow_caster", AiPlayer.SpellCasters, AiPlayer.SpellMana - 1), AiLevel.Hard));
     }
 

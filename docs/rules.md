@@ -6525,7 +6525,16 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   4 columns further back; a scout gives a place up after 4 stops. With fog of war on it looks at the town
   again every 3 minutes while no wave is out. Its barracks weigh what to train by the soldiers it has seen: much more of the roles
   strong against them, less of the roles they are strong against, a few sappers for each wave and at
-  most two siege units. Its first wave waits until 5 minutes (meeting the classic player's 3-minute wave
+  most two siege units. It keeps casters (issue #729, `AI/AiPlayer.Casters.cs`, `AiCasterTests`): once they have a use
+  (100 mana in hand, `SpellMana`, or a tech of theirs researched), a barracks keeps 2 of them in its army, one more for every
+  8 soldiers past 16, up to 4 (`CastersWanted`), and while it has fewer a caster weighs 48 at the barracks
+  (`CasterWeight`), so the fallen are trained again; with fewer than 2 of its starting casters left and the mana for
+  them (or the Elves' Grasping roots to learn) it researches Basic magic, which every caster needs, out of turn, right
+  after its first two techs, and its casters' techs come before the discovery techs there. From Normal up, in a fight a
+  caster with a rival melee fighter within 4 columns steps back behind the nearest blade of its own, or 5 columns
+  straight away, at most once every 3 seconds (`CoverCasters`): ranged troops skirmish on their own, casters do not.
+  Before, it never trained casters past its starting ones, and banked hundreds of mana with nobody to spend it.
+  Its first wave waits until 5 minutes (meeting the classic player's 3-minute wave
   at home, by the town hall, wins that fight), and a wave sets out when big enough and not much weaker
   than the enemy army it knows of, or small when it is twice as strong. A wave marches in formation
   (melee in front, ranged behind) to a line 24 columns short of its target, then attacks. A wave that
