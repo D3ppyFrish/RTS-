@@ -676,6 +676,7 @@ public partial class DetailedUnits
         {
             var m = root.Times(turn[p]);
             var o = pos + root.Of(joint[p]);
+            if (_gore.Any) _stain = StainOf(c.Kind[p] >= SerpentBone.Head, false, in _gore, _goreOf, p);
             if (level.Skinned)
             {
                 var q = Quaternion.Identity;
@@ -697,6 +698,7 @@ public partial class DetailedUnits
                 Write(level.Parts[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, team);
                 if (level.Shadow != null) Write(level.Shadow[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, team);
             }
+            _stain = Vector3.Zero;
         }
     }
 

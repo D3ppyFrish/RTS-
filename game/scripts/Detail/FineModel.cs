@@ -252,14 +252,48 @@ varying float v_smooth;
 varying vec3 v_wash;
 varying float v_washed;
 varying float v_ghost;
+// The blood on this part (DetailedUnits.Gore.cs): how much, the pattern it lies in, how it lies (0 soaked in, 1 on a blade,
+// 2 spattered, 3 soaked in and still running), and where on the part as it was made this is, so that it stays where it is
+// on the skin.
+varying float v_blood;
+varying float v_blood_seed;
+varying float v_blood_lies;
+varying vec3 v_rest;
 vec3 linear_of(vec3 c) { return mix(c, c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878), 0.85); }
 float hash(vec3 p) {
     p = fract(p * vec3(0.1031, 0.1030, 0.0973));
     p += dot(p, p.yxz + 33.33);
     return fract((p.x + p.y) * p.z);
 }
+float blotch(vec3 p) {
+    vec3 c = floor(p), f = p - c;
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash(c), hash(c + vec3(1.0, 0.0, 0.0)), f.x), mix(hash(c + vec3(0.0, 1.0, 0.0)), hash(c + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+        mix(mix(hash(c + vec3(0.0, 0.0, 1.0)), hash(c + vec3(1.0, 0.0, 1.0)), f.x), mix(hash(c + vec3(0.0, 1.0, 1.0)), hash(c + vec3(1.0)), f.x), f.y), f.z);
+}
+// How far inside a patch of soaked in blood p is (over 0: inside it).
+float soaked(vec3 p, float much) {
+    return mix(0.24, 0.55, much) - (0.74 * blotch(p * 6.0) + 0.26 * blotch(p * 19.0));
+}
+// The same with the blood that has run down from above it: down a few narrow streams, each its own length.
+float bloodied(vec3 p, float much) {
+    float at = soaked(p, much);
+    vec3 stream = vec3(floor(p.x * 46.0 + 0.7 * sin(p.y * 31.0)), 3.0, floor(p.z * 46.0 + 0.7 * sin(p.y * 27.0 + 2.0)));
+    float far = hash(stream + floor(p * 0.01));
+    if (far > 0.45) {
+        far = (far - 0.45) * (0.10 + 0.22 * much);
+        for (int i = 1; i < 4; i++) at = max(at, soaked(p + vec3(0.0, far * float(i) / 3.0, 0.0), much) - 0.03);
+    }
+    return at;
+}
 void vertex() {
-    v_team = team_tint.a > 0.0 ? team_tint.rgb : INSTANCE_CUSTOM.rgb;
+    v_rest = VERTEX;
+    // Blood is told by whole twos on top of the owner's colour.
+    vec3 blood = floor(INSTANCE_CUSTOM.rgb * 0.5);
+    v_blood = blood.r / 7.0;
+    v_blood_seed = blood.g;
+    v_blood_lies = blood.b;
+    v_team = team_tint.a > 0.0 ? team_tint.rgb : INSTANCE_CUSTOM.rgb - blood * 2.0;
     v_col = COLOR;
     v_local = VERTEX;
     v_nrm = NORMAL;
@@ -333,12 +367,47 @@ void fragment() {
         if (v_col.a >= 0.5) col = clamp((col - 0.45) * (1.0 + 0.35 * pop) + 0.5, 0.0, 1.0); // more contrast, a little brighter
     }
     if (v_washed > 0.0) col = mix(col, v_wash * shade, v_washed);
+    float wet = 0.0;
+    if (v_blood > 0.01) {
+        int lies = int(v_blood_lies + 0.5);
+        // Each part its own patch of the pattern.
+        vec3 p = v_rest + vec3(v_blood_seed * 3.7 + 11.0, v_blood_seed * 1.9 + 5.0, v_blood_seed * 5.3 + 7.0);
+        float at;
+        if (lies == 1) {
+            // On what is in the hand, thickest towards its end, dripping back along it.
+            float along = smoothstep(0.10, 0.34, length(v_rest));
+            at = mix(0.10, 0.92, v_blood * along) - (0.6 * blotch(p * 13.0) + 0.4 * blotch(p * 31.0));
+            at = along * v_blood > 0.03 ? at : -1.0;
+        } else if (lies == 2) {
+            // Spattered: flecks and drops, no two the same, thick in some places and none in others.
+            vec3 grid = p * vec3(30.0, 24.0, 30.0), in_cell = floor(grid);
+            float big = hash(in_cell + 3.0);
+            float has = step(1.0 - 0.75 * v_blood * smoothstep(0.35, 0.75, blotch(p * 5.0)), hash(in_cell));
+            vec3 off = grid - in_cell - 0.5 - 0.4 * (vec3(hash(in_cell + 7.0), hash(in_cell + 13.0), hash(in_cell + 19.0)) - 0.5);
+            at = has * (0.06 + 0.34 * big * big * big + 0.22 * blotch(p * 75.0)) - length(off);
+        } else {
+            at = bloodied(p, v_blood);
+        }
+        float edge = max(fwidth(at), 0.012);
+        wet = smoothstep(-edge, edge, at);
+        if (wet > 0.0) {
+            // Dark where it is thick, browner where it has dried at the edges; bright, wet and glistening where it runs.
+            float thick = smoothstep(0.0, 0.14, at);
+            float fresh = lies == 3 ? 1.0 : lies == 1 ? 0.55 : 0.15;
+            vec3 red = mix(vec3(0.42, 0.08, 0.05), vec3(0.36, 0.015, 0.025), thick);
+            red = mix(red, vec3(0.62, 0.015, 0.025), fresh * (0.35 + 0.65 * blotch(vec3(p.x * 24.0, p.y * 14.0 + TIME * 1.3, p.z * 24.0))));
+            col = mix(col, red, wet * 0.95);
+            rough = mix(rough, mix(0.62, 0.24, max(fresh, thick * 0.4)), wet);
+            metal *= 1.0 - wet;
+            emit *= 1.0 - wet;
+        }
+    }
     if (pop > 0.0) {
         // Lit from above like a painted miniature: tops of shapes brighter, undersides darker.
         col *= 1.0 + pop * (0.22 * max(v_nrm.y, 0.0) - 0.25 * max(-v_nrm.y, 0.0));
         // A rim of light in the owner's colour on the faces turned away from the camera.
         float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
-        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop * rim_light * (1.0 - v_ghost);
+        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop * rim_light * (1.0 - v_ghost) * (1.0 - 0.75 * wet);
         // A shade is lit from within by a cold light, brightest where its edges thin out, that runs up it in bands.
         if (v_ghost > 0.0) emit += vec3(0.42, 0.72, 0.70) * v_washed * (0.10 + rim * (0.75 + 0.35 * sin(v_world_y * 7.0 - TIME * 2.6)));
     }

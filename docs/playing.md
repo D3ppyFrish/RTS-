@@ -326,7 +326,10 @@ runes for a runesmith, water for a marsh shaman, pink stars for an enchanter, fr
 bolt sheds leaves and a shadow caster's is a knot of dark that draws in on its mark); a boulder and a giant's
 fist throw up dust and broken stone, a keg and a cannonball go up in fire and smoke; a blow that wounds throws
 blood the way it went (chips off a thing of stone) and one stopped by a shield throws sparks; the brightest
-flashes light the ground and the units round them for a moment. Seen close up, an archer takes each arrow
+flashes light the ground and the units round them for a moment. The wounded show it: blood soaks through where they
+are hurt and drips from there, a bad wound spurts now and then, the blade that did it is red, and it all dries away
+once they are mended. One hurt in the leg limps, one hurt in the body holds its belly, one hurt in an arm lets it
+hang, and one near its end is bowed over and gasps, so you can see who wants pulling out of the line. Seen close up, an archer takes each arrow
 from the quiver, lays it on the bow and draws it back on the string, which springs straight again as the arrow
 goes; a crossbowman cranks, takes a bolt from the belt and lays it on the stock, and a blowpiper loads a dart.
 A healer with someone to tend turns to them and lifts its staff, light gathering at its head; the heal crosses to

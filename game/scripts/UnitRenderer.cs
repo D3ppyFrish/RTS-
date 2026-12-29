@@ -137,7 +137,7 @@ public partial class UnitRenderer : Node3D
     /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot;
     /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "climb" goes up a face, over the edge and
     /// back down off it; "wade" goes through water to its waist and "swim" lies down in it and swims, both now and then
-    /// standing still (there is no water to see); "drift" is a shade's way of going; "burrow" a rockmaw digging in and coming up;
+    /// standing still (there is no water to see); "drift" is a shade's way of going; "hurt" is wounded, each in the row somewhere else; "burrow" a rockmaw digging in and coming up;
     /// "sleep" lies down asleep and gets up again;
     /// "fly" flies, diving now and then; "land" comes down, walks and takes off again (a flyer: <see cref="DetailedUnits.Motion.Fly"/>);
     /// "moves" winds up and lands a boss's telegraphed moves in turn: its own (<see cref="Moves"/>), or one of each of
@@ -549,6 +549,8 @@ public partial class UnitRenderer : Node3D
             Array.Fill(_healTickById, NoHit);
             _healsSeen = -1;
             ForgetMeetings();
+            Array.Clear(_goreById);
+            Array.Clear(_redTickById);
         }
         _lastTick = now;
         // Each healer's latest heal, how many it has given, and whom the last was for.
@@ -579,6 +581,7 @@ public partial class UnitRenderer : Node3D
             if (!shot.Blocked && shot.Target != 0 && shot.Damage > 0 && !met.Stopped)
             {
                 float hit = (now - shot.Tick + alpha - CombatRenderer.Flight(shot.Ranged, shot.Splash)) / Simulation.TicksPerSecond;
+                if (hit >= 0) Redden(in shot);
                 if (hit >= 0 && hit < FlinchSeconds)
                 {
                     float f = Envelope(hit, FlinchSeconds) * (shot.Ranged ? 0.7f : 1f);
@@ -1499,6 +1502,7 @@ void fragment() {
                     mo.Death = new DetailedUnits.Death(_lyingById[id], false, !def.Undead, false);
                 if (def.Stone != null) GargoyleMotion(i, id, alpha, delta, def, ref mo);
                 WaterMotion(id, ref mo);
+                GoreMotion(i, id, def, delta, !drawnBefore, ref mo);
                 ClimbMotion(climb, at.Y, model, ref mo);
                 TailMotion(i, id, yaw, alpha, team, ref mo);
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
@@ -1738,6 +1742,28 @@ void fragment() {
                 // A burrower digging itself in, going along under the turf and coming up again.
                 int round = LabBurrow(t, k, ref mo);
                 return (mo, round);
+            }
+            case "hurt":
+            {
+                // Wounded: the first in the row in a leg, the next in the body, an arm, the head, then all over and near its
+                // end; standing, walking on, and fighting. The last then has its head struck off.
+                const float Loop = 11.5f;
+                float u = Mathf.PosMod(t, Loop);
+                mo.Stride = Mathf.SmoothStep(3f, 3.4f, u) * (1f - Mathf.SmoothStep(6.4f, 6.8f, u));
+                mo.Walk = Mathf.PosMod(t * pace, Mathf.Tau);
+                mo.Speed = LabSpeed * mo.Stride;
+                mo.Fight = Mathf.SmoothStep(6.9f, 7.2f, u) * (1f - Mathf.SmoothStep(8.7f, 9f, u));
+                (mo.Until, mo.Since) = (Mathf.PosMod(-t, p.Period), Mathf.PosMod(t, p.Period));
+                var parts = (k % 5) switch { 0 => new[] { BodyPart.Legs }, 1 => new[] { BodyPart.Torso }, 2 => new[] { BodyPart.Arms }, 3 => new[] { BodyPart.Head }, _ => new[] { BodyPart.Head, BodyPart.Torso, BodyPart.Arms, BodyPart.Legs } };
+                foreach (var part in parts)
+                {
+                    mo.Gore.Raise(part, 0.8f);
+                    mo.Gore.Open |= (byte)(1 << (int)part);
+                }
+                if (DetailedUnits.Wounds) (mo.Lame, mo.Gut, mo.Maimed, mo.Weak) = (mo.Gore.Legs > 0f ? 1f : 0f, mo.Gore.Torso > 0f ? 1f : 0f, mo.Gore.Arms > 0f ? 1f : 0f, parts.Length > 1 ? 1f : 0f);
+                if (parts.Length > 1 && u > 9f) mo.Death = new DetailedUnits.Death(u - 9f, false, false, true);
+                (mo.Gore.Blade, mo.Gore.Spatter) = (k % 5) * 0.25f is var red ? (red, red) : default;
+                return (mo, (int)MathF.Floor(t / Loop));
             }
             case "drift":
             {
@@ -2256,6 +2282,7 @@ void fragment() {
             if (c.HeadOff && t > 0) HeadsOff++;
             var mo = c.Was;
             Throes(c, t, ref mo, ref yaw);
+            GoreOfDead(c, t, ref mo);
             mo.Dragged = dragged;
             if (c.Overboard && detailed)
             {
