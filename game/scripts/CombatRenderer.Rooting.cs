@@ -13,7 +13,7 @@ namespace Rts.Game;
 /// </summary>
 public partial class CombatRenderer
 {
-    private const int RootsAFoot = 5;
+    private const int RootsAFoot = 6;
     private const float UprootLife = 1.1f;
 
     private static readonly Color SapLight = new(0.55f, 1f, 0.42f);
@@ -88,7 +88,7 @@ public partial class CombatRenderer
     {
         float tall = a.Last.Tall, torn = a.Torn < 0f ? -1f : _time - a.Torn;
         uint seed = a.Seed;
-        int level = (int)MathF.Round(a.Ground / ChunkMesher.BlockSize), each = N(RootsAFoot), parts = _detail > 0.9f ? 13 : 7;
+        int level = (int)MathF.Round(a.Ground / ChunkMesher.BlockSize), each = N(RootsAFoot), parts = _detail > 0.9f ? 15 : 8;
         _rootsOut++;
         for (int side = 0; side < 2; side++)
         {
@@ -115,7 +115,7 @@ public partial class CombatRenderer
                 var across = new Vector3(way.Z, 0f, -way.X);
                 float length = tall * (0.36f + 0.3f * r1), grown = Ease(Seg01(went, 0.25f * r2, 0.75f + 0.25f * r2)) * hold;
                 if (grown <= 0.03f) continue;
-                float thick = tall * (0.05f + 0.022f * r2), bends = (r > 0.5f ? 1f : -1f) * (0.10f + 0.1f * r1), wave = 1.1f + 0.9f * r2;
+                float thick = tall * (0.056f + 0.024f * r2), bends = (r > 0.5f ? 1f : -1f) * (0.07f + 0.08f * r1), wave = 1.1f + 0.9f * r2, dives = 0.55f + 0.2f * r;
                 var last = Root(0f);
                 bool under = false;
                 for (int j = 1; j <= parts; j++)
@@ -123,7 +123,7 @@ public partial class CombatRenderer
                     float v = j / (float)parts;
                     if (v > grown + 0.5f / parts) break;
                     var p = Root(Math.Min(v, grown));
-                    float w = thick * (0.2f + 0.8f * MathF.Pow(1f - v, 0.8f)) * (0.5f + 0.5f * grown) * (1f + 0.12f * MathF.Sin(j * 2.1f + which));
+                    float w = thick * (0.16f + 0.84f * MathF.Pow(1f - v, 0.9f)) * (0.5f + 0.5f * grown) * (1f + 0.12f * MathF.Sin(j * 2.1f + which));
                     float land = LandAt(p.X, p.Z, level);
                     bool below = p.Y < land - 0.3f * w;
                     if (!below || !under) Limb(last, p, w, (j + which) % 6 == 0 ? RootGreen : Bark.Lerp(BarkDark, 0.2f + 0.6f * Rand(seed, which * 31 + j)));
@@ -157,11 +157,12 @@ public partial class CombatRenderer
                     float at = v * length;
                     var p = ground + way * (0.05f * tall + at) + across * (length * bends * MathF.Sin(MathF.PI * wave * v));
                     float land = LandAt(p.X, p.Z, level);
-                    // Over a hump off the foot, down into the ground, and up again.
-                    float ride = MathF.Cos(v * MathF.PI * (1.7f + 1.3f * r1) + 0.4f) * 0.75f * (1f - 0.35f * v) + 0.12f;
+                    // Down off the foot, along the ground in low humps, and into it for good, or up out of it again further on.
+                    float ride = 0.2f + 0.22f * MathF.Cos(v * MathF.PI * (3.2f + 1.3f * r1) + 0.4f);
+                    ride -= 1.5f * Seg01(v, dives - 0.1f, dives + 0.05f) * (which % 3 == 0 ? 1f : 1f - Seg01(v, dives + 0.12f, dives + 0.26f));
                     p.Y = land + thick * ride;
-                    float close = 1f - Seg01(v, 0f, 0.2f);
-                    if (close > 0f) p = p.Lerp(ankle + Vector3.Up * (0.055f * tall) + way * (0.035f * tall), close * close);
+                    float close = 1f - Seg01(v, 0f, 0.3f);
+                    if (close > 0f) p = p.Lerp(ankle + Vector3.Up * (0.1f * tall) + way * (0.03f * tall), close * close);
                     if (torn >= 0f)
                     {
                         // Ripped up out of the ground, whipping.

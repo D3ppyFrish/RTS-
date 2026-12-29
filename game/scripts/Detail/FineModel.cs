@@ -398,7 +398,7 @@ void fragment() {
         // The colours of its new shell show through the milk of it as it hardens, the thin of its legs and jaws last.
         float grey = dot(col, vec3(0.299, 0.587, 0.114));
         vec3 milk = mix(vec3(0.80, 0.62, 0.55), vec3(0.97, 0.91, 0.82), smoothstep(0.0, 0.5, grey)) * shade;
-        col = mix(col, milk, 0.9 * v_fresh);
+        col = mix(col, milk, 0.76 * v_fresh);
         rough = mix(rough, 0.22, v_fresh);
     }
     if (v_char > 0.004) {

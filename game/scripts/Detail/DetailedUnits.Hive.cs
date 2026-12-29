@@ -128,8 +128,8 @@ public partial class DetailedUnits
             j.Spread = 0f;
             j.FrontLift = j.FrontReach = 0f;
             j.X = 0.05f * c.HalfWidth * writhe * inside * (0.4f + pull);
-            j.Y = Mix(j.Y, Mix(-0.10f, 0.92f, free) * tall, inside);
-            j.Z = Mix(j.Z, (0.14f * free + 0.05f * pull) * tall, inside);
+            j.Y = Mix(j.Y, Mix(-0.10f, 0.66f, free) * tall, inside);
+            j.Z = Mix(j.Z, (0.34f * free + 0.05f * pull) * tall, inside);
             j.Pitch = Mix(j.Pitch, -0.62f * MathF.Sin(MathF.PI * Math.Min(1f, 0.12f + 0.75f * free)) - 0.16f * pull, inside);
             j.Sway = (0.20f * writhe * (0.35f + pull) + 0.08f * slow) * inside;
             j.Roll = (0.12f * MathF.Cos(time * 5.2f + id) * (0.35f + pull) + 0.02f * tremble * pull) * inside;
