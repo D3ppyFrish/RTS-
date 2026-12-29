@@ -4,7 +4,7 @@
 # and a militiaman, and gores them off their feet. They are thrown flat the way the blow went, the rider's horse onto its
 # side, dust goes up and a thud is heard as each lands, they lie there and get up again, all of them within the time the
 # rules hold them. Then the same duels with --downs=off: nobody is laid flat, and the fight goes just as it did. Then the
-# lab's row (--lab=down) shows one lying on its back and getting up. Saves PNGs to OUT_DIR and fails if the counts are not
+# lab's row (--lab=down) shows some of them down. The fight's pictures are taken paused. Saves PNGs to OUT_DIR and fails if the counts are not
 # as expected.
 # Usage: scripts/ui-knockdown-screenshots.sh [OUT_DIR]
 set -euo pipefail
@@ -29,9 +29,15 @@ run() { # NAME ARGS... : the game played with the steps on stdin
 DUELS="--focus=140,404 --factions=orcs,settlers --duels=tusker:knight+healer:10,tusker:archer+healer:10,tusker:rider+healer:10,tusker:militia+healer:10"
 run duels $DUELS <<< "
 untildown back 1 400
+ticks 7
+key space
 lookdown 0 14 3
 shot $OUT/ui-knockdown-flat.png
+key space
+ticks 7
+key space
 shot $OUT/ui-knockdown-rising.png
+key space
 untildown up 3 400
 ticks 20
 print

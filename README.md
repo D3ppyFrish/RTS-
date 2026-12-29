@@ -1033,7 +1033,8 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   pose; `PlantHands`). Beasts and those riding them go over on their side, legs running and head thrown up
   (`DownBeast`), those on many legs on their back, clawing at the air (`DownCrawler`), and come up the way they went
   down. One killed as it lies stays down (`DieLying`), a tail or roots that hold a unit where it stands do not lay it
-  flat, and models far off tip over as well. Dust goes up where each lands (`CombatRenderer.Downs.cs`) with a thud, or a
+  flat, and models far off tip over as well. A body lying down, dead or not, rests on the ground by its own model's
+  front or back (`RestsAt`, from `Skeleton.FrontZ`/`RearZ`: row by row, most of its height no further out). Dust goes up where each lands (`CombatRenderer.Downs.cs`) with a thud, or a
   clatter for plate and mail (`Sfx.BodyFall`, `Sfx.ArmourFall`). `--downs=off` leaves them on their feet as they used to
   be; `--lab=down:MODELS` knocks a row down again and again, on their backs and their faces by turns, for `--lab-down`
   seconds (1.8). The scripted input's `untildown back|face|side|up|killed|now|any [N [FRAMES]]` waits for N of them and
