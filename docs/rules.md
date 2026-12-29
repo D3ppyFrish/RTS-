@@ -1639,7 +1639,9 @@ its commands played back ends the same. An order of the player's always comes fi
   each look, when a site or an upgrade of yours in its town (within 48 columns of the hall) wants a builder and has
   none, none of your units is building anything, and none of your automatic workers that build is idle (it would
   take the site at its next turn), the governor sends the nearest of your automatic workers that is gathering with
-  empty hands to build it, if its priority list puts building before that gathering (the standard list does). One
+  empty hands to build it, if its priority list puts building before that gathering (the standard list does); with
+  nobody gathering, the nearest worker at a farm or a quarry instead (a town of farmers and quarry workers otherwise
+  left its castle keep without a builder for good). One
   worker, and only while nobody builds: a builder goes on from one site to the next by itself, so a wall laid in
   forty stretches calls one worker, not forty, and the rest of the work is left to whoever comes free. Left at
   their work: workers you hold, workers you sent to their work yourself (they keep at it until it is done) and
@@ -1713,6 +1715,12 @@ its commands played back ends the same. An order of the player's always comes fi
   A farm being upgraded now gets its builders: only builders count toward how many can work on a site or an
   upgrade (`AutomationSystem._builders`), so the farm's own farmers no longer fill its one builder's place and hold
   the upgrade, and every one after it, at its start for good.
+  Iron for it: iron counts as a good the town can make once you may build a smelter, so the castle keep's 10 iron is
+  saved for too. While the goal is short of iron the governor puts up a smelter if the town has none (then a mine
+  by ore, as for any smelter), its gatherers dig iron ore, and the report says "Saving for a castle keep: 10 iron
+  short". Without Smelting it says "Waiting for you to research Smelting" instead of "Watching". Found by
+  playtesting: a town with its great hall sat "Watching" for the rest of the match, 24 of its 30 workers farming
+  5,000 food, because nobody dug ore without a smelter nor built a smelter without ore.
   **Roads** (`AutomationSystem.GovernorRoads.cs`, `GovernorRoadTests`): once you have the Roads tech, a governor (Zones
   or On) paves its town, every 20 seconds (`RoadTicks`) when no building, blueprint or wall was ordered that turn and you have 8 workers
   (ahead of upgrading the town and strengthening the wall, which would otherwise spend the stone down first),

@@ -1,4 +1,5 @@
 using System;
+using Rts.Sim.Content;
 using Rts.Sim.Economy;
 
 namespace Rts.Sim.Automation;
@@ -21,6 +22,12 @@ namespace Rts.Sim.Automation;
 ///   while it holds less than <see cref="QuarryStone"/>.
 /// - **The tech for it**: the next tier of the town hall that waits on a tech (Masonry, for the castle keep) is the
 ///   last thing a governor's research advice names (see <see cref="Recommend"/>), so a governor that may research gets it.
+/// - **Iron for it** (found playtesting: a town with its great hall sat "Watching" for the rest of the match, its 30
+///   workers piling up 5,000 food, because the castle keep takes 10 iron and nobody dug ore without a smelter, nor built
+///   a smelter without ore): iron counts as a good the town can make once the player may build a smelter. While the
+///   goal is short of iron the governor puts up a smelter if the town has none (see <see cref="WantsSmelterFor"/>), its
+///   gatherers dig iron ore (a smelter makes ore worth gathering, see <see cref="Needs"/>), and the report says it is
+///   saving for the goal. A smelter it cannot build yet is waited for: "Waiting for you to research Smelting".
 /// </summary>
 public sealed partial class AutomationSystem
 {
@@ -37,8 +44,27 @@ public sealed partial class AutomationSystem
         var (b, to) = NextUpgrade(p, hall, s, hall.Governor, hall.GovernorMode, cx, cz, spareOnly: false);
         if (b == null || to == null) return (null, null);
         foreach (var c in to.Cost)
-            if (GatherIndex(c.Good) < 0 && s.Stock[(int)c.Good] < c.Amount + Economy.Reserve(p, c.Good)) return (null, null);
+            if (GatherIndex(c.Good) < 0 && !(c.Good == Good.Iron && Unlocked(p, BuildingKind.Smelter) != null)
+                && s.Stock[(int)c.Good] < c.Amount + Economy.Reserve(p, c.Good)) return (null, null);
         return (b, to);
+    }
+
+    /// <summary>
+    /// True if the town's upgrade goal is short of iron and the town has no smelter of its own yet (built or going up):
+    /// the governor then wants one (see <see cref="Wanted"/>).
+    /// </summary>
+    private bool WantsSmelterFor(int p, Building hall, Stats s, int cx, int cz)
+    {
+        if (HasNear(p, BuildingKind.Smelter, cx, cz, GovernFar)) return false;
+        return UpgradeGoal(p, hall, s, cx, cz) is (_, { } to) && IronShort(p, s, to);
+    }
+
+    /// <summary>True if the player has less iron than the building takes, keeping their reserve.</summary>
+    private bool IronShort(int p, Stats s, BuildingDef to)
+    {
+        foreach (var c in to.Cost)
+            if (c.Good == Good.Iron && s.Stock[(int)Good.Iron] < c.Amount + Economy.Reserve(p, Good.Iron)) return true;
+        return false;
     }
 
     /// <summary>Stone the town wants in store: what its upgrade goal takes, if it has one (for <see cref="WantsQuarry"/>).</summary>
@@ -64,7 +90,7 @@ public sealed partial class AutomationSystem
             Note(hall, s, GovernorTask.Upgrading, growing);
             return true;
         }
-        if (UpgradeGoal(p, hall, s, cx, cz) is not ({ } b, { } to)) return false;
+        if (UpgradeGoal(p, hall, s, cx, cz) is not ({ } b, { } to)) return WaitForSmelter(p, hall, s);
         if (Economy.CanAffordKeeping(p, to.Cost))
         {
             Issue(new UpgradeCommand(p, Array.Empty<int>(), b.Id, Stretch: false));
@@ -73,7 +99,27 @@ public sealed partial class AutomationSystem
             return true;
         }
         Note(hall, s, GovernorTask.Saving, to);
-        if (Shortfall(p, to.Cost) is { Need: > 0 } shortOf) GatherForPlan(p, hall, shortOf.Good, cx, cz);
+        // Iron is made of ore at the smelter: its gatherers dig the ore.
+        if (Shortfall(p, to.Cost) is { Need: > 0 } shortOf) GatherForPlan(p, hall, shortOf.Good == Good.Iron ? Good.IronOre : shortOf.Good, cx, cz);
+        return true;
+    }
+
+    /// <summary>
+    /// When the staffed town's next upgrade takes iron the player lacks and they cannot build a smelter yet, notes that the
+    /// town waits for the smelter's tech (rather than "Watching"). True if so.
+    /// </summary>
+    private bool WaitForSmelter(int p, Building hall, Stats s)
+    {
+        if (!Staffed(hall, s) || Unlocked(p, BuildingKind.Smelter) != null || Wants(p, BuildingKind.Smelter) is not { } smelter) return false;
+        int cx = hall.X + hall.Def.SizeX / 2, cz = hall.Z + hall.Def.SizeZ / 2;
+        if (UpgradeGoingUp(p, cx, cz)) return false;
+        var (b, to) = NextUpgrade(p, hall, s, hall.Governor, hall.GovernorMode, cx, cz, spareOnly: false);
+        if (b == null || to == null || !IronShort(p, s, to)) return false;
+        TechDef? tech = null;
+        foreach (var want in smelter.Requires)
+            if ((tech = FirstMissing(p, want)) != null) break;
+        if (tech == null) return false;
+        Note(hall, s, GovernorTask.Waiting, smelter, tech: tech);
         return true;
     }
 

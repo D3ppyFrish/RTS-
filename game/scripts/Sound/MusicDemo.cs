@@ -8,7 +8,7 @@ namespace Rts.Game.Sound;
 /// Two minutes of the music mixed offline, for listening to it without playing (<c>--music-demo=PATH</c>): the layers
 /// faded by a made-up battle's intensity with the same curves <see cref="Sounds"/> uses (peace, enemies about, the
 /// armies meeting, a boss in the fight, the boss brought down, a charge, a faction power, the fight dying away), the
-/// stingers on their beats and in the key of their bar, and the ducking under them. Mono, 22,050 a second, 16 bits.
+/// stingers on their beats and written for the chord of their bar, and the ducking under them. Mono, 22,050 a second, 16 bits.
 /// Returns a line of its levels: peak, loudest second and clipped samples.
 /// </summary>
 public static class MusicDemo
@@ -39,12 +39,12 @@ public static class MusicDemo
         float intensity = 0, duck = 0, dt = 1f / rate;
         int next = 0;
         // Each stinger's start and pitch once its half beat has come.
-        var placed = new List<(int Start, Sting S, float Pitch)>();
+        var placed = new List<(int Start, Sting S, int Chord)>();
         foreach (var (at, s) in Moments)
         {
             float half = MusicBank.Beat / 2, t = MathF.Ceiling(at / half) * half;
             int bar = (int)(t % (loop / (float)rate) / MusicBank.BarSeconds);
-            placed.Add(((int)(t * rate), s, MusicBank.StingPitch(bar)));
+            placed.Add(((int)(t * rate), s, MusicBank.StingChord(bar)));
         }
         for (int i = 0; i < n; i++)
         {
@@ -74,13 +74,11 @@ public static class MusicDemo
             }
             foreach (var p in placed)
             {
-                // Played at its pitch: read through the stinger faster or slower.
-                float k = (i - p.Start) * p.Pitch;
-                var b = stings[(int)p.S];
-                if (k < 0 || k >= b.Length - 1) continue;
-                int j = (int)k;
-                float f = k - j;
-                s += (b[j] * (1 - f) + b[j + 1] * f) * MusicBank.StingGains[(int)p.S];
+                // As written for the chord of its bar.
+                int k = i - p.Start;
+                var b = stings[(int)p.S][p.Chord];
+                if (k < 0 || k >= b.Length) continue;
+                s += b[k] * MusicBank.StingGains[(int)p.S];
             }
             mix[i] = s;
         }
