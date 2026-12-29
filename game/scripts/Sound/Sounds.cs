@@ -633,6 +633,24 @@ public partial class Sounds : Node3D
                 Moment(Sting.Power, at);
             }
         }
+        // Grand spells: rising while the caster channels, a boom as it lands, and each meteor's and bolt's crash.
+        foreach (var rit in _sim.GrandSpells.Rituals)
+        {
+            if (!_fog.Sees(rit.X, rit.Z) && !_fog.Sees(rit.CasterX, rit.CasterZ)) continue;
+            var at = new Vector3(rit.X + 0.5f, rit.Y + 1, rit.Z + 0.5f) * bs;
+            if (rit.Started == tick)
+            {
+                float seconds = (rit.Lands - rit.Started) / (float)Simulation.TicksPerSecond;
+                Want(Sfx.PowerRise, new Vector3(rit.CasterX + 0.5f, rit.CasterY + 1, rit.CasterZ + 0.5f) * bs, 2f, Mathf.Clamp(2.1f / Math.Max(0.5f, seconds), 0.5f, 1.6f));
+            }
+            if (rit.Lands == tick)
+            {
+                Want(Sfx.PowerLand, at, 3f);
+                Moment(Sting.Power, at);
+            }
+            foreach (var s in rit.Strikes)
+                if (s.Tick == tick && s.X >= 0) Want(rit.Kind == Rts.Sim.Content.GrandSpellKind.Storm ? Sfx.Zap : Sfx.PowerLand, new Vector3(s.X + 0.5f, s.Y + 1, s.Z + 0.5f) * bs, 1.2f, 1.3f);
+        }
         if (UnitRenderer.Live is { } r)
         {
             foreach (var f in r.BossFalls)

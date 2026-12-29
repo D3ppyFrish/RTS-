@@ -688,6 +688,22 @@ public enum GameEventKind : byte
     /// the den, <see cref="GameEvent.Subject"/> the lair's id and <see cref="GameEvent.Def"/> the monster's unit type.
     /// </summary>
     DenBlocksWood,
+    /// <summary>
+    /// A grand spell is being channelled at (x, y, z) (<see cref="Units.GrandSpellSystem"/>): <see cref="GameEvent.Subject"/> is the
+    /// player whose caster works it (the player told may be that one), <see cref="GameEvent.Def"/> its
+    /// <see cref="Content.GrandSpellKind"/>, <see cref="GameEvent.Detail"/> the ticks before it lands.
+    /// </summary>
+    GrandSpellComing,
+    /// <summary>
+    /// The player's grand spell landed at (x, y, z): <see cref="GameEvent.Def"/> its kind, <see cref="GameEvent.Detail"/> what it
+    /// did (see <see cref="Units.GrandSpellSystem.Ritual.Count"/>).
+    /// </summary>
+    GrandSpellLanded,
+    /// <summary>
+    /// A grand spell at (x, y, z) was broken before it landed: its caster was struck down, put to sleep, frozen, routed or
+    /// ordered away. <see cref="GameEvent.Subject"/> is the player whose spell it was, <see cref="GameEvent.Def"/> its kind.
+    /// </summary>
+    GrandSpellBroken,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -928,6 +944,15 @@ public sealed partial class EventLog
 
     internal void PowerEnded(int player, int x, int y, int z, Content.PowerKind kind) =>
         Add(player, GameEventKind.PowerEnded, x, y, z, player, (int)kind);
+
+    internal void GrandSpellComing(int player, int caster, int x, int y, int z, Content.GrandSpellKind kind, int ticks) =>
+        Add(player, GameEventKind.GrandSpellComing, x, y, z, caster, (int)kind, ticks);
+
+    internal void GrandSpellLanded(int player, int x, int y, int z, Content.GrandSpellKind kind, int count) =>
+        Add(player, GameEventKind.GrandSpellLanded, x, y, z, player, (int)kind, count);
+
+    internal void GrandSpellBroken(int player, int caster, int x, int y, int z, Content.GrandSpellKind kind) =>
+        Add(player, GameEventKind.GrandSpellBroken, x, y, z, caster, (int)kind);
 
     internal void TechDiscovered(int player, int tech) =>
         Add(player, GameEventKind.TechDiscovered, -1, -1, -1, 0, tech);

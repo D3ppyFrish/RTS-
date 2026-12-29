@@ -279,6 +279,18 @@ public sealed class SandboxSystem
             _sim.Powers.Fill(c.Owner);
             return;
         }
+        if (c.Tech == "grand")
+        {
+            // The player's grand spell ready now, every grand spell awake, and the mana for it (Units/GrandSpellSystem.cs).
+            _sim.GrandSpells.WakeTicks = 0;
+            _sim.GrandSpells.Ready(c.Owner);
+            if (_sim.GrandSpells.SpellOf(c.Owner) is { } gs)
+            {
+                var pe = _sim.Economy.Player(c.Owner);
+                pe.Mana = Math.Max(pe.Mana, gs.Mana);
+            }
+            return;
+        }
         if (c.Tech.StartsWith("speciality-", StringComparison.Ordinal))
         {
             // "speciality-forge": every finished town hall of the player's a renowned town of that kind (EconomySystem.Specialities.cs).

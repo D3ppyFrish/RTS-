@@ -1516,6 +1516,13 @@ public sealed partial class CombatSystem
             if (boost != 0) m = m * (100 + boost) / 100;
             if (guard != 0) m = m * (100 - guard) / 100;
         }
+        // Grand spells: an enemy marked for death by a Mark of a Thousand Blades, the Great Rune over its own (GrandSpellSystem.cs).
+        if (_sim.GrandSpells.Any)
+        {
+            int more = _sim.GrandSpells.MarkMore(i, t), guard = _sim.GrandSpells.Guard(t);
+            if (more != 0) m = m * (100 + more) / 100;
+            if (guard != 0) m = m * (100 - guard) / 100;
+        }
         m = SurvivalEdge(i, t, m); // a wave's twists in Survival (CombatSystem.Survival.cs)
         return Math.Max(1, (Fix64.FromInt(AttackOf(i, def)) * m).RoundToInt());
     }

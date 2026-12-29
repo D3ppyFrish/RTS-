@@ -80,6 +80,8 @@ public sealed class Simulation
     public SpellSystem Spells { get; }
     /// <summary>Faction powers: charged, called down, warned of, landing (see <see cref="PowerSystem"/>).</summary>
     public PowerSystem Powers { get; }
+    /// <summary>Grand spells: rare, costly spells paid in mana, channelled by a caster and landing on a spot (see <see cref="GrandSpellSystem"/>).</summary>
+    public GrandSpellSystem GrandSpells { get; }
     /// <summary>Boats: sailing on water, units boarding them and being put ashore (see <see cref="BoatSystem"/>).</summary>
     public BoatSystem Boats { get; }
     /// <summary>The Landfall start: ships bringing the starting units ashore, and each side's camp, with <see cref="Landfall"/> on.</summary>
@@ -183,6 +185,7 @@ public sealed class Simulation
         Items = new DroppedItemSystem(this);
         Spells = new SpellSystem(this);
         Powers = new PowerSystem(this);
+        GrandSpells = new GrandSpellSystem(this);
         Boats = new BoatSystem(this);
         Landings = new LandfallSystem(this);
         Waves = new SurvivalSystem(this);
@@ -718,6 +721,7 @@ public sealed class Simulation
         Boats.Step();
         Landings.Step();
         Powers.Step(); // faction powers landing, their made going back (PowerSystem.cs)
+        GrandSpells.Step(); // grand spells channelled, broken or landing, their storms working (GrandSpellSystem.cs)
         Lap(9);
         Combat.Step();
         Lap(10);
@@ -792,6 +796,7 @@ public sealed class Simulation
         ^ (_dominion ? 0x2B992DDFA23249D6UL ^ Sites.ComputeHash() * 0x9E3779B185EBCA87UL : 0)
         ^ Ascendancy.ComputeHash() * 0xF1357AEA2E62A9C5UL
         ^ (Powers.Called > 0 || Powers.Charging ? Powers.ComputeHash() * 0x7A3F0E1D5C9B2867UL : 0)
+        ^ (GrandSpells.Used ? GrandSpells.ComputeHash() * 0x5B1D2C3E4F6A7089UL : 0)
         ^ (_awakening ? 0x3F84D5B5B5470917UL ^ DarkPower.ComputeHash() * 0x9E3779B97F4A7C55UL : 0)
         ^ (_awakening || Omens.Past.Count > 0 ? Omens.ComputeHash() * 0x5DEECE66DUL : 0)
         ^ (_survival >= 0 ? 0x510E527FADE682D1UL ^ (ulong)_survival * 0x9B05688C2B3E6C1FUL ^ Waves.ComputeHash() * 0x1F83D9ABFB41BD6BUL : 0)
@@ -960,6 +965,8 @@ public sealed class Simulation
             case GazeCommand gz: Economy.Apply(gz); break;
             case PowerCommand pw: Powers.Apply(pw); break;
             case PowerAutoCommand pa: Powers.Apply(pa); break;
+            case GrandSpellCommand gs: GrandSpells.Apply(gs); break;
+            case GrandSpellAutoCommand ga: GrandSpells.Apply(ga); break;
             case UnpenCommand up: Combat.Apply(up); break;
             case FellCommand fl: Economy.Apply(fl); break;
             case KindleCommand kc: Economy.Apply(kc); break;

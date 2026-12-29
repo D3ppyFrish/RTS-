@@ -962,6 +962,12 @@ public sealed record PowerCommand(int PlayerId, int X, int Z) : Command(PlayerId
 /// <summary>Turn auto-cast of the player's faction power on or off: called down by itself the moment it is charged (see <see cref="Units.PowerSystem"/>).</summary>
 public sealed record PowerAutoCommand(int PlayerId, bool On) : Command(PlayerId);
 
+/// <summary>Work the player's faction's grand spell on column (X, Z): its nearest caster in reach channels it (see <see cref="Units.GrandSpellSystem"/>).</summary>
+public sealed record GrandSpellCommand(int PlayerId, int X, int Z) : Command(PlayerId);
+
+/// <summary>Turn auto-cast of the player's grand spell on or off: worked by itself on the best fight a caster reaches (see <see cref="Units.GrandSpellSystem"/>).</summary>
+public sealed record GrandSpellAutoCommand(int PlayerId, bool On) : Command(PlayerId);
+
 /// <summary>The beasts kept in the player's beast pen <paramref name="Building"/> are let out, free to take orders again.</summary>
 public sealed record UnpenCommand(int PlayerId, int Building) : Command(PlayerId);
 

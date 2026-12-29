@@ -629,6 +629,7 @@ void fragment() {
         DrawCasts(now); // mana spells cast at a stroke, from the gesture to the last spark (CombatRenderer.Casts.cs)
         DrawLoaded();
         DrawPowers(); // faction powers coming down and landing (CombatRenderer.Powers.cs)
+        DrawGrandSpells(); // grand spells channelled, landing and working (CombatRenderer.GrandSpells.cs)
         DrawTrolls(now); // firebrands, seared trolls, trolls' wounds closing and the bridge's toll changing hands (CombatRenderer.Trolls.cs)
         DrawReserves(); // armies' reserves going round the enemy and falling on them (CombatRenderer.Reserve.cs)
         DrawCovens(); // witch covens brewing, their curses landing and lying on towns, the hexed (CombatRenderer.Coven.cs)

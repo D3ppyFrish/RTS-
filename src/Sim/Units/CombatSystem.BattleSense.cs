@@ -17,6 +17,12 @@ public sealed partial class CombatSystem
     /// <summary>Weight of an enemy whose role unit i's role is strong against (see <c>data/roles.json</c>).</summary>
     public const int StrongWeight = 50;
 
+    /// <summary>
+    /// Weight of an enemy caster channelling a grand spell, or of an enemy marked for death by the unit's side's Mark of a
+    /// Thousand Blades: everyone in reach goes for it first.
+    /// </summary>
+    public const int RitualWeight = 30;
+
     /// <summary>Weight of an enemy down to a third of its hit points or less: finish it off.</summary>
     public const int WoundedWeight = 50;
 
@@ -56,6 +62,8 @@ public sealed partial class CombatSystem
         if (Flanks(def)) w = w * ChargeWeight(i, j) / 100;
         // An enemy to set off an elemental combo on: lightning into the water, a heavy blow on the frozen, fire on the ice (CombatSystem.Elements.cs).
         if (Combo(i, def, j)) w = w * ComboWeight / 100;
+        // A rival's caster channelling a grand spell (cut it down and the spell breaks), or an enemy its side marked for death (GrandSpellSystem.cs).
+        if (_sim.GrandSpells.Any && _sim.GrandSpells.Exposed(i, j)) w = w * RitualWeight / 100;
         // An ooze: shots, fire and magic go for it, blades leave one that splits, everyone frees their own (CombatSystem.Oozes.cs).
         if (target.Ooze != null) w = w * OozePercent(i, def, j, target) / 100;
         // An enemy that has left itself open or stands alone (CombatSystem.Openings.cs).
