@@ -374,7 +374,7 @@ public partial class DetailedUnits
         var (a, b) = (pos + root.Of(s.GripFree), pos + root.Of(s.GripWeapon));
         float share = s.GripFree == Vector3.Zero ? 1f : Seg(s.Up, 0.75f, 1f);
         _held = sk.Weapon == 1 ? (a, b, s.HoldFree, s.HoldWeapon) : (b, a, s.HoldWeapon, s.HoldFree);
-        _onChest = sk.Weapon == 1 ? (free, weapon, share) : (weapon, free, share);
+        _onChest = sk.Weapon == 1 ? (free, weapon, share, share) : (weapon, free, share, share);
     }
 
     /// <summary>Part of the way from <paramref name="a"/> to <paramref name="b"/>.</summary>

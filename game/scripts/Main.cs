@@ -880,6 +880,10 @@ public partial class Main : Node3D
         UnitRenderer.Ails = !(_args.TryGetValue("ails", out var ailsArg) && ailsArg == "off");
         // --panic=off: units whose nerve breaks just walk away, and nobody wavers.
         UnitRenderer.Panics = !(_args.TryGetValue("panic", out var panicArg) && panicArg == "off");
+        // --trades=off: workers at every trade with what their models hold, in the three motions there were.
+        Detail.DetailedUnits.Trades = !(_args.TryGetValue("trades", out var tradesArg) && tradesArg == "off");
+        UnitRenderer.LabTradeSeconds = Math.Max(3f, ArgFloat(_args, "lab-trade", UnitRenderer.LabTradeSeconds));
+        UnitRenderer.LabFirstTrade = (int)ArgFloat(_args, "lab-first-trade", 0f);
         // --gore=off: no blood on bodies and blades, and nobody limps or holds a wound (the drops and stains stay).
         Detail.DetailedUnits.Wounds = !(_args.TryGetValue("gore", out var goreArg) && goreArg == "off");
         // --tails=off: tails held as the models have them, as before they had bones.

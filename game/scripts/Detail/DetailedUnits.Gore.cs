@@ -273,6 +273,6 @@ public partial class DetailedUnits
         }
         if (free == 0) (_held.At0, _held.Hold0, _onChest.At0) = (pos, hold, belly);
         else (_held.At1, _held.Hold1, _onChest.At1) = (pos, hold, belly);
-        _onChest.Share = 1f;
+        (_onChest.Share0, _onChest.Share1) = (1f, 1f);
     }
 }

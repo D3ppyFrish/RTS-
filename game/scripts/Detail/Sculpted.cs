@@ -340,6 +340,7 @@ public static partial class Sculpted
         ["ox"] = LowLit("ox", 1.4f, 1f),
         ["pack"] = LowLit("pack", 1f, 0f), // what a mule or a pony carries, on its back
         ["burden"] = LowLit("burden", 1f, 0f), // what a worker carries (DetailedUnits.Burdens.cs)
+        ["tools"] = LowLit("tools", 1f, 0f), // what it works with (DetailedUnits.Trades.cs)
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },

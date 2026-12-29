@@ -19,7 +19,7 @@ namespace Rts.Game;
 public partial class CombatRenderer
 {
     /// <summary>What a stroke of work lands on, which says what it throws off.</summary>
-    private enum Matter : byte
+    internal enum Matter : byte
     {
         /// <summary>A trunk or timber: pale splinters and bark, sawdust.</summary>
         Wood,
@@ -76,7 +76,7 @@ public partial class CombatRenderer
         }
     }
 
-    private static Matter MatterOf(BlockType b) =>
+    internal static Matter MatterOf(BlockType b) =>
         BlockInfo.IsTrunk(b) || BlockInfo.IsDuskTree(b) || b is BlockType.CharredWood or BlockType.WoodRubble or BlockType.TreeRubble or BlockType.Planks
             or BlockType.Palisade or BlockType.Trestle or BlockType.Door or BlockType.Gate or BlockType.Floor or BlockType.Ladder or BlockType.Livewood
             or BlockType.Thatch ? Matter.Wood

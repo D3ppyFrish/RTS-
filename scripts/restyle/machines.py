@@ -686,7 +686,153 @@ def burden(k):
     for n, z in enumerate((5.0, 9.7)): ingot(x + (-0.3, 0.6)[n], 5.6, z, (TEAM_D, TEAM)[n])
 
 
-MACHINES = {'catapult': catapult, 'battering_ram': battering_ram, 'siege_tower': siege_tower, 'cart': cart, 'pack': pack, 'burden': burden}
+def tools(k):
+    """What work is done with, a part for each: whatever its trade, a worker takes up the tool for it (see
+    game/scripts/Detail/DetailedUnits.Trades.cs, whose `Tool` is in this order). Each has its grip at its own place, its
+    shaft along y from there and its edge, its teeth or its hook towards z; what stands on the ground (the sawhorse,
+    the stone being cut) has its foot there instead. They stand apart only so their voxels do."""
+    ash, ash_d = (188, 146, 92), (156, 116, 70)
+    edge = (206, 212, 222)
+    k.part(FRAME, -1, (0, 0, 0), (0, 1, 0))
+    k.box(-1, 0, -1, 1, 1, 1, BEAM_D)
+    n = 0
+    def tool(low=20):
+        """The next one's place."""
+        nonlocal n
+        o = np.array(((n % 5 - 2) * 40.0, low, (n // 5 - 1.5) * 40.0))
+        k.part(LOAD, 0, o, o + (0, 20, 0))
+        n += 1
+        return o
+    def shaft(o, y0, y1, r=1.0, r2=None, col=ash, lean=0.0, wrap=(-3.5, 3.5)):
+        """A shaft, its grip bound in the owner's colours."""
+        k.rod(o + (0, y0, 0), o + (0, y1, lean), r, col, sides=6, r2=r2, jitter=0.04)
+        if wrap: k.rod(o + (0, wrap[0], 0), o + (0, wrap[1], 0), r + 0.45, TEAM, sides=6, jitter=0.03)
+    # An axe: a bearded blade, a poll behind, the shaft swelling at its foot.
+    o = tool()
+    shaft(o, -9, 22, 1.15, 0.95, wrap=(-3, 3))
+    k.rod(o + (0, -11, -0.6), o + (0, -8.5, 0), 1.7, ash_d, sides=6, r2=1.2)
+    k.box(*(o + (-1.7, 15.2, -3.6)), *(o + (1.7, 20.6, 2.4)), IRON_D, bevel=0.4)
+    k.hull([o + p for p in ((-1.3, 15.8, 2), (1.3, 15.8, 2), (-1.3, 20, 2), (1.3, 20, 2), (-0.7, 12.6, 7.6), (0.7, 12.6, 7.6), (-0.7, 22, 7.6), (0.7, 22, 7.6))], IRON)
+    k.hull([o + p for p in ((-0.7, 12.6, 7.6), (0.7, 12.6, 7.6), (-0.7, 22, 7.6), (0.7, 22, 7.6), (0, 11.4, 9.0), (0, 17.4, 10.4), (0, 23, 9.0))], edge)
+    # A pickaxe: a point before, a chisel edge behind, both drooping.
+    o = tool()
+    shaft(o, -9, 22.5, 1.1, 1.35, wrap=(-3, 3))
+    k.box(*(o + (-1.9, 18, -2.4)), *(o + (1.9, 22.4, 2.4)), IRON_D, bevel=0.4)
+    for s in (1, -1):
+        k.beam(o + (0, 20.4, 2 * s), o + (0, 19.6, 8 * s), 2.4, 3.0, IRON, w2=2.0, h2=2.4)
+        if s > 0: k.beam(o + (0, 19.6, 7.8), o + (0, 16.4, 14.6), 2.0, 2.4, edge, w2=0.3, h2=0.4)
+        else: k.beam(o + (0, 19.6, -7.8), o + (0, 17.2, -12.6), 2.0, 2.4, edge, w2=3.8, h2=0.5)
+    # A hammer: a square face before, a claw behind.
+    o = tool()
+    shaft(o, -4.5, 13, 0.95, 0.85, wrap=(-4, 2.5))
+    k.box(*(o + (-1.8, 10.6, -1.8)), *(o + (1.8, 14.4, 2.2)), IRON_D, bevel=0.4)
+    k.rod(o + (0, 12.5, 2), o + (0, 12.5, 5.6), 2.15, IRON, sides=8)
+    k.rod(o + (0, 12.5, 5.6), o + (0, 12.5, 6.2), 1.9, edge, sides=8)
+    for s in (-1, 1): k.beam(o + (0.9 * s, 12.9, -1.6), o + (1.2 * s, 11.2, -6), 1.2, 1.8, IRON, w2=0.8, h2=0.6)
+    # A mallet: a barrel of wood, hooped.
+    o = tool()
+    shaft(o, -4.5, 13, 0.95, 0.95, wrap=(-4, 2.5))
+    k.rod(o + (0, 12.5, -5.4), o + (0, 12.5, 5.4), 3.2, PLANK, sides=8)
+    for z in (-3.6, 3.6): k.rod(o + (0, 12.5, z - 0.6), o + (0, 12.5, z + 0.6), 3.45, IRON_D, sides=8)
+    # A spade: a crosspiece at the top of its shaft, the blade dished, its edge bright.
+    o = tool()
+    shaft(o, -11, 13, 1.05, 1.15, wrap=(-3, 3))
+    k.rod(o + (-3.6, -11.4, 0), o + (3.6, -11.4, 0), 1.15, ash_d, sides=6)
+    k.rod(o + (0, 9.5, 0), o + (0, 14.5, 0.2), 1.6, IRON_D, sides=6, r2=1.9)
+    for s in (-1, 1):
+        k.hull([o + p for p in ((0, 13.5, -0.5), (0, 13.5, 0.5), (4.9 * s, 13.8, 0.7), (4.9 * s, 13.8, 1.5), (0, 24, -0.8), (0, 24, 0.1), (4.3 * s, 23, 0.5), (4.3 * s, 23, 1.2))], IRON)
+        k.hull([o + p for p in ((0, 24, -0.8), (0, 24, 0.1), (4.3 * s, 23, 0.5), (4.3 * s, 23, 1.2), (0, 28.4, 0.2), (2.6 * s, 26.4, 0.7))], edge)
+    # What it lifts: a clod, over the blade.
+    o = tool()
+    for (x, y, z), r, c in (((0, 19, 2.6), 4.6, TEAM), ((-2, 22.4, 2.2), 3.0, TEAM_D), ((2.4, 16.4, 2.4), 2.8, TEAM_D)):
+        k.blob(o + (x, y, z), r, c, n=14, lump=0.2, squash=(1, 1, 0.8), jitter=0.04)
+    # A hoe: a broad blade square to a long shaft.
+    o = tool()
+    shaft(o, -13, 24, 0.95, 0.95, wrap=(-3, 3))
+    k.rod(o + (0, 22.4, 0), o + (0, 25, 0), 1.6, IRON_D, sides=6)
+    k.beam(o + (0, 24, 0.4), o + (0, 23.4, 3.6), 1.5, 1.2, IRON_D)
+    k.hull([o + p for p in ((-3, 24.4, 2.8), (3, 24.4, 2.8), (-3, 23.6, 2.8), (3, 23.6, 2.8), (-4.6, 21, 8), (4.6, 21, 8), (-4.6, 20.4, 7.8), (4.6, 20.4, 7.8))], IRON)
+    k.hull([o + p for p in ((-4.6, 21, 8), (4.6, 21, 8), (-4.6, 20.4, 7.8), (4.6, 20.4, 7.8), (-4.8, 19.4, 9.8), (4.8, 19.4, 9.8))], edge)
+    # A scythe: a peg to hold it by, the long blade curving away from its foot.
+    o = tool()
+    shaft(o, -13, 25, 1.0, 1.0, wrap=(-2.5, 2.5))
+    k.rod(o + (0, -9, 0), o + (0, -9, 4.4), 0.9, ash_d, sides=6)
+    k.rod(o + (0, 25, -1.2), o + (0, 25, 1.8), 1.5, IRON_D, sides=6)
+    pts = [(1.4, 25.4, 3.6), (8.5, 26.6, 3.2), (15.5, 25.8, 2.4), (21.5, 22.8, 0.3)]
+    for (z0, y0, w0), (z1, y1, w1) in zip(pts, pts[1:]):
+        k.hull([o + p for p in ((-0.5, y0, z0), (0.5, y0, z0), (-0.5, y1, z1), (0.5, y1, z1), (-0.3, y0 - w0 * 0.55, z0), (0.3, y0 - w0 * 0.55, z0), (-0.3, y1 - w1 * 0.55, z1), (0.3, y1 - w1 * 0.55, z1))], IRON)
+        k.hull([o + p for p in ((-0.3, y0 - w0 * 0.55, z0), (0.3, y0 - w0 * 0.55, z0), (-0.3, y1 - w1 * 0.55, z1), (0.3, y1 - w1 * 0.55, z1), (0, y0 - w0, z0), (0, y1 - w1, z1))], edge)
+    # A crowbar: a claw at its tip, bent forward.
+    o = tool()
+    k.rod(o + (0, -10, 0), o + (0, 17, 0), 1.05, IRON_D, sides=6)
+    k.rod(o + (0, -3, 0), o + (0, 3, 0), 1.5, TEAM, sides=6)
+    k.beam(o + (0, 16.6, -0.2), o + (0, 20, 2.2), 2.0, 2.0, IRON, h2=1.7)
+    k.beam(o + (0, 19.6, 1.8), o + (0, 20.4, 6.4), 2.2, 1.7, IRON_L, w2=3.4, h2=0.5)
+    k.beam(o + (0, -9.6, 0), o + (0, -14, 0), 2.0, 2.0, IRON_L, w2=2.8, h2=0.5)
+    # A fishing rod: whippy, a reel of line by the hand.
+    o = tool()
+    shaft(o, -9, 24, 1.0, 0.7, wrap=(-3, 3))
+    k.rod(o + (0, 24, 0), o + (0, 47, 0.8), 0.7, ash_d, sides=5, r2=0.32)
+    k.rod(o + (-1.6, 6.5, 1.6), o + (1.6, 6.5, 1.6), 1.7, ROPE, sides=7)
+    # Its float.
+    o = tool()
+    k.rod(o + (0, 0, 0), o + (0, 1.5, 0), 1.5, (224, 218, 204), sides=8, r2=1.7)
+    k.rod(o + (0, 1.5, 0), o + (0, 3.2, 0), 1.7, (208, 60, 44), sides=8, r2=0.8)
+    k.rod(o + (0, 3.2, 0), o + (0, 5.6, 0), 0.35, (208, 60, 44), sides=5)
+    # A saw: a bow of wood, the blade strung across it, its teeth towards z.
+    o = tool()
+    k.rod(o + (0, -2.5, -3.6), o + (0, 5, 5.4), 1.15, ash, sides=6)
+    k.rod(o + (0, -1.6, -2.6), o + (0, 3, 2.9), 1.55, TEAM, sides=6)
+    k.rod(o + (0, 2, -4.4), o + (0, 28, -4.4), 1.0, ash, sides=6)
+    k.rod(o + (0, 0.6, -3.2), o + (0, 3, -4.6), 1.0, ash, sides=6)
+    k.rod(o + (0, 27.4, -4.8), o + (0, 30.4, 5.4), 1.05, ash, sides=6)
+    k.box(*(o + (-0.4, 4.4, 3.6)), *(o + (0.4, 30.2, 5.4)), IRON)
+    for t in range(9 if k.lod == 0 else 4):
+        w = 25.0 / (9 if k.lod == 0 else 4)
+        y = 5 + t * w
+        k.hull([o + p for p in ((-0.35, y, 5.2), (0.35, y, 5.2), (-0.35, y + w, 5.2), (0.35, y + w, 5.2), (0, y + w * 0.5, 7.0))], edge, jitter=0.03)
+    # A chisel, for the other hand.
+    o = tool()
+    k.rod(o + (0, -5, 0), o + (0, 1.5, 0), 1.3, ash_d, sides=6)
+    k.rod(o + (0, -5.8, 0), o + (0, -4.6, 0), 1.6, IRON_D, sides=6)
+    k.beam(o + (0, 1.4, 0), o + (0, 8.4, 0), 1.3, 1.3, IRON, w2=2.6, h2=0.4)
+    # A scrubbing brush, its bristles away from the hand.
+    o = tool()
+    k.box(*(o + (-2.6, 1.0, -5.4)), *(o + (2.6, 3.0, 5.4)), PLANK, bevel=0.5)
+    k.box(*(o + (-1.4, -0.4, -2.2)), *(o + (1.4, 1.0, 2.2)), TEAM, bevel=0.3)
+    k.box(*(o + (-2.2, 3.0, -5.0)), *(o + (2.2, 5.6, 5.0)), (214, 196, 148), bevel=0.2)
+    # A trowel.
+    o = tool()
+    k.rod(o + (0, -3.6, 0), o + (0, 3, 0), 1.1, TEAM, sides=6)
+    k.rod(o + (0, 3, 0), o + (0, 6, -0.9), 0.6, IRON_D, sides=5)
+    k.hull([o + p for p in ((-2.2, 6, -0.6), (2.2, 6, -0.6), (0, 6, -1.6), (-2, 10, -0.6), (2, 10, -0.6), (0, 10, -1.6), (0, 14, -0.6))], IRON_L)
+    # A sapling, its roots in a ball of earth.
+    o = tool()
+    k.blob(o + (0, -3.4, 0), 3.7, (104, 74, 50), n=16, lump=0.15, squash=(1, 0.85, 1))
+    k.rod(o + (0, -1.4, 0), o + (0, 10, 0.5), 0.75, (120, 86, 54), sides=5, r2=0.45)
+    for (x, y, z), r, c in (((0, 13, 0.6), 4.0, (92, 150, 62)), ((-2.8, 9.4, 1.4), 2.6, (76, 132, 52)), ((2.6, 10.4, -1.2), 2.8, (108, 168, 74))):
+        k.blob(o + (x, y, z), r, c, n=13, lump=0.2)
+    # What a sawyer stands at: a log laid across a pair of crossed legs, along x.
+    o = tool(0)
+    for x in (-8, 8):
+        for s in (-1, 1): k.beam(o + (x, 0, 7.5 * s), o + (x, 27.5, -5 * s), 2.2, 2.2, BEAM if s > 0 else BEAM_D)
+    k.rod(o + (-8, 12, 0), o + (8, 12, 0), 1.2, BEAM_D, sides=6)
+    k.rod(o + (-19, 23.4, 0), o + (15, 23.4, 0), 4.6, (122, 88, 58), sides=9, r2=4.3)
+    for x, r in ((-19, 3.8), (15, 3.5)): k.rod(o + (x - 0.4, 23.4, 0), o + (x + 0.4, 23.4, 0), r, PLANK_L, sides=9)
+    # What a mason does: a rough stone on a stump.
+    o = tool(0)
+    k.rod(o + (0, 0, 0), o + (0, 12, 0), 8.4, BEAM_D, sides=9, r2=7.6)
+    k.rod(o + (0, 12, 0), o + (0, 12.6, 0), 7.0, PLANK_L, sides=9)
+    k.box(*(o + (-8, 12.6, -6)), *(o + (8, 23.6, 6)), STONE, bevel=1.2, face=0.07)
+    k.box(*(o + (-8.4, 12.6, -5)), *(o + (-3, 25, 4.4)), STONE_L, bevel=1.6, face=0.08)
+    # A fish, hung by its mouth.
+    o = tool()
+    k.hull([o + p for p in ((0, 0, 0), (0, -4, 2.4), (0, -4, -2.4), (1.4, -4.6, 0), (-1.4, -4.6, 0), (0, -9, 1.6), (0, -9, -1.6), (0.9, -8.6, 0), (-0.9, -8.6, 0), (0, -12, 0))], (150, 176, 196))
+    k.hull([o + p for p in ((0.3, -11, 0), (-0.3, -11, 0), (0, -15, 2.8), (0, -13.4, 0), (0, -15, -2.8))], (112, 138, 162))
+
+
+MACHINES = {'catapult': catapult, 'battering_ram': battering_ram, 'siege_tower': siege_tower, 'cart': cart, 'pack': pack, 'burden': burden,
+            'tools': tools}
 
 
 # --- writing them -----------------------------------------------------------------------------------------------
