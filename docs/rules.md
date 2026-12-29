@@ -4900,7 +4900,8 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   or in a pen it cannot cast. The game draws the pall as a heap of near-black voxel puffs (`SmokeRenderer.cs`), a unit's
   panel says "blinded by the dark", and while you pick the spot the hint says why a spot will not do. Computer players
   at every level have each ready caster with the mana cast it on the rival archers and casters they see within its
-  range, on the spot that blinds the most of them, if at least 2 (`AI/AiPlayer.Darkness.cs`, `DarkLeast`), and
+  range, on the spot that blinds the most of them, if at least 2 (`AI/AiPlayer.Darkness.cs`, `DarkLeast`; with mana to
+  spare, 1, or a crowd of 3 rival soldiers of any kind, see "Mana to spare" in the Fey's section), and
   research it after Plague. Every number is a first guess to be tuned in playtests.
 - **Curse of ruin** (`kage_curse`, after Blinding dark; the `curse` tech effect, `Units/CombatSystem.Curse.cs`,
   `CurseTests`; numbers in `curse` in `data/roles.json`): the design doc's shadow casters who "curse buildings". A ready
@@ -4919,7 +4920,7 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   (`SmokeRenderer.cs`), its panel says "Cursed" and for how long, and while you pick the building the hint says why one
   will not do. Computer players at every level have each ready caster with the mana curse the rival building within its
   reach that the most of their fighting units stand at (within 2 columns), if at least 2 (`AI/AiPlayer.Curse.cs`,
-  `CurseLeast`), and research it after Caltrops. Every number is a first guess to be tuned in playtests.
+  `CurseLeast`; with mana to spare, 1), and research it after Caltrops. Every number is a first guess to be tuned in playtests.
 - **Hidden villages** (`"hiddenVillage": 5` in `data/factions.json`, `FactionDef.HiddenVillage`;
   `VisionSystem.Villages.cs`): a trait of the clan's from the start, not a tech. With fog of war on, a rival does not see
   a building of theirs, finished, a site or a plan, even where its columns are in the rival's sight, until the rival has
@@ -5095,7 +5096,8 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
   (`SmokeRenderer.cs`) and each sleeper lying on its side where it fell (`UnitRenderer.cs`), a unit's panel says
   "asleep under a fey spell" and for how long, and while you pick the spot the hint says why a spot will not do. Computer
   players at every level have each ready enchanter with the mana cast it on the rival soldiers they see within its range,
-  on the spot that catches the most of them, if at least 3 (`AI/AiPlayer.Slumber.cs`, `SleepLeast`). With none in range
+  on the spot that catches the most of them, if at least 3 (`AI/AiPlayer.Slumber.cs`, `SleepLeast`; with mana to spare,
+  2). With none in range
   but such a bunch up to 12 columns further (`SleepStep`), the enchanter steps up to the edge of its range of them (at most
   once every 3 seconds; neither its rally point nor growing a grove calls it back meanwhile) and casts once there. From
   Easy up they research Glamour and then Enchanted sleep out of turn, right after their first two techs, once they have 2
@@ -5184,6 +5186,21 @@ it that stand by one of their fairy rings take the paths to their finished ring 
 32 columns of it; their defence then sends them at it (`AI/AiPlayer.FairyPaths.cs`). They train wisps and enchanters only with the mana
 for them (`Weight` in `AiPlayer.Smart.cs`; the Classic level's barracks choice too), and the town governor likewise.
 All numbers are first guesses to be tuned in playtests.
+
+**Mana to spare** (`AI/AiPlayer.Surplus.cs`, `SurplusTests`; issue #734). The Fey and Clan Kage banked 600 to 900 mana a
+match because their spells waited for a fight shaped just right. A computer player, at every level, with at least 250
+mana in hand (`RichMana`) spends it more freely:
+- a pall of darkness goes on a single rival shooter, or on a crowd of 3 rival soldiers of any kind (`RichDarkCrowd`;
+  the pall counts as shadow, so the clan fights in it as at night and the blinded rivals fight only who is beside them);
+- a curse of ruin goes on a rival building that even one of its fighters stands at;
+- an enchanted sleep is cast on 2 rival soldiers (`RichSleepLeast`) rather than 3;
+- an enchanter weaves its illusions once a rival soldier is within 16 columns (`RichGlamourClose`) rather than 10;
+- a shadow caster with such a pall or curse up to 12 columns past its reach (`CastStep`) steps up to the edge of its
+  reach (at most once every 3 seconds, as an enchanter does for a sleep) and casts once there;
+- from Easy up, the barracks weighs the units paid in mana (wisps, wild huntsmen; casters aside, which it keeps a set
+  number of) at 150% (`RichManaPercent`).
+
+Below 250 mana it casts as before.
 
 ## The Gravebound
 
