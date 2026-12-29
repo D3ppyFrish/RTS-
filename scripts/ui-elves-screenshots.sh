@@ -95,7 +95,7 @@ key plus*3
 clickui test_tab_world
 camera 160,399 12 32 12
 spawn treant 160,398 3
-ticks 60
+ticks 130
 wait 5
 print
 shot $OUT/ui-elves-treants.png

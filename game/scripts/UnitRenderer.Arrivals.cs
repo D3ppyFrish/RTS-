@@ -129,7 +129,7 @@ public partial class UnitRenderer
             float tall = TallOf(model);
             var c = new Climb
             {
-                Stage = ClimbStage.Door, X = middle, Y = y, Z = front - 0.3f - (ridden ? 0.5f : 0.25f) * tall, Seq = ++_climbSeq, Door = b.Id,
+                Stage = ClimbStage.Door, X = middle, Y = y, Z = front - 0.3f - (ridden ? 0.68f : 0.25f) * tall, Seq = ++_climbSeq, Door = b.Id,
                 Wait = before * (ridden ? RiddenApart : DoorApart) + (door is { Leaves: true } ? 0.6f * DoorRenderer.Opens : 0f),
                 // Whoever is taller than the door ducks under its lintel.
                 Lintel = front, Low = door != null ? Math.Clamp((tall - door.Value.High + 0.1f) / 0.8f, 0f, 1f) : 0f,
