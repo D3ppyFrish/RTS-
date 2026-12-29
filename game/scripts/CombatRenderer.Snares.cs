@@ -293,7 +293,7 @@ public partial class CombatRenderer
                 float squeeze = 1f - 0.12f * MathF.Max(0f, MathF.Sin(_time * 5.5f + which));
                 float turns = 1.3f + 0.6f * r1, dir = (which & 1) == 0 ? 1f : -1f, high = k == 1 ? 1.2f + 0.2f * r2 : 0.65f + 0.5f * r2, width = (k == 1 ? 0.06f : 0.042f) * tall;
                 var arrive = Leg(0f);
-                                // (Coming at the leg from the side it goes round it by: out along the ground, then up and in.)
+                // (Coming at the leg from the side it goes round it by: out along the ground, then up and in.)
                 var arch = root.Ground.Lerp(arrive, 0.6f) + Vector3.Up * (tall * (0.03f + 0.09f * r)) + Vector3.Up.Cross(start) * (-dir * tall * (0.13f + 0.09f * r2));
                 var a = root.Ground - Vector3.Up * (0.06f * tall) + start * (0.03f * tall);
                 for (int j = 1; j <= parts; j++)
