@@ -220,17 +220,19 @@ public sealed partial class CombatSystem
             && u.Order[s] is not (UnitOrder.Move or UnitOrder.Chase) && u.Downed[s] == 0 && u.Illusion[s] == 0;
     }
 
-    /// <summary>True if unit t is knocked off its feet by a charge: not a rider, machine, ship, hero, boss, monster or one of a kind.</summary>
+    /// <summary>True if unit t is knocked off its feet by a charge: not a rider, machine, ship, hero, boss, monster, treant or one of a kind.</summary>
     private bool Knockable(int t)
     {
         var d = Def(t);
-        return Staggerable(t) && !d.OneOfAKind && !IsBoss(t) && !d.Flies && d.Role is not (UnitRole.Cavalry or UnitRole.Monster or UnitRole.Siege);
+        return Staggerable(t) && d.Rooted == 0 && !d.OneOfAKind && !IsBoss(t) && !d.Flies && d.Role is not (UnitRole.Cavalry or UnitRole.Monster or UnitRole.Siege);
     }
 
-    /// <summary>Rider i's charge knocks unit t down for <paramref name="ticks"/> (if it can be) and shakes it.</summary>
+    /// <summary>Rider i's charge knocks unit t down for <paramref name="ticks"/> (if it can be) and shakes it; a treant stands firm.</summary>
     private void Knock(int i, int t, int ticks, int morale)
     {
         var u = U;
+        // A treant (one that takes root) is a tree: horses neither bowl it over nor frighten it.
+        if (Def(t).Rooted > 0) return;
         if (Frightened(t)) u.Morale[t] = Math.Max(0, u.Morale[t] - morale);
         if (!Knockable(t)) return;
         u.Downed[t] = Math.Max(u.Downed[t], ticks);

@@ -81,6 +81,22 @@ public class ChargeTests
         Assert.False(sim.Combat.IsDowned(Index(sim, giant)));
     }
 
+    /// <summary>A treant is a tree: a charge still lands with its weight, but it is neither knocked down nor shaken.</summary>
+    [Fact]
+    public void ATreantStandsFirmAgainstACharge()
+    {
+        var sim = Flat();
+        int rider = sim.SpawnUnit(Us, "rider", 30, 40);
+        int treant = sim.SpawnUnit(Them, "treant", 50, 40);
+        Tough(sim, treant);
+        Tough(sim, rider);
+        int morale = sim.Units.Morale[Index(sim, treant)];
+        sim.Schedule(0, new AttackCommand(Us, new[] { rider }, treant));
+        RunUntil(sim, () => sim.Combat.ChargeImpacts > 0, 10 * Tps, "a charge on the treant");
+        Assert.False(sim.Combat.IsDowned(Index(sim, treant)));
+        Assert.Equal(morale, sim.Units.Morale[Index(sim, treant)]);
+    }
+
     /// <summary>Without a run there is no charge: a rider that starts beside its foe just fights.</summary>
     [Fact]
     public void NoChargeWithoutARun()

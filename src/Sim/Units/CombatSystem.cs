@@ -286,6 +286,7 @@ public sealed partial class CombatSystem
         HashSmoke(Mix);
         Mix(ForcedMarches);
         HashCaltrops(Mix);
+        HashFallen(Mix);
         HashWorks(Mix);
         HashShadowSteps(Mix);
         HashGlamour(Mix);
@@ -1771,6 +1772,7 @@ public sealed partial class CombatSystem
         if (_dead.Count == 0)
         {
             CheerAndMourn();
+            if (_fallen.Count > 0) PlantFallen(); // a treant's tree still waiting for room (CombatSystem.Treants.cs)
             return false;
         }
         _tamed.Clear();

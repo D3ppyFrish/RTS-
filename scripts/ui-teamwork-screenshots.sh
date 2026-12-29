@@ -44,7 +44,7 @@ $(shot cover)
 spawn spearman 161,403 3
 spawn rider 154,405 2
 spawn rider 172,403 3 1
-untilteam check 2
+untilteam check 3
 $(shot check)
 untilteam charge 1
 ticks 3

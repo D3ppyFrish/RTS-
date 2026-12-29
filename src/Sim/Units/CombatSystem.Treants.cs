@@ -13,9 +13,13 @@ namespace Rts.Sim.Units;
 /// </summary>
 public sealed partial class CombatSystem
 {
-    // Columns where units that fall as trees died this tick, planted once the dead are gone (they stood in the way);
-    // Returned for those that fall as trees only for their side's Return to the wood.
-    private readonly List<(int X, int Z, bool Returned)> _fallen = new();
+    // Columns where units that fall as trees died, planted once the dead are gone (they stood in the way) and tried again
+    // every tick for up to FallenWait while others stand there (riders crowding round a treant they cut down); Returned
+    // for those that fall as trees only for their side's Return to the wood; Tick, when it fell.
+    private readonly List<(int X, int Z, bool Returned, long Tick)> _fallen = new();
+
+    /// <summary>How long (ticks) a fallen treant's tree waits for its ground to clear of units before it is given up.</summary>
+    public const int FallenWait = 10 * Simulation.TicksPerSecond;
 
     /// <summary>Trees that have sprung up where treants (and, with Return to the wood, other units) fell, in all.</summary>
     public int TreesFallen { get; private set; }
@@ -54,8 +58,8 @@ public sealed partial class CombatSystem
     /// </summary>
     private void FallAsTree(int d)
     {
-        if (Def(d).FallsAsTree) _fallen.Add((U.X[d].FloorToInt(), U.Z[d].FloorToInt(), false));
-        else if (ReturnsToWood(d)) _fallen.Add((U.X[d].FloorToInt(), U.Z[d].FloorToInt(), true));
+        if (Def(d).FallsAsTree) _fallen.Add((U.X[d].FloorToInt(), U.Z[d].FloorToInt(), false, _sim.Tick));
+        else if (ReturnsToWood(d)) _fallen.Add((U.X[d].FloorToInt(), U.Z[d].FloorToInt(), true, _sim.Tick));
     }
 
     /// <summary>
@@ -75,15 +79,35 @@ public sealed partial class CombatSystem
         return w.InBounds(x, u.Y[i], z) && Walk.GroundLevel(w, x, z) == u.Y[i] && !InWater(i);
     }
 
-    /// <summary>A tree springs up where each unit of the tick that falls as a tree fell, where the ground has room for one.</summary>
+    private void HashFallen(Action<long> mix)
+    {
+        mix(_fallen.Count);
+        foreach (var (x, z, returned, tick) in _fallen)
+        {
+            mix(x);
+            mix(z);
+            mix(returned ? 1 : 0);
+            mix(tick);
+        }
+    }
+
+    /// <summary>
+    /// A tree springs up where each unit that falls as a tree fell, where the ground has room for one; where units stand
+    /// on it, it is tried again each tick for up to <see cref="FallenWait"/>.
+    /// </summary>
     private void PlantFallen()
     {
-        foreach (var (x, z, returned) in _fallen)
+        int kept = 0;
+        for (int k = 0; k < _fallen.Count; k++)
+        {
+            var (x, z, returned, tick) = _fallen[k];
             if (_sim.Spells.GrowTreeAt(x, z))
             {
                 TreesFallen++;
                 if (returned) ReturnedToWood++;
             }
-        _fallen.Clear();
+            else if (_sim.Tick - tick < FallenWait) _fallen[kept++] = _fallen[k]; // no room yet: tried again next tick
+        }
+        _fallen.RemoveRange(kept, _fallen.Count - kept);
     }
 }

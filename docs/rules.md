@@ -701,7 +701,7 @@ All the numbers are first guesses for playtesting.
   once the run is 6 columns. Its first blow after a run of 6 or more is a **charge**: 75% harder, the struck **knocked
   down** for 0.75 seconds (it neither walks nor strikes, and loses 15 morale), and up to 2 more foes within 1.5 columns of
   it **bowled over**, each dealt 40% of the blow and down for half a second. Riders, heroes, bosses, monsters' big beasts
-  and machines keep their feet, and a boss takes a charge as an ordinary blow. **Braced spears stop it**: a charge checked on a spear (see the spear check below), on the
+  and machines keep their feet, and a boss takes a charge as an ordinary blow; a treant, a tree, is neither knocked down nor frightened by one. **Braced spears stop it**: a charge checked on a spear (see the spear check below), on the
   front of a shield wall or on a foe with a standing spearman of its side within 2 columns lands as an ordinary blow,
   with no knock-down. **Riders pick their moment**: a rider fighting on its own weighs a target with braced spears, a
   shield wall or a standing spearman beside it three times as far, an enemy wavering (under 50 morale) or already
@@ -4199,7 +4199,8 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
     it holds it. The unit panel says "rooted".
   - **Falling as a tree** (`"fallsAsTree"`, `UnitDef.FallsAsTree`, `SpellSystem.GrowTreeAt`): where a treant dies a
     full-grown tree springs up on the tree-grid square it lay on, as Grow Forest grows one, if that square has room (no
-    building, water, unit or anything else in the way). The fallen are cover for archers and a screen in the way, and
+    building, water, unit or anything else in the way); where only units stand on it (riders crowding round the treant
+    they cut down), it springs up once they move off, if within 10 seconds (`CombatSystem.FallenWait`). The fallen are cover for archers and a screen in the way, and
     wood for the workers.
 - **Forest veil** (`elf_veil`, 50 wood and 40 food, needs Archery; the `veil` tech effect with a `radius`,
   `CombatSystem.Veil.cs`): the glade folk learn to stand as still as the trees. Once researched, a unit of theirs
