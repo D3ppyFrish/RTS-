@@ -1562,6 +1562,12 @@ public partial class DetailedUnits
             back.TurnX(j.Pitch);
             (note.Back, note.BackTurn) = (at + root.Of(waist + back.Of(b.Back - b.Waist)), root.Times(back));
             note.MouthsFrame = _frameNo;
+            if (_gore.Open != 0)
+            {
+                int lame = (int)(Chance(id, 62) * 3.99f);
+                if (b.TwoLegged) lame |= 2;
+                PlaceWounds(note.Mouth, at + root.Of(waist + fore.Of((b.Perch - b.Waist) * new Vector3(1f, 0.1f, 1f))), at + root.Of(joint[b.Leg[lame].Lower]));
+            }
         }
         // Each part about its joint, and, for its skin, how it is turned from the part above it.
         bool tinted = Splay > 0f || Bend;
@@ -1577,6 +1583,7 @@ public partial class DetailedUnits
                 m = Stubbed(in m, b.TailWay, _stump.Grown);
                 hue = Raw(team, _stump.Raw);
             }
+            if (_gore.Any) _stain = StainOf(b.BoneOf[p], b, in _gore, _goreOf);
             if (level.Skinned)
             {
                 var q = Quaternion.Identity;
@@ -1599,6 +1606,7 @@ public partial class DetailedUnits
                 if (level.Shadow != null) Write(level.Shadow[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, hue);
             }
             _wash = wash;
+            _stain = Vector3.Zero;
         }
     }
 

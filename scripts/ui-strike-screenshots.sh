@@ -2,7 +2,7 @@
 # Look check for attack motions and shield blocks (issue #352): --poses stands every unit type whose model has
 # arms of its own in rows of ten, striking over and over (bows drawn and loosed, swords wound up and brought down,
 # spears thrust, spells cast), those with a shield raising it and having it knocked back by a blow between their
-# own. Close-ups of the first two rows at three moments of the blow. Saves PNGs to OUT_DIR and fails if no model was cut into limbs.
+# own. Close-ups of the first two rows at three moments of the blow. Saves PNGs to OUT_DIR and fails if too few models have arms.
 # Usage: scripts/ui-strike-screenshots.sh [OUT_DIR]
 # CI: skip (close-up look checks, run by hand when the looks change)
 set -euo pipefail
@@ -31,6 +31,5 @@ LOG="$OUT/ui-strike.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
   godot --path game --rendering-driver opengl3 -- --world=512x64x512 --units=0 --focus=100,276 --poses=106,281 --input="$STEPS" 2>&1 \
   | grep -E "^(Poses|Saved|Screenshot)" | tee "$LOG"
-grep -q "cut into limbs" "$LOG" || { echo "UI strike test failed: no poses" >&2; exit 1; }
-[ "$(grep -oE '[0-9]+ cut into limbs' "$LOG" | cut -d' ' -f1)" -gt 20 ] || { echo "UI strike test failed: too few models cut into limbs" >&2; exit 1; }
+[ "$(grep -oE '^Poses: [0-9]+' "$LOG" | cut -d' ' -f2)" -gt 20 ] || { echo "UI strike test failed: too few models with arms" >&2; exit 1; }
 echo "UI strike screenshots saved in $OUT"

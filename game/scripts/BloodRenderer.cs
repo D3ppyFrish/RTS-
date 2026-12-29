@@ -8,8 +8,8 @@ namespace Rts.Game;
 
 /// <summary>
 /// Draws blood (see <see cref="BloodSystem"/>): a stain on the top face of every stained block you can see,
-/// wider and darker the more blood there is and fainter as it ages, with splatter around a pool; and on every
-/// bleeding unit you can see, a dark wet patch on its body and drops falling from it. The stains are flat
+/// wider and darker the more blood there is and fainter as it ages, with splatter around a pool; and what drips and
+/// spurts from the wounds of every bleeding unit you can see (<c>BloodRenderer.Drops.cs</c>). The stains are flat
 /// squares a hair over the block (lit like the ground, with a wet shine), not blocks, so chunk meshing is
 /// untouched. They are rebuilt when the blood changes, at most every few ticks.
 /// </summary>
@@ -37,7 +37,7 @@ void fragment() {
     // Fresh blood is a vivid red; old blood dries to a dark brownish red.
     private static readonly Color Fresh = new(0.78f, 0.02f, 0.04f);
     private static readonly Color Dried = new(0.42f, 0.05f, 0.04f);
-    private static readonly Color Drop = new(0.9f, 0.04f, 0.06f);
+    private static readonly Color Drops = new(0.72f, 0.02f, 0.04f);
 
     private Simulation _sim = null!;
     private FogOfWar _fog = null!;
@@ -68,11 +68,12 @@ void fragment() {
             return mm;
         }
         _stains = Make(Splat());
-        _drops = Make(new BoxMesh { Size = Vector3.One });
+        _drops = Make(Tear());
+        _spotMesh = Make(Splat());
     }
 
     /// <summary>Rebuilds the stains if the blood changed since the last tick, and the drops every frame.</summary>
-    public void UpdateFrame(float alpha)
+    public void UpdateFrame(float alpha, UnitRenderer units, Vector3 eye)
     {
         // Blood changes slowly: a few rebuilds a second are enough, however busy the battle. The same goes for
         // the ground drawn under the stains moving (half-size blocks coming and going as the camera moves).
@@ -87,7 +88,7 @@ void fragment() {
             _groundAt = now;
             RebuildStains();
         }
-        RebuildDrops(alpha);
+        StepDrops(alpha, units, eye);
     }
 
     private void RebuildStains()
@@ -211,42 +212,6 @@ void fragment() {
         float cos = Mathf.Cos(angle), sin = Mathf.Sin(angle);
         // Lying flat: the splat's x runs along the angle (its length), its y across (its width), its face up.
         Write(_stainBuffer, _stainCount++, new Vector3(cos, 0, sin) * length, new Vector3(sin, 0, -cos) * width, Vector3.Up, p, c);
-    }
-
-    /// <summary>On each bleeding unit in sight, a wet patch on its body and a drop falling from it, in time with the sim's drips.</summary>
-    private void RebuildDrops(float alpha)
-    {
-        var u = _sim.Units;
-        float bs = ChunkMesher.BlockSize;
-        _dropCount = 0;
-        for (int i = 0; i < u.Count; i++)
-        {
-            if (u.Bleeding[i] == 0 || !_fog.Shows(i)) continue;
-            float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha);
-            float z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha);
-            float y = SpellRenderer.Carried(x, z, u.Y[i], Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + ChunkRenderer.GroundDrop(x, u.Y[i], z));
-            var shift = UnitRenderer.ShiftAt(_sim, i); // on a ladder, or falling (UnitRenderer.Climbs.cs)
-            (x, y, z) = (x + shift.X, y + shift.Y, z + shift.Z);
-            int parts = 0;
-            for (int p = 0; p < Body.Parts; p++)
-                if ((u.Bleeding[i] & (1 << p)) != 0) parts++;
-            // The patch on its body: higher for a head wound, lower for the legs.
-            float at = (u.Bleeding[i] & 1) != 0 ? 1.55f : (u.Bleeding[i] & 2) != 0 ? 1.05f : 0.6f;
-            float patch = (0.22f + 0.06f * parts) * bs;
-            Cube(new Vector3(x * bs, (y + at) * bs, z * bs), patch, Drop);
-            // A drop falls from it to the ground once per drip.
-            float phase = ((_sim.Tick + u.Id[i]) % BloodSystem.DripTicks + alpha) / BloodSystem.DripTicks;
-            float fall = Mathf.Lerp(at, 0.05f, phase * phase);
-            Cube(new Vector3((x + 0.12f) * bs, (y + fall) * bs, (z + 0.08f) * bs), 0.09f * bs, Drop);
-        }
-        RenderingServer.MultimeshSetBuffer(_drops.GetRid(), Fit(ref _dropBuffer, _drops, _dropCount));
-        _drops.VisibleInstanceCount = _dropCount;
-    }
-
-    private void Cube(Vector3 p, float size, Color c)
-    {
-        Reserve(ref _dropBuffer, _drops, _dropCount + 1);
-        Write(_dropBuffer, _dropCount++, Vector3.Right * size, Vector3.Up * size, Vector3.Back * size, p, c);
     }
 
     private static void Reserve(ref float[] buffer, MultiMesh mesh, int n)

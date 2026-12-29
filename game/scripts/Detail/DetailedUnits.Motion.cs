@@ -106,6 +106,10 @@ public partial class DetailedUnits
         /// <see cref="DetailShader.Pale"/> and those after it); 0 for none.
         /// </summary>
         public float Wash;
+        /// <summary>The blood on it, its own and others' (see <c>DetailedUnits.Gore.cs</c>).</summary>
+        public Gore Gore;
+        /// <summary>How badly it is hurt in a leg, in its body, in an arm and altogether, each 0 to 1: how it limps, holds itself and tires.</summary>
+        public float Lame, Gut, Maimed, Weak;
         /// <summary>Inside an ooze that has swallowed it (see <c>DetailedUnits.Jelly.cs</c>).</summary>
         public JellyMotion Jelly;
         /// <summary>Dead, or asleep (<see cref="Asleep"/>): how it falls.</summary>
@@ -251,6 +255,9 @@ public partial class DetailedUnits
         public Joints At, Vel;
         /// <summary>For a rigged unit: its pose, how fast each number of it is moving, and how far through its stride it is (radians).</summary>
         public Pose Pose, PoseVel;
+        /// <summary>How far its free hand is brought to a wound of its own (0..1), and whether that is on its other arm (or on its body).</summary>
+        public float Clutch;
+        public bool ClutchArm;
         /// <summary>For a beast on four legs: its pose and how fast each number of it is moving.</summary>
         public BeastPose Beast, BeastVel;
         /// <summary>For a model on many legs: its pose and how fast each number of it is moving.</summary>
@@ -377,6 +384,7 @@ public partial class DetailedUnits
         _wash = m.Wash > 0f ? m.Wash : 1f;
         if (m.Wash > 0f) _washed = Math.Max(_washed, ++_washedNow);
         if (m.Asleep) _asleep = Math.Max(_asleep, ++_asleepNow);
+        Bloody(in m, id);
         if (rig.Skel is { } sk)
         {
             // Its tools put away while it needs its hands for what it carries.

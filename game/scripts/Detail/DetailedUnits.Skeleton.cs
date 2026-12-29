@@ -2,6 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Godot;
+using Rts.Sim.Units;
 
 namespace Rts.Game.Detail;
 
@@ -835,31 +836,46 @@ public partial class DetailedUnits
             float u = phase / MathF.Tau;
             u -= MathF.Floor(u);
             float lift = leg * Mix(0.13f, 0.30f, run);
-            var a = Step(u, gait.Stride, gait.Contact, lift);
+            // One hurt in a leg gets off it as fast as it can: that foot's step goes by quicker than the other's, and barely
+            // leaves the ground. Its body lurches on over it by as much, so the foot stays where it is on the ground.
+            float liftA = lift, liftB = lift, lurch = 0f;
+            if (m.Lame > 0f)
+            {
+                bool lame = HurtSide(id, BodyPart.Legs) == sk.Lead;
+                float on = u - (lame ? 0f : 0.5f) - gait.Contact * 0.5f, hurry = 0.42f * m.Lame / MathF.Tau * MathF.Sin(MathF.Tau * on);
+                lurch = hurry * gait.Stride;
+                u += hurry;
+                u -= MathF.Floor(u);
+                if (lame) liftA *= 1f - 0.7f * m.Lame; else liftB *= 1f - 0.7f * m.Lame;
+                Limping(m.Lame * s, SideOf(HurtSide(id, BodyPart.Legs)), leg, 0.5f + 0.5f * MathF.Cos(MathF.Tau * on), ref g);
+            }
+            var a = Step(u, gait.Stride, gait.Contact, liftA);
             float ub = u + 0.5f;
             if (ub >= 1f) ub -= 1f;
-            var b = Step(ub, gait.Stride, gait.Contact, lift);
-            (g.FootAY, g.FootAZ) = (a.Up * s, a.Forward * s);
-            (g.FootBY, g.FootBZ) = (b.Up * s, b.Forward * s);
+            var b = Step(ub, gait.Stride, gait.Contact, liftB);
+            (g.FootAY, g.FootAZ) = (a.Up * s, (a.Forward + lurch) * s);
+            (g.FootBY, g.FootBZ) = (b.Up * s, (b.Forward + lurch) * s);
+            g.Z += lurch * s;
             // The feet a little under the body, not out at the hips' width.
             g.FootAX = g.FootBX = -sk.Stance * Mix(0.15f, 0.4f, run) * s;
             // Down as each foot takes the weight, up between them: a walk is lowest as the feet change over, a run in
             // the middle of each footfall, and bounces more.
             float low = Mix(0.04f, gait.Contact * 0.5f, run);
             float mid = MathF.Cos(MathF.Tau * (u - gait.Contact * 0.5f));
-            g.Y = -leg * s * (Mix(0.03f, 0.09f, run) + Mix(0.018f, 0.05f, run) * MathF.Cos(2f * MathF.Tau * (u - low)));
+            g.Y += -leg * s * (Mix(0.03f, 0.09f, run) + Mix(0.018f, 0.05f, run) * MathF.Cos(2f * MathF.Tau * (u - low)));
             // Over the foot that bears it.
             g.X = lside * leg * Mix(0.05f, 0.02f, run) * s * mid;
             g.HipTwist = -lside * Mix(0.13f, 0.22f, run) * s * cw;
+            float rolled = g.Roll, stooped = g.Lean, bowed = g.Nod;
             g.HipRoll = lside * Mix(0.05f, 0.03f, run) * s * mid;
             g.HipLean = Mix(0.02f, 0.07f, run) * s * rig.Lean;
-            g.Lean = Mix(0.04f, 0.15f, run) * s * rig.Lean;
+            g.Lean = stooped + Mix(0.04f, 0.15f, run) * s * rig.Lean;
             // The upper body as free to go with the stride as what else it is doing leaves it.
             float carry = (1f - m.Fight) * (1f - m.Flourish) * (1f - guard);
             g.Twist = -g.HipTwist * (1f + 0.8f * carry);
-            g.Roll = -g.HipRoll * 0.9f;
+            g.Roll = rolled - g.HipRoll * 0.9f;
             g.Turn = -(g.Twist + g.HipTwist) * 0.8f;
-            g.Nod = -(g.Lean + g.HipLean) * 0.7f;
+            g.Nod = bowed - (g.Lean + g.HipLean) * 0.7f;
             // The arms against the legs, their elbows bent the more it runs; the weapon carried rather than pumped.
             float swing = Mix(0.36f, 0.8f, run) * s * cw * carry;
             // A shield is carried, not swung.
@@ -891,6 +907,8 @@ public partial class DetailedUnits
         // The walking dead, and a shade adrift (DetailedUnits.Dead.cs).
         if (adrift) Drift(sk, in m, time, id, ref j);
         else if (shambles) Slouch(sk, in m, time, id, ref j);
+        // The wounded (DetailedUnits.Gore.cs).
+        else if (m.Lame + m.Gut + m.Maimed + m.Weak > 0f && m.Death == null) Hurting(sk, in m, time, id, still, ref j);
         // A wyvern on all fours fights as a beast (OnAllFours), not as a person with a weapon.
         bool fours = rig.Fours && sk.HasLegs;
         if (m.Fight > 0f && !fours)
@@ -1590,6 +1608,8 @@ public partial class DetailedUnits
         _held = (m.Held0, m.Held1, m.Death == null ? m.Hold0 : 0f, m.Death == null ? m.Hold1 : 0f);
         _onChest = default;
         if (burdened) GripBurden(sk, puppet.Burden!, pos, yaw);
+        if (!again) Clutch(puppet, sk, in m, burdened, fresh, id);
+        if (puppet.Clutch > 0f && !burdened && m.Hold0 + m.Hold1 <= 0f) HoldWound(puppet, sk, in m, pos, yaw, id);
         if (m.Climb.Grip > 0f && m.Death == null) GripFace(sk, in m.Climb, pos, yaw);
         _afloat = m.Swim > (m.Death == null ? 0f : 0.3f) && !rig.Fours && (sk.HasLegs || rig.Tail) && sk.Rider < 0 ? Afloat(rig, Math.Clamp(m.Swim, 0f, 1f), m.Death == null ? m.Water : m.Water - m.Sunk) : default;
         _jelly = m.Death == null ? Afloat(in m.Jelly, time, id) : default;
@@ -1909,6 +1929,7 @@ public partial class DetailedUnits
         hands.Breast = at + root.Of(waist + chest.Of(sk.Breast - sk.Waist));
         hands.Waist = at + root.Of(waist);
         hands.Mouth = sk.Head >= 0 ? at + root.Of(joint[sk.Head] + turn[sk.Head].Of(sk.Snout - sk.Neck)) : hands.Breast;
+        if (_gore.Open != 0) PlaceWounds(sk, in root, at, turn, joint);
         // Each part about its joint, and, for its skin, how it is turned from the part above it.
         for (int p = 0; p < parts; p++)
         {
@@ -1921,6 +1942,7 @@ public partial class DetailedUnits
                 // Struck off: it flies on its own, tumbling, not falling with the body.
                 var neck = rig.Pivots[p];
                 var (up, forward, spin) = HeadFlight(headSeconds, neck.Y);
+                if (Wounds) Stumps.Add((_goreOf, o, root.Of((above >= 0 ? turn[above] : turn[p]).Of(0f, 1f, 0f)), headSeconds));
                 m = heading;
                 m.TurnX(spin);
                 m.TurnZ(spin * 0.37f);
@@ -1939,6 +1961,7 @@ public partial class DetailedUnits
                 m = Stubbed(in m, sk.TailWay[sk.BoneOf[p] - RigBone.Tail1], stump.Grown);
                 hue = Raw(team, stump.Raw);
             }
+            if (_gore.Any) _stain = StainOf(sk.BoneOf[p], sk, in _gore, _goreOf);
             if (level.Skinned)
             {
                 // Looking at how a model is cut (--lab=cut): each part in a colour of its own.
@@ -1955,6 +1978,7 @@ public partial class DetailedUnits
                 if (level.Shadow != null) Write(level.Shadow[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, hue);
             }
             _wash = wash;
+            _stain = Vector3.Zero;
         }
     }
 
@@ -1994,6 +2018,6 @@ public partial class DetailedUnits
         buf[k + 4] = m.Yx; buf[k + 5] = m.Yy; buf[k + 6] = m.Yz; buf[k + 7] = o.Y;
         buf[k + 8] = m.Zx; buf[k + 9] = m.Zy; buf[k + 10] = m.Zz; buf[k + 11] = o.Z;
         buf[k + 12] = q.X; buf[k + 13] = q.Y; buf[k + 14] = q.Z; buf[k + 15] = q.W;
-        buf[k + 16] = tint.R; buf[k + 17] = tint.G; buf[k + 18] = tint.B; buf[k + 19] = whole ? DetailShader.Whole : _wash;
+        buf[k + 16] = tint.R + _stain.X; buf[k + 17] = tint.G + _stain.Y; buf[k + 18] = tint.B + _stain.Z; buf[k + 19] = whole ? DetailShader.Whole : _wash;
     }
 }
