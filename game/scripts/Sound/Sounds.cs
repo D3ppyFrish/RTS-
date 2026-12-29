@@ -134,6 +134,15 @@ public partial class Sounds : Node3D
         units.DownsHeard.Clear();
     }
 
+    /// <summary>Those whose nerve goes crying out as they break (UnitRenderer.Panic.cs), the bigger the deeper.</summary>
+    private void Panicked()
+    {
+        if (UnitRenderer.Live is not { } units) return;
+        foreach (var (at, size, mounted) in units.PanicsHeard)
+            Want(Sfx.PanicCry, at, 0f, mounted ? 1f : Mathf.Clamp(1.15f - 0.3f * (size - 1f), 0.6f, 1.25f));
+        units.PanicsHeard.Clear();
+    }
+
     /// <summary>
     /// The rockmaws and the ground they go through: claws in the dirt as one digs in, a grumble under the turf that comes
     /// along with it, and the burst. Those driven up by a listening post come up with less of a bang.
@@ -447,6 +456,7 @@ public partial class Sounds : Node3D
         }
         Splashes();
         Downed();
+        Panicked();
         Burrowers(tick, bs);
         Oozes(tick, bs);
         Collapses(tick, bs);
@@ -760,6 +770,7 @@ public partial class Sounds : Node3D
         Sfx.OozeCreep => 0.5f,
         Sfx.TailTear => 2f,
         Sfx.BodyFall or Sfx.ArmourFall => 1.3f,
+        Sfx.PanicCry => 1.6f,
         Sfx.OozeGulp or Sfx.OozeSplit or Sfx.OozeBoil or Sfx.OozeBelch => 2.4f,
         _ => 1f,
     };
@@ -889,6 +900,7 @@ public partial class Sounds : Node3D
         Sfx.OozeCreep => -19f,
         Sfx.TailTear => -8f,
         Sfx.BodyFall or Sfx.ArmourFall => -9f,
+        Sfx.PanicCry => -11f,
         Sfx.OozeSlap => -11f,
         Sfx.OozeGulp or Sfx.OozeSplit => -7f,
         Sfx.OozeBoil or Sfx.OozeBelch => -9f,

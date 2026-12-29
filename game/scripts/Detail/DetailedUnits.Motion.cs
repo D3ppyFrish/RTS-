@@ -106,6 +106,8 @@ public partial class DetailedUnits
         /// <see cref="DetailShader.Pale"/> and those after it); 0 for none.
         /// </summary>
         public float Wash;
+        /// <summary>How frightened it is: wavering, running for its life, pulling itself together (see <c>DetailedUnits.Panic.cs</c>).</summary>
+        public Fright Fright;
         /// <summary>The blood on it, its own and others' (see <c>DetailedUnits.Gore.cs</c>).</summary>
         public Gore Gore;
         /// <summary>How badly it is hurt in a leg, in its body, in an arm and altogether, each 0 to 1: how it limps, holds itself and tires.</summary>

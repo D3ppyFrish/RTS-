@@ -8049,8 +8049,9 @@ cannot change a normal match, a computer players' match or the determinism check
   runs out and would flood the land.
 - **Units**: heal (full health, wounds and bleeding gone, morale back), kill (as by falling ground: they
   fall and bleed, and nobody gets the kill), remove, bleed (bleeding from the legs for 12 seconds), wound (down
-  to a fifth of their hit points, not bleeding) or season (the most experience there is) the selected units, anyone's; and play the other side (with fog
-  of war off).
+  to a fifth of their hit points, not bleeding), break (brought down to 1 hit point and routing, to be taken prisoner),
+  frighten (all their morale gone, unhurt: they break and run by the rules, and rally) or season (the most experience
+  there is) the selected units, anyone's; and play the other side (with fog of war off).
 - **World**: the weather (for four hours) and the time of day, with day and night on; 1000 more of every
   good, or every tech, for either side.
 - **Cheats**, for either side: instant building (sites go up at once, with or without workers), instant

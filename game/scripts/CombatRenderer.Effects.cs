@@ -639,6 +639,7 @@ void fragment() {
         DrawThrows(); // the boulders and the fire their moves throw (CombatRenderer.Throws.cs)
         DrawOozes(); // the steam and fire off an ooze burning away (CombatRenderer.Oozes.cs)
         DrawDowns(); // the dust of those knocked off their feet (CombatRenderer.Downs.cs)
+        DrawPanic(); // and of those running for their lives (CombatRenderer.Panic.cs)
         DrawBurrows(); // the dust of burrowers digging, ploughing and bursting up (CombatRenderer.Burrows.cs)
         DrawRelicPowers(); // hero relics' quakes, wards, war horns and shrouds (CombatRenderer.Relics.cs)
         DrawTeamwork(now); // soldiers teaming up on combo moves: cover, checks, pincers, finishers (CombatRenderer.Teamwork.cs)
