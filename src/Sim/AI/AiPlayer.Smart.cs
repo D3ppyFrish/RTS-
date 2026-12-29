@@ -1277,6 +1277,7 @@ public sealed partial class AiPlayer
                 {
                     issue(new TrainCommand(Player, b.Id, d.Id));
                     mine[(int)d.Role]++;
+                    TrainedCaster(sim, d);
                     if (Hard) Spend(d.Cost);
                     trained = true;
                 }
@@ -1333,7 +1334,7 @@ public sealed partial class AiPlayer
         if (def.SiegeTower) return KnowsWalls(sim) && SiegeTowers(sim) < SiegeTowersWanted ? 3 : 0;
         if (def.Role == UnitRole.Siege) return mine[(int)UnitRole.Siege] - Rams(sim) - SiegeTowers(sim) < 2 ? 2 : 0;
         // Casters it keeps in the army once they have a use, retrained as they fall (AiPlayer.Casters.cs).
-        if (def.Role == UnitRole.Caster && mine[(int)UnitRole.Caster] < CastersWanted(sim, def, SoldiersIn(mine))) return CasterWeight;
+        if (CasterShort(sim, def, mine)) return CasterWeight;
         long w = Weight(sim, def.Role, seen, mine);
         if (Skilled && sim.Combat.Teamwork) w = PairUp(def.Role, mine, w); // the other half of a combo pair (CombatSystem.Combos.cs)
         if (!Hard || w == 0 || def.Role is UnitRole.Sapper or UnitRole.Siege) return w;

@@ -1,5 +1,6 @@
 using System;
 using Rts.Sim.Content;
+using Rts.Sim.Economy;
 using Rts.Sim.Units;
 
 namespace Rts.Sim.AI;
@@ -12,7 +13,7 @@ namespace Rts.Sim.AI;
 //
 // Now, once its casters have a use (the mana to cast, or a tech of theirs researched), a barracks of its keeps
 // CastersWanted of them in the army: 2, and one more for every CasterSoldiers soldiers past twice that, up to 4. While it has fewer,
-// a caster weighs CasterWeight at the barracks, enough to come next most times without filling the army with them. And
+// a caster weighs CasterWeight at the barracks, enough to come next most times, but only once every CasterRetrainTicks. And
 // with the mana in hand but fewer than SpellCasters of its casters left and no Basic magic to train more, Basic magic comes
 // in out of turn, as the spells do (see SpellDue).
 public sealed partial class AiPlayer
@@ -33,6 +34,54 @@ public sealed partial class AiPlayer
     public const int CasterWeight = 48;
 
     /// <summary>
+    /// After it trains a caster, this long (ticks) before a caster weighs <see cref="CasterWeight"/> again: where its casters
+    /// kept falling, retraining each at once fielded up to twice as many as before and took the push out of its waves, so
+    /// fewer matches between computer players ended.
+    /// </summary>
+    public const int CasterRetrainTicks = 90 * Tps;
+
+    // The tick from which a caster weighs CasterWeight again (see CasterRetrainTicks).
+    private long _casterRetrain;
+
+    /// <summary>True if a caster of this type weighs <see cref="CasterWeight"/> at its barracks now: it wants more of them and has not trained one lately.</summary>
+    private bool CasterShort(Simulation sim, UnitDef def, int[] mine) =>
+        sim.Tick >= _casterRetrain && KeptCaster(sim, def) && SpellCastersOf(sim) < CastersWanted(sim, def, SoldiersIn(mine));
+
+    /// <summary>
+    /// True if this is one of the casters it keeps: one its faction starts with (mages, or the faction's own). Healers
+    /// share the caster role but cast no spells, and are weighed as before.
+    /// </summary>
+    private bool KeptCaster(Simulation sim, UnitDef def)
+    {
+        if (def.Role != UnitRole.Caster) return false;
+        foreach (var d in sim.Economy.Faction(Player).StartUnits)
+            if (d == def) return true;
+        return false;
+    }
+
+    /// <summary>Its casters of the kinds it keeps (see <see cref="KeptCaster"/>), with those queued at its barracks.</summary>
+    private int SpellCastersOf(Simulation sim)
+    {
+        int n = 0;
+        var u = sim.Units;
+        for (int i = 0; i < u.Count; i++)
+            if (u.Owner[i] == Player && u.Town[i] == 0 && KeptCaster(sim, sim.Content.Units[u.Def[i]])) n++;
+        foreach (var b in sim.Buildings.All)
+        {
+            if (b.Owner != Player || b.Def.Kind != BuildingKind.Barracks) continue;
+            foreach (int q in b.Queue)
+                if (KeptCaster(sim, sim.Content.Units[q])) n++;
+        }
+        return n;
+    }
+
+    /// <summary>Notes that it has trained a caster (see <see cref="CasterRetrainTicks"/>).</summary>
+    private void TrainedCaster(Simulation sim, UnitDef def)
+    {
+        if (KeptCaster(sim, def)) _casterRetrain = sim.Tick + CasterRetrainTicks;
+    }
+
+    /// <summary>
     /// How many casters of this type it wants in its army of <paramref name="soldiers"/>: none at Classic, with
     /// <see cref="KeepsCasters"/> off, for a hero or a caster it cannot train yet, or while they have no use (less than
     /// <see cref="SpellMana"/> mana and no tech of theirs researched); else <see cref="CastersLeast"/> and one more for every
@@ -40,7 +89,7 @@ public sealed partial class AiPlayer
     /// </summary>
     public int CastersWanted(Simulation sim, UnitDef caster, int soldiers)
     {
-        if (!Smart || !KeepsCasters || caster.Role != UnitRole.Caster || TrainedAlone(caster) || !sim.Economy.Unlocked(Player, caster)) return 0;
+        if (!Smart || !KeepsCasters || !KeptCaster(sim, caster) || TrainedAlone(caster) || !sim.Economy.Unlocked(Player, caster)) return 0;
         if (!CastersUsed(sim, caster)) return 0;
         return Math.Clamp(CastersLeast + (soldiers - CastersLeast * CasterSoldiers) / CasterSoldiers, CastersLeast, CastersMost);
     }

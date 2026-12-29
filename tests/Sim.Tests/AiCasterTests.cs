@@ -105,7 +105,7 @@ public class AiCasterTests
         var caster = sim.Content.Unit("shadow_caster");
         var ai = new AiPlayer(0, 1, AiLevel.Hard);
         Assert.Equal(AiPlayer.CasterWeight, ai.TrainWeight(sim, caster));
-        foreach (var id in new[] { "kunoichi", "shinobi", "shuriken_thrower" })
+        foreach (var id in new[] { "kunoichi", "shinobi", "shuriken_thrower", "healer" }) // healers cast no spells
             Assert.True(ai.TrainWeight(sim, sim.Content.Unit(id)) < AiPlayer.CasterWeight, id);
 
         // With as many as it wants, a caster weighs as any unit does again.
@@ -116,5 +116,30 @@ public class AiCasterTests
         var before = Town("kage", "shadow_caster", 0, 2 * AiPlayer.SpellMana);
         before.Economy.Grant(0, before.Content.Tech("basic_magic"));
         Assert.True(new AiPlayer(0, 1, AiLevel.Hard) { KeepsCasters = false }.TrainWeight(before, caster) < AiPlayer.CasterWeight);
+    }
+
+    [Fact]
+    public void ItRetrainsAtMostOneCasterInAWhile()
+    {
+        var sim = Town("kage", "shadow_caster", 0, 2 * AiPlayer.SpellMana);
+        sim.Economy.Grant(0, sim.Content.Tech("basic_magic"));
+        for (int k = 0; k < 4; k++) Assert.NotNull(sim.Economy.PlaceFinished(0, sim.Content.Building("house"), 14 + 6 * k, 100));
+        Assert.NotNull(sim.Economy.PlaceFinished(0, sim.Content.Building("barracks"), 90, 40));
+        var caster = sim.Content.Unit("shadow_caster");
+        var ai = new AiPlayer(0, 1, AiLevel.Hard);
+        bool trained = false;
+        for (int t = 0; t < 60 * Tps && !trained; t++)
+        {
+            ai.Think(sim, c =>
+            {
+                if (c is TrainCommand tc && tc.Unit == caster.Id) trained = true;
+                sim.Schedule(sim.Tick, c);
+            });
+            sim.Step();
+        }
+        Assert.True(trained);
+        // Still short of the casters it wants, but it has just trained one: a caster weighs as any unit does for a while.
+        Assert.True(ai.CastersWanted(sim, caster, 0) > 1);
+        Assert.True(ai.TrainWeight(sim, caster) < AiPlayer.CasterWeight);
     }
 }
