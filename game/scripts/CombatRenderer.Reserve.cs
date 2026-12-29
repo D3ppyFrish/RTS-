@@ -51,9 +51,11 @@ public partial class CombatRenderer
                     var at = mid + dir * d;
                     int ax = (int)at.X, az = (int)at.Y;
                     if (!_fog.Sees(ax, az)) continue;
-                    float y = _sim.World.SurfaceHeight(ax, az) + 0.08f;
+                    // The ground's top (the highest solid block's top face), where the chunks draw it.
+                    int top = _sim.World.SurfaceHeight(ax, az) + 1;
+                    float y = top + ChunkRenderer.GroundDrop(at.X, top, at.Y) + 0.08f;
                     float fade = Math.Min(1f, Math.Min(d / 3f, (len - d) / 3f));
-                    Arrowmark(new Vector3(at.X, y, at.Y) * bs, new Vector3(dir.X, 0, dir.Y), 0.55f * bs, With(ReserveGold, 0.45f * fade), 0.24f, 0.4f, 0.5f);
+                    Arrowmark(new Vector3(at.X, y, at.Y) * bs, new Vector3(dir.X, 0, dir.Y), 1.0f * bs, With(ReserveGold, 0.75f * fade), 0.26f, 0.6f, 0.6f);
                 }
                 continue;
             }
@@ -89,7 +91,9 @@ public partial class CombatRenderer
             if (e.Kind != GameEventKind.ArmyReserve || e.Def / 16 == (int)ReserveNews.Goes || age < 0 || !_fog.Sees(e.X, e.Z)) continue;
             float f = age / ReserveBurstTicks;
             bool full = e.Def / 16 == (int)ReserveNews.Strikes;
-            var p = new Vector3(e.X + 0.5f, e.Y + 0.1f, e.Z + 0.5f) * bs;
+            // e.Y is the highest solid block: the ground's top is a block up, where the chunks draw it.
+            float ground = e.Y + 1 + ChunkRenderer.GroundDrop(e.X + 0.5f, e.Y + 1, e.Z + 0.5f) + 0.1f;
+            var p = new Vector3(e.X + 0.5f, ground, e.Z + 0.5f) * bs;
             Ring(p, (2f + 10f * Ease(f)) * bs, With(ReserveGold, (full ? 0.9f : 0.55f) * (1f - f)), 0.18f, 0.8f, 0.5f);
             if (full) Ring(p, (1f + 6f * Ease(Math.Min(1f, f * 1.6f))) * bs, With(Hot, 0.7f * (1f - f)), 0.12f, 0.9f, 0.3f);
             Glow(p + Vector3.Up * 1.2f * bs, (2.2f - 1.2f * f) * bs, With(ReserveGold, 0.75f * (1f - f)), 0.9f, 2f, 0.2f);

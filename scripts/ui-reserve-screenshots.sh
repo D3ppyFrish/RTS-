@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for an army's reserve (ArmySystem.Reserve.cs). Seed 1234, test mode: sixteen soldiers of yours
-# (spearmen, archers and four riders) and the same of a rival's 56 columns east (`spawn`). You select yours (a drag round
+# (spearmen, archers and four riders) and the same of a rival's 40 columns east (`spawn`). You select yours (a drag round
 # them), press F8 (army 1) and have it hold the place where the enemy stands. On the march it holds its riders back behind the
 # line (`untilreserve trailing`); once the fronts meet they go round the enemy's flank, gold chevrons on the ground and the gold
 # flag showing where (`untilreserve flanking`), and fall on them, a gold shock ring bursting over the enemy (`untilreserve
@@ -22,29 +22,32 @@ wait 20
 spawn spearman 236,410 8
 spawn archer 232,410 4
 spawn rider 230,418 4
-spawn spearman 292,410 8 1
-spawn archer 296,410 4 1
-spawn rider 298,418 4 1
+spawn spearman 276,410 8 1
+spawn archer 280,410 4 1
+spawn rider 282,418 4 1
 ticks 2
-camera 262,414 0 70 40
+camera 256,414 0 70 40
 wait 5
 dragworld 226,g,404 240,g,424
 wait 2
 key f8
 ticks 2
+clickui army_more
+ticks 2
 clickui army_goal_hold
 wait 2
-clickworld 292,g,414
+clickworld 278,g,414
+camera 260,414 0 48 42
 ticks 2
 print
 untilreserve trailing 900
-ticks 90
+ticks 20
 mouseworld 262,g,380
 wait 2
 print
 shot $OUT/ui-reserve-trailing.png
 untilreserve flanking 1800
-ticks 40
+ticks 25
 mouseworld 262,g,380
 wait 2
 print
@@ -55,8 +58,6 @@ mouseworld 262,g,380
 wait 1
 print
 shot $OUT/ui-reserve-strike.png
-clickui army_more
-ticks 2
 clickui army_reserve
 ticks 30
 mouseworld 262,g,380
