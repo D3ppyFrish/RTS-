@@ -54,6 +54,9 @@ public partial class DetailedUnits
         public float LegLength, Spine, HalfWidth, Flank;
         /// <summary>How far its tail points up from straight behind as it stands (radians).</summary>
         public float TailRise;
+        /// <summary>The way its tail lies as the model stands (length 1), and how long and how thick (half across) it is (metres).</summary>
+        public Vector3 TailWay;
+        public float TailLength, TailThick;
         /// <summary>How far its neck comes down to put its nose to the ground (radians).</summary>
         public float Graze;
         /// <summary>How steeply its neck rises from its shoulders to its skull as it stands (radians).</summary>
@@ -163,6 +166,8 @@ public partial class DetailedUnits
             b.TailAt = J(BeastBone.Tail);
             var d = E(BeastBone.Tail) - b.TailAt;
             b.TailRise = MathF.Atan2(d.Y, -d.Z);
+            b.TailLength = Math.Max(1e-3f, d.Length());
+            (b.TailWay, b.TailThick) = (d / b.TailLength, 0.09f * b.TailLength);
         }
         for (int k = 0; k < 4; k++)
         {
@@ -1326,6 +1331,7 @@ public partial class DetailedUnits
             for (int k = 0; k < BeastPose.Count; k++) to[k] += add[k] * alive;
         }
         if (!again) CountMove(puppet, in m);
+        _stump = m.TailLost > 0f ? (GrownBack(m.TailLost), Math.Clamp(m.TailRaw, 0f, 1f)) : (1f, 0f);
         PlaceBeast(rig, b, level, pos, yaw, team, in pose, in puppet.Beast, m.Death, id, again ? null : puppet);
     }
 
@@ -1500,6 +1506,8 @@ public partial class DetailedUnits
             tail.TurnX(j.TailPitch);
             turn[b.Tail] = tail;
             joint[b.Tail] = waist + hind.Of(b.TailAt - b.Waist);
+            // Where it lies, for a lizard's that comes off (DetailedUnits.Tails.cs).
+            if (b.TwoLegged && note != null) NoteTail(note, at + root.Of(joint[b.Tail]), root.Times(tail).Of(b.TailWay * (b.TailLength * _stump.Grown)));
         }
         if (b.Rider >= 0)
         {
@@ -1561,6 +1569,14 @@ public partial class DetailedUnits
         {
             var m = root.Times(turn[p]);
             var o = at + root.Of(joint[p]);
+            // What is left of a tail that was shed: a stump, raw at first.
+            float wash = _wash;
+            var hue = team;
+            if (p == b.Tail && _stump.Grown < 0.999f)
+            {
+                m = Stubbed(in m, b.TailWay, _stump.Grown);
+                hue = Raw(team, _stump.Raw);
+            }
             if (level.Skinned)
             {
                 var q = Quaternion.Identity;
@@ -1571,17 +1587,18 @@ public partial class DetailedUnits
                     if (q.W < 0f) q = -q;
                 }
                 // Looking at how a model is cut (--lab=cut): each part in a colour of its own.
-                WriteSkinned(level.Parts[p], in m, o, tinted ? BeastTints[(int)b.BoneOf[p]] : team, q, tinted);
-                if (level.Shadow != null) WriteSkinned(level.Shadow[p], in m, o, team, q);
+                WriteSkinned(level.Parts[p], in m, o, tinted ? BeastTints[(int)b.BoneOf[p]] : hue, q, tinted);
+                if (level.Shadow != null) WriteSkinned(level.Shadow[p], in m, o, hue, q);
             }
             else
             {
                 // Voxels are kept about the model's feet, not the part's joint.
                 var pivot = rig.Pivots[p];
                 o -= m.Of(pivot.X, pivot.Y, pivot.Z);
-                Write(level.Parts[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, team);
-                if (level.Shadow != null) Write(level.Shadow[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, team);
+                Write(level.Parts[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, hue);
+                if (level.Shadow != null) Write(level.Shadow[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, hue);
             }
+            _wash = wash;
         }
     }
 

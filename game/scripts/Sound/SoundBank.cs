@@ -131,6 +131,8 @@ public enum Sfx
     OozeCreep,
     /// <summary>An arm of slime coming down on someone: a wet smack.</summary>
     OozeSlap,
+    /// <summary>A lizard's tail torn off, and slapping about on the ground.</summary>
+    TailTear,
     /// <summary>One closing over whoever it swallows: a long sucking gulp.</summary>
     OozeGulp,
     /// <summary>One cut to pieces: jelly tearing wetly in two, and the bits of it slapping down.</summary>
@@ -503,6 +505,30 @@ public static class SoundBank
                 }
                 for (int k = 0; k < 26; k++)
                     Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.02f, 0, 0.0004f, 0.003f), 1500), 0.55f, 0.8f + 1.6f * MathF.Sqrt((float)rng.NextDouble()));
+                return b;
+            }
+            case Sfx.TailTear:
+            {
+                // The joint cracks, the skin rips, a wet slop as it drops, and the tail slapping the ground by itself, slower and weaker.
+                var b = Synth.Buffer(1.9f);
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.05f, 0, 0.0008f, 0.007f), 1900 * v, 1.6f), 1f);
+                float at = 0.02f;
+                for (int k = 0; k < 9; k++)
+                {
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.05f, 0, 0.002f, 0.009f), (850 + 130 * k) * v, 1.8f), 0.4f + 0.035f * k, at);
+                    at += 0.017f;
+                }
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.3f, 0, 0.003f, 0.05f), 1100 * v), 0.9f, at);
+                Synth.Tone(b, at, 150 * v, 62 * v, 0.7f, 0.003f, 0.08f, 0.03f);
+                float gap = 0.13f, when = 0.45f;
+                for (int k = 0; k < 8 && when < 1.75f; k++)
+                {
+                    float hard = 0.55f * (1f - 0.1f * k) * (0.7f + 0.5f * (float)rng.NextDouble());
+                    Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.09f, 0, 0.001f, 0.014f), 1500 * v), hard, when);
+                    Synth.Tone(b, when, 125 * v, 78 * v, 0.45f * hard, 0.002f, 0.035f, 0.02f);
+                    when += gap * (0.75f + 0.5f * (float)rng.NextDouble());
+                    gap *= 1.16f;
+                }
                 return b;
             }
             case Sfx.OozeBelch:

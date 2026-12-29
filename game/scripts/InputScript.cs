@@ -849,6 +849,15 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
+            case "untiltail":
+            {
+                // untiltail [N [FRAMES]]: until N tails (1) have been shed since the start (CombatSystem.ShedTail.cs), giving up after FRAMES frames.
+                int want = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Combat.TailsShed >= want;
+                _untilWhat = $"{want} tails to be shed";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "untilmimic" when parts.Length > 1:
             {
                 // untilmimic opened|sprung|bite|known|dead [N [FRAMES]]: until N real chests have been opened, mimics have sprung,
@@ -1683,6 +1692,19 @@ public sealed class InputScript
                 if (last == null) return true;
                 main.FocusCamera(last.X, last.Z, parts.Length > 4 ? (float?)Float(parts[2]) : null,
                     parts.Length > 4 ? Float(parts[3]) : 0, parts.Length > 4 ? Float(parts[4]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "looktail":
+            {
+                // looktail [YAW PITCH DISTANCE]: the camera on the unit that shed its tail last (the one with the longest still to grow).
+                if (main.Sim is not { } sim) return true;
+                int last = -1;
+                for (int i = 0; i < sim.Units.Count; i++)
+                    if (sim.Units.TailWait[i] > (last < 0 ? 0 : sim.Units.TailWait[last])) last = i;
+                if (last < 0) return true;
+                main.FocusCamera(sim.Units.X[last].FloorToInt(), sim.Units.Z[last].FloorToInt(), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
                 _waitFrames = 2;
                 return false;
             }

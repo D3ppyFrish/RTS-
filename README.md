@@ -980,6 +980,29 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   they walk, strike and fall on bones as soldiers do. `scripts/ui-wings-screenshots.sh` puts the seven winged Fey
   and then the big monsters through everything in turn and checks those counts, that the wings are still with
   `--wings=off`, and which models stand on which bones.
+- **Tails** (`DetailedUnits.Tails`): the lizardfolk, the ratfolk, the kobolds, the gargoyles and the dragon have a
+  tail, and a rig can carry it as five bones more in a chain on the hips (`RigBone.Tail1` to `Tail5`; a rig file of
+  version 4). `scripts/rig-lowpoly.py` finds it for a model with the `tail` hint in its `HINTS`: from its end, what is
+  furthest out behind below the waist, it follows the solid home until that swells into the body, and cuts it in five
+  by length. In the game what a tail aims for follows what its owner is at (`AimTail`): it sways as the owner stands,
+  with a flick of the tip now and then; swings against the stride and streams out behind a run; is up and restless in
+  a fight, thrown out to the other side from a blow as it is wound up and flung round with it as it lands; goes down
+  as a third leg behind a raised shield, up over a foe cut down, round the knees of a prisoner; sculls from side to
+  side behind a swimmer, steers a flyer, hangs from a climber and is stone while a gargoyle is. How it gets there is
+  its own weight (`Swing`): each piece is a point on a spring pulled to where it aims to be from the piece before it,
+  slacker towards the tip and carried along only in part by its owner, so it lags in a turn, whips on when its owner
+  stops short, lies on the ground rather than going into it, and falls limp with the dead. A lizard's thick tail is
+  slow and wide, a rat's thin one quick and curling (`Skel.TailHeavy`). A tail that is shed (the Reptilians' Shed
+  tail) comes off (`DropTail`, from `UnitRenderer.Tails.cs`): what was the tail falls where it was, thrashes from side
+  to side and leaps off the ground for seven seconds, twitches, lies still and sinks away (`DrawLooseTails`), in a
+  spurt of blood (`CombatRenderer.Tails.cs`) and with a sound of its own (`Sfx.TailTear`), and its owner goes on with a
+  raw stump that grows back as the rules' wait runs out; the raptor under its rider drops its tail in one piece.
+  `--tails=off` holds tails as the models have them; `print` gives `tailed` (the most units drawn in a frame with
+  their tails on bones), `tail_lashes` (tails thrown round with a blow), `tails_dropped` (tails seen torn off),
+  `tail_stumps` (the most stumps drawn in a frame) and `loose_tails` (those on the ground now). The scripted input's
+  `untiltail [N [FRAMES]]` waits for N tails to be shed and `looktail [YAW PITCH DISTANCE]` looks at whoever shed
+  the last. `scripts/ui-tails-screenshots.sh` sets the brood on Clan Kage and checks those counts, and that nothing
+  moves with `--tails=off`.
 - **One astride a neck** (`DetailedUnits.Astride`): the giant rider is an orc sitting on a stone giant's shoulders,
   his legs hanging either side of its face, and a rig can carry such a rider as three bones more on the mount's
   chest: his body with his legs, turning about where he sits, his head on that, and his weapon arm with all it

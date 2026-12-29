@@ -26,7 +26,9 @@ from the back: its file is version 2, which has those two joints after the other
 neck (the rider hint: the giant rider's orc) is rigged as the mount alone, and the rider is three parts more that go
 with the mount's chest: 16 the rider's body and legs, turning about its seat, 17 its head, about its own neck, and 18
 its weapon arm with what it holds, about its shoulder. Its file is version 3: the two wing joints (unused) and then
-those three, 21 joints in all.
+those three, 21 joints in all. A model with a tail (the tail hint: lizardfolk, ratfolk, kobolds, gargoyles, the
+dragon) has it as a chain of five parts, 19 to 23 from its root to its tip, each turning on the one before it: its file
+is version 4, 27 joints: the wings' and the rider's (unused), then where each piece of the tail starts and its tip.
 
 Usage: scripts/rig-lowpoly.py NAME [NAME ...]     (needs numpy and scipy; a few seconds a model)
        scripts/rig-lowpoly.py --all               every model in game/models/lowpoly without a rig file yet, but those
@@ -37,7 +39,8 @@ Usage: scripts/rig-lowpoly.py NAME [NAME ...]     (needs numpy and scipy; a few 
 
 Look at the map of every new rig: the upper arms are green, the forearms yellow, the hands and what they hold orange
 (the +x side's darker), the thighs and shins blue, the head pink, the chest grey, the hips white and wings violet. A
-rider is salmon, its head dark red and its weapon arm with what it holds teal. A thing in a hand
+rider is salmon, its head dark red and its weapon arm with what it holds teal. A tail is five reds and yellows by turns,
+with nothing of a leg or of the cloth beside it. A thing in a hand
 should be one colour from end to end; a quiver, a pack, a cloak and what is carried on a shoulder should be the
 chest's; each arm's line should run from the shoulder down the arm to the hand. Then see it move: the game's
 --lab=bend:NAME puts every joint through its range in the same colours. Each line this prints says what was found
@@ -143,11 +146,17 @@ LEG_L, LEG_R, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6
 # part each side, not the chest's or the head's (see backwings). rider: someone sits astride its neck (the giant
 # rider's orc): the rider is taken off first (astride) and the mount under it rigged as a person, the rider three parts
 # more on the mount's chest. behind: what stands over the neck farther than that share of its height behind the body's
-# middle is carried on the back (the warlord's banner), not the head's. nowrist: its hands hold nothing however big its fists are, and stay on their forearms.
+# middle is carried on the back (the warlord's banner), not the head's. tail: it has a tail, a chain of parts of its own;
+# the hint is the way its end sticks out from the hips furthest (x, y, z), None for the usual, straight back (see tail).
+# nowrist: its hands hold nothing however big its fists are, and stay on their forearms.
 HINTS = {'sprite': {'backwings': True}, 'wisp': {'backwings': True}, 'thorn_knight': {'backwings': True},
          'fey_worker': {'backwings': True}, 'fey_healer': {'backwings': True}, 'fey_sapper': {'backwings': True}, 'enchanter': {'backwings': True},
-         'glider': {'wings': True, 'thick': 0.03}, 'dragon': {'wings': True, 'thick': 0.02}, 'skyreaver': {'wings': True, 'thick': 0.035}, 'gargoyle': {'wings': True}, 'gargoyle_stone': {'wings': True}, 'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
+         'glider': {'wings': True, 'thick': 0.03}, 'dragon': {'wings': True, 'thick': 0.02, 'tail': None}, 'skyreaver': {'wings': True, 'thick': 0.035}, 'gargoyle': {'wings': True, 'tail': None}, 'gargoyle_stone': {'wings': True, 'tail': None}, 'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
          'gnoll': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}, 'werewolf': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16},
+         'scale_guard': {'tail': None}, 'blowpiper': {'tail': None}, 'marsh_shaman': {'tail': None}, 'swamp_king': {'tail': None},
+         'reptilians_worker': {'tail': None}, 'reptilians_sapper': {'tail': None}, 'kobold_digger': {'tail': None}, 'kobold_spear': {'tail': None},
+         'kunoichi': {'tail': None}, 'shinobi': {'tail': None}, 'shuriken_thrower': {'tail': None}, 'shadow_caster': {'tail': None},
+         'kage_worker': {'tail': None}, 'kage_sapper': {'tail': None}, 'master_ninja': {'tail': (1, -0.1, -0.3)},
          'witch': {'hat': 0.17}, 'warlord': {'hat': 0.4, 'behind': 0.15}, 'giant_rider': {'rider': True, 'nowrist': True, 'neck': 1.0, 'nod': 1.4, 'headw': 0.11}}
 
 def unlimbed():
@@ -817,12 +826,14 @@ def rig(name, hints=None, debug=False):
 # final parts
 PELVIS, CHEST, HEADP, UARM_L, FARM_L, HAND_L, UARM_R, FARM_R, HAND_R, THIGH_L, SHIN_L, THIGH_R, SHIN_R = range(1, 14)
 NAMES = ['-', 'pelvis', 'chest', 'head', 'uarmL', 'farmL', 'handL', 'uarmR', 'farmR', 'handR', 'thighL', 'shinL', 'thighR', 'shinR', 'wingL', 'wingR',
-         'rider', 'riderHead', 'riderArm']
+         'rider', 'riderHead', 'riderArm', 'tail1', 'tail2', 'tail3', 'tail4', 'tail5']
 # wings on the back (the backwings hint), each side's a part of the chest's
 WING_L, WING_R = 14, 15
 # one astride its neck (the rider hint): its body with its legs, its head and its weapon arm with what that holds
 RIDER, RIDER_HEAD, RIDER_ARM = 16, 17, 18
-PARTS = 19
+# a tail (the tail hint), from its root to its tip
+TAIL = (19, 20, 21, 22, 23)
+PARTS = 24
 SIX = ndi.generate_binary_structure(3, 1)
 DEBUG = False
 
@@ -835,7 +846,10 @@ def geodesic(mask, seeds):
     k = 0
     while front.any():
         k += 1
-        front = ndi.binary_dilation(front, SIX if k % 2 else ALL26) & mask & ~seen
+        grown = ndi.binary_dilation(front, SIX if k % 2 else ALL26) & mask & ~seen
+        # joined on at a corner only: on with the next step
+        if k % 2 and not grown.any(): grown = ndi.binary_dilation(front, ALL26) & mask & ~seen
+        front = grown
         d[front] = k
         seen |= front
     return d
@@ -1402,6 +1416,68 @@ def backwings(R, P, J, notes):
     notes.append('wings: ' + (', '.join(f'{NAMES[k][-1]} {v}' for k, v in took.items() if v) or 'none found'))
 
 
+# ---- A tail -----------------------------------------------------------------------------------------------
+
+def tail(R, P, J, notes, way):
+    """A tail (the tail hint) becomes a chain of five parts (TAIL), with the joint each turns about and its tip.
+
+    Its end is the voxel of the trunk and the legs that is furthest out the way the hint says, below the waist. From there
+    it is followed home: as what is further from the hips than so many steps through the solid is taken in step by step,
+    the piece with that end in it grows by a ring of the tail each time, until the tail meets the body and it grows all at
+    once by the whole body. What it was just before is the tail. It is cut in five by length along its middle."""
+    h = R.h
+    D = np.isin(P, (PELVIS, CHEST, THIGH_L, SHIN_L, THIGH_R, SHIN_R))
+    lab, _ = ndi.label(D, structure=ALL26)
+    D = lab == np.bincount(lab[D]).argmax()                  # not a loose scrap
+    waist = np.array(J['waist'], float)
+    hips = (np.array(J['hipL']) + np.array(J['hipR'])) / 2 if 'hipL' in J else waist - (0, 0.1 * h, 0)
+    q = np.stack(np.nonzero(D), 1)
+    low = q[q[:, 1] < waist[1]]
+    end = tuple(low[np.argmax((low - waist) @ np.array(way or (0, -0.15, -1), float))])
+    # a model may be hollow: from its voxels nearest the middle of its hips
+    d = np.linalg.norm(q - hips, axis=1)
+    core = q[d <= d.min() + 0.05 * h]
+    seeds = np.zeros(P.shape, bool); seeds[tuple(core.T)] = True
+    G = geodesic(D, seeds)
+    if G[end] < 0:
+        notes.append('tail: its end is not joined to the hips'); return
+    step = max(1, int(round(0.008 * h)))
+    best, volume, ring = None, 0, 0
+    for g in range(int(G[end]) - 2 * step, 0, -step):
+        lab, _ = ndi.label(D & (G > g), structure=ALL26)
+        me = lab == lab[end]
+        v = int(me.sum())
+        if best is not None and v > 0.0004 * h ** 3 and v - volume > max(3 * ring, 0.0004 * h ** 3): break
+        best, volume, ring = me, v, max(v - volume, ring)
+    # from where it leaves the body to its tip, and the middle of it on the way
+    root = best & (G <= G[best].min() + step)
+    along = geodesic(best, root)
+    best &= along >= 0
+    q = np.stack(np.nonzero(best), 1)
+    a = along[best]
+    slab = max(2, int(round(0.012 * h)))
+    line = np.stack([q[(a >= k) & (a < k + slab)].mean(0) for k in range(0, a.max() + 1, slab) if ((a >= k) & (a < k + slab)).any()])
+    if len(line) > 4: line[1:-1] = (line[:-2] + 2 * line[1:-1] + line[2:]) / 4
+    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    if len(line) < len(TAIL) + 1:
+        notes.append('tail: too short'); return
+    # which part of its length each voxel is at: by the place on that line nearest it
+    k = np.clip(a // slab, 0, len(line) - 1).astype(int)
+    lo, hi = np.maximum(k - 2, 0), np.minimum(k + 2, len(line) - 1)
+    near, where = np.full(len(q), np.inf), np.zeros(len(q))
+    for off in range(5):
+        i = np.minimum(lo + off, hi)
+        d = np.linalg.norm(q - line[i], axis=1)
+        better = d < near
+        near[better] = d[better]; where[better] = s[i[better]]
+    cuts = np.linspace(0, s[-1], len(TAIL) + 1)
+    piece = np.clip(np.searchsorted(cuts, where, side='right') - 1, 0, len(TAIL) - 1)
+    P[tuple(q.T)] = np.array(TAIL)[piece]
+    at = lambda c: tuple(np.array([np.interp(c, s, line[:, i]) for i in range(3)]))
+    for i, c in enumerate(cuts): J[TAIL_JOINTS[i]] = at(c)
+    notes.append(f'tail {s[-1] / h:.2f} long, {volume / h ** 3 * 1000:.1f} thousandths')
+
+
 # ---- The rig file ----------------------------------------------------------------------------------------
 
 JOINTS = ['waist', 'neck', 'shoulderL', 'elbowL', 'wristL', 'handL', 'shoulderR', 'elbowR', 'wristR', 'handR',
@@ -1413,9 +1489,11 @@ PARENT = {CHEST: (PELVIS, 'waist', 0.8), HEADP: (CHEST, 'neck', 0.5),
           THIGH_L: (PELVIS, 'hipL', 0.9), SHIN_L: (THIGH_L, 'kneeL', 0.9),
           THIGH_R: (PELVIS, 'hipR', 0.9), SHIN_R: (THIGH_R, 'kneeR', 0.9),
           WING_L: (CHEST, 'wingL', 1.0), WING_R: (CHEST, 'wingR', 1.0),
+          TAIL[0]: (PELVIS, 'tail1', 1.0), **{TAIL[i]: (TAIL[i - 1], f'tail{i + 1}', 1.0) for i in range(1, len(TAIL))},
           RIDER: (CHEST, 'seat', 0.5), RIDER_HEAD: (RIDER, 'riderNeck', 0.5), RIDER_ARM: (RIDER, 'riderShoulder', 1.0)}
 WING_JOINTS = ['wingL', 'wingR']
 RIDER_JOINTS = ['seat', 'riderNeck', 'riderShoulder']
+TAIL_JOINTS = ['tail1', 'tail2', 'tail3', 'tail4', 'tail5', 'tailTip']
 
 def tri_parts(T, P, near):
     """The part of each triangle: of the labelled fine voxel nearest a point just inside its middle; lone ones go with their neighbours."""
@@ -1519,6 +1597,10 @@ def weights(T, part, inv, J, robe, rep):
         tris = part == child
         g = geo(tris, pin)
         reach = max(1.0, soft * radius[child])
+        # a tail curves from end to end: each piece's skin bends along the whole of it, not only by the joint
+        if child in TAIL:
+            i = TAIL.index(child)
+            reach = max(reach, 0.9 * np.linalg.norm(np.subtract(J[TAIL_JOINTS[i + 1]], J[TAIL_JOINTS[i]])) / S)
         w = np.clip(1 - g / reach, 0, 1)
         w = w * w * (3 - 2 * w)
         # none where its own children are fixed to it: they follow it as it stands
@@ -1540,6 +1622,7 @@ def export(name, out):
     assert P.shape == (X * S, Y * S, Z * S), (P.shape, cells.shape)
     rep = []
     if HINTS.get(name, {}).get('backwings'): backwings(R, P, J, rep)
+    if 'tail' in HINTS.get(name, {}): tail(R, P, J, rep, HINTS[name]['tail'])
     if R.rider is not None:
         # the one astride its neck, taken off before its mount was rigged, is put back as parts of its own
         P[R.rider['all']] = RIDER; P[R.rider['head']] = RIDER_HEAD; P[R.rider['arm']] = RIDER_ARM
@@ -1578,11 +1661,11 @@ def export(name, out):
     elif shield('L') != shield('R'): weapon = 1 if shield('L') else -1
     else: weapon = 1 if 'shoulderR' in J else -1
     f = lambda p: tuple((np.array(p, float) + 0.5) / S)
-    winged, ridden = any(j in J for j in WING_JOINTS), 'seat' in J
+    winged, ridden, tailed = any(j in J for j in WING_JOINTS), 'seat' in J, 'tail1' in J
     b = bytearray(b'RIGC')
-    b += struct.pack('<i', 3 if ridden else 2 if winged else 1)
+    b += struct.pack('<i', 4 if tailed else 3 if ridden else 2 if winged else 1)
     b += struct.pack('<ffi', R.h / S, R.lo / S, weapon)
-    for j in JOINTS + (WING_JOINTS if winged or ridden else []) + (RIDER_JOINTS if ridden else []):
+    for j in JOINTS + (WING_JOINTS if winged or ridden or tailed else []) + (RIDER_JOINTS if ridden or tailed else []) + (TAIL_JOINTS if tailed else []):
         b += struct.pack('<3f', *(f(J[j]) if j in J else (float('nan'),) * 3))
     for s in 'LR':
         it, sh = info.get("item" + s), info.get("shield" + s)
@@ -1608,10 +1691,11 @@ def export(name, out):
 TINTS = {PELVIS: (235, 235, 235), CHEST: (150, 150, 160), HEADP: (255, 140, 200), UARM_L: (70, 210, 70), FARM_L: (255, 240, 70),
          HAND_L: (255, 120, 30), UARM_R: (20, 150, 20), FARM_R: (200, 180, 0), HAND_R: (200, 60, 0), THIGH_L: (70, 110, 255),
          SHIN_L: (70, 210, 255), THIGH_R: (30, 60, 200), SHIN_R: (0, 150, 200), WING_L: (200, 130, 255), WING_R: (140, 70, 210),
+         TAIL[0]: (255, 60, 60), TAIL[1]: (255, 200, 40), TAIL[2]: (200, 30, 90), TAIL[3]: (255, 160, 90), TAIL[4]: (150, 0, 30),
          RIDER: (230, 120, 110), RIDER_HEAD: (150, 60, 60), RIDER_ARM: (120, 230, 200)}
 BONES = (('shoulderL', 'elbowL'), ('elbowL', 'wristL'), ('wristL', 'handL'), ('shoulderR', 'elbowR'), ('elbowR', 'wristR'),
          ('wristR', 'handR'), ('hipL', 'kneeL'), ('kneeL', 'ankleL'), ('hipR', 'kneeR'), ('kneeR', 'ankleR'), ('waist', 'neck'),
-         ('seat', 'riderNeck'))
+         ('seat', 'riderNeck'), *zip(TAIL_JOINTS, TAIL_JOINTS[1:]))
 
 def picture(name, P, J, part, px=4):
     """The model from the front, the back and both sides, every triangle in its part's colour, its joints and bones drawn over it."""

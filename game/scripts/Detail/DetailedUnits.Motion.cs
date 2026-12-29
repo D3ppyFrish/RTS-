@@ -137,6 +137,11 @@ public partial class DetailedUnits
         public float Reach, Lower;
         /// <summary>For a battering ram: how far ahead of its middle (metres) the face of what stands in its way is, 0 when nothing near does.</summary>
         public float Room;
+        /// <summary>
+        /// A lizard that has shed its tail (see <c>DetailedUnits.Tails.cs</c>): how much of it has still to grow back (1 to 0; 0
+        /// for one with all of its tail) and how raw the stump is (0..1).
+        /// </summary>
+        public float TailLost, TailRaw;
         /// <summary>Not dead but asleep where it lies, breathing (see <c>UnitRenderer.Lying</c>).</summary>
         public bool Asleep;
         /// <summary>One on its way up or down a ladder, a wall or a bank, or jumping down off one (see <c>DetailedUnits.Climb.cs</c>).</summary>
@@ -305,6 +310,8 @@ public partial class DetailedUnits
         /// <summary>For one with wings on its back: how far through a beat they are (radians), and whether the last beat counted was a downstroke.</summary>
         public float WingPhase;
         public bool WingDown;
+        /// <summary>For one with a tail: where that is and how it moves (see <c>DetailedUnits.Tails.cs</c>).</summary>
+        public TailState? Tail;
         /// <summary>For one with a rider astride its neck: whether he was last drawn bringing his weapon down with its blow, and slumped as it died.</summary>
         public bool RiderStruck, RiderSlumped;
     }
