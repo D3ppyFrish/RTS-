@@ -67,6 +67,30 @@ public class EarlyFactionTests
     }
 
     [Fact]
+    public void TheDwarvesAndClanKageHallsWellUpALittleManaForTheirCasters()
+    {
+        // The Dwarves' hearth-runes and Clan Kage's hidden shrine: a quarter of a crystal shrine's mana, from the start,
+        // so their runesmiths and shadow casters have a rune or a darkness to cast before any crystal comes home.
+        foreach (var id in new[] { "dwarves", "kage" })
+        {
+            var rules = ContentDb.Default.Faction(id).Wellspring;
+            Assert.NotNull(rules);
+            Assert.Equal(1, rules!.Mana);
+            Assert.Equal(4 * Tps, rules.Ticks);
+        }
+        foreach (var id in new[] { "settlers", "orcs", "elves", "deepfolk", "reptilians" })
+            Assert.Null(ContentDb.Default.Faction(id).Wellspring);
+
+        var sim = Flat("dwarves", "kage");
+        Place(sim, 0, "town_hall", 10, 10);
+        Place(sim, 1, "town_hall", 70, 40);
+        int dwarves = sim.Economy.Player(0).Mana, kage = sim.Economy.Player(1).Mana;
+        for (int t = 0; t < 60 * Tps; t++) sim.Step();
+        Assert.Equal(dwarves + 15, sim.Economy.Player(0).Mana); // 1 mana every 4 seconds
+        Assert.Equal(kage + 15, sim.Economy.Player(1).Mana);
+    }
+
+    [Fact]
     public void ClanKageEarnsABountyOfHonourForEachLairItClears()
     {
         Assert.Equal(15, ContentDb.Default.Faction("kage").Honour!.Bounty);

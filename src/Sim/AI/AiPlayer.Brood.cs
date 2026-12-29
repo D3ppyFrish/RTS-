@@ -6,10 +6,10 @@ using Rts.Sim.Units;
 
 namespace Rts.Sim.AI;
 
-// What the Reptilians, Clan Kage and the Fey leave out of their research, at every level (see Wanted): what does
-// nothing for them in this match, so the goods and the time go into their army and their own techs instead.
-// - Horse breeding, for all three: they ride no horses (the scale guard, the shinobi and the sprite stand in for the
-//   rider), and nothing of theirs needs it. Any other tech of everyone's that opens nothing they can use goes the same way.
+// What the Reptilians, the Dwarves, Clan Kage and the Fey leave out of their research, at every level (see Wanted): what
+// does nothing for them in this match, so the goods and the time go into their army and their own techs instead.
+// - Horse breeding, for all four: they ride no horses (the scale guard, the ironshield, the shinobi and the sprite stand
+//   in for the rider), and nothing of theirs needs it. Any other tech of everyone's that opens nothing they can use goes the same way.
 // - Techs that only work by night or by day, with day and night off: the brood's Sun-warmed blood, the Fey's Moonlit
 //   revels and Will-o'-the-wisp, unless something of theirs needs them (the Erlking, their colossus, needs Moonlit revels).
 // - The brood's Basking stones while its soldiers are never cold at home (day and night off and its town hall not up in
@@ -20,8 +20,8 @@ namespace Rts.Sim.AI;
 public sealed partial class AiPlayer
 {
     /// <summary>
-    /// True for a tech the Reptilians, Clan Kage or the Fey have no use for in this match (see the top of this file);
-    /// always false for everyone else.
+    /// True for a tech the Reptilians, the Dwarves, Clan Kage or the Fey have no use for in this match (see the top of
+    /// this file; the factions with clan honour or a wellspring, and the cold-blooded); always false for everyone else.
     /// </summary>
     public bool HasNoUse(Simulation sim, TechDef tech)
     {
