@@ -537,7 +537,7 @@ public partial class UnitRenderer
     private bool ComboBlow(in Shot s)
     {
         foreach (var c in _sim.Combat.Combos)
-            if (c.Tick == s.Tick && (c.Kind is ComboKind.Finisher or ComboKind.Pincer ? c.By == s.Attacker && c.Target == s.Target
+            if (c.Tick == s.Tick && (c.Kind is ComboKind.Finisher or ComboKind.Pincer or ComboKind.ChargeImpact ? c.By == s.Attacker && c.Target == s.Target
                 : c.Kind == ComboKind.SpearCheck && c.By == s.Target && c.Target == s.Attacker)) return true;
         return false;
     }

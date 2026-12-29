@@ -367,6 +367,7 @@ public sealed partial class CombatSystem
         StepOozes(); // the swallowed digested inside their oozes (CombatSystem.Oozes.cs)
         StepBurst();
         StepGore();
+        StepCharges(); // riders' runs, wheels and knocks wearing off (CombatSystem.Charges.cs)
         StepBrace(); // the Dwarves' crossbowmen bracing where they stand (CombatSystem.Brace.cs)
         StepWalls();
         StepMolts();
@@ -562,6 +563,7 @@ public sealed partial class CombatSystem
                 if (def.Ooze is { } ooze && b == null) Engulf(i, ooze, t); // an ooze swallows whom it strikes (CombatSystem.Oozes.cs)
                 if (def.Mimic != null && b == null) _sim.Monsters.Bit(i, def, t); // a mimic's first bite holds fast (MonsterSystem.Mimics.cs)
                 if (b == null) StepBack(i, def, t); // skirmishing: out of a melee enemy's reach before the next shot
+                if (b == null) WheelOut(i, def, t); // a rider held in a melee wheels out to charge again (CombatSystem.Charges.cs)
             }
         }
         else if (HoldsGround(i, u.Combat[i]))
@@ -1259,6 +1261,7 @@ public sealed partial class CombatSystem
         // A rider's first blow after not striking for a while is a charge's (a spear may check it, CombatSystem.Combos.cs).
         _freshBlow = u.LastFight[i] == 0 || _sim.Tick - u.LastFight[i] >= FreshTicks;
         int gore = GoreBlow(i, def); // a tusker's charge (CombatSystem.Gore.cs): any blow ends the run
+        ChargeBlow(i, def); // a rider's charge (CombatSystem.Charges.cs): any blow ends the run
         if (b != null && def.Keg != null)
         {
             Fought(i);
@@ -1315,6 +1318,7 @@ public sealed partial class CombatSystem
             t = catcher;
         }
         var (part, dealt, blocked) = Wound(i, def, t, splash: false, gore, (catcher >= 0 ? CoverPercent : 100) * TailwindPercent(def, wind) / 100);
+        _charging = false; // a charge's blow is this one only
         int drunk = dealt;
         if (def.Splash > Fix64.Zero)
         {
@@ -1322,6 +1326,7 @@ public sealed partial class CombatSystem
             foreach (int j in _near)
                 if (j != t) drunk += Wound(i, def, j, splash: true).Damage;
         }
+        if (_impacted) drunk += BowlOver(i, def, t); // a charge bowls over those beside the struck (CombatSystem.Charges.cs)
         if (!blocked) drunk += StrikeAround(i, def, t); // a hero's strikes (CombatSystem.HeroSkills.cs)
         if (!blocked) drunk += QuakeAt(i, def, t, dealt); // a hero relic's quake, if the blow fells t (CombatSystem.Relics.cs)
         if (def.Lightning) drunk += Conduct(i, def, t); // lightning through the water (CombatSystem.Elements.cs)
@@ -1384,7 +1389,9 @@ public sealed partial class CombatSystem
             if (!splash) damage = Rolled(i, t, damage); // dragged under by the Reptilians' Death roll (CombatSystem.DeathRoll.cs)
             if (!splash) damage = Shatter(i, def, t, damage); // a heavy blow on the frozen (CombatSystem.Elements.cs)
             if (ambush > 0) damage = damage * (100 + ambush) / 100;
+            long checks = SpearChecks;
             if (!splash) damage = ComboBlow(i, def, t, damage); // combo moves: a finisher, a pincer, a spear's check (CombatSystem.Combos.cs)
+            if (!splash && _charging && _chargeBy == i) damage = ChargeImpact(i, def, t, damage, SpearChecks != checks); // a rider's charge lands (CombatSystem.Charges.cs)
             if (gore > 0)
             {
                 damage = damage * (100 + gore) / 100; // a tusker's charge gores (CombatSystem.Gore.cs)

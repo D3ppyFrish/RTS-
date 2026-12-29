@@ -711,6 +711,16 @@ public sealed class UnitStore
     /// <summary>Ticks a goring unit has stood still (see <see cref="GoreRun"/>).</summary>
     public int[] GoreStill = Array.Empty<int>();
     /// <summary>
+    /// A cavalry charge's knock (see <c>CombatSystem.Charges.cs</c>): ticks the unit is still down after a charging rider
+    /// bowled it over (0 when it is on its feet), and which way the blow threw it (hundredths of a column, rider to struck).
+    /// </summary>
+    public int[] Downed = Array.Empty<int>(), DownX = Array.Empty<int>(), DownZ = Array.Empty<int>();
+    /// <summary>
+    /// A rider wheeling out of a melee to charge again (see <c>CombatSystem.Charges.cs</c>): ticks the wheel has left (0 when
+    /// it is not wheeling), and the blows it has struck since it last came in.
+    /// </summary>
+    public int[] Wheel = Array.Empty<int>(), RiderBlows = Array.Empty<int>();
+    /// <summary>
     /// A bracing unit (the Dwarves' Braced crossbows, see <c>CombatSystem.Brace.cs</c>): where it stood at the last look,
     /// and the ticks it has stood there unmoved since.
     /// </summary>
@@ -855,6 +865,7 @@ public sealed class UnitStore
         GoreZ[i] = z;
         GoreRun[i] = Fix64.Zero;
         GoreStill[i] = 0;
+        Downed[i] = DownX[i] = DownZ[i] = Wheel[i] = RiderBlows[i] = 0;
         BraceX[i] = x;
         BraceZ[i] = z;
         Braced[i] = 0;
@@ -977,7 +988,7 @@ public sealed class UnitStore
             Mix(Burrowed[i] ? 1 : 0); Mix(Delving[i] ? 1 : 0); Mix(BurstLeft[i]); Mix(Engulfed[i]);
             if (Guise[i] != 0) Mix(Guise[i] + 1000); Mix(Grudged[i]);
             Mix(ShieldWall[i] ? 1 : 0); Mix(WallX[i].Raw); Mix(WallZ[i].Raw); Mix(RootX[i].Raw); Mix(RootZ[i].Raw); Mix(Stunned[i]); Mix(Kite[i]);
-            Mix(GoreX[i].Raw); Mix(GoreZ[i].Raw); Mix(GoreRun[i].Raw); Mix(GoreStill[i]); Mix(BraceX[i].Raw); Mix(BraceZ[i].Raw); Mix(Braced[i]);
+            Mix(GoreX[i].Raw); Mix(GoreZ[i].Raw); Mix(GoreRun[i].Raw); Mix(GoreStill[i]); Mix(Downed[i]); Mix(DownX[i]); Mix(DownZ[i]); Mix(Wheel[i]); Mix(RiderBlows[i]); Mix(BraceX[i].Raw); Mix(BraceZ[i].Raw); Mix(Braced[i]);
             Mix(DrumLeft[i]); Mix(DrumWait[i]); Mix(ChargeMark[i]); Mix(ChargeLeft[i]); Mix(ChargeBlow[i]);
             Mix(SmokeWait[i]); Mix(CaltropWait[i]); Mix(StepWait[i]); Mix(SabotageWait[i]); Mix(CutWait[i]);
             Mix(Illusion[i]); Mix(GlamourWait[i]); Mix(DarkWait[i]); Mix(CurseWait[i]); Mix(SleepWait[i]); Mix(Asleep[i]); Mix(WardWait[i]); Mix(CaveWait[i]); Mix(Called[i]);
@@ -1021,7 +1032,7 @@ public sealed class UnitStore
         Bleeding[to] = Bleeding[from]; Grievous[to] = Grievous[from]; Cutter[to] = Cutter[from];
         Burrowed[to] = Burrowed[from]; Delving[to] = Delving[from]; Engulfed[to] = Engulfed[from]; Guise[to] = Guise[from]; BurstLeft[to] = BurstLeft[from]; Grudged[to] = Grudged[from];
         ShieldWall[to] = ShieldWall[from]; WallX[to] = WallX[from]; WallZ[to] = WallZ[from]; RootX[to] = RootX[from]; RootZ[to] = RootZ[from]; Stunned[to] = Stunned[from]; Kite[to] = Kite[from];
-        GoreX[to] = GoreX[from]; GoreZ[to] = GoreZ[from]; GoreRun[to] = GoreRun[from]; GoreStill[to] = GoreStill[from]; BraceX[to] = BraceX[from]; BraceZ[to] = BraceZ[from]; Braced[to] = Braced[from];
+        GoreX[to] = GoreX[from]; GoreZ[to] = GoreZ[from]; GoreRun[to] = GoreRun[from]; GoreStill[to] = GoreStill[from]; Downed[to] = Downed[from]; DownX[to] = DownX[from]; DownZ[to] = DownZ[from]; Wheel[to] = Wheel[from]; RiderBlows[to] = RiderBlows[from]; BraceX[to] = BraceX[from]; BraceZ[to] = BraceZ[from]; Braced[to] = Braced[from];
         DrumLeft[to] = DrumLeft[from]; DrumWait[to] = DrumWait[from];
         SmokeWait[to] = SmokeWait[from]; CaltropWait[to] = CaltropWait[from]; StepWait[to] = StepWait[from]; SabotageWait[to] = SabotageWait[from]; CutWait[to] = CutWait[from];
         Illusion[to] = Illusion[from]; GlamourWait[to] = GlamourWait[from]; DarkWait[to] = DarkWait[from]; CurseWait[to] = CurseWait[from]; SleepWait[to] = SleepWait[from]; Asleep[to] = Asleep[from]; WardWait[to] = WardWait[from]; CaveWait[to] = CaveWait[from]; Called[to] = Called[from];
@@ -1075,7 +1086,7 @@ public sealed class UnitStore
         Array.Resize(ref ShieldWall, capacity); Array.Resize(ref WallX, capacity); Array.Resize(ref WallZ, capacity); Array.Resize(ref RootX, capacity); Array.Resize(ref RootZ, capacity);
         Array.Resize(ref Stunned, capacity);
         Array.Resize(ref Kite, capacity);
-        Array.Resize(ref GoreX, capacity); Array.Resize(ref GoreZ, capacity); Array.Resize(ref GoreRun, capacity); Array.Resize(ref GoreStill, capacity); Array.Resize(ref BraceX, capacity); Array.Resize(ref BraceZ, capacity); Array.Resize(ref Braced, capacity);
+        Array.Resize(ref GoreX, capacity); Array.Resize(ref GoreZ, capacity); Array.Resize(ref GoreRun, capacity); Array.Resize(ref GoreStill, capacity); Array.Resize(ref Downed, capacity); Array.Resize(ref DownX, capacity); Array.Resize(ref DownZ, capacity); Array.Resize(ref Wheel, capacity); Array.Resize(ref RiderBlows, capacity); Array.Resize(ref BraceX, capacity); Array.Resize(ref BraceZ, capacity); Array.Resize(ref Braced, capacity);
         Array.Resize(ref DrumLeft, capacity); Array.Resize(ref DrumWait, capacity);
         Array.Resize(ref SmokeWait, capacity); Array.Resize(ref CaltropWait, capacity); Array.Resize(ref StepWait, capacity); Array.Resize(ref SabotageWait, capacity); Array.Resize(ref CutWait, capacity);
         Array.Resize(ref Illusion, capacity); Array.Resize(ref GlamourWait, capacity); Array.Resize(ref DarkWait, capacity); Array.Resize(ref CurseWait, capacity); Array.Resize(ref SleepWait, capacity); Array.Resize(ref Asleep, capacity); Array.Resize(ref WardWait, capacity); Array.Resize(ref CaveWait, capacity); Array.Resize(ref Called, capacity);

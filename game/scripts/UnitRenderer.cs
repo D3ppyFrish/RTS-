@@ -628,6 +628,13 @@ public partial class UnitRenderer : Node3D
                 case ComboKind.Pincer:
                     Knock(c.Target, c.By, 0.3f, 0f, since, 0.3f, fresh);
                     break;
+                // A rider's charge (CombatSystem.Charges.cs) throws the struck back off its feet, and shoves those it bowls over.
+                case ComboKind.ChargeImpact when !c.Killed:
+                    Knock(c.Target, c.By, 1.1f, 0.35f, since, 0.7f, fresh);
+                    break;
+                case ComboKind.Trampled:
+                    Knock(c.Target, c.By, 0.7f, 0.2f, since, 0.55f, fresh);
+                    break;
                 case ComboKind.Finisher when !c.Killed:
                 {
                     int by = u.IndexOf(c.By);
@@ -2083,7 +2090,7 @@ void fragment() {
             float hop = 0f;
             if (!d.Bled && !def.Machine && !def.IsBoat && !def.SiegeTower)
                 foreach (var m in _sim.Combat.Combos)
-                    if (m.Kind == ComboKind.Finisher && m.Killed && m.Target == d.Id && Math.Abs(m.Tick - d.Tick) <= 1)
+                    if (m.Kind is ComboKind.Finisher or ComboKind.ChargeImpact && m.Killed && m.Target == d.Id && Math.Abs(m.Tick - d.Tick) <= 1)
                     {
                         (push, hop) = d.Ranged ? (0.9f, 0.3f) : (1.9f, 0.55f);
                         ComboThrown++;
