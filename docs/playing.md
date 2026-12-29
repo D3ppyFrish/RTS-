@@ -61,6 +61,19 @@ match (army, workers, goods gathered or kills, picked by the buttons over it). T
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
 Watch replay plays the match back from its start, the whole map showing, with a bar of controls at the bottom (Restart, Play/Pause, speeds up to 8x, Skip 1 min, Leave); the start screen lists the newest replays to watch too. New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
 
+**Highlights.** While you play, the game notes the match's best moments: big battles and sieges, hero duels, bosses
+fighting and slain, cavalry charges landing, walls, gates and towers brought down, town halls falling and last stands
+at a side's last town hall (`src/Sim/Highlights.cs`; it only watches, so the match plays the same). At the end the
+panel's **Watch highlights** shows the best few (at most 6, spread over the match, not five of one kind) from the
+replay, in the order they happened (`game/scripts/HighlightReel.cs`): a title card with the moment's number, what it
+was and when covers the screen while the replay skips ahead to it, then the clip plays at the match's own pace with
+the camera low and slowly circling, slowing down at the moment's height, a caption at the foot of the screen and the
+battle music held up (the climax for bosses, duels, walls and halls). Space, Enter or a click goes on to the next
+moment, Esc or Skip highlights ends it; at the end it offers Watch again, Full replay and Start screen. The replay
+is played up to the first moment in the background while the finale and the panel show, so the reel starts at once.
+Only a match just played has highlights (an older replay from the start screen has none); `--highlights=off` turns
+noting them off.
+
 New to the game? The start screen's **Tutorial** button, beside Start match, starts a guided first match against one
 easy computer rival: a panel on the right shows one step at a time, from moving the camera and gathering wood to
 building, training, researching, finding your rival and winning, with the keys for each, and ticks each off as you
