@@ -72,6 +72,11 @@ public sealed partial class AutomationSystem
     public const int FoodLow = 30;
     /// <summary>Food below which automation (and the governor) puts up another farm when every farm is fully worked.</summary>
     public const int FoodShort = 100;
+    /// <summary>
+    /// Food a governed town holds before its farms want no more workers, its farms are not upgraded, and a governor
+    /// saving up may move its farmers to the good it is short of (see AutomationSystem.GovernorGather.cs).
+    /// </summary>
+    public const int FarmPlenty = 2 * Plenty;
     /// <summary>Most automatic workers on supply duty at one storage building at a time.</summary>
     public const int SupplyWorkers = 2;
     /// <summary>Ticks between a player's checks for a house or farm to build.</summary>
@@ -447,6 +452,9 @@ public sealed partial class AutomationSystem
         return null;
     }
 
+    /// <summary>True if the player's town is governed and holds <see cref="FarmPlenty"/> food or more.</summary>
+    private bool FoodToSpare(int p, Stats s) => s.Stock[(int)Good.Food] >= FarmPlenty && Governed(p);
+
     /// <summary>The index in <see cref="Gatherable"/> of a good.</summary>
     private static int GatherIndex(Good good)
     {
@@ -474,7 +482,9 @@ public sealed partial class AutomationSystem
         // A damaged building its owner can repair, with nobody hostile near it, is building work too.
         if (b.Damaged && working < MaxRepairers && Economy.WantsRepair(b)) return 0;
         if (b.Def.Storage) return b.HasSupply && working < SupplyWorkers && Economy.WantsSupply(b) ? 3 : -1;
-        if (b.Def.Kind == BuildingKind.Farm) return working < b.Def.WorkerSlots ? 1 : -1;
+        // A governed town with food to spare sends no more workers to its farms (issue #726: 24 of 30 workers farmed
+        // while the stores held 3,700 food and the hall waited on stone).
+        if (b.Def.Kind == BuildingKind.Farm) return working < b.Def.WorkerSlots && !FoodToSpare(b.Owner, s) ? 1 : -1;
         if (b.Def.Kind == BuildingKind.Orchard) return working < b.Def.WorkerSlots && EconomySystem.Baskets(b) > 0 ? 4 : -1;
         if (b.Def.Kind == BuildingKind.Shrine)
             return working < b.Def.WorkerSlots && b.Stock[(int)Good.Crystal] + s.Stock[(int)Good.Crystal] > 0 ? 2 : -1;

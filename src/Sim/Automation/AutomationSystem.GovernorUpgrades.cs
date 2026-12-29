@@ -16,7 +16,7 @@ namespace Rts.Sim.Automation;
 /// - **What**, in the focus's order (see <see cref="UpgradeOrder"/>), each while the town needs it:
 ///   the town hall (a great hall, a castle keep, then a citadel: always worth it); a house while fewer than
 ///   <see cref="UpgradeHouseHeadroom"/> places are free in the player's housing; a farm while every farm place is
-///   worked; a barracks under Army or Defence, or a Growth governor in On mode keeping its guard; a storehouse
+///   worked and the town holds less than <see cref="FarmPlenty"/> food; a barracks under Army or Defence, or a Growth governor in On mode keeping its guard; a storehouse
 ///   (a warehouse cannot be captured or burned) under Defence, or once an enemy building is known; a smelter
 ///   while <see cref="UpgradeSmelterOre"/> iron ore waits in store. The building of a kind nearest the hall
 ///   goes first; one with no room to grow is passed over. A tier the player lacks the tech for waits, and so do
@@ -111,7 +111,7 @@ public sealed partial class AutomationSystem
     {
         BuildingKind.TownHall => true,
         BuildingKind.House => s.Housing - (s.Population + s.Waiting) < UpgradeHouseHeadroom,
-        BuildingKind.Farm => s.FarmSlots > 0 && s.FreeFarmSlots == 0,
+        BuildingKind.Farm => s.FarmSlots > 0 && s.FreeFarmSlots == 0 && s.Stock[(int)Good.Food] < FarmPlenty,
         BuildingKind.Barracks => focus is GovernorFocus.Army or GovernorFocus.Defence
             || focus == GovernorFocus.Growth && mode == GovernorMode.On && threat && s.Workers >= ThreatWorkers,
         BuildingKind.Storehouse => focus == GovernorFocus.Defence || threat,

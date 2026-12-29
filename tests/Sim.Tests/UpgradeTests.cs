@@ -128,6 +128,48 @@ public class UpgradeTests
     }
 
     [Fact]
+    public void RubbleLyingWhereABuildingGrowsIsClearedAway()
+    {
+        // Issue #726: one block of rubble from a road the enemy tore up lay beside a town hall, and the hall could never
+        // grow. Rubble is cleared as a building grows over it, a pile of it as well as one block.
+        var sim = Flat();
+        Store(sim, wood: 200, stone: 200);
+        var house = Put(sim, "house", 30, 30);
+        int y = house.Y;
+        int worker = sim.SpawnUnit(0, "worker", 28, 36);
+        sim.World.Set(29, y, 31, BlockType.StoneRubble);
+        sim.World.Set(34, y, 33, BlockType.WoodRubble);
+        sim.World.Set(34, y + 1, 33, BlockType.StoneRubble);
+        Assert.Equal(PlaceResult.Ok, sim.Economy.CanUpgrade(house));
+        sim.Schedule(0, new UpgradeCommand(0, new[] { worker }, house.Id));
+        sim.Step();
+        Assert.NotNull(house.Upgrade);
+        RunUntil(sim, () => house.Upgrade == null, 120 * Tps, "the worker to upgrade the house");
+        Assert.Equal("large_house", house.Def.Id);
+        for (int k = 0; k < 3; k++)
+        {
+            Assert.False(BlockInfo.IsRubble(sim.World.Get(29, y + k, 31)));
+            Assert.False(BlockInfo.IsRubble(sim.World.Get(34, y + k, 33)));
+        }
+    }
+
+    [Fact]
+    public void GroundTwoHighWhereABuildingGrowsStillKeepsItFromGrowing()
+    {
+        var sim = Flat();
+        Store(sim, wood: 200, stone: 200);
+        var house = Put(sim, "house", 30, 30);
+        int y = house.Y;
+        sim.World.Set(29, y, 31, BlockType.Stone);
+        Assert.Equal(PlaceResult.Ok, sim.Economy.CanUpgrade(house)); // one high is cut down
+        sim.World.Set(29, y + 1, 31, BlockType.Stone);
+        Assert.Equal(PlaceResult.Blocked, sim.Economy.CanUpgrade(house));
+        // Rubble on top of a column one high is cleared, and the column cut down.
+        sim.World.Set(29, y + 1, 31, BlockType.StoneRubble);
+        Assert.Equal(PlaceResult.Ok, sim.Economy.CanUpgrade(house));
+    }
+
+    [Fact]
     public void ABuildingWithoutRoomRoundItCannotGrow()
     {
         var sim = Flat();
