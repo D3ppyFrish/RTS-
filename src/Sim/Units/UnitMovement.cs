@@ -606,6 +606,8 @@ public sealed partial class UnitMovement
         int visited = 0;
         Span<int> offsets = stackalloc int[8];
         for (int d = 0; d < 8; d++) offsets[d] = g.StepOffset(d);
+        var w = _sim.World;
+        int side = GateSide(u, i);
         while (queue.Count > 0 && visited < NearestSearchLimit)
         {
             long key = queue.Dequeue();
@@ -626,6 +628,10 @@ public sealed partial class UnitMovement
                 if ((seen[b >> 6] & bit) != 0) continue;
                 seen[b >> 6] |= bit;
                 open[tail++] = b;
+                // Not through someone else's gate, shut to it: what lies beyond is no nearer place it can get to. Before, a
+                // unit sent from afar at a town inside a wall found the way in through its gate, took a place in there as
+                // the nearest, and stood where it was (issue #614).
+                if (Shut(w, side, g.ColumnX(b), g.Level(b), g.ColumnZ(b))) continue;
                 queue.Enqueue(b, (NearScore(g, b, gx, gy, gz) << NodeBits) | (uint)b);
             }
         }

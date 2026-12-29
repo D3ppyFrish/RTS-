@@ -465,6 +465,20 @@ makes every `dotnet build` and `dotnet test` an optimised one: still the Debug c
 with the compiler's optimisations on. The simulation, world generation and meshing then run two to three times
 faster and give the same results. CI builds the game for the UI scripts and runs the simulation tests that way.
 
+### Sound and music
+
+Every sound and all the music are written by the game itself in code (`game/scripts/Sound/`: `Synth.cs` the
+building blocks, `SoundBank.cs` the effects and loops, `MusicBank.cs` the music and its stingers, `Sounds.cs` what
+plays when); there are no sound files and nothing recorded or sampled from elsewhere. The music is a loop of 16 bars
+in four layers (`MusicLayer`: calm, tension, battle, climax) faded by `Sounds.Target`, and six stingers (`Sting`)
+played on its next half beat and pitched to the bar's chord (`MusicBank.StingPitch`) when a big moment lands
+(`Sounds.Moment`). The buses: `Master` (hard limiter at -1 dB), `Effects` (a gentle compressor), `Ambience`, `Music`
+(the stingers) and `MusicBed` under it (the layers, ducked by a compressor keyed by `Effects`). `print` gives
+`sound_kinds`, `loops` (with `Roar`, the host fighting), `music` (with `Climax`), `stingers`, `fighters_near` and
+`voices_peak` (the most world voices busy at once, of 40). `--music-demo=PATH` writes two minutes of the music
+through a made-up battle to a WAV file and prints its peak and clipping, and `scripts/ui-sound-screenshots.sh`
+checks it all (with `RECORD=1` it also films the battle and checks its sound track for clipping).
+
 ### Benchmark
 
 `--benchmark[=SECONDS]` (default 10) loads the full 512×64×512 region, digs 100 blocks per second
@@ -1023,6 +1037,23 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   [OWNER|neck]]` looks at whoever is hurt the worst or the last neck. `print` gives `bloodied`, `red_blades`, `limping`
   and `clutching` (the most drawn in a frame), `blood_drops`, `most_blood_drops`, `blood_fallen`, `blood_spurts`,
   `necks_spurting` and `blood_spots`; `scripts/ui-wounds-screenshots.sh` checks them.
+- **Knocked flat** (`UnitRenderer.Downs.cs`, `Detail/DetailedUnits.Downs.cs`): the core notes every unit a blow puts
+  on the ground (`CombatSystem.Knockdowns`: who, for how long, where the blow came from and which boss's move it was,
+  kept 10 ticks and no part of the state; whatever knocks units down calls `CombatSystem.KnockDown`). A unit so struck
+  is thrown the way the blow went, onto its back or its face by which way it was facing, using the pose of the dead
+  (`Motion.Death`) with `Motion.Down` saying that it is alive. It lies there dazed, a hand to its head, and gets up by the
+  time the rules let it act: from its back it sits up on a hand planted behind it, crouches and stands, from its face it
+  pushes itself up on both hands, gets a foot under it and stands (`Stages`, `GetUp`: where its hips go; `DownSkel`: the
+  pose; `PlantHands`). Beasts and those riding them go over on their side, legs running and head thrown up
+  (`DownBeast`), those on many legs on their back, clawing at the air (`DownCrawler`), and come up the way they went
+  down. One killed as it lies stays down (`DieLying`), a tail or roots that hold a unit where it stands do not lay it
+  flat, and models far off tip over as well. A body lying down, dead or not, rests on the ground by its own model's
+  front or back (`RestsAt`, from `Skeleton.FrontZ`/`RearZ`: row by row, most of its height no further out). Dust goes up where each lands (`CombatRenderer.Downs.cs`) with a thud, or a
+  clatter for plate and mail (`Sfx.BodyFall`, `Sfx.ArmourFall`). `--downs=off` leaves them on their feet as they used to
+  be; `--lab=down:MODELS` knocks a row down again and again, on their backs and their faces by turns, for `--lab-down`
+  seconds (1.8). The scripted input's `untildown back|face|side|up|killed|now|any [N [FRAMES]]` waits for N of them and
+  `lookdown YAW PITCH DISTANCE` looks at the last (`lookunit UNIT [YAW PITCH DISTANCE]` at the newest unit of a type). `print` gives `knocked_flat`, `flat_on_back`, `flat_on_face`,
+  `flat_on_side`, `flat_now`, `got_up`, `killed_lying` and `down_dusts`; `scripts/ui-knockdown-screenshots.sh` checks them.
 - **One astride a neck** (`DetailedUnits.Astride`): the giant rider is an orc sitting on a stone giant's shoulders,
   his legs hanging either side of its face, and a rig can carry such a rider as three bones more on the mount's
   chest: his body with his legs, turning about where he sits, his head on that, and his weapon arm with all it

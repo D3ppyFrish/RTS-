@@ -863,6 +863,17 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
+            case "untildown":
+            {
+                // untildown back|face|side|up|killed|now|any [N [FRAMES]]: until N units (1) have been knocked onto their backs, their
+                // faces or their sides (beasts, riders), have got up again, been killed where they lay, or lie there now, giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "any";
+                int want = Int(parts, 2, 1);
+                _until = () => main.DownsSeen(what) >= want;
+                _untilWhat = $"{want} units knocked down ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
             case "untiltail":
             {
                 // untiltail [N [FRAMES]]: until N tails (1) have been shed since the start (CombatSystem.ShedTail.cs), giving up after FRAMES frames.
@@ -1708,6 +1719,27 @@ public sealed class InputScript
                     parts.Length > 4 ? Float(parts[3]) : 0, parts.Length > 4 ? Float(parts[4]) : 0);
                 _waitFrames = 2;
                 return false;
+            }
+            case "lookdown":
+            {
+                // lookdown YAW PITCH DISTANCE: the camera on the body of whoever was knocked off their feet last (UnitRenderer.Downs.cs).
+                main.LookAtDown(Float(parts[1]), Float(parts[2]), Float(parts[3]));
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookunit" when parts.Length > 1:
+            {
+                // lookunit UNIT [YAW PITCH DISTANCE]: the camera on the body of the newest unit of that type.
+                if (main.Sim is not { } sim) return true;
+                for (int i = sim.Units.Count - 1; i >= 0; i--)
+                {
+                    if (sim.Content.Units[sim.Units.Def[i]].Id != parts[1]) continue;
+                    main.LookAtBody(i, parts.Length > 4 ? Float(parts[2]) : 30f, parts.Length > 4 ? Float(parts[3]) : 14f, parts.Length > 4 ? Float(parts[4]) : 3f);
+                    _waitFrames = 2;
+                    return false;
+                }
+                GD.PrintErr($"Input script: no {parts[1]} to look at");
+                return true;
             }
             case "lookwounded":
             {

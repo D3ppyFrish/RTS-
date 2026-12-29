@@ -329,7 +329,11 @@ blood the way it went (chips off a thing of stone) and one stopped by a shield t
 flashes light the ground and the units round them for a moment. The wounded show it: blood soaks through where they
 are hurt and drips from there, a bad wound spurts now and then, the blade that did it is red, and it all dries away
 once they are mended. One hurt in the leg limps, one hurt in the body holds its belly, one hurt in an arm lets it
-hang, and one near its end is bowed over and gasps, so you can see who wants pulling out of the line. Seen close up, an archer takes each arrow
+hang, and one near its end is bowed over and gasps, so you can see who wants pulling out of the line. Whoever is
+knocked off its feet (gored by a tusker, trampled in a stampede, caught in a giant's slam) is thrown flat the way the
+blow went, lies there dazed with a hand to its head and gets up again as it comes to: sitting up, or pushing itself
+up on its hands, and onto its feet. A horse goes over with its rider and kicks till it is up, and an insect lies on its
+back clawing at the air. As long as one is down it cannot strike back. Seen close up, an archer takes each arrow
 from the quiver, lays it on the bow and draws it back on the string, which springs straight again as the arrow
 goes; a crossbowman cranks, takes a bolt from the belt and lays it on the stock, and a blowpiper loads a dart.
 A healer with someone to tend turns to them and lifts its staff, light gathering at its head; the heal crosses to
@@ -413,10 +417,21 @@ chasms grind, floods surge, sleep spells shimmer down, palls of darkness breathe
 runes chime.
 Under it all the wind blows (stronger high up and in a storm), birds sing by day, crickets chirp at night,
 rain hisses, fire crackles near the camera, and round your own town folk talk in the street, a smith hammers and
-a cart rolls by (by day, hushed in a fight). **Music** plays under it all, made by the game like the rest: one
-piece in three layers that stay in step, calm strings and a lute while nothing threatens, a pulsing bass and drum
-coming in when enemy fighters show up near the camera, and war drums, brass and driving strings swelling over it
-as blows land and a boss winds up, settling slowly back once the fighting is over. Your alerts sound wherever the camera is: a war horn when your
+a cart rolls by (by day, hushed in a fight); birdsong and crickets draw back under a fight too. A great host fighting
+round the camera roars: a sea of voices and steel that swells with how many are in the fight. Big moments are heard
+over everything, the din drawing back for a moment so they land: a faction power coming down rises to its landing
+and lands in a huge boom, a boss struck dead roars as it goes and hits the ground with the deepest thud in the game,
+and a war drummer beating the charge sets its side yelling a war cry. **Music** plays under it all, made by the
+game like the rest: one piece of sixteen bars in four layers that stay in step, calm strings and a lute while
+nothing threatens (a flute taking up the theme in the second half), a pulsing bass and drum coming in when enemy
+fighters show up near the camera, war drums, brass and driving strings swelling over it as blows land (the horns
+taking up the theme), and at the height of a great battle (a boss in the fight, or a great host clashing) a
+choir, high strings and great drums over that; it settles slowly back once the fighting is over. The music answers
+the big moments with a phrase of its own, on its beat and in its key, ducking a little under it: a crash of drums
+and brass as two armies come to blows, a drum roll and horn call for a charge, a gong, drums and the choir ringing
+out when a boss is brought down, a choir and a boom for a faction power, low brass falling when one of your walls,
+gates or towers comes down (a crash when the enemy's does), and a few quiet bars of low strings and a far horn when
+a great fight is over. The music ducks a little under loud fighting, so blows stay clear over it. Your alerts sound wherever the camera is: a war horn when your
 units or buildings are attacked (at most every 20 seconds), a bell when a building is finished, a rising chime
 when research is done or a discovery made, a pluck when a unit is trained, a low falling horn when a town hall,
 a town or a site is lost, a rising horn when you take or bring down one of the enemy's, a drum and a clashing brass

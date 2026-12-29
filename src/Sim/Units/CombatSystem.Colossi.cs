@@ -116,8 +116,7 @@ public sealed partial class CombatSystem
                 if (Spared(j)) continue;
                 var d = Def(j);
                 if (d.Machine || d.IsBoat || d.OneOfAKind || IsBoss(j)) continue;
-                u.Stunned[j] = Math.Max(u.Stunned[j], ArriveDown);
-                u.Cooldown[j] = Math.Max(u.Cooldown[j], ArriveDown);
+                KnockDown(j, ArriveDown, u.X[i], u.Z[i]);
                 struck++;
             }
         }
@@ -265,10 +264,7 @@ public sealed partial class CombatSystem
             int damage = Tender(j, Body.Damage(c.FallDamage, target.Body, BodyPart.Torso, AttackKind.Crush, Armour(j, BodyPart.Torso)));
             _pending[j] += damage;
             if (c.FallDown > 0 && !target.Machine && !target.IsBoat && !IsBoss(j))
-            {
-                u.Stunned[j] = Math.Max(u.Stunned[j], c.FallDown);
-                u.Cooldown[j] = Math.Max(u.Cooldown[j], c.FallDown);
-            }
+                KnockDown(j, c.FallDown, t.X + t.Dx * along, t.Z + t.Dz * along); // out from the line it falls along
             struck++;
         }
         t.Struck = struck;

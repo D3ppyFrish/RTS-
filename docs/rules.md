@@ -382,7 +382,10 @@ All the numbers are first guesses for playtesting.
   stop short on the bank above. Every unit finds that place however far the way bends (#593; computer players' and
   the wild's units too since #599): the search for it heads for the goal first, round a ravine or a long ridge,
   rather than spreading out evenly round the unit and running out of room on its own side. A building's roof counts here too: a move order onto a building with no
-  height given aims for its roof, which nobody can reach, so the unit goes to the ground beside it.
+  height given aims for its roof, which nobody can reach, so the unit goes to the ground beside it. The search does not
+  go through a gate shut to the unit (someone else's, see "Walls and gates"), so a unit sent at a place inside an enemy's wall walks
+  up to the wall rather than standing still (issue #614: it took a place inside, through their gate, as the nearest, and a
+  computer player's wave of fifty stood at home for twelve minutes, sent at a walled town hall across the map).
 - **Digging out** (#37): a worker or sapper sent somewhere from a pit, hole or cave it cannot walk out of
   (64 places to stand or fewer) digs a stair out instead (as a sapper tunnels, at its own digging pace),
   to the nearest ground outside, and stops once it can walk on. An automatic worker then takes up work
@@ -4887,7 +4890,7 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
 Computer players go by hidden villages as anyone does: they know only the buildings they have found. From Easy up,
 while a rival plays Clan Kage under fog of war, a scout looking for its town goes right up to each place it looks at
 (within 8 columns, half the scouting grid) instead of being done with it once it has seen it from afar, and every place
-it passes that near on the way is done too (`AiPlayer.RivalHides`, `HiddenLook`, `PassBy`). Computer players play Clan Kage as a waves faction. They leave out Horse breeding (the shinobi stands in for the rider;
+it passes that near on the way is done too (`AiPlayer.RivalHides`, `HiddenLook`, `PassBy`). On Hard, a wave looking for the rest of a hidden town goes the same way (`AiPlayer.WaveLooked`): a place is done once the wave is within 8 columns of it, or within 21 with most of the wave standing idle (as near as it can get), and every place it passes that near is done too. Before, a place it saw from afar was done for the next step but not for its choice of where to look, and the wave turned back to the same place for the rest of the match (issue #614, seed 4 of `ai-ffa.sh`). Computer players play Clan Kage as a waves faction. They leave out Horse breeding (the shinobi stands in for the rider;
 `AI/AiPlayer.Brood.cs`, `HasNoUse`), research Strike from the shadows early, right after Lurkers' strike in the order
 (after Archery), so the clan's soldiers waiting at home strike first out of hiding, and Smoke bombs and Shadow step
 after their other techs, then Saboteurs, Wall climbing and Plague (their shadow casters' bolts then carry it with no more said). From Easy up, a wave within siege reach of its target that
@@ -6593,9 +6596,21 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   - With the rival town it would attack more than 620 columns off (the large map), a lair within 64 columns of the
     straight way there, short of that town, is in its hunting parties' reach however far from home (see "Hunting
     parties"): it clears the shade stalkers' dens in the wilds between the towns before they grow.
-  - In a free-for-all with two or more rivals left, a wave that has razed every rival building it knew of and goes
-    looking for the rest searches the ground within 96 columns of each of its guesses at a rival's town (the places
-    across the map from its own) before anywhere else, not the ground round the last town it razed.
+  - In a free-for-all (two or more rivals at the start, however many are left), a wave that has razed every rival
+    building it knew of and goes looking for the rest searches the ground within 96 columns of each of its guesses at a
+    rival's town (the places across the map from its own) before anywhere else, not the ground round the last town it
+    razed: the ground within 48 columns of every guess first, then the rest (before, it searched all the ground round
+    one guess, a town razed by another rival, for ten minutes before it looked round the next, on seed 2). A guess within 96 columns of a town hall it knew of whose owner is out of the match is that rival's town and
+    is passed over (unless every guess is), and once a rival is out the search no longer starts from the last building
+    of theirs it saw. Before, with one rival left, the Orcs on seed 1 of `ai-ffa.sh` searched the far side of the map
+    round the Deepfolk's razed town for half an hour while the Elves stood on their own coast.
+  - On Hard, a wave out on a rival building that has stopped short of it, most of it standing idle more than 14 and no more
+    than 36 columns off (as near as it can get), with a wall, gate or tower of theirs it knows of within 16 columns of
+    it, is sent at the building itself rather than on
+    at its door again: those that cannot get to it break through the wall on the way (see "Walls and gates"), and its
+    catapults, tunnels, ladders and climbers carry on as they would at the target; the idle are sent again every 5
+    seconds (`AI/AiPlayer.Breach.cs`, `BreakThrough`). Before, waves of 150 and 220 stood at the last town's wall for
+    the last ten minutes of seeds 2 and 8 of `ai-ffa.sh` (issue #614).
   - A wave on its way that has got no nearer the building it goes for in 4 minutes, with no rival soldier within 20
     columns of it, gives up and comes home (`WaveStuckTicks`, test in `AiReserveTests`): it stands where it cannot walk on
     from. In a free-for-all a wave of 180 stood idle on a plateau 199 columns short of a walled town for 12 minutes, fed

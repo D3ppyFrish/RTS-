@@ -238,6 +238,7 @@ public sealed partial class AiPlayer
                 Note(sim, b.Def.Kind == BuildingKind.TownHall ? $"finds an enemy town hall at {mx},{mz}" : $"sees an enemy {b.Def.Name} at {mx},{mz}");
             _known[b.Id] = AsFoe(sim, b);
             _lastFoe = (mx, mz);
+            _lastFoeOwner = b.Owner; // AiPlayer.Finish.cs
             if (b.Def.Kind == BuildingKind.TownHall) _hallSeen = tick;
         }
         _forget.Clear();
@@ -247,7 +248,11 @@ public sealed partial class AiPlayer
             else if (vision.Sees(Player, k.X, k.Z) && (sim.Buildings.Get(id) is not { } b || b.Owner != k.Owner))
                 _forget.Add(id); // seen gone (or taken)
         }
-        foreach (int id in _forget) _known.Remove(id);
+        foreach (int id in _forget)
+        {
+            if (_known[id] is { Kind: BuildingKind.TownHall } gone) KnewTown(gone); // AiPlayer.Finish.cs
+            _known.Remove(id);
+        }
 
         var u = sim.Units;
         for (int i = 0; i < u.Count; i++)
@@ -403,14 +408,14 @@ public sealed partial class AiPlayer
     private (int X, int Z)? SearchGoal(Simulation sim, int hx, int hz, int x, int z)
     {
         var w = sim.World;
-        var guesses = HallGuesses(sim, hx, hz);
+        var guesses = LiveGuesses(sim, HallGuesses(sim, hx, hz)); // AiPlayer.Finish.cs
         // A rival's hidden village is not seen from afar: a place is looked at only by going there.
         bool hidden = RivalHides(sim);
         foreach (var g in guesses)
             if (!_scouted.Contains(g) && (hidden || sim.Vision.At(Player, g.X, g.Z) == Sight.Unseen)) return g;
         // In a free-for-all, the ground round each guess first (AiPlayer.Finish.cs).
         if (AroundGuesses(sim, guesses, x, z) is { } round) return round;
-        var near = _lastFoe ?? (guesses.Count > 0 ? guesses[0] : (hx, hz));
+        var near = LastFoe(sim) ?? (guesses.Count > 0 ? guesses[0] : (hx, hz));
         (int X, int Z)? best = null;
         long bestD = long.MaxValue;
         for (int gz = ScoutGrid / 2; gz < w.SizeZ; gz += ScoutGrid)
@@ -1015,6 +1020,8 @@ public sealed partial class AiPlayer
         }
         long tick = sim.Tick;
         bool seen = sim.Vision.At(Player, gx, gz) != Sight.Unseen;
+        // Looking for a hidden village, a place is looked at only by going there (AiPlayer.Finish.cs).
+        if (HiddenSearch(sim)) seen = WaveLooked(sim, gx, gz, cx, cz);
         if (seen || tick - _seekSent > SeekGiveUpTicks)
         {
             if (!seen) _scouted.Add((gx, gz)); // it cannot get there

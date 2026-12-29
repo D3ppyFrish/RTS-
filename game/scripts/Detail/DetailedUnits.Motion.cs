@@ -114,6 +114,8 @@ public partial class DetailedUnits
         public JellyMotion Jelly;
         /// <summary>Dead, or asleep (<see cref="Asleep"/>): how it falls.</summary>
         public Death? Death;
+        /// <summary>Not dead but knocked off its feet, as <see cref="Death"/> has it going over: how it lies there and gets up again (see <c>DetailedUnits.Downs.cs</c>).</summary>
+        public Downed? Down;
         /// <summary>
         /// One of a siege engine's crew (see <c>DetailedUnits.Crew.cs</c>): where its fists are on its -x and its +x side (in
         /// the world, metres) and how far they are brought there (0..1), how far it stoops (radians), how deep it bends
