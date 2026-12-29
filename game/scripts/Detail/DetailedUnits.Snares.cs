@@ -327,15 +327,18 @@ public partial class DetailedUnits
     }
 
     /// <summary>Notes where the body of one that is held is.</summary>
-    private void AddTie(Rig rig, Skel sk, in Motion m, int id, in Hands hands)
+    private void AddTie(Rig rig, Skel sk, in Motion m, int id, in Hands hands) => Tied.Add(BodyOf(sk, m.Snare, id, in hands));
+
+    /// <summary>Where the body of one on two legs is, as it was placed.</summary>
+    private static Tie BodyOf(Skel sk, in Snare snare, int id, in Hands hands)
     {
         var chest = hands.Chest;
         float wide = 0.5f * MathF.Abs(sk.Arm[0].Root.X - sk.Arm[1].Root.X);
         if (!sk.HasArm[0] || !sk.HasArm[1] || wide <= 0.01f) wide = 0.14f * sk.Height;
         // (A cloak or a pack is in the measure of its back: a body is no deeper than it is wide.)
         float deep = Math.Clamp(0.45f * (sk.FrontZ - sk.RearZ), 0.55f * wide, wide);
-        Tied.Add(new Tie(id, m.Snare, hands.Foot0, hands.Knee0, hands.Foot1, hands.Knee1, hands.Hips, hands.Waist, hands.Breast,
+        return new Tie(id, snare, hands.Foot0, hands.Knee0, hands.Foot1, hands.Knee1, hands.Hips, hands.Waist, hands.Breast,
             sk.Weapon == 0 ? hands.Weapon : hands.Free, sk.Weapon == 0 ? hands.Free : hands.Weapon, hands.Mouth,
-            chest.Of(0f, 0f, 1f), chest.Of(1f, 0f, 0f), wide, deep, sk.Height, false));
+            chest.Of(0f, 0f, 1f), chest.Of(1f, 0f, 0f), wide, deep, sk.Height, false);
     }
 }

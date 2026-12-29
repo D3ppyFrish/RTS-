@@ -1119,6 +1119,26 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   to 1, so that one thing goes over into the next. `--camp-folk=off` leaves the camps empty; `--lab=rest:MODELS` puts a
   model through all of it (`camp_folk`, `folk_sat`, `folk_talking`, `folk_asleep`, `folk_walking`, `folk_waving`,
   `folk_bowed`, `folk_pointed`, `folk_cups`, `folk_juggled`, `wagons_at` in `print`).
+- **The hive's own ways** (`UnitRenderer.Hive.cs`, `Detail/DetailedUnits.Hive.cs`, `CombatRenderer.Hive.cs`): one of the
+  Deepfolk that came up out of the ground used to stand there already, and one that molted shivered and went pale. Now the
+  swarm bursts out: the ground breaks, clods, turf and dust fly, and each is flung up out of the hole with its legs
+  tucked, comes down with them spread, and is off, one just after the other (`HiveMotion`, `Motion.Sprung`,
+  `DrawHive`). A molt is a molt (`Motion.Molt`): it plants its feet and hunches, its shell splits down the back
+  (`Husk` in `DetailShader`), and it heaves itself up out of it a bit at a time, milky and wet (`Fresh`), draws its legs
+  out and steps down in front. The empty shell stays where it was for 24 seconds and then crumbles (`DrawHusks`, at
+  most 64). It hardens and gets its colours back as the rules' soft time runs out. The rules are as they were, and go by
+  the same clock. It is heard (`Sfx.HiveBurst`, `Sfx.ShellSplit`). `--hive=off` has them as they used to be;
+  `--lab=hive:MODELS` puts a row through both. `print` gives `hive_sprang`, `hive_leaps`, `hive_bursts`, `shells_shed`,
+  `shells_now`, `shells_most`, `molt_heaves` and `shell_scraps`; `scripts/ui-deepfolk-screenshots.sh` and
+  `scripts/ui-molt-screenshots.sh` check them.
+- **Taking root** (`UnitRenderer.Rooting.cs`, `Detail/DetailedUnits.Rooting.cs`, `CombatRenderer.Rooting.cs`): a treant
+  or an elder treant that stands its ground stamps one foot into the earth and then the other, and roots push out from
+  both, snaking over the ground and down into it (`RootSkel`, `Motion.Rooted`, `DrawRooting`). While it is hurt, green
+  light runs in along them and up its legs. With nobody to fight it settles: its arms go up into boughs, its head bows
+  and it sways as a tree does (`Motion.Settled`). Sent on, it tears itself loose and the roots lash back in with the
+  earth still on them. It is heard (`Sfx.RootGrip`, `Sfx.TearFree`). `--rooting=off` has them only stand there, as they
+  used to; `--lab=root:MODELS` puts a row through it. `print` gives `took_root`, `roots_torn`, `rooted_now`,
+  `like_trees`, `roots_out`, `roots_ripped` and `sap_runs`; `scripts/ui-elves-screenshots.sh` checks them.
 - **Fires and smoke** (`Ambience.Fire.cs`): every fire that stays where it is (torches, fire pits, camp fires, wardfires,
   burning woods and buildings, the breaches of buildings hit hard) and every column of smoke was a stepped pixel flame on
   a card and a string of grey cubes. Now a flame is made in the shader from soft noise climbing through it (`FireNoise`,

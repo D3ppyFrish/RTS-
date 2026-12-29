@@ -799,8 +799,8 @@ All the numbers are first guesses for playtesting.
   burrowers shed their shells when badly hurt (a quarter of their hit points or less). A molting unit stops where it
   stands, drops whatever it was doing and does not fight; over 15 seconds it heals back to full, a little each tick,
   and orders given meanwhile wait until it is done. Then it is soft for 30 seconds. While molting and soft it has no
-  armour, every hit on it deals half as much again, and (soft) it walks at 60% of its speed; it is drawn pale until
-  its new shell hardens. A hurt unit that can molt, standing idle and out of the fight for the recovery delay (10
+  armour, every hit on it deals half as much again, and (soft) it walks at 60% of its speed; it is drawn heaving
+  itself out of its old shell, which stays behind, and pale until its new one hardens. A hurt unit that can molt, standing idle and out of the fight for the recovery delay (10
   seconds), molts by itself. A swarm that can pull back and cover its molting units can turn a near loss into a second
   wave. The numbers are `molt` in `data/roles.json`, first guesses for playtesting. Computer players at every level
   take a badly hurt unit that can molt out of their army: with a rival soldier they see within 10 columns of it they
@@ -4265,7 +4265,8 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   - **Taking root** (`"rooted"`, `UnitDef.Rooted`, `CombatSystem.TakenRoot`): a treant that has not moved since its last
     once-a-second look has taken root, and heals 3% of its hit points a second even in a fight (or the usual rate out of
     the fight, if faster). One that is walking, chasing or being pushed does not, so a treant left to hold a gap mends as
-    it holds it. The unit panel says "rooted".
+    it holds it. Its roots are drawn running out from its feet, with green light in them while it mends, and the unit
+    panel says "rooted".
   - **Falling as a tree** (`"fallsAsTree"`, `UnitDef.FallsAsTree`, `SpellSystem.GrowTreeAt`): where a treant dies a
     full-grown tree springs up on the tree-grid square it lay on, as Grow Forest grows one, if that square has room (no
     building, water, unit or anything else in the way); where only units stand on it (riders crowding round the treant

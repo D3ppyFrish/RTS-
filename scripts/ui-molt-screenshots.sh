@@ -2,8 +2,8 @@
 # Scripted-input screenshot test for Molting (issue #153), in test mode playing the Deepfolk: you get every tech
 # (Molting among them). Four skitterlings and three spitters are put down on open grass, sent walking west (so none
 # molts by itself, as an idle one would), and wounded down to a fifth of their life (test mode's Wound). Selected,
-# Ctrl+M has them molt: they stop and shudder, pale, healing back to full; after 15 seconds they are whole again but
-# soft (still pale) and walk on. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
+# Ctrl+M has them molt: they stop, their shells split down the back and they heave themselves up out of them, healing
+# back to full; after 15 seconds they are whole again but soft (still pale) and walk on, their empty shells left behind. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-molt-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/molt}")"
@@ -42,7 +42,10 @@ wait 3
 camera 164,400 330 35 12
 wait 3
 shot $OUT/ui-molt-molting.png
-ticks 260
+ticks 90
+wait 3
+shot $OUT/ui-molt-heaving.png
+ticks 170
 print
 ticks 20
 camera 160,400 330 35 14
@@ -61,5 +64,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[1]}" molting)" -ge 5 ] || fail "the wounded hive units did not molt on Ctrl+M: ${UI[1]}"
 [ "$(field "${UI[2]}" molting)" -eq 0 ] || fail "still molting after 15 seconds: ${UI[2]}"
 [ "$(field "${UI[2]}" soft)" -ge 5 ] || fail "the molted units are not soft: ${UI[2]}"
-[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 2 ] || fail "missing screenshots"
+[ "$(field "${UI[2]}" shells_shed)" -ge 5 ] && [ "$(field "${UI[2]}" shells_now)" -ge 5 ] || fail "they left no empty shells: ${UI[2]}"
+[ "$(field "${UI[2]}" molt_heaves)" -ge 20 ] && [ "$(field "${UI[2]}" shell_scraps)" -ge 5 ] || fail "they were not drawn heaving themselves out of their shells: ${UI[2]}"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 3 ] || fail "missing screenshots"
 echo "UI molt screenshot test OK: $OUT"
