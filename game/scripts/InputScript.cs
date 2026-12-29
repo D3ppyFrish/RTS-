@@ -1306,16 +1306,18 @@ public sealed class InputScript
                 return true;
             }
             case "break":
+            case "frighten":
             {
                 // break OWNER: every soldier of that player (by number) broken and running on its last hit point, so the
                 // next enemy blow takes it prisoner (test mode scripts only; Units/PrisonerSystem.cs).
+                // frighten OWNER: their nerve goes, unhurt as they are, and they run by the rules (UnitRenderer.Panic.cs).
                 var sim = main.Sim;
                 if (sim == null || parts.Length < 2) return true;
                 int owner = int.Parse(parts[1], CultureInfo.InvariantCulture);
                 var ids = new System.Collections.Generic.List<int>();
                 for (int i = 0; i < sim.Units.Count; i++)
                     if (sim.Units.Owner[i] == owner && sim.Combat.Soldier(i)) ids.Add(sim.Units.Id[i]);
-                if (ids.Count > 0) sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, ids.ToArray(), SandboxAction.Break));
+                if (ids.Count > 0) sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, ids.ToArray(), parts[0] == "break" ? SandboxAction.Break : SandboxAction.Frighten));
                 return true;
             }
             case "valor":

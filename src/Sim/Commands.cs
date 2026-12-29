@@ -1307,6 +1307,8 @@ public enum SandboxAction : byte
     /// (see <see cref="Units.PrisonerSystem"/>), or kills it.
     /// </summary>
     Break,
+    /// <summary>Its nerve gone but not a scratch on it: it breaks and runs by the rules at once, if it is one that can.</summary>
+    Frighten,
 }
 
 /// <summary>Test mode: does the action to the units (by id), whoever owns them.</summary>
