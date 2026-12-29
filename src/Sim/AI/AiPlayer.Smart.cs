@@ -1277,6 +1277,7 @@ public sealed partial class AiPlayer
                 {
                     issue(new TrainCommand(Player, b.Id, d.Id));
                     mine[(int)d.Role]++;
+                    TrainedCaster(sim, d);
                     if (Hard) Spend(d.Cost);
                     trained = true;
                 }
@@ -1325,6 +1326,14 @@ public sealed partial class AiPlayer
     /// </summary>
     private long Weight(Simulation sim, UnitDef def, int[] seen, int[] mine)
     {
+        long w = UnitWeight(sim, def, seen, mine);
+        // With mana to spare (AiPlayer.Surplus.cs) the units paid in mana come more often: it is what the Fey have most of.
+        return def.Mana > 0 && def.Role != UnitRole.Caster && w > 0 && ManaRich(sim) ? Math.Max(1, w * RichManaPercent / 100) : w;
+    }
+
+    /// <summary>The weight of a unit type as <see cref="Weight(Simulation, UnitDef, int[], int[])"/>, mana to spare aside.</summary>
+    private long UnitWeight(Simulation sim, UnitDef def, int[] seen, int[] mine)
+    {
         // Rams only against walls and gates (they go at nothing else), and catapults counted without them.
         if (def.Ram) return KnowsWalls(sim) && Rams(sim) < RamsWanted ? 3 : 0;
         if (def.Drums != null) return Drummers(sim) < DrummersWanted ? 3 : 0; // one goes with each wave
@@ -1332,6 +1341,8 @@ public sealed partial class AiPlayer
         if (def.Mana > sim.Economy.Player(Player).Mana) return 0; // the Fey's wisps and enchanters: once it has the mana
         if (def.SiegeTower) return KnowsWalls(sim) && SiegeTowers(sim) < SiegeTowersWanted ? 3 : 0;
         if (def.Role == UnitRole.Siege) return mine[(int)UnitRole.Siege] - Rams(sim) - SiegeTowers(sim) < 2 ? 2 : 0;
+        // Casters it keeps in the army once they have a use, retrained as they fall (AiPlayer.Casters.cs).
+        if (CasterShort(sim, def, mine)) return CasterWeight;
         long w = Weight(sim, def.Role, seen, mine);
         if (Skilled && sim.Combat.Teamwork) w = PairUp(def.Role, mine, w); // the other half of a combo pair (CombatSystem.Combos.cs)
         if (!Hard || w == 0 || def.Role is UnitRole.Sapper or UnitRole.Siege) return w;
@@ -1340,11 +1351,18 @@ public sealed partial class AiPlayer
         long worth = Power(def, def.MaxHp) * Price(line) * 100 / Math.Max(1, Power(line, line.MaxHp) * Price(def));
         w = w * Math.Clamp(worth, LeastWorthPercent, MostWorthPercent) / 100;
         // Hard keeps a mixed army: a role that is already over half of its soldiers counts for half.
+        int soldiers = SoldiersIn(mine);
+        if (soldiers >= MixedArmyFrom && mine[(int)def.Role] * 2 > soldiers) w /= 2;
+        return Math.Max(1, w);
+    }
+
+    /// <summary>Its soldiers among its units counted by role (see <see cref="TrainCounts"/>): all but workers, haulers, traders, boats and monsters.</summary>
+    private static int SoldiersIn(int[] mine)
+    {
         int soldiers = 0;
         for (int r = 0; r < mine.Length; r++)
             if ((UnitRole)r is not (UnitRole.Worker or UnitRole.Hauler or UnitRole.Trader or UnitRole.Boat or UnitRole.Monster)) soldiers += mine[r];
-        if (soldiers >= MixedArmyFrom && mine[(int)def.Role] * 2 > soldiers) w /= 2;
-        return Math.Max(1, w);
+        return soldiers;
     }
 
     /// <summary>

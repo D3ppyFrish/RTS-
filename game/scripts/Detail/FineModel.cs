@@ -224,9 +224,11 @@ public static class DetailShader
     /// flushed red (a swarm's frenzy, a blood rage), as the plain unit shader draws them too; and the cold light of a
     /// haunted ruin's shade; stone creeping up from the feet as a basilisk's stare takes a unit (<see cref="Stone"/>,
     /// plus how far: 1 is a statue). Charred: burnt black in patches, that much of it; Burning: the same with the fire still
-    /// eating its way along their edges (DetailedUnits.Burns.cs). <see cref="Whole"/> paints a part in the instance's colour alone, to see how it is rigged.
+    /// eating its way along their edges (DetailedUnits.Burns.cs). Husk: the dry, hollow shell one of the hive has molted out
+    /// of, split down its back, that much of it crumbled away; Fresh: the new body, milky and wet, not yet hard
+    /// (DetailedUnits.Hive.cs). <see cref="Whole"/> paints a part in the instance's colour alone, to see how it is rigged.
     /// </summary>
-    public const float Pale = 2f, Sick = 4f, Flushed = 6f, Ghostly = 8f, Stone = 10f, Charred = 12f, Burning = 14f, Whole = 16f;
+    public const float Pale = 2f, Sick = 4f, Flushed = 6f, Ghostly = 8f, Stone = 10f, Charred = 12f, Burning = 14f, Whole = 16f, Husk = 18f, Fresh = 20f;
 
     public const string Code = @"
 shader_type spatial;
@@ -262,6 +264,10 @@ varying float v_stone_h;
 // How much of it is burnt black, and whether the fire is still at the edges of that (see Charred and Burning).
 varying float v_char;
 varying float v_embers;
+// Whether it is an empty shell and how much of that has crumbled, and how soft and new it is (see Husk and Fresh).
+varying float v_husk;
+varying float v_gone;
+varying float v_fresh;
 // The blood on this part (DetailedUnits.Gore.cs): how much, the pattern it lies in, how it lies (0 soaked in, 1 on a blade,
 // 2 spattered, 3 soaked in and still running), and where on the part as it was made this is, so that it stays where it is
 // on the skin.
@@ -311,15 +317,19 @@ void vertex() {
     v_smooth = UV.y;
     v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
     float wash = INSTANCE_CUSTOM.a;
-    int kind = wash > 1.5 && wash < 15.5 ? int(floor(wash * 0.5)) : 0;
+    int kind = wash > 1.5 && (wash < 15.5 || wash > 17.5) ? int(floor(wash * 0.5)) : 0;
     v_wash = kind == 1 ? vec3(0.93, 0.86, 0.74) : kind == 2 ? vec3(0.52, 0.62, 0.22) : kind == 3 ? vec3(0.86, 0.16, 0.10) : vec3(0.64, 0.78, 0.76);
     v_washed = kind > 0 && kind < 5 ? clamp(wash - float(kind) * 2.0, 0.0, 1.0) : 0.0;
-    v_char = kind > 5 ? clamp(wash - float(kind) * 2.0, 0.0, 1.0) : 0.0;
+    v_char = kind == 6 || kind == 7 ? clamp(wash - float(kind) * 2.0, 0.0, 1.0) : 0.0;
     v_embers = kind == 7 ? 1.0 : 0.0;
     v_ghost = kind == 4 ? 1.0 : 0.0;
     v_stone = kind == 5 ? 1.0 : 0.0;
     v_stone_line = wash > 10.9995 ? 100.0 : (wash - 10.5) * 8.0;
     v_stone_h = v_world_y - MODEL_MATRIX[3].y;
+    v_husk = kind == 9 ? 1.0 : 0.0;
+    v_gone = kind == 9 ? clamp(wash - 18.0, 0.0, 1.0) : 0.0;
+    v_fresh = kind == 10 ? clamp(wash - 20.0, 0.0, 1.0) : 0.0;
+
 }
 void fragment() {
     if (v_world_y > slice_y) discard;
@@ -401,6 +411,25 @@ void fragment() {
         metal *= 1.0 - stone;
         emit *= 1.0 - stone;
     }
+    if (v_husk > 0.5) {
+        // Dry as parchment, thin enough at the edges for the light to come through, open in a ragged slit where whoever
+        // wore it got out; crumbling, it goes in holes that eat into one another.
+        float n = 0.62 * blotch(v_rest * 13.0 + 2.0) + 0.38 * blotch(v_rest * 41.0 + 5.0);
+        float slit = abs(v_rest.x) - 0.075 * (0.35 + 0.9 * n);
+        if (v_nrm.y > 0.05 && slit < 0.0) discard;
+        if (n < v_gone * 1.12 - 0.1) discard;
+        float grey = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(vec3(0.40, 0.27, 0.14), vec3(0.84, 0.72, 0.49), smoothstep(0.05, 0.55, grey + 0.35 * (n - 0.5))) * shade;
+        float torn = v_nrm.y > 0.05 ? 1.0 - smoothstep(0.0, 0.02, slit) : 0.0;
+        col = mix(col, vec3(0.93, 0.86, 0.68), 0.7 * max(torn, 1.0 - smoothstep(0.0, 0.05, n - v_gone * 1.12 + 0.1)));
+    }
+    if (v_fresh > 0.0) {
+        // The colours of its new shell show through the milk of it as it hardens, the thin of its legs and jaws last.
+        float grey = dot(col, vec3(0.299, 0.587, 0.114));
+        vec3 milk = mix(vec3(0.80, 0.62, 0.55), vec3(0.97, 0.91, 0.82), smoothstep(0.0, 0.5, grey)) * shade;
+        col = mix(col, milk, 0.76 * v_fresh);
+        rough = mix(rough, 0.22, v_fresh);
+    }
     if (v_char > 0.004) {
         // Burnt in from where it caught, patch by patch, until there is no other colour left on it: black, ash grey where
         // it has cracked. Round each patch it is singed brown, and while it burns the edge glows.
@@ -453,7 +482,7 @@ void fragment() {
         col *= 1.0 + pop * (0.22 * max(v_nrm.y, 0.0) - 0.25 * max(-v_nrm.y, 0.0));
         // A rim of light in the owner's colour on the faces turned away from the camera.
         float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
-        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop * rim_light * (1.0 - v_ghost) * (1.0 - 0.8 * v_char) * (1.0 - 0.75 * wet) * (1.0 - 0.8 * stone);
+        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop * rim_light * (1.0 - v_ghost) * (1.0 - 0.8 * v_char) * (1.0 - 0.75 * wet) * (1.0 - 0.8 * stone) * (1.0 - v_husk);
         // A shade is lit from within by a cold light, brightest where its edges thin out, that runs up it in bands.
         if (v_ghost > 0.0) emit += vec3(0.42, 0.72, 0.70) * v_washed * (0.10 + rim * (0.75 + 0.35 * sin(v_world_y * 7.0 - TIME * 2.6)));
     }
@@ -475,7 +504,7 @@ void fragment() {
         .Replace("render_mode cull_back;", "render_mode cull_disabled;")
         .Replace("    v_col = COLOR;\n    v_local = VERTEX;", @"    v_col = CUSTOM0;
     // Looking at how a model is rigged: the whole part in the instance's colour, by how light it is.
-    if (INSTANCE_CUSTOM.a > 15.5) v_col = vec4(vec3(0.45 + 0.55 * dot(CUSTOM0.rgb, vec3(0.3333))), 0.0);
+    if (INSTANCE_CUSTOM.a > 15.5 && INSTANCE_CUSTOM.a < 17.5) v_col = vec4(vec3(0.45 + 0.55 * dot(CUSTOM0.rgb, vec3(0.3333))), 0.0);
     float follow = clamp(UV.y - 1.0, 0.0, 1.0);
     if (follow > 0.0) {
         vec4 back = normalize(mix(vec4(0.0, 0.0, 0.0, 1.0), COLOR, follow));

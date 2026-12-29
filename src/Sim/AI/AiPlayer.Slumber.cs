@@ -7,7 +7,7 @@ namespace Rts.Sim.AI;
 
 // Enchanted sleep (the Fey's enchanters, see "The Fey" in docs/rules.md), at every level. Each of its ready enchanters
 // with the mana for it casts a sleep on the rival soldiers it sees within its range: on the one of them whose sleep would
-// catch the most of them, if that is at least SleepLeast. Asleep, they neither strike nor walk, and the Fey's light
+// catch the most of them, if that is at least SleepLeast (RichSleepLeast with mana to spare, see AiPlayer.Surplus.cs). Asleep, they neither strike nor walk, and the Fey's light
 // troops cut them down one by one.
 public sealed partial class AiPlayer
 {
@@ -25,8 +25,12 @@ public sealed partial class AiPlayer
     /// <summary>Times its enchanters stepped up to cast a sleep.</summary>
     public int SleepSteps { get; private set; }
 
-    /// <summary>True while enchanter <paramref name="id"/> is stepping up to cast a sleep: no other errand takes it off it.</summary>
-    private bool SteppingToSleep(Simulation sim, int id) => _sleepStep.TryGetValue(id, out long at) && sim.Tick - at < SleepStepTicks;
+    /// <summary>
+    /// True while caster <paramref name="id"/> is stepping up to cast a sleep, or (see AiPlayer.Surplus.cs) a pall or a
+    /// curse: no other errand takes it off it.
+    /// </summary>
+    private bool SteppingToSleep(Simulation sim, int id) =>
+        (_sleepStep.TryGetValue(id, out long at) && sim.Tick - at < SleepStepTicks) || SteppingToCast(sim, id);
 
     /// <summary>Sleeps its enchanters have cast on rival soldiers.</summary>
     public int SleepsCast { get; private set; }
@@ -39,6 +43,7 @@ public sealed partial class AiPlayer
         var rules = sim.Content.Combat.Slumber;
         int mana = sim.Economy.Player(Player).Mana;
         if (mana < rules.Mana) return;
+        int least = ManaRich(sim) ? RichSleepLeast : SleepLeast;
         List<int>? soldiers = null;
         for (int i = 0; i < u.Count && mana >= rules.Mana; i++)
         {
@@ -60,7 +65,7 @@ public sealed partial class AiPlayer
                     soldiers.Add(e);
                 }
             }
-            if (soldiers.Count < SleepLeast) return;
+            if (soldiers.Count < least) return;
             int cx = u.X[i].FloorToInt(), cz = u.Z[i].FloorToInt();
             long range2 = (long)rules.Range * rules.Range, radius2 = (long)rules.Radius * rules.Radius;
             long reach2 = (long)(rules.Range + SleepStep) * (rules.Range + SleepStep);
@@ -76,10 +81,10 @@ public sealed partial class AiPlayer
                 if (d2 <= range2) { if (caught > best) (best, bx, bz) = (caught, sx, sz); }
                 else if (caught > far) (far, fx, fz) = (caught, sx, sz);
             }
-            if (best < SleepLeast)
+            if (best < least)
             {
                 // None in range, but a bunch a little further off: it steps up to the edge of its range of them.
-                if (far >= SleepLeast && (sim.Tick - _sleepStep.GetValueOrDefault(u.Id[i], long.MinValue / 2)) >= SleepStepTicks)
+                if (far >= least && (sim.Tick - _sleepStep.GetValueOrDefault(u.Id[i], long.MinValue / 2)) >= SleepStepTicks)
                 {
                     _sleepStep[u.Id[i]] = sim.Tick;
                     long dx = cx - fx, dz = cz - fz, d = Math.Max(1, IntMath.ISqrt(dx * dx + dz * dz));

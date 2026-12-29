@@ -1077,6 +1077,8 @@ void fragment() {
         FindDowns();
         FindFrights();
         FindSnares();
+        FindRooters();
+        HiveMoments.Clear();
         FindBurns();
         FindMeetings();
         bool detailed = DetailedUnits.Enabled;
@@ -1266,10 +1268,16 @@ void fragment() {
             float yaw = _yawById[id];
             // Molting: it shudders where it stands, its shell splitting, and is drawn pale until the new one hardens.
             float pale = 0f;
+            bool molts = false;
             if (u.Molting[i] > 0)
             {
-                yaw += Mathf.Sin(_time * 30f + id) * 0.15f;
-                y -= 0.08f;
+                // (Close up it climbs out of the old one: see UnitRenderer.Hive.cs.)
+                molts = Hive && _detail.Sheds(_modelByOwnerDef[LookOwner(i) & 7][LookDef(i)]);
+                if (!molts)
+                {
+                    yaw += Mathf.Sin(_time * 30f + id) * 0.15f;
+                    y -= 0.08f;
+                }
                 pale = 0.75f;
             }
             else if (u.Soft[i] > 0) pale = 0.6f;
@@ -1561,6 +1569,8 @@ void fragment() {
                 GoreMotion(i, id, def, delta, !drawnBefore, ref mo);
                 ClimbMotion(climb, at.Y, model, ref mo);
                 TailMotion(i, id, yaw, alpha, team, ref mo);
+                HiveMotion(i, id, alpha, model, yaw, team, ref at, ref mo);
+                RootMotion(i, id, def, model, at, yaw, pace, delta, climb != null || down != null || mo.Asleep || snare.Any || u.Aboard[i] != 0, ref mo);
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
                 {
                     // A ship drawn in its parts from too far off for its crew to be: they are still seen aboard.
@@ -1614,12 +1624,13 @@ void fragment() {
         for (int k = 0; k < Posers.Count && detailed && camera != null; k++)
         {
             var poser = Posers[k];
+            _labShove = Vector3.Zero;
             var (mo, round) = PoseOf(poser, k);
             if (mo.Snare.Any) _held.Add((-1000 - k - 100000 * (round & 1), mo.Snare, poser.At + new Vector3(0f, mo.Lifted, 0f), poser.Yaw, poser.At.Y, _detail.Tall(poser.Model), _detail.OnFourLegs(poser.Model)));
             if (mo.Burn.Any)
                 AddBurning(poser.Moves == null ? -1000 - k - 100000 * (round & 1) : -1000 - k, mo.Burn, poser.At, poser.Yaw, poser.Model, new Vector3(MathF.Sin(poser.Yaw), 0f, MathF.Cos(poser.Yaw)) * (mo.Speed * bs));
             // A new id each round, so it stands up again at once rather than easing up off the ground.
-            _detail.Add(poser.Model, poser.At + new Vector3(0f, mo.Lifted, 0f), poser.At.DistanceSquaredTo(eye), poser.Yaw, poser.Team, in mo, _time, poser.Moves == null ? -1000 - k - 100000 * (round & 1) : -1000 - k);
+            _detail.Add(poser.Model, poser.At + new Vector3(0f, mo.Lifted, 0f) + _labShove, poser.At.DistanceSquaredTo(eye), poser.Yaw, poser.Team, in mo, _time, poser.Moves == null ? -1000 - k - 100000 * (round & 1) : -1000 - k);
         }
         foreach (var e in Extras)
         {
@@ -1631,6 +1642,8 @@ void fragment() {
         AddDens();
         foreach (var (node, lair) in _dens) node.Visible = !lair.Used && _fog.HasSeen(lair.X, lair.Z); // a used den is gone
 
+        // Old shells the hive has climbed out of (UnitRenderer.Hive.cs).
+        DrawHusks(alpha, detailed && camera != null, eye);
         // Tails shed, thrashing where they fell (Detail/DetailedUnits.Tails.cs).
         if (detailed && camera != null) _detail.DrawLooseTails(eye, at => InView(at) && _fog.Sees(Mathf.FloorToInt(at.X / bs), Mathf.FloorToInt(at.Z / bs)));
 
@@ -1894,6 +1907,15 @@ void fragment() {
                 if (kind == DetailedUnits.SnareKind.Sand) mo.Lifted = -held * SandStuck * (_detail.HeightOf(p.Model) / 0.97f) * ChunkMesher.BlockSize * (0.55f + 0.45f * Mathf.SmoothStep(3f, 4f, u));
                 return (mo, 0);
             }
+            case "hive":
+                // Up out of the ground, then out of its old shell (UnitRenderer.Hive.cs).
+                LabHive(t, in p, k, ref mo);
+                return (mo, 0);
+            case "root":
+                // Up, rooted, settled, set upon, and on (UnitRenderer.Rooting.cs).
+                LabRoot(t, in p, k, ref mo);
+                mo.Walk = Mathf.PosMod(t * LabSpeed / ChunkMesher.BlockSize / _detail.StrideBlocks(p.Model) * Mathf.Tau, Mathf.Tau);
+                return (mo, 0);
             case "burn":
             {
                 // On fire (UnitRenderer.Burns.cs): the first in the row stands and beats it out, the next runs with it, the

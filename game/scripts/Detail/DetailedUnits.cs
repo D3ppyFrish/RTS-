@@ -485,13 +485,14 @@ public partial class DetailedUnits : Node3D
     {
         Drawn = 0;
         DrawnFine = 0;
-        _washedNow = _asleepNow = _glaringNow = 0;
+        _washedNow = _asleepNow = _glaringNow = _shellsNow = 0;
         _bloodiedNow = _redBladesNow = _limpingNow = _clutchingNow = 0;
         Stumps.Clear();
         _delta = Math.Clamp(delta, 0.0001f, 0.1f);
         _frameNo++;
         Shafts.Clear();
         Tied.Clear();
+        TakenRoot.Clear();
         BeginBeasts();
         BeginCrawlers();
         BeginSerpents();

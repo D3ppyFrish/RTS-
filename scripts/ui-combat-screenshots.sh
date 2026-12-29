@@ -14,6 +14,8 @@ dotnet build game/Game.csproj -v q -nologo >/dev/null
 # Seed 1234, west of the map centre (the centre itself is the shadowed wilds' gloom forest): open, level
 # ground. With --battle=16 your army stands in two ranks at x 253..254, z 409..423 (a sapper at 254,415),
 # the enemy's at x 266..267, and the enemy house at 256..259 x 402..405. With the first, smaller trees (--trees=1).
+# The armies are the same, so yours are made Champions (valor): the order to attack lands a tick or two earlier or
+# later from one machine to the next, and by that alone an even fight ended anywhere from 14 enemies dead to 2.
 STEPS="
 wait 20
 camera 260,416 0 55 22
@@ -23,6 +25,7 @@ dragworld 248,g,406 257,g,427
 wait 2
 clickworld 254,g,415 shift
 key ctrl+2
+valor 2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000,2000
 wait 2
 print
 clickworld 254,g,415
@@ -61,10 +64,10 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[2]}" tool)" = Tunnel ] && [ "$(field "${UI[2]}" own)" -eq 1 ] || fail "no tunnel tool with the sapper: ${UI[2]}"
 [ "$(field "${UI[3]}" tunnelling)" -eq 1 ] && [ "$(field "${UI[3]}" tool)" = Select ] || fail "the sapper is not tunnelling: ${UI[3]}"
 [ "$(field "${UI[4]}" own)" -ge 12 ] && [ "$(field "${UI[4]}" fighting)" -ge 5 ] || fail "the army is not fighting: ${UI[4]}"
-# A real battle: at least 8 units fell on the two sides together, 3 or more of them enemies. (Who wins an
-# even fight depends on the frame the order lands on, which varies from run to run.)
-fell=$(( $(field "${UI[0]}" units) + $(field "${UI[0]}" enemies) - $(field "${UI[5]}" units) - $(field "${UI[5]}" enemies) ))
-[ "$fell" -ge 8 ] && [ "$(field "${UI[5]}" enemies)" -le "$(( $(field "${UI[0]}" enemies) - 3 ))" ] || fail "no real battle: ${UI[5]}"
+# A real battle: at least 8 of the 16 enemies fell to the better soldiers, whichever tick the order landed on (14 to 16
+# did, with it given up to 17 ticks later).
+fell=$(( $(field "${UI[0]}" enemies) - $(field "${UI[5]}" enemies) ))
+[ "$fell" -ge 8 ] || fail "no real battle ($fell enemies fell): ${UI[5]}"
 [ "$(field "${UI[5]}" tunnelling)" -eq 0 ] || fail "the tunnel is not finished: ${UI[5]}"
 [ "$(field "${UI[6]}" building)" = house ] || fail "the house is not selected: ${UI[6]}"
 h="$(field "${UI[6]}" health)"
