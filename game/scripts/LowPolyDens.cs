@@ -357,11 +357,9 @@ public static class LowPolyDens
 
     private static readonly Color OozeGreen = C(0.36f, 0.78f, 0.24f), OozeDeep = C(0.18f, 0.5f, 0.12f);
 
-    // Oozes: puddles of green slime round the pool, slimed stones, the bones of what they ate.
+    // Oozes: slimed stones round the pool, the bones of what they ate (the slime itself is OozeRenderer's).
     private static void Ooze(LowPolyKit k)
     {
-        k.Blob(V(-15.5f, 0.15f, -15f), V(3f, 0.25f, 2.4f), OozeGreen, sides: 9, rough: 0.2f);
-        k.Blob(V(15.5f, 0.15f, 14f), V(2.8f, 0.25f, 2.2f), OozeDeep, sides: 9, rough: 0.2f);
         k.Rock(V(15.5f, 1.4f, -14.5f), V(2f, 1.6f, 1.8f), GiantStoneDark, 0.3f, OozeGreen);
         k.Rock(V(-15.5f, 1f, 11.5f), V(1.8f, 1.2f, 1.6f), GiantStone, 0.3f, OozeDeep);
         BoneAt(k, V(-3.5f, 0.3f, 15.5f), V(-0.5f, 0.3f, 16.2f));
