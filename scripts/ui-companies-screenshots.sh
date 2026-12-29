@@ -55,6 +55,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 3 ] || fail "expected 3 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" companies)" -ge 2 ] || fail "the map should have mercenary camps: ${UI[0]}"
 [[ "$(field "${UI[0]}" company_at)" == *grey_cowls@264,393* ]] || fail "the Grey Cowls should camp east of the west start: ${UI[0]}"
+[ "$(field "${UI[0]}" camp_fires)" -ge 1 ] || fail "no flames on the camp fire: ${UI[0]}"
 [ "$(field "${UI[1]}" companies_hired)" -eq 1 ] || fail "the right click on the camp should hire the company: ${UI[1]}"
 [ "$(field "${UI[1]}" company_soldiers)" -ge 9 ] || fail "the company should stand up, captain and all: ${UI[1]}"
 [[ "$(field "${UI[1]}" alert_kinds)" == *CompanyHired* ]] || fail "the hire should come up as an alert: ${UI[1]}"

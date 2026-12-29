@@ -1106,6 +1106,23 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   them and `lookburning YAW PITCH DISTANCE [dead]` looks at the last. `print` gives `caught_fire`, `burnt_out`, `doused`,
   `burnt_dead`, `alight`, `most_alight`, `flames_beaten`, `on_fire`, `body_flames`, `burn_lights` and `steamed`;
   `scripts/ui-burn-screenshots.sh` checks them.
+- **Fires and smoke** (`Ambience.Fire.cs`): every fire that stays where it is (torches, fire pits, camp fires, wardfires,
+  burning woods and buildings, the breaches of buildings hit hard) and every column of smoke was a stepped pixel flame on
+  a card and a string of grey cubes. Now a flame is made in the shader from soft noise climbing through it (`FireNoise`,
+  one small picture made at start-up): slow noise bends it, quick noise parts it into tongues that lick up, tear off and
+  close again, red at the edge, orange, yellow at the heart, leaning with the wind. Sparks climb out of it and by night a
+  glow hangs round it; each is one more card of the same mesh (`FlameCard`, `SparkCard`, `GlowCard`), so all the fires
+  there are cost one draw, laid out four times a second and moved by the graphics card (`PlaceFires`). The colour is laid
+  on premultiplied: it covers a bright field and lights up a dark one. A flame that is one of many loses its foot in
+  those below it, so a wood alight is one blaze: `AddForestFires` gathers what burns into a flame for every two blocks a
+  side, bigger the more of them burn and highest over the top of the crown, growing as the fire takes hold and dying down
+  after, and shows none on the last few leaves, which are not drawn either (they used to hang in the air). A building's
+  flames stand on its own roof (`BuildingModels.RoofAt`: how high its model is there) or on what is left of it, and run
+  over it from one corner. Smoke is soft lumpy puffs cut out of the same noise, lit from above, that swell, turn and drift:
+  thin and grey over a hearth, dark, wide and high over a big fire, with the light of it on the first of them. Camp fires
+  burn on logs (they were an orange box) and wardfires burn pale blue (they were a cone): `ItemRenderer.Fires`. `print`
+  gives `fires`, `blaze_flames`, `camp_fires`, `fire_cards` and `smoke_puffs`; `ui-fire`, `ui-sack`, `ui-companies` and
+  `ui-haunt` check them.
 - **One astride a neck** (`DetailedUnits.Astride`): the giant rider is an orc sitting on a stone giant's shoulders,
   his legs hanging either side of its face, and a rig can carry such a rider as three bones more on the mount's
   chest: his body with his legs, turning about where he sits, his head on that, and his weapon arm with all it

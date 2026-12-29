@@ -21,8 +21,8 @@ public partial class Ambience
     /// <summary>The fires of camps and braziers (see <see cref="ItemRenderer.Fires"/>), which bring lights of their own.</summary>
     public IReadOnlyList<(Vector3 At, float Size, float Seed, bool Cold)>? CampFires { get; set; }
 
-    /// <summary>The cards of the fires and the puffs of smoke shown now, for the test scripts.</summary>
-    public string DescribeFires() => $"  fires={_fires.Count + _blazes.Count + (CampFires?.Count ?? 0)}  fire_cards={_cards}  smoke_puffs={_puffs}";
+    /// <summary>The fires, the flames of woods and buildings alight, the fires of camps and wardfires, and the cards and puffs of smoke they are drawn with, for <c>print</c>.</summary>
+    public string DescribeFires() => $"fires={_fires.Count} blaze_flames={_blazes.Count} camp_fires={CampFires?.Count ?? 0} fire_cards={_cards} smoke_puffs={_puffs}";
 
     private int _cards, _puffs;
     private float[] _cardData = Array.Empty<float>(), _puffData = Array.Empty<float>();
