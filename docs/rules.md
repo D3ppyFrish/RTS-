@@ -1592,6 +1592,12 @@ its commands played back ends the same. An order of the player's always comes fi
   order of the player's ends a worker's cover, and a worker the player sends to work stays at that work whatever
   danger comes, until it is done. Turning take cover off sends every worker taking cover back to work. The unit panel
   says "taking cover at the town hall until it is safe". All numbers are first guesses.
+- **Keeping clear of dens** (`AutomationSystem.Dens.cs`, found playtesting issue #702): automation sends no
+  automatic worker to gather a block when the straight way from the worker to it passes within a wild lair's guard
+  and 3 columns more (`DenMargin`) of a den the player has seen, whose lair is not cleared and whose pack is still
+  out. Herds of deer are not shunned, and once the monsters spare the player's workers (Beast lore) no den is. The
+  straight line is a guess at the way the worker walks. Before this, a governed town whose near woods were cut sent
+  worker after worker past the wolves by its start and lost one every 20 to 30 seconds.
 - **Supply rules** (`SupplyCommand`, the Keep stocked buttons of a selected storehouse or town hall,
   `EconomySystem.Supply.cs`): a storage building of yours can be told how much of each good to keep (25,
   50, 100 or 200 from the buttons; up to 500). Workers on supply duty there fetch the good it is shortest
