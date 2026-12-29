@@ -637,6 +637,11 @@ public partial class UnitRenderer : Node3D
                 case ComboKind.Pincer:
                     Knock(c.Target, c.By, 0.3f, 0f, since, 0.3f, fresh);
                     break;
+                // A rider's charge (CombatSystem.Charges.cs): those it knocks off their feet go down as every knockdown does
+                // (UnitRenderer.Downs.cs); one it cannot (a rider, a monster, a treant) is only shoved back.
+                case ComboKind.ChargeImpact when !c.Killed && !KnockedDownAt(c.Target, c.Tick):
+                    Knock(c.Target, c.By, 0.5f, 0.1f, since, 0.45f, fresh);
+                    break;
                 case ComboKind.Finisher when !c.Killed:
                 {
                     int by = u.IndexOf(c.By);
@@ -647,6 +652,14 @@ public partial class UnitRenderer : Node3D
             }
         }
         if (combos.Count > 0) _knockSeen = Math.Max(_knockSeen, combos[^1].Tick);
+    }
+
+    /// <summary>True if unit <paramref name="id"/> was knocked off its feet at <paramref name="tick"/> (CombatSystem.Knockdowns).</summary>
+    private bool KnockedDownAt(int id, long tick)
+    {
+        foreach (var k in _sim.Combat.Knockdowns)
+            if (k.Unit == id && k.Tick == tick) return true;
+        return false;
     }
 
     /// <summary>
@@ -2183,7 +2196,7 @@ void fragment() {
             float hop = 0f;
             if (!d.Bled && !def.Machine && !def.IsBoat && !def.SiegeTower)
                 foreach (var m in _sim.Combat.Combos)
-                    if (m.Kind == ComboKind.Finisher && m.Killed && m.Target == d.Id && Math.Abs(m.Tick - d.Tick) <= 1)
+                    if (m.Kind is ComboKind.Finisher or ComboKind.ChargeImpact && m.Killed && m.Target == d.Id && Math.Abs(m.Tick - d.Tick) <= 1)
                     {
                         (push, hop) = d.Ranged ? (0.9f, 0.3f) : (1.9f, 0.55f);
                         ComboThrown++;

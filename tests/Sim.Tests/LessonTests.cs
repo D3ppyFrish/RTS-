@@ -181,6 +181,9 @@ public class LessonTests
     public void LossesToOneKindOfTroopsMakeItThatRivalsBane()
     {
         var sim = OpenWorld();
+        // Lessons count the fallen: a charge's blow to morale makes more of the archers give up (prisoners, not deaths),
+        // which is not what this checks.
+        sim.Combat.Charges = false;
         var victims = Enumerable.Range(0, 8).Select(k => sim.SpawnUnit(0, "archer", 100 + k % 4 * 2, 60 + k / 4 * 2)).ToArray();
         var riders = Enumerable.Range(0, 8).Select(k => sim.SpawnUnit(1, "rider", 100 + k % 4 * 2, 70 + k / 4 * 2)).ToArray();
         RunUntil(sim, () => victims.Count(id => sim.Units.IndexOf(id) >= 0) <= 2, 90 * Tps);

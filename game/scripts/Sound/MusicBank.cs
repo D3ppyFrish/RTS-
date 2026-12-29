@@ -17,7 +17,7 @@ public enum MusicLayer
 }
 
 /// <summary>
-/// The music's stingers: one-off phrases played over it, in step with its beat and in the key of the bar they land in,
+/// The music's stingers: one-off phrases played over it, in step with its beat and written for the chord of the bar they land in,
 /// when something big happens near the camera (see <see cref="Sounds"/>).
 /// </summary>
 public enum Sting
@@ -80,7 +80,7 @@ public static class MusicBank
     };
 
     private static AudioStreamWav[]? _layers;
-    private static AudioStreamWav[]? _stings;
+    private static AudioStreamWav[][]? _stings;
 
     /// <summary>Milliseconds the music took to make, for the log.</summary>
     public static double BuildMs { get; private set; }
@@ -100,23 +100,37 @@ public static class MusicBank
 
     public static AudioStreamWav Layer(MusicLayer l) => _layers![(int)l];
 
-    public static AudioStreamWav StingOf(Sting s) => _stings![(int)s];
+    /// <summary>The stinger as written for the chord of the bar it lands in (see <see cref="StingChord"/>).</summary>
+    public static AudioStreamWav StingOf(Sting s, int bar) => _stings![(int)s][StingChord(bar)];
 
     /// <summary>Seconds each stinger lasts.</summary>
-    public static float StingSeconds(Sting s) => _rawStings![(int)s].Length / (float)Synth.Rate;
+    public static float StingSeconds(Sting s) => _rawStings![(int)s][0].Length / (float)Synth.Rate;
 
     /// <summary>The chord of a bar of the loop (for the stingers' key).</summary>
     public static (float Root, bool Minor) ChordAt(int bar) => Chords[((bar % Bars) + Bars) % Bars];
 
-    /// <summary>The root the stingers are written on (D).</summary>
+    /// <summary>The root the stingers are written round (D): each chord's root is folded to within half an octave of it.</summary>
     public const float StingRoot = D;
 
+    /// <summary>The loop's chords, each once, in the order they first come: the stingers are written for each of them.</summary>
+    private static readonly (float Root, bool Minor)[] StingChords = DistinctChords();
+
+    private static (float Root, bool Minor)[] DistinctChords()
+    {
+        var list = new System.Collections.Generic.List<(float Root, bool Minor)>();
+        foreach (var c in Chords) if (!list.Contains(c)) list.Add(c);
+        return list.ToArray();
+    }
+
+    /// <summary>Which of the written chords (<see cref="StingChords"/>) a stinger landing in this bar of the loop is played in.</summary>
+    public static int StingChord(int bar) => Array.IndexOf(StingChords, ChordAt(bar));
+
     private static float[][]? _raw;
-    private static float[][]? _rawStings;
+    private static float[][][]? _rawStings;
 
     /// <summary>The layers as written (for <see cref="MusicDemo"/>); null until <see cref="Make"/> has run.</summary>
     internal static float[][]? Raw => _raw;
-    internal static float[][]? RawStings => _rawStings;
+    internal static float[][][]? RawStings => _rawStings;
 
     /// <summary>Writes the music (about a second of work): safe off the main thread. Then <see cref="Finish"/>.</summary>
     public static void Make()
@@ -128,9 +142,18 @@ public static class MusicBank
         raw[1] = Synth.Normalize(Synth.Wrap(Tension(new Random(9002)), LoopSamples), 0.42f, fadeOut: false);
         raw[2] = Synth.Normalize(Synth.Wrap(Battle(new Random(9003)), LoopSamples), 0.5f, fadeOut: false);
         raw[3] = Synth.Normalize(Synth.Wrap(Climax(new Random(9004)), LoopSamples), 0.4f, fadeOut: false);
-        var stings = new float[Enum.GetValues<Sting>().Length][];
+        // Each stinger written in every chord of the loop: a chord's third (major or minor) is its own, so a stinger never
+        // sounds a major third over a minor chord or the other way round, and it keeps the music's tempo (no resampling).
+        var stings = new float[Enum.GetValues<Sting>().Length][][];
         foreach (Sting s in Enum.GetValues<Sting>())
-            stings[(int)s] = Synth.Normalize(MakeSting(s, new Random(9100 + (int)s)), 0.6f);
+        {
+            stings[(int)s] = new float[StingChords.Length][];
+            for (int c = 0; c < StingChords.Length; c++)
+            {
+                var (root, minor) = StingChords[c];
+                stings[(int)s][c] = Synth.Normalize(MakeSting(s, new Random(9100 + (int)s), Fold(root), minor), 0.6f);
+            }
+        }
         for (int l = 0; l < 4; l++)
         {
             float peak = 0;
@@ -160,8 +183,12 @@ public static class MusicBank
         Make();
         _layers = new AudioStreamWav[_raw!.Length];
         for (int l = 0; l < _raw.Length; l++) _layers[l] = Synth.Stream(_raw[l], loop: true);
-        _stings = new AudioStreamWav[_rawStings!.Length];
-        for (int s = 0; s < _rawStings.Length; s++) _stings[s] = Synth.Stream(_rawStings[s]);
+        _stings = new AudioStreamWav[_rawStings!.Length][];
+        for (int s = 0; s < _rawStings.Length; s++)
+        {
+            _stings[s] = new AudioStreamWav[_rawStings[s].Length];
+            for (int c = 0; c < _rawStings[s].Length; c++) _stings[s][c] = Synth.Stream(_rawStings[s][c]);
+        }
     }
 
     /// <summary>A loop's buffer with room after it for the last notes to ring on (folded back by <see cref="Synth.Wrap"/>).</summary>
@@ -402,9 +429,14 @@ public static class MusicBank
         return Synth.Echo(b, Beat * 0.75f, 0.3f, 0.2f);
     }
 
-    /// <summary>The stingers, written on D (<see cref="StingRoot"/>) and played at the pitch of the bar they land in.</summary>
-    private static float[] MakeSting(Sting s, Random rng)
+    /// <summary>
+    /// A stinger written on the chord it lands in: <paramref name="root"/> (within half an octave of D) and its third,
+    /// minor or major. The drums and the gong are the same in every chord.
+    /// </summary>
+    private static float[] MakeSting(Sting s, Random rng, float root, bool minor)
     {
+        float D = root;
+        int third = minor ? 3 : 4;
         switch (s)
         {
             case Sting.Clash:
@@ -443,9 +475,10 @@ public static class MusicBank
                 Synth.Mix(b, Drum(rng, 40, 0.7f, 2.5f), 1f);
                 Synth.Mix(b, Drum(rng, 55, 0.3f, 1f), 0.7f, Beat);
                 Synth.Mix(b, Drum(rng, 40, 0.7f, 2.5f), 0.9f, 1.5f * Beat);
-                // The choir and brass on D major, open and bright, swelling in on the drum.
+                // The choir and brass on the chord, open and bright, swelling in on the drum: its major third high up, or
+                // on a minor chord the open fifth and octave (a minor third would not ring out in triumph).
                 var choir = Synth.Buffer(6.5f);
-                foreach (int n in new[] { 0, 7, 16, 19 })
+                foreach (int n in minor ? new[] { 0, 7, 12, 19 } : new[] { 0, 7, 16, 19 })
                     Voices(choir, 0.05f, Note(D, n), 0.32f, 0.4f, 2.6f, 2.5f);
                 Synth.Mix(b, Formants(choir), 1f);
                 var brass = Synth.Buffer(6.5f);
@@ -459,9 +492,9 @@ public static class MusicBank
                 var b = Synth.Buffer(5f);
                 // Timpani: three falling strokes.
                 for (int k = 0; k < 3; k++) Synth.Mix(b, Drum(rng, 58 - 6 * k, 0.5f, 1.6f), 0.8f + 0.1f * k, k * Beat * 0.5f);
-                // Low brass sliding down a semitone into a dark minor chord.
+                // Low brass sliding down a semitone into the chord, dark and low.
                 var brass = Synth.Buffer(5f);
-                foreach (int n in new[] { -12, 0, 3, 8 })
+                foreach (int n in new[] { -12, 0, third, 7 })
                     Synth.Saw(brass, Beat, Note(D, n + 1), Note(D, n), 0.18f, 0.3f, 1.6f, 1.8f, 0.004f);
                 Synth.Mix(b, Synth.LowPass(brass, 900), 1f);
                 return Synth.Echo(b, Beat, 0.35f, 0.25f);
@@ -475,7 +508,7 @@ public static class MusicBank
                 Synth.Mix(b, Drum(rng, 36, 0.9f, 3f), 1f, land);
                 Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 3f, 0, 0.002f, 0.8f), 2500), 0.3f, land);
                 var choir = Synth.Buffer(6f);
-                foreach (int n in new[] { -12, 0, 7, 12, 15 })
+                foreach (int n in new[] { -12, 0, 7, 12, 12 + third })
                     Voices(choir, land, Note(D, n), 0.3f, 0.06f, 1.8f, 2.6f);
                 Synth.Mix(b, Formants(choir), 1.1f);
                 var brass = Synth.Buffer(6f);
@@ -488,8 +521,8 @@ public static class MusicBank
             {
                 var b = Synth.Buffer(9f);
                 var pad = Synth.Buffer(9f);
-                // Low strings on D minor settling to the open fifth.
-                foreach (int n in new[] { -12, 0, 3, 7 })
+                // Low strings on the open fifth of the chord: no third, as it rings on over the next bars and their chords.
+                foreach (int n in new[] { -12, 0, 7, 12 })
                 {
                     Synth.Saw(pad, 0, Note(D, n), Note(D, n), 0.13f, 1.6f, 2.8f, 3.5f);
                     Synth.Saw(pad, 0, Note(D, n) * 1.004f, Note(D, n) * 1.004f, 0.1f, 1.6f, 2.8f, 3.5f);
@@ -506,15 +539,12 @@ public static class MusicBank
         }
     }
 
-    /// <summary>
-    /// Pitch to play a stinger at so it sits in the chord of the bar it lands in: the bar's root over D, folded into
-    /// half an octave either way.
-    /// </summary>
-    public static float StingPitch(int bar)
+    /// <summary>A chord's root folded to within half an octave of D (<see cref="StingRoot"/>), where the stingers are written.</summary>
+    private static float Fold(float root)
     {
-        float r = ChordAt(bar).Root / StingRoot;
+        float r = root / StingRoot;
         while (r > 1.42f) r /= 2;
         while (r < 0.71f) r *= 2;
-        return r;
+        return StingRoot * r;
     }
 }

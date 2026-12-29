@@ -471,7 +471,7 @@ Every sound and all the music are written by the game itself in code (`game/scri
 building blocks, `SoundBank.cs` the effects and loops, `MusicBank.cs` the music and its stingers, `Sounds.cs` what
 plays when); there are no sound files and nothing recorded or sampled from elsewhere. The music is a loop of 16 bars
 in four layers (`MusicLayer`: calm, tension, battle, climax) faded by `Sounds.Target`, and six stingers (`Sting`)
-played on its next half beat and pitched to the bar's chord (`MusicBank.StingPitch`) when a big moment lands
+played on its next half beat, each written for every chord of the loop (`MusicBank.StingChord`) so it sounds in the bar's chord and tempo, when a big moment lands
 (`Sounds.Moment`). The buses: `Master` (hard limiter at -1 dB), `Effects` (a gentle compressor), `Ambience`, `Music`
 (the stingers) and `MusicBed` under it (the layers, ducked by a compressor keyed by `Effects`). `print` gives
 `sound_kinds`, `loops` (with `Roar`, the host fighting), `music` (with `Climax`), `stingers`, `fighters_near` and

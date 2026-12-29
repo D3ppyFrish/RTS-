@@ -24,11 +24,11 @@ public class GovernorGrowthTests
     /// stock stays as set), with a Growth governor in On mode. With <paramref name="quarry"/>, a finished stone quarry
     /// too, so none is wanted.
     /// </summary>
-    private static (Simulation Sim, Building Hall) Town(int wood, int stone, int workers = -1, bool quarry = true)
+    private static (Simulation Sim, Building Hall) Town(int wood, int stone, int workers = -1, bool quarry = true, string hallDef = "town_hall")
     {
         if (workers < 0) workers = Staff;
         var sim = TestWorlds.Sim(TestWorlds.Flat(128, 32, 128, 3));
-        var hall = Place(sim, "town_hall", 60, 60);
+        var hall = Place(sim, hallDef, 60, 60);
         hall.Stock[(int)Good.Wood] = wood;
         hall.Stock[(int)Good.Food] = 5000;
         hall.Stock[(int)Good.Stone] = stone;
@@ -119,5 +119,50 @@ public class GovernorGrowthTests
         sim.Schedule(sim.Tick, new UpgradeCommand(0, Array.Empty<int>(), farm.Id, Stretch: false));
         for (int t = 0; t < 90 * Tps && farm.Def.Id != "large_farm"; t++) sim.Step();
         Assert.Equal("large_farm", farm.Def.Id);
+    }
+
+    [Fact]
+    public void AGreatHallTownShortOfIronForItsKeepBuildsASmelter()
+    {
+        // Found playtesting: the castle keep takes 10 iron. With no smelter nobody dug ore, and with no ore none was
+        // built, so a town with its great hall sat "Watching" for the rest of the match.
+        var (sim, hall) = Town(wood: 300, stone: 400, hallDef: "great_hall");
+        foreach (var t in sim.Content.Techs)
+            if (t.Id is "farming" or "masonry" or "smelting") sim.Economy.Grant(0, t);
+        sim.Run(5 * Tps);
+        Assert.Contains(sim.Buildings.All, b => b.Owner == 0 && b.Def.Kind == BuildingKind.Smelter);
+        Assert.Equal("smelter", sim.Automation.Report(hall.Id)?.Building?.Id);
+    }
+
+    [Fact]
+    public void WithASmelterItDigsOreForTheKeepsIron()
+    {
+        var (sim, hall) = Town(wood: 300, stone: 400, hallDef: "great_hall");
+        foreach (var t in sim.Content.Techs)
+            if (t.Id is "farming" or "masonry" or "smelting") sim.Economy.Grant(0, t);
+        int cx = hall.X + hall.Def.SizeX / 2, cz = hall.Z + hall.Def.SizeZ / 2;
+        Place(sim, "smelter", cx + 4, cz + 20);
+        sim.Run(5 * Tps);
+        // A mine for the ore (the smelter's own rule), and no second smelter.
+        Assert.Contains(sim.Buildings.All, b => b.Owner == 0 && b.Def.IsQuarry && b.Def.Gives(Good.IronOre));
+        Assert.Single(sim.Buildings.All, b => b.Owner == 0 && b.Def.Kind == BuildingKind.Smelter);
+        sim.Run(30 * Tps);
+        var r = sim.Automation.Report(hall.Id) ?? throw new Xunit.Sdk.XunitException("no report");
+        Assert.True(r.Task is GovernorTask.Saving or GovernorTask.Building, $"{r.Task} {r.Building?.Id}");
+        if (r.Task == GovernorTask.Saving) Assert.Equal(Good.Iron, r.Short);
+    }
+
+    [Fact]
+    public void WithoutSmeltingItSaysItWaitsForIt()
+    {
+        var (sim, hall) = Town(wood: 300, stone: 400, hallDef: "great_hall");
+        foreach (var t in sim.Content.Techs)
+            if (t.Id is "farming" or "masonry") sim.Economy.Grant(0, t);
+        sim.Run(5 * Tps);
+        var r = sim.Automation.Report(hall.Id) ?? throw new Xunit.Sdk.XunitException("no report");
+        Assert.Equal(GovernorTask.Waiting, r.Task);
+        Assert.Equal("smelter", r.Building?.Id);
+        Assert.NotNull(r.Tech);
+        Assert.DoesNotContain(sim.Buildings.All, b => b.Owner == 0 && b.Def.Kind == BuildingKind.Smelter);
     }
 }

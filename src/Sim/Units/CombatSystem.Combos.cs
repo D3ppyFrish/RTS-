@@ -16,6 +16,10 @@ public enum ComboKind : byte
     Pincer,
     /// <summary>A reeling foe was struck by another soldier of the setter's side: a finishing blow.</summary>
     Finisher,
+    /// <summary>A rider's charge landed on the target (see <c>CombatSystem.Charges.cs</c>): knocked down; Killed if the blow fells it.</summary>
+    ChargeImpact,
+    /// <summary>A foe beside the one a rider's charge struck (the partner) was bowled over by it.</summary>
+    Trampled,
 }
 
 /// <summary>
