@@ -188,6 +188,30 @@ public partial class Sounds : Node3D
             if (at == tick && _fog.Sees(x, z)) Want(Sfx.MawBurst, new Vector3(x + 0.5f, y + 1f, z + 0.5f) * bs, burst ? 0f : -4f, burst ? 1f : 1.12f);
     }
 
+    /// <summary>Mines under walls: the pick heard through the ground by those who dig it, see its mouth or have heard it; then,
+    /// once fired, the rush of the props catching and their low roar and creak until the wall comes down (the fall itself is
+    /// <see cref="Collapses"/>).</summary>
+    private void Galleries(long tick, float bs)
+    {
+        int me = _fog.Player;
+        foreach (var g in _sim.Economy.Galleries)
+        {
+            bool knows = g.Owner == me || g.Heard(me) || _fog.Sees(g.MouthX, g.MouthZ);
+            if (!knows) continue;
+            var (hx, hy, hz) = g.Heart;
+            var heart = new Vector3(hx + 0.5f, hy + 0.5f, hz + 0.5f) * bs;
+            if (g.Stage == Rts.Sim.Economy.GalleryStage.Digging)
+            {
+                if (tick - g.WorkedAt > 2 || (tick + g.Id * 7L) % 11 != 0) continue;
+                var at = g.Steps[0];
+                foreach (var st in g.Steps) if (st.Done) at = st;
+                Want(Sfx.MineDig, new Vector3(at.X + 0.5f, at.Low + 0.5f, at.Z + 0.5f) * bs, -3f, 0.9f + 0.2f * (float)_rng.NextDouble());
+            }
+            else if (tick == g.FiredAt + 1) Want(Sfx.CatchFire, heart, 2f, 0.7f);
+            else if ((tick - g.FiredAt) % 28 == 0) Want(Sfx.PropsBurn, heart, tick > g.BurnsAt - 3 * 20 ? 3f : 0f, 0.9f + 0.15f * (float)_rng.NextDouble());
+        }
+    }
+
     /// <summary>The oozes: the squelch of one creeping along, an arm of it coming down, and what becomes of them and of those they swallow. The bigger, the deeper.</summary>
     private void Oozes(long tick, float bs)
     {
@@ -485,6 +509,7 @@ public partial class Sounds : Node3D
         Snared();
         Burnt();
         Burrowers(tick, bs);
+        Galleries(tick, bs);
         Oozes(tick, bs);
         Collapses(tick, bs);
 
@@ -796,6 +821,8 @@ public partial class Sounds : Node3D
         Sfx.MawChurn => 1.4f,
         Sfx.OozeCreep => 0.5f,
         Sfx.TailTear => 2f,
+        Sfx.PropsBurn => 1.6f,
+        Sfx.MineDig => 0.9f,
         Sfx.BodyFall or Sfx.ArmourFall => 1.3f,
         Sfx.PanicCry => 1.6f,
         Sfx.WebCatch or Sfx.RootGrip => 1.7f,
@@ -929,6 +956,8 @@ public partial class Sounds : Node3D
         Sfx.MawDig => -12f,
         Sfx.OozeCreep => -19f,
         Sfx.TailTear => -8f,
+        Sfx.PropsBurn => -7f,
+        Sfx.MineDig => -10f,
         Sfx.BodyFall or Sfx.ArmourFall => -9f,
         Sfx.PanicCry => -11f,
         Sfx.WebCatch or Sfx.RootGrip => -8f,

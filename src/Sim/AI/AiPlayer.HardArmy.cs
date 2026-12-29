@@ -172,6 +172,7 @@ public sealed partial class AiPlayer
         home.Remove(_denRunner); // on its way to a den (AiPlayer.Dens.cs)
         home.Remove(_itemRunner); // on its way to a dropped item (AiPlayer.Items.cs)
         home.Remove(_bandRunner); // on its way to a lost band (AiPlayer.Bands.cs)
+        home.RemoveAll(CounterDigger); // digging in to an enemy mine under its wall (AiPlayer.Mines.cs)
         // Help for a party or its wave losing a fight, from those at home (AiPlayer.Relief.cs): first, before a party that is
         // outweighed breaks off and comes home, so that the enemy it fled is beaten off too.
         ReliefStep(sim, hall, home, Math.Max(LeastGuard, home.Count * HomeGuardPercent(sim, home) / 100), issue);
