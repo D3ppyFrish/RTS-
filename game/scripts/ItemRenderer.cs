@@ -33,7 +33,7 @@ public partial class ItemRenderer : Node3D
     private readonly List<(MeshInstance3D Pole, MeshInstance3D Flag, Label3D Label)> _banners = new();
     private static readonly Color Unheld = new(0.88f, 0.86f, 0.8f);
     private float _time;
-    private readonly List<(MeshInstance3D TentA, MeshInstance3D TentB, MeshInstance3D Fire, OmniLight3D Glow)> _camps = new();
+    private readonly List<(MeshInstance3D TentA, MeshInstance3D TentB, Node3D Fire, OmniLight3D Glow)> _camps = new();
     private readonly List<Node3D> _givers = new();
     private readonly List<Node3D> _wagons = new();
 
@@ -57,6 +57,7 @@ public partial class ItemRenderer : Node3D
     public void UpdateFrame(float delta)
     {
         _time += delta;
+        _burning.Clear();
         DrawWarlords();
         DrawCompanies(); // the mercenary companies' camps (ItemRenderer.Companies.cs)
         DrawWardfires(); // the haunted ruins' wardfires (ItemRenderer.Haunts.cs)
@@ -138,8 +139,8 @@ public partial class ItemRenderer : Node3D
             tentA.Position = fireAt + new Vector3(-2f * s, 0.7f * s, -1.2f * s);
             tentB.Position = fireAt + new Vector3(1.6f * s, 0.6f * s, -2f * s);
             float flicker = 0.85f + 0.15f * MathF.Sin(_time * 11f + band.Index) * MathF.Sin(_time * 7.3f);
-            fire.Position = fireAt + new Vector3(0, 0.2f * s, 0);
-            fire.Scale = new Vector3(1f, flicker, 1f);
+            fire.Position = fireAt;
+            _burning.Add((fireAt + new Vector3(0, 0.16f * s, 0), 0.55f, (band.Index * 0.618f + 0.2f) % 1f, false));
             glow.Position = fireAt + new Vector3(0, 0.8f * s, 0);
             glow.LightEnergy = 2.2f * flicker;
             tentA.Visible = tentB.Visible = fire.Visible = glow.Visible = true;
@@ -241,8 +242,46 @@ public partial class ItemRenderer : Node3D
         UpdateBanners();
     }
 
+    private readonly List<(Vector3 At, float Size, float Seed, bool Cold)> _burning = new();
+
+    /// <summary>
+    /// The fires of the camps and the wardfires that burn now, where they stand, how big, and whether their flame is a
+    /// wardfire's pale blue: <see cref="Ambience"/> draws the flames.
+    /// </summary>
+    public IReadOnlyList<(Vector3 At, float Size, float Seed, bool Cold)> Fires => _burning;
+
+    /// <summary>What a camp fire burns on: charred logs leaning together over glowing embers.</summary>
+    private static Node3D Logs()
+    {
+        float s = ChunkMesher.BlockSize;
+        var root = new Node3D();
+        var wood = new StandardMaterial3D { AlbedoColor = new Color(0.2f, 0.13f, 0.09f), Roughness = 1f };
+        for (int k = 0; k < 4; k++)
+        {
+            float a = 0.4f + k * MathF.Tau / 4;
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.07f * s, BottomRadius = 0.09f * s, Height = 0.75f * s, RadialSegments = 6 },
+                MaterialOverride = wood,
+                Position = new Vector3(0.2f * s * MathF.Cos(a), 0.17f * s, 0.2f * s * MathF.Sin(a)),
+                Basis = new Basis(new Vector3(-MathF.Sin(a), 0, MathF.Cos(a)), 1.05f),
+            });
+        }
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.2f * s, BottomRadius = 0.32f * s, Height = 0.12f * s, RadialSegments = 7 },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.9f, 0.3f, 0.08f), EmissionEnabled = true, Emission = new Color(1f, 0.3f, 0.05f), EmissionEnergyMultiplier = 1.6f,
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = new Vector3(0, 0.06f * s, 0),
+        });
+        return root;
+    }
+
     /// <summary>A lost band's camp: two tents of pale and brown canvas, a fire of embers and its warm light.</summary>
-    private (MeshInstance3D, MeshInstance3D, MeshInstance3D, OmniLight3D) MakeCamp()
+    private (MeshInstance3D, MeshInstance3D, Node3D, OmniLight3D) MakeCamp()
     {
         float s = ChunkMesher.BlockSize;
         MeshInstance3D Tent(Color colour, float size, float turn) => new()
@@ -253,18 +292,7 @@ public partial class ItemRenderer : Node3D
         };
         var tentA = Tent(new Color(0.86f, 0.8f, 0.66f), 1f, 0.5f);
         var tentB = Tent(new Color(0.62f, 0.45f, 0.3f), 0.85f, -0.35f);
-        var fire = new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.6f * s, 0.4f * s, 0.6f * s) },
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(1f, 0.55f, 0.15f),
-                EmissionEnabled = true,
-                Emission = new Color(1f, 0.45f, 0.1f),
-                EmissionEnergyMultiplier = 2.5f,
-            },
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
+        var fire = Logs();
         var glow = new OmniLight3D { OmniRange = 6f * s, LightEnergy = 2.2f, LightColor = new Color(1f, 0.6f, 0.3f), ShadowEnabled = false };
         AddChild(tentA);
         AddChild(tentB);

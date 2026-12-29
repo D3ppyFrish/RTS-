@@ -18,14 +18,12 @@ public partial class ItemRenderer
     private sealed class Brazier
     {
         public required Node3D Root;
-        public required MeshInstance3D Flame;
-        public required MeshInstance3D Core;
         public required MeshInstance3D Embers;
         public required OmniLight3D Glow;
     }
 
     private readonly List<Brazier> _braziers = new();
-    private static readonly Color WardFlame = new(0.62f, 0.86f, 1f), WardCore = new(0.94f, 0.98f, 1f), WardStone = new(0.47f, 0.47f, 0.5f);
+    private static readonly Color WardFlame = new(0.62f, 0.86f, 1f), WardStone = new(0.47f, 0.47f, 0.5f);
     private static readonly Color WardStoneDark = new(0.3f, 0.3f, 0.34f), WardEmber = new(0.25f, 0.42f, 0.7f);
 
     /// <summary>True if the local player sees the haunted ruin's dead as still walking (the shade over it, not the tablet).</summary>
@@ -52,16 +50,7 @@ public partial class ItemRenderer
                 // Kindling: the flame climbs from nothing as it catches.
                 float caught = f.Lit ? 1f : f.KindledBy >= 0 ? Math.Clamp((float)f.Kindling / RuinSystem.KindleTicks, 0f, 1f) * 0.6f : 0f;
                 bool burning = caught > 0.02f;
-                b.Flame.Visible = b.Core.Visible = burning;
-                if (burning)
-                {
-                    float h = caught * flicker;
-                    b.Flame.Scale = new Vector3(0.7f + 0.3f * caught, Math.Max(0.05f, h), 0.7f + 0.3f * caught);
-                    b.Flame.Position = new Vector3(0, 1.35f * s + 0.55f * s * h, 0);
-                    b.Flame.Rotation = new Vector3(0.08f * MathF.Sin(_time * 3.3f + seed), _time * 0.6f, 0.08f * MathF.Sin(_time * 2.7f + seed));
-                    b.Core.Scale = Vector3.One * (0.6f + 0.4f * flicker) * caught;
-                    b.Core.Position = new Vector3(0, 1.3f * s + 0.25f * s * h, 0);
-                }
+                if (burning) _burning.Add((b.Root.Position + new Vector3(0, 1.36f * s, 0), 0.3f + 0.6f * caught, seed * 0.618f % 1f, true));
                 // A cold glow from the embers while dark, a wide light once lit (it is what bares the shades).
                 b.Glow.LightColor = WardFlame;
                 b.Glow.OmniRange = (f.Lit ? RuinSystem.WardLight : 2f) * s;
@@ -90,22 +79,9 @@ public partial class ItemRenderer
             root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.18f * s, 0.26f * s, 0.18f * s) }, MaterialOverride = Stone(WardStoneDark), Position = new Vector3(x * s, 1.38f * s, z * s) });
         var embers = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.5f * s, BottomRadius = 0.5f * s, Height = 0.08f * s, RadialSegments = 10 }, MaterialOverride = Glowing(WardEmber, 1.2f), Position = new Vector3(0, 1.32f * s, 0) };
         root.AddChild(embers);
-        var flame = new MeshInstance3D
-        {
-            Mesh = new CylinderMesh { TopRadius = 0.02f * s, BottomRadius = 0.42f * s, Height = 1.1f * s, RadialSegments = 7 },
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(WardFlame, 0.78f), EmissionEnabled = true, Emission = WardFlame, EmissionEnergyMultiplier = 2.4f,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            },
-        };
-        root.AddChild(flame);
-        var core = new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.22f * s, Height = 0.5f * s, RadialSegments = 8, Rings = 4 }, MaterialOverride = Glowing(WardCore, 3f) };
-        root.AddChild(core);
         var glow = new OmniLight3D { LightColor = WardFlame, OmniRange = 2f * s, LightEnergy = 0.5f, Position = new Vector3(0, 1.8f * s, 0) };
         root.AddChild(glow);
         AddChild(root);
-        return new Brazier { Root = root, Flame = flame, Core = core, Embers = embers, Glow = glow };
+        return new Brazier { Root = root, Embers = embers, Glow = glow };
     }
 }

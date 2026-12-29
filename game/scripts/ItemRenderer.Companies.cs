@@ -20,7 +20,6 @@ public partial class ItemRenderer
         public required Node3D Root;
         public required MeshInstance3D Flag;
         public required OmniLight3D Glow;
-        public required MeshInstance3D Fire;
         public required Label3D Label;
         public readonly List<MeshInstance3D> Figures = new();
         public int Shown = -1;
@@ -47,7 +46,7 @@ public partial class ItemRenderer
             if (!shown) continue;
             camp.Root.Position = new Vector3((co.X + 0.5f) * s, co.Y * s, (co.Z + 0.5f) * s);
             float flicker = 0.85f + 0.15f * MathF.Sin(_time * 11f + k) * MathF.Sin(_time * 7.3f);
-            camp.Fire.Scale = new Vector3(1f, flicker, 1f);
+            _burning.Add((camp.Root.Position + new Vector3(0, 0.16f * s, 0), 0.7f, (k * 0.618f + 0.5f) % 1f, false));
             camp.Glow.LightEnergy = 2.4f * flicker;
             // The banner stirs in the wind.
             camp.Flag.Rotation = new Vector3(0, 0.25f * MathF.Sin(_time * 1.7f + k), 0.06f * MathF.Sin(_time * 2.9f + k));
@@ -115,20 +114,7 @@ public partial class ItemRenderer
             float a = k * MathF.Tau / 6;
             Box(root, new Vector3(0.3f * s, 0.2f * s, 0.3f * s), new Vector3(0.55f * s * MathF.Cos(a), 0.1f * s, 0.55f * s * MathF.Sin(a)), new Color(0.5f, 0.5f, 0.48f));
         }
-        var fire = new MeshInstance3D
-        {
-            Mesh = new BoxMesh { Size = new Vector3(0.6f * s, 0.45f * s, 0.6f * s) },
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(1f, 0.55f, 0.15f),
-                EmissionEnabled = true,
-                Emission = new Color(1f, 0.45f, 0.1f),
-                EmissionEnergyMultiplier = 2.5f,
-            },
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Position = new Vector3(0, 0.22f * s, 0),
-        };
-        root.AddChild(fire);
+        root.AddChild(Logs());
         var glow = new OmniLight3D { OmniRange = 7f * s, LightEnergy = 2.4f, LightColor = new Color(1f, 0.6f, 0.3f), ShadowEnabled = false, Position = new Vector3(0, 0.9f * s, 0) };
         root.AddChild(glow);
         // A rack of spears and a pair of shields in the company's colour beside the captain's tent.
@@ -162,7 +148,7 @@ public partial class ItemRenderer
             Position = new Vector3(0, 8.6f * s, -2f * s),
         };
         root.AddChild(label);
-        return new MercCamp { Root = root, Flag = flag, Glow = glow, Fire = fire, Label = label };
+        return new MercCamp { Root = root, Flag = flag, Glow = glow, Label = label };
     }
 
     // The company as it stands at the camp: the captain (unless mourning) and the soldiers it has, in a ring round the fire.
