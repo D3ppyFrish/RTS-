@@ -69,8 +69,8 @@ public sealed partial class AutomationSystem
     }
 
     /// <summary>True if the settlement wants a quarry for stone (see the summary above).</summary>
-    private bool WantsQuarry(int p, Stats s, int cx, int cz) =>
-        s.Workers >= QuarryWorkers && s.Stock[(int)Good.Stone] < QuarryStone && !HasQuarryNear(p, Good.Stone, cx, cz, GovernFar);
+    private bool WantsQuarry(int p, Stats s, int cx, int cz, int stoneWanted = 0) =>
+        s.Workers >= QuarryWorkers && s.Stock[(int)Good.Stone] < Math.Max(QuarryStone, stoneWanted) && !HasQuarryNear(p, Good.Stone, cx, cz, GovernFar);
 
     /// <summary>
     /// A Defence governor's wall: lays the first side (toward the threat first) that has open columns, if the

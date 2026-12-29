@@ -1,0 +1,123 @@
+using System;
+using System.Linq;
+using Rts.Sim.Automation;
+using Rts.Sim.Economy;
+using Xunit;
+
+namespace Rts.Sim.Tests;
+
+/// <summary>
+/// Issue #51, build order (AutomationSystem.GovernorGrowth.cs): a staffed town saves for its next upgrade, digs the
+/// stone for it and researches its tech, instead of standing still once it has its workers.
+/// </summary>
+public class GovernorGrowthTests
+{
+    private const int Tps = Simulation.TicksPerSecond;
+    private static readonly int Staff = AutomationSystem.WorkerTarget(GovernorFocus.Growth);
+
+    private static Building Place(Simulation sim, string def, int x, int z) =>
+        sim.Economy.PlaceFinished(0, sim.Content.Building(def), x, z) ?? throw new InvalidOperationException($"{def} does not fit at {x},{z}");
+
+    /// <summary>
+    /// Player 0's town on a flat map: a hall at (60, 60), a storehouse 20 columns off, three houses (so housing is
+    /// not short), plenty of food, and <paramref name="workers"/> workers held by an order of the player's (so the
+    /// stock stays as set), with a Growth governor in On mode. With <paramref name="quarry"/>, a finished stone quarry
+    /// too, so none is wanted.
+    /// </summary>
+    private static (Simulation Sim, Building Hall) Town(int wood, int stone, int workers = -1, bool quarry = true)
+    {
+        if (workers < 0) workers = Staff;
+        var sim = TestWorlds.Sim(TestWorlds.Flat(128, 32, 128, 3));
+        var hall = Place(sim, "town_hall", 60, 60);
+        hall.Stock[(int)Good.Wood] = wood;
+        hall.Stock[(int)Good.Food] = 5000;
+        hall.Stock[(int)Good.Stone] = stone;
+        int cx = hall.X + hall.Def.SizeX / 2, cz = hall.Z + hall.Def.SizeZ / 2;
+        Place(sim, "storehouse", cx + 20, cz - 2);
+        for (int k = 0; k < 3; k++) Place(sim, "house", cx - 20 + 8 * k, cz - 22);
+        if (quarry) Place(sim, "quarry", cx - 22, cz + 4);
+        var ids = new int[workers];
+        for (int k = 0; k < workers; k++) ids[k] = sim.SpawnUnit(0, "worker", cx - 10 + k % 20, cz + 10 + k / 20);
+        sim.Schedule(0, new StopCommand(0, ids));
+        sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Growth, GovernorMode.On));
+        return (sim, hall);
+    }
+
+    [Fact]
+    public void AStaffedTownSavesForAGreatHallAndSaysSo()
+    {
+        var (sim, hall) = Town(wood: 300, stone: 20);
+        sim.Run(5 * Tps);
+        var r = sim.Automation.Report(hall.Id) ?? throw new Xunit.Sdk.XunitException("no report");
+        Assert.Equal(GovernorTask.Saving, r.Task);
+        Assert.Equal("great_hall", r.Building?.Id);
+        Assert.Equal(Good.Stone, r.Short);
+        Assert.Equal(130, r.Need); // 150 stone, 20 in store
+        Assert.Null(hall.Upgrade);
+    }
+
+    [Fact]
+    public void ItUpgradesOnceItCanPayEvenWithoutGoodsToSpare()
+    {
+        // 200 wood is enough for the great hall's 150 but leaves less than the 100 an upgrade out of spare goods keeps.
+        var (sim, hall) = Town(wood: 200, stone: 200);
+        sim.Run(5 * Tps);
+        Assert.Equal("great_hall", hall.Upgrade?.Id);
+        Assert.Equal(GovernorTask.Upgrading, sim.Automation.Report(hall.Id)?.Task);
+    }
+
+    [Fact]
+    public void ATownStillShortOfWorkersDoesNotSaveForIt()
+    {
+        var (sim, hall) = Town(wood: 300, stone: 20, workers: AutomationSystem.UpgradeWorkers);
+        sim.Schedule(0, new ReserveCommand(0, Good.Food, ReserveCommand.Most)); // it trains nobody, and so stays short
+        sim.Run(5 * Tps);
+        Assert.NotEqual("great_hall", sim.Automation.Report(hall.Id)?.Building?.Id);
+    }
+
+    [Fact]
+    public void AStaffedTownShortOfStoneForItsHallWantsAQuarry()
+    {
+        // 44 stone: more than a quarry used to be wanted under (40), far less than the great hall takes.
+        var (sim, hall) = Town(wood: 300, stone: 44, quarry: false);
+        sim.Run(5 * Tps);
+        Assert.Contains(sim.Buildings.All, b => b.Owner == 0 && b.Def.IsQuarry && b.Def.Works.Any(w => w.Good == Good.Stone));
+        Assert.Equal("quarry", sim.Automation.Report(hall.Id)?.Building?.Id);
+    }
+
+    [Fact]
+    public void TheCastleKeepsTechIsRecommendedOnceTheHallIsGreat()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(128, 32, 128, 3));
+        var hall = Place(sim, "great_hall", 60, 60);
+        sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Growth, GovernorMode.On));
+        foreach (var t in sim.Content.Techs)
+            if (t.Id is "farming" or "smelting") sim.Economy.Grant(0, t);
+        sim.Run(1);
+        var advice = sim.Automation.Recommend(0) ?? throw new Xunit.Sdk.XunitException("no advice");
+        Assert.Equal("castle_keep", advice.Building?.Id);
+        Assert.Contains(advice.Tech, sim.Content.Building("castle_keep").Requires.SelectMany(Path));
+
+        System.Collections.Generic.IEnumerable<Rts.Sim.Content.TechDef> Path(Rts.Sim.Content.TechDef t) =>
+            new[] { t }.Concat(t.Requires.SelectMany(Path));
+    }
+
+    [Fact]
+    public void AFarmBeingUpgradedGetsABuilderThoughItsFarmersAreAtIt()
+    {
+        // Found playtesting: a farm's farmers counted as working at it, so its upgrade never got a builder and stood
+        // half begun for good, holding up every upgrade after it.
+        var sim = TestWorlds.Sim(TestWorlds.Flat(96, 32, 96, 3));
+        foreach (var t in sim.Content.Techs) if (t.Id == "farming") sim.Economy.Grant(0, t);
+        var hall = Place(sim, "town_hall", 20, 20);
+        hall.Stock[(int)Good.Wood] = 500;
+        hall.Stock[(int)Good.Food] = 500;
+        var farm = Place(sim, "farm", 40, 40);
+        var ids = Enumerable.Range(0, 3).Select(k => sim.SpawnUnit(0, "worker", 36 + k, 36)).ToArray();
+        sim.Schedule(0, new AutomateCommand(0, ids, true));
+        sim.Run(10 * Tps); // the farm's two places taken
+        sim.Schedule(sim.Tick, new UpgradeCommand(0, Array.Empty<int>(), farm.Id, Stretch: false));
+        for (int t = 0; t < 90 * Tps && farm.Def.Id != "large_farm"; t++) sim.Step();
+        Assert.Equal("large_farm", farm.Def.Id);
+    }
+}
