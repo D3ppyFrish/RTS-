@@ -6,6 +6,11 @@
 #     The calm music plays and the town's bustle is heard.
 #  2. A battle (as in ui-combat-screenshots.sh): blades, spears, clubs, bows, arrows and the fallen are heard, hits
 #     differ by the armour they land on, the war horn sounds once for the attack, and the battle music rises.
+#  3. A stone giant brought down among knights: its death roar, its body hitting the ground, and the music's triumph.
+#  4. A great battle of 60 a side (filmed too with RECORD=1): the roar of the host, the climax of the music, the blows thinned to what can be
+#     heard (no more than 40 voices at once), and the music crashing in as the armies meet.
+#  And the music itself: two minutes of it written offline through a made-up battle (--music-demo) and checked: no
+#  clipping, and louder in the fight than in the quiet. It is kept as OUT_DIR/music-demo.wav to listen to.
 # With RECORD=1 the battle is also filmed with Godot's movie writer (slow: several minutes) and its sound track
 # is saved as OUT_DIR/ui-sound-battle.wav and checked: not silent, and never clipping.
 # Usage: [RECORD=1] scripts/ui-sound-screenshots.sh [OUT_DIR]
@@ -96,15 +101,77 @@ for a in Plate Mail Flesh; do n=0; for w in Slash Stab Crush Arrow; do n=$(( n +
 [ "$armours" -ge 2 ] || fail "hits do not differ by armour: ${UI[0]}"
 # The music has risen with the fight: the battle layer up, the calm one down.
 above "$(music "${UI[0]}" Battle)" 0.2 || fail "the battle music did not rise: ${UI[0]}"
+above 0.2 "$(loop "${UI[0]}" Birds)" || fail "the birds sang on over the battle: ${UI[0]}"
+[[ "$(field "${UI[0]}" stingers)" == *Clash* ]] || fail "the music did not crash in as the armies met: ${UI[0]}"
 above 0.3 "$(music "${UI[0]}" Calm)" || fail "the calm music played on through the battle: ${UI[0]}"
 [ "$(kind "${UI[0]}" BowRelease)" -ge 3 ] || fail "no bows heard: ${UI[0]}"
 [ "$(kind "${UI[0]}" Death)" -ge 3 ] || fail "nobody heard falling: ${UI[0]}"
 [ "$(kind "${UI[0]}" Alarm)" -ge 1 ] && [ "$(kind "${UI[0]}" Alarm)" -le 2 ] || fail "the war horn did not sound once: ${UI[0]}"
 
+# 3. A stone giant brought down: its roar as it is struck dead, its body hitting the ground, the music's triumph.
+STEPS="
+wait 10
+spawn stone_giant 166,409 1 7
+spawn knight 163,409 4 0
+spawn knight 169,409 4 0
+spawn knight 166,406 4 0
+key escape
+camera 166,409 35 40 22
+ticks 50
+killboss
+ticks 90
+print
+"
+LOG="$OUT/ui-sound-boss.log"
+xvfb-run -a -s "-screen 0 1280x720x24" \
+  godot --path game --rendering-driver opengl3 -- --test-mode --hud=off --sound=on --input="$STEPS;quit" 2>&1 | grep -E "^(UI|Saved|Screenshot)" | tee "$LOG"
+mapfile -t UI < <(grep '^UI ' "$LOG")
+[ "${#UI[@]}" -eq 1 ] || fail "expected 1 UI line for the boss, got ${#UI[@]}"
+[ "$(kind "${UI[0]}" BossDeath)" -ge 1 ] || fail "the giant did not roar as it was struck dead: ${UI[0]}"
+[ "$(kind "${UI[0]}" BossThud)" -ge 1 ] || fail "the giant's body was not heard hitting the ground: ${UI[0]}"
+[[ "$(field "${UI[0]}" stingers)" == *Triumph* ]] || fail "the music did not mark the giant's fall: ${UI[0]}"
+
+# 4. A great battle, 60 a side.
+STEPS="
+wait 20
+camera 260,416 0 65 22
+wait 5
+charge 0 250,416 272,416
+charge 1 270,416 248,416
+ticks 160
+print
+shot $OUT/ui-sound-great-battle.png
+"
+MOVIE=()
+if [ "${RECORD:-0}" = 1 ]; then MOVIE=(--write-movie "$OUT/ui-sound-great-battle.avi" --fixed-fps 30); fi
+LOG="$OUT/ui-sound-great-battle.log"
+xvfb-run -a -s "-screen 0 1280x720x24" \
+  godot --path game --rendering-driver opengl3 "${MOVIE[@]}" -- --sound=on --trees=1 --focus=260,416 --battle=60 --input="$STEPS;quit" 2>&1 | grep -E "^(UI|Saved|Screenshot)" | tee "$LOG"
+mapfile -t UI < <(grep '^UI ' "$LOG")
+[ "${#UI[@]}" -eq 1 ] || fail "expected 1 UI line in the great battle, got ${#UI[@]}"
+[ "$(field "${UI[0]}" voices_peak)" -le 40 ] || fail "more voices than there are: ${UI[0]}"
+[ "$(field "${UI[0]}" fighters_near)" -ge 20 ] || fail "the great battle was not seen as one: ${UI[0]}"
+above "$(loop "${UI[0]}" Roar)" 0.05 || fail "no roar of the host in the great battle: ${UI[0]}"
+above "$(music "${UI[0]}" Climax)" 0.1 || fail "the music did not reach its height in the great battle: ${UI[0]}"
+
+# The music alone, through a made-up battle.
+DEMO="$(godot --headless --path game -- --music-demo="$OUT/music-demo.wav" 2>&1 | grep '^Music demo')"
+echo "$DEMO"
+[[ "$DEMO" =~ clipped\ 0$ ]] || fail "the music clips: $DEMO"
+python3 -I - "$OUT/music-demo.wav" <<'EOF2' || fail "the music does not rise with the fight"
+import array, math, sys, wave
+w = wave.open(sys.argv[1]); a = array.array('h', w.readframes(w.getnframes())); r = w.getframerate()
+def rms(f, t): seg = a[f * r:t * r]; return math.sqrt(sum(x * x for x in seg) / len(seg))
+calm, fight = rms(2, 12), rms(56, 72)
+print(f"music demo: calm rms {calm:.0f}, at the height of the fight {fight:.0f}")
+sys.exit(0 if fight > calm * 1.6 else 1)
+EOF2
+
 if [ "${RECORD:-0}" = 1 ]; then
-  ffmpeg -y -loglevel error -i "$OUT/ui-sound-battle.avi" -vn -ac 1 "$OUT/ui-sound-battle.wav"
-  rm -f "$OUT/ui-sound-battle.avi"
-  python3 -I - "$OUT/ui-sound-battle.wav" <<'EOF' || fail "the battle's sound track is silent or clips"
+  for name in ui-sound-battle ui-sound-great-battle; do
+    ffmpeg -y -loglevel error -i "$OUT/$name.avi" -vn -ac 1 "$OUT/$name.wav"
+    rm -f "$OUT/$name.avi"
+    python3 -I - "$OUT/$name.wav" <<'EOF' || fail "the sound track of $name is silent or clips"
 import array, math, sys, wave
 w = wave.open(sys.argv[1])
 a = array.array('h', w.readframes(w.getnframes()))
@@ -116,9 +183,10 @@ for s in range(0, len(a), rate):
     peak = max(abs(x) for x in seg)
     clipped = sum(1 for x in seg if abs(x) >= 32700)
     loudest = max(loudest, rms)
-    print(f"second {s // rate}: rms {rms:.0f} peak {peak} clipped {clipped}")
+    print(f"{sys.argv[1].split('/')[-1]} second {s // rate}: rms {rms:.0f} peak {peak} clipped {clipped}")
     if clipped > 0: sys.exit(1)
 sys.exit(0 if loudest > 1500 else 1)
 EOF
+  done
 fi
 echo "UI sound test OK: $OUT"
