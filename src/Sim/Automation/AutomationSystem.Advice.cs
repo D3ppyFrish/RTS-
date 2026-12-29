@@ -18,7 +18,9 @@ public readonly record struct TechAdvice(TechDef Tech, GovernorFocus Focus, Buil
 /// itself. Instead, every <see cref="AdviceTicks"/>, a player with a town hall and nothing being researched
 /// hears of the tech worth getting next (see <see cref="Recommend"/>) through a
 /// <see cref="GameEventKind.ResearchRecommended"/> alert, at most once per tech every
-/// <see cref="AdviceRepeatTicks"/>. Only events come of it: nothing in the match changes.
+/// <see cref="AdviceRepeatTicks"/>. Only events come of it: nothing in the match changes. Unless the player lets their
+/// governors research (<see cref="GovernorResearchCommand"/>, on in an automated start; issue #702): then a tech that
+/// follows a governor's focus is researched once the player can pay for it, keeping their reserves, instead.
 /// </summary>
 public sealed partial class AutomationSystem
 {
@@ -80,6 +82,17 @@ public sealed partial class AutomationSystem
         }
     }
 
+    /// <summary>True if the player's governors research what their focus needs themselves (see <see cref="GovernorResearchCommand"/>).</summary>
+    public bool GovernorResearches(int p) => Economy.HasPlayer(p) && Economy.Player(p).GovernorResearch;
+
+    /// <summary>Techs governors have researched by themselves so far. Bookkeeping: it decides nothing.</summary>
+    public int GovernorResearched { get; private set; }
+
+    internal void Apply(GovernorResearchCommand c)
+    {
+        if (Economy.HasPlayer(c.PlayerId)) Economy.Player(c.PlayerId).GovernorResearch = c.On;
+    }
+
     /// <summary>Recommends research to each player whose turn it is, unless that tech was recommended to them lately.</summary>
     private void StepAdvice()
     {
@@ -88,6 +101,16 @@ public sealed partial class AutomationSystem
         {
             if ((tick + p * 13) % AdviceTicks != 0) continue;
             if (Recommend(p) is not { } advice) continue;
+            // A player who lets their governors research gets the tech, once they can pay for it, instead of the alert.
+            if (advice.Focus != GovernorFocus.None && GovernorResearches(p))
+            {
+                if (Economy.CanResearch(p, advice.Tech) == ResearchResult.Ok && Economy.CanAffordKeeping(p, advice.Tech.Cost))
+                {
+                    Issue(new ResearchCommand(p, advice.Tech.Id));
+                    GovernorResearched++;
+                }
+                continue;
+            }
             long key = p * 65536L + advice.Tech.Index;
             if (_advised.TryGetValue(key, out long last) && tick - last < AdviceRepeatTicks) continue;
             _advised[key] = tick;

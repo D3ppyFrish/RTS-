@@ -1720,16 +1720,27 @@ its commands played back ends the same. An order of the player's always comes fi
   want together, and each governed hall trains only while its own town is short. Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the
   ranged type you have fewest of, or spearmen until it has archers. Soldiers wait while a wanted building
-  waits for goods. No governor researches, in any mode: research stays your decision, and the techs its
-  focus needs are recommended to you in an alert instead (see Research recommendations below). Nothing is
+  waits for goods. No governor researches unless you let it: research stays your decision, and the techs its
+  focus needs are recommended to you in an alert instead (see Research recommendations below). The **Governors
+  research** button in a governed hall's panel (`GovernorResearchCommand`, for all your towns; on in an automated
+  start, issue #702) lets them: a tech that follows a governor's focus (Farming first) is then researched once you can
+  pay for it, keeping your reserves, whenever nothing is being researched or queued. Nothing is
   trained without room in the houses and a minute's food left for everyone. With a governor in your town hall, the houses and farms for all-automatic workers above come
   from the governor instead.
+  **Food without farms** (`AutomationSystem.GovernorFood.cs`, `GovernorFoodTests`, issue #702): while food is short
+  (under 100) and no farm can be built (Farming not researched), the governor puts up the food buildings that need no
+  tech: a hunter's lodge by the den of the nearest herd of deer you have seen within 48 columns of the hall (with more
+  than 2 deer and no lodge of yours already hunting it), else, every 30 seconds, it looks for room for a fishing hut at
+  the water's edge in the town. A storehouse goes up by one standing 18 or more columns from storage. One at a time,
+  none while one of them has a free place or is going up, at most 3 in all. Automatic workers staff them as any quarry.
   **The steward's report, reserves and rebuilding** (`AutomationSystem.GovernorReport.cs`, `ReserveCommand`,
   `StewardTests`): the governor finds where its next building goes even before you can pay for it, then saves up for
   it (soldiers wait meanwhile, as above). Every look it notes what it is doing, for the hall's panel: building, saving
   for a building (the good it is short of, how many more, and whether only because of your reserve), putting back a
   building the town lost, walling, upgrading, strengthening the wall, paving a road, or nothing wanted; with the
-  workers it has and wants. The note decides nothing and is not part of the match's state. **Reserves**
+  workers it has and wants. With nothing else to say it tells you what the town waits for (issue #702): **waiting** for
+  Farming while food is short and no farm can be built (and gatherers are moved to any food in reach), or **saving for
+  a worker** the hall wants (the good and how much more, with gatherers moved over to it as for a building). The note decides nothing and is not part of the match's state. **Reserves**
   (`ReserveCommand`, the Keep in reserve buttons, `PlayerEconomy.Reserve`, 0 to 5000 of each good): your governors
   never spend below them, on buildings, upgrades, walls, roads or training (the 100 wood and 60 stone kept for upgrades
   and walls, and the 100 stone kept for roads, become your reserve where it is more), and nor do rebuild orders, the
@@ -8045,7 +8056,9 @@ next tier of its walls waits on (masonry, for stone; issue #423). Without one: w
 then what the fighting units of each kind of barracks the player has built need, in the barracks' order. A
 tech that needs another gives that one first; techs of another faction, not yet discovered or already
 researched are passed over, and the cost is not checked (you may save up). The same tech is not recommended
-to the same player again within 3 minutes. Only an event comes of it, so nothing in the match changes.
+to the same player again within 3 minutes. Only an event comes of it, so nothing in the match changes, unless the
+player lets their governors research (`GovernorResearchCommand`): then a tech that follows a governor's focus is
+researched instead of recommended, once they can pay for it keeping their reserves (`GovernorResearched` counts them).
 **Scout reports** (`src/Sim/EventLog.Sightings.cs`): once a second, each player hears of what their units came
 upon for the first time, once each (a `Sighted` event, shown as a gold "Scouts found ..." alert): a hostile
 rival's town hall on ground they have seen (not one hidden from them), the den of a lair of monsters that fight
