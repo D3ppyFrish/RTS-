@@ -7038,9 +7038,12 @@ public partial class Hud : CanvasLayer
         // The Gravebound's mana is souls, harvested from the dying near them (EconomySystem.Souls.cs).
         if (econ.SoulsOf(player) is { } souls)
             _manaLabel.GetParent<Control>().TooltipText = $"Souls (your mana): every living unit that dies within {souls.Reach} columns of your units or buildings gives you {souls.PerDeath} (a hero {souls.Hero}), whoever killed it, and each town hall {souls.Hall} every {souls.HallTicks / Simulation.TicksPerSecond} seconds. Spent on your soldiers and spells. Souls harvested this match: {econ.SoulsHarvested}";
-        // The Fey's wellspring: mana from their town halls (EconomySystem.Nature.cs).
+        // A wellspring: mana from their town halls (the Fey, the Dwarves, Clan Kage; EconomySystem.Nature.cs).
         else if (econ.Faction(player).Wellspring is { } spring)
-            _manaLabel.GetParent<Control>().TooltipText = $"Mana: each of your town halls wells up {spring.Mana} every {spring.Ticks / Simulation.TicksPerSecond} seconds, and your fairy rings channel it from the trees round them. Spent on wisps, enchanters and spells.";
+            _manaLabel.GetParent<Control>().TooltipText = $"Mana: each of your town halls wells up {spring.Mana} every {spring.Ticks / Simulation.TicksPerSecond} seconds, "
+                + (_sim.Content.TryGetBuilding("shrine", out var shrine) && econ.Faction(player).Own(shrine).Nature != null
+                    ? "and your fairy rings channel it from the trees round them. Spent on wisps, enchanters and spells."
+                    : "and a shrine channels far more from crystal. Spent on your casters' spells.");
         // Clan honour, for a faction that keeps it (Clan Kage).
         _honourLabel.GetParent<Control>().Visible = econ.HonourOf(player) != null;
         _honourLabel.Text = econ.Honour(player).ToString(CultureInfo.InvariantCulture);

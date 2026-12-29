@@ -46,8 +46,9 @@
 // Economy/EconomySystem.Souls.cs): every unit with life in it (one that bleeds) that dies within reach columns of one of
 // its players' living units or finished buildings gives them perDeath souls (a hero: hero), whoever killed it; and each
 // finished town hall of theirs gives hall souls every hallSeconds. Units paid in "mana" (units.json) are paid in souls.
-// wellspring (optional): the old magic of the court (the Fey; see "The Fey" in docs/rules.md,
-// Economy/EconomySystem.Nature.cs): each finished town hall of its players gives them mana mana every seconds seconds.
+// wellspring (optional): mana from the town hall (the Fey's old magic of the court, the Dwarves' hearth-runes, Clan Kage's
+// hidden shrine; see "The Fey" in docs/rules.md, Economy/EconomySystem.Nature.cs): each finished town hall of its players
+// gives them mana mana every seconds seconds.
 // preview (optional): still being made: the start screen, the conquest and the campaign do not offer it, but a match set up
 // with it (the match runner's --factions, a saved match) plays it as any other.
 [
@@ -69,7 +70,7 @@
     "power": { "kind": "forest", "name": "Wake the Forest", "description": "The trees round it wake: treants step out of them and fight, then take root as new trees. No trees, no treants.", "radius": 14, "warn": 5, "seconds": 45, "most": 8, "unit": "treant", "charge": { "damage": 20, "ranged": 30 } } },
   { "id": "dwarves", "name": "Dwarves", "uiLook": "stone", "description": "Iron-clad mountain clans who see in the dark, wall in stone and never forget a grudge.",
     "replaces": { "spearman": "ironshield", "rider": "ironshield", "archer": "crossbowman", "mage": "runesmith", "barrier": "stonework" },
-    "duskTree": "raze", "aiStyle": "balanced",
+    "duskTree": "raze", "aiStyle": "balanced", "wellspring": { "mana": 1, "seconds": 4 },
     "power": { "kind": "quake", "name": "Crack the Earth", "description": "The mountain remembers: chasms split the ground in a star, swallowing whoever stands on it, and everyone round it is thrown down. Stone buildings and water hold.", "radius": 8, "warn": 5, "seconds": 2, "charge": { "taken": 50, "loss": 15 } } },
   { "id": "reptilians", "name": "Reptilians", "uiLook": "timber", "description": "The swamp brood: scaled warriors who regenerate, wade and hide in the water and flood the ground on purpose, but grow sluggish at night and in the hills.",
     "replaces": { "spearman": "scale_guard", "rider": "scale_guard", "archer": "blowpiper", "mage": "marsh_shaman" },
@@ -77,7 +78,7 @@
     "power": { "kind": "swamp", "name": "The Swamp Rises", "description": "The soft ground round it floods, sweeping enemies off their feet and leaving them wading. Stone, roads and slopes stay dry.", "radius": 9, "warn": 5, "seconds": 40, "amount": 15, "charge": { "damage": 30, "water": 30, "kill": 10 } } },
   { "id": "kage", "name": "Clan Kage", "uiLook": "crystal", "description": "Ratfolk ninja: scouts and assassins who vanish while they stand still, weaker in bright daylight.",
     "replaces": { "spearman": "kunoichi", "rider": "shinobi", "archer": "shuriken_thrower", "mage": "shadow_caster" },
-    "hiddenVillage": 5, "native": true, "duskTree": "raze", "aiStyle": "waves",
+    "hiddenVillage": 5, "native": true, "duskTree": "raze", "aiStyle": "waves", "wellspring": { "mana": 1, "seconds": 4 },
     "honour": { "assassination": 2, "heroSlain": 10, "sabotage": 10, "scouting": 15, "scoutRange": 12, "bounty": 15, "buildingLost": 5, "hallLost": 20, "heroLost": 20 },
     "power": { "kind": "night", "name": "Night of Blades", "description": "A great pall of darkness falls: enemies in it are blinded and the clan strikes harder in it. Step out of the dark to see again.", "radius": 14, "warn": 4, "seconds": 20, "amount": 50, "charge": { "honour": 20, "damage": 25 } } },
   { "id": "fey", "name": "Fey", "uiLook": "crystal", "description": "Tricksters of old magic: cheap, frail sprites and wisps, enchanters with strong spells, and mana drawn from the living woods instead of crystal.",
