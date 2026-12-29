@@ -191,7 +191,9 @@ public sealed partial class EconomySystem
             if (b.Covers(cx, cz)) from = top;
             else
             {
-                int g = Walk.GroundLevel(w, cx, cz);
+                // Rubble lying on the ground is cleared away as the building grows over it (issue #726: a road
+                // the enemy tore up beside a hall left one block of rubble that kept it from growing for good).
+                int g = GroundUnderRubble(w, cx, cz);
                 if (g < baseY - 1 || g > baseY + 1) return false;
                 // A high column is cut down: its top block must be plain ground with solid ground under it.
                 if (g == baseY + 1 && (!BlockInfo.IsGround(w.Get(cx, baseY, cz)) || !BlockInfo.IsSolid(w.Get(cx, baseY - 1, cz))))
@@ -199,9 +201,20 @@ public sealed partial class EconomySystem
                 from = Math.Max(g, baseY);
             }
             for (int y = from; y < baseY + clear; y++)
-                if (w.Get(cx, y, cz) is var c && c != BlockType.Air && !BlockInfo.IsLeaves(c)) return false;
+                if (w.Get(cx, y, cz) is var c && c != BlockType.Air && !BlockInfo.IsLeaves(c) && !BlockInfo.IsRubble(c)) return false;
         }
         return true;
+    }
+
+    /// <summary>
+    /// The level a unit stands at on column (x, z) once the rubble lying on top of it is cleared away (see
+    /// <see cref="Walk.GroundLevel"/>), or -1.
+    /// </summary>
+    private static int GroundUnderRubble(VoxelWorld w, int x, int z)
+    {
+        int g = Walk.GroundLevel(w, x, z);
+        while (g > 1 && BlockInfo.IsRubble(w.Get(x, g - 1, z))) g--;
+        return g;
     }
 
     /// <summary>
