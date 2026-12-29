@@ -1030,6 +1030,14 @@ public partial class DetailedUnits
         if (m.Tumble > 0f && m.Death == null && !fours && sk.Rider < 0) DodgeSkel(sk, rig, in m, ref j, ref feel);
         if ((m.Wade > 0f || m.Swim > 0f) && m.Death == null && !fours && (sk.HasLegs || rig.Tail)) WaterSkel(rig, sk, in m, time, id, phase, ref j, ref g, ref feel);
         if (m.Climb.Grip > 0f || m.Climb.Air > 0f || m.Climb.Landed > 0f) ClimbSkel(sk, in m, ref j, ref g, ref feel);
+        if (m.Climb.Duck > 0f && m.Death == null)
+        {
+            // Out under a lintel lower than it is: its back bent, its head down between its shoulders.
+            j.Lean += 0.55f * m.Climb.Duck;
+            j.HipLean += 0.12f * m.Climb.Duck;
+            j.Nod += 0.15f * m.Climb.Duck;
+            j.Y -= 0.12f * sk.LegLength * m.Climb.Duck;
+        }
         if (m.Unearth > 0f && m.Death == null && !fours && sk.HasLegs) UnearthSkel(rig, sk, in m, time, id, ref j, ref feel);
         if (m.Jelly.Held && m.Death == null) JellySkel(sk, in m, time, id, ref j, ref feel);
         if (sk.Winged) AimWings(sk, in m, time, id, gait.Run, ref j);

@@ -886,6 +886,15 @@ public partial class DetailedUnits
             }
         }
         if (m.Ail.Any && m.Death == null && m.Down == null) AilBeast(rig, b, in m, time, id, ref j, ref feel);
+        if (m.Climb.Duck > 0f && m.Death == null)
+        {
+            // Out through a door: its rider down along its neck, its head low.
+            float d = m.Climb.Duck;
+            j.NeckPitch += (b.Upright ? 0.5f : 0.3f) * d;
+            if (b.Upright) j.HeadPitch += 0.2f * d;
+            if (b.Rider >= 0) (j.RiderPitch, j.RiderHeadPitch) = (Mix(j.RiderPitch, 1.05f, d), Mix(j.RiderHeadPitch, -0.45f, d));
+            feel.Body = Math.Max(feel.Body, 16f);
+        }
         if (m.Fright.Any && m.Death == null) PanicBeast(rig, b, in m, time, id, ref j, ref feel);
         if (m.Snare.Any && m.Death == null) SnareBeast(rig, b, in m, time, id, ref j, ref feel);
         if (m.Burn.Fire > 0f && m.Death == null) BurnBeast(rig, b, in m, time, id, ref j, ref feel);

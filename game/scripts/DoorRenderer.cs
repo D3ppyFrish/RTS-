@@ -23,7 +23,6 @@ public partial class DoorRenderer : Node3D
         public Node3D Left = null!, Right = null!;
         /// <summary>How far open it is (0..1), and how long since anyone went through.</summary>
         public float Open, Since;
-        public bool Shutting;
     }
 
     private Simulation _sim = null!;

@@ -23,8 +23,8 @@ public partial class UnitRenderer
 
     /// <summary>How long (seconds) one takes to climb out of its grave, and a tree out of the ground.</summary>
     public const float GraveSeconds = 2.3f, WakeSeconds = 2.6f;
-    /// <summary>How long one after the other (seconds) a batch comes out of a door, and how fast (blocks a second) it walks out.</summary>
-    private const float DoorApart = 0.34f, DoorPace = 3.4f;
+    /// <summary>How long one after the other (seconds) a batch comes out of a door, on foot and mounted, and how fast (blocks a second) it walks out.</summary>
+    private const float DoorApart = 0.34f, RiddenApart = 0.62f, DoorPace = 3.4f;
     /// <summary>How long (seconds) a jump to a deck or off it takes, at the least and for each block of it, and how long after one another they go.</summary>
     private const float BoundTime = 0.55f, BoundEach = 0.05f, BoundApart = 0.18f;
     /// <summary>How long (seconds) the light takes up one that evolves, and how long until its weapon is down again.</summary>
@@ -125,10 +125,14 @@ public partial class UnitRenderer
             float middle = b.X + (door?.X ?? 0.5f * b.Def.SizeX), front = door != null ? b.Z + door.Value.Z : b.MaxZ + 1f;
             int before = 0;
             foreach (var o in _climbs.Values) if (o.Stage == ClimbStage.Door && o.Door == b.Id) before++;
+            bool ridden = def.Role == UnitRole.Cavalry;
+            float tall = TallOf(model);
             var c = new Climb
             {
-                Stage = ClimbStage.Door, X = middle, Y = y, Z = front - 0.3f - 0.25f * TallOf(model), Seq = ++_climbSeq, Door = b.Id,
-                Wait = before * DoorApart + (door is { Leaves: true } ? 0.6f * DoorRenderer.Opens : 0f),
+                Stage = ClimbStage.Door, X = middle, Y = y, Z = front - 0.3f - (ridden ? 0.68f : 0.25f) * tall, Seq = ++_climbSeq, Door = b.Id,
+                Wait = before * (ridden ? RiddenApart : DoorApart) + (door is { Leaves: true } ? 0.6f * DoorRenderer.Opens : 0f),
+                // Whoever is taller than the door ducks under its lintel.
+                Lintel = front, Low = door != null ? Math.Clamp((tall - door.Value.High + 0.1f) / 0.8f, 0f, 1f) : 0f,
                 On = new Face(middle, b.MaxZ + 1.5f, 0f, 1f, y, y, false, false, false),
             };
             _climbs[id] = c;
