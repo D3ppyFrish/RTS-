@@ -1654,6 +1654,13 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Your governors research what their focus needs themselves, or only recommend it (see <see cref="GovernorResearchCommand"/>).</summary>
+    public void ToggleGovernorResearch()
+    {
+        _sim.Schedule(_sim.Tick, new GovernorResearchCommand(LocalPlayer, !_sim.Automation.GovernorResearches(LocalPlayer)));
+        Changed?.Invoke();
+    }
+
     /// <summary>Your automatic workers befriend beasts near your towns on their own, or no longer (see <see cref="AutoBefriendCommand"/>).</summary>
     public void ToggleAutoBefriend()
     {

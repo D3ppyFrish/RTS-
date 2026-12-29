@@ -1720,16 +1720,27 @@ its commands played back ends the same. An order of the player's always comes fi
   want together, and each governed hall trains only while its own town is short. Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the
   ranged type you have fewest of, or spearmen until it has archers. Soldiers wait while a wanted building
-  waits for goods. No governor researches, in any mode: research stays your decision, and the techs its
-  focus needs are recommended to you in an alert instead (see Research recommendations below). Nothing is
+  waits for goods. No governor researches unless you let it: research stays your decision, and the techs its
+  focus needs are recommended to you in an alert instead (see Research recommendations below). The **Governors
+  research** button in a governed hall's panel (`GovernorResearchCommand`, for all your towns; on in an automated
+  start, issue #702) lets them: a tech that follows a governor's focus (Farming first) is then researched once you can
+  pay for it, keeping your reserves, whenever nothing is being researched or queued. Nothing is
   trained without room in the houses and a minute's food left for everyone. With a governor in your town hall, the houses and farms for all-automatic workers above come
   from the governor instead.
+  **Food without farms** (`AutomationSystem.GovernorFood.cs`, `GovernorFoodTests`, issue #702): while food is short
+  (under 100) and no farm can be built (Farming not researched), the governor puts up the food buildings that need no
+  tech: a hunter's lodge by the den of the nearest herd of deer you have seen within 48 columns of the hall (with more
+  than 2 deer and no lodge of yours already hunting it), else, every 30 seconds, it looks for room for a fishing hut at
+  the water's edge in the town. A storehouse goes up by one standing 18 or more columns from storage. One at a time,
+  none while one of them has a free place or is going up, at most 3 in all. Automatic workers staff them as any quarry.
   **The steward's report, reserves and rebuilding** (`AutomationSystem.GovernorReport.cs`, `ReserveCommand`,
   `StewardTests`): the governor finds where its next building goes even before you can pay for it, then saves up for
   it (soldiers wait meanwhile, as above). Every look it notes what it is doing, for the hall's panel: building, saving
   for a building (the good it is short of, how many more, and whether only because of your reserve), putting back a
   building the town lost, walling, upgrading, strengthening the wall, paving a road, or nothing wanted; with the
-  workers it has and wants. The note decides nothing and is not part of the match's state. **Reserves**
+  workers it has and wants. With nothing else to say it tells you what the town waits for (issue #702): **waiting** for
+  Farming while food is short and no farm can be built (and gatherers are moved to any food in reach), or **saving for
+  a worker** the hall wants (the good and how much more, with gatherers moved over to it as for a building). The note decides nothing and is not part of the match's state. **Reserves**
   (`ReserveCommand`, the Keep in reserve buttons, `PlayerEconomy.Reserve`, 0 to 5000 of each good): your governors
   never spend below them, on buildings, upgrades, walls, roads or training (the 100 wood and 60 stone kept for upgrades
   and walls, and the 100 stone kept for roads, become your reserve where it is more), and nor do rebuild orders, the
@@ -6550,6 +6561,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   - In a free-for-all with two or more rivals left, a wave that has razed every rival building it knew of and goes
     looking for the rest searches the ground within 96 columns of each of its guesses at a rival's town (the places
     across the map from its own) before anywhere else, not the ground round the last town it razed.
+  - A wave on its way that has got no nearer the building it goes for in 4 minutes, with no rival soldier within 20
+    columns of it, gives up and comes home (`WaveStuckTicks`, test in `AiReserveTests`): it stands where it cannot walk on
+    from. In a free-for-all a wave of 180 stood idle on a plateau 199 columns short of a walled town for 12 minutes, fed
+    with every soldier trained meanwhile, and the match never ended.
 - **Relief for its parties** (Normal and Hard; `AI/AiPlayer.Relief.cs`, tests in `AiReliefTests`): once a second, a group of
   its out in the field (the wave, a foray, hunting, ruin, totem, event or delving party, its ambush once sprung, a feint) at
   grips with rival soldiers it sees (one within 8 columns) weighing 120% of it or more within 20 columns calls for help
@@ -6565,6 +6580,26 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   journal says why when a group calls and none goes. Classic and Easy send none. In matches between computer players it seldom
   fires (their waves fight far from home, and they rarely lose a fight near it); against a person it is a party caught near
   their town that brings it.
+- **Reserve** (Hard, issue #681; `AI/AiPlayer.Reserve.cs`, tests in `AiReserveTests`): a wave of 16 or more going on foot
+  for a building it knows of (a single wave, a joint attack or a siege army; not its final push; not one sent to where it
+  guesses their town is: Hard's first waves are of that kind, and without a fifth of them it won one match of the 20-seed
+  check fewer) holds back 22% of its soldiers, at least 3 (`ReservePercent`, `LeastReserve`, `ReserveFrom`): its fastest that
+  are not machines or heroes. A joint attack is planned for the whole wave, the reserve taken out of its host. They follow the
+  wave (or the armies of the joint attack) 30 columns behind its middle, on the way it came (`ReserveTrail`), fighting what
+  they meet. The wave calls on them sooner than on anyone else: as soon as the rival soldiers it is at grips with weigh 40% of
+  it (`ReserveCallPercent`), a real fight even if it is winning, for they are held back to fall on the enemy once drawn in
+  (each army of a joint attack calls for itself, for they come at the town from different sides). They are called too once
+  what they follow, within 100 columns of the building it went for, is worn down below 75% of the most it has weighed
+  (`ReserveWornPercent`, `ReserveNear`): a wave bleeding under towers and walls or to shooters it cannot see meets no even
+  fight that would call them, and would die short of them; they go in on the building's side. Called by a fight, they go
+  if the wave (worn down until they get there) and they together would weigh 75% of the enemy (`ReserveMatchPercent`), for
+  their blow on the flank or rear shakes the enemy too. They go as any relief does
+  (formed into an army, round the enemy's flank or rear, the horn heard by the side they fall on), soonest first, and join
+  the wave (a joint attack's first army) when it is over. A joint attack calls on its reserve only: help from home goes to it
+  as reinforcements, as before. A wave so outweighed that it falls back does not call; its reserve comes home with it. If the
+  wave wins on its own, or has nothing to fall on (the building it was sent at has fallen, or the wave is within 40 columns
+  of it; and no rival soldier is within 20 columns of the wave) the reserve walks up and joins it in the assault; set upon on its way by rivals weighing 120% of it, it runs to the wave. A person who
+  sees it trailing the wave can pick it off or screen it before it gets to strike.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog
   horrors, crabs, wolves; not the cavern's, nor the dusk tree's warden unless it wants the tree: see "The dusk
@@ -8045,7 +8080,9 @@ next tier of its walls waits on (masonry, for stone; issue #423). Without one: w
 then what the fighting units of each kind of barracks the player has built need, in the barracks' order. A
 tech that needs another gives that one first; techs of another faction, not yet discovered or already
 researched are passed over, and the cost is not checked (you may save up). The same tech is not recommended
-to the same player again within 3 minutes. Only an event comes of it, so nothing in the match changes.
+to the same player again within 3 minutes. Only an event comes of it, so nothing in the match changes, unless the
+player lets their governors research (`GovernorResearchCommand`): then a tech that follows a governor's focus is
+researched instead of recommended, once they can pay for it keeping their reserves (`GovernorResearched` counts them).
 **Scout reports** (`src/Sim/EventLog.Sightings.cs`): once a second, each player hears of what their units came
 upon for the first time, once each (a `Sighted` event, shown as a gold "Scouts found ..." alert): a hostile
 rival's town hall on ground they have seen (not one hidden from them), the den of a lair of monsters that fight

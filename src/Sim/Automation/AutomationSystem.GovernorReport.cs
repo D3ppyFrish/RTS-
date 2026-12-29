@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using Rts.Sim.Content;
 using Rts.Sim.Economy;
+using Rts.Sim.Units;
 
 namespace Rts.Sim.Automation;
 
@@ -24,16 +26,25 @@ public enum GovernorTask
     Paving,
     /// <summary>It is building one of the blueprints the player chose for it (see AutomationSystem.GovernorBlueprints.cs).</summary>
     Blueprint,
+    /// <summary>
+    /// The town cannot grow until the player does something only they can: research <see cref="GovernorReport.Tech"/>
+    /// (farms need Farming while food is short; see AutomationSystem.GovernorFood.cs). <see cref="GovernorReport.Building"/>
+    /// is what the tech opens.
+    /// </summary>
+    Waiting,
 }
 
 /// <summary>
 /// The governor's account of its last look over the town, for the town hall's panel (issue: town steward): what it is
 /// doing, the building it concerns, and when saving up, the good it is short of, by how much, and whether that is only
 /// because of the reserve the player keeps (see <see cref="ReserveCommand"/>). With the workers it has and wants.
+/// Saving for a unit (the next worker) names it in <see cref="Unit"/> instead of a building; waiting on a tech names it
+/// in <see cref="Tech"/>.
 /// Bookkeeping for the player to read: it decides nothing and is not part of the match's state.
 /// </summary>
 public readonly record struct GovernorReport(
-    GovernorTask Task, BuildingDef? Building, Good Short, int Need, bool Reserved, int Workers, int WorkerTarget, long Tick, string? Blueprint = null);
+    GovernorTask Task, BuildingDef? Building, Good Short, int Need, bool Reserved, int Workers, int WorkerTarget, long Tick, string? Blueprint = null,
+    TechDef? Tech = null, UnitDef? Unit = null);
 
 public sealed partial class AutomationSystem
 {
@@ -48,13 +59,15 @@ public sealed partial class AutomationSystem
     }
 
     /// <summary>Notes what the governor of the hall did on this look.</summary>
-    private void Note(Building hall, Stats s, GovernorTask task, BuildingDef? def = null, string? blueprint = null)
+    private void Note(Building hall, Stats s, GovernorTask task, BuildingDef? def = null, string? blueprint = null,
+        TechDef? tech = null, UnitDef? unit = null)
     {
         Good shortGood = default;
         int need = 0;
         bool reserved = false;
-        if (task == GovernorTask.Saving && def != null) (shortGood, need, reserved) = Shortfall(hall.Owner, def.Cost);
-        _reports[hall.Id] = new GovernorReport(task, def, shortGood, need, reserved, s.Workers, WorkerTarget(hall.Governor), _sim.Tick, blueprint);
+        if (task == GovernorTask.Saving && (def?.Cost ?? unit?.Cost) is { } cost) (shortGood, need, reserved) = Shortfall(hall.Owner, cost);
+        _reports[hall.Id] = new GovernorReport(task, def, shortGood, need, reserved, s.Workers, WorkerTarget(hall.Governor), _sim.Tick, blueprint,
+            tech, unit);
     }
 
     /// <summary>The first good of the cost the player is short of, keeping their reserve, how many more they need, and whether they have enough but for the reserve.</summary>

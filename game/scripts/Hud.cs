@@ -208,6 +208,7 @@ public partial class Hud : CanvasLayer
     private static readonly Good[] ReserveGoods = { Good.Food, Good.Wood, Good.Stone, Good.IronOre, Good.Gold };
     private Button _bellButton = null!;
     private Button _townDefenceButton = null!;
+    private Button _governorResearchButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
     private EmpirePanel _empirePanel = null!;
     private BlueprintPanel _blueprintPanel = null!;
@@ -3587,6 +3588,13 @@ public partial class Hud : CanvasLayer
             "Click to turn it off or on for this town.";
         _townDefenceButton.Pressed += () => _control.ToggleTownDefence();
         _governorBox.AddChild(_townDefenceButton);
+        _governorResearchButton = MakeToolButton("Governors research");
+        _governorResearchButton.Name = "governor_research";
+        _governorResearchButton.ToggleMode = true;
+        _governorResearchButton.TooltipText = "On: your governors research the techs their focus needs (Farming first) once you can pay, " +
+            "keeping your reserves, whenever nothing is being researched. Off: they only recommend them. For all your towns.";
+        _governorResearchButton.Pressed += () => _control.ToggleGovernorResearch();
+        _governorBox.AddChild(_governorResearchButton);
         _bellButton = MakeToolButton("Ring the bell (Ctrl+E)");
         _bellButton.Name = "ring_bell";
         _bellButton.Visible = false;
@@ -3637,8 +3645,11 @@ public partial class Hud : CanvasLayer
     private string GovernorReportText(Building hall)
     {
         if (_sim.Automation.Report(hall.Id) is not { } r) return "The governor is looking the town over.";
-        string what = r.Building == null ? "" : Article(r.Building.Name.ToLowerInvariant());
-        string why = r.Building == null ? "" : r.Building.IsQuarry ? ": the town is short of stone or ore" : r.Building.Kind switch
+        string what = r.Unit != null ? Article(r.Unit.Name.ToLowerInvariant())
+            : r.Building == null ? "" : Article(r.Building.Name.ToLowerInvariant());
+        string why = r.Unit != null ? ": the town wants more workers"
+            : r.Building == null ? "" : r.Building.IsQuarry ? (r.Building.Gives(Good.Food) ? ": food is short and no farm can be built" : ": the town is short of stone or ore")
+            : r.Building.Kind switch
         {
             BuildingKind.House => ": housing is nearly full",
             BuildingKind.Farm => ": food is running short",
@@ -3660,6 +3671,10 @@ public partial class Hud : CanvasLayer
             GovernorTask.Strengthening => "Strengthening the town's wall out of spare goods",
             GovernorTask.Paving => "Paving a road",
             GovernorTask.Blueprint => $"Building your blueprint {r.Blueprint}",
+            GovernorTask.Waiting => (_sim.Economy.Researching(hall.Owner) == r.Tech ? $"Waiting for {r.Tech?.Name} to be researched"
+                    : _sim.Automation.GovernorResearches(hall.Owner) ? $"Saving to research {r.Tech?.Name ?? "a tech"}"
+                    : $"Waiting for you to research {r.Tech?.Name ?? "a tech"}") +
+                $": food is short and {(r.Building?.Name.ToLowerInvariant() ?? "farm")}s need it",
             _ => "All is well: the town has what it needs",
         };
         return $"{line} ({r.Workers} of {r.WorkerTarget} workers).";
@@ -3737,6 +3752,10 @@ public partial class Hud : CanvasLayer
         _townDefenceButton.Text = b.TownDefenceOff
             ? "Town defence: off (click to turn on)"
             : $"Town defence: on (guard of {AutomationSystem.GuardTarget(b.Governor)}{(b.AlarmUntil > _sim.Tick ? ", alarm raised" : "")})";
+        bool researches = _sim.Automation.GovernorResearches(PlayerControl.LocalPlayer);
+        _governorResearchButton.Visible = b.Governor != GovernorFocus.None;
+        _governorResearchButton.SetPressedNoSignal(researches);
+        _governorResearchButton.Text = researches ? "Governors research: on (click to only recommend)" : "Governors research: off (click to let them)";
         RefreshBell(b!);
     }
 

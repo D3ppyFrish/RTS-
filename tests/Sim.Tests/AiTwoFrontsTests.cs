@@ -64,7 +64,7 @@ public class AiTwoFrontsTests
     }
 
     /// <summary>
-    /// Leaves only <paramref name="keep"/> of player 0's soldiers at home (those not in its wave), as if the rest had
+    /// Leaves only <paramref name="keep"/> of player 0's soldiers at home (those not out with its wave, its reserve or on their way to it), as if the rest had
     /// fallen: these tests are about a raid on a town with a handful at home. (The guard a wave leaves is not sent after
     /// it any more, AiJointTests.JointReinforcementsLeaveTheGuardTheWaveLeftAtHome.)
     /// </summary>
@@ -74,7 +74,7 @@ public class AiTwoFrontsTests
         var gone = new List<int>();
         for (int i = 0; i < u.Count; i++)
         {
-            if (u.Owner[i] != 0 || ai.Wave.Contains(u.Id[i])) continue;
+            if (u.Owner[i] != 0 || ai.Wave.Contains(u.Id[i]) || ai.Joining.Contains(u.Id[i]) || ai.ReserveIds.Contains(u.Id[i])) continue;
             var def = sim.Content.Units[u.Def[i]];
             if (!def.CanAttack || def.Role is UnitRole.Worker or UnitRole.Trader) continue;
             if (keep > 0) keep--;
