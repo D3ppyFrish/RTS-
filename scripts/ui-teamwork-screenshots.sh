@@ -25,8 +25,8 @@ play() {
 LOG="$OUT/ui-teamwork.log"
 : > "$LOG"
 
-# The first rider checked is often counter-charged and finished in the very tick it is checked, so the shot waits for
-# the second check, whose rider is still reeling, and then for that one's finisher.
+# The first riders checked are often counter-charged and finished in the very tick they are checked (with charges the
+# first two land together), so the shot waits for the third check, whose rider is still reeling, and then for its finisher.
 # Seed 1234, west start: the open grass round 162,400. The archer stands nearer the enemy archer than the spearman,
 # so it is the one shot at and the spearman the one free to stand cover.
 play "
