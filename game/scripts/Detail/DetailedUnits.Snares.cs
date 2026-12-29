@@ -32,14 +32,31 @@ public partial class DetailedUnits
     /// <summary>
     /// Where the body of one that is held is, for what is wound round it (in the world, metres): each ankle and knee, its
     /// hips, its waist, the middle of its breast, its fists and its head; which way is forward and to its side for its
-    /// chest; half of how wide and how deep its body is, and how tall it is altogether. On four legs or more
-    /// (<paramref name="Beast"/>) the ankles and knees are of two legs across from each other.
+    /// chest; half of how wide and how deep its body is, and how tall it is altogether. A <paramref name="Beast"/> lies
+    /// along from its <paramref name="Hips"/> to its <paramref name="Breast"/> on four legs (its forelegs, then its hind
+    /// legs), <paramref name="Deep"/> being half of how high its body is, and its "fists" are its flanks.
     /// </summary>
     public readonly record struct Tie(int Id, Snare Snare, Vector3 Foot0, Vector3 Knee0, Vector3 Foot1, Vector3 Knee1, Vector3 Hips, Vector3 Waist, Vector3 Breast,
-        Vector3 Hand0, Vector3 Hand1, Vector3 Head, Vector3 Ahead, Vector3 Aside, float Wide, float Deep, float Tall, bool Beast);
+        Vector3 Hand0, Vector3 Hand1, Vector3 Head, Vector3 Ahead, Vector3 Aside, float Wide, float Deep, float Tall, bool Beast)
+    {
+        public Vector3 Foot2 { get; init; }
+        public Vector3 Knee2 { get; init; }
+        public Vector3 Foot3 { get; init; }
+        public Vector3 Knee3 { get; init; }
+        public int Legs => Beast ? 4 : 2;
+        public (Vector3 Foot, Vector3 Knee) Leg(int n) => n switch { 0 => (Foot0, Knee0), 1 => (Foot1, Knee1), 2 => (Foot2, Knee2), _ => (Foot3, Knee3) };
+        /// <summary>The middle of it: a person's hips, a beast's belly.</summary>
+        public Vector3 Middle => Beast ? (Hips + Breast) * 0.5f : Hips;
+    }
+
+    /// <summary>What holds the beast being placed, for <see cref="PlaceBeast"/> to note where its body is.</summary>
+    private Snare _snare;
 
     /// <summary>Those held (or just come free) as they were drawn this frame.</summary>
     public readonly List<Tie> Tied = new();
+
+    /// <summary>Whether <paramref name="model"/> goes on four legs or more, or has whoever rides it on such a beast.</summary>
+    public bool OnFourLegs(string model) => RigOf(model) is { } rig && (rig.Beast is { TwoLegged: false } || rig.Crawler != null);
 
     /// <summary>For scripted tests: heaves made against web, roots and sand so far, and units held stiff in ice.</summary>
     private int _heaves, _iced;
@@ -276,6 +293,27 @@ public partial class DetailedUnits
         pose.Roll += 0.014f * shake;
         pose.Nod += 0.02f * shake;
         pose.Twist += 0.016f * shake;
+    }
+
+    /// <summary>Notes where the body of a beast that is held is, from where its joints and feet are (in its own frame).</summary>
+    private void AddTie(Beast b, int id, in M3 root, Vector3 at, in M3 fore, in M3 hind, ReadOnlySpan<Vector3> joint, ReadOnlySpan<Vector3> foot)
+    {
+        var rootOf = root;
+        Vector3 rump = joint[b.Hind], withers = joint[b.Fore], along = (withers - rump).Normalized(), aside = fore.Of(new Vector3(1f, 0f, 0f));
+        float wide = Math.Max(b.Flank, 0.12f * b.Spine), tall = 1.9f * b.LegLength;
+        // (The joints of its back lie high in it.)
+        var sag = hind.Of(new Vector3(0f, -0.35f * wide, 0f));
+        var middle = (rump + withers) * 0.5f + sag;
+        // (On two legs its forelegs are arms: the hind pair are the ones to hold it by.)
+        int first = b.TwoLegged ? 2 : 0;
+        Tied.Add(new Tie(id, _snare, In(foot[first]), In(joint[b.Leg[first].Lower]), In(foot[first + 1]), In(joint[b.Leg[first + 1].Lower]), In(rump + sag + along * (0.1f * b.Spine)), In(middle), In(withers + sag),
+            In(middle - aside * wide), In(middle + aside * wide), In(withers + along * (0.5f * b.Spine) + fore.Of(new Vector3(0f, 0.5f * b.LegLength, 0f))),
+            root.Of(along), root.Of(aside), wide, 1.15f * wide, tall, true)
+        {
+            Foot2 = In(foot[2]), Knee2 = In(joint[b.Leg[2].Lower]), Foot3 = In(foot[3]), Knee3 = In(joint[b.Leg[3].Lower]),
+        });
+
+        Vector3 In(Vector3 p) => at + rootOf.Of(p);
     }
 
     /// <summary>Notes where the body of one that is held is.</summary>

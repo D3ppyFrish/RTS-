@@ -33,7 +33,7 @@ public partial class CombatRenderer
         public DetailedUnits.SnareKind Kind;
         public uint Seed;
         public long Frame;
-        public readonly Strand[] Strands = new Strand[Math.Max(CombatRenderer.Strands, 2 * RootsALeg)];
+        public readonly Strand[] Strands = new Strand[Math.Max(CombatRenderer.Strands, 4 * RootsALeg)];
         /// <summary>When it came free (under 0 while it holds), where it stood, and its body then.</summary>
         public float Freed = -1f, Began;
         public DetailedUnits.Tie Last;
@@ -67,13 +67,13 @@ public partial class CombatRenderer
             if (!_bindings.TryGetValue(tie.Id, out var b) || b.Kind != snare.Kind || b.Freed >= 0f && snare.Freed > 90f)
             {
                 if (snare.Freed < 90f) continue;
-                _bindings[tie.Id] = b = new Binding { Kind = snare.Kind, Seed = Mix((uint)tie.Id * 2654435761u + (uint)(_time * 20f)), Began = _time, Was = tie.Hips };
+                _bindings[tie.Id] = b = new Binding { Kind = snare.Kind, Seed = Mix((uint)tie.Id * 2654435761u + (uint)(_time * 20f)), Began = _time, Was = tie.Middle };
             }
             b.Frame = _bindFrame;
             if (snare.Freed < 90f && b.Freed < 0f) b.Freed = _time;
             // Which way it drags itself, over a few frames.
-            b.Going = b.Going.Lerp((tie.Hips - b.Was) with { Y = 0f }, 0.15f);
-            (b.Was, b.Last, b.Ground) = (tie.Hips, tie, ground);
+            b.Going = b.Going.Lerp((tie.Middle - b.Was) with { Y = 0f }, 0.15f);
+            (b.Was, b.Last, b.Ground) = (tie.Middle, tie, ground);
             if (snare.Kind == DetailedUnits.SnareKind.Web) DrawSilk(b);
             else DrawGrip(b);
         }
@@ -122,9 +122,10 @@ public partial class CombatRenderer
             float r = Rand(seed, k), r1 = Rand(seed, 20 + k), r2 = Rand(seed, 40 + k), v = (k + 0.5f * r) / loops;
             float went = Seg01(hold, 0.4f * v, 0.4f * v + 0.6f);
             if (went <= 0f) continue;
-            var middle = tie.Hips.Lerp(tie.Breast, 1.12f * v) + tie.Breast.DirectionTo(tie.Head) * (0.02f * tall);
+            // (Round a beast's barrel, that is, up over its back and under its belly.)
+            var middle = tie.Hips.Lerp(tie.Breast, tie.Beast ? v : 1.12f * v) + (tie.Beast ? Vector3.Zero : tie.Breast.DirectionTo(tie.Head) * (0.02f * tall));
             var axis = tie.Hips.DirectionTo(tie.Breast);
-            var ahead = (tie.Ahead + axis * (0.9f * (r1 - 0.5f))).Normalized();
+            var ahead = ((tie.Beast ? tie.Aside.Cross(axis) : tie.Ahead) + axis * (0.9f * (r1 - 0.5f))).Normalized();
             var aside = (tie.Aside + axis * (0.9f * (r2 - 0.5f))).Normalized();
             float wide = tie.Wide * (1.12f + 0.12f * r) + thick, deep = tie.Deep * (1.1f + 0.12f * r1) + thick, start = r * MathF.Tau;
             var from = Around(0f);
@@ -154,9 +155,9 @@ public partial class CombatRenderer
         }
         // Its shins bound too.
         if (free < 0f)
-            for (int leg = 0; leg < 2; leg++)
+            for (int leg = 0; leg < tie.Legs; leg++)
             {
-                Vector3 foot = leg == 0 ? tie.Foot0 : tie.Foot1, knee = leg == 0 ? tie.Knee0 : tie.Knee1;
+                var (foot, knee) = tie.Leg(leg);
                 for (int k = 0; k < N(3); k++)
                 {
                     var c = foot.Lerp(knee, 0.25f + 0.3f * k);
@@ -174,6 +175,9 @@ public partial class CombatRenderer
         // Fast to the ground all round.
         int n = N(Strands);
         float rest = 0.62f * tall, most = 1.12f * tall;
+        // (A beast is longer than it is wide, and so is the ring of silk about it.)
+        var length = tie.Beast ? (tie.Breast - tie.Hips) with { Y = 0f } * 0.5f : Vector3.Zero;
+        var under = Flatten(tie.Middle);
         Span<Vector3> tops = stackalloc Vector3[Strands];
         Span<bool> whole = stackalloc bool[Strands];
         int level = (int)MathF.Round(b.Ground / ChunkMesher.BlockSize);
@@ -185,7 +189,7 @@ public partial class CombatRenderer
             if (!strand.Set)
             {
                 (strand.Set, strand.Fast, strand.Parted) = (true, b.Began + 0.12f * r1, -1f);
-                strand.Ground = OnLand(Flatten(tie.Hips) + way * (rest * (0.72f + 0.5f * r1)));
+                strand.Ground = OnLand(under + Along(way) + way * (rest * (0.72f + 0.5f * r1)));
             }
             else if (strand.Parted >= 0f && _time - strand.Parted > CatchAgain && free < 0f)
             {
@@ -193,20 +197,20 @@ public partial class CombatRenderer
                 var back = b.Going.LengthSquared() > 1e-7f ? -b.Going.Normalized() : way;
                 var to = (back + way * 0.8f).Normalized();
                 (strand.Fast, strand.Parted) = (_time, -1f);
-                strand.Ground = OnLand(Flatten(tie.Hips) + to * (rest * (0.55f + 0.4f * r1)));
+                strand.Ground = OnLand(under + Along(to) + to * (rest * (0.55f + 0.4f * r1)));
             }
-            // From whatever of it is on that side: a shoulder, its hips, a fist, a knee.
+            // From whatever of it is on that side: a shoulder, its hips, the nearest knee or fist.
             float side = way.Dot(tie.Aside);
-            var top = (k % 4) switch
+            Vector3 top;
+            if (k % 4 == 0) top = (tie.Beast && way.Dot(tie.Ahead) < 0f ? tie.Hips : tie.Breast) + tie.Aside * (MathF.Sign(side) * tie.Wide * 0.95f) + Vector3.Up * (0.05f * tall);
+            else if (k % 4 == 1)
             {
-                0 => tie.Breast + tie.Aside * (MathF.Sign(side) * tie.Wide * 0.95f) + Vector3.Up * (0.05f * tall),
-                1 => side > 0f ? tie.Knee1 : tie.Knee0,
-                2 => tie.Hips + way * (0.9f * tie.Deep),
-                _ => side > 0f ? tie.Hand1 : tie.Hand0,
-            };
-            // (Which hand and knee are on which side is the body's to say, not the seed's: the nearer one.)
-            if (k % 4 == 1 && tie.Knee0.DistanceSquaredTo(strand.Ground) < tie.Knee1.DistanceSquaredTo(strand.Ground)) top = tie.Knee0;
-            if (k % 4 == 3) top = tie.Hand0.DistanceSquaredTo(strand.Ground) < tie.Hand1.DistanceSquaredTo(strand.Ground) ? tie.Hand0 : tie.Hand1;
+                top = tie.Knee0;
+                for (int leg = 1; leg < tie.Legs; leg++)
+                    if (tie.Leg(leg).Knee is var knee && knee.DistanceSquaredTo(strand.Ground) < top.DistanceSquaredTo(strand.Ground)) top = knee;
+            }
+            else if (k % 4 == 2) top = tie.Middle + Along(way) + way * (0.9f * tie.Deep);
+            else top = tie.Hand0.DistanceSquaredTo(strand.Ground) < tie.Hand1.DistanceSquaredTo(strand.Ground) ? tie.Hand0 : tie.Hand1;
             tops[k] = top;
             float far = top.DistanceTo(strand.Ground);
             if (strand.Parted < 0f && (free >= 0f || far > most * (0.85f + 0.3f * r)))
@@ -250,6 +254,7 @@ public partial class CombatRenderer
         }
 
         Vector3 Flatten(Vector3 p) => p with { Y = b.Ground };
+        Vector3 Along(Vector3 way) => tie.Beast ? length * way.Dot(tie.Ahead) : Vector3.Zero;
         Vector3 OnLand(Vector3 p) => p with { Y = LandAt(p.X, p.Z, level) };
     }
 
@@ -262,12 +267,13 @@ public partial class CombatRenderer
         float hold = free < 0f ? Math.Max(tie.Snare.Hold, 0.02f) : 1f - Seg01(free, 0.05f, 0.5f);
         int level = (int)MathF.Round(b.Ground / ChunkMesher.BlockSize);
         _rootsDrawn++;
-        Splat(tie.Hips with { Y = b.Ground + Lift }, 0.62f * tall, With(SoilDark, 0.5f * hold), Rand(seed, 2));
-        int each = N(RootsALeg), parts = _detail > 0.9f ? 22 : 10;
-        for (int side = 0; side < 2; side++)
+        Splat(tie.Middle with { Y = b.Ground + Lift }, (tie.Beast ? 0.8f : 0.62f) * tall, With(SoilDark, 0.5f * hold), Rand(seed, 2));
+        int each = tie.Beast ? N(2) : N(RootsALeg), parts = _detail > 0.9f ? 22 : 10;
+        for (int side = 0; side < tie.Legs; side++)
         {
-            Vector3 foot = side == 0 ? tie.Foot0 : tie.Foot1, knee = side == 0 ? tie.Knee0 : tie.Knee1;
-            var outside = Flat(tie.Aside * (side == 0 ? -1f : 1f));
+            var (foot, knee) = tie.Leg(side);
+            var thigh = tie.Beast ? knee + Vector3.Up * (0.22f * tall) : tie.Hips + (knee - tie.Hips) * 0.25f;
+            var outside = Flat(tie.Aside * ((side & 1) == 0 ? -1f : 1f));
             for (int k = 0; k < each; k++)
             {
                 int which = side * RootsALeg + k;
@@ -319,7 +325,7 @@ public partial class CombatRenderer
                 {
                     // Along the leg from the ankle up: past the knee and on up the thigh.
                     float along = w * high * 1.45f;
-                    var c = along < 1f ? foot.Lerp(knee, along) : knee.Lerp(tie.Hips + (knee - tie.Hips) * 0.25f, along - 1f);
+                    var c = along < 1f ? foot.Lerp(knee, along) : knee.Lerp(thigh, along - 1f);
                     float turn = dir * w * turns * MathF.Tau;
                     float round = (0.075f + 0.02f * along) * tall * squeeze + width * 0.35f * (1f - w) + 0.09f * tall * Seg01(w, 0.86f, 1f);
                     // (It comes to the leg on the side it came up on.)
@@ -334,7 +340,8 @@ public partial class CombatRenderer
         for (int k = 0; k < N(12); k++)
         {
             float r = Rand(seed, 200 + k), r1 = Rand(seed, 220 + k), turn = (k + r) * MathF.Tau / 12f;
-            var at = (k & 1) == 0 ? tie.Knee0.Lerp(tie.Foot0, r1) : tie.Knee1.Lerp(tie.Foot1, r1);
+            var (low, high) = tie.Leg(k % tie.Legs);
+            var at = high.Lerp(low, r1);
             var v = new Vector3(MathF.Cos(turn) * (0.7f + r1), 1.5f + 1.3f * r, MathF.Sin(turn) * (0.7f + r1)) * MathF.Sqrt(tall);
             var p = at + v * free - Vector3.Up * (0.5f * Gravity * free * free);
             if (p.Y < b.Ground + 0.01f) p.Y = b.Ground + 0.01f;
@@ -345,16 +352,16 @@ public partial class CombatRenderer
     /// <summary>The sand round one that is down in it: wet and dark where it goes in, dimpled, with rings going out as it struggles.</summary>
     private void DrawSand(in DetailedUnits.Tie tie, float ground)
     {
-        float hold = tie.Snare.Hold, tall = tie.Tall, depth = ground - Math.Min(tie.Foot0.Y, tie.Foot1.Y);
+        float hold = tie.Snare.Hold, tall = tie.Tall, depth = ground - Math.Min(tie.Foot0.Y, tie.Foot1.Y), size = tie.Beast ? 1.45f : 1f;
         if (hold <= 0.02f || depth <= 0.02f) return;
         _sandRings++;
-        var at = tie.Hips with { Y = ground + Lift };
+        var at = tie.Middle with { Y = ground + Lift };
         uint seed = Mix((uint)tie.Id * 40503u);
-        Splat(at, 0.36f * tall * hold, With(WetSand, 0.8f * hold), Rand(seed, 1));
+        Splat(at, 0.36f * size * tall * hold, With(WetSand, 0.8f * hold), Rand(seed, 1));
         for (int k = 0; k < N(3); k++)
         {
             float t = _time * 0.55f + k / 3f + Rand(seed, 2), u = t - MathF.Floor(t);
-            Ring(at + Vector3.Up * (0.004f * k), (0.22f + 0.5f * u) * tall, With(k % 2 == 0 ? WetSand : PaleSand, 0.7f * hold * (1f - u) * Math.Min(1f, u * 5f)), 0.3f, 0f, 1f);
+            Ring(at + Vector3.Up * (0.004f * k), (0.22f + 0.5f * u) * size * tall, With(k % 2 == 0 ? WetSand : PaleSand, 0.7f * hold * (1f - u) * Math.Min(1f, u * 5f)), 0.3f, 0f, 1f);
         }
         // Grains thrown off each leg as it is hauled up.
         for (int k = 0; k < N(5); k++)
@@ -362,7 +369,7 @@ public partial class CombatRenderer
             float t = _time * 1.3f + Rand(seed, 10 + k), u = t - MathF.Floor(t), r = Rand(seed + (uint)(int)t * 31u, 20 + k), turn = r * MathF.Tau;
             var v = new Vector3(MathF.Cos(turn) * 0.5f, 1.3f + 0.6f * r, MathF.Sin(turn) * 0.5f) * MathF.Sqrt(tall);
             float s = u * 0.6f;
-            var p = at + new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn)) * (0.12f * tall) + v * s - Vector3.Up * (0.5f * Gravity * s * s);
+            var p = at + new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn)) * (0.12f * size * tall) + v * s - Vector3.Up * (0.5f * Gravity * s * s);
             if (p.Y > ground) Tumble(p, 0.028f * tall, k % 2 == 0 ? PaleSand : WetSand, t * 9f, seed + (uint)k);
         }
     }

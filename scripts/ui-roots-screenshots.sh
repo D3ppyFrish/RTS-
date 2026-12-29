@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for the Elves' Grasping roots. In test mode as the Elves with every tech, by day: four
 # druids stand on open grass and nobody is rooted. Settler spearmen are set down a few blocks off and come at them; the
-# druids' thorny bolts that land root the spearmen to the spot (sunk to the ankles, twisting to tear free). Saves PNGs to
-# OUT_DIR and fails if the UI state is not as expected.
+# druids' thorny bolts that land root the spearmen to the spot (roots wound up their legs, hauling to tear free; how it
+# looks is checked by ui-snare-screenshots.sh). Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-roots-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/roots}")"

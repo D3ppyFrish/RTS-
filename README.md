@@ -1071,6 +1071,22 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `lookpanic YAW PITCH DISTANCE` looks at the last. `print` gives `nerves_broke`, `nerves_rallied`, `nerves_cowered`,
   `nerves_wavered`, `in_flight`, `shaking`, `looks_back`, `stumbles`, `rears` and `heels_kicked`;
   `scripts/ui-panic-screenshots.sh` checks them.
+- **Caught fast** (`UnitRenderer.Snares.cs`, `Detail/DetailedUnits.Snares.cs`, `CombatRenderer.Snares.cs`): a unit in a
+  web, held by roots, sinking in quicksand or frozen in the ice used to walk slowly or stand there with a wobble. Now
+  what holds it is there and it fights it (`FindSnares`, `HeldBy`, `StepSnare`, `Motion.Snare`). A web is strands from
+  its body and legs out to the ground with rings between them (`DrawSilk`); it wades against them, dragging each foot
+  (`Dragging`), and wrenches at them. Roots come up round it, arch over and wind up its legs (`DrawGrip`); it hauls on
+  one leg, then the other, and hacks down at them. In quicksand it goes in to the knees and on to the waist, its arms
+  held clear, with rings going out round it (`DrawSand`). In the ice it stands as the ice took it (`Stiffen`) and
+  shivers once out. Each heave jolts what holds it (`Heaving`), and as it comes loose it throws itself clear and the
+  strands part, or the roots break, and fly (`Burst`). Four-legged beasts and those they carry plunge and throw their
+  heads (`SnareBeast`), with silk round the barrel and roots at all four legs; those on many legs strain low
+  (`SnareCrawler`). Where the strands and roots go to is worked out from the joints as each unit is posed (`Tie`,
+  `AddTie`, `Tied`). It is heard (`Sfx.WebCatch`, `Sfx.RootGrip`, `Sfx.TearFree`). `--snares=off` has them as they used
+  to be; `--lab=snare:MODELS` puts a row through it, by turns a web, roots, quicksand and ice. The scripted
+  `untilsnared web|roots|ice|sand|free|now [N [FRAMES]]` waits for N of them and `looksnared YAW PITCH DISTANCE` looks at
+  the last. `print` gives `caught_web`, `caught_roots`, `caught_ice`, `caught_sand`, `torn_free`, `held_now`, `heaves`,
+  `held_stiff`, `in_silk`, `in_roots`, `in_sand` and `strands_parted`; `scripts/ui-snare-screenshots.sh` checks them.
 - **One astride a neck** (`DetailedUnits.Astride`): the giant rider is an orc sitting on a stone giant's shoulders,
   his legs hanging either side of its face, and a rig can carry such a rider as three bones more on the mount's
   chest: his body with his legs, turning about where he sits, his head on that, and his weapon arm with all it

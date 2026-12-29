@@ -1587,7 +1587,7 @@ void fragment() {
         {
             var poser = Posers[k];
             var (mo, round) = PoseOf(poser, k);
-            if (mo.Snare.Any) _held.Add((-1000 - k - 100000 * (round & 1), mo.Snare, poser.At + new Vector3(0f, mo.Lifted, 0f), poser.At.Y, _detail.Tall(poser.Model), false));
+            if (mo.Snare.Any) _held.Add((-1000 - k - 100000 * (round & 1), mo.Snare, poser.At + new Vector3(0f, mo.Lifted, 0f), poser.Yaw, poser.At.Y, _detail.Tall(poser.Model), _detail.OnFourLegs(poser.Model)));
             // A new id each round, so it stands up again at once rather than easing up off the ground.
             _detail.Add(poser.Model, poser.At + new Vector3(0f, mo.Lifted, 0f), poser.At.DistanceSquaredTo(eye), poser.Yaw, poser.Team, in mo, _time, poser.Moves == null ? -1000 - k - 100000 * (round & 1) : -1000 - k);
         }
@@ -1841,6 +1841,7 @@ void fragment() {
                 float held = Math.Clamp(u * (kind == DetailedUnits.SnareKind.Sand ? 1f : 5f), 0f, 1f) * (1f - Math.Clamp((u - Until) * 5f, 0f, 1f));
                 mo.Stride = walks ? 1f - Mathf.SmoothStep(3f, 3.4f, u) : 1f - Mathf.SmoothStep(-0.1f, 0.1f, u);
                 mo.Speed = LabSpeed * mo.Stride * (u > 0f ? 0.4f : 1f);
+                if (!Snares) return (mo, 0);
                 if (u >= 0f) mo.Snare = new DetailedUnits.Snare(kind, held, u, Math.Max(0f, Until - u), u < Until ? 99f : u - Until);
                 if (kind == DetailedUnits.SnareKind.Sand) mo.Lifted = -held * SandStuck * (_detail.HeightOf(p.Model) / 0.97f) * ChunkMesher.BlockSize * (0.55f + 0.45f * Mathf.SmoothStep(3f, 4f, u));
                 return (mo, 0);

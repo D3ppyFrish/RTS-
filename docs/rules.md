@@ -2920,8 +2920,8 @@ areas, and Orcs who beat a wolf keep it.
   totem last, if it does not tame monsters, and either faction then takes up the **spider silk** from its den (a relic:
   +1 damage, and its bearer's blows web whom they strike, at 60% for 2 seconds). Orcs beat spiders as they beat any
   monster, and keep them. Computer players' hunting parties go down into the cave and, with no spider in sight, knock
-  the totem down (`AiPlayer.Hunt.cs`, `MonsterSystem.TotemOf`). In the game a webbed unit's panel says "caught in a web
-  (Ns)". All numbers are first guesses for playtesting.
+  the totem down (`AiPlayer.Hunt.cs`, `MonsterSystem.TotemOf`). In the game the strands hold a webbed unit to the ground
+  round it until it tears them, and its panel says "caught in a web (Ns)". All numbers are first guesses for playtesting.
 - **Giant hornets swarm from hives in the forests** (`HornetTests`; `giant_hornet` in `data/units.json`, `fear` on a unit or a
   relic, `CombatSystem.Fear.cs`, `hornet_hive` in `data/buildings.json`): two nests for each 512 by 512 blocks of map
   (four on the default map) lie in the forests, spread like any lair (100 from every start, 40 from every other lair and
@@ -4282,7 +4282,8 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   free and **cannot be rooted again for 8 seconds** from the bolt, so one druid cannot pin one foe for good. Machines,
   ships, heroes, illusions, units aboard and anything standing with its feet in water are not held. A druid behind the
   archers slows the head of a charge for them to shoot at, and holds a fleeing rider for the wardens to catch. The game
-  draws a rooted unit sunk to the ankles and twisting to tear free, and its panel says "held by grasping roots".
+  draws the roots coming up round the unit and winding up its legs while it hauls and hacks at them, breaking as it
+  tears free, and its panel says "held by grasping roots".
 - **Far shot** (`elf_far_shot`, 40 food and 60 wood, 40 seconds, needs Forest veil and Archery; the `far_shot` tech
   effect with a `unit`, `range` and `percent`, `CombatSystem.FarShot.cs`, `FarShotTests`): the elf archers learn to read
   the wind over a long flight. Once researched, an elf archer's arrow that lands on an enemy unit (not stopped by a

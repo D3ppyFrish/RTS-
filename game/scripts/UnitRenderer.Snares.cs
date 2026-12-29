@@ -34,7 +34,7 @@ public partial class UnitRenderer
     private readonly Dictionary<int, Caught> _caught = new();
     private readonly List<int> _caughtOver = new();
     private readonly List<(DetailedUnits.Tie Tie, float Ground)> _ties = new();
-    private readonly List<(int Id, DetailedUnits.Snare Snare, Vector3 At, float Ground, float Tall, bool Beast)> _held = new();
+    private readonly List<(int Id, DetailedUnits.Snare Snare, Vector3 At, float Yaw, float Ground, float Tall, bool Beast)> _held = new();
     private long _caughtTick = -1;
     private int _webbed, _rooted, _icedFast, _sanded, _tornFree;
 
@@ -61,18 +61,27 @@ public partial class UnitRenderer
     public IReadOnlyList<(DetailedUnits.Tie Tie, float Ground)> Ties()
     {
         _ties.Clear();
-        foreach (var (id, snare, at, ground, tall, beast) in _held)
+        foreach (var (id, snare, at, stands, ground, tall, beast) in _held)
         {
             int k = _detail.Tied.FindIndex(t => t.Id == id);
             if (k >= 0) { _ties.Add((_detail.Tied[k], ground)); continue; }
-            float yaw = id < _yawById.Length ? _yawById[id] : 0f;
+            float yaw = id >= 0 && id < _yawById.Length ? _yawById[id] : stands;
             Vector3 ahead = new(MathF.Sin(yaw), 0f, MathF.Cos(yaw)), aside = new(ahead.Z, 0f, -ahead.X);
-            // A person: two legs side by side. A beast: a fore leg and a hind one across from it, its body lying along.
-            Vector3 l = beast ? ahead * (0.3f * tall) + aside * (0.12f * tall) : aside * (0.1f * tall), up = Vector3.Up * tall;
-            float girth = beast ? 0.2f * tall : 0.17f * tall;
-            _ties.Add((new DetailedUnits.Tie(id, snare, at + l, at + l + up * 0.25f, at - l, at - l + up * 0.25f, at + up * (beast ? 0.42f : 0.46f), at + up * (beast ? 0.5f : 0.52f),
-                at + up * (beast ? 0.6f : 0.7f) + (beast ? ahead * (0.22f * tall) : Vector3.Zero), at + aside * girth + up * 0.45f, at - aside * girth + up * 0.45f, at + up * 0.9f + ahead * (beast ? 0.4f * tall : 0f),
-                ahead, aside, girth, beast ? girth * 1.2f : girth * 0.7f, tall, beast), ground));
+            var up = Vector3.Up * tall;
+            if (!beast)
+            {
+                var leg = aside * (0.1f * tall);
+                _ties.Add((new DetailedUnits.Tie(id, snare, at - leg, at - leg + up * 0.25f, at + leg, at + leg + up * 0.25f, at + up * 0.46f, at + up * 0.52f, at + up * 0.7f,
+                    at - aside * (0.2f * tall) + up * 0.45f, at + aside * (0.2f * tall) + up * 0.45f, at + up * 0.9f, ahead, aside, 0.17f * tall, 0.12f * tall, tall, false), ground));
+                continue;
+            }
+            // A beast, lying along on a leg at each corner.
+            Vector3 front = ahead * (0.3f * tall), wide = aside * (0.15f * tall), knee = up * 0.22f;
+            _ties.Add((new DetailedUnits.Tie(id, snare, at + front - wide, at + front - wide + knee, at + front + wide, at + front + wide + knee, at - front + up * 0.5f, at + up * 0.5f, at + front + up * 0.5f,
+                at - wide + up * 0.5f, at + wide + up * 0.5f, at + front * 1.6f + up * 0.7f, ahead, aside, 0.17f * tall, 0.2f * tall, tall, true)
+            {
+                Foot2 = at - front - wide, Knee2 = at - front - wide + knee, Foot3 = at - front + wide, Knee3 = at - front + wide + knee,
+            }, ground));
         }
         return _ties;
     }
@@ -155,7 +164,8 @@ public partial class UnitRenderer
             (DetailedUnits.SnareKind.Web, true) => 6f, (_, true) => 3.6f, _ => 5f,
         });
         // Down into the sand while it is over it, deeper while it stays, and up out of it again.
-        float tall = _detail.Tall(_modelByOwnerDef[LookOwner(i) & 7][LookDef(i)]), ground = y;
+        string model = _modelByOwnerDef[LookOwner(i) & 7][LookDef(i)];
+        float tall = _detail.Tall(model), ground = y;
         float sunk = holds && c.Kind == DetailedUnits.SnareKind.Sand ? (pace > 0.3f ? SandCrossed : SandStuck) * Math.Clamp(tall / 0.97f, 0.4f, 2f) : 0f;
         c.Depth = seen ? Mathf.MoveToward(c.Depth, sunk, delta * (sunk > c.Depth ? 0.55f : 1.8f)) : sunk;
         y -= c.Depth;
@@ -168,7 +178,7 @@ public partial class UnitRenderer
         c.Since = since;
         var snare = new DetailedUnits.Snare(c.Kind, c.Hold, Math.Max(0f, since), ticks / (float)Simulation.TicksPerSecond, freed);
         float bs = ChunkMesher.BlockSize;
-        if (snare.Any) _held.Add((id, snare, new Vector3(x, y, z) * bs, ground * bs, tall, def.Role == UnitRole.Cavalry || def.Body == BodyPlan.Beast));
+        if (snare.Any) _held.Add((id, snare, new Vector3(x, y, z) * bs, 0f, ground * bs, tall, _detail.OnFourLegs(model)));
         return snare;
 
         void Heard(DetailedUnits.SnareKind what, bool free)
