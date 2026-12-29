@@ -607,9 +607,14 @@ public sealed partial class AutomationSystem
             {
                 if (have[c.Kind] || KeptAway(misses, c.X, c.Z, tick) || !CanSend(c, ux, uy, uz, tick)) continue;
                 if (Unsafe(u.Owner[i], c.X, c.Y, c.Z)) continue; // not into danger (take cover)
-                if (PastDen(u.Owner[i], ux, uz, c.X, c.Z)) continue; // nor past a den (AutomationSystem.Dens.cs)
+                if (DenOnWay(u.Owner[i], ux, uz, c.X, c.Z) is { } den) // nor past a den (AutomationSystem.Dens.cs)
+                {
+                    if (Gatherable[c.Kind].Good == Good.Wood) NoteDenWood(u.Owner[i], den); // AutomationSystem.GovernorWood.cs
+                    continue;
+                }
                 if (rings.Count > 0 && Gatherable[c.Kind].Block == BlockType.Wood && EconomySystem.Spared(rings, c.X, c.Z)) continue;
                 have[c.Kind] = true;
+                if (Gatherable[c.Kind].Good == Good.Wood) _woodFound[u.Owner[i]] = tick;
                 (hx[c.Kind], hy[c.Kind], hz[c.Kind]) = (c.X, c.Y, c.Z);
                 any = true;
                 wanted--;

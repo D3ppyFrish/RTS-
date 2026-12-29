@@ -3641,6 +3641,9 @@ public partial class Hud : CanvasLayer
         _governorBox.AddChild(_reserveBox);
     }
 
+    /// <summary>"the wolf den at 171,216": a den named for the governor's report.</summary>
+    private static string DenWords(Rts.Sim.Units.Lair den) => $"the {den.Monster.Name.ToLowerInvariant()} den at {den.X},{den.Z}";
+
     /// <summary>The governor's last report as a line: "Building a house: housing is nearly full (12 of 30 workers)".</summary>
     private string GovernorReportText(Building hall)
     {
@@ -3649,6 +3652,7 @@ public partial class Hud : CanvasLayer
             : r.Building == null ? "" : Article(r.Building.Name.ToLowerInvariant());
         string why = r.Unit != null ? ": the town wants more workers"
             : r.Building == null ? "" : r.Building.UpgradeOf != null ? ": the town has its workers, so it grows next"
+            : r.Building.Plants > 0 ? (r.Den != null ? $": {DenWords(r.Den)} keeps the workers from the woods" : ": to keep the town in wood")
             : r.Building.IsQuarry ? (r.Building.Gives(Good.Food) ? ": food is short and no farm can be built" : ": the town is short of stone or ore")
             : r.Building.Kind switch
         {
@@ -3665,7 +3669,12 @@ public partial class Hud : CanvasLayer
         {
             GovernorTask.Building => $"Building {what}{why}",
             GovernorTask.Saving => $"Saving for {what}{why}: {r.Need} more {Goods.Name(r.Short).ToLowerInvariant()}" +
-                                   (r.Reserved ? " (you keep it in reserve)" : ""),
+                                   (r.Reserved ? " (you keep it in reserve)" : "") +
+                                   (r.Short == Good.Wood && r.Den != null ? $" ({DenWords(r.Den)} keeps the workers from the woods)" : ""),
+            GovernorTask.Planting => r.Den != null ? $"Planting trees at the forester's lodge: {DenWords(r.Den)} keeps the workers from the woods"
+                : "Planting trees at the forester's lodge to keep the town in wood",
+            GovernorTask.Blocked => r.Den != null ? $"Short of wood: {DenWords(r.Den)} keeps the workers from the woods. Clear it to cut there"
+                : "Short of wood",
             GovernorTask.Rebuilding => $"Putting back the {r.Building?.Name.ToLowerInvariant() ?? "building"} the town lost",
             GovernorTask.Walling => "Walling the town",
             GovernorTask.Upgrading => r.Building != null ? $"Upgrading to {what}" : "Upgrading the town's buildings out of spare goods",

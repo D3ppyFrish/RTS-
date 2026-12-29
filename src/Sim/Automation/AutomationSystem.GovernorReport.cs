@@ -32,6 +32,16 @@ public enum GovernorTask
     /// is what the tech opens.
     /// </summary>
     Waiting,
+    /// <summary>
+    /// Its workers are at its forester's lodge (<see cref="GovernorReport.Building"/>), planting the trees the town
+    /// will cut, as the den in <see cref="GovernorReport.Den"/> keeps it from the woods (see AutomationSystem.GovernorWood.cs).
+    /// </summary>
+    Planting,
+    /// <summary>
+    /// The town is short of wood and the den in <see cref="GovernorReport.Den"/> keeps its workers from the woods, with
+    /// no forester's lodge it can put up: only clearing the den helps.
+    /// </summary>
+    Blocked,
 }
 
 /// <summary>
@@ -39,12 +49,13 @@ public enum GovernorTask
 /// doing, the building it concerns, and when saving up, the good it is short of, by how much, and whether that is only
 /// because of the reserve the player keeps (see <see cref="ReserveCommand"/>). With the workers it has and wants.
 /// Saving for a unit (the next worker) names it in <see cref="Unit"/> instead of a building; waiting on a tech names it
-/// in <see cref="Tech"/>.
+/// in <see cref="Tech"/>. A den that keeps the town's workers from the woods (see AutomationSystem.GovernorWood.cs) is in
+/// <see cref="Den"/>, whatever the task.
 /// Bookkeeping for the player to read: it decides nothing and is not part of the match's state.
 /// </summary>
 public readonly record struct GovernorReport(
     GovernorTask Task, BuildingDef? Building, Good Short, int Need, bool Reserved, int Workers, int WorkerTarget, long Tick, string? Blueprint = null,
-    TechDef? Tech = null, UnitDef? Unit = null);
+    TechDef? Tech = null, UnitDef? Unit = null, Lair? Den = null);
 
 public sealed partial class AutomationSystem
 {
@@ -67,7 +78,7 @@ public sealed partial class AutomationSystem
         bool reserved = false;
         if (task == GovernorTask.Saving && (def?.Cost ?? unit?.Cost) is { } cost) (shortGood, need, reserved) = Shortfall(hall.Owner, cost);
         _reports[hall.Id] = new GovernorReport(task, def, shortGood, need, reserved, s.Workers, WorkerTarget(hall.Governor), _sim.Tick, blueprint,
-            tech, unit);
+            tech, unit, DenBlockingWood(hall.Owner));
     }
 
     /// <summary>The first good of the cost the player is short of, keeping their reserve, how many more they need, and whether they have enough but for the reserve.</summary>
