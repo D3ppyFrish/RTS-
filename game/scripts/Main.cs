@@ -165,6 +165,7 @@ namespace Rts.Game;
 ///                         --panic=off leaves units whose nerve breaks walking away as if nothing were the matter (UnitRenderer.Panic.cs)
 ///                         --snares=off shows nothing on units caught in a web and only a wobble on those held by roots (UnitRenderer.Snares.cs)
 ///                         --burns=off shows nothing on units that fire burns, as before (UnitRenderer.Burns.cs)
+///                         --camp-folk=off leaves the camps of companies, bands and quest givers and the fair without their people (ItemRenderer.Folk.cs)
 ///                         --gore=off leaves blood off bodies and weapons, and the wounded walking and standing as the whole do (Detail/DetailedUnits.Gore.cs)
 ///                         --tails=off holds tails (the lizardfolk's, ratfolk's, dragon's) as the models have them, and a shed one is just gone (Detail/DetailedUnits.Tails.cs)
 ///                         --moves=off shows bosses' telegraphed moves only as the ring on the ground, not in their bodies
@@ -502,6 +503,10 @@ public partial class Main : Node3D
         {
             ContinueResume();
         }
+        else if (_highlightsNext != null)
+        {
+            ContinueHighlights();
+        }
         else if (_watchNext != null && --_watchFrames <= 0)
         {
             string path = _watchNext;
@@ -570,7 +575,7 @@ public partial class Main : Node3D
         screen.ShowReplays(Replays.ListReplays(ReplaysDir));
         screen.WatchPressed += path =>
         {
-            if (_starting != null || _resume != null || _watchNext != null) return;
+            if (_starting != null || _resume != null || _watchNext != null || _highlightsNext != null) return;
             QueueWatch(path);
         };
         screen.ShowMaps(Maps.List());
@@ -858,6 +863,7 @@ public partial class Main : Node3D
         UnitRenderer.Downs = !(_args.TryGetValue("downs", out var downsArg) && downsArg == "off");
         UnitRenderer.LabDown = Math.Max(0.4f, ArgFloat(_args, "lab-down", UnitRenderer.LabDown));
         // --snares=off: a web shows nothing on whom it holds, and roots only a wobble.
+        ItemRenderer.CampFolk = !(_args.TryGetValue("camp-folk", out var folkArg) && folkArg == "off");
         UnitRenderer.Burns = !(_args.TryGetValue("burns", out var burnsArg) && burnsArg == "off");
         UnitRenderer.Snares = !(_args.TryGetValue("snares", out var snaresArg) && snaresArg == "off");
         // --panic=off: units whose nerve breaks just walk away, and nobody wavers.
@@ -1049,6 +1055,7 @@ public partial class Main : Node3D
             _replayBar.RestartPressed += RestartWatch;
             _replayBar.SkipPressed += () => _skipTo = Math.Min(watching.End, Math.Max(_skipTo, _sim.Tick) + ReplayBar.SkipTicks);
             _replayBar.LeavePressed += LeaveWatch;
+            BeginReel();
         }
         // The tutorial (issue #402): its steps panel, counting from the match as it starts. A saved game carries on
         // without it, and a networked match never has it.
@@ -1107,6 +1114,7 @@ public partial class Main : Node3D
         GD.Print($"Loaded {WorldX}x{WorldY}x{WorldZ} world: generate {generateMs:F0} ms, mesh {meshMs:F0} ms, " +
                  $"total {loadTimer.Elapsed.TotalMilliseconds:F0} ms, {_chunks.ChunkNodeCount} chunk meshes; {_chunks.Describe()}");
 
+        StartHighlights();
         if (_args.TryGetValue("benchmark", out var bench))
         {
             double seconds = double.TryParse(bench, System.Globalization.NumberStyles.Float,
@@ -1140,7 +1148,7 @@ public partial class Main : Node3D
         {
             // Skip: as many of the replay's ticks as fit in a few milliseconds a frame, until there.
             var watch = Stopwatch.StartNew();
-            while (_sim.Tick < _skipTo && watch.ElapsedMilliseconds < 30 && _playback.Step())
+            while (_sim.Tick < _skipTo && watch.ElapsedMilliseconds < (_reelView != null ? 70 : 30) && _playback.Step())
             {
                 _fallingRenderer.AfterTick();
                 _spellRenderer.AfterTick();
@@ -1188,6 +1196,7 @@ public partial class Main : Node3D
             }
         }
         if (ticks == MaxTicksPerFrame) _accumulator = Math.Min(_accumulator, step);
+        NoteHighlights();
         if (_playback != null)
         {
             // At the end of the match the replay stops, paused.
@@ -1220,6 +1229,7 @@ public partial class Main : Node3D
             if (_sim.StateHash() != before) _lifeChanged++;
         }
         else _townLife.UpdateFrame((float)_clock.Scale(delta), (float)delta);
+        _itemRenderer.AddFolk((float)_clock.Scale(delta), _unitRenderer); // the people at the camps out in the wild
         _oozeRenderer.UpdateFrame((float)_clock.Scale(delta), alpha); // before the units: who is in one is drawn where it has them
         _unitRenderer.Wind = Ambience.WindTo * _lighting.Look.Wind;
         _unitRenderer.UpdateInstances(alpha, (float)delta);
@@ -1430,7 +1440,9 @@ public partial class Main : Node3D
         _endPanel = new MatchEndPanel { Name = "MatchEnd" };
         _match!.AddChild(_endPanel);
         var war = Rts.Sim.WarStory.Tell(_sim);
-        _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay, _sim, me, achievements, war);
+        var highlights = PrepareHighlights(war);
+        _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay, _sim, me, achievements, war, highlights.Count);
+        _endPanel.HighlightsPressed += WatchHighlights;
         // Back from a conquest battle to its map, not a new match.
         if (ConquestPanel.ReopenOnMenu && _endPanel.FindChild("end_new", true, false) is Button toMap) toMap.Text = "To the conquest map";
         _endPanel.NewMatchPressed += NewMatch;
@@ -1545,6 +1557,9 @@ public partial class Main : Node3D
         _noReplay = "";
         _playback = null;
         _replayBar = null;
+        DropPreroll();
+        _highlights = null;
+        _reelView = null;
     }
 
     /// <summary>Who plays whom, for a replay's or a saved game's first line.</summary>
@@ -1600,9 +1615,17 @@ public partial class Main : Node3D
         GD.Print($"Watching {path}: {log.Ticks} ticks, from player {viewer}'s side");
         _startScreen?.QueueFree();
         _startScreen = null;
-        StartMatch(new MatchSetup(log.Seed, viewer, Computer: false, log.Fog, DayNight: log.DayNight, Dominion: log.Dominion,
-            Awakening: log.Awakening, Factions: log.Factions, Size: log.SizeX == log.SizeZ ? log.SizeX : 0, Players: log.Players, Teams: log.Teams), fromMenu: true);
+        StartMatch(WatchSetup(log, comment), fromMenu: true);
         return true;
+    }
+
+    /// <summary>The setup a replay is watched with: the match as its log has it, from the side of whoever saved it.</summary>
+    private static MatchSetup WatchSetup(CommandLog log, string comment)
+    {
+        var you = System.Text.RegularExpressions.Regex.Match(comment, @"\(player (\d+), you\)");
+        int viewer = log.You ?? (you.Success ? int.Parse(you.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : 0);
+        return new MatchSetup(log.Seed, viewer, Computer: false, log.Fog, DayNight: log.DayNight, Dominion: log.Dominion,
+            Awakening: log.Awakening, Factions: log.Factions, Size: log.SizeX == log.SizeZ ? log.SizeX : 0, Players: log.Players, Teams: log.Teams);
     }
 
     /// <summary>Watches the replay again from the start: a fresh simulation, since the match only plays forward.</summary>
@@ -1935,9 +1958,9 @@ public partial class Main : Node3D
         var lairs = _sim.Monsters.Lairs.GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}");
         return $"tick={_sim.Tick} hash={_sim.StateHash():X16} computers={_computer.Count} paused={(_clock.Paused ? 1 : 0)} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
-               $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} " +
+               $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} {DescribeHighlights()} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} {NemesisState()} " +
-               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} icons_fighting={_unitIcons.ShownFighting} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_combatRenderer.DescribeOozes()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeShips()} {_unitRenderer.DescribeMaws()} {_combatRenderer.DescribeBurrows()} {_combatRenderer.DescribeDowns()} {_combatRenderer.DescribePanic()} {_combatRenderer.DescribeSnares()} {_unitRenderer.DescribeBurns()} {_combatRenderer.DescribeBurns()} {_ambience.DescribeFires()} {_combatRenderer.DescribeGazes()} {_unitRenderer.DescribeGlares()} basilisk_stares={_sim.Combat.Stares} stares_broken={_sim.Combat.StaresBroken} petrified_total={_sim.Combat.Petrifications} statues_freed={_sim.Combat.StatuesFreed} statues_crumbled={_sim.Combat.StatuesCrumbled} gazes_dodged={_sim.Combat.GazesDodged} gazes_screened={_sim.Combat.GazeScreened} statues_now={StatuesNow()} staring_now={StaringNow()} {_burrowRenderer.DescribeEarth()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_krakenRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeTails()} {_unitRenderer.DescribeGore()} {_bloodRenderer.DescribeDrops()} {_unitRenderer.DescribeDowns()} {_unitRenderer.DescribePanic()} {_unitRenderer.DescribeSnares()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeJelly()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} icons_fighting={_unitIcons.ShownFighting} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_combatRenderer.DescribeOozes()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeShips()} {_unitRenderer.DescribeMaws()} {_combatRenderer.DescribeBurrows()} {_combatRenderer.DescribeDowns()} {_combatRenderer.DescribePanic()} {_combatRenderer.DescribeSnares()} {_unitRenderer.DescribeBurns()} {_combatRenderer.DescribeBurns()} {_ambience.DescribeFires()} {_itemRenderer.DescribeFolk()} {_combatRenderer.DescribeGazes()} {_unitRenderer.DescribeGlares()} basilisk_stares={_sim.Combat.Stares} stares_broken={_sim.Combat.StaresBroken} petrified_total={_sim.Combat.Petrifications} statues_freed={_sim.Combat.StatuesFreed} statues_crumbled={_sim.Combat.StatuesCrumbled} gazes_dodged={_sim.Combat.GazesDodged} gazes_screened={_sim.Combat.GazeScreened} statues_now={StatuesNow()} staring_now={StaringNow()} {_burrowRenderer.DescribeEarth()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_krakenRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeTails()} {_unitRenderer.DescribeGore()} {_bloodRenderer.DescribeDrops()} {_unitRenderer.DescribeDowns()} {_unitRenderer.DescribePanic()} {_unitRenderer.DescribeSnares()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeJelly()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 

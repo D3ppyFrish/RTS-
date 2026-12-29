@@ -138,6 +138,7 @@ public partial class UnitRenderer : Node3D
     /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "climb" goes up a face, over the edge and
     /// back down off it; "wade" goes through water to its waist and "swim" lies down in it and swims, both now and then
     /// standing still (there is no water to see); "drift" is a shade's way of going; "hurt" is wounded, each in the row somewhere else;
+    /// "rest" sits, warms its hands, drinks, whets its blade, talks, waves, points and juggles or bows its head;
     /// "flee" wavers, breaks, runs for its life, cowers and rallies; "snare" is caught in a web, by roots, in quicksand or
     /// in the ice (each in the row by the next) and comes free;
     /// "down" is knocked off its feet and gets up again; "burrow" a rockmaw digging in and coming up;
@@ -186,6 +187,14 @@ public partial class UnitRenderer : Node3D
 
     /// <summary>Blocks walked per stride by a model's walk cycle.</summary>
     public float StrideBlocks(string model) => _detail.StrideBlocks(model);
+
+    /// <summary>What <paramref name="model"/> has in its hands, and how high it sits: see <see cref="DetailedUnits.HandsOf"/>, <see cref="DetailedUnits.SeatOf"/>.</summary>
+    public bool HandsOf(string model, out bool free, out bool blade) => _detail.HandsOf(model, out free, out blade);
+    public float SeatOf(string model) => _detail.SeatOf(model);
+
+    /// <summary>How high the ground lies near a place in the world (metres), and the seconds the units' own motions go by.</summary>
+    public float LandNear(Vector3 at) => GroundNear(at);
+    public float MotionTime => _time;
     /// <summary>Seconds from one fall of a dying poser to the next, and from one round of a reel to the next.</summary>
     public const float FallLoopSeconds = 3.6f, ReelSeconds = 12f;
 
@@ -1836,6 +1845,24 @@ void fragment() {
                 mo.Lifted = DownHop * 4f * h * (1f - h) * ChunkMesher.BlockSize;
                 DownMotion(d, ref mo);
                 return (mo, round);
+            }
+            case "rest":
+            {
+                // At their ease (Detail/DetailedUnits.Leisure.cs): one thing after another, sitting for the first five of them.
+                const float each = 3.5f;
+                int n = (int)(t / each) % 9;
+                float u = Mathf.PosMod(t, each), on = Mathf.SmoothStep(0.2f, 0.7f, u) * (1f - Mathf.SmoothStep(each - 0.4f, each, u));
+                float sat = Mathf.PosMod(t, 9f * each), sip = Mathf.SmoothStep(1.2f, 1.7f, u) * (1f - Mathf.SmoothStep(2.5f, 3f, u));
+                var l = new DetailedUnits.Leisure { Sit = Mathf.SmoothStep(0.2f, 0.9f, sat) * (1f - Mathf.SmoothStep(5f * each - 0.3f, 5f * each + 0.3f, sat)) };
+                if (n == 1) l.Warm = on;
+                if (n == 2) (l.Cup, l.Sip) = (on, sip);
+                if (n == 3) l.Whet = on;
+                if (n is 4 or 5) l.Talk = on;
+                if (n == 6) l.Wave = on;
+                if (n == 7) l.Point = on;
+                if (n == 8) (l.Bow, l.Toss) = k % 2 == 0 ? (on, 0f) : (0f, on);
+                mo.Leisure = l;
+                return (mo, 0);
             }
             case "flee":
             {

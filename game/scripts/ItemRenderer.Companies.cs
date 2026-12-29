@@ -10,8 +10,8 @@ namespace Rts.Game;
 /// The mercenary companies' camps (see <see cref="MercenarySystem"/>), where the player has seen them: three tents in the
 /// company's colour round a fire, a rack of spears and a tall banner of its colour flying from a pole, with its name and
 /// what it asks floating over it ("The Iron Ravens: 150 gold", "hired by Orcs", "mourning their captain"). While the company
-/// is at its camp its captain and soldiers stand round the fire (as many as it has: the ring thins as it loses men and fills
-/// as the camp takes them in again), drawn from their own models in the company's colour.
+/// is at its camp its captain and soldiers are round the fire (as many as it has: the ring thins as it loses men and fills
+/// as the camp takes them in again): see <c>ItemRenderer.Folk.cs</c>.
 /// </summary>
 public partial class ItemRenderer
 {
@@ -21,13 +21,9 @@ public partial class ItemRenderer
         public required MeshInstance3D Flag;
         public required OmniLight3D Glow;
         public required Label3D Label;
-        public readonly List<MeshInstance3D> Figures = new();
-        public int Shown = -1;
     }
 
     private readonly List<MercCamp> _mercCamps = new();
-    private static readonly Dictionary<string, ArrayMesh> FigureMeshes = new();
-    private static Shader? _figureShader;
 
     /// <summary>The company's colour.</summary>
     public static Color CompanyColour(MercCompany c) => Color.FromHtml(c.Def.Colour);
@@ -51,9 +47,6 @@ public partial class ItemRenderer
             // The banner stirs in the wind.
             camp.Flag.Rotation = new Vector3(0, 0.25f * MathF.Sin(_time * 1.7f + k), 0.06f * MathF.Sin(_time * 2.9f + k));
             camp.Label.Text = Caption(co);
-            // At the camp: the captain (unless mourning) and the soldiers it has, standing round the fire.
-            int at = co.State == CompanyState.Camped ? co.AtCamp + 1 : co.State == CompanyState.Broken ? co.AtCamp : 0;
-            if (at != camp.Shown) Muster(camp, co, at);
         }
     }
 
@@ -75,6 +68,32 @@ public partial class ItemRenderer
 
     private static string Capital(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
+    /// <summary>A tent on two poles with a ridge pole between them, its door towards its +z; gives back what it stands on.</summary>
+    private static Node3D Tent(Node3D parent, Vector3 at, float size, float turn, Color c)
+    {
+        float s = ChunkMesher.BlockSize;
+        var wood = new Color(0.42f, 0.3f, 0.18f);
+        float w = 2.4f * size * s, h = 2.2f * size * s, d = 3f * size * s;
+        var tent = new MeshInstance3D
+        {
+            Mesh = new PrismMesh { Size = new Vector3(w, h, d) },
+            MaterialOverride = Matte(c),
+            Position = at + new Vector3(0, h / 2, 0),
+            Rotation = new Vector3(0, turn, 0),
+        };
+        parent.AddChild(tent);
+        tent.AddChild(new MeshInstance3D
+        {
+            Mesh = new PrismMesh { Size = new Vector3(0.42f * w, 0.55f * h, 0.06f * s) },
+            MaterialOverride = Matte(c.Darkened(0.65f)),
+            Position = new Vector3(0, -0.225f * h, d / 2 + 0.03f * s),
+        });
+        Box(tent, new Vector3(0.1f * s, 0.1f * s, d + 0.5f * s), new Vector3(0, h / 2 + 0.02f * s, 0), wood.Darkened(0.2f));
+        foreach (float end in new[] { -1f, 1f })
+            Box(tent, new Vector3(0.1f * s, h + 0.3f * s, 0.1f * s), new Vector3(0, 0.15f * s, end * (d / 2 + 0.2f * s)), wood);
+        return tent;
+    }
+
     private MercCamp MakeMercCamp(MercCompany co)
     {
         float s = ChunkMesher.BlockSize;
@@ -84,30 +103,9 @@ public partial class ItemRenderer
         // Three tents round the fire, in the company's colour, the middle one bigger (the captain's), each standing
         // taller than the soldiers round the fire, its door, a dark flap, toward the fire and a ridge pole along the top.
         var wood = new Color(0.42f, 0.3f, 0.18f);
-        void Tent(Vector3 at, float size, float turn, Color c)
-        {
-            float w = 2.4f * size * s, h = 2.2f * size * s, d = 3f * size * s;
-            var tent = new MeshInstance3D
-            {
-                Mesh = new PrismMesh { Size = new Vector3(w, h, d) },
-                MaterialOverride = Matte(c),
-                Position = at + new Vector3(0, h / 2, 0),
-                Rotation = new Vector3(0, turn, 0),
-            };
-            root.AddChild(tent);
-            tent.AddChild(new MeshInstance3D
-            {
-                Mesh = new PrismMesh { Size = new Vector3(0.42f * w, 0.55f * h, 0.06f * s) },
-                MaterialOverride = Matte(c.Darkened(0.65f)),
-                Position = new Vector3(0, -0.225f * h, d / 2 + 0.03f * s),
-            });
-            Box(tent, new Vector3(0.1f * s, 0.1f * s, d + 0.5f * s), new Vector3(0, h / 2 + 0.02f * s, 0), wood.Darkened(0.2f));
-            foreach (float end in new[] { -1f, 1f })
-                Box(tent, new Vector3(0.1f * s, h + 0.3f * s, 0.1f * s), new Vector3(0, 0.15f * s, end * (d / 2 + 0.2f * s)), wood);
-        }
-        Tent(new Vector3(0, 0, -5.4f * s), 1.3f, 0f, colour);
-        Tent(new Vector3(-5.2f * s, 0, -1.7f * s), 1f, 1.1f, colour.Darkened(0.2f));
-        Tent(new Vector3(5.2f * s, 0, -1.7f * s), 1f, -1.1f, colour.Lightened(0.15f));
+        Tent(root, new Vector3(0, 0, -5.4f * s), 1.3f, 0f, colour);
+        Tent(root, new Vector3(-5.2f * s, 0, -1.7f * s), 1f, 1.1f, colour.Darkened(0.2f));
+        Tent(root, new Vector3(5.2f * s, 0, -1.7f * s), 1f, -1.1f, colour.Lightened(0.15f));
         // A ring of stones and the fire.
         for (int k = 0; k < 6; k++)
         {
@@ -149,44 +147,5 @@ public partial class ItemRenderer
         };
         root.AddChild(label);
         return new MercCamp { Root = root, Flag = flag, Glow = glow, Label = label };
-    }
-
-    // The company as it stands at the camp: the captain (unless mourning) and the soldiers it has, in a ring round the fire.
-    private void Muster(MercCamp camp, MercCompany co, int count)
-    {
-        foreach (var f in camp.Figures) f.QueueFree();
-        camp.Figures.Clear();
-        camp.Shown = count;
-        var models = new List<string>();
-        if (co.State == CompanyState.Camped) models.Add(co.Def.Leader.Model);
-        for (int k = 0; k < co.Def.Troops.Length; k++)
-            for (int n = 0; n < co.StrengthOf(k); n++) models.Add(co.Def.Troops[k].Unit.Model);
-        float s = ChunkMesher.BlockSize;
-        var colour = CompanyColour(co);
-        _figureShader ??= new Shader
-        {
-            Code = """
-                shader_type spatial;
-                uniform vec3 team : source_color;
-                void fragment() {
-                    ALBEDO = COLOR.a < 0.5 ? team * COLOR.r : COLOR.rgb;
-                    ROUGHNESS = 0.9;
-                }
-                """,
-        };
-        var material = new ShaderMaterial { Shader = _figureShader };
-        material.SetShaderParameter("team", colour);
-        for (int k = 0; k < models.Count; k++)
-        {
-            if (!FigureMeshes.TryGetValue(models[k], out var mesh)) FigureMeshes[models[k]] = mesh = UnitModels.Build(models[k]);
-            // The captain stands before the big tent; the rest in a ring, facing the fire.
-            float a = k == 0 && co.State == CompanyState.Camped ? MathF.PI * 1.5f : MathF.PI * 1.5f + (k + 0.5f) * MathF.Tau / (models.Count + 1);
-            float r = (k == 0 && co.State == CompanyState.Camped ? 2.2f : 2.9f) * s;
-            var at = new Vector3(r * MathF.Cos(a), 0, r * MathF.Sin(a));
-            var fig = new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Position = at };
-            camp.Root.AddChild(fig);
-            fig.LookAt(camp.Root.GlobalPosition + new Vector3(0, 0, 0), Vector3.Up, useModelFront: true);
-            camp.Figures.Add(fig);
-        }
     }
 }

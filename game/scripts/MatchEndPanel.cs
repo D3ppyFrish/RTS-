@@ -10,7 +10,7 @@ namespace Rts.Game;
 /// achievements the match earned (issue #407, new ones marked New!), where its
 /// replay was saved (or why it was not), with a button that opens the replays folder. New match goes back to
 /// the start screen, Watch replay plays the match back from its start (see <see cref="ReplayBar"/>), Look around closes the panel (the HUD's Results button opens it again) and Quit leaves
-/// the game. Its buttons are named end_new, end_watch, end_look, end_quit and end_open_folder for scripted input.
+/// the game. Watch highlights shows the match's best moments (see <see cref="HighlightReel"/>). Its buttons are named end_highlights, end_new, end_watch, end_look, end_quit and end_open_folder for scripted input.
 /// </summary>
 public partial class MatchEndPanel : CanvasLayer
 {
@@ -22,6 +22,8 @@ public partial class MatchEndPanel : CanvasLayer
     public event Action? NewMatchPressed;
     /// <summary>Watch replay was pressed: the match's saved replay is to be watched.</summary>
     public event Action? WatchPressed;
+    /// <summary>Watch highlights was pressed: the match's best moments are to be shown (see <see cref="HighlightReel"/>).</summary>
+    public event Action? HighlightsPressed;
     /// <summary>Look around was pressed: the panel is hidden.</summary>
     public event Action? Closed;
 
@@ -33,9 +35,10 @@ public partial class MatchEndPanel : CanvasLayer
     /// <param name="sim">The match, for its statistics (see <see cref="MatchStatsView"/>), or null for none.</param>
     /// <param name="me">The player at the keyboard, marked "(you)" in the statistics.</param>
     /// <param name="achievements">The achievements the match earned (issue #407), each with the day it was first earned, or "New!".</param>
+    /// <param name="highlights">How many of the match's best moments there are to watch (0 for no Watch highlights button).</param>
     public void Init(string title, Color color, string summary, string details, string? replayPath, string noReplay,
         Rts.Sim.Simulation? sim = null, int me = -1, IReadOnlyList<(Rts.Sim.Content.AchievementDef Def, string When)>? achievements = null,
-        Rts.Sim.WarStory? story = null)
+        Rts.Sim.WarStory? story = null, int highlights = 0)
     {
         Layer = 5;
         var backdrop = new ColorRect { Color = new Color(0, 0, 0, 0.45f) };
@@ -139,7 +142,13 @@ public partial class MatchEndPanel : CanvasLayer
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         buttons.AddThemeConstantOverride("separation", 14);
         column.AddChild(buttons);
-        buttons.AddChild(MakeButton("end_new", "New match", () => NewMatchPressed?.Invoke(), Hud.AccentColour));
+        if (highlights > 0 && replayPath != null)
+        {
+            var reel = MakeButton("end_highlights", "Watch highlights", () => HighlightsPressed?.Invoke(), Hud.AccentColour);
+            reel.TooltipText = $"The {highlights} best moments of the match, from its replay";
+            buttons.AddChild(reel);
+        }
+        buttons.AddChild(MakeButton("end_new", "New match", () => NewMatchPressed?.Invoke(), highlights > 0 && replayPath != null ? Hud.PlainColour : Hud.AccentColour));
         if (replayPath != null)
             buttons.AddChild(MakeButton("end_watch", "Watch replay", () => WatchPressed?.Invoke(), Hud.PlainColour));
         buttons.AddChild(MakeButton("end_look", "Look around", () =>

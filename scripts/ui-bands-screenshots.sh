@@ -50,10 +50,12 @@ field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 5 ] || fail "expected 5 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" bands)" -ge 2 ] || fail "the map should have camps: ${UI[0]}"
+[ "$(field "${UI[0]}" folk_sat)" -ge 6 ] || fail "the people of the camps should sit round their fires: ${UI[0]}"
 [ "$(field "${UI[1]}" selected_workers)" -ge 3 ] && [ "$(field "${UI[1]}" bands_joined)" -eq 0 ] || fail "the workers are not selected: ${UI[1]}"
 [ "$(field "${UI[2]}" band_talking)" -ge 3 ] || fail "the right click on the camp should send them to it: ${UI[2]}"
 [ "$(field "${UI[3]}" band_near)" -ge 0 ] && [ "$(field "${UI[3]}" bands_joined)" -eq 0 ] || fail "the units should be at the camp: ${UI[3]}"
 [ "$(field "${UI[4]}" bands_joined)" -eq 1 ] && [ "$(field "${UI[4]}" band_talking)" -eq 0 ] || fail "the band should have joined: ${UI[4]}"
 [[ "$(field "${UI[4]}" alert_kinds)" == *BandJoined* ]] || fail "the band joining should come up as an alert: ${UI[4]}"
+[ "$(field "${UI[4]}" camp_folk)" -lt "$(field "${UI[0]}" camp_folk)" ] || fail "nobody should be left at the camp of the band that joined: ${UI[4]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 3 ] || fail "missing screenshots"
 echo "UI bands screenshot test OK: $OUT"

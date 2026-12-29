@@ -1002,6 +1002,8 @@ public partial class DetailedUnits
             j.Nod = Mix(j.Nod, -0.3f, f);
             j.Y += 0.02f * size * f;
         }
+        // At its ease: sat by a fire, talking, a cup in its hand (DetailedUnits.Leisure.cs).
+        if (m.Leisure.Any && m.Death == null && !fours && sk.HasLegs) LeisureSkel(sk, rig, in m, time, id, ref j, ref feel);
         // Its nerve going, or gone (DetailedUnits.Panic.cs).
         if (m.Fright.Any && m.Death == null && !fours && sk.HasLegs) PanicSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
         // Held by a web, by roots or by the sand under it (DetailedUnits.Snares.cs).

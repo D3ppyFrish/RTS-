@@ -1086,7 +1086,13 @@ public partial class Sounds : Node3D
     /// How fierce things are near the camera, from the blows heard (the din), the enemies in sight round the camera's
     /// ground point and a boss winding up there: 0 calm, about 0.4 enemies about, 1 a big fight.
     /// </summary>
-    public float Target => Mathf.Clamp(Math.Max(_fight, _threat) + (_bossNear ? 0.35f : 0) + 0.3f * Smooth(30, 120, _fighters) * _fight, 0, 1);
+    public float Target => Mathf.Clamp(Math.Max(MusicFloor, Math.Max(_fight, _threat) + (_bossNear ? 0.35f : 0) + 0.3f * Smooth(30, 120, _fighters) * _fight), 0, 1);
+
+    /// <summary>
+    /// The least the music's intensity is held at, whatever is heard (0 for none): the highlights reel
+    /// (<see cref="HighlightReel"/>) keeps the battle music, and the climax for the greatest moments, under its clips.
+    /// </summary>
+    public float MusicFloor { get; set; }
 
     /// <summary>
     /// How hard the fighting heard is (0..1): every hit, blow and blast near the camera adds to it, and it ebbs over a
