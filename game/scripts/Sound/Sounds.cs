@@ -153,6 +153,21 @@ public partial class Sounds : Node3D
         units.SnaresHeard.Clear();
     }
 
+    /// <summary>Those catching fire: the flames taking hold and a cry; and going out: a hiss of steam in water, a last breath of it otherwise (UnitRenderer.Burns.cs).</summary>
+    private void Burnt()
+    {
+        if (UnitRenderer.Live is not { } units) return;
+        foreach (var (at, size, voice, what) in units.BurnsHeard)
+        {
+            float pitch = Mathf.Clamp(1.12f - 0.2f * (size - 1f), 0.6f, 1.25f);
+            if (what == UnitRenderer.BurnSound.Doused) Want(Sfx.Melt, at, 0f, 1.15f * pitch);
+            if (what != UnitRenderer.BurnSound.Caught) continue;
+            Want(Sfx.CatchFire, at, 0f, pitch);
+            if (voice) Want(Sfx.PanicCry, at, 1f, 1.06f * pitch);
+        }
+        units.BurnsHeard.Clear();
+    }
+
     /// <summary>
     /// The rockmaws and the ground they go through: claws in the dirt as one digs in, a grumble under the turf that comes
     /// along with it, and the burst. Those driven up by a listening post come up with less of a bang.
@@ -468,6 +483,7 @@ public partial class Sounds : Node3D
         Downed();
         Panicked();
         Snared();
+        Burnt();
         Burrowers(tick, bs);
         Oozes(tick, bs);
         Collapses(tick, bs);
@@ -784,6 +800,7 @@ public partial class Sounds : Node3D
         Sfx.PanicCry => 1.6f,
         Sfx.WebCatch or Sfx.RootGrip => 1.7f,
         Sfx.TearFree => 1.4f,
+        Sfx.CatchFire => 1.8f,
         Sfx.OozeGulp or Sfx.OozeSplit or Sfx.OozeBoil or Sfx.OozeBelch => 2.4f,
         _ => 1f,
     };
@@ -916,6 +933,7 @@ public partial class Sounds : Node3D
         Sfx.PanicCry => -11f,
         Sfx.WebCatch or Sfx.RootGrip => -8f,
         Sfx.TearFree => -9f,
+        Sfx.CatchFire => -7f,
         Sfx.OozeSlap => -11f,
         Sfx.OozeGulp or Sfx.OozeSplit => -7f,
         Sfx.OozeBoil or Sfx.OozeBelch => -9f,
@@ -1208,6 +1226,7 @@ public partial class Sounds : Node3D
                 float d = new Vector2(at.X - Focus.X, at.Z - Focus.Z).Length();
                 if (d < range) sum += (1 - d / range) * size;
             }
+        if (UnitRenderer.Live is { } units) sum += units.FlamesNear(Focus, range);
         return Mathf.Clamp(sum / 12f, 0, 1);
     }
 

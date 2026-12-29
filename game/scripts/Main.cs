@@ -164,6 +164,7 @@ namespace Rts.Game;
 ///                         --downs=off leaves units knocked off their feet standing where they are (UnitRenderer.Downs.cs); --lab-down=SECONDS is how long --lab=down has each down
 ///                         --panic=off leaves units whose nerve breaks walking away as if nothing were the matter (UnitRenderer.Panic.cs)
 ///                         --snares=off shows nothing on units caught in a web and only a wobble on those held by roots (UnitRenderer.Snares.cs)
+///                         --burns=off shows nothing on units that fire burns, as before (UnitRenderer.Burns.cs)
 ///                         --gore=off leaves blood off bodies and weapons, and the wounded walking and standing as the whole do (Detail/DetailedUnits.Gore.cs)
 ///                         --tails=off holds tails (the lizardfolk's, ratfolk's, dragon's) as the models have them, and a shed one is just gone (Detail/DetailedUnits.Tails.cs)
 ///                         --moves=off shows bosses' telegraphed moves only as the ring on the ground, not in their bodies
@@ -857,6 +858,7 @@ public partial class Main : Node3D
         UnitRenderer.Downs = !(_args.TryGetValue("downs", out var downsArg) && downsArg == "off");
         UnitRenderer.LabDown = Math.Max(0.4f, ArgFloat(_args, "lab-down", UnitRenderer.LabDown));
         // --snares=off: a web shows nothing on whom it holds, and roots only a wobble.
+        UnitRenderer.Burns = !(_args.TryGetValue("burns", out var burnsArg) && burnsArg == "off");
         UnitRenderer.Snares = !(_args.TryGetValue("snares", out var snaresArg) && snaresArg == "off");
         // --panic=off: units whose nerve breaks just walk away, and nobody wavers.
         UnitRenderer.Panics = !(_args.TryGetValue("panic", out var panicArg) && panicArg == "off");
@@ -1916,7 +1918,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} {NemesisState()} " +
-               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} icons_fighting={_unitIcons.ShownFighting} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_combatRenderer.DescribeOozes()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeShips()} {_unitRenderer.DescribeMaws()} {_combatRenderer.DescribeBurrows()} {_combatRenderer.DescribeDowns()} {_combatRenderer.DescribePanic()} {_combatRenderer.DescribeSnares()} {_burrowRenderer.DescribeEarth()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_krakenRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeTails()} {_unitRenderer.DescribeGore()} {_bloodRenderer.DescribeDrops()} {_unitRenderer.DescribeDowns()} {_unitRenderer.DescribePanic()} {_unitRenderer.DescribeSnares()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeJelly()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} icons_fighting={_unitIcons.ShownFighting} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_combatRenderer.DescribeOozes()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeShips()} {_unitRenderer.DescribeMaws()} {_combatRenderer.DescribeBurrows()} {_combatRenderer.DescribeDowns()} {_combatRenderer.DescribePanic()} {_combatRenderer.DescribeSnares()} {_unitRenderer.DescribeBurns()} {_combatRenderer.DescribeBurns()} {_burrowRenderer.DescribeEarth()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_krakenRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeTails()} {_unitRenderer.DescribeGore()} {_bloodRenderer.DescribeDrops()} {_unitRenderer.DescribeDowns()} {_unitRenderer.DescribePanic()} {_unitRenderer.DescribeSnares()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeJelly()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 
@@ -2193,6 +2195,21 @@ public partial class Main : Node3D
     {
         int unit = _sim.Units.IndexOf(_unitRenderer.SnareLast);
         if (unit >= 0) LookAtBody(unit, yaw, pitch, distance);
+    }
+
+    /// <summary>How many units have been drawn catching fire, putting it out or burning to death, for scripted input (see <see cref="UnitRenderer.BurnSeen"/>).</summary>
+    public int BurnSeen(string what) => _unitRenderer.BurnSeen(what);
+
+    /// <summary>The camera on the body of whoever caught fire last (see <see cref="UnitRenderer.BurnLast"/>), or on where the last one burnt to death if they are gone or <paramref name="dead"/> says so, for scripted input.</summary>
+    public void LookAtBurning(float yaw, float pitch, float distance, bool dead)
+    {
+        int unit = dead ? -1 : _sim.Units.IndexOf(_unitRenderer.BurnLast);
+        if (unit >= 0) LookAtBody(unit, yaw, pitch, distance);
+        else if (_unitRenderer.BurntAt is { } at)
+        {
+            _rig.Position = at + Vector3.Up * 0.3f;
+            _rig.SetView(yaw, pitch, distance);
+        }
     }
 
     /// <summary>The camera on the body of whoever was knocked off their feet last, if they are still there, for scripted input.</summary>

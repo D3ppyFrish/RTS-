@@ -222,9 +222,10 @@ public static class DetailShader
     /// What an instance's custom alpha says beside 1 for nothing: a colour washed over the whole unit, each of these
     /// plus how strongly (0..1). Pale (a hive unit molting, an illusion, faerie fire), sickly green (the plague, acid),
     /// flushed red (a swarm's frenzy, a blood rage), as the plain unit shader draws them too; and the cold light of a
-    /// haunted ruin's shade. <see cref="Whole"/> paints a part in the instance's colour alone, to see how it is rigged.
+    /// haunted ruin's shade. Charred: burnt black in patches, that much of it; Burning: the same with the fire still
+    /// eating its way along their edges (DetailedUnits.Burns.cs). <see cref="Whole"/> paints a part in the instance's colour alone, to see how it is rigged.
     /// </summary>
-    public const float Pale = 2f, Sick = 4f, Flushed = 6f, Ghostly = 8f, Whole = 16f;
+    public const float Pale = 2f, Sick = 4f, Flushed = 6f, Ghostly = 8f, Charred = 12f, Burning = 14f, Whole = 16f;
 
     public const string Code = @"
 shader_type spatial;
@@ -252,6 +253,9 @@ varying float v_smooth;
 varying vec3 v_wash;
 varying float v_washed;
 varying float v_ghost;
+// How much of it is burnt black, and whether the fire is still at the edges of that (see Charred and Burning).
+varying float v_char;
+varying float v_embers;
 // The blood on this part (DetailedUnits.Gore.cs): how much, the pattern it lies in, how it lies (0 soaked in, 1 on a blade,
 // 2 spattered, 3 soaked in and still running), and where on the part as it was made this is, so that it stays where it is
 // on the skin.
@@ -303,7 +307,9 @@ void vertex() {
     float wash = INSTANCE_CUSTOM.a;
     int kind = wash > 1.5 && wash < 15.5 ? int(floor(wash * 0.5)) : 0;
     v_wash = kind == 1 ? vec3(0.93, 0.86, 0.74) : kind == 2 ? vec3(0.52, 0.62, 0.22) : kind == 3 ? vec3(0.86, 0.16, 0.10) : vec3(0.64, 0.78, 0.76);
-    v_washed = kind > 0 ? clamp(wash - float(kind) * 2.0, 0.0, 1.0) : 0.0;
+    v_washed = kind > 0 && kind < 6 ? clamp(wash - float(kind) * 2.0, 0.0, 1.0) : 0.0;
+    v_char = kind > 5 ? clamp(wash - float(kind) * 2.0, 0.0, 1.0) : 0.0;
+    v_embers = kind == 7 ? 1.0 : 0.0;
     v_ghost = kind == 4 ? 1.0 : 0.0;
 }
 void fragment() {
@@ -367,6 +373,18 @@ void fragment() {
         if (v_col.a >= 0.5) col = clamp((col - 0.45) * (1.0 + 0.35 * pop) + 0.5, 0.0, 1.0); // more contrast, a little brighter
     }
     if (v_washed > 0.0) col = mix(col, v_wash * shade, v_washed);
+    if (v_char > 0.004) {
+        // Burnt in from where it caught, patch by patch, until there is no other colour left on it: black, ash grey where
+        // it has cracked. Round each patch it is singed brown, and while it burns the edge glows.
+        float n = 0.64 * blotch(v_rest * 8.0 + 3.1) + 0.36 * blotch(v_rest * 27.0);
+        float at = mix(0.14, 0.94, v_char) - n;
+        float ash = smoothstep(0.62, 0.86, blotch(v_rest * 38.0 + 7.0));
+        float grey = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, vec3(0.62, 0.45, 0.32) * grey, smoothstep(-0.16, -0.02, at) * mix(0.55, 0.85, v_char));
+        col = mix(col, mix(vec3(0.05, 0.043, 0.04), vec3(0.2, 0.19, 0.185), ash) * shade, smoothstep(-0.05, 0.05, at) * 0.96);
+        float edge = smoothstep(-0.04, -0.005, at) * (1.0 - smoothstep(0.0, 0.055, at)) * (0.3 + 0.7 * smoothstep(0.2, 0.6, v_char));
+        emit += vec3(1.0, 0.30, 0.045) * v_embers * edge * (0.95 + 0.5 * sin(TIME * 8.0 + n * 60.0));
+    }
     float wet = 0.0;
     if (v_blood > 0.01) {
         int lies = int(v_blood_lies + 0.5);
@@ -407,7 +425,7 @@ void fragment() {
         col *= 1.0 + pop * (0.22 * max(v_nrm.y, 0.0) - 0.25 * max(-v_nrm.y, 0.0));
         // A rim of light in the owner's colour on the faces turned away from the camera.
         float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
-        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop * rim_light * (1.0 - v_ghost) * (1.0 - 0.75 * wet);
+        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop * rim_light * (1.0 - v_ghost) * (1.0 - 0.8 * v_char) * (1.0 - 0.75 * wet);
         // A shade is lit from within by a cold light, brightest where its edges thin out, that runs up it in bands.
         if (v_ghost > 0.0) emit += vec3(0.42, 0.72, 0.70) * v_washed * (0.10 + rim * (0.75 + 0.35 * sin(v_world_y * 7.0 - TIME * 2.6)));
     }

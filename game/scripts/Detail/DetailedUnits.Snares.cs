@@ -43,16 +43,21 @@ public partial class DetailedUnits
         public Vector3 Knee2 { get; init; }
         public Vector3 Foot3 { get; init; }
         public Vector3 Knee3 { get; init; }
+        /// <summary>Whether someone rides it, and where that rider's hips and neck are.</summary>
+        public bool Ridden { get; init; }
+        public Vector3 Seat { get; init; }
+        public Vector3 RiderNeck { get; init; }
         public int Legs => Beast ? 4 : 2;
         public (Vector3 Foot, Vector3 Knee) Leg(int n) => n switch { 0 => (Foot0, Knee0), 1 => (Foot1, Knee1), 2 => (Foot2, Knee2), _ => (Foot3, Knee3) };
         /// <summary>The middle of it: a person's hips, a beast's belly.</summary>
         public Vector3 Middle => Beast ? (Hips + Breast) * 0.5f : Hips;
     }
 
-    /// <summary>What holds the beast being placed, for <see cref="PlaceBeast"/> to note where its body is.</summary>
+    /// <summary>What holds the beast being placed, and whether <see cref="PlaceBeast"/> is to note where its body is (for that, or for the flames on it).</summary>
     private Snare _snare;
+    private bool _tie;
 
-    /// <summary>Those held (or just come free) as they were drawn this frame.</summary>
+    /// <summary>Those held (or just come free), and those on fire (DetailedUnits.Burns.cs), as they were drawn this frame.</summary>
     public readonly List<Tie> Tied = new();
 
     /// <summary>Whether <paramref name="model"/> goes on four legs or more, or has whoever rides it on such a beast.</summary>
