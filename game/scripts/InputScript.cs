@@ -1018,6 +1018,17 @@ public sealed class InputScript
                     _untilLeft = Int(parts, 2, 3600);
                 }
                 return false;
+            case "untilreel" when parts.Length > 1:
+                // untilreel clip|card|done [INDEX] [FRAMES]: waits until the highlights reel shows a clip (or a card) of
+                // that moment (any, without INDEX) or is over (HighlightReel.cs).
+                {
+                    string state = parts[1];
+                    int index = parts.Length > 2 && parts[2] != "-" ? int.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture) : -1;
+                    _until = () => main.Reel is { } r && (state == "done" ? r.Done : !r.Done && r.OnCard == (state == "card") && (index < 0 || r.Index == index));
+                    _untilWhat = $"the highlights reel to show {state} {index}";
+                    _untilLeft = Int(parts, 3, 3600);
+                }
+                return false;
             case "untilend":
                 // untilend [FRAMES]: waits until the match is over for you (the finale, if any, then starts).
                 _until = () => main.MatchEnded;
