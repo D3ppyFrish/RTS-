@@ -465,6 +465,20 @@ makes every `dotnet build` and `dotnet test` an optimised one: still the Debug c
 with the compiler's optimisations on. The simulation, world generation and meshing then run two to three times
 faster and give the same results. CI builds the game for the UI scripts and runs the simulation tests that way.
 
+### Sound and music
+
+Every sound and all the music are written by the game itself in code (`game/scripts/Sound/`: `Synth.cs` the
+building blocks, `SoundBank.cs` the effects and loops, `MusicBank.cs` the music and its stingers, `Sounds.cs` what
+plays when); there are no sound files and nothing recorded or sampled from elsewhere. The music is a loop of 16 bars
+in four layers (`MusicLayer`: calm, tension, battle, climax) faded by `Sounds.Target`, and six stingers (`Sting`)
+played on its next half beat and pitched to the bar's chord (`MusicBank.StingPitch`) when a big moment lands
+(`Sounds.Moment`). The buses: `Master` (hard limiter at -1 dB), `Effects` (a gentle compressor), `Ambience`, `Music`
+(the stingers) and `MusicBed` under it (the layers, ducked by a compressor keyed by `Effects`). `print` gives
+`sound_kinds`, `loops` (with `Roar`, the host fighting), `music` (with `Climax`), `stingers`, `fighters_near` and
+`voices_peak` (the most world voices busy at once, of 40). `--music-demo=PATH` writes two minutes of the music
+through a made-up battle to a WAV file and prints its peak and clipping, and `scripts/ui-sound-screenshots.sh`
+checks it all (with `RECORD=1` it also films the battle and checks its sound track for clipping).
+
 ### Benchmark
 
 `--benchmark[=SECONDS]` (default 10) loads the full 512×64×512 region, digs 100 blocks per second
