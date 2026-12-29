@@ -886,6 +886,7 @@ public partial class DetailedUnits
             }
         }
         if (m.Fright.Any && m.Death == null) PanicBeast(rig, b, in m, time, id, ref j, ref feel);
+        if (m.Snare.Any && m.Death == null) SnareBeast(rig, b, in m, time, id, ref j, ref feel);
         if (m.Death is { } death) DyingBeast(b, death, id, ref j, ref feel);
         if (m.Down is { } felled) DownBeast(b, felled, time, id, ref j, ref feel);
         if (b.Necks.Length > 0) AimNecks(b, in m, time, id, phase, taken, ref j);
@@ -1335,6 +1336,7 @@ public partial class DetailedUnits
         if (!again) CountMove(puppet, in m);
         _stump = m.TailLost > 0f ? (GrownBack(m.TailLost), Math.Clamp(m.TailRaw, 0f, 1f)) : (1f, 0f);
         _kick = KickOf(in m, time, id);
+        _snare = m.Death == null && !again ? m.Snare : default;
         PlaceBeast(rig, b, level, pos, yaw, team, in pose, in puppet.Beast, m.Death, id, again ? null : puppet);
     }
 
@@ -1426,6 +1428,7 @@ public partial class DetailedUnits
                 Trunk(in j, MathF.Atan((foreSink - hindSink) / b.Spine), out hind, out fore);
             }
         }
+        Span<Vector3> stood = stackalloc Vector3[4];
         turn[b.Hind] = hind;
         joint[b.Hind] = waist + hind.Of(b.Pelvis - b.Waist);
         turn[b.Fore] = fore;
@@ -1464,7 +1467,9 @@ public partial class DetailedUnits
             joint[leg.Upper] = top;
             turn[leg.Lower] = Frame(d2, n).Times(leg.LowerRest);
             joint[leg.Lower] = top + upperTurn.Of(leg.Mid - leg.Root);
+            stood[k] = foot;
         }
+        if (_snare.Any) AddTie(b, id, in root, at, in fore, in hind, joint, stood);
         // The neck on the forequarters, the head on the neck, the tail on the hindquarters.
         if (b.Necks.Length > 0)
         {
