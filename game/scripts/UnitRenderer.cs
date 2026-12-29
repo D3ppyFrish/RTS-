@@ -1074,6 +1074,7 @@ void fragment() {
         FindFrights();
         FindSnares();
         FindRooters();
+        FindArrivals();
         HiveMoments.Clear();
         FindBurns();
         FindMeetings();
@@ -1560,9 +1561,12 @@ void fragment() {
                 WaterMotion(id, ref mo);
                 GoreMotion(i, id, def, delta, !drawnBefore, ref mo);
                 ClimbMotion(climb, at.Y, model, ref mo);
+                ArrivalMotion(climb, ref mo);
                 TailMotion(i, id, yaw, alpha, team, ref mo);
                 HiveMotion(i, id, alpha, model, yaw, team, ref at, ref mo);
-                RootMotion(i, id, def, model, at, yaw, pace, delta, climb != null || down != null || mo.Asleep || snare.Any || u.Aboard[i] != 0, ref mo);
+                RootMotion(i, id, def, model, at, yaw, pace, delta, climb != null || down != null || mo.Asleep || snare.Any || u.Aboard[i] != 0, drawnBefore, ref mo);
+                EvolveMotion(i, id, alpha, model, at, yaw, team, d2, pace, ref mo);
+                NoteTimesUp(i, id, model, at, yaw, team, def);
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
                 {
                     // A ship drawn in its parts from too far off for its crew to be: they are still seen aboard.
@@ -1636,6 +1640,7 @@ void fragment() {
 
         // Old shells the hive has climbed out of (UnitRenderer.Hive.cs).
         DrawHusks(alpha, detailed && camera != null, eye);
+        DrawGoers(alpha, detailed && camera != null, eye);
         // Tails shed, thrashing where they fell (Detail/DetailedUnits.Tails.cs).
         if (detailed && camera != null) _detail.DrawLooseTails(eye, at => InView(at) && _fog.Sees(Mathf.FloorToInt(at.X / bs), Mathf.FloorToInt(at.Z / bs)));
 
@@ -1902,6 +1907,10 @@ void fragment() {
             case "hive":
                 // Up out of the ground, then out of its old shell (UnitRenderer.Hive.cs).
                 LabHive(t, in p, k, ref mo);
+                return (mo, 0);
+            case "arrive":
+                // Up out of the ground, and what the next in the row is turned into it (UnitRenderer.Arrivals.cs).
+                LabArrive(t, in p, k, ref mo);
                 return (mo, 0);
             case "root":
                 // Up, rooted, settled, set upon, and on (UnitRenderer.Rooting.cs).
@@ -2317,7 +2326,8 @@ void fragment() {
                 Turn = turn,
                 Forward = forward,
                 X = was.Seen ? was.X : x,
-                Y = was.Seen ? was.Y : d.Y,
+                // (Struck down half out of its grave, it lies on it: UnitRenderer.Arrivals.cs.)
+                Y = _climbs.TryGetValue(d.Id, out var rose) && rose.Stage == ClimbStage.Grave ? rose.On.High : was.Seen ? was.Y : d.Y,
                 Z = was.Seen ? was.Z : z,
                 Was = doing,
                 // Beasts without arms of their own, and riders with their mounts, roll over onto their sides; so does

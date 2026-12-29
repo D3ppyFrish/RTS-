@@ -642,6 +642,7 @@ void fragment() {
         DrawDowns(); // the dust of those knocked off their feet (CombatRenderer.Downs.cs)
         DrawPanic(); // and of those running for their lives (CombatRenderer.Panic.cs)
         DrawHive(); // the hive bursting out of the ground and out of its shells (CombatRenderer.Hive.cs)
+        DrawArrivals(); // the dead and the trees that wake climbing out of the ground, the light up one that evolves (CombatRenderer.Arrivals.cs)
         DrawRooting(); // the roots of treants that stand their ground (CombatRenderer.Rooting.cs)
         DrawSnares(); // the silk, the roots and the sand that have hold of someone (CombatRenderer.Snares.cs)
         DrawBurns(); // the flames on those on fire, their smoke and light (CombatRenderer.Burns.cs)
