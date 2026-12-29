@@ -122,11 +122,13 @@ public sealed partial class AiPlayer
 
     /// <summary>
     /// Sends the wave as a joint attack on the known building <paramref name="building"/> if its level and size call for
-    /// one and it can walk there; false (nothing done) if it is to set out as one wave instead.
+    /// one and it can walk there; false (nothing done) if it is to set out as one wave instead. <paramref name="held"/>: how many
+    /// of the wave its reserve took.
     /// </summary>
-    private bool LaunchJoint(Simulation sim, List<int> wave, int building, Action<Command> issue)
+    private bool LaunchJoint(Simulation sim, List<int> wave, int building, Action<Command> issue, int held = 0)
     {
-        var (armies, feint) = JointPlan(Level, wave.Count, Temperament);
+        // Planned for the whole wave, the reserve it held back (AiPlayer.Reserve.cs) with it: the reserve comes out of the host.
+        var (armies, feint) = JointPlan(Level, wave.Count + held, Temperament);
         if (!JointAttacks || armies == 0 || building == 0 || Target(sim, building) is not { } foe) return false;
         bool walled = Walled(foe.X, foe.Z);
         // With bombard ships it goes as one wave, which they sail out with to shell the wall from the water (AiPlayer.Ships.cs).

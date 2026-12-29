@@ -42,8 +42,10 @@ public sealed partial class AiPlayer
         var u = sim.Units;
         long need = threat * HomePartyPercent / 100 - PowerOf(sim, home);
         if (need <= 0) return false;
-        // Those on their way to join the wave first (they are nearer home), then the wave's own, nearest the raid first.
+        // Those on their way to join the wave first (they are nearer home), then its reserve trailing it (AiPlayer.Reserve.cs),
+        // then the wave's own, nearest the raid first.
         var from = new List<int>(_joining);
+        from.AddRange(_reserve);
         var wave = new List<int>(_wave);
         wave.Sort((a, b) =>
         {
@@ -71,6 +73,7 @@ public sealed partial class AiPlayer
         {
             _wave.Remove(id);
             _joining.Remove(id);
+            _reserve.Remove(id);
             if (!_homeParty.Contains(id)) _homeParty.Add(id);
             home.Add(id);
         }

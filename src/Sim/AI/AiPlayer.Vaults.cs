@@ -149,7 +149,9 @@ public sealed partial class AiPlayer
         {
             if (f.Lit) continue;
             bool manned = false;
-            foreach (int id in _delveParty)
+            // Over a copy: ids is often the party itself, and those already at a wardfire are taken out of it (going through the
+            // party while taking them out threw, and stopped a match).
+            foreach (int id in _delveParty.ToArray())
             {
                 int i = u.IndexOf(id);
                 if (i < 0) continue;

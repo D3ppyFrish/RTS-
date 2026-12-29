@@ -219,7 +219,7 @@ public class AiJointTests
         Play(sim, ai, () => false, 2 * Tps); // the armies formed
         var u = sim.Units;
         List<int> Home() => Enumerable.Range(0, u.Count).Where(i => u.Owner[i] == 0 && sim.Content.Units[u.Def[i]].Id == "spearman")
-            .Select(i => u.Id[i]).Where(id => sim.Armies.Of(id) == null).ToList();
+            .Select(i => u.Id[i]).Where(id => sim.Armies.Of(id) == null && !ai.ReserveIds.Contains(id)).ToList(); // the reserve is out with the attack
         int guard = Home().Count;
         Assert.True(guard > AiPlayer.LeastGuard, $"{guard} left at home");
 
