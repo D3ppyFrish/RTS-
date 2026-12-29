@@ -661,7 +661,7 @@ public partial class Sounds : Node3D
         _stingAt = _now + wait;
     }
 
-    /// <summary>Plays the stinger waiting for its beat once the beat comes, in the key of the bar it lands in.</summary>
+    /// <summary>Plays the stinger waiting for its beat once the beat comes, as written for the chord of the bar it lands in.</summary>
     private void Stingers()
     {
         if (_stingWaiting is not { } s || _now < _stingAt) return;
@@ -670,8 +670,8 @@ public partial class Sounds : Node3D
         int bar = (int)(pos / MusicBank.BarSeconds);
         var p = _stingers[_nextStinger];
         _nextStinger = (_nextStinger + 1) % _stingers.Length;
-        p.Stream = MusicBank.StingOf(s);
-        p.PitchScale = MusicBank.StingPitch(bar);
+        p.Stream = MusicBank.StingOf(s, bar);
+        p.PitchScale = 1;
         p.VolumeDb = Mathf.LinearToDb(MusicBank.StingGains[(int)s]);
         p.Play();
         _stingPlaying = s;

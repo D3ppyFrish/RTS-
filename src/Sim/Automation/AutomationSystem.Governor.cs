@@ -364,6 +364,9 @@ public sealed partial class AutomationSystem
         if (WantsQuarry(p, s, cx, cz, StoneWanted(p, hall, s, cx, cz)) && (def = QuarryFor(p, Good.Stone)) != null && Spot(p, def, hall, mode, out x, out z))
             return (def, x, z);
         if (WantedCamp(p, mode, cx, cz) is { Def: not null } c) return c; // a storehouse by far work (AutomationSystem.GovernorCamps.cs)
+        // A smelter for the iron the town's next upgrade takes (AutomationSystem.GovernorGrowth.cs).
+        if (WantsSmelterFor(p, hall, s, cx, cz) && (def = Unlocked(p, BuildingKind.Smelter)) != null && Spot(p, def, hall, mode, out x, out z))
+            return (def, x, z);
 
         bool threat =mode == GovernorMode.On && s.Workers >= ThreatWorkers && NearestThreat(p, cx, cz) != null;
         switch (focus)
