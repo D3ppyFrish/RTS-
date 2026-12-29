@@ -153,6 +153,17 @@ public partial class Sounds : Node3D
         units.SnaresHeard.Clear();
     }
 
+    /// <summary>The hive bursting out of the ground and its shells splitting (UnitRenderer.Hive.cs), and treants putting their roots down and tearing them up (UnitRenderer.Rooting.cs).</summary>
+    private void Hive()
+    {
+        if (UnitRenderer.Live is not { } units) return;
+        foreach (var (what, at) in units.HiveHeard)
+            Want(what == UnitRenderer.HiveMoment.Sprang ? Sfx.HiveBurst : Sfx.ShellSplit, at, 0f, what switch { UnitRenderer.HiveMoment.Out => 1.12f, UnitRenderer.HiveMoment.Crumbled => 1.35f, _ => 1f });
+        units.HiveHeard.Clear();
+        foreach (var (at, up) in units.RootsHeard) Want(up ? Sfx.TearFree : Sfx.RootGrip, at, 0f, up ? 0.72f : 0.8f);
+        units.RootsHeard.Clear();
+    }
+
     /// <summary>Those catching fire: the flames taking hold and a cry; and going out: a hiss of steam in water, a last breath of it otherwise (UnitRenderer.Burns.cs).</summary>
     private void Burnt()
     {
@@ -483,6 +494,7 @@ public partial class Sounds : Node3D
         Downed();
         Panicked();
         Snared();
+        Hive();
         Burnt();
         Burrowers(tick, bs);
         Oozes(tick, bs);
@@ -800,6 +812,8 @@ public partial class Sounds : Node3D
         Sfx.PanicCry => 1.6f,
         Sfx.WebCatch or Sfx.RootGrip => 1.7f,
         Sfx.TearFree => 1.4f,
+        Sfx.HiveBurst => 2.2f,
+        Sfx.ShellSplit => 1.3f,
         Sfx.CatchFire => 1.8f,
         Sfx.OozeGulp or Sfx.OozeSplit or Sfx.OozeBoil or Sfx.OozeBelch => 2.4f,
         _ => 1f,
@@ -933,6 +947,8 @@ public partial class Sounds : Node3D
         Sfx.PanicCry => -11f,
         Sfx.WebCatch or Sfx.RootGrip => -8f,
         Sfx.TearFree => -9f,
+        Sfx.HiveBurst => -7f,
+        Sfx.ShellSplit => -10f,
         Sfx.CatchFire => -7f,
         Sfx.OozeSlap => -11f,
         Sfx.OozeGulp or Sfx.OozeSplit => -7f,
