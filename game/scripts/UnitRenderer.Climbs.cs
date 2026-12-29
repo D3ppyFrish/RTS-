@@ -58,6 +58,8 @@ public partial class UnitRenderer
         public Vector3 Off;
         public float HeldX, HeldZ;
         public bool Wood, Aboard;
+        /// <summary>One walking out of a door too low for it: where the front of the building is, and how much it has to duck (0..1).</summary>
+        public float Lintel, Low;
     }
 
     /// <summary>Where a unit stood in the rules when it was last drawn, to tell when it goes up or down more than a step.</summary>
@@ -542,6 +544,7 @@ public partial class UnitRenderer
             },
             Air = c.Stage == ClimbStage.Fall ? Math.Min(1f, c.T / 0.12f) : c.Stage == ClimbStage.Leap ? 0.6f : 0f,
             Landed = c.Landed,
+            Duck = c.Stage == ClimbStage.Door && c.Low > 0f ? c.Low * (1f - Mathf.SmoothStep(c.Lintel + 0.35f, c.Lintel + 1.1f, c.Z)) : 0f,
         };
         mo.Fight *= 1f - Math.Max(c.Grip, mo.Climb.Air);
         mo.Guard *= 1f - c.Grip;

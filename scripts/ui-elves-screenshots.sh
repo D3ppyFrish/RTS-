@@ -125,6 +125,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG3")
 [ "${#UI[@]}" -eq 2 ] || fail "expected 2 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" rooted)" -eq 3 ] || fail "the treants have not taken root: ${UI[0]}"
 [ "$(field "${UI[0]}" rooted_now)" -eq 3 ] && [ "$(field "${UI[0]}" roots_out)" -eq 3 ] || fail "the treants' roots are not drawn: ${UI[0]}"
+[ "$(field "${UI[0]}" took_root)" -eq 3 ] || fail "the treants were not drawn putting their roots down: ${UI[0]}"
 [ "$(field "${UI[1]}" roots_ripped)" -ge 1 ] || fail "the treants' roots were never torn up: ${UI[1]}"
 [ "$(field "${UI[1]}" trees_fallen)" -ge 1 ] || fail "no tree sprang up where a treant fell: ${UI[1]}"
 [ "$(grep -c '^Saved screenshot' "$LOG" "$LOG2" "$LOG3" | awk -F: '{s+=$2} END {print s}')" -eq 7 ] || fail "missing screenshots"

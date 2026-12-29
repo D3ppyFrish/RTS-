@@ -25,7 +25,9 @@ public static partial class BuildingModels
         lock (_lock)
         {
             if (_doors.TryGetValue(name, out var known)) return known;
-            return _doors[name] = FindDoor(m, 0.5f * b.Def.SizeX);
+            // An even front has it in the middle, or in the column to the right of that, where the rules have it.
+            var (door, other) = (FindDoor(m, 0.5f * b.Def.SizeX), b.Def.SizeX % 2 == 0 ? FindDoor(m, 0.5f * b.Def.SizeX + 0.5f) : null);
+            return _doors[name] = other is { } o && !(door?.Half > o.Half) ? other : door;
         }
     }
 

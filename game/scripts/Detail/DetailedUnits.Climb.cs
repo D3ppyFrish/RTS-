@@ -24,6 +24,8 @@ public partial class DetailedUnits
         public float Over;
         /// <summary>How far off its feet it is, jumping down (0..1), and how much of a landing it still has to get up from (0..1).</summary>
         public float Air, Landed;
+        /// <summary>How far down it ducks, on its way out under a lintel too low for it (0..1).</summary>
+        public float Duck;
     }
 
     /// <summary>Whether <paramref name="model"/> climbs with hands and feet: a person, on bones, on two legs.</summary>

@@ -1564,7 +1564,7 @@ void fragment() {
                 ArrivalMotion(climb, ref mo);
                 TailMotion(i, id, yaw, alpha, team, ref mo);
                 HiveMotion(i, id, alpha, model, yaw, team, ref at, ref mo);
-                RootMotion(i, id, def, model, at, yaw, pace, delta, climb != null || down != null || mo.Asleep || snare.Any || u.Aboard[i] != 0, ref mo);
+                RootMotion(i, id, def, model, at, yaw, pace, delta, climb != null || down != null || mo.Asleep || snare.Any || u.Aboard[i] != 0, drawnBefore, ref mo);
                 EvolveMotion(i, id, alpha, model, at, yaw, team, d2, pace, ref mo);
                 NoteTimesUp(i, id, model, at, yaw, team, def);
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
