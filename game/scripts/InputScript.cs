@@ -849,6 +849,17 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
+            case "untilwound" when parts.Length > 1:
+            {
+                // untilwound bloodied|red|limping|clutching|spurts|necks [N [FRAMES]]: until N units (1) have been drawn at once bloody, with
+                // blood on their blades, limping or holding a wound, or N bad wounds or beheaded necks have spurted, giving up after FRAMES frames.
+                int want = Int(parts, 2, 1);
+                string what = parts[1];
+                _until = () => main.WoundsSeen(what) >= want;
+                _untilWhat = $"{want} wounds ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
             case "untiltail":
             {
                 // untiltail [N [FRAMES]]: until N tails (1) have been shed since the start (CombatSystem.ShedTail.cs), giving up after FRAMES frames.
@@ -1692,6 +1703,31 @@ public sealed class InputScript
                 if (last == null) return true;
                 main.FocusCamera(last.X, last.Z, parts.Length > 4 ? (float?)Float(parts[2]) : null,
                     parts.Length > 4 ? Float(parts[3]) : 0, parts.Length > 4 ? Float(parts[4]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookwounded":
+            {
+                // lookwounded [YAW PITCH DISTANCE [OWNER|neck]]: the camera on whoever is hurt the worst (of one player's, given one), a
+                // bleeding one first, or on the neck of whoever's head was struck off last (UnitRenderer.Gore.cs).
+                if (main.Sim is not { } sim) return true;
+                if (parts.Length > 4 && parts[4] == "neck")
+                {
+                    main.LookAtNeck(Float(parts[1]), Float(parts[2]), Float(parts[3]));
+                    _waitFrames = 2;
+                    return false;
+                }
+                int worst = -1, most = 0, of = parts.Length > 4 ? int.Parse(parts[4], CultureInfo.InvariantCulture) : -1;
+                for (int i = 0; i < sim.Units.Count; i++)
+                {
+                    if (of >= 0 && sim.Units.Owner[i] != of || sim.Units.Hp[i] <= 0) continue;
+                    int hurt = sim.Units.Bleeding[i] != 0 ? 1000 : 0, max = Math.Max(1, sim.MaxHpOf(i));
+                    for (int p = 0; p < Body.Parts; p++) hurt += sim.Units.Wound(i, (BodyPart)p) * 100 / max;
+                    if (hurt > most) (worst, most) = (i, hurt);
+                }
+                if (worst < 0) return true;
+                if (parts.Length > 3) main.LookAtBody(worst, Float(parts[1]), Float(parts[2]), Float(parts[3]));
+                else main.FocusCamera(sim.Units.X[worst].FloorToInt(), sim.Units.Z[worst].FloorToInt(), null, 0, 0);
                 _waitFrames = 2;
                 return false;
             }

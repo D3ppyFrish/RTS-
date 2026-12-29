@@ -161,6 +161,7 @@ namespace Rts.Game;
 ///                         --streaks=off leaves out the streak a rigged unit's weapon leaves in the air as it cuts
 ///                         --beasts=off draws the beasts on four legs in one stiff piece, as before they had bones
 ///                         --wings=off holds wings on the back (the Fey's) still, as before they had bones
+///                         --gore=off leaves blood off bodies and weapons, and the wounded walking and standing as the whole do (Detail/DetailedUnits.Gore.cs)
 ///                         --tails=off holds tails (the lizardfolk's, ratfolk's, dragon's) as the models have them, and a shed one is just gone (Detail/DetailedUnits.Tails.cs)
 ///                         --moves=off shows bosses' telegraphed moves only as the ring on the ground, not in their bodies
 ///                         --maws=off draws the rockmaws as the plain model sinking into the ground (Detail/DetailedUnits.Maws.cs)
@@ -849,6 +850,8 @@ public partial class Main : Node3D
         if (_args.TryGetValue("lab-crew", out var labCrew)) UnitRenderer.LabCrew = labCrew;
         // --wings=off: wings on the back (the Fey's) held as the model has them, not fanned and beaten.
         Detail.DetailedUnits.Wings = !(_args.TryGetValue("wings", out var wingsArg) && wingsArg == "off");
+        // --gore=off: no blood on bodies and blades, and nobody limps or holds a wound (the drops and stains stay).
+        Detail.DetailedUnits.Wounds = !(_args.TryGetValue("gore", out var goreArg) && goreArg == "off");
         // --tails=off: tails held as the models have them, as before they had bones.
         Detail.DetailedUnits.Tails = !(_args.TryGetValue("tails", out var tailsArg) && tailsArg == "off");
         // --moves=off: bosses stand on guard as they wind up their telegraphed moves, only the ring on the ground to say so.
@@ -1219,7 +1222,7 @@ public partial class Main : Node3D
         _burrowRenderer.UpdateFrame((float)delta, alpha);
         _combatRenderer.SetAir(_lighting.Light, _lighting.Look.Wind, Ambience.WindTo);
         _combatRenderer.UpdateFrame(alpha, _control.Selected);
-        _bloodRenderer.UpdateFrame(alpha);
+        _bloodRenderer.UpdateFrame(alpha, _unitRenderer, _rig.Camera.GlobalPosition);
         _waveBlastRenderer.UpdateFrame(alpha);
         _wakeRenderer.UpdateFrame(alpha, (float)delta);
         _krakenRenderer.UpdateFrame(alpha, (float)delta);
@@ -1903,7 +1906,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} {NemesisState()} " +
-               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} icons_fighting={_unitIcons.ShownFighting} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_combatRenderer.DescribeOozes()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeShips()} {_unitRenderer.DescribeMaws()} {_combatRenderer.DescribeBurrows()} {_burrowRenderer.DescribeEarth()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_krakenRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeTails()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeJelly()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} icons_fighting={_unitIcons.ShownFighting} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_combatRenderer.DescribeOozes()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeShips()} {_unitRenderer.DescribeMaws()} {_combatRenderer.DescribeBurrows()} {_burrowRenderer.DescribeEarth()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_krakenRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeTails()} {_unitRenderer.DescribeGore()} {_bloodRenderer.DescribeDrops()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeJelly()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 
@@ -2029,7 +2032,7 @@ public partial class Main : Node3D
         foreach (var def in _sim.Content.Units)
         {
             if (!def.CanAttack || !seen.Add(def.Model)) continue;
-            if (!Detail.Sculpted.Rigs.TryGetValue(def.Model, out var rig) || Array.IndexOf(rig.Roles, Detail.Role.ArmB) < 0) continue;
+            if (!Detail.Sculpted.Rigs.TryGetValue(def.Model, out var rig) || rig.Bones == null && Array.IndexOf(rig.Roles, Detail.Role.ArmB) < 0) continue;
             float x = cx + 0.5f + (n % 10 - 4.5f) * 1.6f, z = cz + 0.5f + n / 10 * 8f;
             int y = _sim.World.SurfaceHeight(Math.Clamp((int)x, 0, WorldX - 1), Math.Clamp((int)z, 0, WorldZ - 1)) + 1;
             _unitRenderer.Posers.Add(new UnitRenderer.Poser(def.Model, new Vector3(x, y, z) * bs, 0f, team, UnitRenderer.StrikeOf(def), def.Shield > 0));
@@ -2052,7 +2055,7 @@ public partial class Main : Node3D
             _unitRenderer.Posers.Add(new UnitRenderer.Poser("worker", new Vector3(x, y, z) * bs, 0f, team, works[k], false, Period: UnitRenderer.WorkBeat(works[k])));
         }
         GD.Print($"Poses work row at {cx},{workZ}: {string.Join(" ", works)}");
-        GD.Print($"Poses: {n} models, {Detail.Sculpted.LimbedCount} cut into limbs");
+        GD.Print($"Poses: {n} models with arms of their own");
     }
 
     private static readonly Detail.Strike[] Works = { Detail.Strike.Hammer, Detail.Strike.Chop, Detail.Strike.Hoe, Detail.Strike.Fish };
@@ -2082,7 +2085,7 @@ public partial class Main : Node3D
             if (def.CanAttack && Detail.DetailedUnits.Has(def.Model)) byModel.TryAdd(def.Model, def);
         var models = wanted.Length > 0 ? new List<string>(wanted) : new List<string>(byModel.Keys);
         float bs = ChunkMesher.BlockSize;
-        var team = UnitRenderer.TeamColors[1];
+        var team = UnitRenderer.TeamColors[mode == "hurt" ? 0 : 1];
         int n = 0;
         // --lab-gap=COLUMNS apart along the row, --lab-turn=DEGREES turned from facing south (90 nose to tail along
         // the row, to see beasts side on from the south).
@@ -2142,6 +2145,28 @@ public partial class Main : Node3D
         float along = slot < 0f ? 0f : (slot - _labAcross / 2f + 0.5f) * _labGap * ChunkMesher.BlockSize;
         _rig.Position = _labLanes ? _labAt + new Vector3(0f, height, Mathf.Max(0f, slot) * 4f * ChunkMesher.BlockSize)
             : _labAt + new Vector3(along, height, 0f);
+        _rig.SetView(yaw, pitch, distance);
+    }
+
+    /// <summary>How many wounds of a kind have been drawn, for scripted input: bloodied, red, limping, clutching, spurts or necks.</summary>
+    public long WoundsSeen(string what) => what switch
+    {
+        "spurts" => _bloodRenderer.Spurts, "necks" => _bloodRenderer.NecksSpurting, _ => _unitRenderer.WoundsSeen(what),
+    };
+
+    /// <summary>The camera on the neck of whoever's head was struck off last, if any is drawn now, for scripted input.</summary>
+    public void LookAtNeck(float yaw, float pitch, float distance)
+    {
+        if (_unitRenderer.Stumps.Count == 0) return;
+        _rig.Position = _unitRenderer.Stumps.MinBy(s => s.Since).At;
+        _rig.SetView(yaw, pitch, distance);
+    }
+
+    /// <summary>The camera on the body of the unit at <paramref name="unit"/> rather than on the ground under it, for scripted input.</summary>
+    public void LookAtBody(int unit, float yaw, float pitch, float distance)
+    {
+        var u = _sim.Units;
+        _rig.Position = new Vector3(u.X[unit].ToFloat(), u.Y[unit] + 1.1f, u.Z[unit].ToFloat()) * ChunkMesher.BlockSize;
         _rig.SetView(yaw, pitch, distance);
     }
 

@@ -1017,6 +1017,26 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `untiltail [N [FRAMES]]` waits for N tails to be shed and `looktail [YAW PITCH DISTANCE]` looks at whoever shed
   the last. `scripts/ui-tails-screenshots.sh` sets the brood on Clan Kage and checks those counts, and that nothing
   moves with `--tails=off`.
+- **Wounds** (`UnitRenderer.Gore.cs`, `Detail/DetailedUnits.Gore.cs`, `BloodRenderer.Drops.cs`): the rules keep how badly
+  each unit is hurt in the head, the body, the arms and the legs (`UnitStore.Wound`) and which of those bleed, and all of
+  it shows. Blood soaks through where the wound is and runs down from it, spreading as it bleeds and drying away in about
+  half a minute (`GoreMotion`; six times as fast in water); whoever dealt the blow has blood on the blade, more of it from
+  a kill, and flecks on themselves (`Redden`); a corpse goes on bleeding from the blow that felled it (`GoreOfDead`). It
+  costs no more to draw: how much, in which of eight patterns and how it lies (soaked, on a blade, spattered, running)
+  goes on top of the owner's colour in each part's data (`StainOf`), and `DetailShader` works out the blots in the model's
+  own space, so they stay where they are as it moves. People carry their wounds too (`Hurting`): one hurt in the leg limps,
+  dropping onto the bad leg and hurrying off it with the feet still planted on the ground, one hurt in the body is
+  doubled over with a free hand to the belly, one hurt in an arm lets it hang and holds it with the other if that is
+  empty (`Clutch`, `HoldWound`), and one near its end is bowed and gasps. Drops fall from the wound itself, wherever it is
+  on the body that moment (`TryWound`), and leave spots on the ground for nine seconds; a wound of more than a fifth of
+  its owner's hit points spurts now and then; and a neck whose head was struck off (`Stumps`) spurts with its last
+  heartbeats. `--gore=off` leaves the blood on bodies and blades, the limping and the necks out (drops still fall).
+  `--lab=hurt:MODELS` shows a row of the wounded (the leg, the body, an arm, the head, all over) standing, walking and
+  fighting, the last then losing its head. The scripted input's `untilwound
+  bloodied|red|limping|clutching|spurts|necks [N [FRAMES]]` waits for N of them, and `lookwounded [YAW PITCH DISTANCE
+  [OWNER|neck]]` looks at whoever is hurt the worst or the last neck. `print` gives `bloodied`, `red_blades`, `limping`
+  and `clutching` (the most drawn in a frame), `blood_drops`, `most_blood_drops`, `blood_fallen`, `blood_spurts`,
+  `necks_spurting` and `blood_spots`; `scripts/ui-wounds-screenshots.sh` checks them.
 - **One astride a neck** (`DetailedUnits.Astride`): the giant rider is an orc sitting on a stone giant's shoulders,
   his legs hanging either side of its face, and a rig can carry such a rider as three bones more on the mount's
   chest: his body with his legs, turning about where he sits, his head on that, and his weapon arm with all it
