@@ -138,6 +138,7 @@ public partial class UnitRenderer : Node3D
     /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "climb" goes up a face, over the edge and
     /// back down off it; "wade" goes through water to its waist and "swim" lies down in it and swims, both now and then
     /// standing still (there is no water to see); "drift" is a shade's way of going; "hurt" is wounded, each in the row somewhere else;
+    /// "flee" wavers, breaks, runs for its life, cowers and rallies;
     /// "down" is knocked off its feet and gets up again; "burrow" a rockmaw digging in and coming up;
     /// "sleep" lies down asleep and gets up again;
     /// "fly" flies, diving now and then; "land" comes down, walks and takes off again (a flyer: <see cref="DetailedUnits.Motion.Fly"/>);
@@ -1041,6 +1042,7 @@ void fragment() {
         _frame++;
         FindBlocks(alpha);
         FindDowns();
+        FindFrights();
         FindMeetings();
         bool detailed = DetailedUnits.Enabled;
         var camera = GetViewport()?.GetCamera3D();
@@ -1080,6 +1082,9 @@ void fragment() {
             if (knocked) (x, z) = (x + thrown.X, z + thrown.Z);
             // Knocked off its feet (UnitRenderer.Downs.cs): lying a little way off, or getting up from there.
             var down = StepDown(i, id, alpha, ref x, ref z);
+            // Its nerve going or gone (UnitRenderer.Panic.cs): thrown back a moment as it breaks before it runs.
+            float pace = Mathf.Sqrt((cx - px) * (cx - px) + (cz - pz) * (cz - pz)) * Simulation.TicksPerSecond;
+            var fright = StepPanic(i, id, defs[u.Def[i]], alpha, delta, down != null || knocked || u.Subdued[i] || u.Asleep[i] > 0 || u.Engulfed[i] != 0 || u.Aboard[i] != 0, ref x, ref z, ref pace);
             float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + DeckUnder(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i], z);
             // Over a chasm opening or closing, it rides the ground down or up.
             y = SpellRenderer.Carried(x, z, u.Y[i], y);
@@ -1350,7 +1355,7 @@ void fragment() {
                 if (id >= _guardById.Length) Array.Resize(ref _guardById, Math.Max(id + 1, _yawById.Length));
                 // Walk cycle: one stride every 1.6 blocks walked; the stride eases in and out. The speed it walks at is
                 // smoothed, so a tick where it waits on its path does not jerk its legs to a stop and off again.
-                float speed = Mathf.Sqrt(dx * dx + dz * dz) * Simulation.TicksPerSecond;
+                float speed = pace;
                 float ease = 1f - Mathf.Exp(-delta * 10f);
                 _speedById[id] = Mathf.Lerp(_speedById[id], speed, ease);
                 _strideById[id] = Mathf.Lerp(_strideById[id], _speedById[id] > 0.05f ? 1f : 0f, 1f - Mathf.Exp(-delta * 8f));
@@ -1468,7 +1473,8 @@ void fragment() {
                 if (_flinches.TryGetValue(id, out var knock))
                     (mo.Flinch, mo.FlinchX, mo.FlinchZ) = (knock.F, knock.X * c - knock.Z * s, knock.X * s + knock.Z * c);
                 else mo.Flinch = 0f;
-                mo.Flourish = Math.Max(_flourishes.GetValueOrDefault(id), cheer);
+                mo.Flourish = Math.Max(_flourishes.GetValueOrDefault(id), cheer) * (1f - fright.Panic);
+                mo.Fright = fright;
                 if (IsEngine(def))
                 {
                     // A siege engine: its crew, and for a tower the wall it lets its bridge down onto.
@@ -1535,7 +1541,7 @@ void fragment() {
             if (tumble > 0f) y += 0.5f * MathF.Sin(MathF.PI * tumble);
             // A siege tower with its bridge down is drawn as tall as the wall it reaches, the bridge level with the top.
             float tall = BridgeDown(i) is { } bridge ? bridge.Rungs * 8f / UnitModels.TowerBridgeVoxels : 1f;
-            Write(b, c, s, x * bs, (y + lift) * bs, z * bs, team, pale, sick, asleep, tall, down != null ? DownTip(down) : 0f);
+            Write(b, c, s, x * bs, (y + lift) * bs, z * bs, team, pale, sick, asleep, tall, down != null ? DownTip(down) : PanicTip(in fright, id, pace > 0.3f));
             // Too far off for a siege engine's parts to be told, its crew are still seen at it.
             if (detailed && IsEngine(defs[u.Def[i]]) && _batches.TryGetValue(_crewByOwner[u.Owner[i] & 7], out var crew))
                 foreach (var stand in _detail.CrewStands(model))
@@ -1790,6 +1796,20 @@ void fragment() {
                 mo.Lifted = DownHop * 4f * h * (1f - h) * ChunkMesher.BlockSize;
                 DownMotion(d, ref mo);
                 return (mo, round);
+            }
+            case "flee":
+            {
+                // Its nerve going (UnitRenderer.Panic.cs): it wavers, breaks, runs, finds nowhere to run and cowers, and rallies.
+                float u = Mathf.PosMod(t, 13f);
+                float broke = u - 2f, back = u - 10.5f, waver = Mathf.SmoothStep(0.2f, 1.6f, u) * (broke < 0f ? 1f : 0f);
+                bool out_ = broke >= 0f && back < 0f;
+                mo.Stride = Mathf.SmoothStep(2.2f, 2.6f, u) * (1f - Mathf.SmoothStep(7.6f, 7.9f, u));
+                mo.Speed = LabSpeed * mo.Stride;
+                mo.Walk = Mathf.PosMod(t * LabSpeed / ChunkMesher.BlockSize / _detail.StrideBlocks(p.Model) * Mathf.Tau, Mathf.Tau);
+                mo.Fight = 1f - Mathf.SmoothStep(1.9f, 2.1f, u);
+                (mo.Until, mo.Since) = (0f, 9f);
+                mo.Fright = new DetailedUnits.Fright(waver, out_ ? 1f : back >= 0f ? Math.Max(0f, 1f - 3f * back) : 0f, broke >= 0f ? broke : 99f, back >= 0f ? back : 99f);
+                return (mo, (int)(t / 13f));
             }
             case "drift":
             {
@@ -2308,6 +2328,7 @@ void fragment() {
             float yaw = c.Yaw + c.Turn * Mathf.SmoothStep(0f, 0.45f, t);
             if (c.HeadOff && t > 0) HeadsOff++;
             var mo = c.Was;
+            mo.Fright = None;
             Throes(c, t, ref mo, ref yaw);
             GoreOfDead(c, t, ref mo);
             SinkBack(c, t, ref mo);

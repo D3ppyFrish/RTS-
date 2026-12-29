@@ -871,6 +871,17 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
+            case "untilpanic":
+            {
+                // untilpanic broke|rallied|cowered|wavered|now [N [FRAMES]]: until N units (1) have been seen to break, to rally, to cower
+                // or to waver, or are running for their lives now (UnitRenderer.Panic.cs), giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "broke";
+                int want = Int(parts, 2, 1);
+                _until = () => main.PanicSeen(what) >= want;
+                _untilWhat = $"{want} units losing their nerve ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
             case "untiltail":
             {
                 // untiltail [N [FRAMES]]: until N tails (1) have been shed since the start (CombatSystem.ShedTail.cs), giving up after FRAMES frames.
@@ -1721,6 +1732,13 @@ public sealed class InputScript
             {
                 // lookdown YAW PITCH DISTANCE: the camera on the body of whoever was knocked off their feet last (UnitRenderer.Downs.cs).
                 main.LookAtDown(Float(parts[1]), Float(parts[2]), Float(parts[3]));
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookpanic":
+            {
+                // lookpanic YAW PITCH DISTANCE: the camera on whoever's nerve broke last (UnitRenderer.Panic.cs).
+                main.LookAtPanic(Float(parts[1]), Float(parts[2]), Float(parts[3]));
                 _waitFrames = 2;
                 return false;
             }
