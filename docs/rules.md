@@ -4491,7 +4491,8 @@ hard to bring down, and an enemy that kills one of theirs pays for it for the re
   great work, the **Mountain King's hall** (see [Ascendancy and great works](#ascendancy-and-great-works)). With their
   soldiers the Dwarves hack the dusk tree down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
-Computer players play the Dwarves as a balanced faction: they wall their town with stonework (the wall tool's building,
+Computer players play the Dwarves as a balanced faction. They leave out Horse breeding (the ironshield stands in for the
+rider) and any other tech of everyone's that opens nothing they can use (`AiPlayer.Brood.cs`, `HasNoUse`), and they wall their town with stonework (the wall tool's building,
 `AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder, Staggering blows, Braced crossbows, Tunnel fighters, Deep-hewn stone, Giant-slayers, Avenge the fallen, Bring down the roof and Runes of warding, after their other techs, and with fog of
 war on they see the units that bear them a grudge. At every level their ready runesmiths with the mana carve a rune of
 warding under their own soldiers in a fight within range, on the spot that wards the most of them, if at least 3
