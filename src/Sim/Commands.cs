@@ -528,6 +528,12 @@ public sealed record ReserveCommand(int PlayerId, Economy.Good Good, int Amount)
 public sealed record TakeCoverCommand(int PlayerId, bool On) : Command(PlayerId);
 
 /// <summary>
+/// The player's governors research what their focus needs themselves, or only recommend it (issue #702: a town left to
+/// its governor stalled for want of Farming). See AutomationSystem.Advice.cs.
+/// </summary>
+public sealed record GovernorResearchCommand(int PlayerId, bool On) : Command(PlayerId);
+
+/// <summary>
 /// Puts a governor in charge of the player's town hall <paramref name="Building"/>, with a focus, or takes it
 /// away (<see cref="Economy.GovernorFocus.None"/>). The governor runs the settlement around the hall: it makes
 /// the idle workers there automatic, trains workers, puts up houses and farms as they are needed, and then

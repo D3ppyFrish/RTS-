@@ -91,6 +91,11 @@ public sealed class PlayerEconomy
     /// <summary>Its automatic workers run from danger and keep out of it (see <see cref="TakeCoverCommand"/>); on from the start.</summary>
     public bool TakeCover { get; internal set; } = true;
     /// <summary>
+    /// Its governors research the techs their focus needs themselves, when it can pay and is researching nothing (see
+    /// <see cref="GovernorResearchCommand"/>, issue #702); off from the start, on in an automated start.
+    /// </summary>
+    public bool GovernorResearch { get; internal set; }
+    /// <summary>
     /// Units it trains cast their targeted spells on their own (see <see cref="AutoCastAllCommand"/>); on from the start.
     /// Computer players turn it off, since they cast their own spells.
     /// </summary>

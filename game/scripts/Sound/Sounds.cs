@@ -356,6 +356,8 @@ public partial class Sounds : Node3D
             var at = new Vector3(u.X[i].ToFloat(), u.Y[i] + 0.5f, u.Z[i].ToFloat()) * bs;
             _aliveNext[u.Id[i]] = (at, u.Hp[i] < _sim.MaxHpOf(i));
             Work(i, at, tick);
+            // A lizard's tail shed this very tick (CombatSystem.ShedTail.cs).
+            if (u.TailWait[i] > 0 && _sim.Economy.ShedTail(u.Owner[i]) is { } shed && u.TailWait[i] == shed.Wait) Want(Sfx.TailTear, at);
         }
         foreach (var (id, seen) in _alive)
             if (seen.Hurt && !_aliveNext.ContainsKey(id) && u.IndexOf(id) < 0) Want(Sfx.Death, seen.At);
@@ -552,6 +554,7 @@ public partial class Sounds : Node3D
         Sfx.MawBurst => 3.5f,
         Sfx.MawChurn => 1.4f,
         Sfx.OozeCreep => 0.5f,
+        Sfx.TailTear => 2f,
         Sfx.OozeGulp or Sfx.OozeSplit or Sfx.OozeBoil or Sfx.OozeBelch => 2.4f,
         _ => 1f,
     };
@@ -651,6 +654,7 @@ public partial class Sounds : Node3D
         Sfx.MawBurst => -5f,
         Sfx.MawDig => -12f,
         Sfx.OozeCreep => -19f,
+        Sfx.TailTear => -8f,
         Sfx.OozeSlap => -11f,
         Sfx.OozeGulp or Sfx.OozeSplit => -7f,
         Sfx.OozeBoil or Sfx.OozeBelch => -9f,

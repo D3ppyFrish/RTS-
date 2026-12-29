@@ -113,7 +113,8 @@ on until your town falls, and the end panel gives your score. See [Survival](rul
 
 Unless you untick **Automatic workers and governor** on the start screen, your workers start automatic (and so
 does every worker you train) and your town hall starts with a governor on Growth, so the town grows while you
-see to the army. Shift+J turns your workers back to waiting for orders, and Shift+U (or the
+see to the army. Its governors also research what the town needs (Farming first) once you can pay; the
+**Governors research** button in the hall's panel turns that off, leaving research to you. Shift+J turns your workers back to waiting for orders, and Shift+U (or the
 Governor's Off button in the hall's panel) turns the governor off (see [Automation](rules.md#automation)).
 
 The start screen's **Map editor** button opens the map editor, for making handmade maps: raise, lower, level and
