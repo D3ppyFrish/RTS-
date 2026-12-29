@@ -20,6 +20,9 @@ public partial class UnitRenderer
     /// <summary>The morale at which a unit in a fight begins to look as though it might break; at CombatSystem.BreakMorale it does.</summary>
     private const int WaverMorale = 55;
 
+    /// <summary>The longest (seconds) one stands there before it goes.</summary>
+    private const float MostDawns = 0.3f;
+
     private sealed class Frightened
     {
         /// <summary>The tick it broke (-1 for one that only wavers), the tick it rallied (-1 for one that has not), and where it stood as it broke.</summary>
@@ -30,6 +33,9 @@ public partial class UnitRenderer
         public float Since = -1f, Ran;
         public long Frame;
         public bool Cowers;
+        /// <summary>How long (seconds) it stands there before it goes: a line that breaks as one does not start as one. And whether it is still to cry out.</summary>
+        public float Dawns;
+        public bool Cries;
     }
 
     private readonly Dictionary<int, Frightened> _frights = new();
@@ -67,7 +73,11 @@ public partial class UnitRenderer
         if (_frights.Count == 0) return;
         _frightsOver.Clear();
         foreach (var (id, f) in _frights) if (_sim.Units.IndexOf(id) < 0 || f.Frame < _frame - 600) _frightsOver.Add(id);
-        foreach (int id in _frightsOver) _frights.Remove(id);
+        foreach (int id in _frightsOver)
+        {
+            if (_frights[id].Broke >= 0 && !_climbs.ContainsKey(id)) Room(ref _shiftById, id) = Vector3.Zero;
+            _frights.Remove(id);
+        }
     }
 
     /// <summary>Whether unit <paramref name="i"/> can lose its nerve at all, as the rules have it, and has a body to show it.</summary>
@@ -99,10 +109,9 @@ public partial class UnitRenderer
             // Seen to break, not come upon already running.
             bool now = _sim.Tick - f.Broke <= 4;
             (f.X, f.Z) = now ? (x, z) : (float.NaN, 0f);
-            f.Panic = now && !held ? 1f : 0f;
+            (f.Panic, f.Dawns, f.Cries) = (0f, now ? MostDawns * DetailedUnits.Lot(id, 41) : 0f, now && !held);
             _broke++;
             PanicLast = id;
-            if (now && !held && PanicsHeard.Count < 24) PanicsHeard.Add((new Vector3(x, u.Y[i] + 1.5f, z) * ChunkMesher.BlockSize, Math.Max(0.5f, _detail.Tall(_modelByOwnerDef[LookOwner(i) & 7][LookDef(i)])) / 0.97f, def.Role == UnitRole.Cavalry));
         }
         else if (rout == 0 && f.Broke >= 0 && f.Rallied < 0)
         {
@@ -113,24 +122,34 @@ public partial class UnitRenderer
         if (f.Rallied >= 0 && rallied >= DetailedUnits.RallySeconds) (f.Broke, f.Rallied, rallied) = (-1, -1, 99f);
         if (waver > 0.3f && f.Waver <= 0.3f && f.Broke < 0) _wavered++;
         f.Waver = seen ? Mathf.MoveToward(f.Waver, waver, delta * 1.6f) : waver;
-        f.Panic = Mathf.MoveToward(f.Panic, rout > 0 && !held ? 1f : 0f, delta * (rout > 0 ? 6f : 3f));
+        float since = f.Broke < 0 ? 99f : (_sim.Tick - 1 - f.Broke + alpha) / Simulation.TicksPerSecond - f.Dawns;
+        bool gone = rout > 0 && since >= 0f;
+        // It breaks from one frame to the next (its body follows on its springs), and comes to itself more slowly.
+        f.Panic = held ? Mathf.MoveToward(f.Panic, 0f, delta * 6f) : gone ? 1f : rout > 0 ? 0f : Mathf.MoveToward(f.Panic, 0f, delta * 3f);
+        if (gone && f.Cries)
+        {
+            f.Cries = false;
+            if (PanicsHeard.Count < 24) PanicsHeard.Add((new Vector3(x, u.Y[i] + 1.5f, z) * ChunkMesher.BlockSize, Math.Max(0.5f, _detail.Tall(_modelByOwnerDef[LookOwner(i) & 7][LookDef(i)])) / 0.97f, def.Role == UnitRole.Cavalry));
+        }
         if (f.Waver <= 0f && f.Panic <= 0f && f.Broke < 0)
         {
             _frights.Remove(id);
             return None;
         }
-        float since = f.Broke < 0 ? 99f : Math.Max(0f, (_sim.Tick - 1 - f.Broke + alpha) / Simulation.TicksPerSecond);
+        since = Math.Max(0f, since);
         bool mounted = def.Role == UnitRole.Cavalry;
-        if (rout > 0 && !held && !float.IsNaN(f.X))
+        if (!float.IsNaN(f.X) && f.Broke >= 0 && (rout == 0 || held)) (f.X, Room(ref _shiftById, id)) = (float.NaN, Vector3.Zero);
+        else if (rout > 0 && !float.IsNaN(f.X) && !_climbs.ContainsKey(id))
         {
             float a = mounted ? 0.34f : 0.14f, b = mounted ? 1f : 0.62f, h = Math.Clamp((since - a) / (b - a), 0f, 1f), on = h * h * (3f - 2f * h);
-            float gx = x - f.X, gz = z - f.Z, gone = MathF.Sqrt(gx * gx + gz * gz);
+            float gx = x - f.X, gz = z - f.Z, way = MathF.Sqrt(gx * gx + gz * gz);
             // Taken somewhere else altogether meanwhile, it is drawn there.
-            if (h >= 1f || gone > 6f) f.X = float.NaN;
+            if (h >= 1f || way > 6f) (f.X, Room(ref _shiftById, id)) = (float.NaN, Vector3.Zero);
             else
             {
                 (x, z) = (f.X + gx * on, f.Z + gz * on);
-                pace = pace * on + gone * 6f * h * (1f - h) / (b - a);
+                Room(ref _shiftById, id) = new Vector3(gx * (on - 1f), 0f, gz * (on - 1f)); // what is drawn over it goes with it
+                pace = pace * on + way * 6f * h * (1f - h) / (b - a);
             }
         }
         if (rout > 0 && !held)
@@ -153,7 +172,7 @@ public partial class UnitRenderer
         else if (f.Waver > 0.3f) _shaking++;
         if (f.Panic > 0f) _detail.CountPanic(_modelByOwnerDef[LookOwner(i) & 7][LookDef(i)], id, f.Since, since, pace > 0.3f);
         f.Since = since;
-        return new DetailedUnits.Fright(f.Waver * (1f - f.Panic), f.Panic, since, rallied);
+        return new DetailedUnits.Fright((rout > 0 ? 1f : f.Waver) * (1f - f.Panic), f.Panic, since, rallied);
     }
 
     private static readonly DetailedUnits.Fright None = new(0f, 0f, 99f, 99f);

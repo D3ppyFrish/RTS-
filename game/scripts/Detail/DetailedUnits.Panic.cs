@@ -30,6 +30,9 @@ public partial class DetailedUnits
     /// <summary>The ways of running for its life.</summary>
     private enum Flight { Flail, Sprint, Cover }
 
+    /// <summary>A number between 0 and 1 that is a unit's own, a different one for each <paramref name="salt"/>.</summary>
+    public static float Lot(int id, int salt) => Chance(id, salt);
+
     /// <summary>For scripted tests: how many times one running looked back over its shoulder, and stumbled.</summary>
     private int _looksBack, _stumbles, _rears;
     public string DescribePanic() => $"looks_back={_looksBack} stumbles={_stumbles} rears={_rears}";

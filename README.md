@@ -1054,6 +1054,23 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   seconds (1.8). The scripted input's `untildown back|face|side|up|killed|now|any [N [FRAMES]]` waits for N of them and
   `lookdown YAW PITCH DISTANCE` looks at the last (`lookunit UNIT [YAW PITCH DISTANCE]` at the newest unit of a type). `print` gives `knocked_flat`, `flat_on_back`, `flat_on_face`,
   `flat_on_side`, `flat_now`, `got_up`, `killed_lying` and `down_dusts`; `scripts/ui-knockdown-screenshots.sh` checks them.
+- **Running for their lives** (`UnitRenderer.Panic.cs`, `Detail/DetailedUnits.Panic.cs`): a unit whose morale runs out
+  (`UnitStore.Rout`) used to turn and walk off. Now it is followed from its nerve going to its getting it back, on the
+  match's clock (`StepPanic`, `Motion.Fright`). In a fight at under 55 morale it wavers: leaning away, its weapon
+  unsteady. As it breaks it is thrown back on its heels with its hands up, held there a moment (up to 0.3 seconds
+  longer for some, so a line does not break as one) while the rules already have it running, and makes that up in its
+  first strides; what is drawn over it goes with it (`ShiftAt`). It runs in one of three ways (`FlightOf`): arms
+  flailing over its head, head down and arms pumping, or bent double under an arm or its shield, looks back over a
+  shoulder and stumbles now and then (`Running`), and with nowhere to run it cowers where it is (`PanicSkel`).
+  Rallying, it gets its breath, straightens up and lifts its weapon. A horse rears and bolts with its neck stretched
+  out and its rider flat along it (`PanicBeast`), those on many legs back off and scuttle (`PanicCrawler`), and models
+  far off tip and rock (`PanicTip`). It cries out (`Sfx.PanicCry`) and its heels throw up dirt
+  (`CombatRenderer.Panic.cs`). `--panic=off` has them walk off as they used to; `--lab=flee:MODELS` puts a row through
+  the whole of it again and again. In test mode the scripted `frighten OWNER` breaks a side's nerve
+  (`SandboxAction.Frighten`), `untilpanic broke|rallied|cowered|wavered|now [N [FRAMES]]` waits for N of them and
+  `lookpanic YAW PITCH DISTANCE` looks at the last. `print` gives `nerves_broke`, `nerves_rallied`, `nerves_cowered`,
+  `nerves_wavered`, `in_flight`, `shaking`, `looks_back`, `stumbles`, `rears` and `heels_kicked`;
+  `scripts/ui-panic-screenshots.sh` checks them.
 - **One astride a neck** (`DetailedUnits.Astride`): the giant rider is an orc sitting on a stone giant's shoulders,
   his legs hanging either side of its face, and a rig can carry such a rider as three bones more on the mount's
   chest: his body with his legs, turning about where he sits, his head on that, and his weapon arm with all it
