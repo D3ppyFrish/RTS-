@@ -645,6 +645,31 @@ public sealed class FlightDef
     public int Ground { get; init; }
     /// <summary>Ticks it is held down on the ground once brought down (<c>"grounded"</c>, in seconds).</summary>
     public int GroundedTicks { get; init; }
+    /// <summary>
+    /// Snatching soldiers up into the air (<c>"lift"</c>; null for a flyer that does not; see <c>CombatSystem.Talons.cs</c>).
+    /// </summary>
+    public LiftDef? Lift { get; init; }
+}
+
+/// <summary>
+/// A flyer's talons (<c>"lift": { "most": 120, "carry": 35, "letGo": 18, "fall": 8, "pace": 70, "rise": 3 }</c> under
+/// <c>"flies"</c>; see <c>CombatSystem.Talons.cs</c>): a soldier on foot it dives on with nobody of its side near is snatched up,
+/// carried off and dropped from a height.
+/// </summary>
+public sealed class LiftDef
+{
+    /// <summary>The most hit points a soldier it can lift has at full health (<c>"most"</c>): heavier ones it only rakes.</summary>
+    public int Most { get; init; } = 120;
+    /// <summary>Ticks it carries one before it lets go (<c>"carry"</c>, tenths of a second).</summary>
+    public int CarryTicks { get; init; } = 35 * Simulation.TicksPerSecond / 10;
+    /// <summary>Hit points it loses while carrying one that make it let go (<c>"letGo"</c>): shoot it and it drops its prey.</summary>
+    public int LetGo { get; init; } = 18;
+    /// <summary>Hit points one dropped loses for each level it falls beyond a safe drop (<c>"fall"</c>); none into water.</summary>
+    public int Fall { get; init; } = 8;
+    /// <summary>Percent of its pace it flies at, carrying one (<c>"pace"</c>).</summary>
+    public int Pace { get; init; } = 70;
+    /// <summary>Levels over its flying height it climbs to, carrying one (<c>"rise"</c>).</summary>
+    public int Rise { get; init; } = 3;
 }
 
 /// <summary>
