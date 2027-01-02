@@ -780,7 +780,7 @@ public partial class Sounds : Node3D
     }
 
     /// <summary>
-    /// A worker's stroke at its work, heard in the tick it is seen to land (see <see cref="UnitRenderer.StrokeAt"/>:
+    /// A worker's stroke at its work, heard in the tick it is seen to land (see <see cref="UnitRenderer.StrokeLands"/>:
     /// each worker keeps its own beat, so a crew does not strike as one).
     /// </summary>
     private void Work(int i, Vector3 at, long tick)
@@ -789,7 +789,7 @@ public partial class Sounds : Node3D
         if (u.Job[i] == UnitJob.None || !UnitRenderer.AtTrade(_sim, i)) return;
         var work = UnitRenderer.TradeOf(_sim, i).Style;
         // This tick is drawn from the one before it up to it: the stroke that lands on the way.
-        if (!Strikes(work, u.Id[i], tick)) return;
+        if (!UnitRenderer.StrokeLands(_sim, i, work, tick)) return;
         if (!Detail.DetailedUnits.Trades)
         {
             Sfx? s = u.Job[i] switch

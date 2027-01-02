@@ -28,7 +28,7 @@ public partial class FieldRenderer
     /// <summary>Seconds one that was struck stays where the rules have it, and how long one with nowhere to go does before it looks again.</summary>
     private const float ShyOf = 8f, LooksAgain = 4f;
     /// <summary>How long before a forester's round is done it puts the spade by and takes up the sapling (seconds).</summary>
-    private const float SetsIn = 6.5f;
+    private const float SetsIn = 5.4f;
 
     private int _mostPosted, _postsTaken, _holesDug;
 

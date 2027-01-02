@@ -185,6 +185,40 @@ public partial class UnitRenderer
     private static bool Throws(Strike work) => work is Strike.Hammer or Strike.Chop or Strike.Hoe or Strike.Pick or Strike.Dig or Strike.Mow or Strike.Sow or Strike.Pluck or Strike.Pry
         or Strike.Saw or Strike.Chisel or Strike.Sound or Strike.Plant;
 
+    /// <summary>
+    /// Which stroke of its <paramref name="work"/> unit i is on at match time <paramref name="ticks"/>, the seconds since it
+    /// began and those it takes: a steady beat (see <see cref="StrokeAt"/>), but for those whose round of work the rules
+    /// count out. A fisher at its hut lands its fish with the last of four, as the round brings in its food; a forester
+    /// has its sapling in the ground just as the rules plant it there.
+    /// </summary>
+    public static (int Stroke, float Since, float Period) BeatOf(Simulation sim, int i, Strike work, double ticks)
+    {
+        const int waits = 4;
+        var u = sim.Units;
+        float beat = WorkBeat(work);
+        if (DetailedUnits.Trades && u.Job[i] == UnitJob.Quarry && work is Strike.Fish or Strike.Plant && sim.Economy.Round(i, out int done, out int needed))
+        {
+            double at = Math.Clamp(done + ticks - sim.Tick, 0.0, needed - 0.01);
+            int round = (int)((sim.Tick - done) / Simulation.TicksPerSecond);
+            if (work == Strike.Plant) return (round, Math.Max(0f, beat - (float)((needed - at) / Simulation.TicksPerSecond)), beat);
+            double through = at / needed * waits;
+            beat = (float)needed / waits / Simulation.TicksPerSecond;
+            return (round * waits + (int)through, (float)(through - Math.Floor(through)) * beat, beat);
+        }
+        var (stroke, since) = StrokeAt(work, u.Id[i], ticks);
+        return (stroke, since, beat);
+    }
+
+    /// <summary>Whether a stroke of unit i's <paramref name="work"/> lands in the tick up to <paramref name="tick"/>, to be heard; none of someone still walking to its row or its post.</summary>
+    public static bool StrokeLands(Simulation sim, int i, Strike work, long tick)
+    {
+        if (FieldRenderer.WorkOf(sim.Units.Id[i]) is { AtIt: false }) return false;
+        if (DetailedUnits.Trades && work == Strike.Plant && sim.Economy.Round(i, out int done, out int needed))
+            return needed - done == (int)(WorkBeat(work) * 0.5f * Simulation.TicksPerSecond); // patted down as it goes in
+        int stroke = BeatOf(sim, i, work, tick).Stroke;
+        return stroke != BeatOf(sim, i, work, tick - 1).Stroke && (!DetailedUnits.Trades || DetailedUnits.Lands(work, stroke));
+    }
+
     private readonly System.Collections.Generic.Dictionary<string, bool> _handy = new();
 
     /// <summary>Whether <paramref name="model"/> has the hands for a trade's tools (see <see cref="DetailedUnits.HasTrades"/>).</summary>

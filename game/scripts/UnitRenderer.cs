@@ -1454,8 +1454,7 @@ void fragment() {
                 if (work != Strike.Jab)
                 {
                     // Work keeps a steady beat of the match's own clock, each worker a little out of step with the next.
-                    float beat = WorkBeat(work);
-                    (mo.Blow, mo.Since) = StrokeAt(work, id, _sim.Tick - 1 + (double)alpha);
+                    (mo.Blow, mo.Since, float beat) = BeatOf(_sim, i, work, _sim.Tick - 1 + (double)alpha);
                     mo.Style = work;
                     mo.Period = beat;
                     mo.Until = beat - mo.Since;

@@ -135,8 +135,8 @@ public partial class FieldRenderer : Node3D
             for (int k = 0; k < f.Rows.Length; k++)
             {
                 var r = f.Rows[k];
-                (r.Need, r.Done) = (Need.Grow, 0f);
-                Array.Fill(r.Sown, _now - GrowSeconds * (1.05f - 0.16f * k));
+                Array.Fill(r.Sown, _now - GrowSeconds * (1.05f - 0.06f * k));
+                (r.Need, r.Done) = (Ripe(r) ? Need.Mow : Need.Grow, 0f);
             }
     }
 
@@ -327,7 +327,16 @@ public partial class FieldRenderer : Node3D
             h.Stroke = stroke;
             float before = done;
             done += h.Trade.Style == Strike.Mow ? Swath : Furrow;
-            if (h.Weeds) h.Along = done;
+            if (h.Weeds)
+            {
+                h.Along = done;
+                // The weeds can wait once there is a row with more to do on it.
+                if (Array.Exists(f.Rows, o => o.By == 0 && o.Need != Need.Grow))
+                {
+                    Leave(h);
+                    return;
+                }
+            }
             else r.Done = done;
             if (h.Trade.Style == Strike.Mow)
                 for (int k = 0; k < r.Cut.Length; k++)
