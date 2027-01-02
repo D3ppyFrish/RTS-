@@ -268,6 +268,12 @@ public sealed class BuildingDef
     /// 0 for none. Only a building of kind <see cref="BuildingKind.Light"/> has one.
     /// </summary>
     public int Douse { get; init; }
+    /// <summary>
+    /// A smudge fire's reach: while a locust swarm is announced or on, its smoke keeps the swarm off the ground within this
+    /// many columns of its middle (shifted downwind in a gale) and burns a swarm that drifts into it (see
+    /// <c>World/WorldEventSystem.Locusts.cs</c>); 0 for none. Only a building of kind <see cref="BuildingKind.Light"/> has one.
+    /// </summary>
+    public int Smudge { get; init; }
     public GoodAmount[] Cost { get; init; } = Array.Empty<GoodAmount>();
     /// <summary>Worker-ticks of building work: one worker takes this many ticks, two take half.</summary>
     public int BuildTicks { get; init; } = 200;

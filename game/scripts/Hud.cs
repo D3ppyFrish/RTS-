@@ -153,6 +153,7 @@ public partial class Hud : CanvasLayer
     private Button _damButton = null!;
     private Button _sluiceButton = null!;
     private Button _salvageButton = null!;
+    private Button _harvestEarlyButton = null!;
     private Button _unloadButton = null!;
     private Button _fishButton = null!;
     private Button _seaWatchButton = null!;
@@ -1954,6 +1955,13 @@ public partial class Hud : CanvasLayer
         _salvageButton.Visible = false;
         _salvageButton.Pressed += () => _control.ToggleSalvage();
         abilities.AddChild(_salvageButton);
+        _harvestEarlyButton = MakeToolButton("Harvest early");
+        _harvestEarlyButton.Name = "harvest_early";
+        _harvestEarlyButton.Icon = UiIcons.Get("food");
+        _harvestEarlyButton.ToggleMode = false;
+        _harvestEarlyButton.Visible = false;
+        _harvestEarlyButton.Pressed += () => _control.HarvestEarly();
+        abilities.AddChild(_harvestEarlyButton);
 
         _unloadButton = MakeToolButton("Put ashore");
         _unloadButton.Name = "ship_unload";
@@ -4704,6 +4712,7 @@ public partial class Hud : CanvasLayer
         RefreshQuest();
         RefreshSluice();
         RefreshSalvage();
+        RefreshHarvestEarly();
         RefreshShips();
         RefreshBloom();
         RefreshEarthWall();
@@ -5260,6 +5269,7 @@ public partial class Hud : CanvasLayer
             Rts.Sim.Content.WorldEventKind.Migration => "paw",
             Rts.Sim.Content.WorldEventKind.BloodMoon => "moon",
             Rts.Sim.Content.WorldEventKind.Wreck => "ship",
+            Rts.Sim.Content.WorldEventKind.Locusts => "food",
             _ => "market",
         };
         if (icon != _eventIcon)
@@ -5275,11 +5285,13 @@ public partial class Hud : CanvasLayer
             Rts.Sim.Content.WorldEventKind.BloodMoon => $"Blood moon: {Clock(left)}",
             Rts.Sim.Content.WorldEventKind.Wreck => $"Treasure wreck: {e.Left} goods left, {Clock(left)}"
                 + (_sim.Happenings.WreckContested(PlayerControl.LocalPlayer) ? " (enemy warships at it)" : ""),
+            Rts.Sim.Content.WorldEventKind.Locusts => $"Locust swarm: {e.Fields} fields stripped, {Clock(left)}",
             _ => $"Travelling fair: open {Clock(left)}",
         };
         _eventButton.TooltipText = $"{def.Name}: {def.Hint}." + (def.Lore.Length > 0 ? "\n" + def.Lore : "") +
             (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Migration && e.Hunted > 0 ? $"\n{e.Hunted} elk hunted so far." : "") +
             (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Wreck ? $"\nYour boats have hauled up {e.Salvaged[PlayerControl.LocalPlayer]} goods." : "") +
+            (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Locusts ? $"\nIt has stripped {e.Fields} fields and {e.Bushes} bushes and saplings, and lost {e.Lost} of its strength to fire." : "") +
             (def.Kind == Rts.Sim.Content.WorldEventKind.BloodMoon ? "" : "\nClick to look where it is.");
         if (_sim.Happenings.Fair is not { } fair) return;
         int me = PlayerControl.LocalPlayer;
@@ -5576,6 +5588,24 @@ public partial class Hud : CanvasLayer
             ? "Workers stop taking it down; the work done so far is kept."
             : "Workers (automatic ones too, or right click it with workers) take it down in half the time it took to build. " +
               "Half its cost, less if it is damaged, and every good it holds go to your nearest other storage.";
+    }
+
+    /// <summary>Shows the harvest early button on a field of yours while a locust swarm is about.</summary>
+    private void RefreshHarvestEarly()
+    {
+        var b = _sim.Buildings.Get(_control.SelectedBuilding);
+        var ev = _sim.Happenings;
+        bool show = b != null && b.Owner == PlayerControl.LocalPlayer && ev.SwarmAbout && b.Active
+                    && b.Def.Kind is BuildingKind.Farm or BuildingKind.Orchard;
+        _harvestEarlyButton.Visible = show;
+        if (!show) return;
+        int bare = (int)Math.Max(0, (b!.BareUntil - _sim.Tick + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond);
+        _harvestEarlyButton.Disabled = !ev.Crop(b);
+        _harvestEarlyButton.Text = bare > 0 ? (b.Stripped ? $"Stripped by locusts ({bare}s)" : $"Harvested early ({bare}s)") : "Harvest early";
+        _harvestEarlyButton.TooltipText = "Bring the crop in now, before the locusts reach it: " +
+            (b.Def.Kind == BuildingKind.Farm ? $"{Rts.Sim.World.WorldEventSystem.EarlyRounds * _sim.Economy.FarmYieldOf(b.Owner)} food at once" : "a basket at once") +
+            $", then the field lies bare for {Rts.Sim.World.WorldEventSystem.EarlyTicks / Simulation.TicksPerSecond} seconds with nothing on it for a swarm. " +
+            "Brought in too long before the swarm comes, it grows again in time to be eaten.";
     }
 
     private void RefreshSluice()

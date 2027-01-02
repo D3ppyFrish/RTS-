@@ -19,6 +19,12 @@ public enum WorldEventKind : byte
     /// warship is near it, so fleets fight over it.
     /// </summary>
     Wreck,
+    /// <summary>
+    /// A locust swarm: a living cloud rises on the marked spot and drifts from field to field, stripping farms, orchards,
+    /// berry bushes and saplings. Blows and arrows barely touch it; smoke and fire drive it off and burn it
+    /// (see <c>World/WorldEventSystem.Locusts.cs</c>).
+    /// </summary>
+    Locusts,
 }
 
 /// <summary>One trade a travelling fair offers (see <see cref="WorldEventDef.Offers"/>): give this, get that, while its lots last.</summary>
@@ -50,7 +56,7 @@ public sealed class WorldEventDef
     public int WarnTicks { get; init; }
     /// <summary>Ticks it lasts, at the most, once it has come.</summary>
     public int Ticks { get; init; }
-    /// <summary>A starfall: the crater's reach (columns); a fair: how near (columns) a unit must be to trade; a wreck: how near (columns) a boat must lie to haul.</summary>
+    /// <summary>A starfall: the crater's reach (columns); a fair: how near (columns) a unit must be to trade; a wreck: how near (columns) a boat must lie to haul; a locust swarm: how far (columns) the cloud reaches round its middle.</summary>
     public int Radius { get; init; }
     /// <summary>A starfall: hit points lost by everyone in the crater when it lands (by no one).</summary>
     public int Damage { get; init; }
@@ -61,7 +67,7 @@ public sealed class WorldEventDef
     public GoodAmount[] Lode { get; init; } = System.Array.Empty<GoodAmount>();
     /// <summary>A migration: the beast the herd is made of (a monster with no lair, and a bounty).</summary>
     public UnitDef? Beast { get; internal set; }
-    /// <summary>A migration: beasts in the herd; a wreck: goods each boat at it hauls up every <see cref="World.WorldEventSystem.HaulTicks"/>.</summary>
+    /// <summary>A migration: beasts in the herd; a wreck: goods each boat at it hauls up every <see cref="World.WorldEventSystem.HaulTicks"/>; a locust swarm: fields it strips before it is gorged and flies off.</summary>
     public int Count { get; init; }
     /// <summary>A blood moon: percent more that wild monsters' blows deal.</summary>
     public int Percent { get; init; }
@@ -69,6 +75,8 @@ public sealed class WorldEventDef
     public int Guard { get; init; }
     /// <summary>A blood moon: percent more a lair cleared while it lasts pays.</summary>
     public int Reward { get; init; }
+    /// <summary>A locust swarm: its strength when it rises (what smoke and fire have to burn away).</summary>
+    public int Strength { get; init; }
     /// <summary>A fair: what it trades.</summary>
     public FairOffer[] Offers { get; init; } = System.Array.Empty<FairOffer>();
     /// <summary>Position in <see cref="ContentDb.WorldEvents"/>.</summary>
