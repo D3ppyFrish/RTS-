@@ -162,7 +162,7 @@ public sealed partial class ArmySystem
             a.TollTown = 0;
             return false;
         }
-        var (tx, tz) = a.Goal == ArmyGoal.Hold || a.Goal == ArmyGoal.Ambush ? (a.StandX, a.StandZ) : (a.X, a.Z);
+        var (tx, tz) = a.Goal == ArmyGoal.Hold || Ambushes(a) ? (a.StandX, a.StandZ) : (a.X, a.Z);
         // Storming a town keeps it the town on its way until it is taken.
         CityState? town = a.Toll == TollChoice.Fight && a.TollTown != 0 ? _sim.Cities.Get(a.TollTown) : null;
         town ??= TollAhead(a.Owner, a.PosX, a.PosZ, tx, tz);

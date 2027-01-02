@@ -204,7 +204,7 @@ public sealed partial class ArmySystem
             threat = ThreatNow(a);
             return threat > 0 ? CallWhy.FellBack : CallWhy.None;
         }
-        if (a.Goal == ArmyGoal.Ambush && a.Ambush != AmbushStep.Sprung) return CallWhy.None; // it keeps hidden
+        if (Ambushes(a) && a.Ambush != AmbushStep.Sprung) return CallWhy.None; // it keeps hidden
         if (!InTrouble(a, out threat))
         {
             // The enemy weight above counts players' soldiers only: a monster it is at grips with is weighed on its own. A
@@ -457,7 +457,7 @@ public sealed partial class ArmySystem
         if (b == ally || b.Owner != ally.Owner || b.Count == 0 || !b.AnswersCalls || !b.ReadsBattle || b.Committed) return false;
         if (b.State != ArmyState.Advancing || b.RescueFor != 0 || b.Relieving || b.Joint != JointStep.None || b.Step != SiegeStep.None) return false;
         if (b.Host != 0 && b.Host == ally.Host) return false;
-        if (b.Goal == ArmyGoal.Ambush || b.Goal is ArmyGoal.DefendTowns or ArmyGoal.GuardCaravans && b.Target != 0) return false;
+        if (Ambushes(b) || b.Goal is ArmyGoal.DefendTowns or ArmyGoal.GuardCaravans && b.Target != 0) return false;
         var (sx, sz) = RescueSpot(ally);
         if (Far(b.PosX, b.PosZ, sx, sz, RescueReach)) return false;
         return !Fighting(b) && !SetUpon(b) && !InTrouble(b, out _);
