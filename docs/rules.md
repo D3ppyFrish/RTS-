@@ -990,6 +990,39 @@ All the numbers are first guesses for playtesting.
   it past that half is spent on bringing it down, not on knocking out more blocks; walls, gates and bridges
   go block by block as before, and the rest of one goes once half of it has. Sappers and siege deal full
   damage to buildings, everyone else a quarter (less again against thick walls, below).
+- **A house breaks in stages while it still stands** (`Economy/BuildingFrame.cs`, `Units/CombatSystem.Frames.cs`,
+  `World/PhysicsSystem.Frames.cs`, `FrameTests`). A building made as a house, a floor, walls round the edge and a
+  roof over the room inside (`BuildingDef.Framed`: not a field, a pen, a wall, gate or tower, a bridge or a mound),
+  is carried by its corner posts and by the stretches of wall between them, its **bays**, and its roof over the
+  room lies on those (`BuildingFrame`). A side has bays where 3 columns or more lie between its corners (or a corner
+  and one of the building's own towers), in even stretches of at most 6, and only where the walls rise 3 levels or
+  more: a town hall has four bays of 5 columns, a castle keep eight, a small house or a lodge none.
+  - **A bay that has lost half of its wall folds in** (by the toughness of its blocks above the footing,
+    `BayLostShare`). What is left of it goes over into the building with the eaves on it, in stretches of up to 4
+    columns: the stretch nearest where the blow came from at once, the next along a moment later (`BayRun`). The
+    roof it carried hangs a moment and comes down after it, sliding toward the gap (`CarriedDelay`). The footing
+    stays where it lies, as a sill. No more than half of a building's bays go this way (`MayGiveWay`): the others
+    are worn down blow by blow, so there is always a shell left to fall.
+  - **A roof that has lost a third of itself falls in** (`RoofLostShare`; knocked out, or gone with the bays that
+    carried it): what is left of it over the room comes down into the room in chunks, in a wave from where it is
+    most broken (`PhysicsSystem.FallIn`). The eaves stay on the walls, and the shell stands on.
+  - **Fire takes timber and thatch its own way.** When a part gives way while fire has the building (a torch has
+    set it ablaze, or fire is what struck it just now: `CombatSystem.FireHasIt`) and that part is at least half
+    timber or thatch, it does not fold or fall: it **burns where it stands** (`PhysicsSystem.BurnPart`). A bay burns
+    down from the roof it carried to the footing, a level every 8 ticks; a roof burns through outward from where it
+    is most broken, 8 ticks a column (`FireRun`); each block goes at a moment of its own within that. About two
+    blocks in three burn away to nothing; the third falls charred, into the room, and lies there as charcoal
+    (dug as coal). A wall of stone folds and a roof of tile falls in under fire as under any blow: a town hall's
+    plank walls burn and its tiles fall, a thatched large house burns wall and roof, a keep does neither.
+  - **Giving way costs the building nothing.** What folds, falls in or burns was not knocked out blow by blow and
+    takes nothing from the building's health: its toughness is owed (`Building.Unpaid`), and from then on half of
+    every blow goes to paying that off before the rest counts. So a house takes exactly as much to bring down as
+    it did, and at least half of what was built of it is still standing to come down when it does. Workers put
+    back what gave way for nothing more (they are paid for the damage, not for what it let go), and an upgrade
+    wipes the slate.
+  - **Then the shell comes down**, by the whole fight as below. A house whose roof has already fallen in still
+    caves in, its walls folding into the room (anything else with nothing over its walls only slumps), and a roof
+    that is gone all over says nothing about where the house is most broken: only its walls do.
 - **How a building comes down** (`PhysicsSystem.BringDown` in `World/PhysicsSystem.Collapse.cs`,
   `CollapseTests`). A building that falls is gone as a building at once (its housing, its stores, its work),
   but what stands of it stays where it is as a **wreck** (`Wreck`, `Physics.Wrecks`) and comes down over the

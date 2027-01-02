@@ -6647,6 +6647,20 @@ public partial class Hud : CanvasLayer
             text.Append($"In a {SpecialityLook.Name(hall.Speciality).ToLowerInvariant()}: {(b.Def.Kind == BuildingKind.Market ? $"sells for {b.TownBonus}% more gold" : $"works {b.TownBonus}% faster")}\n");
     }
 
+    /// <summary>
+    /// What of a house has given way while it stands (see <c>CombatSystem.Frames.cs</c>): "Its roof has fallen in",
+    /// "A wall is breached", "2 walls are breached", or both; null while it has lost neither.
+    /// </summary>
+    public static string? GaveWayText(Building b)
+    {
+        if (b.State != BuildingState.Active || b.Lost == 0 || b.Shape.Frame is not { } frame) return null;
+        int breached = frame.Breached(b);
+        bool roof = frame.RoofDown(b);
+        if (breached == 0 && !roof) return null;
+        string walls = breached == 1 ? "a wall is breached" : $"{breached} walls are breached";
+        return !roof ? char.ToUpperInvariant(walls[0]) + walls[1..] : breached == 0 ? "Its roof has fallen in" : $"Its roof has fallen in and {walls}";
+    }
+
     private string DescribeBuilding(Building b)
     {
         var u = _sim.Units;
@@ -6654,6 +6668,7 @@ public partial class Hud : CanvasLayer
         if (b.MaxHealth > 0) text.Append($"   health {b.Health} / {b.MaxHealth}");
         text.Append('\n');
         AppendSpeciality(text, b);
+        if (GaveWayText(b) is { } gave) text.Append(gave).Append('\n');
         if (b.Owner == PlayerControl.LocalPlayer && _sim.Economy.Repairable(b))
         {
             int repairers = 0;

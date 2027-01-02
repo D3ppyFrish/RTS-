@@ -53,6 +53,7 @@ namespace Rts.Game;
 ///   surrender [rivals]           you give up the match, or with "rivals" every other player in it does
 ///   tree X,Z [KIND]   test mode: grow a tree (broadleaf, or that kind) on column (X, Z)
 ///   building ID X,Z [OWNER]   test mode: put down that building, finished, for OWNER (you), its corner at column (X, Z)
+///   clear X,Z RADIUS     test mode: take away every unit and building within RADIUS columns of (X, Z), nothing left behind
 ///   site ID X,Z          all your workers start building that building, its corner at column (X, Z)
 ///   repair X,Z           all your workers mend the building on column (X, Z)
 ///   upgrade X,Z          all your workers make the building on column (X, Z) into the next of its kind, paid for

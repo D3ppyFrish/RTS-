@@ -244,8 +244,10 @@ public partial class CombatRenderer
     private long _thudsTaken, _slamsTaken, _fallsTaken, _tipsTaken, _cindersTaken, _firesCarried, _greatFalls, _rumbles;
     /// <summary>Towers and towers' tops that have gone all the way over, and those that something stopped on the way (they broke up where they were).</summary>
     private long _wentOver, _stoppedShort;
-    // Parts of standing buildings that gave way (see PhysicsSystem.GaveWay) taken up so far.
-    private long _gaveWay;
+    // Parts of standing buildings that gave way (see PhysicsSystem.GaveWay) taken up so far, those of them fire took
+    // (they burn where they stand: see PartFires), and the flames standing on those now.
+    private long _gaveWay, _partsAlight;
+    private int _partFlames;
     private int _firesDrawn, _smokesDrawn;
     private float _jolted;
 
@@ -307,7 +309,8 @@ public partial class CombatRenderer
     /// </summary>
     public string DescribeCollapses() =>
         $"towers_fallen={_sim.Physics.TowersFallen} tops_fallen={_sim.Physics.TopsFallen} tops_shot_off={_sim.Combat.TopsShotOff} last_fall={DescribeFall(_lastWreck)} " +
-        $"bays_folded={_sim.Combat.BaysGivenWay} roofs_fell_in={_sim.Combat.RoofsGivenWay} gave_way={_gaveWay} " +
+        $"bays_folded={_sim.Combat.BaysGivenWay} roofs_fell_in={_sim.Combat.RoofsGivenWay} parts_burnt={_sim.Physics.PartsBurnt} gave_way={_gaveWay} parts_alight={_partsAlight} part_flames={_partFlames} " +
+        $"{DescribeOpened()} " +
         $"thuds={_thudsTaken} crashes={_slamsTaken} falls={_fallsTaken} great_falls={_greatFalls} fall_rumbles={_rumbles} tips={_tipsTaken} went_over={_wentOver} stopped_short={_stoppedShort} cinders={_cindersTaken} " +
         $"collapse_fx={_thuds.Count + _slams.Count + _falls.Count + _tips.Count + _cinders.Count} " +
         $"building_fires={_firesDrawn} building_smokes={_smokesDrawn} blazes={_blazes.Count} fires_carried={_firesCarried} " +
@@ -402,7 +405,9 @@ public partial class CombatRenderer
         {
             if (!_fog.Sees(g.X, g.Z)) continue;
             _gaveWay++;
-            Jolt(new Vector3(g.X + 0.5f, g.Y + 0.5f, g.Z + 0.5f) * bs, Mathf.Sqrt(g.Blocks) / 14f);
+            // One that fire took goes block by block where it stands (see PartFires): nothing of it shakes the ground.
+            if (g.Burnt) _partsAlight++;
+            else Jolt(new Vector3(g.X + 0.5f, g.Y + 0.5f, g.Z + 0.5f) * bs, Mathf.Sqrt(g.Blocks) / 14f);
         }
 
         foreach (var s in physics.Smashes)
@@ -449,7 +454,27 @@ public partial class CombatRenderer
         TakeTips(tick);
         bool burning = false;
         foreach (var f in _falls) burning |= f.Wreck != null && (f.Style == CollapseStyle.Burnt || f.Fires != null);
+        foreach (var piece in physics.Falling) burning |= Alight(piece, tick);
         if (_blazedAt < 0 || tick - _blazedAt >= (burning ? 2 : BlazeEvery)) FindBlazes(tick);
+    }
+
+    /// <summary>
+    /// For <c>print</c>: of the buildings that stand, how many walls are breached and how many roofs have fallen in
+    /// (what their panels say: see <see cref="Hud.GaveWayText"/>), and the words of the first of them that says
+    /// anything, with underscores for spaces (<c>none</c> if none does).
+    /// </summary>
+    private string DescribeOpened()
+    {
+        int breached = 0, roofless = 0;
+        string? says = null;
+        foreach (var b in _sim.Buildings.All)
+        {
+            if (b.State != BuildingState.Active || b.Lost == 0 || b.Shape.Frame is not { } frame) continue;
+            breached += frame.Breached(b);
+            if (frame.RoofDown(b)) roofless++;
+            says ??= Hud.GaveWayText(b);
+        }
+        return $"walls_breached={breached} roofs_down={roofless} panel_says={(says ?? "none").Replace(' ', '_')}";
     }
 
     // The building last seen to fall (see DescribeFall).
@@ -722,6 +747,8 @@ public partial class CombatRenderer
             }
         }
 
+        PartFires(tick);
+
         // Standing buildings.
         foreach (var b in _sim.Buildings.All)
         {
@@ -776,6 +803,38 @@ public partial class CombatRenderer
         {
             _blazeKey = key;
             FlamesChanged?.Invoke();
+        }
+    }
+
+    /// <summary>True if the piece is of a part of a standing building that burns where it stands (see <see cref="PhysicsSystem.BurnPart"/>) and its turn has not come: it hangs there still, alight.</summary>
+    private static bool Alight(FallingSection s, long tick) => (s.BurnsAway || s.Charred) && s.From != null && s.Started > tick;
+
+    /// <summary>
+    /// The parts of standing buildings that burn where they stand (a timber wall that gave way to fire, a thatch roof:
+    /// see <see cref="PhysicsSystem.BurnPart"/>): what is left of each hangs until its turn to burn away or fall, and
+    /// is alight on top meanwhile, a flame on every other column of it and smoke off some of those. So the fire is
+    /// seen to work down a wall and across a roof as the blocks go.
+    /// </summary>
+    private void PartFires(long tick)
+    {
+        float bs = ChunkMesher.BlockSize;
+        _tops.Clear();
+        foreach (var s in _sim.Physics.Falling)
+        {
+            if (!Alight(s, tick)) continue;
+            foreach (var c in s.Blocks)
+                if (!_tops.TryGetValue((c.X, c.Z), out var top) || c.Y > top.Y) _tops[(c.X, c.Z)] = (c.Y, c.Block);
+        }
+        _partFlames = 0;
+        foreach (var ((x, z), top) in _tops)
+        {
+            if (!_fog.Sees(x, z)) continue;
+            uint h = Hash3(x, 7, z, 0x51F1);
+            // Every other column, and any that stands alone.
+            if ((x + z & 1) != 0 && (_tops.ContainsKey((x + 1, z)) || _tops.ContainsKey((x - 1, z)) || _tops.ContainsKey((x, z + 1)) || _tops.ContainsKey((x, z - 1)))) continue;
+            float r = (h >> 8 & 255) / 255f;
+            _blazes.Add(new Blaze(new Vector3(x + 0.5f, top.Y + 1f, z + 0.5f) * bs, 0.85f + 0.6f * r, r, (h >> 16) % 3u == 0 ? 0.8f : 0f, 1f));
+            _partFlames++;
         }
     }
 

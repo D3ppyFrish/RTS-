@@ -27,6 +27,12 @@ namespace Rts.Game;
 /// skin itself is drawn from both sides (see <see cref="TerrainMaterials.Broken"/>), so whatever a break lays open
 /// has something behind it.
 ///
+/// A building that has lost nothing yet must look as its whole model does, which is drawn from the front only
+/// (see <see cref="AlwaysCut"/> to check it). So the room is closed off only where it is shut in: a building the
+/// air goes through (a pen under a lean-to, a ring of pillars under a dome) has no room to close. And skin whose
+/// back the open air reaches in the whole model (the inner side of a hide, a lip that lies in the plane of the
+/// face before it) is marked (<see cref="Parts.OneSided"/>) and drawn from the front only, as it is there.
+///
 /// Thread-safe: made once for each model and shape, off the main thread if asked (see <see cref="Warm"/>).
 /// </summary>
 public static partial class BuildingModels
@@ -81,6 +87,8 @@ public static partial class BuildingModels
         private readonly Vector3[] _corners;
         private readonly Vector3[] _normals;
         private readonly Color[] _colours;
+        // Whether each triangle is drawn from the front only: the open air reaches its back in the whole model.
+        private readonly bool[] _oneSided;
         private readonly int[] _start;
         // The colour of each block's insides.
         private readonly Color[] _tone;
@@ -124,6 +132,9 @@ public static partial class BuildingModels
 
         /// <summary>Triangles of skin on block <paramref name="k"/>.</summary>
         public int SkinOf(int k) => _start[k + 1] - _start[k];
+
+        /// <summary>Triangles of skin drawn from the front only (see <see cref="BuildingModels"/>'s second half), in all.</summary>
+        public int OneSided { get; }
 
         /// <summary>The colour of block <paramref name="k"/>'s insides: of its skin, or of what it is made of where it has none.</summary>
         public Color ToneOf(int k) => _tone[k];
@@ -170,11 +181,20 @@ public static partial class BuildingModels
             return true;
         }
 
-        internal Parts(BuildingDef shape, Vector3[] corners, Vector3[] normals, Color[] colours, int[] start, Color[] tone,
+        internal Parts(BuildingDef shape, Vector3[] corners, Vector3[] normals, Color[] colours, bool[] oneSided, int[] start, Color[] tone,
             Face[] faces, int[] faceStart, byte[] rects)
         {
-            (Shape, _corners, _normals, _colours, _start, _tone) = (shape, corners, normals, colours, start, tone);
+            (Shape, _corners, _normals, _colours, _oneSided, _start, _tone) = (shape, corners, normals, colours, oneSided, start, tone);
             (_faces, _faceStart, _rects) = (faces, faceStart, rects);
+            foreach (bool one in oneSided)
+                if (one) OneSided++;
+        }
+
+        /// <summary>Triangle <paramref name="i"/> of the skin, in metres, in the colour <paramref name="team"/> (already muted), marked if it is drawn from the front only.</summary>
+        private void Skin(LowPolyMesher.Triangles to, int i, Color team)
+        {
+            float s = ChunkMesher.BlockSize, mark = _oneSided[i] ? 1f : 0f;
+            to.Add(_corners[i * 3] * s, _corners[i * 3 + 1] * s, _corners[i * 3 + 2] * s, _normals[i], Resolve(_colours[i], team), mark, mark, mark);
         }
 
         /// <summary>The block of the building at (x, y, z) from its corner, or -1.</summary>
@@ -189,13 +209,11 @@ public static partial class BuildingModels
         public int Add(LowPolyMesher.Triangles to, Color team, bool[] has, IReadOnlyList<int> which)
         {
             team = Muted(team);
-            float s = ChunkMesher.BlockSize;
             int before = to.Count;
             foreach (int k in which)
             {
                 if (k < 0 || k >= has.Length || !has[k]) continue;
-                for (int i = _start[k]; i < _start[k + 1]; i++)
-                    to.Add(_corners[i * 3] * s, _corners[i * 3 + 1] * s, _corners[i * 3 + 2] * s, _normals[i], Resolve(_colours[i], team));
+                for (int i = _start[k]; i < _start[k + 1]; i++) Skin(to, i, team);
                 for (int i = _faceStart[k]; i < _faceStart[k + 1]; i++)
                     if (_faces[i].Other < 0 || !has[_faces[i].Other]) Close(to, k, i);
             }
@@ -289,10 +307,8 @@ public static partial class BuildingModels
 
         private void All(LowPolyMesher.Triangles to, Color muted, int k, List<Run>? runs)
         {
-            float s = ChunkMesher.BlockSize;
             int first = to.Count;
-            for (int i = _start[k]; i < _start[k + 1]; i++)
-                to.Add(_corners[i * 3] * s, _corners[i * 3 + 1] * s, _corners[i * 3 + 2] * s, _normals[i], Resolve(_colours[i], muted));
+            for (int i = _start[k]; i < _start[k + 1]; i++) Skin(to, i, muted);
             if (runs != null && to.Count > first) runs.Add(new Run(first, to.Count - first, k, -1));
             for (int i = _faceStart[k]; i < _faceStart[k + 1]; i++)
             {
@@ -378,7 +394,7 @@ public static partial class BuildingModels
             }
             col.A = LowPolyMesher.SmoothMark;
             float s = ChunkMesher.BlockSize;
-            to.Add(a * s, c * s, b * s, cross.Normalized(), col);
+            to.Add(a * s, c * s, b * s, cross.Normalized(), col, 0f, 0f, 0f); // seen from either side
         }
 
         private static Color Shaded(Color c, float by) => new(c.R * by, c.G * by, c.B * by, c.A);
@@ -411,6 +427,10 @@ public static partial class BuildingModels
 
     /// <summary>Triangles of skin left out of the models cut up so far because nobody can see them while the building is whole (see <see cref="Cut"/>), for <c>print</c>.</summary>
     public static int SkinShutIn => System.Threading.Volatile.Read(ref _skinShutIn);
+    private static int _skinOneSided, _roomOpen;
+    /// <summary>Triangles of skin drawn from the front only in all the models cut up so far, and fine squares of room left unclosed because the air goes through there (see <see cref="BuildingModels"/>'s second half).</summary>
+    public static int SkinOneSided => System.Threading.Volatile.Read(ref _skinOneSided);
+    public static int RoomLeftOpen => System.Threading.Volatile.Read(ref _roomOpen);
 
     /// <summary>
     /// The model a building that stood as <paramref name="src"/> says was drawn as, cut up by its blocks; null if it
@@ -491,6 +511,7 @@ public static partial class BuildingModels
         // has out past its blocks (a porch, a cage of bars, a fence) is never looked at.
         var inside = new Inside(m, shape);
         var open = OpenCells(shape);
+        var marks = new List<bool>(m.Corners.Length / 3 + m.Corners.Length / 9);
         int shutIn = 0;
         bool Within(Vector3 p)
         {
@@ -505,18 +526,19 @@ public static partial class BuildingModels
             // Looked at in its middle and near each of its corners.
             var mid = (a + b + c) / 3f;
             Vector3 pa = a.Lerp(mid, 0.15f), pb = b.Lerp(mid, 0.15f), pc = c.Lerp(mid, 0.15f);
-            if (!KeepShutIn && Within(mid) && Within(pa) && Within(pb) && Within(pc))
+            var normal = cross.Normalized();
+            if (!AsSculpted && Within(mid) && Within(pa) && Within(pb) && Within(pc)
+                && inside.ShutIn(mid, normal) && inside.ShutIn(pa, normal) && inside.ShutIn(pb, normal) && inside.ShutIn(pc, normal))
             {
-                var normal = cross.Normalized();
-                if (inside.ShutIn(mid, normal) && inside.ShutIn(pa, normal) && inside.ShutIn(pb, normal) && inside.ShutIn(pc, normal))
-                {
-                    shutIn++;
-                    return;
-                }
+                shutIn++;
+                return;
             }
             corners.Add(a); corners.Add(b); corners.Add(c);
             colours.Add(col);
             owners.Add(owner);
+            // Its back is never seen while the building is whole (the whole model is drawn from the front only): where
+            // the open air reaches it all over, it is not drawn from behind once the building is cut up either.
+            marks.Add(!AsSculpted && inside.BackOpen(mid, normal) && inside.BackOpen(pa, normal) && inside.BackOpen(pb, normal) && inside.BackOpen(pc, normal));
         }
 
         var low = new List<Vector3>(8);
@@ -579,6 +601,7 @@ public static partial class BuildingModels
         var outCorners = new Vector3[tris * 3];
         var outNormals = new Vector3[tris];
         var outColours = new Color[tris];
+        var outMarks = new bool[tris];
         var area = new float[n];
         var sum = new Vector3[n];
         for (int i = 0; i < tris; i++)
@@ -590,6 +613,7 @@ public static partial class BuildingModels
             outCorners[at * 3] = a; outCorners[at * 3 + 1] = c; outCorners[at * 3 + 2] = b;
             outNormals[at] = cross.Normalized();
             outColours[at] = colours[i];
+            outMarks[at] = marks[i];
             if (colours[i].A8 == 255)
             {
                 float w = cross.Length();
@@ -649,6 +673,7 @@ public static partial class BuildingModels
         }
         var faces = new List<(int Block, Face Face)>();
         var rects = new List<byte>();
+        int roomOpen = 0;
         for (int y = 0; y < shape.Height + ReachUp; y++)
         for (int z = -Reach; z < shape.SizeZ + Reach; z++)
         for (int x = -Reach; x < shape.SizeX + Reach; x++)
@@ -663,9 +688,16 @@ public static partial class BuildingModels
                 if (oy < 0 || oy >= shape.Height + ReachUp || ox < -Reach || ox >= shape.SizeX + Reach || oz < -Reach || oz >= shape.SizeZ + Reach) continue;
                 int b = OwnerOfCell(ox, oy, oz);
                 if (b == a) continue;
-                // The room is closed off by the building's own blocks only.
+                // The room is closed off by the building's own blocks only, and only where it is shut in: what the
+                // air goes through is seen into while the building is whole, and there is nothing to close.
                 if (b == Room && shape.BlockAt(x, y, z) < 0) continue;
                 int mask = inside.Across(x, y, z, f);
+                if (b == Room && !AsSculpted)
+                {
+                    int shut = inside.Across(x, y, z, f, shutIn: true);
+                    roomOpen += System.Numerics.BitOperations.PopCount((uint)(mask & ~shut));
+                    mask = shut;
+                }
                 if (mask == 0) continue;
                 int first = rects.Count / 4;
                 int count = Rectangles(mask, rects);
@@ -680,7 +712,10 @@ public static partial class BuildingModels
         foreach (var (block, face) in faces) outFaces[faceNext[block]++] = face;
 
         System.Threading.Interlocked.Add(ref _skinShutIn, shutIn);
-        return new Parts(shape, outCorners, outNormals, outColours, start, tone, outFaces, faceStart, rects.ToArray());
+        System.Threading.Interlocked.Add(ref _roomOpen, roomOpen);
+        var parts = new Parts(shape, outCorners, outNormals, outColours, outMarks, start, tone, outFaces, faceStart, rects.ToArray());
+        System.Threading.Interlocked.Add(ref _skinOneSided, parts.OneSided);
+        return parts;
     }
 
     /// <summary>The part of <paramref name="p"/> on each side of the plane <paramref name="axis"/> = <paramref name="plane"/>, in the same order round.</summary>
@@ -875,10 +910,26 @@ public static partial class BuildingModels
         }
 
         /// <summary>
-        /// Of face <paramref name="f"/> of the cell (x, y, z), the fine squares (bit v * <see cref="Fine"/> + u, from
-        /// the face's first corner toward its second (u) and its fourth (v)) with the inside of the model on both sides.
+        /// Whether the open air reaches the back of a point <paramref name="p"/> of the skin, which faces
+        /// <paramref name="normal"/> there, in the whole model: a fine voxel behind it, or, where that is skin still
+        /// (a second skin right behind the first), most of another further.
         /// </summary>
-        public int Across(int x, int y, int z, int f)
+        public bool BackOpen(Vector3 p, Vector3 normal)
+        {
+            int near = AirAt(p - normal * (1f / Fine));
+            return near > 0 || (near == 0 && AirAt(p - normal * (1.75f / Fine)) > 0);
+        }
+
+        /// <summary>Whether the fine voxel (x, y, z), counted from the building's corner, is open air (see <see cref="AirAt"/>); asked of voxels inside the grid.</summary>
+        private bool Open(int x, int y, int z) => _open[(y * _nz + z + _pad * Fine) * _nx + x + _pad * Fine];
+
+        /// <summary>
+        /// Of face <paramref name="f"/> of the cell (x, y, z), the fine squares (bit v * <see cref="Fine"/> + u, from
+        /// the face's first corner toward its second (u) and its fourth (v)) with the inside of the model on both
+        /// sides; with <paramref name="shutIn"/>, only those where what is across the face is shut in (the open air
+        /// round the model does not reach it).
+        /// </summary>
+        public int Across(int x, int y, int z, int f, bool shutIn = false)
         {
             var q = FaceCorners[f];
             Vector3 o = new Vector3(x, y, z) + q[0], du = (q[1] - q[0]) / Fine, dv = (q[3] - q[0]) / Fine;
@@ -891,8 +942,8 @@ public static partial class BuildingModels
                 var p = (o + du * (u + 0.5f) + dv * (v + 0.5f)) * Fine;
                 var near = p - way;
                 var far = p + way;
-                if (At(Mathf.FloorToInt(near.X), Mathf.FloorToInt(near.Y), Mathf.FloorToInt(near.Z))
-                    && At(Mathf.FloorToInt(far.X), Mathf.FloorToInt(far.Y), Mathf.FloorToInt(far.Z)))
+                int fx = Mathf.FloorToInt(far.X), fy = Mathf.FloorToInt(far.Y), fz = Mathf.FloorToInt(far.Z);
+                if (At(Mathf.FloorToInt(near.X), Mathf.FloorToInt(near.Y), Mathf.FloorToInt(near.Z)) && At(fx, fy, fz) && !(shutIn && Open(fx, fy, fz)))
                     mask |= 1 << (v * Fine + u);
             }
             return mask;

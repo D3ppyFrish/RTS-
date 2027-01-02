@@ -218,6 +218,7 @@ public class FrameTests
         Assert.Equal(b.MaxHealth - Tough(b, removed), b.Health);
         Assert.Equal(15 - 7, Standing(sim, b, bay.Walls));
         Assert.Equal(4, Standing(sim, b, bay.Carried));
+        Assert.Equal((0, false), (b.Shape.Frame!.Breached(b), b.Shape.Frame.RoofDown(b)));
 
         // One more block of its wall, and half of it is gone: what is left of it goes in one.
         var left = bay.Walls.Concat(bay.Eaves).Concat(bay.Carried).Where(k => Stands(sim, b, k) && k != third[2]).ToArray();
@@ -227,6 +228,8 @@ public class FrameTests
         Assert.Equal(1, sim.Combat.BaysGivenWay);
         Assert.Equal(1, sim.Physics.BaysFolded);
         Assert.Equal(0, Standing(sim, b, bay.Walls.Concat(bay.Eaves).Concat(bay.Carried)));
+        // The building's panel says so: one wall breached, the roof still up.
+        Assert.Equal((1, false), (b.Shape.Frame.Breached(b), b.Shape.Frame.RoofDown(b)));
         // It folds into the building: the wall goes over eastwards, and the roof it carried hangs a moment and drops.
         Assert.NotEmpty(sim.Physics.Toppling);
         Assert.All(sim.Physics.Toppling, t => Assert.Equal((1, 0), (t.DirX, t.DirZ)));
@@ -330,6 +333,7 @@ public class FrameTests
         for (int t = 0; t < 3 * Tps; t++) sim.Step();
         Assert.Equal(0, sim.Combat.RoofsGivenWay);
         Assert.Equal(17, Standing(sim, b, frame.Roof));
+        Assert.False(frame.RoofDown(b));
 
         // The ninth: the rest of it falls in.
         Remove(sim, b, frame.Roof[8]);
@@ -339,6 +343,7 @@ public class FrameTests
         Assert.Equal(1, sim.Physics.RoofsFallenIn);
         Assert.Equal(0, sim.Combat.BaysGivenWay);
         Assert.Equal(0, Standing(sim, b, frame.Roof));
+        Assert.Equal((0, true), (frame.Breached(b), frame.RoofDown(b)));
         Assert.NotEmpty(sim.Physics.Falling);
         Assert.Empty(sim.Physics.Toppling);
         var gave = Assert.Single(sim.Physics.GaveWay);

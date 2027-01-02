@@ -1415,12 +1415,18 @@ public partial class Sounds : Node3D
             foreach (int id in _wrecksGone) _wrecksHeard.Remove(id);
         }
         // A part of a standing building giving way (a stretch of wall folding in, the roof falling in): it groans as
-        // it lets go, higher than a whole building does; what lands is heard as it lands.
+        // it lets go, higher than a whole building does; what lands is heard as it lands. One that fire took does
+        // not let go: the fire roars up through it, and its timbers crackle as they burn.
         foreach (var g in physics.GaveWay)
         {
             if (!_fog.Sees(g.X, g.Z)) continue;
             var at = new Vector3(g.X + 0.5f, g.Y + 0.5f, g.Z + 0.5f) * bs;
-            Want(Sfx.Groan, at, 1f, Mathf.Clamp(1.45f - g.Blocks / 120f, 1.05f, 1.45f));
+            if (g.Burnt)
+            {
+                Want(Sfx.Whoosh, at, 1f, Mathf.Clamp(1.3f - g.Blocks / 120f, 1f, 1.3f));
+                Want(Sfx.PropsBurn, at, 1f, 0.95f);
+            }
+            else Want(Sfx.Groan, at, 1f, Mathf.Clamp(1.45f - g.Blocks / 120f, 1.05f, 1.45f));
         }
         foreach (var s in physics.Smashes)
         {

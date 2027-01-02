@@ -84,10 +84,12 @@ public static partial class BuildingModels
     public static bool AlwaysCut;
 
     /// <summary>
-    /// Keep the skin nobody can see while a building is whole in its cut form (--models=cut-keep): a picture taken
-    /// so, set beside one with --models=cut, shows whether anything that was left out could be seen.
+    /// Cut the models up as they were sculpted, with nothing done to make a cut-up model look like the whole one
+    /// (--models=cut-keep): the skin nobody can see while a building is whole kept, every triangle drawn from
+    /// behind too, and the room closed off wherever skin stands round it. A picture taken so, set beside one with
+    /// --models=cut, shows what those three leave out.
     /// </summary>
-    public static bool KeepShutIn;
+    public static bool AsSculpted;
 
     /// <summary>
     /// The model <paramref name="b"/> is drawn as: its owner's faction's own (<c>ID.FACTION.msh.gz</c>, the Elves'

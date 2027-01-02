@@ -77,6 +77,28 @@ public sealed class BuildingFrame
     /// <summary>True if block k of the template is of the roof over the room.</summary>
     public bool InRoof(int k) => k >= 0 && k < _inRoof.Length && _inRoof[k];
 
+    /// <summary>
+    /// How many bays of <paramref name="b"/>, a finished building with this frame, have nothing of their wall left
+    /// standing: folded in, burnt down, or knocked out block by block. (For the building's panel; nothing the rules read.)
+    /// </summary>
+    public int Breached(Building b)
+    {
+        int breached = 0;
+        foreach (var bay in Bays)
+            if (NoneStands(b, bay.Walls)) breached++;
+        return breached;
+    }
+
+    /// <summary>True if <paramref name="b"/>, a finished building with this frame, had a roof over the room big enough to fall in and nothing of it stands.</summary>
+    public bool RoofDown(Building b) => FallsIn && NoneStands(b, Roof);
+
+    private static bool NoneStands(Building b, IReadOnlyList<int> blocks)
+    {
+        foreach (int k in blocks)
+            if (k >= b.Placed || !b.IsGone(k)) return false;
+        return blocks.Count > 0;
+    }
+
     internal BuildingFrame(BuildingDef def)
     {
         var blocks = def.Blocks;
