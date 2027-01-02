@@ -68,7 +68,7 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 ! grep -q '^Input script' "$LOG" || fail "a scripted step failed: $(grep '^Input script' "$LOG")"
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 2 ] || fail "expected 2 UI lines from the siege, got ${#UI[@]}"
-[ "$(field "${UI[0]}" machine_rigs)" = "6" ] || fail "expected the parts of 6 machines read (the three siege engines, the cart, a pack and what workers carry): ${UI[0]}"
+[ "$(field "${UI[0]}" machine_rigs)" = "7" ] || fail "expected the parts of 7 machines read (the three siege engines, the cart, a pack, what workers carry and the tools of their trades): ${UI[0]}"
 [ "$(field "${UI[0]}" machines)" = "3" ] || fail "the three engines were not drawn with their parts: ${UI[0]}"
 [ "$(field "${UI[0]}" machine_crew)" = "10" ] || fail "expected a crew of ten (two, four and four): ${UI[0]}"
 [ "$(field "${UI[0]}" wheel_turns)" -gt 0 ] || fail "no wheel turned as they rolled up: ${UI[0]}"
