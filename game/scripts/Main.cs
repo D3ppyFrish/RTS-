@@ -176,6 +176,8 @@ namespace Rts.Game;
 ///                         --tails=off holds tails (the lizardfolk's, ratfolk's, dragon's) as the models have them, and a shed one is just gone (Detail/DetailedUnits.Tails.cs)
 ///                         --moves=off shows bosses' telegraphed moves only as the ring on the ground, not in their bodies
 ///                         --maws=off draws the rockmaws as the plain model sinking into the ground (Detail/DetailedUnits.Maws.cs)
+///                         --rider-arms=off draws riders in one piece from the saddle up, as before their arms were their own
+///                         --sabres=off leaves the outriders with the empty hands they are modelled with
 ///                         --astride=off holds a rider astride a neck (the giant rider's orc) as the model has him
 ///                         --crawlers=off does the same for those on many legs (the Deepfolk, the giant spider and crab)
 ///                         (see Detail/DetailedUnits.Beasts.cs)
@@ -901,6 +903,10 @@ public partial class Main : Node3D
         Detail.DetailedUnits.Tails = !(_args.TryGetValue("tails", out var tailsArg) && tailsArg == "off");
         // --moves=off: bosses stand on guard as they wind up their telegraphed moves, only the ring on the ground to say so.
         Detail.DetailedUnits.Moves = !(_args.TryGetValue("moves", out var movesArg) && movesArg == "off");
+        // --rider-arms=off: riders in one piece from the saddle up, arms, lance and all.
+        Detail.DetailedUnits.RiderArms = !(_args.TryGetValue("rider-arms", out var riderArmsArg) && riderArmsArg == "off");
+        // --sabres=off: outriders with nothing in their hands.
+        Detail.DetailedUnits.Sabres = Detail.DetailedUnits.RiderArms && !(_args.TryGetValue("sabres", out var sabresArg) && sabresArg == "off");
         // --astride=off: a rider astride a neck (the giant rider's orc) held as the model has him.
         Detail.DetailedUnits.Astride = !(_args.TryGetValue("astride", out var astrideArg) && astrideArg == "off");
         _unitRenderer = new UnitRenderer();
@@ -2223,7 +2229,7 @@ public partial class Main : Node3D
     /// <summary>
     /// --lab=MODE[:MODEL,MODEL...]: unit models put through their motions (scenery, in player 1's colour) in a row two
     /// and a half columns apart facing south (+z), four columns south of the camera focus, twelve to a row: MODE is
-    /// idle, walk, paces (from a slow walk up to the lab's speed in four steps, each gait of a beast in turn), fly, land, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
+    /// idle, walk, paces (from a slow walk up to the lab's speed in four steps, each gait of a beast in turn), charge (a rider gathering speed, its lance coming down, and its blows as it gets there), fly, land, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
     /// healer's heal every two seconds), carry (every kind of goods in turn lifted, borne, laid by and thrown off), climb (up a face, over the edge and down again, slowly and fast), wade and swim (through water to the waist, none of it to be seen), moves (a boss's telegraphed moves, each kind wound up and landed in turn), hunt (a hunter stalking, shooting and bringing its deer home), die,
     /// down (knocked flat, lying dazed and getting up, on its back and its face by turns), burrow (a rockmaw digging itself in, going along under the turf, bursting up or driven up), reel (everything in turn, see UnitRenderer.Poser), cut or bend (how a model is cut into limbs and rigged); with
     /// no models named, every fighting unit type's model. A model striking strikes as its unit type does, at its own pace.
