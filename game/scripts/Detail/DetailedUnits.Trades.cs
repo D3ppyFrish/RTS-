@@ -7,7 +7,7 @@ namespace Rts.Game.Detail;
 /// The tool for the job. Whatever a worker's model has in its hand, at a trade it takes up what that trade is done with:
 /// an axe at a tree, a pick at rock, a spade in earth, a hammer at a building, a hoe, a scythe or a handful of seed in the
 /// field, bare hands at a berry bush, a crowbar at what is to come down, a rod by the water, a saw, a mallet and chisel, a
-/// trowel and a sapling, a brush. It puts the one away behind its hip as it takes out the other, carries the long ones over
+/// trowel and a sapling, a brush, a hunter's bow. It puts the one away behind its hip as it takes out the other, carries the long ones over
 /// its shoulder on the way, and works with them as a person would: its hands where they belong on the shaft, the head
 /// coming down on what it works at, its whole body behind it (the motions: DetailedUnits.Labours.cs).
 ///
@@ -24,11 +24,11 @@ public partial class DetailedUnits
     /// </summary>
     public enum Tool
     {
-        None, Hands, Axe, Pick, Hammer, Mallet, Spade, Clod, Hoe, Scythe, Crowbar, Rod, Float, Saw, Chisel, Brush, Trowel, Sapling, Sawhorse, Stone, FishCaught,
+        None, Hands, Axe, Pick, Hammer, Mallet, Spade, Clod, Hoe, Scythe, Crowbar, Rod, Float, Saw, Chisel, Brush, Trowel, Sapling, Sawhorse, Stone, FishCaught, Bow, Quiver,
     }
 
     private const string ToolModel = "tools";
-    private const int ToolCount = (int)Tool.FishCaught - (int)Tool.Axe + 1;
+    private const int ToolCount = (int)Tool.Quiver - (int)Tool.Axe + 1;
 
     /// <summary>How long (seconds) it takes to change one tool for another, and how long after its work is done it keeps the last.</summary>
     private const float SwapSeconds = 0.5f, KeepSeconds = 1.6f;
@@ -80,6 +80,8 @@ public partial class DetailedUnits
         public readonly Vector3[] Set = new Vector3[3];
         public readonly float[] SetAge = { 99f, 99f, 99f };
         public int SetNext;
+        /// <summary>How far an arrow is out of a hunter's quiver (0..1).</summary>
+        public float Nocked;
         public int Frame = -10;
     }
 
@@ -101,12 +103,15 @@ public partial class DetailedUnits
         for (int k = 0; k < _laboured.Length; k++)
             if (_laboured[k] > 0) strokes.Append(strokes.Length > 0 ? "," : "").Append((Strike)k).Append(':').Append(_laboured[k]);
         return $"tools_out={_toolsOut} tools_shouldered={_shoulderedMost} tool_swaps={_toolSwaps} tools_taken={(taken.Length > 0 ? taken : "none")} "
-            + $"labours={(strokes.Length > 0 ? strokes : "none")} clods_thrown={_clodsThrown} saplings_set={_saplingsSet} fish_landed={_fishLanded}";
+            + $"labours={(strokes.Length > 0 ? strokes : "none")} clods_thrown={_clodsThrown} saplings_set={_saplingsSet} fish_landed={_fishLanded} "
+            + $"bows={_bows} bows_slung={_slungMost} arrows_taken={_arrowsTaken}";
     }
 
     private void BeginTrades()
     {
         (_toolsOut, _toolsNow) = (_toolsNow, 0);
+        (_bows, _bowsNow) = (_bowsNow, 0);
+        (_slungMost, _slungNow) = (Math.Max(_slungMost, _slungNow), 0);
         (_shoulderedMost, _shoulderedNow) = (Math.Max(_shoulderedMost, _shoulderedNow), 0);
     }
 
@@ -170,18 +175,19 @@ public partial class DetailedUnits
     private void StepTrade(Rig rig, Skel sk, Puppet puppet, in Motion m, float time, int id, bool fresh, bool again, ref Pose j, ref Feel feel)
     {
         var s = puppet.Trade!;
-        float dt = _delta, leg = sk.LegLength, side = SideOf(sk.Weapon);
+        float dt = _delta, leg = sk.LegLength, side = SideOf(sk.Weapon), still = 1f - Math.Clamp(m.Stride, 0f, 1f);
         float change = MathF.Sin(MathF.PI * Math.Clamp(s.Swap, 0f, 1f));
         bool able = m.Death == null && m.Down == null && !m.Asleep;
-        // How far it is in its working stance: as far as its caller has it, and not while it still has the wrong tool in hand.
+        // How far it is in its working stance: as far as its caller has it, and not while it still has the wrong tool in hand
+        // or is on its way (but for a hunter, who stalks in it).
         bool labours = able && m.Trade != Tool.None && IsLabour(m.Style);
-        float on = labours ? m.Fight * (1f - change) * (s.Held == m.Trade ? 1f : 0f) * (1f - Math.Clamp(m.Stride, 0f, 1f)) : 0f;
+        float on = labours ? m.Fight * (1f - change) * (s.Held == m.Trade ? 1f : 0f) * (m.Style == Strike.Hunt ? 1f : still) : 0f;
         if (!again) s.On = fresh ? on : Mathf.MoveToward(s.On, on, dt * 9f);
         float f = Ease(s.On);
         if (!again)
         {
             // Over the shoulder while it is about its business; down in its fist when it needs its arms.
-            bool shoulder = able && Shouldered(s.Held) && m.Climb.Grip <= 0f && m.Climb.Air <= 0f && m.Swim <= 0f && m.Fright.Panic <= 0f && !m.Snare.Any && !m.Burn.Any
+            bool shoulder = able && (Shouldered(s.Held) || s.Held == Tool.Bow) && m.Climb.Grip <= 0f && m.Climb.Air <= 0f && m.Swim <= 0f && m.Fright.Panic <= 0f && !m.Snare.Any && !m.Burn.Any
                 && m.Tumble <= 0f && (m.Fight <= 0.05f || m.Trade != Tool.None);
             s.Up = Mathf.MoveToward(s.Up, shoulder ? 1f : 0f, dt * 4.5f);
         }
@@ -219,7 +225,8 @@ public partial class DetailedUnits
         j.Nod = Mix(j.Nod, st.Nod - 0.15f * st.Lean, f);
         j.HipLean = Mix(j.HipLean, st.Hip, f);
         j.HipTwist = Mix(j.HipTwist, side * st.Twist * 0.3f, f);
-        float up = 1f - st.Kneel, feet = st.Feet * leg * f * up, wide = 0.08f * leg * f;
+        float planted = m.Style == Strike.Hunt ? f * still : f;
+        float up = 1f - Math.Abs(st.Kneel), feet = st.Feet * leg * planted * up, wide = 0.08f * leg * planted;
         bool leadFree = sk.Lead == 1 - sk.Weapon;
         j.FootAZ += leadFree ? feet * 0.55f : -feet * 0.45f;
         j.FootBZ += leadFree ? -feet * 0.45f : feet * 0.55f;
@@ -227,11 +234,11 @@ public partial class DetailedUnits
         j.FootBX += wide;
         j.Y -= 0.34f * leg * st.Crouch * f;
         j.Z += st.Fore * sk.Height * f;
-        if (st.Kneel > 0f)
+        if (st.Kneel != 0f)
         {
-            // Down on the knee of the tool's side, the other foot planted before it.
-            float k = st.Kneel * f;
-            if (leadFree) { j.FootAZ += 0.36f * leg * k; j.FootBZ -= 0.46f * leg * k; j.FootBY += 0.05f * leg * k; }
+            // Down on the knee of the tool's side (or, below 0, of the other), the other foot planted before it.
+            float k = Math.Abs(st.Kneel) * planted;
+            if (leadFree == st.Kneel > 0f) { j.FootAZ += 0.36f * leg * k; j.FootBZ -= 0.46f * leg * k; j.FootBY += 0.05f * leg * k; }
             else { j.FootBZ += 0.36f * leg * k; j.FootAZ -= 0.46f * leg * k; j.FootAY += 0.05f * leg * k; }
             j.Y -= 0.50f * leg * k;
             j.Z -= 0.05f * leg * k;
@@ -293,6 +300,8 @@ public partial class DetailedUnits
         float slide = -low;
         Vector3 other = default;
         float grip = 0f;
+        // (A bow hangs from the hand at its side.)
+        if (s.Held == Tool.Bow) place = Mirror(sk.Arm[sk.Weapon].Root) + new Vector3(2f * q, -0.92f * arms, 2f * q);
 
         if (f > 0f)
         {
@@ -310,8 +319,10 @@ public partial class DetailedUnits
             var e = new Vector3(cy, 0f, -sy).Cross(d);
             if (st.Edge != 0f)
             {
+                // A bow keeps to its mark, and leans over about the arrow.
                 var (se, ce) = MathF.SinCos(st.Edge);
-                e = e * ce + d.Cross(e) * se;
+                if (s.Held == Tool.Bow) d = d * ce + e.Cross(d) * se;
+                else e = e * ce + d.Cross(e) * se;
             }
             float aim = Math.Clamp(st.Aim, 0f, 1f);
             if (aim > 0.001f && s.Held > Tool.Hands)
@@ -344,7 +355,7 @@ public partial class DetailedUnits
             grip = Math.Clamp(st.Grip, 0f, 1f) * (1f - busy.Free);
             var free = middle + new Vector3(st.FreeX, st.FreeY, st.FreeZ) * arms;
             if (st.FreeGo > 0f) free = free.Lerp(OnChest(new Vector3(st.HoldX * q, st.HoldY * q + m.WorkY, st.HoldZ * q)), Math.Clamp(st.FreeGo, 0f, 1f));
-            other = free.Lerp(hand + d * ((st.Other - st.Slide) * q), grip);
+            other = free.Lerp(s.Held == Tool.Bow ? hand - e * (st.Other * q) : hand + d * ((st.Other - st.Slide) * q), grip);
             (place, shaft, edge, slide) = (place.Lerp(hand, f), Swing(shaft, d, f), Swing(edge, e, f), Mix(slide, st.Slide, f));
         }
         if (change > 0f)
@@ -353,7 +364,13 @@ public partial class DetailedUnits
             place = place.Lerp(new Vector3(Math.Abs(sk.Leg[sk.Weapon].Root.X) * 1.25f + 1.5f * q, sk.Centre.Y + 3f * q, sk.BackZ - 1f * q), change);
             (shaft, edge) = (Swing(shaft, new Vector3(-0.25f, 0.85f, -0.35f).Normalized(), change), Swing(edge, new Vector3(0.9f, 0.2f, 0.1f).Normalized(), change));
         }
-        s.Firm = Math.Max(Math.Max(f, change), Shouldered(s.Held) ? carried : 0f);
+        if (s.Held == Tool.Bow && f < 1f && change <= 0f)
+        {
+            // At its side, level, as its arm swings: the stave down and out, the string over the wrist.
+            (shaft, edge) = (Swing(new Vector3(-0.10f, -0.10f, 0.99f).Normalized(), shaft, f), Swing(new Vector3(0.42f, -0.90f, -0.05f).Normalized(), edge, f));
+            slide *= f;
+        }
+        s.Firm = Math.Max(Math.Max(f, change), s.Held == Tool.Bow ? Ease(s.Up) : Shouldered(s.Held) ? carried : 0f);
         (s.Shaft, s.Edge) = (Mirror(shaft), Mirror(edge));
         s.SlideNow = slide;
         float hold = Math.Max(Math.Max(f, change), Shouldered(s.Held) ? carried : 0f) * (1f - busy.Weapon);
@@ -420,6 +437,7 @@ public partial class DetailedUnits
             Draw(Tool.Chisel, hands.Free, M3.Cols(d.Cross(e), d, e), k * f, team);
         }
         if (s.Held == Tool.Trowel || s.SetAge[0] < 12f || s.SetAge[1] < 12f || s.SetAge[2] < 12f) Saplings(s, level, c, in m, works, p, in hands, root, k, pos, id, again);
+        if (s.Held == Tool.Bow || m.Trade == Tool.Bow) AddBow(sk, level, c, puppet, in m, in hands, in root, from, in turn, k, team, again);
         if (s.Held == Tool.Rod && works) Fishing(s, level, c, in m, p, puppet.Tip, in hands, root, k, pos, time, id, again);
         // What it stands at.
         var bench = m.Trade == Tool.Saw ? Tool.Sawhorse : m.Trade == Tool.Mallet && s.Carves ? Tool.Stone : Tool.None;

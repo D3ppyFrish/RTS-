@@ -36,6 +36,31 @@ public sealed partial class AiPlayer
     /// <summary>Galleries against it it has fought (sent diggers or guards at), for the tests and the match runner.</summary>
     public int Countermines { get; private set; }
 
+    /// <summary>
+    /// Hard, a wave setting out: up to <see cref="EconomySystem.GalleryCrew"/> sappers (not burrowers) left at home go with it,
+    /// each in place of the soldier last picked (not a machine, a hero or a sapper), so the wave has a crew to undermine a thick
+    /// wall (and ladders to raise, and blows that do a building full damage). Picked nearest the target first, the sappers
+    /// standing by the town hall were always the ones kept home, and waves met walls they had not seen yet with no crew at all.
+    /// The rest stay home to dig in to a rival's mine.
+    /// </summary>
+    private void TakeMiners(Simulation sim, List<int> home, List<int> wave)
+    {
+        if (!Hard) return;
+        var u = sim.Units;
+        bool Miner(int id) => u.IndexOf(id) is var i && i >= 0 && sim.Content.Units[u.Def[i]] is var d && d.Role == UnitRole.Sapper && !Burrows(d);
+        int have = wave.FindAll(Miner).Count;
+        if (have >= EconomySystem.GalleryCrew) return;
+        for (int k = wave.Count; k < home.Count && have < EconomySystem.GalleryCrew; k++)
+        {
+            int id = home[k];
+            if (!Miner(id) || wave.Contains(id)) continue;
+            int out_ = wave.FindLastIndex(w => u.IndexOf(w) is var j && j >= 0 && !Miner(w) && !EngineAt(sim, j) && !LeadsWave(sim, j));
+            if (out_ < 0) return;
+            wave[out_] = id;
+            have++;
+        }
+    }
+
     /// <summary>A new wave: no gallery yet.</summary>
     private void ResetMines()
     {
