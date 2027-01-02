@@ -160,7 +160,10 @@ public sealed partial class CombatSystem
         damage = CursedDamage(b, damage); // a cursed building takes every hit harder (CombatSystem.Curse.cs)
         damage = HewnStone(b, damage); // the Dwarves' Deep-hewn stone takes every hit softer (CombatSystem.HewnStone.cs)
         damage = StoneWard(b, damage, by); // Survival's Stone ward against the waves (CombatSystem.Survival.cs)
-        b.Damage += damage;
+        // While a part of it that gave way is not paid for (see CombatSystem.Frames.cs), half of each blow goes to that.
+        int pay = Math.Min(b.Unpaid, damage / 2);
+        b.Unpaid -= pay;
+        b.Damage += damage - pay;
         // What hurt it last, and from where: how it comes down when it falls (see PhysicsSystem.BringDown).
         b.LastHitKind = blast && kind == HitKind.Blow ? HitKind.Blast : undermine && kind == HitKind.Blow ? HitKind.Undermine : kind;
         b.LastFromX2 = (x * 2).FloorToInt();
@@ -180,7 +183,7 @@ public sealed partial class CombatSystem
         }
         // A blow that takes it past what it can bear brings down all of it that stands: its force is spent on
         // that, not on knocking out block after block of a building already falling.
-        if (!b.Def.IsWall && (b.Lost + b.Damage) * 2 >= b.Built)
+        if (!b.Def.IsWall && (b.Lost - b.Unpaid + b.Damage) * 2 >= b.Built)
         {
             Collapse(b);
             return;
@@ -353,6 +356,8 @@ public sealed partial class CombatSystem
             // Nothing more is falling: the tops of towers that have lost too much go over (CombatSystem.Parts.cs), and
             // what goes with them is counted next round, before anything is brought down.
             if (ToppleTops()) continue;
+            // Then the parts of houses that have lost too much give way (CombatSystem.Frames.cs): counted at once.
+            if (GiveWay()) continue;
             // Collapse what has lost too much (which may set more falling).
             _hurt.Sort((a, c) => a.Id.CompareTo(c.Id));
             Building? previous = null;
@@ -360,7 +365,7 @@ public sealed partial class CombatSystem
             {
                 if (b == previous) continue;
                 previous = b;
-                if (Buildings.Get(b.Id) == b && b.Lost * 2 >= b.Built) Collapse(b);
+                if (Buildings.Get(b.Id) == b && (b.Lost - b.Unpaid) * 2 >= b.Built) Collapse(b);
             }
             _hurt.Clear();
         }
@@ -384,6 +389,7 @@ public sealed partial class CombatSystem
         if (b.LastHurt >= 0 && _sim.Tick - b.LastHurt <= TakenTicks) b.NoteTaken(k, b.LastHitKind);
         _hurt.Add(b);
         NoteTop(b, k);
+        NoteFrame(b, k);
     }
 
     /// <summary>

@@ -31,6 +31,8 @@ public partial class DetailedUnits
         /// to this rather than to <see cref="Walk"/>: its legs take the strides that speed needs, so its feet do not slide.
         /// </summary>
         public float Speed;
+        /// <summary>Which way it goes, from the way it faces (radians, towards its +x side): a fighter steps aside or back with its face to its foe.</summary>
+        public float Way;
         /// <summary>How its arms strike or work.</summary>
         public Strike Style;
         /// <summary>How far it is in its fighting (or working) stance rather than walking or standing (0..1, eased by the caller).</summary>

@@ -70,7 +70,7 @@ ticks 2
 print
 camera 133,390 20 40 16
 wait 3
-dragworld 128,g,386 148,g,398
+drag 430,200 1370,800
 wait 2
 camera 141,390 20 40 16
 wait 3
@@ -95,7 +95,7 @@ ticks 2
 print
 camera 133,390 20 40 16
 wait 3
-dragworld 128,g,386 148,g,398
+drag 430,200 1370,800
 wait 2
 camera 141,390 20 40 16
 wait 3
@@ -157,10 +157,10 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[6]}" wood)" -eq $(($(field "${UI[5]}" wood) - 38)) ] || fail "the upgrade was not paid for (3 wood a wall, 5 the gate): ${UI[6]}"
 [ "$(field "${UI[7]}" tier1)" -eq 12 ] && [ "$(field "${UI[7]}" upgrading)" -eq 0 ] || fail "the barrier did not become a wooden wall: ${UI[7]}"
 [ "$(field "${UI[7]}" posted)" -eq 0 ] || fail "somebody is on the wall before being sent: ${UI[7]}"
-[ "$(field "${UI[8]}" posted)" -eq 7 ] || fail "the archers and mages are not posted on the wall: ${UI[8]}"
+[ "$(field "${UI[8]}" posted)" -eq 8 ] || fail "the archers and mages are not posted on the wall: ${UI[8]}"
 [ "$(field "${UI[9]}" upgrading)" -eq 12 ] || fail "the wooden wall is not being upgraded: ${UI[9]}"
 [ "$(field "${UI[10]}" tier2)" -eq 12 ] && [ "$(field "${UI[10]}" upgrading)" -eq 0 ] || fail "the wooden wall did not become stone: ${UI[10]}"
-[ "$(field "${UI[10]}" posted)" -eq 7 ] || fail "the archers and mages did not stay on the wall as it turned to stone: ${UI[10]}"
+[ "$(field "${UI[10]}" posted)" -eq 8 ] || fail "the archers and mages did not stay on the wall as it turned to stone: ${UI[10]}"
 [ "$(field "${UI[10]}" facings)" -eq 24 ] && [ "$(field "${UI[10]}" sites)" -eq 0 ] || fail "the stone wall is not faced on both sides, the gate too: ${UI[10]}"
 [ "$(field "${UI[11]}" tool)" = Build ] && [ "$(field "${UI[11]}" ghost)" = Ok ] || fail "a stone tower does not fit onto the wall: ${UI[11]}"
 [ "$(field "${UI[12]}" towers)" -eq 1 ] && [ "$(field "${UI[12]}" tier2)" -eq 12 ] || fail "no stone tower site on the wall, or the wall under it is gone already: ${UI[12]}"
@@ -170,6 +170,6 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[14]}" ghost)" = Ok ] || fail "a watchtower does not fit on open ground: ${UI[14]}"
 [ "$(field "${UI[15]}" towers)" -eq 2 ] && [ "$(field "${UI[15]}" wood)" -eq $(($(field "${UI[13]}" wood) - 30)) ] || fail "no watchtower site (30 wood): ${UI[15]}"
 [ "$(field "${UI[16]}" towers)" -eq 2 ] && [ "$(field "${UI[16]}" sites)" -eq 0 ] || fail "the watchtower is not finished: ${UI[16]}"
-[ "$(field "${UI[17]}" building)" = stone_tower ] && [ "$(field "${UI[17]}" posted_on_towers)" -ge 7 ] && [ "$(field "${UI[17]}" posted_on_towers)" -eq "$(field "${UI[17]}" posted)" ] || fail "the archers and mages, those on the wall beside it too, are not all up on the stone tower: ${UI[17]}"
+[ "$(field "${UI[17]}" building)" = stone_tower ] && [ "$(field "${UI[17]}" posted_on_towers)" -ge 8 ] && [ "$(field "${UI[17]}" posted_on_towers)" -eq "$(field "${UI[17]}" posted)" ] || fail "the archers and mages, those on the wall beside it too, are not all up on the stone tower: ${UI[17]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 9 ] || fail "missing screenshots"
 echo "UI wall screenshot test OK: $OUT"

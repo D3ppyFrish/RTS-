@@ -105,6 +105,20 @@ public partial class CombatRenderer : Node3D
         _ready = Make(SelectionRenderer.Ring(0.47f, 0.55f, 32)); // outside the selection ring, so both show
     }
 
+    /// <summary>Where unit <paramref name="i"/> is drawn (blocks): on its way up a ladder, in its seat aboard, a step aside to make room (<see cref="UnitRenderer.DrawnAt"/>).</summary>
+    private (float X, float Z) Drawn(int i, float alpha)
+    {
+        var u = _sim.Units;
+        return UnitRenderer.DrawnAt(_sim, i, Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha), Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha), alpha);
+    }
+
+    /// <summary>The same, <paramref name="up"/> blocks over the level it stands on, in metres.</summary>
+    private Vector3 DrawnOver(int i, float up)
+    {
+        var (x, z) = Drawn(i, _alpha);
+        return new Vector3(x, _sim.Units.Y[i] + up, z) * ChunkMesher.BlockSize;
+    }
+
     /// <summary>The height (metres) of the ground a ring <paramref name="radius"/> metres across lies on under unit <paramref name="i"/> at (x, z) (blocks).</summary>
     private float RingY(int i, float x, float z, float alpha, float radius)
     {
@@ -133,7 +147,7 @@ public partial class CombatRenderer : Node3D
             float f = (_sim.Tick - p.Tick + alpha) / PromotionTicks;
             int k = u.IndexOf(p.Id);
             if (f < 0 || f > 1 || k < 0 || !_fog.Shows(k)) continue;
-            float px = Mathf.Lerp(u.PrevX[k].ToFloat(), u.X[k].ToFloat(), alpha), pz = Mathf.Lerp(u.PrevZ[k].ToFloat(), u.Z[k].ToFloat(), alpha);
+            var (px, pz) = Drawn(k, alpha);
             float grow = 1f + 1.3f * f, lift = 0.05f + 1.6f * f * bs;
             var colour = RankGold.Lerp(Colors.White, 0.35f * (1 - f));
             _ready.Add(Vector3.Right * grow, Vector3.Up, Vector3.Back * grow, new Vector3(px * bs, RingY(k, px, pz, alpha, 0.55f) + lift, pz * bs), colour);
@@ -143,7 +157,7 @@ public partial class CombatRenderer : Node3D
         {
             int k = u.IndexOf(l.Id);
             if (k < 0 || !_fog.Shows(k)) continue;
-            float px = Mathf.Lerp(u.PrevX[k].ToFloat(), u.X[k].ToFloat(), alpha), pz = Mathf.Lerp(u.PrevZ[k].ToFloat(), u.Z[k].ToFloat(), alpha);
+            var (px, pz) = Drawn(k, alpha);
             for (int wave = 0; wave < 2; wave++)
             {
                 float f = (_sim.Tick - l.Tick + alpha - wave * 8) / (PromotionTicks * 1.4f);

@@ -42,7 +42,7 @@ public partial class CombatRenderer
             {
                 bool warn = combat.GazeWarning(i), stare = combat.Staring(i);
                 if (!warn && !stare || !_fog.Shows(i)) continue;
-                float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), _alpha), z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), _alpha);
+                var (x, z) = Drawn(i, _alpha);
                 float gx = u.GlareX[i], gz = u.GlareZ[i], gl = MathF.Sqrt(gx * gx + gz * gz);
                 if (gl < 1f) continue;
                 var fwd = new Vector3(gx / gl, 0f, gz / gl);
@@ -77,7 +77,7 @@ public partial class CombatRenderer
                     Vector3 end;
                     if (prey >= 0)
                     {
-                        float px = Mathf.Lerp(u.PrevX[prey].ToFloat(), u.X[prey].ToFloat(), _alpha), pz = Mathf.Lerp(u.PrevZ[prey].ToFloat(), u.Z[prey].ToFloat(), _alpha);
+                        var (px, pz) = Drawn(prey, _alpha);
                         end = new Vector3(px * bs, (u.Y[prey] + ChunkRenderer.GroundDrop(px, u.Y[prey], pz) + 1f) * bs, pz * bs);
                     }
                     else end = eyes + fwd * reach;

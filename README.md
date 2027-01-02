@@ -57,6 +57,7 @@ scripts/ui-climbers-screenshots.sh    # scripted climbing: soldiers drawn going 
 scripts/ui-arrivals-screenshots.sh    # scripted arrivals: recruits out of a door that opens, skeletons and a treant out of the ground, knights made, a jump aboard and ashore; none with --arrivals=off
 scripts/ui-trades-screenshots.sh      # scripted trades: farmers mowing and hoeing, craftsmen at the benches, fishers, quarrymen and foresters out at their posts
 scripts/ui-cavalry-screenshots.sh     # scripted cavalry: lancers charging knights, outriders with sabres, the Orcs' riders, each with arms of its own; none with --rider-arms=off
+scripts/ui-elbows-screenshots.sh      # scripted crowding: catapults, riders and men round a giant make room for each other as drawn, and step aside; none with --elbows=off
 scripts/ui-chores-screenshots.sh      # scripted soldiers between fights: torches thrown at houses, a ruin gone over, wounds bound, standing easy; none with --chores=off
 scripts/ui-wading-screenshots.sh      # scripted wading: soldiers drawn wading a channel, a scale guard and merfolk swimming it, a fight in the water
 scripts/ui-sailing-screenshots.sh     # scripted ships under way: sails going up and furled, a bombard loaded and fired, a net cast and hauled, ships foundering
@@ -396,7 +397,9 @@ hits the building on that column, as `scripts/ui-repair-screenshots.sh` does bef
 what hit it (`blow`, the usual one, `blast`, `fire`, `crush` or `undermine`) and FROMX,FROMZ where it came from, which
 together decide how a building it brings down falls, as `scripts/ui-collapse-screenshots.sh` brings one down each way
 (`untilcollapse wreck [N]` waits until N buildings are coming down at once, `untilcollapse over [N]` until N pieces are
-going over, `untilcollapse fallen N` until N have fallen in all, `untilcollapse down` until all of it lies still, and
+going over, `untilcollapse fallen N` until N have fallen in all, `untilcollapse down` until all of it lies still,
+`untilcollapse bay [N]` and `untilcollapse roof [N]` until N walls have folded in and N roofs have fallen in on
+buildings that stand, as `scripts/ui-collapse-stages-screenshots.sh` waits for each stage of a hall, and
 `untilcollapse hurt X,Z [PERCENT]` until the building on that column has lost that much (25) of what it can take, as
 `scripts/ui-collapse-detail-screenshots.sh` waits for the house its spearmen hack at; `print` gives the newest building
 to fall in `last_fall` as `ID:STYLE:CAUSE:SIDE`, the side it gave way on, which is the side it was most broken on and
@@ -777,6 +780,29 @@ is those pieces and nothing else.
   both sides (`TerrainMaterials.Broken`). A tower, a wall folding in or a chimney going over (`TopplingSection`) turns
   whole about its foot, and the pieces it breaks into where it lands go on turning the way it went. The models are cut
   up ahead of the first blow (`BuildingModels.Warm`).
+- **The cut model looks like the whole one until something is gone.** A model drawn in parts must not change at the
+  first block lost, so three things are settled as it is cut (`Cut` in `BuildingModels.Parts.cs`, with the model's
+  skin laid into a grid a quarter of a block fine, `Inside`). Skin nobody can see while the building is whole (the
+  lid of a storey under the next one, a prop's face against the wall) is left out, or it would close a room over
+  again once its roof has fallen in (`ShutIn`). Skin whose back the open air reaches (a tent's hide, a lean-to's
+  boards, a fence) is drawn from the front only, as the whole model draws it, or its back would show dark through
+  the thin thing beside it (`BackOpen`; the mark rides in `UV.x`, and `TerrainMaterials.Broken` drops a marked
+  triangle seen from behind). And the room is closed with its dark faces only where skin shuts it in on the far
+  side: under an open shed or between a shrine's pillars there is no room to close (`Across`). `--models=cut` draws
+  every model in parts from the start, to compare it with the whole one; `--models=cut-keep` cuts them as sculpted,
+  with none of the three; `print` counts what each did in `skin_shut_in`, `skin_one_sided` and `room_left_open`.
+  Every piece of every model is closed and right way out (`turn_out` in `scripts/restyle/buildings.py`;
+  `BuildingModelTests.cs` reads every model and fails if a piece is inside out: one that is turns black, drawn from
+  both sides).
+- **A house breaks in stages** (the rules': `CombatSystem.Frames.cs`, `PhysicsSystem.Frames.cs`, see
+  [A house breaks in stages](docs/rules.md#combat)). A wall that folds in is one or two `TopplingSection`s turning
+  into the room about their foot, the roof it carried a piece that hangs a moment and slides after it; a roof that
+  falls in comes down in chunks of three columns by three, in a wave from where it was most broken. A piece whose
+  turn has not come hangs where it was (`FallingSection.Started`; `FallingRenderer` draws it still). A part that
+  fire takes burns where it hangs: its blocks go one by one, flames standing on what is left of it (`PartFires` in
+  `CombatRenderer.Collapse.cs`), cinders where each burns away, the charred ones dropping as charcoal; it is heard as
+  a rush and a crackle (`Sfx.Whoosh`, `Sfx.PropsBurn`) where a part that breaks groans (`Sfx.Groan`). The
+  building's panel says what has gone: "A wall is breached", "Its roof has fallen in" (`Hud.GaveWayText`).
 - **What it costs to draw.** The models are dense (a town hall is some 36,000 triangles, a castle keep 77,000), and
   what a mesh costs to make goes by its triangles, so a building coming down makes each part of itself once. A box
   with nothing gone from it or round it is one mesh for every building of that model and owner (`WholeBox`), made a
@@ -814,16 +840,20 @@ is those pieces and nothing else.
 
 `print` gives the rules' side (`falling`, `going_over`, `wrecks`, `collapses` (the buildings that have fallen by how:
 crumbled, caved in, blown apart, flattened, burnt, slumped, gone over), `toppled`, `tower_riders`, `tower_dodges`,
-`debris_hits`) and what was drawn (`broken_models`, `model_parts`, `skin_pieces`, `dust`, `thuds`, `crashes`, `falls`,
+`debris_hits`; of buildings that stand, `bays_folded`, `roofs_fell_in` and `parts_burnt` so far, and `walls_breached`,
+`roofs_down` and what the first such building's panel says, `panel_says`, now) and what was drawn (`broken_models`, `model_parts`, `skin_pieces`, `dust`, `thuds`, `crashes`, `falls`,
 `tips`, `cinders`, `collapse_fx`, `building_fires`, `building_smokes`, `blazes`, `fires_carried` (buildings that
-fell with fire or smoke on them, which went on in their wrecks), `jolt`), and what drawing it took:
+fell with fire or smoke on them, which went on in their wrecks), `gave_way` (parts seen to give way), `parts_alight`
+(those of them that burn) and `part_flames` (the flames standing on such parts now), `jolt`), and what drawing it took:
 `model_boxes` (box meshes made), `model_boxes_shared` (boxes drawn with a mesh made already) and `model_updates`
 (blocks sent again to a mesh in place), and the milliseconds a frame spent since the last `print`, on average and
 at worst, on falling pieces (`falling_ms`, `falling_worst_ms`), on buildings' dressing, cut models and wrecks
 (`dressing_ms`, `dressing_worst_ms`) and on dust, chips and fire (`collapse_fx_ms`, `collapse_fx_worst_ms`;
 `FrameCost.cs`).
 `scripts/ui-collapse-screenshots.sh` brings a building down each way in test mode and checks them,
-`scripts/ui-collapse-detail-screenshots.sh` follows one house close up as spearmen hack it down, and
+`scripts/ui-collapse-detail-screenshots.sh` follows one house close up as spearmen hack it down,
+`scripts/ui-collapse-stages-screenshots.sh` batters a town hall until a wall folds in, then until its roof falls in,
+then until the shell caves in, and burns a large house part by part, and
 `scripts/ui-citadel-screenshots.sh` brings down the two buildings with towers of their own: a fortress blown apart,
 a citadel with one tower's top shot off first and then its towers going over one after another, its great tower
 last (`towers_fallen`, `tops_shot_off`, `tops_fallen`, `great_falls` and `fall_rumbles` in `print`). To film one, run
@@ -1677,6 +1707,28 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   frames one was drawn with its weapon levelled in a charge (`rider_charges`), cutting (`rider_cuts`), stabbing
   (`rider_stabs`), warding (`rider_wards`) and having a blow stopped (`rider_stops`), and `sabres_drawn` and
   `sabres_sheathed`; `scripts/ui-cavalry-screenshots.sh` checks them.
+- **Elbow room and footwork** (`UnitRenderer.Elbow.cs`, `Detail/DetailedUnits.Bodies.cs`): the rules keep any two
+  units 0.7 blocks apart, whatever they are, so a horse two blocks long or a catapult was drawn standing in the next
+  one, and men in a fight in each other. Near the camera (46 metres) each is now drawn a little off its place, as far
+  as the bodies about it need. How much ground a model covers is measured from its bones, once (`BodyOf`): a round for
+  a man, a line from the hind legs to the neck with some width for a horse, a crawler or an engine. Once a tick those
+  near enough to be in each other's way are found by sweeping along x, and pushed apart a few rounds by how heavy they
+  are: friends shoulder to shoulder, friends with their weapons up a little wider, foes a weapon's length, and nobody
+  out of reach of the one it strikes. A siege tower, a boss and a colossus stand where they are and the rest make way;
+  so does whoever is held (stunned, webbed, asleep, on a ladder, on a wall). Nobody is moved off its level, into a
+  wall or further than 1.35 blocks, and a worker at its work hardly at all. One that stands waits until it is a good
+  way off before it moves, then does it in a step or two and stands again, so nobody drifts or trembles. Two on foot
+  who strike only at each other circle as well (`Circle`): a few steps one way round and a few back, between blows and
+  never in the middle of one, a good way in a duel in the open and hardly at all in the press. It is all a look: the rules have every unit where they had it, and a click, a ring, a health bar, an arrow and blood go by where
+  the unit is drawn (`ShiftAt`, `CombatRenderer.Drawn`). Going one way and facing another, which used to slide the feet,
+  is stepped now (`Motion.Way`): aside with the feet opening and closing under the guard and never crossing, back on
+  short quick steps, the hips half turned to where it goes; horses and crawlers walk their legs the other way round to
+  back off. `--elbows=off` draws all of it as it was, and `--lab=footwork:MODELS` walks a row round a square with their
+  guard up. `print` adds `elbowed` and `most_elbowed` (units drawn off their place now, and the most at once),
+  `steps_aside`, `footwork` (frames one was drawn going sideways or backwards), and `bodies_overlap`
+  and `drawn_overlap` (how deep, in blocks, bodies have stood in each other by the rules and as drawn, every pair and
+  tick together);
+  `scripts/ui-elbows-screenshots.sh` checks them.
 - **The one on two legs**: the raptor under its rider runs on its hind legs. `scripts/rig-beast.py` (`arms` in
   `BEASTS`) finds two feet on the ground, one a side, and rigs them as the hind legs; its forelegs are its arms,
   each followed up from where its claws hang in front of the toes, in two bones as a leg is, and the lizard on its

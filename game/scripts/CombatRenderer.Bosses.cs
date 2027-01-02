@@ -52,7 +52,7 @@ public partial class CombatRenderer
             int k = u.IndexOf(w.Boss);
             if (k >= 0 && _fog.Shows(k))
             {
-                var at = new Vector3(Mathf.Lerp(u.PrevX[k].ToFloat(), u.X[k].ToFloat(), _alpha), u.Y[k] + 2.2f, Mathf.Lerp(u.PrevZ[k].ToFloat(), u.Z[k].ToFloat(), _alpha)) * bs;
+                var at = DrawnOver(k, 2.2f);
                 Glow(at, (0.4f + 0.8f * f) * bs, With(WarnHot, 0.35f + 0.5f * f), hot: 0.5f);
             }
         }
@@ -83,7 +83,7 @@ public partial class CombatRenderer
         for (int i = 0; i < u.Count; i++)
         {
             if (!combat.IsBoss(i) || !combat.IsOpen(i) || !_fog.Shows(i)) continue;
-            var at = new Vector3(Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), _alpha), u.Y[i] + 1.6f, Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), _alpha)) * bs;
+            var at = DrawnOver(i, 1.6f);
             float beat = 0.5f + 0.5f * Mathf.Sin(now * 0.6f);
             // Drawn a little out toward the camera, so the boss's own body does not hide it.
             Glow(at + _back * (1.1f * bs), (1.6f + 0.4f * beat) * bs, With(CrackGold, 0.6f + 0.3f * beat), hot: 0.5f, body: 0.55f);

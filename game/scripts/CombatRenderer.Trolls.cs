@@ -40,7 +40,7 @@ public partial class CombatRenderer
     private Vector3 Body(int i, float up)
     {
         var u = _sim.Units;
-        float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), _alpha), z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), _alpha);
+        var (x, z) = Drawn(i, _alpha);
         return new Vector3(x, u.Y[i] + ChunkRenderer.GroundDrop(x, u.Y[i], z) + up, z) * ChunkMesher.BlockSize;
     }
 

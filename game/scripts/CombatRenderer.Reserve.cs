@@ -30,8 +30,8 @@ public partial class CombatRenderer
             foreach (int id in a.Members)
             {
                 if (!a.InReserve(id) || u.IndexOf(id) is var i && i < 0) continue;
-                sx += Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), _alpha);
-                sz += Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), _alpha);
+                var (x, z) = Drawn(i, _alpha);
+                (sx, sz) = (sx + x, sz + z);
                 n++;
             }
             if (n == 0) continue;
@@ -66,10 +66,10 @@ public partial class CombatRenderer
             foreach (int id in a.Members)
             {
                 if (!a.InReserve(id) || u.IndexOf(id) is var i && i < 0 || !_fog.Shows(i)) continue;
-                float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), _alpha), z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), _alpha);
+                var (x, z) = Drawn(i, _alpha);
                 float foot = u.Y[i] + ChunkRenderer.GroundDrop(x, u.Y[i], z);
                 var back = new Vector2(x, z) - spot;
-                var heading = new Vector2(x - u.PrevX[i].ToFloat(), z - u.PrevZ[i].ToFloat());
+                var heading = new Vector2((u.X[i] - u.PrevX[i]).ToFloat(), (u.Z[i] - u.PrevZ[i]).ToFloat());
                 var behind = heading.LengthSquared() > 1e-6f ? -heading.Normalized() : back.LengthSquared() > 1e-6f ? back.Normalized() : Vector2.Zero;
                 for (int k = 0; k < N(3); k++)
                 {

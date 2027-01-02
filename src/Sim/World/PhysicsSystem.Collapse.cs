@@ -427,7 +427,7 @@ public sealed partial class PhysicsSystem
             : tall ? CollapseStyle.Toppled
             : cause == HitKind.Blast ? CollapseStyle.Blown
             : cause == HitKind.Crush ? CollapseStyle.Flattened
-            : earth || roof == 0 || sx < 3 || sz < 3 ? CollapseStyle.Slumped
+            : earth || sx < 3 || sz < 3 || (roof == 0 && !shape.Framed) ? CollapseStyle.Slumped
             : CollapseStyle.CavedIn;
         var w = new Wreck(_nextWreck++, b, cause, fromX2, fromZ2, by, _sim.Tick) { Style = style, Blocks = s.Count };
         long t0 = _sim.Tick + 1;
@@ -1072,25 +1072,38 @@ public sealed partial class PhysicsSystem
     }
 
     /// <summary>
-    /// A stretch of wall (or a chimney) starts to go over the way its move says, held to the wreck's ground. It
-    /// breaks where what has already fallen props it: the part of it above the heap lying against its foot on that
-    /// side goes over, and the part behind the heap crumbles where it stands, pushed in a little.
+    /// A stretch of wall (or a chimney) starts to go over the way its move says, held to the wreck's ground (see
+    /// <see cref="Tip"/>).
     /// </summary>
-    private void StartTip(Wreck w, WreckMove m)
+    private void StartTip(Wreck w, WreckMove m) =>
+        Tip(m.Cells, m.DirX, m.DirZ, w.Id, w.By, w.Source, w.Y, m.Penned ? (w.X, w.Z, w.MaxX, w.MaxZ) : null);
+
+    /// <summary>
+    /// A stretch of wall (or a chimney), those of <paramref name="cells"/> that still stand as they did, starts to go
+    /// over the way (dirX, dirZ): of wreck <paramref name="wreck"/> (0 for a piece of a building that still stands),
+    /// by player <paramref name="by"/>'s blow, drawn as a piece of <paramref name="from"/>, off ground at level
+    /// <paramref name="landY"/>, held to the columns <paramref name="pen"/> if given, <paramref name="delay"/> ticks from
+    /// now (it is out of the world at once). It breaks where what has already fallen props it: the part of it above
+    /// the heap lying against its foot on that side goes over, and the part behind the heap crumbles where it stands,
+    /// pushed in a little. With <paramref name="loose"/>, what lies loose on it goes over with it (see
+    /// <see cref="AddLoose"/>). Returns the piece that goes over, or null if nothing of it does.
+    /// </summary>
+    private TopplingSection? Tip(List<WreckBlock> cells, int dirX, int dirZ, int wreck, int by, PieceSource? from, int landY,
+        (int X0, int Z0, int X1, int Z1)? pen, int delay = 0, bool loose = false)
     {
         int foot = int.MaxValue, top = int.MinValue;
-        foreach (var c in m.Cells)
+        foreach (var c in cells)
         {
             if (_w.Get(c.X, c.Y, c.Z) != c.Block) continue;
             foot = Math.Min(foot, c.Y);
             top = Math.Max(top, c.Y);
         }
-        if (top < foot) return;
+        if (top < foot) return null;
         int prop = foot;
-        foreach (var c in m.Cells)
+        foreach (var c in cells)
         {
             if (c.Y != foot) continue;
-            int x = c.X + m.DirX, z = c.Z + m.DirZ;
+            int x = c.X + dirX, z = c.Z + dirZ;
             if (!_w.InBounds(x, foot, z)) continue;
             for (int y = top; y >= prop; y--)
                 if (BlockInfo.IsSolid(_w.Get(x, y, z))) { prop = y + 1; break; }
@@ -1098,34 +1111,45 @@ public sealed partial class PhysicsSystem
         if (prop > foot)
         {
             _found.Clear();
-            foreach (var c in m.Cells)
+            foreach (var c in cells)
                 if (c.Y < prop && _w.Get(c.X, c.Y, c.Z) == c.Block) _found.Add(Key(c.X, c.Y, c.Z));
             if (_found.Count > 0)
             {
-                var s = Start(0);
-                (s.VelX, s.VelZ) = (m.DirX * PanelPush, m.DirZ * PanelPush);
-                s.By = w.By;
-                s.From = w.Source;
-                if (m.Penned) (s.PenX0, s.PenZ0, s.PenX1, s.PenZ1) = (w.X, w.Z, w.MaxX, w.MaxZ);
+                var s = Start(0, delay);
+                (s.VelX, s.VelZ) = (dirX * PanelPush, dirZ * PanelPush);
+                s.By = by;
+                s.From = from;
+                if (pen is { } held) (s.PenX0, s.PenZ0, s.PenX1, s.PenZ1) = held;
             }
         }
-        var blocks = Take(m.Cells); // what is left of it: from the prop up
-        if (blocks.Count == 0) return;
-        var t = NewToppling(w.Id, w.By, w.Source, w.Y, blocks, m.DirX, m.DirZ, PanelTicks + TicksPerLevel * (top - prop + 1));
-        if (m.Penned) (t.PenX0, t.PenZ0, t.PenX1, t.PenZ1) = (w.X, w.Z, w.MaxX, w.MaxZ);
+        var blocks = Take(cells); // what is left of it: from the prop up
+        if (blocks.Count == 0) return null;
+        if (loose)
+        {
+            _own.Clear();
+            foreach (var b in blocks) _own.Add(Key(b.X, b.Y, b.Z));
+            int n = blocks.Count;
+            AddLoose(blocks);
+            for (int k = n; k < blocks.Count; k++) _w.Set(blocks[k].X, blocks[k].Y, blocks[k].Z, BlockType.Air);
+            blocks.Sort((a, c) => Key(a.X, a.Y, a.Z).CompareTo(Key(c.X, c.Y, c.Z)));
+        }
+        var t = NewToppling(wreck, by, from, landY, blocks, dirX, dirZ, PanelTicks + TicksPerLevel * (top - prop + 1), delay);
+        if (pen is { } ground) (t.PenX0, t.PenZ0, t.PenX1, t.PenZ1) = ground;
         _toppling.Add(t);
+        return t;
     }
 
     /// <summary>
-    /// A piece that starts to go over the way (dirX, dirZ) now: of wreck <paramref name="wreck"/> (0 for a piece of a
+    /// A piece that starts to go over the way (dirX, dirZ) now, or <paramref name="delay"/> ticks from now (it stands
+    /// as it stood until then, see <see cref="TurnAt"/>): of wreck <paramref name="wreck"/> (0 for a piece of a
     /// building that still stands), by player <paramref name="by"/>'s blow, drawn as a piece of <paramref name="from"/>,
     /// off ground at level <paramref name="landY"/>.
     /// </summary>
-    private TopplingSection NewToppling(int wreck, int by, PieceSource? from, int landY, List<SectionBlock> blocks, int dirX, int dirZ, int ticks)
+    private TopplingSection NewToppling(int wreck, int by, PieceSource? from, int landY, List<SectionBlock> blocks, int dirX, int dirZ, int ticks, int delay = 0)
     {
         int level = int.MaxValue;
         foreach (var b in blocks) level = Math.Min(level, b.Y);
-        var t = new TopplingSection(_nextTopple++, wreck, _sim.Tick, blocks, dirX, dirZ, PlaneOf(blocks, dirX, dirZ), level, ticks) { By = by, From = from };
+        var t = new TopplingSection(_nextTopple++, wreck, _sim.Tick + delay, blocks, dirX, dirZ, PlaneOf(blocks, dirX, dirZ), level, ticks) { By = by, From = from };
         // Where it lies if nothing stops it: as far out from its foot as it is high, as wide as it is.
         int reach = t.MaxY - level + 1;
         if (dirX > 0) (t.LandX0, t.LandX1, t.LandZ0, t.LandZ1) = (t.Plane, t.Plane + reach - 1, t.MinZ, t.MaxZ);

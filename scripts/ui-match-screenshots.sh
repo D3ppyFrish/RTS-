@@ -104,7 +104,7 @@ wait 10
 camera 649,384 0 60 36
 wait 5
 print
-dragworld 638,g,379 648,g,389
+dragworld 636,g,377 650,g,391
 wait 2
 print
 clickworld 655,g,384 right

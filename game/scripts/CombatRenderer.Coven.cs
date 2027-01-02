@@ -64,7 +64,7 @@ public partial class CombatRenderer
                 {
                     int i = u.IndexOf(id);
                     if (i < 0) continue;
-                    float wx = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), _alpha), wz = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), _alpha);
+                    var (wx, wz) = Drawn(i, _alpha);
                     var staff = new Vector3(wx, u.Y[i] + 2.1f, wz) * bs;
                     float flicker = 0.55f + 0.25f * Mathf.Sin(now * 0.7f + id);
                     Streak(staff, pot + Vector3.Up * 0.6f * bs, 0.08f * bs, With(HexGreen, flicker), 0.8f);
@@ -94,7 +94,7 @@ public partial class CombatRenderer
         {
             if (!_sim.Monsters.IsHexed(i) || !_fog.Shows(i)) continue;
             drawn++;
-            float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), _alpha), z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), _alpha);
+            var (x, z) = Drawn(i, _alpha);
             float top = u.Y[i] + ChunkRenderer.GroundDrop(x, u.Y[i], z) + 2f;
             for (int k = 0; k < 3; k++)
             {

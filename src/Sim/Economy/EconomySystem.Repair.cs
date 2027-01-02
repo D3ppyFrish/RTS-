@@ -44,8 +44,8 @@ public sealed partial class EconomySystem
     /// </summary>
     public bool WantsRepair(Building b)
     {
-        if (!Repairable(b) || !NextMend(b, out _, out int h)) return false;
-        return CanAfford(b.Owner, MendCost(b, h)) && !EnemyNear(b, RepairSafeRadius);
+        if (!Repairable(b) || !NextMend(b, out int k, out int h)) return false;
+        return CanAfford(b.Owner, MendCost(b, h - Forgiven(b, k, h))) && !EnemyNear(b, RepairSafeRadius);
     }
 
     /// <summary>True if a unit of a side hostile to the building's owner (wild game aside) is within <paramref name="radius"/> columns of it.</summary>
@@ -185,7 +185,7 @@ public sealed partial class EconomySystem
         if ((_sim.Tick + u.Id[i]) % Tps == 0) _sim.Evolution.Built(i);
         if (u.JobTimer[i] < MendTicks(b, h) * 100) return;
         u.JobTimer[i] = 0;
-        var cost = MendCost(b, h);
+        var cost = MendCost(b, h - Forgiven(b, k, h));
         if (!TrySpend(b.Owner, cost, b.X + b.Def.SizeX / 2, b.Z + b.Def.SizeZ / 2))
         {
             EndJob(i); // nothing to pay for it with
@@ -230,11 +230,20 @@ public sealed partial class EconomySystem
     public long Regrown { get; private set; }
 
     /// <summary>
+    /// How many of the <paramref name="h"/> hit points of putting back block k cost nothing: what of the building's
+    /// blocks gave way unpaid for (see <see cref="Building.Unpaid"/>) took nothing from its health, so putting as much
+    /// back gives it none, and is not paid for. None for taking away its damage (k = -1).
+    /// </summary>
+    private static int Forgiven(Building b, int k, int h) => k >= 0 ? Math.Min(b.Unpaid, h) : 0;
+
+    /// <summary>
     /// Puts back block k of the building (or with k = -1 takes away its damage), <paramref name="h"/> hit points;
-    /// <paramref name="paid"/> counts them toward what the repair has been paid for.
+    /// <paramref name="paid"/> counts them toward what the repair has been paid for (but for what is
+    /// <see cref="Forgiven"/>).
     /// </summary>
     private void Mend(Building b, int k, int h, bool paid = true)
     {
+        int free = Forgiven(b, k, h);
         if (k >= 0)
         {
             var t = b.Shape.Blocks[k];
@@ -242,12 +251,14 @@ public sealed partial class EconomySystem
             b.Gone![k] = false;
             b.NoteBack(k);
             b.Lost = Math.Max(0, b.Lost - h);
+            b.Unpaid -= free;
         }
         else b.Damage = 0;
-        if (paid) b.Mended += h;
+        if (paid) b.Mended += h - free;
         if (b.Lost == 0 && b.Damage == 0)
         {
             b.Mended = 0;
+            b.Unpaid = 0;
             b.NoneGone();
         }
     }

@@ -87,12 +87,15 @@ public partial class UnitRenderer
         + $"jumps_down={_jumpsDown} leaps_up={_leapsUp} fell_climbing={_climbFalls} most_on_faces={_topMost} "
         + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"climb_late={_climbLate:0.0}");
 
-    /// <summary>How far unit <paramref name="id"/> is drawn from where the rules have it (blocks), while it climbs or comes after, is out on a field (FieldRenderer.cs), or stood by its kill (UnitRenderer.Hunters.cs).</summary>
-    private static Vector3 ShiftOf(int id) => (id < _shiftById.Length ? _shiftById[id] : Vector3.Zero) + FieldRenderer.ShiftOf(id)
+    /// <summary>How far unit <paramref name="id"/> is drawn from where the rules have it (blocks), while it climbs or comes after, is out on a field (FieldRenderer.cs), stood by its kill (UnitRenderer.Hunters.cs) or makes room for the next one (UnitRenderer.Elbow.cs).</summary>
+    private static Vector3 ShiftOf(int id) => (id < _shiftById.Length ? _shiftById[id] : Vector3.Zero) + FieldRenderer.ShiftOf(id) + ElbowOf(id)
         + (Lagging.Count > 0 && Lagging.TryGetValue(id, out var behind) ? behind : Vector3.Zero);
 
-    /// <summary>How far unit i is drawn from where it stands while it climbs or falls, or is out on a field (blocks), for what is drawn over it: its health bar, icon and blood.</summary>
+    /// <summary>How far unit i is drawn from where it stands while it climbs or falls, is out on a field or makes room for the next one (blocks), for what is drawn over it: its health bar, icon and blood.</summary>
     public static Vector3 ShiftAt(Simulation sim, int i) => ShiftOf(sim.Units.Id[i]);
+
+    /// <summary>The same for the unit with that id, also one that has just fallen.</summary>
+    public static Vector3 ShiftFor(int id) => ShiftOf(id);
 
     /// <summary>Blocks a second a climber goes up and down a face, at its own pace.</summary>
     private const float ClimbPace = 4.6f, DescendPace = 6f;

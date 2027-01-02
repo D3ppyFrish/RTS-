@@ -243,6 +243,14 @@ public sealed class Building
     public int Lost { get; internal set; }
     /// <summary>Damage dealt toward knocking out its next block.</summary>
     public int Damage { get; internal set; }
+    /// <summary>
+    /// The part of <see cref="Lost"/> that no blow has paid for: the toughness of blocks that gave way with a part of
+    /// it (a stretch of wall folding in, the roof falling in: see <c>Units/CombatSystem.Frames.cs</c>) and not
+    /// knocked out one by one. It does not count toward the building's fall until blows have paid it off, half of
+    /// each blow going to that, so a part giving way takes nothing from its <see cref="Health"/>: it is as hard to
+    /// bring down as ever, however it comes apart on the way.
+    /// </summary>
+    public int Unpaid { get; internal set; }
     /// <summary>Which of its blocks (by index in the template) are counted in <see cref="Lost"/>; null while none are.</summary>
     internal bool[]? Gone;
     /// <summary>True if block k (by index in the template) is counted in <see cref="Lost"/>: knocked out, and not put back.</summary>
@@ -373,7 +381,7 @@ public sealed class Building
     /// <summary>The toughness of the blocks placed so far.</summary>
     public int Built => Shape.ToughnessOf(Placed);
     /// <summary>What it can take before it collapses, from <see cref="MaxHealth"/> down to 0.</summary>
-    public int Health => Math.Max(0, Built / 2 - Lost - Damage);
+    public int Health => Math.Max(0, Built / 2 - Lost - Damage + Unpaid);
     /// <summary>Half the toughness of what is built: a building collapses when it has lost that much.</summary>
     public int MaxHealth => Built / 2;
 
@@ -588,6 +596,7 @@ public sealed class BuildingStore
             Mix(b.Owed.Count);
             foreach (int o in b.Owed) Mix(o);
             Mix(b.Lost); Mix(b.Damage);
+            if (b.Unpaid != 0) Mix(b.Unpaid);
             Mix(b.Upgrade?.Index ?? -1); Mix(b.UpgradeWork); Mix(b.UpgradeWait);
             Mix(b.RallyX); Mix(b.RallyZ); Mix(b.RallyY); Mix(b.RallyArmy);
             Mix((int)b.Governor); Mix((int)b.GovernorMode); Mix(b.TownDefenceOff ? 1 : 0); Mix(b.AlarmX); Mix(b.AlarmZ); Mix(b.AlarmUntil); Mix(b.HelpCalled);
