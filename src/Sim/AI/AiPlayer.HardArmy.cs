@@ -328,6 +328,7 @@ public sealed partial class AiPlayer
                 return c != 0 ? c : a.CompareTo(b);
             });
             var wave = home.GetRange(0, ready);
+            TakeMiners(sim, home, wave); // a crew of sappers goes with it, to undermine a thick wall (AiPlayer.Mines.cs)
             // In a free-for-all it weighs the army of the rival it would hit, not every rival's (AiPlayer.Finish.cs).
             int against = ReckonOwner(sim, target?.Owner ?? -1);
             long mine = PowerOf(sim, wave), seen = EnemyPower(against), theirs = Reckon(sim, against);

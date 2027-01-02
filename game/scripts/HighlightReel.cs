@@ -199,9 +199,11 @@ public partial class HighlightReel : CanvasLayer
         HighlightKind.HallFalls => "A TOWN FALLS",
         HighlightKind.WallsDown => "THE WALLS COME DOWN",
         HighlightKind.LastStand => "LAST STAND",
+        HighlightKind.GrandSpell => "GRAND SPELL",
         HighlightKind.Boss => "BOSS FIGHT",
         HighlightKind.Duel => "HERO DUEL",
         HighlightKind.Power => "FACTION POWER",
+        HighlightKind.Snatch => "SNATCHED",
         HighlightKind.Charge => "CAVALRY CHARGE",
         HighlightKind.Siege => "SIEGE",
         _ => "BATTLE",
@@ -255,7 +257,8 @@ public partial class HighlightReel : CanvasLayer
             HighlightKind.Duel or HighlightKind.BossSlain or HighlightKind.Boss => 22f,
             HighlightKind.Charge => 20f,
             HighlightKind.WallsDown or HighlightKind.HallFalls or HighlightKind.LastStand => 30f,
-            HighlightKind.Power => 46f,
+            HighlightKind.Power or HighlightKind.GrandSpell => 46f,
+            HighlightKind.Snatch => 18f,
             _ => 32f,
         };
         float k = h.Kind is HighlightKind.Duel or HighlightKind.Boss or HighlightKind.BossSlain ? 1.2f : 1.5f;

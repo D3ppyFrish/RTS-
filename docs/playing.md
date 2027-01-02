@@ -62,7 +62,8 @@ replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button th
 Watch replay plays the match back from its start, the whole map showing, with a bar of controls at the bottom (Restart, Play/Pause, speeds up to 8x, Skip 1 min, Leave); the start screen lists the newest replays to watch too. New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
 
 **Highlights.** While you play, the game notes the match's best moments: big battles and sieges, hero duels, bosses
-fighting and slain, cavalry charges landing, walls, gates and towers brought down, town halls falling and last stands
+fighting and slain, cavalry charges landing, grand spells worked, soldiers carried off by harpies, walls, gates and
+towers brought down (told as undermined when a mine brought them down), town halls falling and last stands
 at a side's last town hall (`src/Sim/Highlights.cs`; it only watches, so the match plays the same). At the end the
 panel's **Watch highlights** shows the best few (at most 6, spread over the match, not five of one kind) from the
 replay, in the order they happened (`game/scripts/HighlightReel.cs`): a title card with the moment's number, what it
@@ -298,7 +299,8 @@ seconds to go down, its mast over the side and everyone aboard in the water: the
 replay. Twice a second it looks over the match for the best moment to watch: the biggest fight going on (units of two
 hostile sides trading blows, weighed by how many are fighting, the heroes and bosses among them and the dead of the
 last few seconds), a siege (walls, gates, towers or a town hall being hit), heroes of two sides fighting in the same
-place (a hero duel), a boss winding up a move, or a faction power coming down. It glides there and frames the moment,
+place (a hero duel), a boss winding up a move, a faction power coming down, a grand spell being channelled and
+landing, a harpy carrying a soldier off, or a mine's props burning under a wall. It glides there and frames the moment,
 low and close on a boss or a duel, higher over a power's ring, and slowly circles it, following the fight as it moves.
 It holds a shot at least 5 seconds; a fight half again as big cuts in after that, and after 22 seconds anything half as
 good does, for a change of scene; a boss's wind-up or a power coming down cuts in at once. A fight that has gone quiet
