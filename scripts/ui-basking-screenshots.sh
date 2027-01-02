@@ -45,5 +45,6 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[0]}" warmed)" -eq 4 ] || fail "the guards by the stones are not warmed: ${UI[0]}"
 [ "$(field "${UI[0]}" chilled)" -ge 4 ] || fail "the guards off the stones are not chilled: ${UI[0]}"
 [ "$(field "${UI[1]}" selected)" -ge 1 ] || fail "no guard by the stones is selected: ${UI[1]}"
+[ "$(field "${UI[0]}" shivering_now)" -ge 4 ] || fail "the chilled were not drawn shivering: ${UI[0]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 2 ] || fail "missing screenshots"
 echo "UI basking stones screenshot test OK: $OUT"

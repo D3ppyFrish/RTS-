@@ -124,6 +124,8 @@ public partial class DetailedUnits
         public Snare Snare;
         /// <summary>On fire, or smoking from it (see <c>DetailedUnits.Burns.cs</c>).</summary>
         public Burn Burn;
+        /// <summary>What ails it: off balance, winded, sick, cold, blinded (see <c>DetailedUnits.Ails.cs</c>).</summary>
+        public Ail Ail;
         /// <summary>The blood on it, its own and others' (see <c>DetailedUnits.Gore.cs</c>).</summary>
         public Gore Gore;
         /// <summary>How badly it is hurt in a leg, in its body, in an arm and altogether, each 0 to 1: how it limps, holds itself and tires.</summary>

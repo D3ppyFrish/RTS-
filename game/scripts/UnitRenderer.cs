@@ -1076,6 +1076,7 @@ void fragment() {
         FindBlocks(alpha);
         FindDowns();
         FindFrights();
+        FindAils();
         FindSnares();
         FindRooters();
         FindArrivals();
@@ -1347,9 +1348,9 @@ void fragment() {
                 y += 0.02f * Mathf.Sin(_time * 1.5f + id);
             }
             // Staggered by a dwarf's hammer blow (the Dwarves' Staggering blows): it reels where it stands, swaying side to side.
-            else if (u.Staggered[i] > 0 && down == null) yaw += Mathf.Sin(_time * 14f + id) * 0.3f;
+            else if (u.Staggered[i] > 0 && down == null && !(Ails && detailed && _detail.Ails(_modelByOwnerDef[LookOwner(i) & 7][LookDef(i)]))) yaw += Mathf.Sin(_time * 14f + id) * 0.3f;
             // Reeling from a combo's set-up (CombatSystem.Combos.cs): it sways off balance, wider and slower, wide open.
-            else if (u.Reeling[i] > 0 && down == null) yaw += Mathf.Sin(_time * 9f + id) * 0.45f;
+            else if (u.Reeling[i] > 0 && down == null && !(Ails && detailed && _detail.Ails(_modelByOwnerDef[LookOwner(i) & 7][LookDef(i)]))) yaw += Mathf.Sin(_time * 9f + id) * 0.45f;
             // Held by the Elves' grasping roots: sunk to the ankles in the ground, twisting to tear free.
             else if (u.Entangled[i] > 0 && !Snares)
             {
@@ -1570,6 +1571,7 @@ void fragment() {
                 GoreMotion(i, id, def, delta, !drawnBefore, ref mo);
                 ClimbMotion(climb, at.Y, model, ref mo);
                 ArrivalMotion(climb, ref mo);
+                AilMotion(i, id, def, model, at, yaw, delta, alpha, down != null || mo.Asleep || mo.Jelly.Held || mo.Tumble > 0f || mo.Climb.Grip > 0f || mo.Kneel > 0f || u.Frozen[i] > 0 || u.Aboard[i] != 0, ref mo);
                 TailMotion(i, id, yaw, alpha, team, ref mo);
                 HiveMotion(i, id, alpha, model, yaw, team, ref at, ref mo);
                 RootMotion(i, id, def, model, at, yaw, pace, delta, climb != null || down != null || mo.Asleep || snare.Any || u.Aboard[i] != 0, drawnBefore, ref mo);
@@ -1915,6 +1917,11 @@ void fragment() {
             case "hive":
                 // Up out of the ground, then out of its old shell (UnitRenderer.Hive.cs).
                 LabHive(t, in p, k, ref mo);
+                return (mo, 0);
+            case "ail":
+                // Off balance, winded, sick, cold and blinded, one after the other in the row (UnitRenderer.Ails.cs).
+                LabAil(t, k, ref mo);
+                mo.Walk = Mathf.PosMod(t * LabSpeed / ChunkMesher.BlockSize / _detail.StrideBlocks(p.Model) * Mathf.Tau, Mathf.Tau);
                 return (mo, 0);
             case "arrive":
                 // Up out of the ground, and what the next in the row is turned into it (UnitRenderer.Arrivals.cs).

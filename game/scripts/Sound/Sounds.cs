@@ -143,6 +143,15 @@ public partial class Sounds : Node3D
         units.PanicsHeard.Clear();
     }
 
+    /// <summary>Those knocked off balance grunting, and the sick coughing (UnitRenderer.Ails.cs), the bigger the deeper.</summary>
+    private void Ailing()
+    {
+        if (UnitRenderer.Live is not { } units) return;
+        foreach (var (what, at, size) in units.AilsHeard)
+            Want(what == UnitRenderer.AilMoment.Cough ? Sfx.Cough : Sfx.Grunt, at, 0f, Mathf.Clamp(1.15f - 0.3f * (size - 1f), 0.6f, 1.25f));
+        units.AilsHeard.Clear();
+    }
+
     /// <summary>Those caught in a web or by roots, and those tearing loose of them (UnitRenderer.Snares.cs).</summary>
     private void Snared()
     {
@@ -214,6 +223,30 @@ public partial class Sounds : Node3D
         }
         foreach (var (x, y, z, at, burst) in _sim.Monsters.Ups)
             if (at == tick && _fog.Sees(x, z)) Want(Sfx.MawBurst, new Vector3(x + 0.5f, y + 1f, z + 0.5f) * bs, burst ? 0f : -4f, burst ? 1f : 1.12f);
+    }
+
+    /// <summary>Mines under walls: the pick heard through the ground by those who dig it, see its mouth or have heard it; then,
+    /// once fired, the rush of the props catching and their low roar and creak until the wall comes down (the fall itself is
+    /// <see cref="Collapses"/>).</summary>
+    private void Galleries(long tick, float bs)
+    {
+        int me = _fog.Player;
+        foreach (var g in _sim.Economy.Galleries)
+        {
+            bool knows = g.Owner == me || g.Heard(me) || _fog.Sees(g.MouthX, g.MouthZ);
+            if (!knows) continue;
+            var (hx, hy, hz) = g.Heart;
+            var heart = new Vector3(hx + 0.5f, hy + 0.5f, hz + 0.5f) * bs;
+            if (g.Stage == Rts.Sim.Economy.GalleryStage.Digging)
+            {
+                if (tick - g.WorkedAt > 2 || (tick + g.Id * 7L) % 11 != 0) continue;
+                var at = g.Steps[0];
+                foreach (var st in g.Steps) if (st.Done) at = st;
+                Want(Sfx.MineDig, new Vector3(at.X + 0.5f, at.Low + 0.5f, at.Z + 0.5f) * bs, -3f, 0.9f + 0.2f * (float)_rng.NextDouble());
+            }
+            else if (tick == g.FiredAt + 1) Want(Sfx.CatchFire, heart, 2f, 0.7f);
+            else if ((tick - g.FiredAt) % 28 == 0) Want(Sfx.PropsBurn, heart, tick > g.BurnsAt - 3 * 20 ? 3f : 0f, 0.9f + 0.15f * (float)_rng.NextDouble());
+        }
     }
 
     /// <summary>The oozes: the squelch of one creeping along, an arm of it coming down, and what becomes of them and of those they swallow. The bigger, the deeper.</summary>
@@ -510,11 +543,13 @@ public partial class Sounds : Node3D
         Splashes();
         Downed();
         Panicked();
+        Ailing();
         Snared();
         Hive();
         Comings();
         Burnt();
         Burrowers(tick, bs);
+        Galleries(tick, bs);
         Oozes(tick, bs);
         Collapses(tick, bs);
 
@@ -826,8 +861,12 @@ public partial class Sounds : Node3D
         Sfx.MawChurn => 1.4f,
         Sfx.OozeCreep => 0.5f,
         Sfx.TailTear => 2f,
+        Sfx.PropsBurn => 1.6f,
+        Sfx.MineDig => 0.9f,
         Sfx.BodyFall or Sfx.ArmourFall => 1.3f,
         Sfx.PanicCry => 1.6f,
+        Sfx.Grunt => 1.1f,
+        Sfx.Cough => 0.7f,
         Sfx.WebCatch or Sfx.RootGrip => 1.7f,
         Sfx.TearFree => 1.4f,
         Sfx.HiveBurst => 2.2f,
@@ -961,8 +1000,12 @@ public partial class Sounds : Node3D
         Sfx.MawDig => -12f,
         Sfx.OozeCreep => -19f,
         Sfx.TailTear => -8f,
+        Sfx.PropsBurn => -7f,
+        Sfx.MineDig => -10f,
         Sfx.BodyFall or Sfx.ArmourFall => -9f,
         Sfx.PanicCry => -11f,
+        Sfx.Grunt => -13f,
+        Sfx.Cough => -15f,
         Sfx.WebCatch or Sfx.RootGrip => -8f,
         Sfx.TearFree => -9f,
         Sfx.HiveBurst => -7f,

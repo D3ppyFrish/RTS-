@@ -886,6 +886,7 @@ public partial class DetailedUnits
             }
         }
         if (m.Glare > 0f && m.Death == null) Glare(b, in m, time, id, ref j);
+        if (m.Ail.Any && m.Death == null && m.Down == null) AilBeast(rig, b, in m, time, id, ref j, ref feel);
         if (m.Climb.Duck > 0f && m.Death == null)
         {
             // Out through a door: its rider down along its neck, its head low.

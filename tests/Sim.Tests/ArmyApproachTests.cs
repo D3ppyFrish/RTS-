@@ -169,6 +169,40 @@ public class ArmyApproachTests
     }
 
     [Fact]
+    public void LeftToItselfBeforeAStoneWallItsSappersUndermineItAndTheArmyPoursThroughTheGap()
+    {
+        // Deep ground, so a gallery can be dug under the wall's foot.
+        var (sim, _) = Town("stone_wall", ground: 10, height: 24);
+        var (army, ids) = Raise(sim, null, "spearman", "spearman", "spearman", "sapper", "sapper");
+        Until(sim, () => army.Using != SiegeApproach.Auto, 60, "a way in picked");
+        Assert.Equal(SiegeApproach.Undermine, army.Using);
+        Assert.Equal(SiegeWhy.Mine, army.Why);
+        Until(sim, () => army.Mine > 0, 30, "a gallery started");
+        Assert.Contains("undermining the wall", ArmySystem.WaySays(army));
+        var g = sim.Economy.GalleryById(army.Mine)!;
+        Until(sim, () => g.Stage == GalleryStage.Burning, 200, "the props fired");
+        // The spearmen wait back, out from under the wall.
+        foreach (int id in ids[..3])
+        {
+            int i = I(sim, id);
+            Assert.True(Math.Abs(sim.Units.X[i].FloorToInt() - g.Heart.X) + Math.Abs(sim.Units.Z[i].FloorToInt() - g.Heart.Z) >= 4, "waiting clear of the wall");
+        }
+        Until(sim, () => sim.Economy.GalleryEnded(g.Id) == GalleryEnd.Brought, 20, "the wall brought down");
+        Assert.Null(sim.Buildings.AtColumn(g.Heart.X, g.Heart.Z));
+        Until(sim, () => ids[..3].Any(id => Inside(sim, id)), 90, "a spearman in through the gap");
+    }
+
+    [Fact]
+    public void ChosenToUndermineWithNoSappersItBreaksThroughInstead()
+    {
+        var (sim, _) = Town("stone_wall", ground: 10, height: 24);
+        var (army, _) = Raise(sim, SiegeApproach.Undermine, "spearman", "spearman", "spearman");
+        Until(sim, () => army.Using != SiegeApproach.Auto, 60, "a way in picked");
+        Assert.Equal(SiegeApproach.Breach, army.Using);
+        Assert.Equal(SiegeWhy.NoDiggers, army.Why);
+    }
+
+    [Fact]
     public void AWayItCannotDoItBreaksThroughInsteadAndSaysWhy()
     {
         var (sim, _) = Town();
