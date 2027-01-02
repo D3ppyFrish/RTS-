@@ -691,10 +691,12 @@ public static partial class BuildingModels
                 // The room is closed off by the building's own blocks only, and only where it is shut in: what the
                 // air goes through is seen into while the building is whole, and there is nothing to close.
                 if (b == Room && shape.BlockAt(x, y, z) < 0) continue;
-                int mask = inside.Across(x, y, z, f);
+                // The top of a floor, under its room: closed where the model has a floor of its own there too.
+                bool floor = b == Room && f == 2 && t.Block == BlockType.Floor;
+                int mask = inside.Across(x, y, z, f, floor: floor);
                 if (b == Room && !AsSculpted)
                 {
-                    int shut = inside.Across(x, y, z, f, shutIn: true);
+                    int shut = inside.Across(x, y, z, f, shutIn: true, floor: floor);
                     roomOpen += System.Numerics.BitOperations.PopCount((uint)(mask & ~shut));
                     mask = shut;
                 }
@@ -796,6 +798,10 @@ public static partial class BuildingModels
     /// pass through, with skin somewhere before it and somewhere after it along x, the same along z, and somewhere
     /// over it. (Under it is the ground.) So the room of a house is inside and so are its walls, the air over its
     /// roof and under its eaves is not, and a gap in the skin costs only the voxels in line with it.
+    ///
+    /// Skin deep in the model counts as inside too where a floor is closed (see <see cref="Across"/>): a model
+    /// sculpted with a floor of its own under the room has its skin right where the floor block's top is, and that
+    /// skin is not drawn once the model is cut up (see <see cref="ShutIn"/>).
     /// </summary>
     private sealed class Inside
     {
@@ -869,9 +875,30 @@ public static partial class BuildingModels
                 int x = i % _nx, z = i / _nx % _nz, y = i / _nx / _nz;
                 Flood(x + 1, y, z); Flood(x - 1, y, z); Flood(x, y + 1, z); Flood(x, y - 1, z); Flood(x, y, z + 1); Flood(x, y, z - 1);
             }
+
+            // Skin deep in the model: the open air touches neither it nor any skin next to it. (The model's own
+            // face is the skin the air touches; the skin next to that is too near it to be drawn over.)
+            int level = _nx * _nz;
+            var face = new bool[skin.Length];
+            for (int y = 0; y < _ny; y++)
+            for (int z = 0; z < _nz; z++)
+            for (int x = 0; x < _nx; x++)
+            {
+                int i = (y * _nz + z) * _nx + x;
+                if (!skin[i]) continue;
+                face[i] = x == 0 || z == 0 || x == _nx - 1 || z == _nz - 1 || y == _ny - 1
+                    || _open[i - 1] || _open[i + 1] || _open[i - _nx] || _open[i + _nx] || _open[i + level] || (y > 0 && _open[i - level]);
+            }
+            _deep = new bool[skin.Length];
+            for (int i = 0; i < skin.Length; i++)
+            {
+                if (!skin[i] || face[i]) continue;
+                // Not on the face, so not at the sides or the top of the grid: the voxels next to it are in it.
+                _deep[i] = !face[i - 1] && !face[i + 1] && !face[i - _nx] && !face[i + _nx] && !face[i + level] && (i < level || !face[i - level]);
+            }
         }
 
-        private readonly bool[] _skin, _open;
+        private readonly bool[] _skin, _open, _deep;
 
         /// <summary>Whether the fine voxel (x, y, z), counted from the building's corner, is inside the model.</summary>
         private bool At(int x, int y, int z)
@@ -879,6 +906,14 @@ public static partial class BuildingModels
             x += _pad * Fine;
             z += _pad * Fine;
             return x >= 0 && y >= 0 && z >= 0 && x < _nx && y < _ny && z < _nz && _in[(y * _nz + z) * _nx + x];
+        }
+
+        /// <summary>Whether the fine voxel (x, y, z), counted from the building's corner, is skin deep in the model: the open air touches neither it nor the skin next to it.</summary>
+        private bool Deep(int x, int y, int z)
+        {
+            x += _pad * Fine;
+            z += _pad * Fine;
+            return x >= 0 && y >= 0 && z >= 0 && x < _nx && y < _ny && z < _nz && _deep[(y * _nz + z) * _nx + x];
         }
 
         /// <summary>
@@ -927,9 +962,10 @@ public static partial class BuildingModels
         /// Of face <paramref name="f"/> of the cell (x, y, z), the fine squares (bit v * <see cref="Fine"/> + u, from
         /// the face's first corner toward its second (u) and its fourth (v)) with the inside of the model on both
         /// sides; with <paramref name="shutIn"/>, only those where what is across the face is shut in (the open air
-        /// round the model does not reach it).
+        /// round the model does not reach it). With <paramref name="floor"/> (the top of a floor block, under its
+        /// room), skin deep in the model is inside as well: a floor the model was sculpted with.
         /// </summary>
-        public int Across(int x, int y, int z, int f, bool shutIn = false)
+        public int Across(int x, int y, int z, int f, bool shutIn = false, bool floor = false)
         {
             var q = FaceCorners[f];
             Vector3 o = new Vector3(x, y, z) + q[0], du = (q[1] - q[0]) / Fine, dv = (q[3] - q[0]) / Fine;
@@ -942,8 +978,10 @@ public static partial class BuildingModels
                 var p = (o + du * (u + 0.5f) + dv * (v + 0.5f)) * Fine;
                 var near = p - way;
                 var far = p + way;
+                int nx = Mathf.FloorToInt(near.X), ny = Mathf.FloorToInt(near.Y), nz = Mathf.FloorToInt(near.Z);
                 int fx = Mathf.FloorToInt(far.X), fy = Mathf.FloorToInt(far.Y), fz = Mathf.FloorToInt(far.Z);
-                if (At(Mathf.FloorToInt(near.X), Mathf.FloorToInt(near.Y), Mathf.FloorToInt(near.Z)) && At(fx, fy, fz) && !(shutIn && Open(fx, fy, fz)))
+                bool within = floor ? (At(nx, ny, nz) || Deep(nx, ny, nz)) && (At(fx, fy, fz) || Deep(fx, fy, fz)) : At(nx, ny, nz) && At(fx, fy, fz);
+                if (within && !(shutIn && Open(fx, fy, fz)))
                     mask |= 1 << (v * Fine + u);
             }
             return mask;
