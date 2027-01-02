@@ -323,6 +323,12 @@ public sealed class BuildingDef
     public NatureDef? Nature { get; init; }
     /// <summary>A shrine: ticks it takes to channel one crystal (before its <see cref="Speed"/>); 0 for every other building.</summary>
     public int ChannelTicks { get; init; }
+    /// <summary>
+    /// A crystal shrine: mana it draws from the ground itself every <see cref="ChannelTicks"/> (at its <see cref="Speed"/>)
+    /// while it has no crystal to channel (<c>"draw"</c> in the data; issue #749), so a player with no crystal still has a
+    /// little mana coming in; 0 for every other building.
+    /// </summary>
+    public int Draw { get; init; }
     /// <summary>A workshop's ticks to work one good into one (see <see cref="BuildingKind.Workshop"/>); 0 for anything else.</summary>
     public int MakeTicks { get; init; }
     /// <summary>The good a workshop works (wood at a sawmill, stone at a mason's yard); unused for anything else.</summary>

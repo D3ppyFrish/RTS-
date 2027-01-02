@@ -13,10 +13,16 @@ public enum ActionKind : byte
     Siege,
     /// <summary>Heroes of two hostile sides fighting in the same place.</summary>
     Duel,
+    /// <summary>A mine gallery's props burning under a wall, smoke pouring up (see <see cref="Economy.Gallery"/>).</summary>
+    Mine,
+    /// <summary>A harpy carrying a soldier off in its talons (see <c>Units/CombatSystem.Talons.cs</c>).</summary>
+    Snatch,
     /// <summary>A boss winding up one of its moves (see <see cref="CombatSystem.Windups"/>).</summary>
     Boss,
     /// <summary>A faction power coming down or working (see <see cref="PowerSystem.Calls"/>).</summary>
     Power,
+    /// <summary>A grand spell being channelled or landing (see <see cref="GrandSpellSystem.Rituals"/>).</summary>
+    GrandSpell,
 }
 
 /// <summary>
@@ -62,6 +68,10 @@ public sealed class ActionDirector
     public const int UnitWeight = 1, HeroWeight = 6, BossWeight = 8, DeathWeight = 3, BuildingWeight = 2, KeyBuildingWeight = 5;
     /// <summary>The score of a boss winding up and of a power coming down, on top of the fighting round them.</summary>
     public const int BossScore = 40, PowerScore = 60;
+    /// <summary>The score of a grand spell being channelled or landing, of a soldier carried off by a harpy and of a mine's props burning under a wall.</summary>
+    public const int GrandSpellScore = 80, SnatchScore = 30, MineScore = 30;
+    /// <summary>Seconds after a grand spell lands it is still a moment of its own (its storm falling, its beasts bursting up).</summary>
+    public const int GrandSpellSeconds = 6;
 
     /// <summary>Real time a shot is held before a better one may cut in (unless the new one is a boss or power and the old one is not).</summary>
     public const int MinHoldMs = 5000;
@@ -177,6 +187,31 @@ public sealed class ActionDirector
             if (sees != null && !sees(c.X, c.Z)) continue;
             shots.Add(new ActionShot(ActionKind.Power, c.X, c.Y, c.Z, Math.Max(12, c.Radius * 2 + 4), PowerScore + Near(shots, c.X, c.Z), Fighting(shots, c.X, c.Z), c.Owner));
         }
+        // A grand spell: while it is channelled (the ring, the beam) and its first seconds once it lands.
+        foreach (var r in _sim.GrandSpells.Rituals)
+        {
+            if (r.Broken || r.Landed && tick > Math.Min(r.Ends, r.Lands + GrandSpellSeconds * Tps)) continue;
+            if (sees != null && !sees(r.X, r.Z) && !sees(r.CasterX, r.CasterZ)) continue;
+            shots.Add(new ActionShot(ActionKind.GrandSpell, r.X, r.Y, r.Z, Math.Max(14, r.Radius * 2 + 6), GrandSpellScore + Near(shots, r.X, r.Z), Fighting(shots, r.X, r.Z), r.Owner));
+        }
+        // A soldier carried off in a harpy's talons: close on the two as they climb away.
+        foreach (int id in _sim.Combat.Taloned)
+        {
+            int t = u.IndexOf(id);
+            if (t < 0 || u.Clutched[t] == 0 || u.Hp[t] <= 0) continue;
+            int x = u.X[t].FloorToInt(), z = u.Z[t].FloorToInt();
+            if (sees != null && !sees(x, z)) continue;
+            shots.Add(new ActionShot(ActionKind.Snatch, x, u.Y[t], z, 10, SnatchScore + Near(shots, x, z) / 2, Fighting(shots, x, z), u.Def[t]));
+        }
+        // A mine's props alight under a wall: smoke pouring up, the wall about to go.
+        foreach (var g in _sim.Economy.Galleries)
+        {
+            if (g.Stage != Economy.GalleryStage.Burning) continue;
+            var (hx, hy, hz) = g.Heart;
+            if (sees != null && !sees(hx, hz)) continue;
+            int score = MineScore + (int)Math.Min(20, (tick - g.FiredAt) * 20 / Math.Max(1, g.BurnsAt - g.FiredAt));
+            shots.Add(new ActionShot(ActionKind.Mine, hx, hy, hz, 18, score + Near(shots, hx, hz), Fighting(shots, hx, hz), g.Against));
+        }
         // Best first; ties by place, so the pick never depends on the order things were found in.
         shots.Sort((a, b) => a.Score != b.Score ? b.Score.CompareTo(a.Score)
             : a.Kind != b.Kind ? b.Kind.CompareTo(a.Kind) : a.X != b.X ? a.X.CompareTo(b.X) : a.Z.CompareTo(b.Z));
@@ -271,7 +306,7 @@ public sealed class ActionDirector
         ActionShot? other = null;
         foreach (var s in found)
             if (!Same(s, now)) { other = s; break; }
-        bool urgent(ActionShot s) => s.Kind is ActionKind.Boss or ActionKind.Power;
+        bool urgent(ActionShot s) => s.Kind is ActionKind.Boss or ActionKind.Power or ActionKind.GrandSpell;
 
         if (still is not { } here)
         {
@@ -295,6 +330,9 @@ public sealed class ActionDirector
         {
             case ActionKind.Boss: return s.Subject >= 0 ? $"Boss: {Unit(s.Subject)} winds up" : "Boss attack";
             case ActionKind.Power: return _sim.Powers.PowerOf(s.Subject) is { } p ? $"Faction power: {p.Name}" : "Faction power";
+            case ActionKind.GrandSpell: return _sim.Plays(s.Subject) && _sim.FactionOf(s.Subject).GrandSpell is { } g ? $"Grand spell: {g.Name}" : "Grand spell";
+            case ActionKind.Snatch: return s.Subject >= 0 ? $"A {Unit(s.Subject).ToLowerInvariant()} carried off by a harpy" : "Carried off by a harpy";
+            case ActionKind.Mine: return "A mine fired under the walls";
             case ActionKind.Duel: return "Hero duel" + (s.Subject >= 0 ? $": {Unit(s.Subject)}" : "");
             case ActionKind.Siege: return s.Fighting > 0 ? $"Siege: {s.Fighting} fighting" : "Siege";
             default: return s.Fighting >= 30 ? $"Great battle: {s.Fighting} fighting" : $"Battle: {s.Fighting} fighting";
