@@ -5,6 +5,7 @@ using Rts.Sim;
 using Rts.Sim.Content;
 using Rts.Sim.Economy;
 using Rts.Sim.Units;
+using Rts.Sim.World;
 
 namespace Rts.Game;
 
@@ -729,6 +730,8 @@ public partial class Alerts : VBoxContainer
             GameEventKind.GiftReceived => ($"Your ally the {Faction(e.Subject)} sent you {e.Detail} {GoodName(e.Def)}", GoodColour),
             GameEventKind.OmenCame => (OmenText(e), OmenColour),
             GameEventKind.WorldEventComing or GameEventKind.WorldEventBegan or GameEventKind.WorldEventEnded => (WorldEventText(e), WorldEventColour),
+            GameEventKind.LocustsHeading => (LocustText(e, "The locust swarm is heading for your {0}: light a smudge fire by it, bring the crop in early, or meet it with firebrands"), AttackColour),
+            GameEventKind.FieldStripped => (LocustText(e, "Locusts stripped your {0} bare: it will bring nothing in for two minutes"), AttackColour),
             GameEventKind.TownSpeciality => e.Detail > 0
                 ? ($"Your town is now a {SpecialityLook.Title((Speciality)e.Def, e.Detail).ToLowerInvariant()}: {SpecialityLook.Effect((Speciality)e.Def, e.Detail)}", GoodColour)
                 : ($"Your town is no longer a {SpecialityLook.Name((Speciality)e.Def).ToLowerInvariant()}: raids cost it too much", AttackColour),
@@ -843,8 +846,14 @@ public partial class Alerts : VBoxContainer
                 ArmyAmbushNews.Sprung => $"Army {e.Subject} sprang its ambush on {e.Detail} enemies",
                 ArmyAmbushNews.LetPass => $"Army {e.Subject} lets {e.Detail} enemies pass its ambush: too strong for it",
                 ArmyAmbushNews.Found => $"Army {e.Subject}'s ambush was found: it fights",
+                ArmyAmbushNews.Moved => $"Army {e.Subject} moves its ambush to {e.X},{e.Z}: " + ((WaylayMove)e.Detail switch
+                {
+                    WaylayMove.Found => "found at the last one",
+                    WaylayMove.Learned => "the enemy has learned the last one",
+                    _ => "the enemy walks this way",
+                }),
                 _ => $"Army {e.Subject}'s ambush was found: it slips away",
-            }, (ArmyAmbushNews)e.Def is ArmyAmbushNews.Sprung ? GoodColour : (ArmyAmbushNews)e.Def is ArmyAmbushNews.LetPass ? ScoutColour : AttackColour),
+            }, (ArmyAmbushNews)e.Def is ArmyAmbushNews.Sprung ? GoodColour : (ArmyAmbushNews)e.Def is ArmyAmbushNews.LetPass or ArmyAmbushNews.Moved ? ScoutColour : AttackColour),
             GameEventKind.ArmyAmbushFound => ($"Your scouts found {e.Detail} enemy soldiers lying in wait", ScoutColour),
             GameEventKind.ArmyLearned when (ArmyLesson)e.Def == ArmyLesson.Trap =>
                 ($"Your armies learned: {Possessive(_sim.FactionOf(e.Subject).Name)} soldiers lie in wait here (met twice). They march round it now", ScoutColour),
@@ -1118,6 +1127,7 @@ public partial class Alerts : VBoxContainer
             WorldEventKind.Migration => "The great herd has passed",
             WorldEventKind.BloodMoon => "The blood moon sets: the wild calms",
             WorldEventKind.Wreck => "The treasure wreck is stripped bare or gone under for good",
+            WorldEventKind.Locusts => SwarmEndText(e),
             _ => "The travelling fair packs up and moves on",
         };
         return def.Kind switch
@@ -1126,7 +1136,32 @@ public partial class Alerts : VBoxContainer
             WorldEventKind.Migration => "The great herd is on the move: hunt it as it passes, but mind its temper",
             WorldEventKind.BloodMoon => "The blood moon is up: the wild strikes harder and its lairs pay double",
             WorldEventKind.Wreck => "The galleon has foundered: lie boats with a deck at the wreck to haul up its gold, and drive off enemy warships",
+            WorldEventKind.Locusts => "The locust swarm has risen: it will settle on the nearest field it finds. Smoke turns it, fire burns it, arrows and blades barely touch it",
             _ => "The travelling fair is open: bring a unit to its tents to trade (top bar)",
+        };
+    }
+
+    /// <summary>A locust swarm's alert about one of the player's fields ({0} is the field's name).</summary>
+    private string LocustText(GameEvent e, string text)
+    {
+        var field = _sim.Buildings.Get(e.Detail);
+        return string.Format(text, field == null ? "field" : Lower(field.Def.Name));
+    }
+
+    /// <summary>How a locust swarm ended, in words.</summary>
+    private string SwarmEndText(GameEvent e)
+    {
+        var past = _sim.Happenings.Past;
+        if (e.Subject < 0 || e.Subject >= past.Count) return "The locust swarm has gone";
+        var w = past[e.Subject];
+        int burned = e.Player >= 0 && e.Player < w.Burned.Length ? w.Burned[e.Player] : 0;
+        string yours = burned > 0 ? $" (your fire burned {burned * 100 / Math.Max(1, w.Def.Strength)}% of it)" : "";
+        return w.Outcome switch
+        {
+            SwarmEnd.Burned => $"The locust swarm is burned and scattered{yours}, after stripping {w.Fields} fields",
+            SwarmEnd.Gorged => $"The locust swarm has eaten its fill of {w.Fields} fields and flies off gorged{yours}",
+            SwarmEnd.Starved => $"The locust swarm found nothing more to eat and flies off hungry, after {w.Fields} fields{yours}",
+            _ => $"The locust swarm rises and flies on, after stripping {w.Fields} fields{yours}",
         };
     }
 

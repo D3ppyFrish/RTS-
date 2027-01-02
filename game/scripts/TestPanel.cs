@@ -447,6 +447,7 @@ public partial class TestPanel : CanvasLayer
                 Rts.Sim.Content.WorldEventKind.Migration => "Migration",
                 Rts.Sim.Content.WorldEventKind.BloodMoon => "Blood moon",
                 Rts.Sim.Content.WorldEventKind.Fair => "Travelling fair",
+                Rts.Sim.Content.WorldEventKind.Locusts => "Locust swarm",
                 _ => "Treasure wreck", // (it read "Travelling fair" twice)
             };
             var b = Small(label, "test_event_" + ev.Id, () => Issue(new SandboxWorldEventCommand(PlayerControl.LocalPlayer, index)));

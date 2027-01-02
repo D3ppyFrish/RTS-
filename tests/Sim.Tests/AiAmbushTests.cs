@@ -132,7 +132,7 @@ public class AiAmbushTests
         var first = sim.Armies.Get(ai.AmbushArmy)!;
         var (fx, fz) = (first.X, first.Z);
         Assert.True(Play(sim, ai, () => ai.AmbushArmy == 0, AiPlayer.AmbushOutTicks + 10 * Tps), Story(ai));
-        Assert.True(Play(sim, ai, () => ai.AmbushArmy != 0 && sim.Armies.Get(ai.AmbushArmy)?.Goal == ArmyGoal.Ambush,
+        Assert.True(Play(sim, ai, () => ai.AmbushArmy != 0 && sim.Armies.Get(ai.AmbushArmy) is { } amb && ArmySystem.Ambushes(amb),
             AiPlayer.AmbushAgainTicks + 30 * Tps), Story(ai));
         var next = sim.Armies.Get(ai.AmbushArmy)!;
         long d2 = (long)(next.X - fx) * (next.X - fx) + (long)(next.Z - fz) * (next.Z - fz);

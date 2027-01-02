@@ -211,7 +211,7 @@ public sealed partial class ArmySystem
     /// </summary>
     private bool Beset(Army a, List<int> fit)
     {
-        if (!a.RouteSet || a.Goal is ArmyGoal.ClearLairs or ArmyGoal.Ambush) return EndBeset(a);
+        if (!a.RouteSet || a.Goal is ArmyGoal.ClearLairs or ArmyGoal.Ambush or ArmyGoal.Waylay) return EndBeset(a);
         var u = U;
         int bx = -1, bz = -1;
         foreach (int i in fit)

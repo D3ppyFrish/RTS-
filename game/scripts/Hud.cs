@@ -153,6 +153,7 @@ public partial class Hud : CanvasLayer
     private Button _damButton = null!;
     private Button _sluiceButton = null!;
     private Button _salvageButton = null!;
+    private Button _harvestEarlyButton = null!;
     private Button _unloadButton = null!;
     private Button _fishButton = null!;
     private Button _seaWatchButton = null!;
@@ -1954,6 +1955,13 @@ public partial class Hud : CanvasLayer
         _salvageButton.Visible = false;
         _salvageButton.Pressed += () => _control.ToggleSalvage();
         abilities.AddChild(_salvageButton);
+        _harvestEarlyButton = MakeToolButton("Harvest early");
+        _harvestEarlyButton.Name = "harvest_early";
+        _harvestEarlyButton.Icon = UiIcons.Get("food");
+        _harvestEarlyButton.ToggleMode = false;
+        _harvestEarlyButton.Visible = false;
+        _harvestEarlyButton.Pressed += () => _control.HarvestEarly();
+        abilities.AddChild(_harvestEarlyButton);
 
         _unloadButton = MakeToolButton("Put ashore");
         _unloadButton.Name = "ship_unload";
@@ -2652,6 +2660,10 @@ public partial class Hud : CanvasLayer
                 $"{Rts.Sim.VisionSystem.SpotSubmerged} columns, or {ArmySystem.KeenSpot} with keen eyes (riders, flyers, heroes, scouts). Once they are well " +
                 $"inside the trap it strikes together: each soldier's first blow {ArmySystem.SurprisePercent}% harder and the enemy shaken. Too strong " +
                 "an enemy it lets pass. Found, it fights, or slips away to other cover if it is outnumbered and its battle plan says to fall back."),
+            (ArmyGoal.Waylay, "Waylay them", $"Click the ground the army watches over: an ambush that lays its own trap within {ArmySystem.WaylayReach} columns of it, " +
+                "on the way your scouts and soldiers have seen the enemy walk most, or (having seen too little of them) on the way a rival would come, " +
+                "by cover to hide in. It lies in wait there like any ambush, and moves the trap on its own once it is found there, once a rival has met " +
+                $"it there often enough to march round it, or after {ArmySystem.WaylayIdleSeconds / 60} minutes with nothing sprung while the enemy walks elsewhere."),
             (ArmyGoal.None, "Stand down", "No goal: the army gathers where it is and waits."),
         })
         {
@@ -2668,6 +2680,7 @@ public partial class Hud : CanvasLayer
                 ArmyGoal.HuntBounties => "bounties",
                 ArmyGoal.TakeSites => "sites",
                 ArmyGoal.Ambush => "ambush",
+                ArmyGoal.Waylay => "waylay",
                 _ => "raid",
             });
             button.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
@@ -3201,6 +3214,7 @@ public partial class Hud : CanvasLayer
             ? $"taking the ancient site at {site.X},{site.Z}"
             : $"waiting at {a.X},{a.Z} to take the sites",
         ArmyGoal.Ambush => AmbushText(a),
+        ArmyGoal.Waylay => WaylayText(a) + ": " + AmbushText(a),
         ArmyGoal.HuntBounties => (a.Target != 0 && _sim.Bounties.On(a.Target) is { } bounty
             ? $"hunting the {WantedName(bounty)} for its bounty of {bounty.Gold} gold"
             : $"waiting at {a.X},{a.Z} to hunt the bounties") + HuntReportText(a),
@@ -3245,6 +3259,15 @@ public partial class Hud : CanvasLayer
         }
         return sb.ToString();
     }
+
+    /// <summary>Why a waylaying army's trap lies where it does, for the army panel (ArmySystem.Waylay.cs).</summary>
+    private static string WaylayText(Army a) => (a.TrapWhy switch
+    {
+        WaylayWhy.Trail => $"waylaying by {a.PostX},{a.PostZ}, where the enemy has been seen walking",
+        WaylayWhy.TheirWay => $"waylaying by {a.PostX},{a.PostZ}, on the way the enemy would come",
+        WaylayWhy.NoCover => $"waylaying by {a.PostX},{a.PostZ}, with no cover in reach",
+        _ => $"waylaying by {a.PostX},{a.PostZ}",
+    }) + (a.TrapMoves > 0 ? $" (trap moved {a.TrapMoves} time{(a.TrapMoves == 1 ? "" : "s")})" : "");
 
     /// <summary>What an army setting an ambush is doing, for the army panel (ArmySystem.Ambush.cs).</summary>
     private string AmbushText(Army a) => a.Ambush switch
@@ -4704,6 +4727,7 @@ public partial class Hud : CanvasLayer
         RefreshQuest();
         RefreshSluice();
         RefreshSalvage();
+        RefreshHarvestEarly();
         RefreshShips();
         RefreshBloom();
         RefreshEarthWall();
@@ -5260,6 +5284,7 @@ public partial class Hud : CanvasLayer
             Rts.Sim.Content.WorldEventKind.Migration => "paw",
             Rts.Sim.Content.WorldEventKind.BloodMoon => "moon",
             Rts.Sim.Content.WorldEventKind.Wreck => "ship",
+            Rts.Sim.Content.WorldEventKind.Locusts => "food",
             _ => "market",
         };
         if (icon != _eventIcon)
@@ -5275,11 +5300,13 @@ public partial class Hud : CanvasLayer
             Rts.Sim.Content.WorldEventKind.BloodMoon => $"Blood moon: {Clock(left)}",
             Rts.Sim.Content.WorldEventKind.Wreck => $"Treasure wreck: {e.Left} goods left, {Clock(left)}"
                 + (_sim.Happenings.WreckContested(PlayerControl.LocalPlayer) ? " (enemy warships at it)" : ""),
+            Rts.Sim.Content.WorldEventKind.Locusts => $"Locust swarm: {e.Fields} fields stripped, {Clock(left)}",
             _ => $"Travelling fair: open {Clock(left)}",
         };
         _eventButton.TooltipText = $"{def.Name}: {def.Hint}." + (def.Lore.Length > 0 ? "\n" + def.Lore : "") +
             (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Migration && e.Hunted > 0 ? $"\n{e.Hunted} elk hunted so far." : "") +
             (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Wreck ? $"\nYour boats have hauled up {e.Salvaged[PlayerControl.LocalPlayer]} goods." : "") +
+            (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Locusts ? $"\nIt has stripped {e.Fields} fields and {e.Bushes} bushes and saplings, and lost {e.Lost} of its strength to fire." : "") +
             (def.Kind == Rts.Sim.Content.WorldEventKind.BloodMoon ? "" : "\nClick to look where it is.");
         if (_sim.Happenings.Fair is not { } fair) return;
         int me = PlayerControl.LocalPlayer;
@@ -5576,6 +5603,24 @@ public partial class Hud : CanvasLayer
             ? "Workers stop taking it down; the work done so far is kept."
             : "Workers (automatic ones too, or right click it with workers) take it down in half the time it took to build. " +
               "Half its cost, less if it is damaged, and every good it holds go to your nearest other storage.";
+    }
+
+    /// <summary>Shows the harvest early button on a field of yours while a locust swarm is about.</summary>
+    private void RefreshHarvestEarly()
+    {
+        var b = _sim.Buildings.Get(_control.SelectedBuilding);
+        var ev = _sim.Happenings;
+        bool show = b != null && b.Owner == PlayerControl.LocalPlayer && ev.SwarmAbout && b.Active
+                    && b.Def.Kind is BuildingKind.Farm or BuildingKind.Orchard;
+        _harvestEarlyButton.Visible = show;
+        if (!show) return;
+        int bare = (int)Math.Max(0, (b!.BareUntil - _sim.Tick + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond);
+        _harvestEarlyButton.Disabled = !ev.Crop(b);
+        _harvestEarlyButton.Text = bare > 0 ? (b.Stripped ? $"Stripped by locusts ({bare}s)" : $"Harvested early ({bare}s)") : "Harvest early";
+        _harvestEarlyButton.TooltipText = "Bring the crop in now, before the locusts reach it: " +
+            (b.Def.Kind == BuildingKind.Farm ? $"{Rts.Sim.World.WorldEventSystem.EarlyRounds * _sim.Economy.FarmYieldOf(b.Owner)} food at once" : "a basket at once") +
+            $", then the field lies bare for {Rts.Sim.World.WorldEventSystem.EarlyTicks / Simulation.TicksPerSecond} seconds with nothing on it for a swarm. " +
+            "Brought in too long before the swarm comes, it grows again in time to be eaten.";
     }
 
     private void RefreshSluice()
@@ -5902,6 +5947,7 @@ public partial class Hud : CanvasLayer
                     ArmyGoal.TakeSites => "Take the sites: click where the army waits, by the ancient sites to take",
                     ArmyGoal.HuntBounties => "Hunt bounties: click where the army waits for a wanted monster to come near",
                     ArmyGoal.Ambush => "Set an ambush: click the trap, on a road or in a pass the enemy will come by",
+                    ArmyGoal.Waylay => "Waylay them: click the ground the army watches over; it lays and moves its own trap",
                     _ => "Raid caravans: click where the army lies in wait",
                 };
                 return what + (_control.SelectedArmy() is { } a ? $" (army {a.Id})" : "") + "\nThe buttons pick another goal   Right click or Esc to stop";

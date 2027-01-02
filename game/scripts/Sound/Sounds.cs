@@ -1219,6 +1219,7 @@ public partial class Sounds : Node3D
         Level(Loop.Crickets, (part == DayPart.Night && !wet ? 0.3f * near : part == DayPart.Twilight && !wet ? 0.12f * near : 0) * hushed, delta);
         Level(Loop.Rain, weather == Weather.Storm ? 0.7f : weather == Weather.Rain ? 0.45f : 0, delta);
         Level(Loop.Fire, _fireNear * 0.8f, delta);
+        Level(Loop.Swarm, SwarmNear() * 0.7f, delta);
         Level(Loop.Battle, Mathf.Clamp(_din, 0, 1) * 0.55f * Mathf.Lerp(0.5f, 1, near) * (1 - 0.6f * _hush), delta);
         // A great host in the fight round the camera roars, heard more the further out you look over it.
         Level(Loop.Roar, Smooth(12, 90, _fighters) * 0.5f * Mathf.Lerp(0.7f, 1, 1 - near) * (1 - 0.6f * _hush), delta);
@@ -1363,6 +1364,15 @@ public partial class Sounds : Node3D
     }
 
     /// <summary>How loud fire is round the camera's ground point (0..1): burning blocks and buildings alight seen near it, the nearer and more the louder.</summary>
+    /// <summary>How near (1 over it, 0 out of hearing) a locust swarm you can see is to the camera.</summary>
+    private float SwarmNear()
+    {
+        if (_sim.Happenings.SwarmUp is not { } e || !_fog.Sees(e.SwarmX, e.SwarmZ)) return 0f;
+        float bs = ChunkMesher.BlockSize, d = new Vector2(e.Swarm64X / 64f * bs - Focus.X, e.Swarm64Z / 64f * bs - Focus.Z).Length();
+        float thick = Mathf.Clamp(e.Strength / (float)Math.Max(1, e.Def.Strength), 0.3f, 1.5f);
+        return Mathf.Clamp((1 - d / (HearRange * 1.5f)) * thick, 0, 1);
+    }
+
     private float FireNear()
     {
         float bs = ChunkMesher.BlockSize, range = HearRange, sum = 0;

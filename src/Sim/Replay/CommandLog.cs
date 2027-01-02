@@ -456,6 +456,7 @@ public sealed class CommandLog
                 CaveInCommand cv => string.Create(ci, $"{tick} cavein {cv.PlayerId} {cv.X} {cv.Z} {Ids(cv.Units)}"),
                 FairyPathCommand fp => string.Create(ci, $"{tick} fairypath {fp.PlayerId} {fp.Ring} {Ids(fp.Units)}"),
                 RingBellCommand rb => string.Create(ci, $"{tick} bell {rb.PlayerId} {rb.Building}"),
+                HarvestEarlyCommand he => string.Create(ci, $"{tick} harvest-early {he.PlayerId} {he.Building}"),
                 ShadowStepCommand ss => string.Create(ci, $"{tick} shadowstep {ss.PlayerId} {ss.X} {ss.Z} {Ids(ss.Units)}"),
                 FellCommand fl => string.Create(ci, $"{tick} fell {fl.PlayerId} {fl.X} {fl.Z} {fl.DirX} {fl.DirZ} {Ids(fl.Units)}"),
                 KindleCommand kc => string.Create(ci, $"{tick} kindle {kc.PlayerId} {kc.X} {kc.Z} {Ids(kc.Units)}"),
@@ -770,6 +771,7 @@ public sealed class CommandLog
                             "cavein" => new CaveInCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4])),
                             "fairypath" => new FairyPathCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "bell" => new RingBellCommand(Int(f[2]), Int(f[3])),
+                            "harvest-early" => new HarvestEarlyCommand(Int(f[2]), Int(f[3])),
                             "shadowstep" => new ShadowStepCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4])),
                             "fell" => new FellCommand(Int(f[2]), ParseIds(f[7]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "kindle" => new KindleCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4])),
@@ -1050,6 +1052,7 @@ public sealed class CommandLog
         ArmyGoal.TakeSites => "take-sites",
         ArmyGoal.Ambush => "ambush",
         ArmyGoal.HuntBounties => "hunt-bounties",
+        ArmyGoal.Waylay => "waylay",
         _ => throw new NotSupportedException($"No log name for army goal {(int)g}"),
     };
 
@@ -1066,6 +1069,7 @@ public sealed class CommandLog
         "take-sites" => ArmyGoal.TakeSites,
         "ambush" => ArmyGoal.Ambush,
         "hunt-bounties" => ArmyGoal.HuntBounties,
+        "waylay" => ArmyGoal.Waylay,
         _ => throw new FormatException($"Unknown army goal '{s}'"),
     };
 

@@ -50,6 +50,12 @@ public enum ArmyGoal : byte
     /// spot once none in reach is worth the risk.
     /// </summary>
     HuntBounties,
+    /// <summary>
+    /// Waylay them (see <c>ArmySystem.Waylay.cs</c>): an ambush that picks its own trap. It watches the ground round a spot (its
+    /// post), lays its trap where the enemy it has seen walks most (or, having seen none yet, on the way a rival would come),
+    /// and moves it on its own once it is found, learned, or the enemy takes another way.
+    /// </summary>
+    Waylay,
 }
 
 /// <summary>The battle calls a player still gives an army that fights on its own (see <see cref="ArmySystem"/>).</summary>
@@ -404,6 +410,19 @@ public sealed class Army
     public int Springs { get; internal set; }
     public int Surprises { get; internal set; }
     public int Slips { get; internal set; }
+    /// <summary>The spot it watches over waylaying (<see cref="ArmyGoal.Waylay"/>, column X, Z); its trap (X, Z) lies within reach of it.</summary>
+    public int PostX { get; internal set; }
+    public int PostZ { get; internal set; }
+    /// <summary>Why it laid its trap where it lies now (waylaying), and how many times it has moved it on its own.</summary>
+    public WaylayWhy TrapWhy { get; internal set; }
+    public int TrapMoves { get; internal set; }
+    /// <summary>When it laid its trap where it lies now, and how many springs it had by then (waylaying).</summary>
+    internal long TrapLaid;
+    internal int TrapSprings;
+    /// <summary>Traps it left (waylaying): found, learned by the enemy, or walked round; it lays the next elsewhere (x | z &lt;&lt; 16, tick).</summary>
+    internal readonly List<(int At, long Tick)> Spent = new();
+    /// <summary>When it last sprang its ambush (-1 never): its soldiers leap out of cover together (the look).</summary>
+    public long SprangTick { get; internal set; } = -1;
 
     internal readonly List<ArmyMember> Roll = new();
 
@@ -623,7 +642,7 @@ public sealed partial class ArmySystem
             if (army is { Keep: true }) Count(army, U.Def[i], 1);
         }
         if (army != null) army.Peak = Math.Max(army.Peak, Strength(army).Full);
-        _armies.RemoveAll(Disbanded);
+        _armies.RemoveAll(Gone);
     }
 
     internal void Apply(ArmyGoalCommand c)
@@ -641,6 +660,7 @@ public sealed partial class ArmySystem
     private void SetGoal(Army a, ArmyGoal goal, int x1, int z1, int x2, int z2)
     {
         if (goal != a.Goal || x1 != a.X || z1 != a.Z) StopRescue(a); // a new goal (the general's) ends a rescue
+        if (goal != ArmyGoal.Waylay) LeaveWaylay(a); // its trap spent for the next (ArmySystem.Waylay.cs)
         a.Goal = goal;
         (a.X, a.Z) = (x1, z1);
         (a.X2, a.Z2) = goal == ArmyGoal.GuardRoad ? (x2, z2) : (0, 0);
@@ -750,6 +770,7 @@ public sealed partial class ArmySystem
         // A general looks at the war even with no armies left, so that it says so (ArmySystem.General.cs).
         StepGenerals();
         StepLessons(); // what each side learns from its battles (ArmySystem.Lessons.cs)
+        StepTrails(); // where each side has seen its enemies walk (ArmySystem.Waylay.cs)
         if (_armies.Count == 0) return;
         StepHosts(); // joint attacks and help between armies (ArmySystem.Joint.cs)
         StepRescues(); // calls for help between a person's armies (ArmySystem.Rescue.cs)
@@ -765,7 +786,7 @@ public sealed partial class ArmySystem
             if (a.Count > 0) StepArmy(a);
             if (a.Keep) Refill(a); // issue #444
         }
-        _armies.RemoveAll(Disbanded);
+        _armies.RemoveAll(Gone);
         CountLying(); // armies lying in wait (ArmySystem.Ambush.cs)
         foreach (var h in _hosts) h.Ids.RemoveAll(id => Get(id) == null);
         _hosts.RemoveAll(h => h.Ids.Count < 2 && Dissolve(h));
@@ -836,7 +857,7 @@ public sealed partial class ArmySystem
                 return;
             }
             // Lying in wait, or on its way into cover, it keeps hidden rather than read the battle (ArmySystem.Ambush.cs).
-            if (a.Goal == ArmyGoal.Ambush && a.Ambush != AmbushStep.Sprung && StepAmbush(a, fit)) return;
+            if (Ambushes(a) && a.Ambush != AmbushStep.Sprung && StepAmbush(a, fit)) return;
             // A battle plan's rules (ArmySystem.Plans.cs) take over reading the battle: outmatched or losing where it
             // stands, it falls back to regroup only when a rule says so (ArmySystem.Sense.cs).
             if (a.Rules.Count > 0 ? FollowPlan(a, fit) : ReadBattle(a, fit)) return;
@@ -943,7 +964,7 @@ public sealed partial class ArmySystem
         // Helping an ally that is losing, or gathering on its side for a joint attack (ArmySystem.Joint.cs).
         // Or coming to the rescue of another of its player's armies (ArmySystem.Rescue.cs).
         if (GoHelp(a, body) || GoRescue(a, body) || GoRelief(a, body) || Gather(a, body)) return;
-        if (body.Count > 0 || a.Goal == ArmyGoal.AttackTown && a.Siege || a.Goal == ArmyGoal.Ambush) Pursue(a, body);
+        if (body.Count > 0 || a.Goal == ArmyGoal.AttackTown && a.Siege || Ambushes(a)) Pursue(a, body);
     }
 
     /// <summary>The army's soldiers (indexes) that are not off healing.</summary>
@@ -1191,6 +1212,7 @@ public sealed partial class ArmySystem
                 break;
             }
             case ArmyGoal.Ambush:
+            case ArmyGoal.Waylay:
                 PursueAmbush(a, body); // sprung: it fights round the trap (ArmySystem.Ambush.cs)
                 break;
             case ArmyGoal.RaidCaravans:
@@ -1632,6 +1654,7 @@ public sealed partial class ArmySystem
         Mix(SackSent);
         foreach (var (p, l) in _lessons) // what the sides have learned (ArmySystem.Lessons.cs)
             foreach (var t in l.Traps) { Mix(p); Mix(t.Rival); Mix(t.X); Mix(t.Z); Mix(t.Times); Mix(t.Last); }
+        MixTrails(Mix); // ArmySystem.Waylay.cs
         foreach (var a in _armies)
         {
             Mix(a.Id); Mix(a.Owner); Mix((int)a.Goal); Mix(a.X); Mix(a.Z); Mix(a.X2); Mix(a.Z2); Mix(a.StandX); Mix(a.StandZ);
@@ -1657,6 +1680,7 @@ public sealed partial class ArmySystem
             Mix((int)a.Ambush); Mix(a.HideX); Mix(a.HideZ); Mix(a.AmbushTick); Mix(a.AmbushHp); Mix(a.Spotter); Mix(a.LetPass);
             Mix(a.Springs); Mix(a.Surprises); Mix(a.Slips); Mix(a.Hides.Count); Mix(a.Lying.Count); Mix(a.Hidden.Count);
             foreach (int c in a.Hides) Mix(c);
+            MixWaylay(a, Mix);
             foreach (int id in a.Hidden) Mix(id);
             Mix(a.Keep ? 1 : 0); Mix(a.Counters ? 1 : 0); Mix(a.CounterDef); Mix((int)a.CounterFoe);
             Mix(a.Kinds.Count);
