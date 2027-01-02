@@ -190,7 +190,7 @@ public partial class UnitRenderer
         UnitDef da = defs[u.Def[i]], dd = defs[u.Def[t]];
         if (da.IsRanged || da.Splash > Fix64.Zero) return m;
         var wa = WeaponOf(da);
-        // With a weapon in a hand of its own, its blow can be brought to a place; a centaur strikes as it strikes, and only a shield put in its way stops it.
+        // With a weapon in a hand of its own, its blow can be brought to a place; one drawn in a single piece (--rider-arms=off) strikes as it strikes, and only a shield put in its way stops it.
         bool foot = FighterAt(i, out var fa) && fa.Rod;
         if (wa == Weapon.None || !foot && !MountedAt(i) || !FighterAt(t, out var fd) || !(fd.Rod || fd.Shield)) return m;
         if (!Able(t) || !_sim.Combat.FromFront(i, t)) return m;

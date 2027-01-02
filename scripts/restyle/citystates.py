@@ -9,8 +9,8 @@ centaurs are Sawyer's horse rider grown into one beast: the horse's neck and hea
 from its chest. Props and colours follow the old blocky models. Run through build.py.
 
 The low-poly goblins, ogres, kobolds, troll and merfolk the game draws are no longer made from these voxels:
-reshape.py makes them from the rigged Meshy Orcs, Reptilians and Elves, so they have bones. Of these only the
-centaurs' low-poly models still come from here (voxel-lowpoly.py).
+reshape.py makes them from the rigged Meshy Orcs, Reptilians and Elves, so they have bones. Nor are the centaurs:
+centaurs.py puts them together from the deer and the Elves' worker.
 """
 import os
 import sys

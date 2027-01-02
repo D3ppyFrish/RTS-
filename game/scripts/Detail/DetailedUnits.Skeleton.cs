@@ -46,6 +46,10 @@ public partial class DetailedUnits
         public Limb[] Arm = new Limb[2], Leg = new Limb[2];
         public bool[] HasArm = new bool[2];
         public bool HasLegs;
+        /// <summary>It rises from a beast's shoulders (a centaur's upper body, <c>DetailedUnits.Centaurs.cs</c>): it has no legs of its own.</summary>
+        public bool OnBeast;
+        /// <summary>It is a person's body that what ails a person shows in, on legs of its own or on a beast's.</summary>
+        public bool Stands => HasLegs || OnBeast;
         /// <summary>The side (0 towards -x, 1 towards +x) of the weapon arm, of the arm with a shield (-1 for none), and of the leg that leads the walk.</summary>
         public int Weapon, Shield = -1, Lead;
         public Held[] Item = new Held[2];
@@ -418,7 +422,7 @@ public partial class DetailedUnits
     private static void Strokes(Strike style, int stroke, bool finisher, bool shield, out Guard2 ready, out Guard2 wound, out Guard2 hit)
     {
         Strokes(style, stroke, finisher, out ready, out wound, out hit);
-        if (!shield || style is not (Strike.Swing or Strike.Thrust or Strike.Throw or Strike.Jab)) return;
+        if (!shield || style is not (Strike.Swing or Strike.Thrust or Strike.Lance or Strike.Throw or Strike.Jab)) return;
         // A shield on the other arm is kept between its bearer and the foe, its face to the front: pushed out as the
         // blow is wound up, and swung aside out of the blow's way as it lands.
         ready.F = A(-1.05f, 0.05f, -0.40f, 0.58f, -MathF.PI / 2f, 0.1f);
@@ -465,6 +469,9 @@ public partial class DetailedUnits
                 hit = finisher
                     ? G(-0.50f, 0.40f, A(-1.2f, 0.0f, -0.15f, 1f, -1.3f), A(-0.4f, 0.45f, 0.30f, 0.7f), 0.62f, 0.24f)
                     : G(-0.50f, 0.28f, A(-1.45f, 0.0f, -0.15f, 1f, -1.57f), A(-0.4f, 0.45f, 0.30f, 0.7f), 0.52f, 0.16f);
+                return;
+            case Strike.Lance:
+                LanceStrokes(stroke, finisher, out ready, out wound, out hit);
                 return;
             case Strike.Throw:
                 ready = G(0.20f, 0.05f, A(-0.9f, 0.30f, 0.20f, 0.6f, -2.6f), A(-0.70f, 0.20f, -0.20f, 0.6f), 0.26f);
@@ -924,6 +931,8 @@ public partial class DetailedUnits
             j.Turn += 0.22f * look * still * (1f - m.Fight);
             j.Tilt += 0.03f * shift * still;
         }
+        // On a beast's shoulders (DetailedUnits.Centaurs.cs).
+        if (m.Ride.On && m.Death == null) Riding(sk, in m, time, id, ref j, ref g);
         // The walking dead, and a shade adrift (DetailedUnits.Dead.cs).
         if (adrift) Drift(sk, in m, time, id, ref j);
         else if (shambles) Slouch(sk, in m, time, id, ref j);
@@ -935,6 +944,7 @@ public partial class DetailedUnits
         {
             var st = Striking(in m, sk.Shield == free, rig.Pipe, time, id, ref feel);
             float f = m.Fight;
+            if (m.Style == Strike.Lance) AtFoe(ref st, 1f + 0.3f * still);
             j.Twist = Mix(j.Twist, wside * st.Twist, f);
             j.Lean = Mix(j.Lean, st.Lean * rig.Lean, f);
             j.Roll = Mix(j.Roll, wside * st.Roll, f);
@@ -1027,16 +1037,16 @@ public partial class DetailedUnits
         // Binding a wound, a torch in its hand, searching a ruin, down behind the battlements (DetailedUnits.Chores.cs).
         if (m.Chore.Any && m.Death == null && m.Down == null && !fours && sk.HasLegs) ChoreSkel(sk, rig, in m, time, id, ref j, ref feel);
         // Its nerve going, or gone (DetailedUnits.Panic.cs).
-        if (m.Ail.Any && m.Death == null && m.Down == null && !fours && sk.HasLegs) AilSkel(rig, sk, in m, time, id, still, ref j, ref g, ref feel);
-        if (m.Fright.Any && m.Death == null && !fours && sk.HasLegs) PanicSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
+        if (m.Ail.Any && m.Death == null && m.Down == null && !fours && sk.Stands) AilSkel(rig, sk, in m, time, id, still, ref j, ref g, ref feel);
+        if (m.Fright.Any && m.Death == null && !fours && sk.Stands) PanicSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
         // Stood its ground until it has taken root (DetailedUnits.Rooting.cs).
         if (m.Rooted > 0f && m.Death == null && !fours && sk.HasLegs) RootSkel(rig, sk, in m, time, id, still, ref j, ref feel);
         // Become something else (DetailedUnits.Arrivals.cs).
         if (m.Evolve > 0f && m.Death == null && !fours && sk.HasLegs) EvolveSkel(rig, sk, in m, time, id, ref j, ref feel);
         // Held by a web, by roots or by the sand under it (DetailedUnits.Snares.cs).
-        if (m.Snare.Any && m.Death == null && !fours && sk.HasLegs) SnareSkel(rig, sk, in m, time, id, phase, ref j, ref g, ref feel);
+        if (m.Snare.Any && m.Death == null && !fours && sk.Stands) SnareSkel(rig, sk, in m, time, id, phase, ref j, ref g, ref feel);
         // On fire (DetailedUnits.Burns.cs).
-        if (m.Burn.Any && m.Death is null or { Seconds: <= 0f } && !fours && sk.HasLegs) BurnSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
+        if (m.Burn.Any && m.Death is null or { Seconds: <= 0f } && !fours && sk.Stands) BurnSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
         // A boss's telegraphed move, over all of that.
         if (!fours) AimMove(sk, rig, in m, time, id, ref j, ref g, ref feel);
         if (fours) OnAllFours(sk, rig, in m, time, id, phase, in gait, ref j, ref g, ref feel);
@@ -1071,6 +1081,7 @@ public partial class DetailedUnits
         if (m.Burn.Dead && m.Death is { Seconds: > 0f } burnt && !fours && sk.HasLegs) PyreSkel(sk, in m.Burn, burnt, time, id, ref j);
         if (m.Down != null && !fours && sk.HasLegs && !rig.Tail && sk.Rider < 0) DownSkel(sk, in m, in standing, time, id, ref j, ref feel);
         if (m.Asleep && m.Death is { } bed) SleepSkel(bed, time, id, ref j);
+        if (m.Ride.On) Seated(sk, in m, in standing, time, id, ref j, ref g, ref feel);
         if (Bend) Exercise(sk, time, ref j);
         if (Splay > 0f)
         {
@@ -1603,7 +1614,10 @@ public partial class DetailedUnits
     /// <summary>Draws a rigged unit (see <see cref="Add"/>).</summary>
     private void AddSkel(Rig rig, Skel sk, Level level, Vector3 pos, float yaw, Color team, in Motion m, float time, int id)
     {
-        if (!_puppets.TryGetValue(id, out var puppet)) _puppets[id] = puppet = new Puppet { Frame = -10, Phase = Chance(id, 7) * MathF.Tau };
+        // A centaur's upper body keeps its own pose, beside its beast's.
+        Puppet? puppet;
+        if (_mount.On) puppet = _puppets[id].Man ??= new Puppet { Frame = -10 };
+        else if (!_puppets.TryGetValue(id, out puppet)) _puppets[id] = puppet = new Puppet { Frame = -10, Phase = Chance(id, 7) * MathF.Tau };
         bool fresh = puppet.Frame != _frameNo - 1 || !Same(puppet.Rig, rig), again = puppet.Frame == _frameNo;
         // Its legs go round as fast as the ground goes by.
         var gait = rig.Shambles ? ShambleAt(sk, m.Speed) : GaitAt(sk, m.Speed);
@@ -1661,7 +1675,7 @@ public partial class DetailedUnits
             puppet.HandAt = pose.Parry < 0.03f ? hand : hand.Lerp(puppet.HandAt, keep);
             puppet.MeetAt = pose.Meet < 0.03f ? meet : meet.Lerp(puppet.MeetAt, keep);
         }
-        if (!again) CountMove(puppet, in m);
+        if (!again && !_mount.On) CountMove(puppet, in m);
         if (sk.Winged) Beat(sk, puppet, ref pose, again, fresh, id);
         if (sk.Rider >= 0) CountRider(sk, puppet, ref pose, in m, again, fresh);
         _held = (m.Held0, m.Held1, m.Death == null ? m.Hold0 : 0f, m.Death == null ? m.Hold1 : 0f);
@@ -1671,7 +1685,7 @@ public partial class DetailedUnits
         if (trade) GripTool(sk, puppet, in m, in pose);
         if (!again) Clutch(puppet, sk, in m, burdened || trade && puppet.Trade!.On > 0f, fresh, id);
         if (puppet.Clutch > 0f && !burdened && !(trade && puppet.Trade!.On > 0f) && m.Hold0 + m.Hold1 <= 0f) HoldWound(puppet, sk, in m, pos, yaw, id);
-        if (m.Burn.Fire > 0f && !burdened && sk.HasLegs) PatFlames(sk, in m, pos, time, id, again);
+        if (m.Burn.Fire > 0f && !burdened && sk.Stands) PatFlames(sk, in m, pos, time, id, again);
         if (_getting.Up > 0f) PlantHands(sk, in m, pos, yaw);
         if (m.Climb.Grip > 0f && m.Death == null) GripFace(sk, in m.Climb, pos, yaw);
         _afloat = m.Swim > (m.Death == null ? 0f : 0.3f) && !rig.Fours && (sk.HasLegs || rig.Tail) && sk.Rider < 0 ? Afloat(rig, Math.Clamp(m.Swim, 0f, 1f), m.Death == null ? m.Water : m.Water - m.Sunk) : default;
@@ -1686,7 +1700,7 @@ public partial class DetailedUnits
         if (burdened) AddBurden(sk, level, puppet, in m, in hands, pos, yaw, team, again);
         if (trade) AddTool(sk, level, puppet, in m, in hands, pos, yaw, team, time, id, again);
         if (rig.Bare && m.Chore.Laid > 0f) AddLaid(rig, sk, level, in m.Chore, in hands, grip, pos, yaw, team, id);
-        if (!again && (m.Burn.Any || m.Snare.Any && m.Death == null)) AddTie(rig, sk, in m, id, in hands);
+        if (!again && !_mount.On && (m.Burn.Any || m.Snare.Any && m.Death == null)) AddTie(rig, sk, in m, id, in hands);
         if (!again && m.Rooted > 0f && m.Death == null && sk.HasLegs) TakenRoot.Add(BodyOf(sk, default, id, in hands));
         // The arrow or bolt it has ready.
         if (!again)
@@ -1739,7 +1753,9 @@ public partial class DetailedUnits
     {
         (grip, blade, hands) = (default, default, default);
         Span<Vector3> fist = stackalloc Vector3[2];
-        var heading = M3.Heading(yaw + j.Yaw);
+        // (A centaur's upper body stands on its beast's shoulders, whichever way those are turned.)
+        bool mounted = _mount.On;
+        var heading = mounted ? _mount.Root : M3.Heading(yaw + j.Yaw);
         // Where its weapon hand goes to ward, and where its weapon meets a foe's, in its own frame.
         float parry = Math.Clamp(j.Parry, 0f, 1f), meets = Math.Clamp(j.Meet, 0f, 1f);
         if (parry > 0.001f) handAt = heading.T().Of(handAt - pos);
@@ -1747,7 +1763,12 @@ public partial class DetailedUnits
         var root = heading;
         var at = pos;
         float headSeconds = -1f;
-        if (death is { } sunk && _afloat.Over > 0f) Sink(rig, sk, sunk, heading, ref root, ref at);
+        if (mounted)
+        {
+            // Its beast carries it, alive or falling.
+            if (death is { HeadOff: true, Seconds: > 0f } struck) headSeconds = struck.Seconds;
+        }
+        else if (death is { } sunk && _afloat.Over > 0f) Sink(rig, sk, sunk, heading, ref root, ref at);
         else if (death is { } d && d.Seconds > 0f)
         {
             // Over about its heels (falling back), its toes (falling forward) or its side, coming to rest on its
@@ -2035,12 +2056,14 @@ public partial class DetailedUnits
             {
                 // Struck off: it flies on its own, tumbling, not falling with the body.
                 var neck = rig.Pivots[p];
+                var (flat, ground) = (heading, pos);
+                if (mounted) (flat, ground, neck.Y) = (_mount.Flat, _mount.Ground, neck.Y + _mount.Lift);
                 var (up, forward, spin) = HeadFlight(headSeconds, neck.Y);
                 if (Wounds) Stumps.Add((_goreOf, o, root.Of((above >= 0 ? turn[above] : turn[p]).Of(0f, 1f, 0f)), headSeconds));
-                m = heading;
+                m = flat;
                 m.TurnX(spin);
                 m.TurnZ(spin * 0.37f);
-                o = pos + heading.Of(neck.X, neck.Y + up, neck.Z + forward);
+                o = ground + flat.Of(neck.X, neck.Y + up, neck.Z + forward);
             }
             else if (above >= 0 && level.Skinned)
             {

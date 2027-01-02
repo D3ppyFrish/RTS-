@@ -788,6 +788,8 @@ public partial class DetailedUnits
             }
         }
         if (b.Armed && RiderArms) AimSaddle(b, in m, time, id, phase, in pace, ref j, ref g, ref feel);
+        // A centaur with arms of its own brings their weapon's side round to its foe: most for a bow, which is drawn side on.
+        if (rig.Man != null && RiderArms) j.Yaw -= rig.ManSide * (b.Blow == BeastBlow.Loose ? 0.38f : 0.14f) * m.Fight * still;
         if (taken > 0f) AimBeastMove(rig, b, in m, time, id, taken, ref j, ref g, ref feel);
         // A blow stopped on a rider's shield, or a centaur's: braced behind it, and rocked back as it lands.
         if ((m.Guard > 0f || m.Jolt > 0f) && (b.Rider >= 0 || b.Upright))
@@ -1306,14 +1308,14 @@ public partial class DetailedUnits
         $"beast_canters={_beastGaits[2]} beast_gallops={_beastGaits[3]} beast_blows={_beastBlows} beast_falls={_beastFalls} " +
         $"beast_riders={Riders} rider_blows={_riderBlows} centaurs={Centaurs} centaur_blows={_centaurBlows} beast_waddles={_beastWaddles} " +
         $"beast_heads={BeastHeads} head_bites={_headBites} head_turns={_headTurns} head_quarrels={_headQuarrels} head_falls={_headFalls} " +
-        $"two_legged={TwoLegged} two_leg_walks={_twoLegWalks} two_leg_runs={_twoLegRuns} rider_tails={RiderTails} {DescribeSaddles()}";
+        $"two_legged={TwoLegged} two_leg_walks={_twoLegWalks} two_leg_runs={_twoLegRuns} rider_tails={RiderTails} {DescribeSaddles()} {DescribeCentaurs()}";
 
     /// <summary>A frame begins: the beasts counted in the last one are those drawn.</summary>
     private void BeginBeasts()
     {
         (Beasts, Riders, Centaurs, BeastHeads, TwoLegged, RiderTails) = (_beastsNow, _ridersNow, _centaursNow, _headsNow, _twoLeggedNow, _riderTailsNow);
         _beastsNow = _ridersNow = _centaursNow = _headsNow = _twoLeggedNow = _riderTailsNow = 0;
-        (ArmedRiders, _riderArmsNow) = (_riderArmsNow, 0);
+        (ArmedRiders, _riderArmsNow, _menNow) = (_riderArmsNow, 0, 0);
     }
 
     private void AddBeast(Rig rig, Beast b, Level level, Vector3 pos, float yaw, Color team, in Motion m, float time, int id)
@@ -1395,6 +1397,7 @@ public partial class DetailedUnits
         PlaceBeast(rig, b, level, pos, yaw, team, in pose, in puppet.Beast, m.Death, id, again ? null : puppet);
         if (armed && !again && Streaks && level.Skinned && b.Holds) Streaking(puppet, in m, puppet.Grip, puppet.Blade, b.ItemReach, b.RiderTall, fresh);
         if (armed && b.Draws) AddSabre(b, level, team, again);
+        if (HasMan(rig, level)) AddMan(rig, b, level, yaw, team, in m, in pace, pose.Yaw, time, id, again);
     }
 
     /// <summary>The steepest a beast's back tips to keep the feet of one end on the ground (a slope: rise over run).</summary>
@@ -1572,6 +1575,11 @@ public partial class DetailedUnits
             turn[b.Head] = head;
             joint[b.Head] = neckAt + neck.Of(b.Skull - b.NeckAt);
         }
+        // A centaur's own body stands on its shoulders in place of that neck and head (DetailedUnits.Centaurs.cs).
+        bool man = HasMan(rig, level);
+        if (man)
+            _mount = (false, root.Times(fore), at + root.Of(waist + fore.Of(new Vector3(0f, rig.ManLift, 0f) - b.Waist)), heading, pos, rig.ManLift,
+                MathF.Asin(Math.Clamp(-fore.Yz, -1f, 1f)), MathF.Asin(Math.Clamp(fore.Yx, -1f, 1f)));
         if (b.Tail >= 0)
         {
             var tail = hind;
@@ -1654,6 +1662,7 @@ public partial class DetailedUnits
         bool tinted = Splay > 0f || Bend;
         for (int p = 0; p < parts; p++)
         {
+            if (man && (p == b.Neck || p == b.Head)) continue;
             var m = root.Times(turn[p]);
             var o = at + root.Of(joint[p]);
             // What is left of a tail that was shed: a stump, raw at first.

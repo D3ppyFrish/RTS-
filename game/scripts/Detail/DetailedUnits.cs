@@ -48,6 +48,8 @@ public enum Strike
     Hoe,
     /// <summary>Work: fishing, the rod held out and jigged now and then.</summary>
     Fish,
+    /// <summary>A lance in the hand of one well above its foe (a centaur's): driven in from the hip, stabbed down over the shoulder, or low, leaning out after it.</summary>
+    Lance,
     /// <summary>A healer tending the hurt: the staff lifted as the light gathers, then an open hand held out to the one it heals.</summary>
     Tend,
     /// <summary>
@@ -116,6 +118,15 @@ public sealed class RigDef
     /// how big (w), or 0 for none (DetailedUnits.Burdens.cs).
     /// </summary>
     public Vector4 Basket;
+    /// <summary>
+    /// For a centaur, the model of its upper body (see <c>DetailedUnits.Centaurs.cs</c>): a person's bones from the waist
+    /// up, modelled in the same place as on the whole, drawn on the beast's shoulders in place of the beast's neck and head.
+    /// </summary>
+    public string? Man;
+    /// <summary>It is such an upper body: no legs of its own, and everything else a person does.</summary>
+    public bool OnBeast;
+    /// <summary>The lowest of it in its file, in sculpt units, which is taken for the ground: two models made in one place are put together by this.</summary>
+    internal float Floor;
     /// <summary>Whether far out it is drawn in voxels four units across, for a model with no plain one (<see cref="UnitModels"/>).</summary>
     public bool Far;
     /// <summary>The file an imported model comes from, so it can be cut into limbs (see <see cref="Sculpted.CutLimbs"/>).</summary>
@@ -251,6 +262,9 @@ public partial class DetailedUnits : Node3D
         public bool Shambles;
         /// <summary>A fish's tail in place of legs (<see cref="RigDef.Tail"/>).</summary>
         public bool Tail;
+        /// <summary>A centaur's upper body (<see cref="RigDef.Man"/>), the side its weapon is on (-1 or 1), and how far above the beast's ground its own is (metres).</summary>
+        public string? Man;
+        public float ManSide = 1f, ManLift;
         /// <summary>The side (+1 or -1 along x) its weapon arm is on, and the side of the leg that leads the walk (<see cref="Role.LegA"/>).</summary>
         public float WeaponSide = 1f, LegSide = -1f;
         /// <summary>How high its hips are (metres); 0 with no legs of its own.</summary>
@@ -444,6 +458,9 @@ public partial class DetailedUnits : Node3D
                 Ship = def.Ship,
                 Maw = def.Maw,
             };
+            if (def.OnBeast && rig.Skel is { } seated) (seated.OnBeast, seated.LegLength) = (true, 0.5f * seated.Height);
+            if (def.Man is { } man && Sculpted.Rigs.TryGetValue(man, out var upper) && upper.Bones is { } bonesOfMan)
+                (rig.Man, rig.ManSide, rig.ManLift) = (man, SideOf(bonesOfMan.Weapon), (upper.Floor - def.Floor) * Sculpt.UnitSize);
         }
         else if (Hand(model) is { } grids)
         {

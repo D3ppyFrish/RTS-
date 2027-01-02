@@ -31,7 +31,9 @@ upper arm and forearm of the one with its weapon, the weapon in that hand, and t
 with what shield it has (find_arms). Where those are in a model is told by ARMS below, as points read off its mesh: a
 rider is small, and its arms lie along its body, its cloak and its mount's neck. Its legs stay the beast's, as they
 grip it, and the beast's back bends behind the saddle rather than under it. A centaur (`torso`)
-is found the same way, but its body from the waist up is the beast's own neck and its head the beast's head.
+is found the same way, but its body from the waist up is the beast's own neck and its head the beast's head. Those are
+for when it is seen from further off: up close that body is a person's, a model and a rig of its own (NAME_man, made
+by restyle/centaurs.py and rig-lowpoly.py), and the beast is drawn without its neck and head.
 
 A beast that carries a howdah or a cabin with its crew (the war mammoth, the swamp leviathan: `load` in BEASTS) has
 that taken off it first (find_load): what is thin is not the beast's own body, and of that the load is what stands
@@ -980,6 +982,13 @@ def export(name, out):
     for suffix in ('', '_lite'):
         T, C = low.loadmesh(f'{LOW}/{name}{suffix}.msh.gz')
         part, inv = tri_parts(T, P, near)
+        man = f'{LOW}/{name}_man{suffix}.msh.gz'
+        if 'torso' in BEASTS.get(name, {}) and os.path.exists(man):
+            # its own body is a model by itself too (restyle/centaurs.py), whose triangles are the last of its own: all of
+            # those are that, its breast down inside the beast's too, and nothing else is, so that it can be left out
+            own = np.arange(len(part)) >= len(part) - len(low.loadmesh(man)[0])
+            part[own & ~np.isin(part, (NECK + 1, HEAD + 1))] = NECK + 1
+            part[~own & np.isin(part, (NECK + 1, HEAD + 1))] = FORE + 1
         # too small a scrap to be kept apart but for being known: the rein out of the hand that leaves it
         if 'rein' in info: part[inside(T, info['rein']) | (part == RWEAPON + 1) & (T.mean(1)[:, 2] * S > J[RWEAPON][0][2] + 0.07 * info['height'])] = FORE + 1
         W, radius = weights(T, part, inv, J, notes.append, info['above'])

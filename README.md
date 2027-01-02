@@ -57,6 +57,7 @@ scripts/ui-climbers-screenshots.sh    # scripted climbing: soldiers drawn going 
 scripts/ui-arrivals-screenshots.sh    # scripted arrivals: recruits out of a door that opens, skeletons and a treant out of the ground, knights made, a jump aboard and ashore; none with --arrivals=off
 scripts/ui-trades-screenshots.sh      # scripted trades: farmers mowing and hoeing, craftsmen at the benches, fishers, quarrymen and foresters out at their posts
 scripts/ui-cavalry-screenshots.sh     # scripted cavalry: lancers charging knights, outriders with sabres, the Orcs' riders, each with arms of its own; none with --rider-arms=off
+scripts/ui-centaurs-screenshots.sh    # scripted centaurs: lancers charging knights and archers at spearmen, each with an upper body on a person's bones; none with --rider-arms=off
 scripts/ui-elbows-screenshots.sh      # scripted crowding: catapults, riders and men round a giant make room for each other as drawn, and step aside; none with --elbows=off
 scripts/ui-chores-screenshots.sh      # scripted soldiers between fights: torches thrown at houses, a ruin gone over, wounds bound, standing easy; none with --chores=off
 scripts/ui-wading-screenshots.sh      # scripted wading: soldiers drawn wading a channel, a scale guard and merfolk swimming it, a fight in the water
@@ -1650,7 +1651,7 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   rears with its rider sitting tall. A centaur (`torso` in `BEASTS`, `Beast.Upright`) has a beast's bones and no
   more: its own body from the waist up is the neck, carried upright over its stride and leaning into a run;
   the lancer draws back, turns and throws itself forward behind the point (`BeastBlow.Thrust`), the archer
-  turns side on and leans back to draw (`BeastBlow.Loose`). `print` adds `beast_riders` and `centaurs` (those drawn on
+  turns side on and leans back to draw (`BeastBlow.Loose`); up close that body is a person's (below). `print` adds `beast_riders` and `centaurs` (those drawn on
   their bones in the last frame) and `rider_blows` and `centaur_blows` (frames one was drawn in a blow); the
   beasts script has a lancer, a wolf rider and a centaur lancer in its fight and its paces.
 - **Riders' arms** (`Detail/DetailedUnits.Saddle.cs`, `Detail/DetailedUnits.Sabres.cs`): a rider used to be one piece
@@ -1675,6 +1676,24 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   frames one was drawn with its weapon levelled in a charge (`rider_charges`), cutting (`rider_cuts`), stabbing
   (`rider_stabs`), warding (`rider_wards`) and having a blow stopped (`rider_stops`), and `sabres_drawn` and
   `sabres_sheathed`; `scripts/ui-cavalry-screenshots.sh` checks them.
+- **Centaurs' upper bodies** (`Detail/DetailedUnits.Centaurs.cs`): a centaur was the Settlers' horse rider grown into
+  one beast, in boxes, and struck with its whole upper body because it had no arms to do it with. Both are new models,
+  put together by `scripts/restyle/centaurs.py` from two that have bones: the deer's body and legs, made a horse's, and
+  the Elves' worker from the belt up, bare-chested, on a breast of his own that goes down inside the horse's. Each is
+  written twice in the same voxel grid: `NAME`, all of it, for far off and for the horse's bones
+  (`scripts/rig-beast.py`), and `NAME_man`, the upper body alone, for a person's (`scripts/rig-lowpoly.py`; `RigDef.Man`,
+  `OnBeast`). Up close the horse is placed first, without its neck and head, and the man is then drawn on its shoulders
+  by the same code as anybody on foot (`AddMan`, `_mount`), so he does all that they do: the archer reaches over his
+  shoulder for an arrow, lays it to the string and draws with his horse turned side on; the lancer stabs from under the
+  arm, over his shoulder and leaning out low (`Strike.Lance`, `LanceStrokes`), couches his lance in a charge, and wards
+  blows off and has his own stopped, steel sparking on steel. He has no hips to move, so what a man on foot does with
+  those he does at the waist (`Seated`), upright for the most part however the horse rears and plunges under him, leaning
+  into a gallop. Standing, he looks out from under his hand, pats his flank, turns right round to see behind him
+  (`AtItsEase`). He holds his wounds, doubles over when his nerve breaks, hacks at the roots that hold his legs, beats
+  at flames, and is brought down with the horse: knocked over he props himself up on an arm till it has its legs under
+  it, and killed he lies along the ground with it (`LiesWithIt`). All of it is a look. `--rider-arms=off` draws both in
+  one piece. `print` adds `centaur_men`, `centaur_draws`, `centaur_thrusts`, `centaur_wards` and `centaur_stops`;
+  `scripts/ui-centaurs-screenshots.sh` checks them.
 - **Elbow room and footwork** (`UnitRenderer.Elbow.cs`, `Detail/DetailedUnits.Bodies.cs`): the rules keep any two
   units 0.7 blocks apart, whatever they are, so a horse two blocks long or a catapult was drawn standing in the next
   one, and men in a fight in each other. Near the camera (46 metres) each is now drawn a little off its place, as far
@@ -1801,7 +1820,8 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   lancer his horse rider grown into one beast (`centaurify`: the horse's neck and head gone, the rider's upper body set
   down over its chest; a short bow and quiver, a pale coat with a lance and hide shield);
   `scripts/ui-restyle-citystates-screenshots.sh` stands the twelve in a row. (Those are the voxel models; the low-poly
-  goblins, ogres, kobolds, troll and merfolk the game draws by default are `scripts/restyle/reshape.py`'s, below.)
+  goblins, ogres, kobolds, troll and merfolk the game draws by default are `scripts/restyle/reshape.py`'s, below, and
+  the centaurs `scripts/restyle/centaurs.py`'s.)
   The monsters come from `scripts/restyle/monsters.py`, every one but Sawyer's stone giant sculpted at the Meshy scale
   with `mounts.py`'s Painter: the wolf and wild boar are the Orcs' wolf and war boar bare (`mounts.wolf`, `mounts.boar`;
   short tusks), the red deer a russet stag after the fey's, the shade stalker and blight hound bigger wolves (blue-black,
@@ -1824,8 +1844,7 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   own colours, the owner's magenta and the lit colours kept (each lit speck keeps at least its nearest triangle). The
   voxel copy (`game/models/lowpoly/NAME.vox.gz`) stays as it is, cut into limbs as before and drawn far away; `MODELS`
   in the script lists what each needs (lit colours, glowing boxes, triangles, smoothing). These are the
-  city-states' centaurs, the caravan, pack pony and cart, the cave wyrm,
-  blight horror, dusk warden, stone giant and the hydra (`scripts/restyle/boxmodels.py` reads its boxes out of
+  caravan, pack pony and cart, the cave wyrm, blight horror, dusk warden, stone giant and the hydra (`scripts/restyle/boxmodels.py` reads its boxes out of
   `UnitModels.cs` into a voxel copy four times finer first). The werewolf is the low-poly gnoll made over by
   `scripts/restyle/werewolf.py` (a third as tall again, the flail gone, grey fur, a dark mane, lit silver eyes) and
   rigged as the gnoll is. Run `voxel-lowpoly.py` again whenever one of those voxel copies is made again.

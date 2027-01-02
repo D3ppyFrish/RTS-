@@ -46,7 +46,7 @@ public partial class DetailedUnits
                 found = new Fighter(s.Item[w] == Held.Rod, shield, s.Height * u, arm * u, s.ItemReach[w] * u, SideOf(w),
                     s.Shoulder[w].Y * u, Math.Abs(s.Shoulder[w].X) * u);
             }
-            else if (def?.Beast is { } beast) found = FromTheSaddle(beast);
+            else if (def?.Beast is { } beast) found = FromTheWaist(def) ?? FromTheSaddle(beast);
             Fighters[model] = found;
         }
         fighter = found ?? default;
@@ -67,7 +67,7 @@ public partial class DetailedUnits
 
     /// <summary>A blow as it is stopped: short of where it would have landed, the body not yet thrown all the way into it.</summary>
     private static Guard2 StoppedAt(in Guard2 wound, in Guard2 hit, Strike style) =>
-        Guard2.Between(wound, hit, style == Strike.Thrust ? ThrustStopShare : StopShare);
+        Guard2.Between(wound, hit, style is Strike.Thrust or Strike.Lance ? ThrustStopShare : StopShare);
 
     /// <summary>
     /// A blow that was stopped (<see cref="Motion.Stopped"/>), <paramref name="m"/>.Since seconds on: held on what

@@ -191,7 +191,8 @@ public partial class DetailedUnits
         var head = sk.Head >= 0 ? at + root.Of(joint[sk.Head] + turn[sk.Head].Of(sk.Snout - sk.Neck)) : torso;
         int arm = HurtSide(_goreOf, BodyPart.Arms), leg = HurtSide(_goreOf, BodyPart.Legs);
         var elbow = sk.HasArm[arm] ? at + root.Of(joint[sk.Arm[arm].Lower]) : torso;
-        var knee = sk.HasLegs ? at + root.Of(joint[sk.Leg[leg].Lower]) : torso;
+        // (A centaur's are its beast's, placed just before.)
+        var knee = sk.HasLegs ? at + root.Of(joint[sk.Leg[leg].Lower]) : _mount.On && _woundsAt.TryGetValue(_goreOf, out var beast) ? beast.Leg : torso;
         _woundsAt[_goreOf] = (_frameNo, head, torso, elbow, knee);
     }
 
@@ -278,7 +279,7 @@ public partial class DetailedUnits
         bool arm = m.Gut < 0.15f && HurtSide(id, BodyPart.Arms) == sk.Weapon;
         float hurt = arm ? m.Maimed : m.Gut;
         bool idle = hurt > 0.15f && m.Death == null && m.Fight < 0.3f && m.Guard < 0.2f && m.Jolt < 0.1f && m.Flourish < 0.1f && m.Hold0 + m.Hold1 <= 0f && m.Tumble <= 0f
-            && m.Swim <= 0f && m.Kneel + m.Bound <= 0f && m.Climb.Grip <= 0f && !m.Jelly.Held && !burdened && sk.HasArm[free] && sk.Item[free] == Held.Nothing && sk.HasLegs;
+            && m.Swim <= 0f && m.Kneel + m.Bound <= 0f && m.Climb.Grip <= 0f && !m.Jelly.Held && !burdened && sk.HasArm[free] && sk.Item[free] == Held.Nothing && sk.Stands;
         puppet.Clutch = fresh ? idle ? 1f : 0f : Mathf.MoveToward(puppet.Clutch, idle ? 1f : 0f, _delta * (idle ? 2.4f : 5f));
         if (idle) puppet.ClutchArm = arm;
         if (m.Death != null) return;
