@@ -731,7 +731,7 @@ public partial class Hud : CanvasLayer
             _foodRateLabel.MouseFilter = Control.MouseFilterEnum.Pass;
             _stockLabels[(int)good].GetParent().AddChild(_foodRateLabel);
         }
-        _manaLabel = Stat(row, UiIcons.Get("mana"), "Mana: channelled from crystal at your shrines (the Fey: from the woods round their fairy rings), and spent on spells (and the Fey's wisps and enchanters)");
+        _manaLabel = Stat(row, UiIcons.Get("mana"), "Mana: channelled from crystal at your shrines, which draw a little from the ground without it (the Fey: from the woods round their fairy rings), and spent on spells (and the Fey's wisps and enchanters)");
         _honourLabel = Stat(row, UiIcons.Get("honour"), "Clan honour: earned by contracts (assassinating rival workers, casters and heroes, " +
             "sabotage, scouting rival town halls, clearing wild lairs), lost when a building of yours falls or is taken or your hero dies, " +
             "and spent on the master ninja and the Moonless Night");
@@ -1310,7 +1310,8 @@ public partial class Hud : CanvasLayer
             else if (def.Kind == BuildingKind.Shrine)
                 b.TooltipText = $"Right click it with a worker: they bring it crystal from storage, and it channels each crystal " +
                                 $"into {def.Mana} mana in {def.ChannelTicks / Simulation.TicksPerSecond} seconds. Spells cost mana. " +
-                                "Crystal grows on the cavern walls: send workers to dig it. Automatic workers keep it once you have crystal.";
+                                "Crystal grows on the cavern walls: send workers to dig it. Automatic workers keep it once you have crystal." +
+                                (def.Draw > 0 ? $" With no crystal it draws {def.Draw} mana from the ground every {def.ChannelTicks / Simulation.TicksPerSecond} seconds on its own." : "");
             if (def.Kind == BuildingKind.Workshop)
             {
                 string takes = Goods.Name(def.Takes).ToLowerInvariant(), makes = Goods.Name(def.Makes).ToLowerInvariant();
@@ -6774,7 +6775,9 @@ public partial class Hud : CanvasLayer
             else if (b.Def.Kind == BuildingKind.Shrine)
                 parts.Add(b.SmeltTicks > 0
                     ? $"channelling a crystal {100 - 100L * b.SmeltTicks / Math.Max(1, b.Def.ChannelTicks)}% ({b.Def.Mana} mana each)"
-                    : $"no crystal to channel ({b.Def.Mana} mana each; dig crystal in the caverns)");
+                    : b.Def.Draw > 0
+                        ? $"drawing {b.Def.Draw} mana from the ground {100 - 100L * b.DrawTicks / Math.Max(1, b.Def.ChannelTicks)}% (crystal gives {b.Def.Mana} each; dig it in the caverns)"
+                        : $"no crystal to channel ({b.Def.Mana} mana each; dig crystal in the caverns)");
             text.Append(string.Join("    ", parts));
             if (b.Def.Storage || (b.Def.Kind is BuildingKind.Smelter or BuildingKind.Shrine or BuildingKind.Workshop or BuildingKind.Orchard && b.Def.Nature == null))
             {

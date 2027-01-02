@@ -164,6 +164,8 @@ namespace Rts.Game;
 ///                         --downs=off leaves units knocked off their feet standing where they are (UnitRenderer.Downs.cs); --lab-down=SECONDS is how long --lab=down has each down
 ///                         --panic=off leaves units whose nerve breaks walking away as if nothing were the matter (UnitRenderer.Panic.cs)
 ///                         --ails=off only turns those off balance from side to side, and shows nothing on the winded, the sick, the cold and the blinded (UnitRenderer.Ails.cs)
+///                         --chores=off leaves soldiers standing between fights: no wounds bound, torches thrown, doors kicked in or talk (UnitRenderer.Chores.cs)
+///                         --hunters=off leaves hunters without a bow, standing by the deer until it drops, its meat gone into a sack (UnitRenderer.Hunters.cs)
 ///                         --snares=off shows nothing on units caught in a web and only a wobble on those held by roots (UnitRenderer.Snares.cs)
 ///                         --hive=off leaves the Deepfolk walking out of the ground they burst from and only shuddering as they molt (UnitRenderer.Hive.cs)
 ///                         --rooting=off leaves treants that take root just standing there (UnitRenderer.Rooting.cs)
@@ -174,6 +176,8 @@ namespace Rts.Game;
 ///                         --tails=off holds tails (the lizardfolk's, ratfolk's, dragon's) as the models have them, and a shed one is just gone (Detail/DetailedUnits.Tails.cs)
 ///                         --moves=off shows bosses' telegraphed moves only as the ring on the ground, not in their bodies
 ///                         --maws=off draws the rockmaws as the plain model sinking into the ground (Detail/DetailedUnits.Maws.cs)
+///                         --rider-arms=off draws riders in one piece from the saddle up, as before their arms were their own
+///                         --sabres=off leaves the outriders with the empty hands they are modelled with
 ///                         --astride=off holds a rider astride a neck (the giant rider's orc) as the model has him
 ///                         --crawlers=off does the same for those on many legs (the Deepfolk, the giant spider and crab)
 ///                         (see Detail/DetailedUnits.Beasts.cs)
@@ -879,10 +883,14 @@ public partial class Main : Node3D
         UnitRenderer.Arrivals = !(_args.TryGetValue("arrivals", out var arrivalsArg) && arrivalsArg == "off");
         // --ails=off: units off balance only turn from side to side, and nothing shows the winded, the sick, the cold and the blinded.
         UnitRenderer.Ails = !(_args.TryGetValue("ails", out var ailsArg) && ailsArg == "off");
+        // --chores=off: soldiers only stand, march and fight.
+        UnitRenderer.Chores = !(_args.TryGetValue("chores", out var choresArg) && choresArg == "off");
         // --panic=off: units whose nerve breaks just walk away, and nobody wavers.
         UnitRenderer.Panics = !(_args.TryGetValue("panic", out var panicArg) && panicArg == "off");
         // --trades=off: workers at every trade with what their models hold, in the three motions there were.
         Detail.DetailedUnits.Trades = !(_args.TryGetValue("trades", out var tradesArg) && tradesArg == "off");
+        // --hunters=off: hunters have no bow, and bring a deer home in a sack.
+        UnitRenderer.Hunting = !(_args.TryGetValue("hunters", out var huntersArg) && huntersArg == "off");
         // --fields=off: farms are bare soil, and their farmers stand at the edge.
         FieldRenderer.On = !(_args.TryGetValue("fields", out var fieldsArg) && fieldsArg == "off");
         // --posts=off: fishers, foresters, quarrymen and miners stay by the wall of the building they work at.
@@ -895,6 +903,10 @@ public partial class Main : Node3D
         Detail.DetailedUnits.Tails = !(_args.TryGetValue("tails", out var tailsArg) && tailsArg == "off");
         // --moves=off: bosses stand on guard as they wind up their telegraphed moves, only the ring on the ground to say so.
         Detail.DetailedUnits.Moves = !(_args.TryGetValue("moves", out var movesArg) && movesArg == "off");
+        // --rider-arms=off: riders in one piece from the saddle up, arms, lance and all.
+        Detail.DetailedUnits.RiderArms = !(_args.TryGetValue("rider-arms", out var riderArmsArg) && riderArmsArg == "off");
+        // --sabres=off: outriders with nothing in their hands.
+        Detail.DetailedUnits.Sabres = Detail.DetailedUnits.RiderArms && !(_args.TryGetValue("sabres", out var sabresArg) && sabresArg == "off");
         // --astride=off: a rider astride a neck (the giant rider's orc) held as the model has him.
         Detail.DetailedUnits.Astride = !(_args.TryGetValue("astride", out var astrideArg) && astrideArg == "off");
         _unitRenderer = new UnitRenderer();
@@ -1051,6 +1063,7 @@ public partial class Main : Node3D
         _combatRenderer.Control = _control; // the power's ring under the mouse (CombatRenderer.Powers.cs)
         _match.AddChild(_control);
         _control.Init(_sim, _rig, _clock, _slice, _selectionRenderer, _fog);
+        _unitRenderer.Picked = _control.IsPicked; // whoever the player picks stands to attention (UnitRenderer.Chores.cs)
         UiStyle.UseFor(_sim.Economy.Faction(PlayerControl.LocalPlayer));
         _hud = new Hud { RememberTabs = _script == null && _screenshotPath == null };
         _match.AddChild(_hud);
@@ -1989,7 +2002,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} {DescribeHighlights()} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} {NemesisState()} " +
-               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} icons_fighting={_unitIcons.ShownFighting} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_combatRenderer.DescribeOozes()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeShips()} {_unitRenderer.DescribeMaws()} {_combatRenderer.DescribeBurrows()} {_combatRenderer.DescribeGalleries()} {_combatRenderer.DescribeDowns()} {_combatRenderer.DescribePanic()} {_unitRenderer.DescribeAils()} {_combatRenderer.DescribeSnares()} {_unitRenderer.DescribeBurns()} {_combatRenderer.DescribeBurns()} {_ambience.DescribeFires()} {_itemRenderer.DescribeFolk()} {_burrowRenderer.DescribeEarth()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeTrades()} {_fieldRenderer.Describe()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_krakenRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeTails()} {_unitRenderer.DescribeGore()} {_bloodRenderer.DescribeDrops()} {_unitRenderer.DescribeDowns()} {_unitRenderer.DescribePanic()} {_unitRenderer.DescribeSnares()} {_unitRenderer.DescribeHive()} {_combatRenderer.DescribeHive()} {_unitRenderer.DescribeRooting()} {_combatRenderer.DescribeRooting()} {_unitRenderer.DescribeArrivals()} {_combatRenderer.DescribeArrivals()} {_doors.Describe()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeJelly()} {_unitRenderer.DescribeTalons()} {_unitRenderer.DescribeAmbush()} {_combatRenderer.DescribeAmbush()} talon_effects={_combatRenderer.TalonEffects} soldiers_snatched={_sim.Combat.SoldiersSnatched} snatches_shot={_sim.Combat.SnatchesShotDown} soldiers_dropped={_sim.Combat.SoldiersDropped} fall_kills={_sim.Combat.KilledByFalls} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()} {_combatRenderer.DescribeGazes()} {_unitRenderer.DescribeGlares()} basilisk_stares={_sim.Combat.Stares} stares_broken={_sim.Combat.StaresBroken} petrified_total={_sim.Combat.Petrifications} statues_freed={_sim.Combat.StatuesFreed} statues_crumbled={_sim.Combat.StatuesCrumbled} gazes_dodged={_sim.Combat.GazesDodged} gazes_screened={_sim.Combat.GazeScreened} statues_now={StatuesNow()} staring_now={StaringNow()}" +
+               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} icons_fighting={_unitIcons.ShownFighting} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_combatRenderer.DescribeOozes()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeShips()} {_unitRenderer.DescribeMaws()} {_combatRenderer.DescribeBurrows()} {_combatRenderer.DescribeGalleries()} {_combatRenderer.DescribeDowns()} {_combatRenderer.DescribePanic()} {_unitRenderer.DescribeAils()} {_unitRenderer.DescribeChores()} {_unitRenderer.DescribeHunters()} {_combatRenderer.DescribeChores()} {_combatRenderer.DescribeSnares()} {_unitRenderer.DescribeBurns()} {_combatRenderer.DescribeBurns()} {_ambience.DescribeFires()} {_itemRenderer.DescribeFolk()} {_burrowRenderer.DescribeEarth()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeTrades()} {_fieldRenderer.Describe()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_krakenRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeTails()} {_unitRenderer.DescribeGore()} {_bloodRenderer.DescribeDrops()} {_unitRenderer.DescribeDowns()} {_unitRenderer.DescribePanic()} {_unitRenderer.DescribeSnares()} {_unitRenderer.DescribeHive()} {_combatRenderer.DescribeHive()} {_unitRenderer.DescribeRooting()} {_combatRenderer.DescribeRooting()} {_unitRenderer.DescribeArrivals()} {_combatRenderer.DescribeArrivals()} {_doors.Describe()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeJelly()} {_unitRenderer.DescribeTalons()} {_unitRenderer.DescribeAmbush()} {_combatRenderer.DescribeAmbush()} talon_effects={_combatRenderer.TalonEffects} soldiers_snatched={_sim.Combat.SoldiersSnatched} snatches_shot={_sim.Combat.SnatchesShotDown} soldiers_dropped={_sim.Combat.SoldiersDropped} fall_kills={_sim.Combat.KilledByFalls} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()} {_combatRenderer.DescribeGazes()} {_unitRenderer.DescribeGlares()} basilisk_stares={_sim.Combat.Stares} stares_broken={_sim.Combat.StaresBroken} petrified_total={_sim.Combat.Petrifications} statues_freed={_sim.Combat.StatuesFreed} statues_crumbled={_sim.Combat.StatuesCrumbled} gazes_dodged={_sim.Combat.GazesDodged} gazes_screened={_sim.Combat.GazeScreened} statues_now={StatuesNow()} staring_now={StaringNow()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 
@@ -2148,8 +2161,8 @@ public partial class Main : Node3D
     /// <summary>
     /// --lab=MODE[:MODEL,MODEL...]: unit models put through their motions (scenery, in player 1's colour) in a row two
     /// and a half columns apart facing south (+z), four columns south of the camera focus, twelve to a row: MODE is
-    /// idle, walk, paces (from a slow walk up to the lab's speed in four steps, each gait of a beast in turn), fly, land, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
-    /// healer's heal every two seconds), carry (every kind of goods in turn lifted, borne, laid by and thrown off), climb (up a face, over the edge and down again, slowly and fast), wade and swim (through water to the waist, none of it to be seen), moves (a boss's telegraphed moves, each kind wound up and landed in turn), die,
+    /// idle, walk, paces (from a slow walk up to the lab's speed in four steps, each gait of a beast in turn), charge (a rider gathering speed, its lance coming down, and its blows as it gets there), fly, land, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
+    /// healer's heal every two seconds), carry (every kind of goods in turn lifted, borne, laid by and thrown off), climb (up a face, over the edge and down again, slowly and fast), wade and swim (through water to the waist, none of it to be seen), moves (a boss's telegraphed moves, each kind wound up and landed in turn), hunt (a hunter stalking, shooting and bringing its deer home), die,
     /// down (knocked flat, lying dazed and getting up, on its back and its face by turns), burrow (a rockmaw digging itself in, going along under the turf, bursting up or driven up), reel (everything in turn, see UnitRenderer.Poser), cut or bend (how a model is cut into limbs and rigged); with
     /// no models named, every fighting unit type's model. A model striking strikes as its unit type does, at its own pace.
     /// --lab-gap=COLUMNS sets how far apart they stand and --lab-turn=DEGREES turns each where it stands.
@@ -2255,6 +2268,30 @@ public partial class Main : Node3D
     /// <summary>How many units have been drawn off balance, winded, coughing and so on, for scripted input (see <see cref="UnitRenderer.AilSeen"/>).</summary>
     public int AilSeen(string what) => _unitRenderer.AilSeen(what);
 
+    /// <summary>How much of what soldiers do between fights has been seen, for scripted input (see <see cref="UnitRenderer.ChoreSeen"/>).</summary>
+    public int ChoreSeen(string what) => _unitRenderer.ChoreSeen(what);
+
+    /// <summary>The camera on a unit that is at it now (see <see cref="UnitRenderer.ChoreUnit"/>); false when nobody is.</summary>
+    public bool LookAtChore(string what, float yaw, float pitch, float distance)
+    {
+        int i = _unitRenderer.ChoreUnit(what);
+        if (i < 0) return false;
+        LookAtBody(i, yaw, pitch, distance);
+        return true;
+    }
+
+    /// <summary>What hunters have been seen at, for scripted input (see <see cref="UnitRenderer.HuntSeen"/>).</summary>
+    public int HuntSeen(string what) => _unitRenderer.HuntSeen(what);
+
+    /// <summary>The camera on a hunter that is at it now (see <see cref="UnitRenderer.HunterAt"/>), YAW from behind its back; false when nobody is.</summary>
+    public bool LookAtHunter(string what, float yaw, float pitch, float distance)
+    {
+        int i = _unitRenderer.HunterAt(what);
+        if (i < 0) return false;
+        LookAtBody(i, yaw, pitch, distance);
+        return true;
+    }
+
     /// <summary>Ripens the wheat on every field, for scripted input (see <see cref="FieldRenderer.Ripen"/>).</summary>
     public void RipenFields() => _fieldRenderer.Ripen();
 
@@ -2304,7 +2341,7 @@ public partial class Main : Node3D
     public void LookAtBody(int unit, float yaw, float pitch, float distance)
     {
         var u = _sim.Units;
-        LookAtBody((new Vector3(u.X[unit].ToFloat(), u.Y[unit], u.Z[unit].ToFloat()) + FieldRenderer.ShiftOf(u.Id[unit])) * ChunkMesher.BlockSize, yaw, pitch, distance);
+        LookAtBody((new Vector3(u.X[unit].ToFloat(), u.Y[unit], u.Z[unit].ToFloat()) + UnitRenderer.ShiftAt(_sim, unit)) * ChunkMesher.BlockSize, yaw, pitch, distance);
     }
 
     /// <summary>The same of somebody standing at <paramref name="feet"/> (metres).</summary>

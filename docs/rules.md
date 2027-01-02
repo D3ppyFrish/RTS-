@@ -127,15 +127,18 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   takes one keeper (`WorkCommand`), who keeps it supplied with crystal from storage, a load (5) at a time, as a
   smelter's worker does ore. It channels each crystal into 10 mana for its owner, 4 seconds a crystal
   (`StepShrine`; `mana` and `channelTime` in the data). It upgrades to a **crystal sanctum** (5 by 5, 80 stone and
-  30 wood) that takes two keepers and channels twice as fast. Mana (`PlayerEconomy.Mana`) is a number for the
+  30 wood) that takes two keepers and channels twice as fast. With no crystal to channel, a shrine **draws a little
+  mana from the ground** on its own, keeper or not: 3 mana every 4 seconds (45 a minute, under a third of what crystal
+  gives; the sanctum twice that; `draw` in the data), so a player who never finds crystal still has mana coming in for
+  spells and their grand spell (issue #749). Mana (`PlayerEconomy.Mana`) is a number for the
   player, not a good: nobody carries it, it cannot be captured or burned, and every player starts with 50,
   enough for a spell or two before the first shrine. The Dwarves' and Clan Kage's town halls well up a little of it
   as well (see [The Dwarves](#the-dwarves) and [Clan Kage](#clan-kage)). The Fey build no shrine and dig no crystal for it: their fairy
   ring channels mana from the trees round it (see [The Fey](#the-fey)). Spells spend it (see Terrain magic). Automatic workers keep
   a shrine when there is crystal in storage, but do not dig crystal on their own: the caverns are dangerous, so
   sending workers there is the player's call. Test mode's goods cheat and `--goods` also give mana; both sides
-  of a `--battle` have 500. From Easy up, computer players lay out one shrine by their town hall once they can build one and have 10
-  crystal in storage, and their automatic workers keep it; from Normal up their mages cast chasms and earth walls, and grow the woods back by their town (see Computer players). All numbers are
+  of a `--battle` have 500. From Easy up, computer players lay out one shrine by their town hall once they can build one
+  (crystal or not: it draws from the ground until some comes home), and their automatic workers keep it; from Normal up their mages cast chasms and earth walls, and grow the woods back by their town (see Computer players). All numbers are
   first guesses for playtesting.
 - **Gold** (`GoldTests`; the design doc's Resources table: gold from mountain and cavern veins, not processed, for
   hiring mercenaries): gold ore (`BlockType.GoldOre`, bright yellow seams) lies in **lodes in the hills**, four in
@@ -3278,8 +3281,8 @@ areas, and Orcs who beat a wolf keep it.
   - **Carrying soldiers off** (`TalonTests`; `lift` under `flies`, `LiftDef`, `CombatSystem.Talons.cs`, `UnitStore.Clutch`/
     `Clutched`/`Plunge`): a harpy whose dive lands on a soldier on foot with nobody of its side within 4 columns, of at
     most 120 hit points (a spearman or an archer, not a knight; never a rider, engine, hero, boss, flyer or ship), snatches
-    him up. Carrying him it fights nobody, climbs 3 levels over its flying height and makes for its eyrie (or straight away
-    from his side) at 55% of its pace; he hangs under it, kicking, out of everyone's reach. After 3.5 seconds, or once it
+    him up. Carrying him it fights nobody, climbs 3 levels over its flying height and makes for its eyrie (or, with none or
+    its eyrie within 12 columns, straight away from his side) at 55% of its pace; he hangs under it, kicking, out of everyone's reach. After 3.5 seconds, or once it
     gets where it was going, it lets go: he falls, faster each tick, and lands losing 8 hit points for each level beyond 3
     that he fell (none into water), and the harpy dives on him again where he lies. **Shoot it down**: a harpy that loses
     18 hit points while it carries one (or is killed, stunned, put to sleep, frozen, webbed or brought down) lets go at
@@ -7071,8 +7074,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   once it falls. One lost is tried again after 20 seconds, 2 a wave. Defending, a gallery it has heard under a wall of its
   own is fought: up to 2 of its sappers not in a wave walk to a spot inside the wall and dig in to the gallery's last dug
   column under it, which spoils it, kept out of its home guard meanwhile; with no sapper to spare up to 4 idle soldiers go
-  for the mouth if it is seen. Easy and Normal leave galleries to their listening posts' alerts. All numbers are first
-  guesses.
+  for the mouth if it is seen. Easy and Normal leave galleries to their listening posts' alerts. Each wave it sends takes
+  up to 3 of its sappers along (`TakeMiners`, in place of the soldiers picked last), so it has a crew when it meets a
+  wall: picked nearest the target first, the sappers waiting by the town hall used to stay home every time, and no wave
+  in a real match ever mined. All numbers are first guesses.
 - **Ships** (Easy, Normal and Hard; `AI/AiPlayer.Ships.cs`, tests in `AiShipTests`): with a finished barracks and 14
   workers it lays out a dock on the shore within 80 columns of its town hall (`DockRadius`: the generated map puts
   every start about 50 columns from its coast), where the water by the dock opens onto
@@ -7504,8 +7509,8 @@ banked hundreds of mana spends it on.
 - **The ritual**: the nearest caster channels the spell for 3 to 5 seconds (`channel`), held where it stands, and every
   player sees its ring on the ground and the caster's light, its name in an alert. The enemy can get out of the
   ring, or go for the caster: soldiers of every side weigh a channelling enemy caster heavily as a target.
-- **Broken**: if the caster dies, is put to sleep, frozen, knocked down, staggered, taken prisoner, breaks and runs or
-  goes aboard a ship before the spell lands, the ritual is broken: half the mana comes back and the spell waits 10
+- **Broken**: if the caster dies, is put to sleep, frozen, knocked down, staggered, taken prisoner, breaks and runs,
+  goes aboard a ship or is snatched up by a harpy before the spell lands, the ritual is broken: half the mana comes back and the spell waits 10
   seconds.
 - **The wait**: once it lands the spell waits 2 to 3 minutes (`wait`) before it can be cast again.
 - **Auto-cast**: the Auto switch beside the button (Ctrl+Shift+H) casts it by itself when it is ready, on the biggest
@@ -7514,6 +7519,9 @@ banked hundreds of mana spends it on.
   (9 enemy fighters, 6 of theirs). While theirs is ready or nearly so they keep its cost back rather than spending
   that mana on lesser things. From Normal up they answer a rival's ritual: up to 6 of their nearest fighters within 18
   columns go for the caster, and the rest walk out of a ring that would strike them.
+
+What falls from the sky (the meteors, the bolts, the acid rain) does not reach units under a roof or underground, in a
+tunnel, a mine gallery or a cave, and auto-cast and computer players do not count them when they pick a spot.
 
 The spells (radius in columns round the spot, cost in mana):
 

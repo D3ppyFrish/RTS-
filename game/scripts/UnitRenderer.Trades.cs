@@ -71,6 +71,8 @@ public partial class UnitRenderer
             case UnitJob.Fish:
                 return new(Strike.Fish);
             case UnitJob.Quarry:
+                // A hunter has its bow with it wherever it goes, and up once it is after something (UnitRenderer.Hunters.cs).
+                if (Hunting && sim.Economy.Hunts(i, out _)) return new(sim.Economy.Stalks(i, out _, out _, out _) ? Strike.Hunt : Strike.Jab, DetailedUnits.Tool.Bow);
                 // Out at its post, what it does there now (FieldRenderer.Posts.cs).
                 if (FieldRenderer.WorkOf(u.Id[i]) is { } post) return post.Trade;
                 return sim.Buildings.Get(u.JobTarget[i])?.Def is { } def ? PostTrade(def) : default;
@@ -100,7 +102,7 @@ public partial class UnitRenderer
         };
     }
 
-    /// <summary>The trade of those who work at a building they bring goods in from: a quarry, a mine, a fishing hut or a forester's lodge (none for the hunters of a lodge).</summary>
+    /// <summary>The trade of those who work at a building they bring goods in from: a quarry, a mine, a fishing hut or a forester's lodge (none for the hunters of a lodge, who are out after game: UnitRenderer.Hunters.cs).</summary>
     public static Trade PostTrade(BuildingDef def) => def.Hunts > 0 ? new(Strike.Jab)
         : def.Plants > 0 ? new(Strike.Plant, DetailedUnits.Tool.Trowel)
         : def.Shore ? new(Strike.Fish, DetailedUnits.Tool.Rod)

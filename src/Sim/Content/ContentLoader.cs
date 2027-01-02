@@ -1747,7 +1747,7 @@ public static class ContentLoader
             var id = o.Id();
             o.Keys("id", "name", "kind", "size", "wallHeight", "wall", "footing", "roof", "chimney", "mound", "cost", "buildTime",
                 "housing", "storage", "raidable", "workerSlots", "sight", "light", "requires", "faction", "icon", "fromDen", "yield", "yieldTime", "grow",
-                "sturdy", "thick", "walkway", "upgrade", "facing", "aim", "speed", "works", "workTime", "shore", "plants", "hunts", "mends", "mana", "channelTime", "takes", "makes", "makeTime", "keep", "hearing", "murderHoles", "pen", "lens", "nature", "regrow", "thorns", "rod", "warmth", "douse", "market", "parts");
+                "sturdy", "thick", "walkway", "upgrade", "facing", "aim", "speed", "works", "workTime", "shore", "plants", "hunts", "mends", "mana", "channelTime", "draw", "takes", "makes", "makeTime", "keep", "hearing", "murderHoles", "pen", "lens", "nature", "regrow", "thorns", "rod", "warmth", "douse", "market", "parts");
             if (id == null) return;
             if (_db.TryGetBuilding(id, out _))
             {
@@ -1892,6 +1892,7 @@ public static class ContentLoader
                 Mends = o.Int("mends", 0, 100, 0),
                 Mana = o.Int("mana", 0, 1000, 0),
                 ChannelTicks = o.Int("channelTime", 1, MaxSeconds, 0) * Tps,
+                Draw = o.Int("draw", 0, 1000, 0),
                 MakeTicks = o.Int("makeTime", 1, MaxSeconds, 0) * Tps,
                 Takes = o.Enum("takes", Good.Wood, required: kind == BuildingKind.Workshop),
                 Makes = o.Enum("makes", Good.Planks, required: kind == BuildingKind.Workshop),
@@ -1921,6 +1922,8 @@ public static class ContentLoader
                 o.Error("a shrine needs \"mana\" (what one crystal gives) and \"channelTime\" (the seconds it takes)");
             if (kind != BuildingKind.Shrine && (def.Mana > 0 || def.ChannelTicks > 0))
                 o.Error("only a shrine has \"mana\" and \"channelTime\"");
+            if (def.Draw > 0 && (kind != BuildingKind.Shrine || nature != null))
+                o.Error("only a crystal shrine \"draw\"s mana from the ground");
             if (def.Shore && kind is BuildingKind.Wall or BuildingKind.Gate or BuildingKind.Bridge or BuildingKind.Tower or BuildingKind.Totem)
                 o.Error($"a {SnakeName(kind)} cannot need the water's edge (\"shore\")");
             if (def.Plants > 0 && kind != BuildingKind.Quarry) o.Error("only a quarry \"plants\" trees");

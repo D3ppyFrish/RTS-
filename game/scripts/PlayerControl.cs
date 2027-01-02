@@ -114,6 +114,9 @@ public partial class PlayerControl : Node
     private readonly List<int> _selected = new();
     private readonly List<int> _preview = new();
     private readonly HashSet<int> _selectedSet = new();
+
+    /// <summary>Whether the player has picked the unit (id).</summary>
+    public bool IsPicked(int id) => _selectedSet.Contains(id);
     private readonly List<int>[] _groups = new List<int>[10];
     private bool _leftDown, _dragging;
     private Vector2 _pressPos, _mousePos;
