@@ -239,9 +239,8 @@ GOBLIN_EYE = 'ffdc28'
 SOUL = 'a65cff,e2c4ff'
 # The goblins, ogres and kobolds, the troll, the merfolk and the pirate are made by scripts/restyle/reshape.py instead,
 # the delver, the warlord's band, the necromancer and the vault sentinel by scripts/restyle/wildfolk.py (from rigged
-# models, so they have bones), and the siege engines, which have moving parts, by scripts/restyle/machines.py.
+# models, so they have bones), the centaurs by scripts/restyle/centaurs.py (the same), and the siege engines, which have moving parts, by scripts/restyle/machines.py.
 MODELS = {
-    'centaur_archer': {}, 'centaur_lancer': {},
     'caravan': {}, 'pack_pony': {}, 'ox': {},
     'cave_wyrm': {'glow': 'b478ff,e2c4ff', 'tris': 4500},
     'blight_horror': {'glow': 'ff521a,aa46e8,d696ff', 'tris': 4500, 'smooth': 0.9},

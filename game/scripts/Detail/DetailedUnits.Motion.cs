@@ -312,6 +312,8 @@ public partial class DetailedUnits
         /// <summary>How far through its molt it was when it was drawn last.</summary>
         public float Molted;
         public Joints At, Vel;
+        /// <summary>A centaur's upper body, which has a pose of its own (<c>DetailedUnits.Centaurs.cs</c>).</summary>
+        public Puppet? Man;
         /// <summary>For a rigged unit: its pose, how fast each number of it is moving, and how far through its stride it is (radians).</summary>
         public Pose Pose, PoseVel;
         /// <summary>For one fast in the ice: the pose it was struck in, which it keeps till it is out.</summary>

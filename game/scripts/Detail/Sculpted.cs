@@ -23,6 +23,20 @@ public static partial class Sculpted
         return def;
     }
 
+    /// <summary>A centaur whose upper body is model <paramref name="man"/> (see <see cref="RigDef.Man"/>).</summary>
+    private static RigDef WithMan(RigDef def, string man)
+    {
+        def.Man = man;
+        return def;
+    }
+
+    /// <summary>Such an upper body, drawn only on its beast's shoulders, and so never further off than the beast is in parts.</summary>
+    private static RigDef AsMan(RigDef def)
+    {
+        (def.OnBeast, def.Far) = (true, false);
+        return def;
+    }
+
     /// <summary>One with a fish's tail in place of legs (<see cref="RigDef.Tail"/>).</summary>
     private static RigDef OnATail(RigDef def)
     {
@@ -201,8 +215,8 @@ public static partial class Sculpted
         ["swamp_leviathan"] = LowLit("swamp_leviathan", 5f, 2.5f, Color.Color8(255, 210, 40), Color.Color8(255, 245, 160)),
         ["shadow_oni"] = LowLit("shadow_oni", 4.5f, 2.5f, Color.Color8(190, 90, 255), Color.Color8(240, 200, 255)),
         ["erlking"] = LowLit("erlking", 4.5f, 2.5f, Color.Color8(150, 220, 255), Color.Color8(230, 248, 255)),
-        // The city-states' troops (issue #303): the centaurs are Sawyer's horse rider grown into one beast
-        // (scripts/restyle/citystates.py). The rest are rigged Meshy units reshaped (scripts/restyle/reshape.py), so they
+        // The city-states' troops (issue #303): the centaurs are a horse's body and, rising from its breast, a person's,
+        // each on bones of its own (scripts/restyle/centaurs.py; DetailedUnits.Centaurs.cs). The rest are rigged Meshy units reshaped (scripts/restyle/reshape.py), so they
         // move on bones: the goblins (small, big-headed, yellow-green, long-eared), ogres (half again as tall, broad,
         // sallow, pot-bellied and tusked) and troll (tall, stooped, long-armed, grey-green, long-nosed, moss and stones
         // on its back) from the Orcs, the kobolds (small rust-scaled lizards with bone horns) from the Reptilians, the
@@ -220,8 +234,10 @@ public static partial class Sculpted
         ["kobold_spear"] = LowLit("kobold_spear", GoblinEye),
         ["merfolk_trident"] = OnATail(LowLit("merfolk_trident")),
         ["merfolk_harpooner"] = OnATail(LowLit("merfolk_harpooner")),
-        ["centaur_archer"] = LowLit("centaur_archer", 1.8f, 1.2f),
-        ["centaur_lancer"] = LowLit("centaur_lancer", 1.8f, 1.2f),
+        ["centaur_archer"] = WithMan(LowLit("centaur_archer", 1.8f, 1.2f), "centaur_archer_man"),
+        ["centaur_lancer"] = WithMan(LowLit("centaur_lancer", 1.8f, 1.2f), "centaur_lancer_man"),
+        ["centaur_archer_man"] = AsMan(LowLit("centaur_archer_man")),
+        ["centaur_lancer_man"] = AsMan(LowLit("centaur_lancer_man")),
         // The wild monsters most often met, low-poly as the factions are (designed with Meshy AI, scripts/meshy-lowpoly.py
         // with NOTEAM=1: a wild beast has no owner's colour to wear): a grey wolf and a tusked boar, a red deer stag, a
         // black and orange spider, a yellow-jacket hornet, an orange crab, a slate cave crawler, a mud and root bog horror,

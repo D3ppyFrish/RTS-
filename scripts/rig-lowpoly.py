@@ -148,7 +148,8 @@ LEG_L, LEG_R, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6
 # more on the mount's chest. behind: what stands over the neck farther than that share of its height behind the body's
 # middle is carried on the back (the warlord's banner), not the head's. tail: it has a tail, a chain of parts of its own;
 # the hint is the way its end sticks out from the hips furthest (x, y, z), None for the usual, straight back (see tail).
-# nowrist: its hands hold nothing however big its fists are, and stay on their forearms.
+# nowrist: its hands hold nothing however big its fists are, and stay on their forearms. strap: a strap across the
+# chest that ends on the belt is the chest's, not the hips'.
 HINTS = {'sprite': {'backwings': True}, 'wisp': {'backwings': True}, 'thorn_knight': {'backwings': True},
          'fey_worker': {'backwings': True}, 'fey_healer': {'backwings': True}, 'fey_sapper': {'backwings': True}, 'enchanter': {'backwings': True},
          'glider': {'wings': True, 'thick': 0.03}, 'dragon': {'wings': True, 'thick': 0.02, 'tail': None}, 'skyreaver': {'wings': True, 'thick': 0.035}, 'gargoyle': {'wings': True, 'tail': None}, 'gargoyle_stone': {'wings': True, 'tail': None}, 'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
@@ -157,7 +158,8 @@ HINTS = {'sprite': {'backwings': True}, 'wisp': {'backwings': True}, 'thorn_knig
          'reptilians_worker': {'tail': None}, 'reptilians_sapper': {'tail': None}, 'kobold_digger': {'tail': None}, 'kobold_spear': {'tail': None},
          'kunoichi': {'tail': None}, 'shinobi': {'tail': None}, 'shuriken_thrower': {'tail': None}, 'shadow_caster': {'tail': None},
          'kage_worker': {'tail': None}, 'kage_sapper': {'tail': None}, 'master_ninja': {'tail': (1, -0.1, -0.3)},
-         'witch': {'hat': 0.17}, 'warlord': {'hat': 0.4, 'behind': 0.15}, 'giant_rider': {'rider': True, 'nowrist': True, 'neck': 1.0, 'nod': 1.4, 'headw': 0.11}}
+         'witch': {'hat': 0.17}, 'warlord': {'hat': 0.4, 'behind': 0.15}, 'giant_rider': {'rider': True, 'nowrist': True, 'neck': 1.0, 'nod': 1.4, 'headw': 0.11},
+         'centaur_archer_man': {'strap': True}, 'centaur_lancer_man': {'strap': True}}
 
 def unlimbed():
     """The models the game draws in one piece (Unlimbed in Sculpted.Limbs.cs): --all leaves them alone."""
@@ -1330,6 +1332,7 @@ def stage2(R, L):
             tr = ring.copy(); tr[:, :max(0, cut), :] = False
             top = np.bincount(sb[tr], minlength=3)[:3].astype(float); top[0] = 0
             k = int(top.argmax()) if top.sum() >= 3 else int(cnt.argmax())
+            if 'strap' in hints and ys_[-1] + b[1].start >= wy + 0.1 * h: k = CHEST
             sub[b][me] = k
         pend = left
         if not pend: break
