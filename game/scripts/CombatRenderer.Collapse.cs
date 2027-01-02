@@ -242,6 +242,8 @@ public partial class CombatRenderer
 
     /// <summary>Thuds, crashes and falls taken up as effects so far, and the fires and smokes drawn last frame: for scripted tests.</summary>
     private long _thudsTaken, _slamsTaken, _fallsTaken, _tipsTaken, _cindersTaken, _firesCarried, _greatFalls, _rumbles;
+    /// <summary>Towers and towers' tops that have gone all the way over, and those that something stopped on the way (they broke up where they were).</summary>
+    private long _wentOver, _stoppedShort;
     private int _firesDrawn, _smokesDrawn;
     private float _jolted;
 
@@ -297,12 +299,13 @@ public partial class CombatRenderer
 
     /// <summary>
     /// For <c>print</c>: how many towers of buildings have gone over and how many tops have been shot off and have
-    /// fallen (the rules' own counts), what of a collapse has been taken up as effects so far, what burns and smokes
-    /// now, and what drawing it costs.
+    /// fallen (the rules' own counts), how the last building fell, how many towers and tops went all the way over
+    /// (<c>went_over</c>) and how many something stopped on the way (<c>stopped_short</c>), what of a collapse has
+    /// been taken up as effects so far, what burns and smokes now, and what drawing it costs.
     /// </summary>
     public string DescribeCollapses() =>
-        $"towers_fallen={_sim.Physics.TowersFallen} tops_fallen={_sim.Physics.TopsFallen} tops_shot_off={_sim.Combat.TopsShotOff} " +
-        $"thuds={_thudsTaken} crashes={_slamsTaken} falls={_fallsTaken} great_falls={_greatFalls} fall_rumbles={_rumbles} tips={_tipsTaken} cinders={_cindersTaken} " +
+        $"towers_fallen={_sim.Physics.TowersFallen} tops_fallen={_sim.Physics.TopsFallen} tops_shot_off={_sim.Combat.TopsShotOff} last_fall={DescribeFall(_lastWreck)} " +
+        $"thuds={_thudsTaken} crashes={_slamsTaken} falls={_fallsTaken} great_falls={_greatFalls} fall_rumbles={_rumbles} tips={_tipsTaken} went_over={_wentOver} stopped_short={_stoppedShort} cinders={_cindersTaken} " +
         $"collapse_fx={_thuds.Count + _slams.Count + _falls.Count + _tips.Count + _cinders.Count} " +
         $"building_fires={_firesDrawn} building_smokes={_smokesDrawn} blazes={_blazes.Count} fires_carried={_firesCarried} " +
         $"jolt={_jolted:F2} {_collapseCost.Take("collapse_fx")}";
@@ -395,6 +398,8 @@ public partial class CombatRenderer
             // What went over is over: its dust stops breaking from its foot.
             for (int k = 0; k < _tips.Count; k++)
                 if (_tips[k].Id == s.Piece && _tips[k].Ended < 0) _tips[k] = _tips[k] with { Ended = tick - 1, Turn = s.Turn / (float)PhysicsSystem.FullTurn };
+            if (s.Heavy && s.Turn >= PhysicsSystem.FullTurn) _wentOver++;
+            else if (s.Heavy) _stoppedShort++;
             if (!_fog.Sees(s.X, s.Z)) continue;
             var kind = DebrisOf(s.Of, false);
             var (a, b) = ChipsOf(kind);
@@ -433,6 +438,31 @@ public partial class CombatRenderer
         bool burning = false;
         foreach (var f in _falls) burning |= f.Wreck != null && (f.Style == CollapseStyle.Burnt || f.Fires != null);
         if (_blazedAt < 0 || tick - _blazedAt >= (burning ? 2 : BlazeEvery)) FindBlazes(tick);
+    }
+
+    // The building last seen to fall (see DescribeFall).
+    private Wreck? _lastWreck;
+
+    /// <summary>
+    /// For scripted tests: the building last seen to fall, how it came down, what it fell to and the side of it that
+    /// gave way (where it was most broken, or where the blow that felled it came from: see
+    /// <see cref="CombatSystem.HowItFalls"/>), as <c>town_hall:CavedIn:Undermine:east</c>, and for one that went over
+    /// whole the way it went, as <c>stone_tower:Toppled:Blow:east:to_west</c>; <c>none</c> before any.
+    /// </summary>
+    private static string DescribeFall(Wreck? w)
+    {
+        if (w == null) return "none";
+        string way = w.DirX > 0 ? ":to_east" : w.DirX < 0 ? ":to_west" : w.DirZ > 0 ? ":to_south" : w.DirZ < 0 ? ":to_north" : "";
+        return $"{w.Def.Id}:{w.Style}:{w.Cause}:{SideOf(w)}{way}";
+    }
+
+    /// <summary>The side of a wreck's own ground that what brought it down came from: north, east, south or west, or middle.</summary>
+    private static string SideOf(Wreck w)
+    {
+        if (w.FromX2 == int.MinValue) return "middle";
+        int dx = w.FromX2 - (w.X + w.MaxX + 1), dz = w.FromZ2 - (w.Z + w.MaxZ + 1);
+        if (dx == 0 && dz == 0) return "middle";
+        return Math.Abs(dx) >= Math.Abs(dz) ? (dx > 0 ? "east" : "west") : dz > 0 ? "south" : "north";
     }
 
     /// <summary>The buildings that fell: each taken up when it is first seen, and followed until the last of it is down.</summary>
@@ -506,6 +536,7 @@ public partial class CombatRenderer
                 _falls.Add(f);
                 _fallById[w.Id] = f;
                 _fallsTaken++;
+                _lastWreck = w;
                 if (f.Great > 0f) _greatFalls++;
                 if (w.Style == CollapseStyle.Flattened && Seen(f)) Jolt(f.Mid, 1.1f);
             }

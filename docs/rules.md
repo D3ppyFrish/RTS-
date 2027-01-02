@@ -997,13 +997,52 @@ All the numbers are first guesses for playtesting.
   (`Building.LastHitKind`, a `HitKind`: a blow, a blast, fire, a crushing weight, undermining; for a unit's
   blow `CombatSystem.KindOfBlow`: sappers and rams undermine; siege engineers, catapults, bombard ships,
   ogre hurlers, battle mages and kegs blast; the dragon burns; bosses and colossi crush) and where it came
-  from (`LastFromX2`, `LastFromZ2`), and falls by that (`CollapseStyle`):
+  from (`LastFromX2`, `LastFromZ2`). It also keeps count of what each kind of blow has taken of it since it
+  was last whole (`Building.TakenBy`: the toughness of the blocks the blow knocked out and of what those held
+  up; a block that goes more than a tick after the last blow, dug away or fallen with the ground, is no
+  blow's). It falls **by the whole fight**, not only by its last blow (`CombatSystem.HowItFalls` in
+  `Units/CombatSystem.Broken.cs`):
+  - **The last blow brings it down.** If that is a blast or a great weight with the force for it, that force
+    is what throws the building apart or flattens it: it falls by that blow, from where it came, whatever went
+    before. It has the force when blasts (or weights) are what took the most of the building, or when the blow
+    is heavy for it: at least an eighth of what the building takes to bring down whole (`CombatSystem.HeavyBlow`
+    against `Building.Force`: 415 for a town hall, 9,120 for a citadel). All the blasts, or all the weights,
+    that land within a second of the first of them are one blow (`CombatSystem.BlowSpan`), whatever else lands
+    between them: the stones of a volley, the pieces of a tower coming down on it one after another. One too
+    light for that is only the last of many (next), and counts as any blow: the top of a citadel's own tower
+    landing on the roof of a citadel that rams have cut from under does not flatten it. And the blow that
+    brings a building down has only just landed: one that goes some time after it was last struck, the ground
+    dug or opened from under it, falls to no blow, however great a blast shook it then.
+  - **Any other last blow is only the last of many, and the building gives way where it is most broken**: the
+    middle of the blocks it has lost, each counted by its toughness (`CombatSystem.Broken`), stands for where
+    the blow came from in everything below. The roof falls in from there, the walls nearest it fold first, a
+    tower goes over away from it, and of a citadel's towers the nearest to it is the first. So a hall battered
+    from the east all the fight and finished by one arrow from the west gives way on the east. A building that
+    has lost nothing, or as much on every side (that middle within half a block of its own middle both ways,
+    `EvenlyBroken`), falls by its last blow, from where that came.
+  - **What took the most of it says how** (`CombatSystem.MainHurt`): one that fire took the most of burns
+    down though a sword finished it; one that rams and sappers took the most of is **cut from under** (below)
+    though an arrow finished it; one that blows took the most of caves in though a ram finished it. Fire that
+    lands the last blow burns it as ever. Blasts and weights that took the most but did not land the last blow
+    are spent: it falls to the blow that did (a keep that catapults shot to pieces and a sword finished caves in
+    where the catapults broke it).
+
+  A repair takes each block off the count as it puts it back, and a building repaired whole, or grown into its
+  next tier, has forgotten the fight. How it then comes down (`CollapseStyle`):
   - **It caves in** (hacked, shot or undermined: any roofed building at least 3 columns each way). The roof
     over the room falls in first, in chunks of three columns by three, in a wave from where the blow came
     in (a tick for each half block further off). From 8 ticks on the walls fold inwards after it, in stretches
     of at most 4 columns going over as one piece (`TopplingSection`), a side every 5 ticks: the one nearest the
     blow first, then the two beside it, and the far side last. A chimney stands a moment longer and goes over
-    last. A house or a town hall takes 2 to 3 seconds.
+    last. A house or a town hall takes 2 to 3 seconds. One **cut from under** (rams and sappers took the
+    most of it) caves in the other way round: the wall by its breach folds at once, stretch after stretch
+    outwards from the breach (3 ticks a stretch, `PhysicsSystem.UndercutRun`), and only half a second later
+    (`UndercutLead`) the roof slides after it, its chunks pulled toward the breach and not the middle
+    (`UndercutPull`), so most of the heap lies on that side; the other walls fold once the roof has started.
+    The roof waits only for what of that wall still stands: half a second if all of it does, no time at all if
+    the rams have had all of it already. However a building caves in, the wave across its roof starts at the
+    part nearest the blow that is still up, so a hall whose roof on that side is long gone does not stand
+    waiting while the wave crosses the hole.
   - **It is blown apart** (a blast). Every chunk is thrown up and away from the blast, the nearest first and
     hardest, a column a tick. Nothing holds the pieces to the building's ground: half of a house lands outside
     where its walls stood, behind it.
@@ -1023,7 +1062,12 @@ All the numbers are first guesses for playtesting.
     (from the first level up, if it has a roof) goes over as one piece, away from the blow, slowly at first and
     then fast (`PhysicsSystem.TurnAt`; 24 ticks and 2 more a level: 1.9 seconds for a stone tower), and breaks
     up where it lands. If something stands in its way that way it goes to one side instead, or back toward the
-    blow; hemmed in on every side it slumps where it stands. It comes down in a **lane**: the columns it
+    blow; hemmed in on every side it slumps where it stands. **Rubble does not stop a tower**: what lies loose
+    on it (the rubble of its own battered top, say) goes over with it as part of the piece
+    (`PhysicsSystem.AddLoose`), and loose rubble in its way, lying about its foot or landing in it from the
+    last blows while it turns, gives way under it. Only a real heap does stop it, or count as something in its
+    way: one that more than a quarter of its blocks would be in at once (`PhysicsSystem.RubbleStops`). It
+    breaks up on top of that. It comes down in a **lane**: the columns it
     stood on and the ones it lies down on (as far out as it was high), 4 more past where its top lands, and a
     column wider on each side (`TopplingSection.LaneX0`). Its pieces are thrown on the way it fell, bounce,
     and never leave the lane (`FallingSection.Lane`), so what stands beside the lane is safe; rubble may
@@ -1044,7 +1088,7 @@ All the numbers are first guesses for playtesting.
   left at the foot turns to rubble where it stands, last. Nothing is lost on the way: a house leaves its 56
   blocks as rubble, a town hall 170 (less what burned), timber as wood rubble (`BlockType.WoodRubble`,
   cleared for wood), stone and tiles as stone rubble, thatch and hive earth as plain rubble, so a ruin's heap
-  shows what stood there. The same blow brings the same building down the same way every time, and a replay
+  shows what stood there. The same fight brings the same building down the same way every time, and a replay
   plays it again. A building site falls as what stands of it; one with nothing built yet is just gone.
 - **Towers of a building** (`"parts"` in `data/buildings.json`, `BuildingPart`, `BuildingDef.Parts`/`PartAt`/`FreeFrom`,
   `CombatSystem.Parts.cs`, `PhysicsSystem.PlanStaged`/`PlanTower`/`ToppleTop`; `BuildingPartsTests`). The two
@@ -1059,7 +1103,8 @@ All the numbers are first guesses for playtesting.
     the attacker as ever, so those who go for a tower take it apart from the top. A tower's top is what of it
     stands free of the walls and roof beside it (`FreeFrom`); once a third of the top's toughness is gone
     (`CombatSystem.TopLostShare`), the rest of the top goes over as one piece, away from the last blow and
-    outwards, clear of the building's own ground. It comes down in a lane as a tower does (above): it crushes
+    outwards, clear of the building's own ground, with the rubble that lies on it. It comes down in a lane as
+    a tower does (above): it crushes
     the units it lands on for 80 and wrecks or flattens what stands there, soldiers step out of its way, and
     it leaves its blocks as rubble. The building stands on without it, and what the tower lost counts toward
     the half that brings the whole building down (`CombatSystem.TopsShotOff`, `PhysicsSystem.TopsFallen`).
@@ -1094,7 +1139,12 @@ All the numbers are first guesses for playtesting.
 - **Hollow buildings** (houses, halls, barracks and every other roofed building; walls, gates and towers
   stay solid): walls round the edge, a floor (`BlockType.Floor`, which nobody stands on, so no unit ends
   up shut inside) and a stepped roof over a room that goes up under it. Their blocks are tougher by what
-  is missing inside, so a hollow building takes as much to bring down as a solid one did. One that falls
+  is missing inside, so a hollow building takes as much to bring down as a solid one did. Only what a
+  building stands on lets it fall: when the ground under it or a block of its own goes (its floor, a wall's
+  block), the column over that drops, up through the room to the roof. What else goes from inside its room
+  held nothing up: the leaves of a tree's crown cleared for it as it is put up, rubble carted out of it
+  (`CombatSystem.Fall`; a town hall used to start the match with tiles of its roof gone wherever a big tree
+  stood beside it). One that falls
   comes down on its own ground unless it is blown apart (How a building comes down, above). Falling pieces
   crush whoever they land straight on; rubble sliding off a heap only buries those beside it, and they
   climb out, so units hacking at a building are not killed by it coming down.
@@ -1247,7 +1297,9 @@ All the numbers are first guesses for playtesting.
   (or automatic workers take it as building work): they stand beside it and mend it a step at a time. Each step puts
   back one knocked-out block where it stood (bottom up, once its place is clear of units and solid ground or blocks
   are under it; rubble lying there is cleared away), or once every block is back, the damage dealt toward its next
-  block. A step takes as long as building that much of it did (a stone wall's 75-hit-point block about a second, at
+  block. A roof's block has nothing under it but the room: it goes back held by a block of the building beside it,
+  on its level or the one under (`EconomySystem.HeldFromBeside`), so a holed roof is mended from the walls inwards
+  and upwards (it used to be left out, and the building stayed damaged for good). A step takes as long as building that much of it did (a stone wall's 75-hit-point block about a second, at
   the usual work speed), four times as long while it is **under fire** (hit by another side in the last 5 seconds),
   so repairing holds a siege but does not outpace one. Each step costs its share of half the building's cost over all
   of its hit points, taken from storage (all of a stone wall's 225 hit points: 5 of its 10 stone); with nothing to
