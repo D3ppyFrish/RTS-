@@ -170,6 +170,10 @@ public enum Sfx
     ShellSplit,
     /// <summary>Someone catching fire: a soft rush as the flames take hold, and the first crackle of them.</summary>
     CatchFire,
+    /// <summary>The wind knocked half out of someone, thrown off balance: a grunt, cut short.</summary>
+    Grunt,
+    /// <summary>Someone sick: two or three wet coughs.</summary>
+    Cough,
 }
 
 /// <summary>The weapons a hit on a unit is heard by (an arrow or bolt counts on its own).</summary>
@@ -580,6 +584,40 @@ public static class SoundBank
                 Synth.Mix(b, e, 0.22f);
                 // The breath in it.
                 Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.5f, 0, 0.04f, 0.16f), 1500 * v, 1.2f), 0.1f, 0.05f);
+                return b;
+            }
+            case Sfx.Grunt:
+            {
+                // A short low voice dropping as the breath goes out behind it.
+                var b = Synth.Buffer(0.42f);
+                float p = (105 + 45 * (float)rng.NextDouble()) * v;
+                var voice = Synth.Buffer(0.42f);
+                Synth.Saw(voice, 0, p * 1.35f, p * 0.8f, 0.6f, 0.008f, 0.07f, 0.11f, 0.02f);
+                var a = (float[])voice.Clone();
+                Synth.BandPass(voice, 520 * v, 2.6f);
+                Synth.BandPass(a, 1050 * v, 3.4f);
+                Synth.Mix(b, voice, 1f);
+                Synth.Mix(b, a, 0.5f);
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.3f, 0, 0.01f, 0.08f), 900 * v, 1.1f), 0.22f, 0.02f);
+                return b;
+            }
+            case Sfx.Cough:
+            {
+                // Two or three barks of air from the chest, each with a rattle of voice in it, the first the hardest.
+                var b = Synth.Buffer(0.95f);
+                int coughs = 2 + rng.Next(2);
+                float at = 0f;
+                for (int k = 0; k < coughs; k++)
+                {
+                    float loud = 1f - 0.22f * k;
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.25f, 0, 0.004f, 0.045f), 720 * v, 1.3f), 0.95f * loud, at);
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.25f, 0, 0.004f, 0.03f), 2100 * v, 1.6f), 0.35f * loud, at);
+                    var chest = Synth.Buffer(0.25f);
+                    Synth.Saw(chest, 0, 150 * v, 92 * v, 0.5f, 0.004f, 0.03f, 0.07f, 0.03f);
+                    Synth.BandPass(chest, 480 * v, 2.2f);
+                    Synth.Mix(b, chest, 0.7f * loud, at);
+                    at += 0.21f + 0.05f * (float)rng.NextDouble();
+                }
                 return b;
             }
             case Sfx.WebCatch:

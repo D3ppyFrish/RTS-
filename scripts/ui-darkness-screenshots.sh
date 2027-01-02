@@ -58,5 +58,6 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[1]}" palls)" -ge 1 ] || fail "no pall hanging: ${UI[1]}"
 [ "$(field "${UI[1]}" blinded)" -ge 3 ] || fail "the archers are not blinded: ${UI[1]}"
 [ "$(field "${UI[2]}" blinded)" -ge 3 ] || fail "the archers saw their way out of the dark: ${UI[2]}"
+[ "$(field "${UI[2]}" groping_now)" -ge 3 ] || fail "the blinded were not drawn groping about: ${UI[2]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 2 ] || fail "missing screenshots"
 echo "UI darkness screenshot test OK: $OUT"

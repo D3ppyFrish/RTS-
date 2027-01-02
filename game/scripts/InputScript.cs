@@ -919,6 +919,17 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
+            case "untilailing":
+            {
+                // untilailing reeled|breath|cough|reeling|winded|sick|cold|blind [N [FRAMES]]: until N units (1) have been drawn knocked off
+                // balance, breathing out winded or coughing, or are at one of them now (UnitRenderer.Ails.cs), giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "reeled";
+                int want = Int(parts, 2, 1);
+                _until = () => main.AilSeen(what) >= want;
+                _untilWhat = $"{want} units ailing ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
             case "untilsnared":
             {
                 // untilsnared web|roots|ice|sand|free|now [N [FRAMES]]: until N units (1) have been seen caught in a web, by roots, in ice

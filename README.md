@@ -1072,6 +1072,22 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `lookpanic YAW PITCH DISTANCE` looks at the last. `print` gives `nerves_broke`, `nerves_rallied`, `nerves_cowered`,
   `nerves_wavered`, `in_flight`, `shaking`, `looks_back`, `stumbles`, `rears` and `heels_kicked`;
   `scripts/ui-panic-screenshots.sh` checks them.
+- **What ails them** (`UnitRenderer.Ails.cs`, `Detail/DetailedUnits.Ails.cs`, `CombatRenderer.Ails.cs`): a unit knocked
+  off balance (a dwarf's hammer, a relic's quake, the blow that sets up a combo) used to turn from side to side like a
+  door, and nothing showed on the winded, the sick, the cold and the blinded but a line in the unit panel. Now
+  `AilMotion` asks the rules what ails each unit and `Motion.Ail` puts it in its body, over whatever it is doing. Off
+  balance it is thrown back a step the way the blow went, sways round over feet that go out to catch it with its head
+  rolling after it and its weapon trailing, half of them with a hand to their head, and shakes itself clear at the end.
+  Winded after a forced march it stands bent over its knees, its back heaving, and drags its feet as it goes; its
+  breath goes out in puffs. Poisoned or with the plague it stoops, and every few seconds a fit of coughing doubles it
+  up. One with cold blood in the cold hugs itself and shivers in bouts. Blinded by a pall of darkness it gropes before
+  it with its free hand, feels along the ground with what it holds and turns its face to every sound, in short careful
+  steps. Beasts and their riders (`AilBeast`) and those on many legs (`AilCrawler`) do as much of it as they can. Heels
+  throw up dust as they dig in, a knock brings a grunt and a fit a cough (`Sounds.Ailing`). `--ails=off` has them as
+  they were; `--lab=ail:MODELS` puts a row through the five of them; `untilailing WHAT [N [FRAMES]]` waits for them.
+  `print` gives `reeled`, `winded_breaths`, `coughs`, `reeling_now`, `winded_now`, `sick_now`, `shivering_now` and
+  `groping_now`; `scripts/ui-stagger-screenshots.sh`, `ui-march`, `ui-darkness`,
+  `ui-plague` and `ui-basking` check them.
 - **Caught fast** (`UnitRenderer.Snares.cs`, `Detail/DetailedUnits.Snares.cs`, `CombatRenderer.Snares.cs`): a unit in a
   web, held by roots, sinking in quicksand or frozen in the ice used to walk slowly or stand there with a wobble. Now
   what holds it is there and it fights it (`FindSnares`, `HeldBy`, `StepSnare`, `Motion.Snare`). A web is strands from

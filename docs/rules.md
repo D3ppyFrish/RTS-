@@ -7237,10 +7237,13 @@ dotnet run -c Release --project tools/MatchRunner -- --ai --seed=3 --record=ai.l
 ```
 
 CI runs `scripts/ai-matches.sh`, issue #15's check, Hard against Classic with fog of war (since issue #47; Hard
-plays the Settlers there) on seeds 1 to 20 of the default map, 40 game minutes at most each. Since issue #662 it
-judges Hard over all of them rather than each one, as a single seed flips on changes that have nothing to do with how
-it ends: Hard must win at least 16 of the 20 and the median of its winning times must be 29 minutes or less
-(develop when the check was made: 18 wins, median 26:18, the Classic player winning seeds 8 and 17). Replaying the
+plays the Settlers there) on seeds 1 to 40 of the default map, 40 game minutes at most each, played in two CI jobs
+side by side and judged together in a third. Since issue #662 it judges Hard over all of them rather than each one, as
+a single seed flips on changes that have nothing to do with how it ends: Hard must win at least 32 of the 40 (80%) and
+the median of its winning times must be 29 minutes or less. The bar was first 16 of seeds 1 to 20 (develop when the
+check was made: 18 wins, median 26:18); with develop down to exactly 16 of them, two knife-edge seeds flipping failed
+a change that won more of seeds 21 to 40 than develop did, so the check now plays twice the seeds at the same share
+(develop then: 34 of 40, median 24:40). Replaying the
 logs of seeds 1 to 5 must give the same hashes and winner. Given seeds of its own, the script wants every one won.
 The check's matches are played without [combo moves](#combat) (`--no-combos`; `COMBOS=1 scripts/ai-matches.sh` plays
 them with), as they are without day and night, weather and world events: with combo moves the fights go a little
