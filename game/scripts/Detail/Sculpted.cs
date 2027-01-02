@@ -248,6 +248,10 @@ public static partial class Sculpted
         // The hydra (scripts/restyle/boxmodels.py): its box model in UnitModels.cs made four times finer and smoothed into
         // low-poly by scripts/voxel-lowpoly.py, its yellow eyes lit; on four legs, it moves in one piece.
         ["hydra"] = LowLit("hydra", 3f, 1.5f, Color.Color8(255, 219, 51)),
+        // The basilisk (scripts/restyle/basilisk.py, no Meshy model): sculpted in voxels, smoothed into low-poly by
+        // scripts/voxel-lowpoly.py, its eyes of green fire lit; on a beast's bones (scripts/rig-beast.py), its legs out
+        // to the sides so it walks as a lizard does.
+        ["basilisk"] = LowLit("basilisk", 1.6f, 0.8f, Color.Color8(120, 255, 110)),
         // The bandit (scripts/restyle/bandit.py, no Meshy model): the pathfinder's low-poly model and rig repainted as a
         // hooded outlaw in a patched green cloak, a dark scarf over the face (cut into limbs as a person is).
         ["bandit"] = Low("bandit"),

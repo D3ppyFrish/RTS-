@@ -193,6 +193,15 @@ public sealed class InputScript
     /// A living gargoyle (a unit with <c>Stone</c>) awake, or any: the nearest to <paramref name="near"/> when it is given
     /// (within 90 columns), else the one that woke last; -1 for none.
     /// </summary>
+    /// <summary>Units with a basilisk's stone creeping over them now, not yet statues (CombatSystem.Gaze.cs).</summary>
+    private static int Stoning(Rts.Sim.Simulation sim)
+    {
+        int n = 0;
+        for (int i = 0; i < sim.Units.Count; i++)
+            if (sim.Units.Hp[i] > 0 && sim.Units.Stoning[i] > 0 && sim.Units.Petrified[i] == 0) n++;
+        return n;
+    }
+
     private static int Gargoyles(Simulation sim, bool awake, Vector2 near = default)
     {
         var u = sim.Units;
@@ -778,6 +787,25 @@ public sealed class InputScript
                 _until = () => main.Sim is { } sim && sim.Monsters.Stoops >= want;
                 _untilWhat = $"gargoyles to stoop {want} times";
                 _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilstone":
+            {
+                // untilstone stare|stoning|statue|freed|crumbled|dodged [N [FRAMES]]: until basilisks have fixed their stare N times (1),
+                // N units have stone creeping over them now, N units have been turned to stone, had N statues chipped free or crumble, or had N units dodge out of their eyes (CombatSystem.Gaze.cs).
+                string what = parts.Length > 1 ? parts[1] : "statue";
+                long want = Int(parts, 2, 1);
+                _until = () => main.Sim is { } sim && what switch
+                {
+                    "stare" => sim.Combat.Stares,
+                    "freed" => sim.Combat.StatuesFreed,
+                    "crumbled" => sim.Combat.StatuesCrumbled,
+                    "dodged" => sim.Combat.GazesDodged,
+                    "stoning" => Stoning(sim),
+                    _ => sim.Combat.Petrifications,
+                } >= want;
+                _untilWhat = $"basilisks ({what}) {want} times";
+                _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
             case "untilawake":
@@ -1521,6 +1549,15 @@ public sealed class InputScript
                     if (sim.Monsters.Impostors.Count == 0 || sim.Units.IndexOf(sim.Monsters.Impostors[^1].Id) is not (>= 0 and var at)) return true;
                     xz = new[] { (sim.Units.X[at].FloorToInt() + 3).ToString(CultureInfo.InvariantCulture), sim.Units.Z[at].FloorToInt().ToString(CultureInfo.InvariantCulture) };
                 }
+                // "statue" for X,Z: right by the last unit turned to stone that still stands (CombatSystem.Gaze.cs).
+                if (parts[2] == "statue")
+                {
+                    int st = -1;
+                    for (int i = 0; i < sim.Units.Count; i++)
+                        if (sim.Units.Hp[i] > 0 && sim.Units.Petrified[i] > 0) st = i;
+                    if (st < 0) return true;
+                    xz = new[] { sim.Units.X[st].FloorToInt().ToString(CultureInfo.InvariantCulture), sim.Units.Z[st].FloorToInt().ToString(CultureInfo.InvariantCulture) };
+                }
                 // "bounty" for X,Z: a few columns off the first wanted monster (Units/BountySystem.cs).
                 if (parts[2] == "bounty")
                 {
@@ -1776,6 +1813,30 @@ public sealed class InputScript
                 var (cx, _, cz) = sim.Monsters.ChestAt(c);
                 main.FocusCamera(cx.FloorToInt(), cz.FloorToInt(), parts.Length > 4 ? (float?)Float(parts[2]) : null,
                     parts.Length > 4 ? Float(parts[3]) : 0, parts.Length > 4 ? Float(parts[4]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookbasilisk":
+            {
+                // lookbasilisk [statue] [YAW PITCH DISTANCE]: the camera on a basilisk (CombatSystem.Gaze.cs), the one staring if any;
+                // "statue" for the last unit turned to stone that still stands.
+                if (main.Sim is not { } sim) return true;
+                int a = 1, b = -1;
+                if (parts.Length > 1 && parts[1] == "statue")
+                {
+                    a = 2;
+                    for (int i = 0; i < sim.Units.Count; i++)
+                        if (sim.Units.Hp[i] > 0 && sim.Units.Petrified[i] > 0) b = i;
+                }
+                else
+                {
+                    // The first one staring, else the last one (the one spawned last).
+                    for (int i = 0; i < sim.Units.Count; i++)
+                        if (sim.Units.Hp[i] > 0 && sim.Content.Units[sim.Units.Def[i]].Gaze != null && (b < 0 || !sim.Combat.Staring(b))) b = i;
+                }
+                if (b < 0) return true;
+                main.FocusCamera(sim.Units.X[b].FloorToInt(), sim.Units.Z[b].FloorToInt(), parts.Length > a + 2 ? (float?)Float(parts[a]) : null,
+                    parts.Length > a + 2 ? Float(parts[a + 1]) : 0, parts.Length > a + 2 ? Float(parts[a + 2]) : 0);
                 _waitFrames = 2;
                 return false;
             }

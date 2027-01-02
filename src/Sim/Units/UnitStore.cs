@@ -781,6 +781,28 @@ public sealed class UnitStore
     public int[] Posing = Array.Empty<int>();
     /// <summary>A mimic just sprung: ticks left in which its first bite lands harder and holds its prey; 0 once it has bitten.</summary>
     public int[] Snap = Array.Empty<int>();
+    /// <summary>
+    /// A basilisk's stare (see <see cref="UnitDef.Gaze"/>, <c>CombatSystem.Gaze.cs</c>): how far the stone has crept over the
+    /// unit, 0 (none) to <see cref="CombatSystem.StoneFull"/> (stone all over: it is petrified). It slows the unit, and falls
+    /// back once nothing stares at it.
+    /// </summary>
+    public int[] Stoning = Array.Empty<int>();
+    /// <summary>The last tick a basilisk's stare crept stone over the unit; 0 if none ever did.</summary>
+    public long[] StonedAt = Array.Empty<long>();
+    /// <summary>Petrified by a basilisk's stare: ticks left before the statue crumbles; 0 while it is not stone.</summary>
+    public int[] Petrified = Array.Empty<int>();
+    /// <summary>The basilisk (unit id) whose stare petrified the unit; its death breaks the stone.</summary>
+    public int[] PetrifiedBy = Array.Empty<int>();
+    /// <summary>A statue being chipped free by its friends: the work done so far (ticks of one friend's chipping).</summary>
+    public int[] FreeWork = Array.Empty<int>();
+    /// <summary>A basilisk: the unit (id) it is staring at now, or 0.</summary>
+    public int[] GazeAt = Array.Empty<int>();
+    /// <summary>A basilisk: ticks left of its stare (the warning first, then the stare itself); 0 when it is not staring.</summary>
+    public int[] GazeLeft = Array.Empty<int>();
+    /// <summary>A basilisk: ticks before it can stare again.</summary>
+    public int[] GazeWait = Array.Empty<int>();
+    /// <summary>A basilisk: which way its eyes look (whole numbers, 4096 long), or zero before it has looked any way.</summary>
+    public int[] GlareX = Array.Empty<int>(), GlareZ = Array.Empty<int>();
 
     public int Wound(int i, BodyPart part) => Wounds[i * Body.Parts + (int)part];
     public bool IsBleeding(int i, BodyPart part) => (Bleeding[i] & (1 << (int)part)) != 0;
@@ -899,6 +921,8 @@ public sealed class UnitStore
         Clutch[i] = ClutchLeft[i] = ClutchHp[i] = Clutched[i] = Plunge[i] = PlungeFrom[i] = PlungeBy[i] = PlungeHurt[i] = 0;
         Stone[i] = Crack[i] = 0;
         Posing[i] = Snap[i] = 0;
+        Stoning[i] = Petrified[i] = PetrifiedBy[i] = FreeWork[i] = GazeAt[i] = GazeLeft[i] = GazeWait[i] = GlareX[i] = GlareZ[i] = 0;
+        StonedAt[i] = 0;
         RunAX[i] = RunAZ[i] = RunBX[i] = RunBZ[i] = RunLeft[i] = Fix64.Zero;
         SlideX[i] = SlideZ[i] = Fix64.Zero;
         LookX[i] = LookZ[i] = 0;
@@ -1013,6 +1037,7 @@ public sealed class UnitStore
             Mix(Molting[i]); Mix(Soft[i]);
             Mix(Clutch[i]); Mix(ClutchLeft[i]); Mix(ClutchHp[i]); Mix(Clutched[i]); Mix(Plunge[i]); Mix(PlungeFrom[i]); Mix(PlungeBy[i]); Mix(PlungeHurt[i]);
             Mix(Low[i]); Mix(Stone[i]); Mix(Crack[i]); Mix(Posing[i]); Mix(Snap[i]);
+            Mix(Stoning[i]); Mix(StonedAt[i]); Mix(Petrified[i]); Mix(PetrifiedBy[i]); Mix(FreeWork[i]); Mix(GazeAt[i]); Mix(GazeLeft[i]); Mix(GazeWait[i]); Mix(GlareX[i]); Mix(GlareZ[i]);
             Mix(RunAX[i].Raw); Mix(RunAZ[i].Raw); Mix(RunBX[i].Raw); Mix(RunBZ[i].Raw); Mix(RunLeft[i].Raw);
         }
         return h;
@@ -1062,6 +1087,8 @@ public sealed class UnitStore
         Plunge[to] = Plunge[from]; PlungeFrom[to] = PlungeFrom[from]; PlungeBy[to] = PlungeBy[from]; PlungeHurt[to] = PlungeHurt[from];
         Stone[to] = Stone[from]; Crack[to] = Crack[from];
         Posing[to] = Posing[from]; Snap[to] = Snap[from];
+        Stoning[to] = Stoning[from]; StonedAt[to] = StonedAt[from]; Petrified[to] = Petrified[from]; PetrifiedBy[to] = PetrifiedBy[from]; FreeWork[to] = FreeWork[from];
+        GazeAt[to] = GazeAt[from]; GazeLeft[to] = GazeLeft[from]; GazeWait[to] = GazeWait[from]; GlareX[to] = GlareX[from]; GlareZ[to] = GlareZ[from];
         RunAX[to] = RunAX[from]; RunAZ[to] = RunAZ[from]; RunBX[to] = RunBX[from]; RunBZ[to] = RunBZ[from]; RunLeft[to] = RunLeft[from];
         Array.Copy(BleedLeft, from * Body.Parts, BleedLeft, to * Body.Parts, Body.Parts);
     }
@@ -1119,6 +1146,8 @@ public sealed class UnitStore
         Array.Resize(ref Plunge, capacity); Array.Resize(ref PlungeFrom, capacity); Array.Resize(ref PlungeBy, capacity); Array.Resize(ref PlungeHurt, capacity);
         Array.Resize(ref Stone, capacity); Array.Resize(ref Crack, capacity);
         Array.Resize(ref Posing, capacity); Array.Resize(ref Snap, capacity);
+        Array.Resize(ref Stoning, capacity); Array.Resize(ref StonedAt, capacity); Array.Resize(ref Petrified, capacity); Array.Resize(ref PetrifiedBy, capacity); Array.Resize(ref FreeWork, capacity);
+        Array.Resize(ref GazeAt, capacity); Array.Resize(ref GazeLeft, capacity); Array.Resize(ref GazeWait, capacity); Array.Resize(ref GlareX, capacity); Array.Resize(ref GlareZ, capacity);
         Array.Resize(ref RunAX, capacity); Array.Resize(ref RunAZ, capacity); Array.Resize(ref RunBX, capacity);
         Array.Resize(ref RunBZ, capacity); Array.Resize(ref RunLeft, capacity);
     }

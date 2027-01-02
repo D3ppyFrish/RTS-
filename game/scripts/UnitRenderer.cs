@@ -839,6 +839,8 @@ varying float v_pale;
 varying float v_sick;
 // A unit in the Deepfolk's swarm frenzy is flushed an angry red (custom alpha 6 + how red).
 varying float v_frenzy;
+// A unit a basilisk's stare is turning to stone is drawn greying to a statue (custom alpha 10 + how far).
+varying float v_stone;
 varying float v_char;
 // Colours are picked as on screen (sRGB) and turned linear for lighting, like the terrain's.
 vec3 linear_of(vec3 c) { return mix(c, c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878), 0.85); }
@@ -848,6 +850,7 @@ void vertex() {
     v_pale = INSTANCE_CUSTOM.a > 1.5 && INSTANCE_CUSTOM.a < 3.5 ? clamp(INSTANCE_CUSTOM.a - 2.0, 0.0, 1.0) : 0.0;
     v_sick = INSTANCE_CUSTOM.a > 3.5 && INSTANCE_CUSTOM.a < 5.5 ? clamp(INSTANCE_CUSTOM.a - 4.0, 0.0, 1.0) : 0.0;
     v_frenzy = INSTANCE_CUSTOM.a > 5.5 && INSTANCE_CUSTOM.a < 7.5 ? clamp(INSTANCE_CUSTOM.a - 6.0, 0.0, 1.0) : 0.0;
+    v_stone = INSTANCE_CUSTOM.a > 9.5 && INSTANCE_CUSTOM.a < 11.5 ? clamp(INSTANCE_CUSTOM.a - 10.0, 0.0, 1.0) : 0.0;
     v_char = INSTANCE_CUSTOM.a > 13.5 ? clamp(INSTANCE_CUSTOM.a - 14.0, 0.0, 1.0) : INSTANCE_CUSTOM.a > 11.5 ? clamp(INSTANCE_CUSTOM.a - 12.0, 0.0, 1.0) : 0.0;
     v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
@@ -855,6 +858,7 @@ void fragment() {
     if (v_world_y > slice_y) discard;
     vec3 albedo = v_col.a < 0.5 ? v_team * v_col.r : v_col.rgb;
     albedo = mix(mix(mix(albedo, vec3(0.93, 0.86, 0.74), v_pale), vec3(0.52, 0.62, 0.22), v_sick), vec3(0.86, 0.16, 0.10), v_frenzy);
+    albedo = mix(albedo, vec3(0.56, 0.55, 0.52), v_stone);
     ALBEDO = linear_of(mix(albedo, vec3(0.08, 0.07, 0.065), 0.93 * v_char));
     ROUGHNESS = 0.9;
 }
@@ -1164,7 +1168,7 @@ void fragment() {
             y -= _sinkById[id];
             if (knocked) y += thrown.Up;
             // Held by a web, by roots or by the ice, or down in quicksand (UnitRenderer.Snares.cs).
-            var snare = StepSnare(i, id, defs[u.Def[i]], alpha, delta, down != null || knocked || climb != null || u.Aboard[i] != 0 || u.Engulfed[i] != 0 || u.Asleep[i] > 0 || _sim.Combat.Aloft(i), x, ref y, z, pace);
+            var snare = StepSnare(i, id, defs[u.Def[i]], alpha, delta, down != null || knocked || climb != null || u.Aboard[i] != 0 || u.Engulfed[i] != 0 || u.Asleep[i] > 0 && u.Petrified[i] == 0 || _sim.Combat.Aloft(i), x, ref y, z, pace);
             // Standing in water, wading through it or swimming (UnitRenderer.Water.cs).
             StepWater(i, id, x, y, z, delta, climb != null || knocked || down != null);
             // On fire, or smoking and black from it (UnitRenderer.Burns.cs).
@@ -1354,10 +1358,13 @@ void fragment() {
             // few seconds its borrowed skin ripples, a pale shiver that a watchful player can catch.
             if (u.Guise[i] != 0 && pale == 0f && Mathf.PosMod(_time + id * 0.37f, 7f) < 0.25f)
                 pale = 0.35f + 0.3f * Mathf.Sin(Mathf.PosMod(_time + id * 0.37f, 7f) * Mathf.Pi * 4f);
+            // Under a basilisk's stare (CombatSystem.Gaze.cs): grey stone creeping up it from the feet, the faster the
+            // nearer the line, falling back once the stare is gone; turned to stone, a statue (see DetailShader.Stone).
+            float stone = StoneShown(i, id, delta);
             // Asleep under the Fey's enchanted sleep: it lies on its side where it fell, breathing slowly. A dragon asleep on
             // its hoard (MonsterSystem.Dragon.cs) is drawn standing over it, its wings folded, as it would be awake.
             // A gargoyle turned to stone is still in the core's sleep, but drawn as a statue, not lying down.
-            bool asleep = u.Asleep[i] > 0 && defs[u.Def[i]].Dragon == null && u.Stone[i] == 0
+            bool asleep = u.Asleep[i] > 0 && defs[u.Def[i]].Dragon == null && u.Stone[i] == 0 && u.Petrified[i] == 0
                 // Struck by a thrown sleep: it drops as the spell lands on it, not as it is cast (CombatRenderer.Casts.cs).
                 && u.Asleep[i] <= _sim.Content.Combat.Slumber.Ticks - (int)(CastWatch.LandsAfter(CastWatch.Kind.Sleep) * Simulation.TicksPerSecond + 0.5f);
             // Lying down in full detail it rests on the ground; the plain figure tipped over about its feet is lifted onto it.
@@ -1583,7 +1590,8 @@ void fragment() {
                 if (mo.Kneel > 0f) at.Y += 0.35f * mo.Kneel * bs; // the detailed rig kneels on its own legs
                 mo.Tumble = tumble;
                 mo.Drift = def.Incorporeal > 0 ? 1f : 0f;
-                mo.Wash = def.Incorporeal > 0 ? DetailShader.Ghostly + Math.Clamp(pale, 0.01f, 1f) : WashOf(pale, sick, 0f);
+                (mo.Glare, mo.Stare) = def.Gaze != null ? GlareOf(i, id, delta) : (0f, 0f);
+                mo.Wash = def.Incorporeal > 0 ? DetailShader.Ghostly + Math.Clamp(pale, 0.01f, 1f) : stone > 0f ? DetailShader.Stone + stone : WashOf(pale, sick, 0f);
                 if (mo.Wash == 0f) mo.Wash = scorched;
                 // Put to sleep it drops where it stands and curls up on its side, and gets up again as it wakes; swallowed,
                 // it is curled up already. The dead lie still on their backs.
@@ -1631,7 +1639,7 @@ void fragment() {
             if (tumble > 0f) y += 0.5f * MathF.Sin(MathF.PI * tumble);
             // A siege tower with its bridge down is drawn as tall as the wall it reaches, the bridge level with the top.
             float tall = BridgeDown(i) is { } bridge ? bridge.Rungs * 8f / UnitModels.TowerBridgeVoxels : 1f;
-            Write(b, c, s, x * bs, (y + lift) * bs, z * bs, team, pale, sick, asleep, tall, down != null ? DownTip(down) : PanicTip(in fright, id, pace > 0.3f));
+            Write(b, c, s, x * bs, (y + lift) * bs, z * bs, team, pale, sick, asleep, tall, down != null ? DownTip(down) : PanicTip(in fright, id, pace > 0.3f), stone);
             // Too far off for a siege engine's parts to be told, its crew are still seen at it.
             if (detailed && IsEngine(defs[u.Def[i]]) && _batches.TryGetValue(_crewByOwner[u.Owner[i] & 7], out var crew))
                 foreach (var stand in _detail.CrewStands(model))
@@ -2394,7 +2402,8 @@ void fragment() {
             bool ship = def.IsBoat && _detail.IsShip(_modelByOwnerDef[d.Owner & 7][d.Def]);
             (doing.Flinch, doing.Flourish, doing.Guard, doing.Jolt, doing.Finisher) = (0f, 0f, 0f, 0f, -1);
             doing.Asleep = false;
-            if (def.Incorporeal == 0) doing.Wash = 0f; // a shade goes out as it was, a cold light
+            // A shade goes out as it was, a cold light; a statue crumbles as stone.
+            if (def.Incorporeal == 0 && (doing.Wash < DetailShader.Stone + 0.99f || doing.Wash >= DetailShader.Charred)) doing.Wash = 0f;
             if (ship) (doing.WaterFore, doing.WaterAft) = WaterUnder(x, z, yaw, 0.38f * _detail.ShipLength(_modelByOwnerDef[d.Owner & 7][d.Def]) / ChunkMesher.BlockSize);
             (doing.Fly, doing.Dive) = (0f, 0f); // a flyer shot down falls limp, its wings no longer beating
             _corpses.Add(new Corpse
@@ -2751,7 +2760,7 @@ void fragment() {
     /// <paramref name="sick"/> is the swarm frenzy's red instead of the plague's green.
     /// </summary>
     private static void Write(Batch b, float c, float s, float x, float y, float z, Color tint, float pale = 0f, float sick = 0f, bool lying = false, float tall = 1f,
-        float tip = 0f)
+        float tip = 0f, float stone = 0f)
     {
         int o = b.Count++ * FloatsPerInstance;
         var buf = b.Buffer;
@@ -2777,7 +2786,7 @@ void fragment() {
             buf[o + 8] = -s; buf[o + 9] = 0; buf[o + 10] = c; buf[o + 11] = z;
         }
         buf[o + 12] = 1; buf[o + 13] = 1; buf[o + 14] = 1; buf[o + 15] = 1;
-        buf[o + 16] = tint.R; buf[o + 17] = tint.G; buf[o + 18] = tint.B; buf[o + 19] = WashOf(pale, sick, 1f);
+        buf[o + 16] = tint.R; buf[o + 17] = tint.G; buf[o + 18] = tint.B; buf[o + 19] = stone > 0f ? DetailShader.Stone + stone : WashOf(pale, sick, 1f);
     }
 
     /// <summary>

@@ -3396,6 +3396,30 @@ areas, and Orcs who beat a wolf keep it.
     a player would: by finding it out, or by its bite. A chest they have once seen lying open (opened by anyone, or a
     mimic killed) they remember as empty, out of sight or not, and never send a party to again. The classic level leaves
     chests be.
+- **Basilisks turn soldiers to stone** (`BasiliskTests`; `basilisk` in `data/units.json`, `gaze` on a unit, `GazeDef`,
+  `Units/CombatSystem.Gaze.cs`, `MonsterSystem.PlaceBasilisks`; game: `UnitRenderer.Basilisks.cs`, `DetailedUnits.Basilisk.cs`,
+  `CombatRenderer.Basilisks.cs`, the `Stone` wash in `DetailShader`). One basilisk lairs alone in the hills (placed last of the
+  lairs, so the others keep their places), in a hollow among old statues: a great grey-green lizard, 420 hit points, low and
+  slow (3.5), biting for 15.
+  - **The warning**: every 7 seconds, with a foe in front of it within 11 columns and in a clear line, it fixes its eyes on
+    the one it has to turn least for. For 1.5 seconds it rears up, its frill flaring and its eyes kindling green, and the
+    cone of its eyes shows on the ground; the player whose unit it is gets an alert. It does not bite meanwhile.
+  - **The stare**: for 3 seconds after, stone creeps over every foe inside the cone (70% cosine, about 45 degrees either
+    way), within its range and in a clear line from its eyes: hills, walls, houses and tree trunks block it. 2.5 seconds in
+    its eyes turn a unit wholly to stone, so one that stays put for the whole stare is a statue. A unit the stone is creeping
+    over walks slower, down to 40% near the end, and the stone falls back once nothing stares at it, a third as fast.
+  - **Blocking it**: a shield-bearer raises its shield (half the stone, a quarter in a shield wall), and whoever stands just
+    behind a shield-bearer of their side or a statue is screened. Heroes take half. Flyers, machines, ships, illusions,
+    the incorporeal, living stone and other basilisks are never stoned. A blow that stuns the basilisk mid-stare breaks it.
+  - **Statues** neither move, fight nor bleed, and nobody picks one to fight unbidden. Blades and arrows deal them 20%,
+    crushing blows 150%. Friends standing by a statue with nothing else to do chip it free: 6 seconds of one friend's work,
+    a worker or healer twice as fast. Killing the basilisk breaks all its stone at once. A statue left 45 seconds crumbles
+    and dies.
+  - **Seeing it coming**: a soldier in an army or of a computer player that is in its eyes as it rears dives out to the
+    side it stands on and fights on from there (as in Dodging). Armies' and computer players' idle soldiers within 14
+    columns go to their own statues and chip them free, two to a statue.
+  - **Worth it**: 40 gold and 20 stone as a bounty; the lair pays 120 gold, 60 stone and 30 crystal. Where it
+    falls it leaves the **Basilisk's eye**, a hero relic for a hero of any side (see Hero relics, *Petrify*).
 - **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
   `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
   blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed
@@ -5379,6 +5403,11 @@ how the hero fights.
     once the ward is ready is turned aside whole, as a shield stops one; then it waits 5 seconds.
   - *Thorns* (the Hydra-hide hauberk, the hydra's): a melee blow that lands on the bearer gives the striker 40% of its
     damage back, at the legs.
+  - *Petrify* (the Basilisk's eye, the basilisk's; +20 hit points, +4 damage, +1 armour): every blow the bearer lands
+    creeps half the way to stone over whom it strikes (a quarter on a hero; bosses and colossi shrug it off), so two
+    make a statue, as the basilisk's stare does: out of the fight, ignored by foes, chipped free by friends. The stone
+    lingers 3 seconds after a blow, then falls back off over 10. A statue of the eye's breaks free by itself after 5
+    seconds (it never crumbles), or at once if the bearer dies.
   - *Horn* (the Warlord's horn, the warlord's): when the bearer goes for an enemy unit 3 to 16 columns off, it sounds the
     charge for 5 seconds, as a war drummer beats one: its side's units within 7 columns walk 30% faster and the first blow
     each strikes in that time deals 40% more. Then it waits 25 seconds, counted from the call.
