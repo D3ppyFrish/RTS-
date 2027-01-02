@@ -127,15 +127,18 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   takes one keeper (`WorkCommand`), who keeps it supplied with crystal from storage, a load (5) at a time, as a
   smelter's worker does ore. It channels each crystal into 10 mana for its owner, 4 seconds a crystal
   (`StepShrine`; `mana` and `channelTime` in the data). It upgrades to a **crystal sanctum** (5 by 5, 80 stone and
-  30 wood) that takes two keepers and channels twice as fast. Mana (`PlayerEconomy.Mana`) is a number for the
+  30 wood) that takes two keepers and channels twice as fast. With no crystal to channel, a shrine **draws a little
+  mana from the ground** on its own, keeper or not: 2 mana every 4 seconds (30 a minute, a fifth of what crystal
+  gives; the sanctum twice that; `draw` in the data), so a player who never finds crystal still has mana coming in for
+  spells and their grand spell (issue #749). Mana (`PlayerEconomy.Mana`) is a number for the
   player, not a good: nobody carries it, it cannot be captured or burned, and every player starts with 50,
   enough for a spell or two before the first shrine. The Dwarves' and Clan Kage's town halls well up a little of it
   as well (see [The Dwarves](#the-dwarves) and [Clan Kage](#clan-kage)). The Fey build no shrine and dig no crystal for it: their fairy
   ring channels mana from the trees round it (see [The Fey](#the-fey)). Spells spend it (see Terrain magic). Automatic workers keep
   a shrine when there is crystal in storage, but do not dig crystal on their own: the caverns are dangerous, so
   sending workers there is the player's call. Test mode's goods cheat and `--goods` also give mana; both sides
-  of a `--battle` have 500. From Easy up, computer players lay out one shrine by their town hall once they can build one and have 10
-  crystal in storage, and their automatic workers keep it; from Normal up their mages cast chasms and earth walls, and grow the woods back by their town (see Computer players). All numbers are
+  of a `--battle` have 500. From Easy up, computer players lay out one shrine by their town hall once they can build one
+  (crystal or not: it draws from the ground until some comes home), and their automatic workers keep it; from Normal up their mages cast chasms and earth walls, and grow the woods back by their town (see Computer players). All numbers are
   first guesses for playtesting.
 - **Gold** (`GoldTests`; the design doc's Resources table: gold from mountain and cavern veins, not processed, for
   hiring mercenaries): gold ore (`BlockType.GoldOre`, bright yellow seams) lies in **lodes in the hills**, four in

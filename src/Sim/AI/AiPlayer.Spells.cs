@@ -9,8 +9,9 @@ namespace Rts.Sim.AI;
 // Terrain magic. From Normal up, in the fighting (see Micro), its ready mages open a chasm under enemy soldiers bunched
 // together near them: the line, across or along, that catches the most of them and none of its own, if it catches at
 // least ChasmLeast, with as many mages as are ready and its mana pays for (up to a group of three). At the smart levels
-// it lays out one shrine by its town hall once it has crystal in storage to channel, so it has mana for more spells
-// than the 50 every player starts with; its automatic workers keep it supplied, as they do a player's.
+// it lays out one shrine by its town hall once it can build one, so it has mana for more spells (and its grand spell)
+// than the 50 every player starts with: the shrine draws a little from the ground, and its automatic workers keep it
+// supplied with any crystal it brings home, as they do a player's.
 // Earth walls: from Normal up, in the fighting, when no chasm went off, its ready mages raise an earth wall across the
 // way of enemy melee soldiers on the move at its archers and mages (at least WallLeast of them, between ChargeClose
 // and ChargeReach columns from the nearest; none closer, where a wall would only wall in the fight): halfway between its shooters and the chargers, square to the way they come,
@@ -238,8 +239,9 @@ public sealed partial class AiPlayer
     }
 
     /// <summary>
-    /// The smart levels: one shrine by the town hall once it can build one and has <see cref="ShrineCrystal"/>
-    /// crystal in storage to channel into mana, as it can pay for it.
+    /// The smart levels: one shrine by the town hall once it can build one, as it can pay for it: it draws mana from the
+    /// ground, and channels crystal into far more once there is some (a shrine that draws nothing waits for
+    /// <see cref="ShrineCrystal"/> crystal in storage).
     /// </summary>
     private void Shrine(Simulation sim, Building hall, Action<Command> issue)
     {
@@ -252,7 +254,9 @@ public sealed partial class AiPlayer
             return;
         }
         if (!Smart) return;
-        if (sim.Economy.Stock(Player, Good.Crystal) < ShrineCrystal) return;
+        // Crystal to channel, or a shrine that draws from the ground on its own (issue #749: the Settlers, Orcs, Elves,
+        // Reptilians and Deepfolk seldom bring crystal home from the deep, so they waited for it all match).
+        if (def.Draw == 0 && sim.Economy.Stock(Player, Good.Crystal) < ShrineCrystal) return;
         foreach (var b in sim.Buildings.All)
             if (b.Owner == Player && b.Def.Kind == BuildingKind.Shrine) return; // one is enough (or on its way)
         if (!Affordable(sim, def.Cost)) return;
@@ -264,6 +268,6 @@ public sealed partial class AiPlayer
             Spend(def.Cost);
         }
         else PlaceNear(sim, def, home, ShrineRoom, issue);
-        Note(sim, "lays out a shrine to channel its crystal into mana");
+        Note(sim, "lays out a shrine for mana");
     }
 }

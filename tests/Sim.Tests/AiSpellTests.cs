@@ -80,20 +80,24 @@ public class AiSpellTests
     [Theory]
     [InlineData(AiLevel.Easy)]
     [InlineData(AiLevel.Hard)]
-    public void WithCrystalInStorageItLaysOutAShrine(AiLevel level)
+    public void OnceItCanBuildOneItLaysOutAShrineWithOrWithoutCrystal(AiLevel level)
     {
+        // Issue #749: a shrine draws mana from the ground with no crystal, so it no longer waits for crystal that its
+        // workers seldom bring home from the deep (the Settlers, Orcs, Elves, Reptilians and Deepfolk never had more
+        // than their starting 50 mana, and never cast their grand spell).
         var sim = AiTests.WithStarts(96, (30, 48));
-        sim.Economy.Grant(0, sim.Content.Tech("basic_magic"));
         var hall = sim.Economy.TownHall(0)!;
         hall.Stock[(int)Good.Stone] += 300;
         hall.Stock[(int)Good.Wood] += 300;
         hall.Stock[(int)Good.Food] += 300;
+        Assert.Equal(0, sim.Economy.Stock(0, Good.Crystal));
         var ai = new AiPlayer(0, 1, level);
         bool Shrine() => sim.Buildings.All.Any(b => b.Owner == 0 && b.Def.Kind == BuildingKind.Shrine);
-        AiTests.PlayLogged(sim, new[] { ai }, new List<Command>(), Shrine, 30 * Tps);
-        Assert.False(Shrine(), $"{level}: no crystal, no shrine");
-        hall.Stock[(int)Good.Crystal] += AiPlayer.ShrineCrystal;
-        Assert.True(AiTests.PlayLogged(sim, new[] { ai }, new List<Command>(), Shrine, 60 * Tps), $"{level}: a shrine for its crystal");
+        AiTests.PlayLogged(sim, new[] { ai }, new List<Command>(), Shrine, 20 * Tps);
+        Assert.False(Shrine(), $"{level}: no shrine before it knows basic magic");
+        sim.Economy.Grant(0, sim.Content.Tech("basic_magic"));
+        Assert.True(AiTests.PlayLogged(sim, new[] { ai }, new List<Command>(), Shrine, 60 * Tps), $"{level}: a shrine without crystal");
+        Assert.Single(sim.Buildings.All, b => b.Owner == 0 && b.Def.Kind == BuildingKind.Shrine);
     }
 
     /// <summary>
