@@ -175,8 +175,18 @@ public partial class UnitRenderer
         return !def.CaveWise && (alight || ((_sim.Tick + id) & 3) == 0) && ByLava(x, y, z);
     }
 
-    private bool ByLava(int x, int y, int z) =>
-        HazardSystem.DamageAt(_sim.World, x, y, z, lava: true) - HazardSystem.DamageAt(_sim.World, x, y, z, lava: false) >= HazardSystem.LavaDamage;
+    /// <summary>
+    /// Whether lava burns one with its feet at (x, y, z): as <see cref="HazardSystem.DamageAt(VoxelWorld, int, int, int, bool)"/>
+    /// has it, lava beside its feet or under them, looked for straight away rather than by the damage with and without it.
+    /// </summary>
+    private bool ByLava(int x, int y, int z)
+    {
+        var w = _sim.World;
+        for (int dz = -1; dz <= 1; dz++)
+        for (int dx = -1; dx <= 1; dx++)
+            if (w.Get(x + dx, y, z + dz) == BlockType.Lava || w.Get(x + dx, y - 1, z + dz) == BlockType.Lava) return true;
+        return false;
+    }
 
     /// <summary>
     /// Steps unit <paramref name="i"/>, drawn at x, y, z (blocks) and going <paramref name="pace"/> blocks a second, through

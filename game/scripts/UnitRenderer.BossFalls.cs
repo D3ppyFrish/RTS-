@@ -190,11 +190,28 @@ public partial class UnitRenderer
     /// one lands as the shock goes under it (into <see cref="_flinches"/>, and lifted by <paramref name="y"/>), and, a foe
     /// of the boss not in a fight, cheering (<paramref name="cheer"/>, lifted as it jumps).
     /// </summary>
+    /// <summary>The falls whose shock or cheering is going on this frame (see <see cref="FindLiveFalls"/>).</summary>
+    private readonly List<BossFall> _liveFalls = new();
+
+    /// <summary>
+    /// Once a frame, before the units: the falls still shaking the ground or being cheered. A fall lies there long after
+    /// that, and every unit looking at every one of them was a cost for nothing.
+    /// </summary>
+    private void FindLiveFalls(float alpha)
+    {
+        _liveFalls.Clear();
+        foreach (var f in _bossFalls)
+        {
+            float age = SinceFall(f, alpha) - f.Lands;
+            if (age >= -0.1f && age <= CheerSeconds + 0.6f) _liveFalls.Add(f);
+        }
+    }
+
     private void BossAftermath(int i, int id, float x, float z, float fight, float alpha, ref float y, ref float cheer)
     {
         var u = _sim.Units;
         int owner = u.Owner[i];
-        foreach (var f in _bossFalls)
+        foreach (var f in _liveFalls)
         {
             float age = SinceFall(f, alpha) - f.Lands;
             if (age < -0.1f || age > CheerSeconds + 0.6f) continue;

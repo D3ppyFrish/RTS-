@@ -123,6 +123,8 @@ public partial class UnitRenderer : Node3D
         public required MultiMesh Mesh;
         public float[] Buffer = Array.Empty<float>();
         public int Count;
+        /// <summary>Instances handed to the engine last frame: an empty batch that showed none is not handed over again.</summary>
+        public int Shown = -1;
     }
 
     /// <summary>
@@ -1062,11 +1064,13 @@ void fragment() {
         foreach (var b in _batches.Values)
         {
             int needed = Math.Max(16, b.Count);
-            if (b.Mesh.InstanceCount < needed)
+            // Capacity from our own buffer (the same as the MultiMesh's): asking the MultiMesh is a call into the engine.
+            if (b.Buffer.Length < needed * FloatsPerInstance)
             {
                 int cap = (int)Math.Min(int.MaxValue / 2, 1L << (int)Math.Ceiling(Math.Log2(needed)));
                 b.Mesh.InstanceCount = cap;
                 b.Buffer = new float[cap * FloatsPerInstance];
+                b.Shown = -1; // a new buffer: handed over whole, and how many show set again
             }
             b.Count = 0;
         }
@@ -1089,6 +1093,7 @@ void fragment() {
         HiveMoments.Clear();
         FindBurns();
         FindMeetings();
+        FindLiveFalls(alpha);
         bool detailed = DetailedUnits.Enabled;
         var camera = GetViewport()?.GetCamera3D();
         var eye = camera?.GlobalPosition ?? Vector3.Zero;
@@ -1415,7 +1420,7 @@ void fragment() {
                 y += 0.22f * Mathf.Max(0f, Mathf.Sin(beat * 0.5f + 1f)) * (((id >> 1) & 1) == 0 ? 1f : 0.45f);
             }
             // A boss coming down near it: rocked as the ground shakes, then, a foe of the boss, cheering (UnitRenderer.BossFalls.cs).
-            if (_bossFalls.Count > 0 && !asleep && !swallowed && !defs[u.Def[i]].Machine && !defs[u.Def[i]].IsBoat)
+            if (_liveFalls.Count > 0 && !asleep && !swallowed && !defs[u.Def[i]].Machine && !defs[u.Def[i]].IsBoat)
                 BossAftermath(i, id, x, z, fight, alpha, ref y, ref cheer);
             // Diving out of harm it saw coming (CombatSystem.Dodge.cs): a forward roll the way it runs (DetailedUnits.Dodge.cs);
             // seen too far off for its limbs, a hop.
@@ -1715,8 +1720,12 @@ void fragment() {
         _detail.EndFrame();
         foreach (var b in _batches.Values)
         {
+            // Most models have nobody drawn with them (every faction's every kind has a batch): one that showed nobody
+            // last frame and shows nobody now is left alone, instead of its buffer being copied into the engine again.
+            if (b.Count == 0 && b.Shown == 0) continue;
             RenderingServer.MultimeshSetBuffer(b.Mesh.GetRid(), b.Buffer);
-            b.Mesh.VisibleInstanceCount = b.Count;
+            if (b.Count != b.Shown) b.Mesh.VisibleInstanceCount = b.Count;
+            b.Shown = b.Count;
         }
         _updateMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         _updates++;

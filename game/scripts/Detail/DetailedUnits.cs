@@ -206,6 +206,8 @@ public partial class DetailedUnits : Node3D
         public required MultiMesh Mesh;
         public float[] Buffer = new float[16 * FloatsPerInstance];
         public int Count;
+        /// <summary>Instances the engine was told to show last (-1 before the first time, or after the buffer grew).</summary>
+        public int Shown = -1;
     }
 
     /// <summary>One level of detail of a model: a batch per part, and the furthest it is drawn (metres; infinity for the last).</summary>
@@ -580,10 +582,13 @@ public partial class DetailedUnits : Node3D
     {
         foreach (var b in parts)
         {
-            // Only hand over what changed: a level nobody is drawn at stays empty.
-            if (b.Count == 0 && b.Mesh.VisibleInstanceCount == 0) continue;
-            RenderingServer.MultimeshSetBuffer(b.Mesh.GetRid(), b.Buffer);
-            b.Mesh.VisibleInstanceCount = b.Count;
+            // Only hand over what changed: a level nobody is drawn at stays empty, and one nobody is drawn at any more
+            // only needs to show none (what its buffer holds is never drawn). How many show is kept here, as asking the
+            // MultiMesh is a call into the engine for every part of every model.
+            if (b.Count == 0 && b.Shown == 0) continue;
+            if (b.Count > 0) RenderingServer.MultimeshSetBuffer(b.Mesh.GetRid(), b.Buffer);
+            if (b.Count != b.Shown) b.Mesh.VisibleInstanceCount = b.Count;
+            b.Shown = b.Count;
         }
     }
 
@@ -595,6 +600,7 @@ public partial class DetailedUnits : Node3D
         {
             int cap = b.Buffer.Length / FloatsPerInstance * 2;
             b.Mesh.InstanceCount = cap;
+            b.Shown = -1;
             Array.Resize(ref b.Buffer, cap * FloatsPerInstance);
         }
         int o = b.Count++ * FloatsPerInstance;
