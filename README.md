@@ -55,6 +55,9 @@ scripts/ui-bridge-screenshots.sh      # scripted bridge: a deck drawn across a r
 scripts/ui-ramp-screenshots.sh        # scripted ramp: a ramp drawn up a cliff, heaped by the workers and walked up
 scripts/ui-climbers-screenshots.sh    # scripted climbing: soldiers drawn going up a ladder, archers to their posts and down, a jump off a ledge
 scripts/ui-arrivals-screenshots.sh    # scripted arrivals: recruits out of a door that opens, skeletons and a treant out of the ground, knights made, a jump aboard and ashore; none with --arrivals=off
+scripts/ui-trades-screenshots.sh      # scripted trades: farmers mowing and hoeing, craftsmen at the benches, fishers, quarrymen and foresters out at their posts
+scripts/ui-cavalry-screenshots.sh     # scripted cavalry: lancers charging knights, outriders with sabres, the Orcs' riders, each with arms of its own; none with --rider-arms=off
+scripts/ui-chores-screenshots.sh      # scripted soldiers between fights: torches thrown at houses, a ruin gone over, wounds bound, standing easy; none with --chores=off
 scripts/ui-wading-screenshots.sh      # scripted wading: soldiers drawn wading a channel, a scale guard and merfolk swimming it, a fight in the water
 scripts/ui-sailing-screenshots.sh     # scripted ships under way: sails going up and furled, a bombard loaded and fired, a net cast and hauled, ships foundering
 scripts/ui-ladder-screenshots.sh      # scripted siege ladder: a ladder placed against a cliff, raised by the workers and climbed
@@ -901,8 +904,8 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   shield where the shield arm really holds it, and a thrust warded with a sword is swept out past the flank; a
   blow may be drawn up to 6 ticks early to meet one coming the other way. Where steel meets steel sparks fly
   and it rings; where either is wood (a spear's shaft, a staff, a hide shield) it knocks and throws splinters
-  (`CombatRenderer.Clashes.cs`; which is which is a table by unit in `WeaponOf` and `SteelShield`). Riders
-  strike as they did, but a shield on foot catches their blows too. A combo move's blow (a finisher, a
+  (`CombatRenderer.Clashes.cs`; which is which is a table by unit in `WeaponOf` and `SteelShield`). Riders'
+  blows are stopped and ward off others' the same way, from the saddle (see *Riders' arms* below). A combo move's blow (a finisher, a
   pincer's, a charge checked on a spear) always gets through here and is drawn by the combo's own effects
   (`ComboBlow`; `CombatRenderer.Teamwork.cs`). `--parries=off` draws every blow getting
   through; `blows_through`, `blows_parried`, `blows_shielded`, `blows_clashed`, `clash_sparks`, `clash_knocks`
@@ -1145,6 +1148,41 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `saplings_set`, `fish_landed`, `fields`, `field_hands`, `rows_mown`, `rows_hoed`, `rows_sown`, `wheat_cut`,
   `at_posts`, `posts_taken`, `holes_dug`, `craftsmen`, `at_bench` and `came_to_work`;
   `scripts/ui-trades-screenshots.sh` checks them.
+- **Hunters** (`UnitRenderer.Hunters.cs`, `Detail/DetailedUnits.Hunting.cs`): the rules have a hunter walk to within 6
+  blocks of a deer, stand there for a round of work, kill it and carry 25 food home. It looked like a worker swinging a
+  hoe at a deer that fell over, with the meat in a sack. Now whoever works a hunter's lodge has a bow and a quiver, the
+  bow level in its hand on the way there, slung on its back on the way home. It goes low as it nears the deer
+  (`Hunt.Creep`), takes an arrow from the quiver as it starts to take aim, draws in the last seconds and lets go just as
+  the rules kill the deer (`EconomySystem.Stalks` says how long there is left), every other one from the knee. Then it
+  walks to where the deer lies, kneels, heaves it up and over its shoulders (`Burden.Game`: a stag, its head hanging at one
+  side) and bears it home, and throws it down at the store; the body on the ground is gone from the moment it is up. The
+  rules send it on the tick its arrow goes and the tick it gets to its kill, so it is drawn a second or so behind them for
+  that while and makes it up on the way (`Linger`). All of it is a look. `--hunters=off` has them as they were;
+  `--lab=hunt:MODELS` puts a row through a hunt of 16 seconds. Scripted: `untilhunt WHAT [N [FRAMES]]` and `lookhunt WHAT
+  YAW PITCH DISTANCE`. `print` gives `stalks`, `stalkers_crept`, `hunters_knelt`, `hunters_shot`, `kills_lifted`,
+  `hunters_behind` (seconds, the most one was behind) and `deer_borne`; `scripts/ui-hunting-screenshots.sh` checks them.
+  Arrows, bolts and darts are also drawn thinner and shorter close to the camera, where they looked like planks.
+- **Between fights** (`UnitRenderer.Chores.cs`, `Detail/DetailedUnits.Chores.cs`, `CombatRenderer.Chores.cs`): what
+  soldiers do with their hands when they are not striking. The rules had a good deal of it already, with nothing to
+  see; the rest is made of what the rules know of a unit. Sent at a building that can be torched (`Torchable`, not
+  `Defended`), or to burn a storehouse, they light torches 20 columns off and carry them, and throw them as the
+  building catches: the first comes down at the corner its fire starts from, and the fire waits for it
+  (`TorchInAir`, `Ambience`). Those who come to take a storehouse kick its door in. Whoever searches an old ruin goes
+  over it on a knee, heaves stones aside and brushes the dirt away, and the one who finds what was in it holds it up
+  (`AncientRuin.Finder`). A treasure chest's lid is heaved at by one of those sent to open it, and its goods held up
+  the same way (`Pries`). Once a fight has been over for 3 seconds the hurt go down on a knee and bind their wounds,
+  the worst first and not while it still bleeds (or as soon as their side knows Field dressings); the linen stays on,
+  a band round the head, the chest, an arm or a leg (`Gore.Band`, in the unit's own shader), until the wound has
+  healed or is cut open again. One whose hands are both needed sticks its weapon in the ground beside it (`AddLaid`:
+  the model's weapon alone, `MODEL+held`, and its body with empty hands, `MODEL+bare`). Archers on a wall duck behind
+  its stones to load. Left alone for 7 seconds soldiers stand easy: two talk, one whets its blade, drinks, stretches,
+  shades its eyes and looks out, or waves (`Ease`, `Pastime`), and select them and they stand to attention. Not the
+  wild, the machines or those on more than two legs. All of it is a look. `--chores=off` has them as they were;
+  `--lab=chores:MODELS` puts a row through twelve of these, 5.6 seconds each. Scripted: `untilchore WHAT [N [FRAMES]]`
+  and `lookchore WHAT YAW PITCH DISTANCE`. `print` gives `wounds_bound`, `bandaged`, `bandaged_now`, `torches_in_hand`,
+  `torches_thrown`, `torches_drawn`, `torches_landed`, `doors_kicked`, `ruins_searched_by`, `stones_turned`,
+  `finds_held_up`, `chest_heaves`, `ducked`, `at_ease`, `at_ease_now`, `pastimes` and `to_attention`;
+  `scripts/ui-chores-screenshots.sh` checks them.
 - **Caught fast** (`UnitRenderer.Snares.cs`, `Detail/DetailedUnits.Snares.cs`, `CombatRenderer.Snares.cs`): a unit in a
   web, held by roots, sinking in quicksand or frozen in the ice used to walk slowly or stand there with a wobble. Now
   what holds it is there and it fights it (`FindSnares`, `HeldBy`, `StepSnare`, `Motion.Snare`). A web is strands from
@@ -1616,12 +1654,12 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `killkraken` put it through all of it, and `scripts/ui-kraken-screenshots.sh` checks it.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
-  rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is
+  rider, the Sandwolves' captain, lancer and outrider, the wolf rider, the Orcs' own rider, tusker and wild huntsman): the rider is
   the highest thick thing over the back, followed down to where it sits (`find_rider`); what it holds goes with
   it (a spear a hair off its hand, a raised sword arm, a cloak), and what both touch (reins, a cloak lying on the
   horse) is shared out along its length. The mount is then rigged as any beast, with its back bending behind
-  the saddle, and the rider gets two bones more: its body with all it holds, turning where it sits, and its
-  head (yellow and red on the map). Its legs stay part of the mount, which they grip. In the game the mount
+  the saddle, and the rider gets two bones more, its body, turning where it sits, and its head (yellow and red
+  on the map), and five for its arms. Its legs stay part of the mount, which they grip. In the game the mount
   moves as a beast does and the rider rides it: it keeps itself upright for the most part as the mount rocks,
   lunges and rears under it (`RiderKeeps`), leans forward into a canter and a gallop, gives with each beat of
   the gait, and looks about on its own when standing, while a horse with a rider up paws the ground instead of
@@ -1643,6 +1681,28 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   turns side on and leans back to draw (`BeastBlow.Loose`). `print` adds `beast_riders` and `centaurs` (those drawn on
   their bones in the last frame) and `rider_blows` and `centaur_blows` (frames one was drawn in a blow); the
   beasts script has a lancer, a wolf rider and a centaur lancer in its fight and its paces.
+- **Riders' arms** (`Detail/DetailedUnits.Saddle.cs`, `Detail/DetailedUnits.Sabres.cs`): a rider used to be one piece
+  from the saddle up, so a lance went where its chest went and nobody on a horse could lift a hand. Now each has two
+  arms of two bones and its weapon in the hand of one (`BeastBone.RiderArm` to `RiderOffFore`). A rider is small and
+  its arms lie along its body, its cloak and its mount's neck, so `scripts/rig-beast.py` is told where they are
+  (`ARMS`: shoulder, elbow and hand of each, both ends of what is held, its shield or its reins) and cuts them out of the mesh, closing
+  the holes this leaves (`find_arms`). In the game they are posed by the same numbers and springs as the arms of those
+  on foot, in the frame of the saddle. A lance is carried upright at a walk, comes down as the mount gathers speed and
+  is couched in the charge; in close it is stabbed from under the arm, down over the shoulder or leaning out low. A
+  blade is cut down on its own side with the rider leaning out after it, brought back across the mount's neck, or
+  swung from standing in the stirrups, while the mount turns its weapon side to the foe. Riders raise their shields,
+  ward blows off and have their own caught on shields, warded off and met in the air, with the same sparks and knocks
+  as on foot (`FromTheSaddle`, `DetailedUnits.Parry.cs`). Between fights they rest the weapon, pat the mount's neck
+  and look about; over a foe they have brought down they hold the weapon high, when their nerve is gone they cling to
+  the mount's neck, and dying their arms go slack. The **outriders**, modelled with empty hands, wear a **sabre** at
+  the hip: they draw it when they close with somebody and sheathe it a couple of seconds after the last blow. The
+  **Orcs' own rider** was the last soldier still drawn in blocks; `scripts/restyle/orc_rider.py` makes it from the
+  tusker, on a younger, greyer boar with shorter tusks. All of it is a look. `--rider-arms=off` has riders in one
+  piece again, `--sabres=off` leaves the outriders' hands empty, and `--lab=charge:MODELS` puts a row through a charge
+  and the blows after it. `print` adds `rider_arms` (riders drawn with arms of their own in the last frame), the
+  frames one was drawn with its weapon levelled in a charge (`rider_charges`), cutting (`rider_cuts`), stabbing
+  (`rider_stabs`), warding (`rider_wards`) and having a blow stopped (`rider_stops`), and `sabres_drawn` and
+  `sabres_sheathed`; `scripts/ui-cavalry-screenshots.sh` checks them.
 - **The one on two legs**: the raptor under its rider runs on its hind legs. `scripts/rig-beast.py` (`arms` in
   `BEASTS`) finds two feet on the ground, one a side, and rigs them as the hind legs; its forelegs are its arms,
   each followed up from where its claws hang in front of the toes, in two bones as a leg is, and the lizard on its

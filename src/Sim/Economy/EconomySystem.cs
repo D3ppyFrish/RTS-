@@ -1151,7 +1151,8 @@ public sealed partial class EconomySystem
     /// <summary>
     /// A shrine channels the crystal its worker brought, one at a time (<see cref="BuildingDef.ChannelTicks"/>
     /// each, at its <see cref="BuildingDef.Speed"/>), and each one gives its owner <see cref="BuildingDef.Mana"/>.
-    /// The crystal being channelled is counted in <see cref="Building.SmeltTicks"/>.
+    /// The crystal being channelled is counted in <see cref="Building.SmeltTicks"/>. With none, it draws
+    /// <see cref="BuildingDef.Draw"/> from the ground every <see cref="BuildingDef.ChannelTicks"/> instead (<see cref="Building.DrawTicks"/>).
     /// </summary>
     private void StepShrine(Building b)
     {
@@ -1165,6 +1166,16 @@ public sealed partial class EconomySystem
         {
             b.Stock[(int)Good.Crystal]--;
             b.SmeltTicks = b.Def.ChannelTicks;
+        }
+        // No crystal to channel: it draws a little from the ground itself (issue #749), keeper or not. Not town work:
+        // an empty shrine earns no town a speciality.
+        if (b.SmeltTicks > 0 || b.Def.Draw == 0) { b.DrawTicks = 0; return; }
+        if (b.DrawTicks == 0) b.DrawTicks = b.Def.ChannelTicks;
+        if ((b.DrawTicks = Math.Max(0, b.DrawTicks - Steps(b))) == 0)
+        {
+            var p = Player(b.Owner);
+            p.Mana += b.Def.Draw;
+            p.ManaChannelled += b.Def.Draw;
         }
     }
 

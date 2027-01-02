@@ -118,6 +118,7 @@ public static partial class Sculpted
         ["orcs/worker"] = Low("orcs_worker"),
         ["orcs/spearman"] = Low("orcs_spearman"),
         ["orcs/archer"] = Low("orcs_archer"),
+        ["orcs/rider"] = Low("orcs_rider", stride: 1.3f, bob: 1.3f),
         ["orcs/sapper"] = Low("orcs_sapper"),
         ["orcs/mage"] = Low("orcs_mage"),
         ["orcs/healer"] = Low("orcs_healer"),

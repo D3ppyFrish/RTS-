@@ -190,6 +190,7 @@ public sealed partial class AiPlayer
         DragonStep(sim, hall, home, issue); // a dragon over the town (AiPlayer.Dragon.cs)
         KrakenStep(sim, home, issue); // a kraken holding one of its ships (AiPlayer.Kraken.cs)
         OozeStep(sim, home, issue); // an ooze holding one of its units (AiPlayer.Oozes.cs)
+        LocustStep(sim, hall, home, issue); // smudge fires, early harvests and firebrands against locusts (AiPlayer.Locusts.cs)
         HarpyStep(sim, home, issue); // a harpy carrying one of its soldiers off (AiPlayer.Harpies.cs)
         HuntStep(sim, hall, home, HomeGuardPercent(sim, home), issue);
         DelveStep(sim, hall, home, HomeGuardPercent(sim, home), issue);
@@ -328,6 +329,7 @@ public sealed partial class AiPlayer
                 return c != 0 ? c : a.CompareTo(b);
             });
             var wave = home.GetRange(0, ready);
+            TakeMiners(sim, home, wave); // a crew of sappers goes with it, to undermine a thick wall (AiPlayer.Mines.cs)
             // In a free-for-all it weighs the army of the rival it would hit, not every rival's (AiPlayer.Finish.cs).
             int against = ReckonOwner(sim, target?.Owner ?? -1);
             long mine = PowerOf(sim, wave), seen = EnemyPower(against), theirs = Reckon(sim, against);

@@ -294,12 +294,15 @@ public sealed class GrandSpellSystem
         u.Stunned[i] = Math.Max(u.Stunned[i], 2);
     }
 
-    /// <summary>True if the caster at index i can no longer channel: gone, struck down, knocked flat, staggered, asleep, frozen or routing.</summary>
+    /// <summary>
+    /// True if the caster at index i can no longer channel: gone, struck down, knocked flat, staggered, asleep, frozen,
+    /// routing, or snatched up into the air by a harpy's talons (CombatSystem.Talons.cs).
+    /// </summary>
     private bool CutDown(int i)
     {
         var u = U;
         return i < 0 || u.Hp[i] <= 0 || u.Asleep[i] > 0 || u.Frozen[i] > 0 || u.Rout[i] > 0 || u.Aboard[i] != 0
-            || u.Downed[i] > 0 || u.Staggered[i] > 0 || u.Subdued[i];
+            || u.Downed[i] > 0 || u.Staggered[i] > 0 || u.Subdued[i] || _sim.Combat.InTalons(i);
     }
 
     // --- Each tick ------------------------------------------------------------------------------
@@ -424,6 +427,13 @@ public sealed class GrandSpellSystem
             && !u.Delving[t] && u.Guise[t] == 0 && !_sim.Content.Units[u.Def[t]].IsBoat;
     }
 
+    /// <summary>
+    /// True if unit i is under a roof or underground (in a tunnel, a mine gallery, a cave): what falls from the sky (meteors,
+    /// bolts, acid rain) does not reach it.
+    /// </summary>
+    private bool Sheltered(int i) =>
+        VisionSystem.Covered(_sim.World, U.X[i].FloorToInt(), U.Y[i], U.Z[i].FloorToInt());
+
     /// <summary>A blow by no one, and the struck knocked down (not machines or bosses) away from (fx, fz).</summary>
     private void Strike(int t, int damage, int down, Fix64 fx, Fix64 fz)
     {
@@ -498,7 +508,7 @@ public sealed class GrandSpellSystem
         {
             if (!Foe(r, t) || Math.Abs(u.Y[t] - y) > 3) continue;
             Fix64 dx = u.X[t] - fx, dz = u.Z[t] - fz;
-            if (dx * dx + dz * dz <= r2) hit.Add(t);
+            if (dx * dx + dz * dz <= r2 && !Sheltered(t)) hit.Add(t);
         }
         foreach (int t in hit) Strike(t, spell.Amount, DownTicks, fx, fz);
         r.Count += hit.Count;
@@ -514,7 +524,7 @@ public sealed class GrandSpellSystem
         var u = U;
         var foes = new List<int>();
         for (int t = 0; t < u.Count; t++)
-            if (Foe(r, t) && Within(r, t)) foes.Add(t);
+            if (Foe(r, t) && Within(r, t) && !Sheltered(t)) foes.Add(t);
         if (foes.Count == 0)
         {
             var (sx, sy, sz) = SpotIn(r, k);
@@ -558,7 +568,7 @@ public sealed class GrandSpellSystem
         var u = U;
         for (int t = 0; t < u.Count; t++)
         {
-            if (!Foe(r, t) || !Within(r, t)) continue;
+            if (!Foe(r, t) || !Within(r, t) || Sheltered(t)) continue;
             _sim.Combat.Crush(t, spell.Amount);
             u.CorrodeMore[t] = u.Corroded[t] > 0 ? Math.Max(u.CorrodeMore[t], AcidPercent) : AcidPercent;
             u.Corroded[t] = Math.Max(u.Corroded[t], AcidTicks);
@@ -785,6 +795,7 @@ public sealed class GrandSpellSystem
         if (SpellOf(player) is not { } spell) return false;
         int strike = Math.Max(StrikeLeast, strikeLeast), aidAt = Math.Max(AidLeast, aidLeast);
         bool aid = Aids(spell.Kind);
+        bool sky = spell.Kind is GrandSpellKind.Meteors or GrandSpellKind.Storm or GrandSpellKind.Acid;
         var u = U;
         var own = new List<int>();
         var foes = new List<int>();
@@ -794,7 +805,9 @@ public sealed class GrandSpellSystem
             if (u.Owner[i] == player && CanLead(i, spell)) leaders.Add(i);
             if (!Fighter(i)) continue;
             if (u.Owner[i] == player) own.Add(i);
-            else if (Hostile(player, u.Owner[i]) && u.Owner[i] < Simulation.WildPlayer && (!_sim.Fog || _sim.Vision.SeesUnit(player, i))) foes.Add(i);
+            else if (Hostile(player, u.Owner[i]) && u.Owner[i] < Simulation.WildPlayer && (!_sim.Fog || _sim.Vision.SeesUnit(player, i))
+                && !(sky && Sheltered(i))) foes.Add(i); // a storm from the sky is not worked on those under cover
+
         }
         if (foes.Count == 0 || leaders.Count == 0) return false;
         int reach = spell.Radius;

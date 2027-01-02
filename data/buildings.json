@@ -74,7 +74,8 @@
 // the list sets both which goods and how much of each. Gathering techs make the rounds quicker.
 // Kind shrine: its worker (up to workerSlots) brings it crystal from storage, and it channels each crystal
 // into mana for its owner, channelTime seconds a crystal (at its speed). Spells cost mana. mana (a shrine
-// only, needed) is the mana one crystal gives.
+// only, needed) is the mana one crystal gives. draw (a crystal shrine only) is the mana it draws from the ground
+// itself every channelTime seconds (at its speed) while it has no crystal to channel, keeper or not.
 // Kind workshop (the sawmill, the mason's yard): its worker (up to workerSlots) brings it the good it takes from storage
 // and carries the good it makes back; it works one into one every makeTime seconds (at its speed). takes, makes and
 // makeTime are needed for a workshop only; keep (50 if not given) is how much of what it makes its player may have in
@@ -172,11 +173,11 @@
   { "id": "shrine", "name": "Shrine", "kind": "shrine", "size": [3, 3], "wallHeight": 3,
     "wall": "stone_brick", "roof": "roof_tile",
     "cost": { "stone": 40, "wood": 20 }, "buildTime": 25, "workerSlots": 1, "requires": "basic_magic", "light": 3,
-    "mana": 10, "channelTime": 4, "upgrade": "sanctum" },
+    "mana": 10, "channelTime": 4, "draw": 3, "upgrade": "sanctum" },
   { "id": "sanctum", "name": "Crystal sanctum", "kind": "shrine", "size": [5, 5], "wallHeight": 4,
     "wall": "stone_brick", "roof": "roof_tile", "icon": "shrine",
     "cost": { "stone": 80, "wood": 30 }, "buildTime": 40, "workerSlots": 2, "light": 4, "sturdy": 2, "speed": 200,
-    "mana": 10, "channelTime": 4 },
+    "mana": 10, "channelTime": 4, "draw": 3 },
   { "id": "quarry", "name": "Quarry", "kind": "quarry", "size": [5, 5], "wallHeight": 2,
     "wall": "planks", "footing": "stone_brick", "roof": "thatch", "icon": "stone",
     "cost": { "wood": 60 }, "buildTime": 30, "workerSlots": 3, "works": { "stone": 5 }, "workTime": 10 },
@@ -248,6 +249,11 @@
   // A well (every faction, no tech): a stone ring round water, its bucket chain putting out the fires near it.
   { "id": "well", "name": "Well", "kind": "light", "size": [2, 2], "wallHeight": 1, "wall": "stone_brick", "icon": "well",
     "cost": { "stone": 12, "wood": 4 }, "buildTime": 10, "sight": 3, "douse": 10 },
+  // A smudge fire (every faction, no tech): a heap of green wood and wet straw in a ring of stones, banked low until a
+  // locust swarm is about; then it is lit and its thick smoke keeps the swarm off the ground within "smudge" columns
+  // (drifting downwind in a gale) and burns a swarm that comes into it (see World/WorldEventSystem.Locusts.cs).
+  { "id": "smudge_fire", "name": "Smudge fire", "kind": "light", "size": [2, 2], "wallHeight": 1, "wall": "stone_brick", "icon": "campfire",
+    "cost": { "wood": 20, "stone": 6 }, "buildTime": 8, "sight": 3, "smudge": 9 },
   // The Reptilians' basking stones (Basking stones): a ring of flat stones round a fire pit, keeping the brood warm.
   { "id": "basking_stones", "name": "Basking stones", "kind": "light", "size": [2, 2], "wallHeight": 1, "wall": "stone_brick",
     "faction": "reptilians", "requires": "reptile_basking", "icon": "basking_stones",

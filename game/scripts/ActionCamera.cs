@@ -225,7 +225,9 @@ public partial class ActionCamera : Node
     {
         ActionKind.Boss => 30f,
         ActionKind.Duel => 28f,
-        ActionKind.Power => 52f,
+        ActionKind.Power or ActionKind.GrandSpell => 52f,
+        ActionKind.Snatch => 20f,
+        ActionKind.Mine => 34f,
         ActionKind.Siege => 40f,
         _ => 36f,
     };
@@ -234,7 +236,7 @@ public partial class ActionCamera : Node
     private static float DistanceOf(ActionShot s)
     {
         float span = s.Span * ChunkMesher.BlockSize;
-        float k = s.Kind is ActionKind.Duel or ActionKind.Boss ? 1.4f : 1.8f;
+        float k = s.Kind is ActionKind.Duel or ActionKind.Boss or ActionKind.Snatch ? 1.4f : 1.8f;
         return Mathf.Clamp(span * k + 8f, 14f, 75f);
     }
 

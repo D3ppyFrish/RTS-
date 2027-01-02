@@ -1004,6 +1004,8 @@ public partial class DetailedUnits
         }
         // At its ease: sat by a fire, talking, a cup in its hand (DetailedUnits.Leisure.cs).
         if (m.Leisure.Any && m.Death == null && !fours && sk.HasLegs) LeisureSkel(sk, rig, in m, time, id, ref j, ref feel);
+        // Binding a wound, a torch in its hand, searching a ruin, down behind the battlements (DetailedUnits.Chores.cs).
+        if (m.Chore.Any && m.Death == null && m.Down == null && !fours && sk.HasLegs) ChoreSkel(sk, rig, in m, time, id, ref j, ref feel);
         // Its nerve going, or gone (DetailedUnits.Panic.cs).
         if (m.Ail.Any && m.Death == null && m.Down == null && !fours && sk.HasLegs) AilSkel(rig, sk, in m, time, id, still, ref j, ref g, ref feel);
         if (m.Fright.Any && m.Death == null && !fours && sk.HasLegs) PanicSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
@@ -1661,6 +1663,7 @@ public partial class DetailedUnits
         if (!again) (puppet.Fist, puppet.Mouth, puppet.Breast) = (hands.Weapon, hands.Mouth, hands.Breast);
         if (burdened) AddBurden(sk, level, puppet, in m, in hands, pos, yaw, team, again);
         if (trade) AddTool(sk, level, puppet, in m, in hands, pos, yaw, team, time, id, again);
+        if (rig.Bare && m.Chore.Laid > 0f) AddLaid(rig, sk, level, in m.Chore, in hands, grip, pos, yaw, team, id);
         if (!again && (m.Burn.Any || m.Snare.Any && m.Death == null)) AddTie(rig, sk, in m, id, in hands);
         if (!again && m.Rooted > 0f && m.Death == null && sk.HasLegs) TakenRoot.Add(BodyOf(sk, default, id, in hands));
         // The arrow or bolt it has ready.

@@ -141,14 +141,21 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>
-    /// Where flyer i makes for with unit t in its talons: its eyrie, if it has one; otherwise straight away from t's side
+    /// Where flyer i makes for with unit t in its talons: its eyrie, if it has one and is not there already; otherwise straight away from t's side
     /// near it (the way it was flying, if none), a dozen columns off.
     /// </summary>
     private (int X, int Z) MakeOff(int i, int t)
     {
         var u = U;
         var w = _sim.World;
-        if (_sim.Monsters.PackOf(i) is { } lair) return (lair.HomeX, lair.HomeZ);
+        const int Off = 12;
+        // Home to its eyrie, unless it is there already (caught by the eyrie itself): then it would let go at once, and
+        // the soldier be snatched again and again a few levels up; it carries him off away from his side instead.
+        if (_sim.Monsters.PackOf(i) is { } lair)
+        {
+            long hx = lair.HomeX - u.X[i].FloorToInt(), hz = lair.HomeZ - u.Z[i].FloorToInt();
+            if (hx * hx + hz * hz > (long)Off * Off) return (lair.HomeX, lair.HomeZ);
+        }
         Near(u.X[t], u.Y[t], u.Z[t], Fix64.FromInt(3 * StragglerRadius), MeleeSearchHeight, u.Owner[t], allies: true, _alongside);
         Fix64 ax = Fix64.Zero, az = Fix64.Zero;
         int n = 0;
@@ -164,7 +171,6 @@ public sealed partial class CombatSystem
         else (dx, dz) = (u.X[i] - u.PrevX[i], u.Z[i] - u.PrevZ[i]);
         Fix64 len = Fix64.Abs(dx) + Fix64.Abs(dz);
         if (len <= Fix64.FromRatio(1, 64)) (dx, dz, len) = (Fix64.One, Fix64.Zero, Fix64.One);
-        const int Off = 12;
         int x = Math.Clamp((u.X[i] + dx * Off / len).FloorToInt(), 0, w.SizeX - 1);
         int z = Math.Clamp((u.Z[i] + dz * Off / len).FloorToInt(), 0, w.SizeZ - 1);
         return (x, z);

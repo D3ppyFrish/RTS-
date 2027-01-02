@@ -114,6 +114,9 @@ public partial class PlayerControl : Node
     private readonly List<int> _selected = new();
     private readonly List<int> _preview = new();
     private readonly HashSet<int> _selectedSet = new();
+
+    /// <summary>Whether the player has picked the unit (id).</summary>
+    public bool IsPicked(int id) => _selectedSet.Contains(id);
     private readonly List<int>[] _groups = new List<int>[10];
     private bool _leftDown, _dragging;
     private Vector2 _pressPos, _mousePos;
@@ -5291,6 +5294,14 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Brings the selected field's crop in early, while a locust swarm is about (see <c>WorldEventSystem.Locusts.cs</c>).</summary>
+    public void HarvestEarly()
+    {
+        if (_sim.Buildings.Get(SelectedBuilding) is not { } b || b.Owner != LocalPlayer) return;
+        _sim.Schedule(_sim.Tick, new HarvestEarlyCommand(LocalPlayer, b.Id));
+        Changed?.Invoke();
+    }
+
     public void ToggleSluice()
     {
         if (NearDam() is not { } dam) return;
@@ -5580,6 +5591,7 @@ public partial class PlayerControl : Node
                $"warlords={_sim.Monsters.Warlords.Count(l => !l.Cleared)} warlord_state={_sim.Monsters.Warlords.Select(l => l.Warlord.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} warlord_escapes={_sim.Monsters.Warlords.Sum(l => l.Escapes)} warband={_sim.Monsters.Warlords.Sum(l => l.Band.Count)} warlord_prepared={_sim.Monsters.Warlords.Select(l => l.Prepared.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} warlord_rival={_sim.Monsters.Warlords.Select(l => l.Rival).LastOrDefault(-1)} warlord_taunts={_sim.Events.All.Count(e => e.Kind == GameEventKind.WarlordTaunt)} " +
                $"hideouts={Hideouts().Count()} bandit_state={Hideouts().Select(l => l.Waylay.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} ambushes={Hideouts().Sum(l => l.Ambushes)} bandits_robbed={Hideouts().Sum(l => l.Robbed)} lying_in_wait={Enumerable.Range(0, _sim.Units.Count).Count(_sim.Monsters.LyingInWait)} " +
                $"hollows={_sim.Monsters.Lairs.Count(l => l.Monster.Lair!.Guise != null && !l.Cleared)} impostors={_sim.Monsters.Impostors.Count(m => m.State != GuiseState.Unmasked)} in_disguise={Enumerable.Range(0, _sim.Units.Count).Count(i => _sim.Units.Guise[i] != 0)} unmasked={_sim.Monsters.Unmaskings} skin_mischiefs={_sim.Monsters.Mischiefs} impostor_state={_sim.Monsters.Impostors.Select(m => m.State.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} " +
+               $"{Main.Locusts?.Describe()} harvested_early={_sim.Happenings.HarvestedEarly} smudge_fires={_sim.Buildings.All.Count(b => b.Def.Smudge > 0 && b.Active)} gov_smudges={_sim.Automation.GovernorSmudges} gov_early={_sim.Automation.GovernorEarlyHarvests} gov_brands={_sim.Automation.GovernorBrands} " +
                $"burrows={_sim.Monsters.Lairs.Count(l => l.Monster.Lair!.Burrow != null && !l.Cleared)} burrowers_under={_sim.Monsters.Delves.Count(d => d.Under)} digging_in={_sim.Monsters.Delves.Count(d => !d.Under)} churn={_sim.Monsters.Churn.Count} bursts={_sim.Monsters.Bursts} driven_up={_sim.Monsters.DrivenUp} rumbles={_sim.Events.All.Count(e => e.Kind == GameEventKind.Rumbling)} burrow_loads={_sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Burrow != null).Sum(l => l.Loads.Count)} " +
                $"flyers={Flyers().Count()} flying={Flyers().Count(_sim.Combat.Aloft)} player_flyers={Flyers().Count(i => _sim.Units.Owner[i] < Simulation.WildPlayer)} player_flying={Flyers().Count(i => _sim.Units.Owner[i] < Simulation.WildPlayer && _sim.Combat.Aloft(i))} snatched={_sim.Monsters.Lairs.Sum(l => l.Snatched)} flyer_loads={_sim.Monsters.Lairs.Where(l => l.Monster.Flies).Sum(l => l.Loads.Count)} flyers_raiding={_sim.Monsters.Lairs.Where(l => l.Monster.Flies).Sum(l => l.Raiders.Count)} " +
                $"gargoyles={Gargoyles().Count()} gargoyles_stone={Gargoyles().Count(_sim.Monsters.IsStone)} gargoyles_cracking={Gargoyles().Count(i => _sim.Units.Crack[i] > 0)} stoops={_sim.Monsters.Stoops} stranded={_sim.Monsters.Stranded} " +

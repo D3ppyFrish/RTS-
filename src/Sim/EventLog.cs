@@ -338,6 +338,14 @@ public enum GameEventKind : byte
     /// <summary>World events: event <see cref="GameEvent.Subject"/> of <see cref="GameEvent.Def"/> is over.</summary>
     WorldEventEnded,
     /// <summary>
+    /// A locust swarm (see <see cref="World.WorldEventSystem"/>) turned toward one of the player's fields: (x, y, z) is where
+    /// the field, <see cref="GameEvent.Subject"/> the event's index, <see cref="GameEvent.Def"/> its kind of event and
+    /// <see cref="GameEvent.Detail"/> the field (building id).
+    /// </summary>
+    LocustsHeading,
+    /// <summary>A locust swarm stripped one of the player's fields bare: as <see cref="LocustsHeading"/>.</summary>
+    FieldStripped,
+    /// <summary>
     /// A faction's power is coming down at (x, y, z) (<see cref="Units.PowerSystem"/>): <see cref="GameEvent.Subject"/> is the
     /// player who called it (the player told may be that one), <see cref="GameEvent.Def"/> its <see cref="Content.PowerKind"/>,
     /// <see cref="GameEvent.Detail"/> the ticks before it lands.
@@ -1120,6 +1128,10 @@ public sealed partial class EventLog
     /// <summary>Tells the player of a world event: announced, come, or over.</summary>
     internal void WorldEvent(int player, GameEventKind kind, World.WorldEvent e, int detail = -1) =>
         Add(player, kind, e.X, e.Y, e.Z, e.Index, e.Def.Index, detail);
+
+    /// <summary>Tells the player what a locust swarm is doing to their field (at the field, detail its id).</summary>
+    internal void SwarmField(int player, GameEventKind kind, World.WorldEvent e, Economy.Building field) =>
+        Add(player, kind, field.X + field.Def.SizeX / 2, field.Y, field.Z + field.Def.SizeZ / 2, e.Index, e.Def.Index, field.Id);
 
     /// <summary>Tells the player an omen came.</summary>
     internal void OmenCame(int player, World.Omen omen) =>

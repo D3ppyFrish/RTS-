@@ -268,6 +268,12 @@ public sealed class BuildingDef
     /// 0 for none. Only a building of kind <see cref="BuildingKind.Light"/> has one.
     /// </summary>
     public int Douse { get; init; }
+    /// <summary>
+    /// A smudge fire's reach: while a locust swarm is announced or on, its smoke keeps the swarm off the ground within this
+    /// many columns of its middle (shifted downwind in a gale) and burns a swarm that drifts into it (see
+    /// <c>World/WorldEventSystem.Locusts.cs</c>); 0 for none. Only a building of kind <see cref="BuildingKind.Light"/> has one.
+    /// </summary>
+    public int Smudge { get; init; }
     public GoodAmount[] Cost { get; init; } = Array.Empty<GoodAmount>();
     /// <summary>Worker-ticks of building work: one worker takes this many ticks, two take half.</summary>
     public int BuildTicks { get; init; } = 200;
@@ -323,6 +329,12 @@ public sealed class BuildingDef
     public NatureDef? Nature { get; init; }
     /// <summary>A shrine: ticks it takes to channel one crystal (before its <see cref="Speed"/>); 0 for every other building.</summary>
     public int ChannelTicks { get; init; }
+    /// <summary>
+    /// A crystal shrine: mana it draws from the ground itself every <see cref="ChannelTicks"/> (at its <see cref="Speed"/>)
+    /// while it has no crystal to channel (<c>"draw"</c> in the data; issue #749), so a player with no crystal still has a
+    /// little mana coming in; 0 for every other building.
+    /// </summary>
+    public int Draw { get; init; }
     /// <summary>A workshop's ticks to work one good into one (see <see cref="BuildingKind.Workshop"/>); 0 for anything else.</summary>
     public int MakeTicks { get; init; }
     /// <summary>The good a workshop works (wood at a sawmill, stone at a mason's yard); unused for anything else.</summary>

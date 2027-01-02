@@ -134,8 +134,9 @@ public partial class UnitRenderer : Node3D
     /// <summary>
     /// A model put through its motions where it stands (--poses, --falls, --lab): scenery, to look at how units move.
     /// <see cref="Mode"/>: "strike" strikes over and over, a blow every <see cref="Period"/> seconds, one with a
-    /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot;
-    /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "trades" works at every trade in turn, its tool over its shoulder between them; "climb" goes up a face, over the edge and
+    /// <see cref="Shield"/> blocking a blow between its own (issue #352); "charge" has a rider ride a foe down, strike
+    /// three times and raise its weapon over it; "idle" stands; "walk" walks on the spot;
+    /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "trades" works at every trade in turn, its tool over its shoulder between them; "hunt" stalks, shoots, and shoulders a deer and bears it off; "climb" goes up a face, over the edge and
     /// back down off it; "wade" goes through water to its waist and "swim" lies down in it and swims, both now and then
     /// standing still (there is no water to see); "drift" is a shade's way of going; "hurt" is wounded, each in the row somewhere else;
     /// "rest" sits, warms its hands, drinks, whets its blade, talks, waves, points and juggles or bows its head;
@@ -240,6 +241,8 @@ public partial class UnitRenderer : Node3D
     // fighting rather than walking (0..1, eased).
     private float[] _speedById = new float[1024];
     private float[] _fightById = new float[1024];
+    // Whether the last it was up to was work with a tool, not a fight.
+    private bool[] _pliedById = new bool[1024];
     // Per unit id: the tick its last blow landed and how many it has struck (from CombatSystem.Shots), the blow that
     // is a finishing stroke, and what it was last drawn doing (so its corpse falls from that).
     private long[] _hitTickById = NoHits(1024);
@@ -1080,6 +1083,7 @@ void fragment() {
         FindDowns();
         FindFrights();
         FindAils();
+        FindChores();
         FindSnares();
         FindRooters();
         FindArrivals();
@@ -1129,7 +1133,9 @@ void fragment() {
             var fright = StepPanic(i, id, defs[u.Def[i]], alpha, delta, down != null || knocked || u.Subdued[i] || u.Asleep[i] > 0 || u.Engulfed[i] != 0 || u.Aboard[i] != 0, ref x, ref z, ref pace);
             // A farmer out on its row or another worker at its post, or on its way there or back (FieldRenderer.cs).
             bool afield = FieldRenderer.OutAt(id, ref x, ref z, ref pace, out float rowX, out float rowZ);
-            float rise = afield ? FieldRenderer.ShiftOf(id).Y : 0f;
+            // A hunter, standing a moment after its shot and by its kill (UnitRenderer.Hunters.cs).
+            var hunter = StepHunter(i, id, alpha, ref x, ref z, ref pace, out float lag);
+            float rise = afield ? FieldRenderer.ShiftOf(id).Y : lag;
             float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + rise + DeckUnder(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i] + Mathf.RoundToInt(rise), z);
             // Over a chasm opening or closing, it rides the ground down or up.
             y = SpellRenderer.Carried(x, z, u.Y[i], y);
@@ -1189,8 +1195,10 @@ void fragment() {
             // Working (building, chopping, mining, farming, fishing) at its job: the same blend into the work's motion.
             // With the tool for its trade, where it has the hands for one (UnitRenderer.Trades.cs).
             var trade = fighting || u.Job[i] == UnitJob.None ? new Trade(Strike.Jab) : TradeOf(_sim, i);
-            if (trade.Tool != DetailedUnits.Tool.None && !Handy(_modelByOwnerDef[LookOwner(i) & 7][LookDef(i)])) trade = new Trade(WorkOf(u.Job[i]));
-            var work = trade.Style != Strike.Jab && dx * dx + dz * dz < 1e-5f && AtTrade(_sim, i) && !(afield && FieldRenderer.WorkOf(id) is not { AtIt: true }) ? trade.Style : Strike.Jab;
+            if (trade.Tool != DetailedUnits.Tool.None && !Handy(_modelByOwnerDef[LookOwner(i) & 7][LookDef(i)])) trade = trade.Tool == DetailedUnits.Tool.Bow ? new Trade(Strike.Jab) : new Trade(WorkOf(u.Job[i]));
+            bool hunts = hunter != null && trade.Tool == DetailedUnits.Tool.Bow && Hunts(hunter, alpha);
+            if (hunts) trade = trade with { Style = Strike.Hunt };
+            var work = trade.Style != Strike.Jab && (hunts || dx * dx + dz * dz < 1e-5f) && AtTrade(_sim, i) && !(afield && FieldRenderer.WorkOf(id) is not { AtIt: true }) ? trade.Style : Strike.Jab;
             // A soldier digging in (CombatSystem.FieldWorks.cs): a spade at a trench, a mallet at stakes, a barricade or a camp.
             int digAt = -1;
             if (work == Strike.Jab && !fighting && u.Job[i] == UnitJob.None && dx * dx + dz * dz < 1e-5f && _sim.Combat.Works.Count > 0
@@ -1283,12 +1291,18 @@ void fragment() {
             }
             tending &= !conjuring;
             bool stance = fighting || closing || work != Strike.Jab || tending || conjuring;
+            // Done with its work it goes straight about its business: a tool comes down of itself, and nobody has its guard up
+            // for having chopped a tree.
+            if (id >= _pliedById.Length) Array.Resize(ref _pliedById, _yawById.Length);
+            if (stance) _pliedById[id] = work != Strike.Jab && trade.Tool != DetailedUnits.Tool.None;
+            else if (_pliedById[id]) (_pliedById[id], _fightById[id]) = (false, 0f);
             _fightById[id] = Mathf.MoveToward(_fightById[id], stance ? 1f : 0f, delta * (stance ? FightInPerSecond : FightOutPerSecond));
             if (conjuring) _fightById[id] = Math.Max(_fightById[id], Math.Min(1f, castSince / 0.1f));
             float fight = Mathf.SmoothStep(0f, 1f, _fightById[id]);
             // It turns towards where it wants to face, easing in and never faster than a steady turning speed, so a
             // sudden new heading is a quick turn instead of a snap.
-            var (fx, fz) = digAt >= 0 ? DigFacing(digAt, x, z) : work != Strike.Jab ? WorkFacing(i, x, z) : FaceTowards(u, i, x, z, dx, dz);
+            var (fx, fz) = digAt >= 0 ? DigFacing(digAt, x, z) : work != Strike.Jab && !hunts ? WorkFacing(i, x, z) : FaceTowards(u, i, x, z, dx, dz);
+            if (hunter != null && !fighting && HuntFacing(hunter, x, z, hunts) is { } quarry) (fx, fz) = quarry;
             // Standing, it turns to the one it tends.
             if (tending && dx * dx + dz * dz < 1e-5f && u.IndexOf(_tendById[id]) is int tended and >= 0)
                 (fx, fz) = (u.X[tended].ToFloat() - x, u.Z[tended].ToFloat() - z);
@@ -1454,11 +1468,16 @@ void fragment() {
                 mo.Stride = _strideById[id];
                 mo.Speed = _speedById[id] * bs;
                 mo.Fight = fight;
+                // A rider running down its foe: its lance comes down as its mount gathers speed (CombatSystem.Charges.cs).
+                float running = def.Role == UnitRole.Cavalry ? _sim.Combat.GallopOf(i) / (float)CombatSystem.GallopPercent : 0f;
+                mo.Charge = Mathf.MoveToward(mo.Charge, Mathf.SmoothStep(0.2f, 0.75f, running), delta * (running > 0f ? 2.5f : 4f));
                 mo.Death = null;
                 mo.Down = null;
                 mo.Burden = DetailedUnits.Burden.None;
                 if (bears) Bear(i, work, ref mo);
+                if (hunter != null && !AtKill(hunter, alpha)) mo.Burden = DetailedUnits.Burden.None;
                 Ply(i, in trade, work != Strike.Jab, x, y, z, ref mo);
+                mo.Hunt = hunter != null ? HuntOf(hunter, alpha) : default;
                 if (def.Flies)
                 {
                     // On the wing while it is off the ground or going somewhere; diving while it drops or swoops low.
@@ -1608,6 +1627,7 @@ void fragment() {
                 ClimbMotion(climb, at.Y, model, ref mo);
                 ArrivalMotion(climb, ref mo);
                 AilMotion(i, id, def, model, at, yaw, delta, alpha, down != null || mo.Asleep || mo.Jelly.Held || mo.Tumble > 0f || mo.Climb.Grip > 0f || mo.Kneel > 0f || u.Frozen[i] > 0 || u.Aboard[i] != 0, ref mo);
+                ChoreMotion(i, id, def, model, ref at, ref yaw, pace, fight, delta, alpha, down != null || mo.Asleep || mo.Jelly.Held || mo.Tumble > 0f || mo.Climb.Grip > 0f || mo.Kneel > 0f || snare.Any || mo.Fly > 0.05f || u.Frozen[i] > 0 || u.Aboard[i] != 0, ref mo);
                 TailMotion(i, id, yaw, alpha, team, ref mo);
                 HiveMotion(i, id, alpha, model, yaw, team, ref at, ref mo);
                 RootMotion(i, id, def, model, at, yaw, pace, delta, climb != null || down != null || mo.Asleep || snare.Any || u.Aboard[i] != 0, drawnBefore, ref mo);
@@ -1962,6 +1982,14 @@ void fragment() {
                 // Up out of the ground, then out of its old shell (UnitRenderer.Hive.cs).
                 LabHive(t, in p, k, ref mo);
                 return (mo, 0);
+            case "hunt":
+                // After a deer, and home with it (UnitRenderer.Hunters.cs).
+                LabHunt(t, k, p.At, p.Yaw, pace, ref mo);
+                return (mo, 0);
+            case "chores":
+                // A wound bound, a torch thrown, a door kicked in and the rest, one after the other (UnitRenderer.Chores.cs).
+                LabChore(t, k, p.Model, p.At, p.Yaw, ref mo);
+                return (mo, 0);
             case "ail":
                 // Off balance, winded, sick, cold and blinded, one after the other in the row (UnitRenderer.Ails.cs).
                 LabAil(t, k, ref mo);
@@ -2025,6 +2053,22 @@ void fragment() {
                 float lying = u < 1f ? 0f : u < 7f ? u - 1f : Math.Max(0f, down - (u - 7f) * 0.9f);
                 if (lying > 0f) (mo.Asleep, mo.Death) = (true, new DetailedUnits.Death(lying, false, p.Kind != 1, false));
                 return (mo, 0);
+            }
+            case "charge":
+            {
+                // A rider gathering speed, its lance coming down, in among its foes, two blows more and the last of them, and off again.
+                float u = Mathf.PosMod(t, 9f), far = ChunkMesher.BlockSize;
+                mo.Stride = 1f - Mathf.SmoothStep(4f, 4.2f, u) + Mathf.SmoothStep(8.2f, 8.5f, u);
+                mo.Speed = far * (Mathf.Lerp(3f, 8f, Mathf.SmoothStep(0.2f, 1.2f, u)) + 3f * Mathf.SmoothStep(1.6f, 2.6f, u)) * mo.Stride;
+                mo.Charge = Mathf.SmoothStep(1.8f, 2.7f, u) * (1f - Mathf.SmoothStep(4f, 4.2f, u));
+                mo.Fight = Mathf.SmoothStep(3.75f, 3.95f, u) * (1f - Mathf.SmoothStep(6.3f, 6.6f, u));
+                mo.Blow = u < 4f ? 0 : u < 5f ? 1 : u < 6f ? 2 : 3;
+                mo.Finisher = 3;
+                mo.Period = 1f;
+                mo.Since = u < 4f ? 100f : u - (3f + mo.Blow);
+                mo.Until = u < 6f ? 4f + mo.Blow - u : 0f;
+                mo.Flourish = Flourishing(u - 6f);
+                return (mo, (int)MathF.Floor(t / 9f));
             }
             case "paces":
             {
@@ -2446,7 +2490,8 @@ void fragment() {
         _flourishes.Clear();
         foreach (var c in _corpses)
         {
-            if (c.Death.Ranged || c.Death.Killer == 0 || c.Death.Bled) continue;
+            // (Nor over a deer: a hunter goes to fetch it.)
+            if (c.Death.Ranged || c.Death.Killer == 0 || c.Death.Bled || _hunters.ContainsKey(c.Death.Killer)) continue;
             float f = Flourishing(SinceDeath(c.Death, alpha));
             if (f > 0f && (!_flourishes.TryGetValue(c.Death.Killer, out float had) || had < f)) _flourishes[c.Death.Killer] = f;
         }
@@ -2725,7 +2770,7 @@ void fragment() {
         if (amount > 0)
         {
             (_, mo.LoadColor) = CargoOf(u.Carry[i]);
-            mo.Burden = BurdenOf(u.Carry[i]);
+            mo.Burden = Hunting && DetailedUnits.Trades && u.Carry[i] == Good.Food && _sim.Economy.Hunts(i, out _) ? DetailedUnits.Burden.Game : BurdenOf(u.Carry[i]);
             mo.Load = Math.Min(1f, amount / (float)_sim.Economy.Capacity(u.Owner[i]));
         }
         else if (u.Job[i] == UnitJob.Gather && Harvest.Yields(u.JobBlock[i], out var good) && BurdenOf(good) == DetailedUnits.Burden.Basket)

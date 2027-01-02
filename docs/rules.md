@@ -127,15 +127,18 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   takes one keeper (`WorkCommand`), who keeps it supplied with crystal from storage, a load (5) at a time, as a
   smelter's worker does ore. It channels each crystal into 10 mana for its owner, 4 seconds a crystal
   (`StepShrine`; `mana` and `channelTime` in the data). It upgrades to a **crystal sanctum** (5 by 5, 80 stone and
-  30 wood) that takes two keepers and channels twice as fast. Mana (`PlayerEconomy.Mana`) is a number for the
+  30 wood) that takes two keepers and channels twice as fast. With no crystal to channel, a shrine **draws a little
+  mana from the ground** on its own, keeper or not: 3 mana every 4 seconds (45 a minute, under a third of what crystal
+  gives; the sanctum twice that; `draw` in the data), so a player who never finds crystal still has mana coming in for
+  spells and their grand spell (issue #749). Mana (`PlayerEconomy.Mana`) is a number for the
   player, not a good: nobody carries it, it cannot be captured or burned, and every player starts with 50,
   enough for a spell or two before the first shrine. The Dwarves' and Clan Kage's town halls well up a little of it
   as well (see [The Dwarves](#the-dwarves) and [Clan Kage](#clan-kage)). The Fey build no shrine and dig no crystal for it: their fairy
   ring channels mana from the trees round it (see [The Fey](#the-fey)). Spells spend it (see Terrain magic). Automatic workers keep
   a shrine when there is crystal in storage, but do not dig crystal on their own: the caverns are dangerous, so
   sending workers there is the player's call. Test mode's goods cheat and `--goods` also give mana; both sides
-  of a `--battle` have 500. From Easy up, computer players lay out one shrine by their town hall once they can build one and have 10
-  crystal in storage, and their automatic workers keep it; from Normal up their mages cast chasms and earth walls, and grow the woods back by their town (see Computer players). All numbers are
+  of a `--battle` have 500. From Easy up, computer players lay out one shrine by their town hall once they can build one
+  (crystal or not: it draws from the ground until some comes home), and their automatic workers keep it; from Normal up their mages cast chasms and earth walls, and grow the woods back by their town (see Computer players). All numbers are
   first guesses for playtesting.
 - **Gold** (`GoldTests`; the design doc's Resources table: gold from mountain and cavern veins, not processed, for
   hiring mercenaries): gold ore (`BlockType.GoldOre`, bright yellow seams) lies in **lodes in the hills**, four in
@@ -3286,8 +3289,8 @@ areas, and Orcs who beat a wolf keep it.
   - **Carrying soldiers off** (`TalonTests`; `lift` under `flies`, `LiftDef`, `CombatSystem.Talons.cs`, `UnitStore.Clutch`/
     `Clutched`/`Plunge`): a harpy whose dive lands on a soldier on foot with nobody of its side within 4 columns, of at
     most 120 hit points (a spearman or an archer, not a knight; never a rider, engine, hero, boss, flyer or ship), snatches
-    him up. Carrying him it fights nobody, climbs 3 levels over its flying height and makes for its eyrie (or straight away
-    from his side) at 55% of its pace; he hangs under it, kicking, out of everyone's reach. After 3.5 seconds, or once it
+    him up. Carrying him it fights nobody, climbs 3 levels over its flying height and makes for its eyrie (or, with none or
+    its eyrie within 12 columns, straight away from his side) at 55% of its pace; he hangs under it, kicking, out of everyone's reach. After 3.5 seconds, or once it
     gets where it was going, it lets go: he falls, faster each tick, and lands losing 8 hit points for each level beyond 3
     that he fell (none into water), and the harpy dives on him again where he lies. **Shoot it down**: a harpy that loses
     18 hit points while it carries one (or is killed, stunned, put to sleep, frozen, webbed or brought down) lets go at
@@ -6045,6 +6048,54 @@ story missions.
   masts awry, barrels afloat round it and gold in its hold, settling lower as it is emptied; the top bar counts what is
   left and says when enemy warships are at it. Computer players send their warships, not a party on foot (see Fleet goals
   under Ships and docks).
+- **A locust swarm darkens the sky** (`locusts`, `World/WorldEventSystem.Locusts.cs`, `LocustTests`, warned 90 seconds
+  ahead): the event's own enemy, a living cloud that takes the food off the land but never hurts a unit or a building.
+  It gathers, a thin dark wisp thickening over the marked spot (the fair spot, as far from every town hall as can be)
+  while the warning runs down, then rises with a strength of **240** (`strength`) and for up to 4 minutes:
+  - **Hunts fields**: once a second it makes for the nearest field (a finished farm, or a grown orchard, of any player's)
+    within 256 columns (`HuntReach`) that has a crop on it and that no smoke covers, flying at 3 blocks a second; in a
+    gale the wind carries it along too. The owner is told when it turns toward their fields ("The locust swarm is
+    heading for your farm"), once for each time it turns to a new player.
+  - **Strips them**: settled over its field (within 2 columns of its middle) it feeds for **8 seconds** (`FeedTicks`),
+    then the field is stripped bare for **2 minutes** (`StripTicks`, `Building.BareUntil`/`Stripped`): its farmers bring
+    nothing in and an orchard bears nothing until it grows again. The swarm grows by 20 for each field (`FieldGain`) and
+    moves on to the next; on its way it eats the berry bushes and the foresters' saplings under its middle (3 columns,
+    up to 4 a second, 2 strength each). It grows to twice its strength at most.
+  - **Fire burns it**: every second each unit of a player's within its reach (**7 columns**, `radius`) whose blows are
+    fire (fire pots, mages and other casters, the dragon) or who carries a lit firebrand (`FirebrandCommand`, 1 wood)
+    burns **5** of its strength (`BrandBurn`). Arrows and blades barely touch a million insects: every 4 other soldiers
+    under it swat 1 a second. So 8 spearmen with firebrands burn a fresh swarm away in 6 seconds; without them it
+    takes them two minutes.
+  - **Smoke turns it**: a **smudge fire** (`smudge_fire` in `data/buildings.json`, every faction, no tech, 20 wood and
+    6 stone, a 2 by 2 ring of stones round a heap of green wood) is banked low until a swarm is announced, then smokes
+    over **9 columns** (`smudge`, `BuildingDef.Smudge`), its smoke drifting a third of that downwind in a gale (so it
+    goes upwind of the field). A burning building smokes over 5 columns past its walls and burning trees over 3. The
+    swarm never settles on a field the smoke covers, and one whose cloud drifts into smoke (its middle within the smoke's
+    reach and half its own) drops its field, is driven straight away and burns 8 a second for each smoke it is in (up to
+    3).
+  - **Harvest early** (`HarvestEarlyCommand`, the field's Harvest early button, only while a swarm is announced or on):
+    the crop comes in at once, 2 rounds of a farmer's harvest (12 food) or an orchard's basket into the storage nearest
+    it, and the field lies bare for **1 minute** (`EarlyTicks`) with nothing on it for a swarm. Brought in too long before
+    the swarm comes, it grows back in time to be eaten.
+  - **Over** once it is burned away (`SwarmEnd.Burned`), has stripped **8 fields** (`count`) and flies off gorged, has had
+    no field to make for for **30 seconds** (`StarveSeconds`) and flies off hungry, or when its time is up. Everyone is
+    told how it went and how much of it their fire burned.
+  - **Town governors** (`Automation/AutomationSystem.GovernorLocusts.cs`), while a swarm or where it will rise is within
+    200 columns of the hall: they lay a smudge fire by the town's field nearest the swarm that none covers, one at a
+    time, up to 4 (`MostSmudges`); bring in early a field the swarm makes for once it is within 24 columns of it with no
+    smoke over it (`EarlyReach`); and while it is within 24 columns of the town, light firebrands for up to 8 of the
+    town's idle soldiers and town guard and send them at the cloud, following it, standing them down where they stood
+    once it is gone.
+  - **Computer players** (`AI/AiPlayer.Locusts.cs`): from Easy up they lay smudge fires (up to 3, `AiSmudges`) and bring
+    crops in early the same way for the fields within 64 columns of their hall; from Normal up up to 8 of their soldiers
+    at home light firebrands and go at a swarm over their fields.
+  - **In the game** (`game/scripts/LocustRenderer.cs`): four thousand insects wheeling round the cloud's middle, the
+    inner ones faster, rising and dipping in waves, their wings a flicker, a dark shadow sliding over the ground under
+    them; over a field it sinks low and churns tight while the rows vanish under it one by one (`FieldRenderer.cs`), and
+    a stripped field stands as chewed brown stalks, one harvested early as stubble, until it is sown again. In smoke it
+    breaks up and boils upward; when it is over it rises and blows away (burned away, it thins out as it goes). It
+    thickens as it feeds and thins as fire burns it, and drones as it flies (`Loop.Swarm`). The smudge fire shows in the
+    build menu. `scripts/ui-locust-screenshots.sh`.
 - **Computer players** (`AI/AiPlayer.WorldEvents.cs`): from Easy up they walk their units out of a star's blast before
   it lands. From Normal up they answer an event within reach of their town (`EventReach`, nearer to them than to
   their rivals by `EventNearPercent`): a party of up to 10 soldiers (`EventPartyMost`) holds the crater once the star
@@ -7079,8 +7130,10 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   once it falls. One lost is tried again after 20 seconds, 2 a wave. Defending, a gallery it has heard under a wall of its
   own is fought: up to 2 of its sappers not in a wave walk to a spot inside the wall and dig in to the gallery's last dug
   column under it, which spoils it, kept out of its home guard meanwhile; with no sapper to spare up to 4 idle soldiers go
-  for the mouth if it is seen. Easy and Normal leave galleries to their listening posts' alerts. All numbers are first
-  guesses.
+  for the mouth if it is seen. Easy and Normal leave galleries to their listening posts' alerts. Each wave it sends takes
+  up to 3 of its sappers along (`TakeMiners`, in place of the soldiers picked last), so it has a crew when it meets a
+  wall: picked nearest the target first, the sappers waiting by the town hall used to stay home every time, and no wave
+  in a real match ever mined. All numbers are first guesses.
 - **Ships** (Easy, Normal and Hard; `AI/AiPlayer.Ships.cs`, tests in `AiShipTests`): with a finished barracks and 14
   workers it lays out a dock on the shore within 80 columns of its town hall (`DockRadius`: the generated map puts
   every start about 50 columns from its coast), where the water by the dock opens onto
@@ -7512,8 +7565,8 @@ banked hundreds of mana spends it on.
 - **The ritual**: the nearest caster channels the spell for 3 to 5 seconds (`channel`), held where it stands, and every
   player sees its ring on the ground and the caster's light, its name in an alert. The enemy can get out of the
   ring, or go for the caster: soldiers of every side weigh a channelling enemy caster heavily as a target.
-- **Broken**: if the caster dies, is put to sleep, frozen, knocked down, staggered, taken prisoner, breaks and runs or
-  goes aboard a ship before the spell lands, the ritual is broken: half the mana comes back and the spell waits 10
+- **Broken**: if the caster dies, is put to sleep, frozen, knocked down, staggered, taken prisoner, breaks and runs,
+  goes aboard a ship or is snatched up by a harpy before the spell lands, the ritual is broken: half the mana comes back and the spell waits 10
   seconds.
 - **The wait**: once it lands the spell waits 2 to 3 minutes (`wait`) before it can be cast again.
 - **Auto-cast**: the Auto switch beside the button (Ctrl+Shift+H) casts it by itself when it is ready, on the biggest
@@ -7522,6 +7575,9 @@ banked hundreds of mana spends it on.
   (9 enemy fighters, 6 of theirs). While theirs is ready or nearly so they keep its cost back rather than spending
   that mana on lesser things. From Normal up they answer a rival's ritual: up to 6 of their nearest fighters within 18
   columns go for the caster, and the rest walk out of a ring that would strike them.
+
+What falls from the sky (the meteors, the bolts, the acid rain) does not reach units under a roof or underground, in a
+tunnel, a mine gallery or a cave, and auto-cast and computer players do not count them when they pick a spot.
 
 The spells (radius in columns round the spot, cost in mana):
 

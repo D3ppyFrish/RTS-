@@ -153,6 +153,7 @@ public partial class Hud : CanvasLayer
     private Button _damButton = null!;
     private Button _sluiceButton = null!;
     private Button _salvageButton = null!;
+    private Button _harvestEarlyButton = null!;
     private Button _unloadButton = null!;
     private Button _fishButton = null!;
     private Button _seaWatchButton = null!;
@@ -731,7 +732,7 @@ public partial class Hud : CanvasLayer
             _foodRateLabel.MouseFilter = Control.MouseFilterEnum.Pass;
             _stockLabels[(int)good].GetParent().AddChild(_foodRateLabel);
         }
-        _manaLabel = Stat(row, UiIcons.Get("mana"), "Mana: channelled from crystal at your shrines (the Fey: from the woods round their fairy rings), and spent on spells (and the Fey's wisps and enchanters)");
+        _manaLabel = Stat(row, UiIcons.Get("mana"), "Mana: channelled from crystal at your shrines, which draw a little from the ground without it (the Fey: from the woods round their fairy rings), and spent on spells (and the Fey's wisps and enchanters)");
         _honourLabel = Stat(row, UiIcons.Get("honour"), "Clan honour: earned by contracts (assassinating rival workers, casters and heroes, " +
             "sabotage, scouting rival town halls, clearing wild lairs), lost when a building of yours falls or is taken or your hero dies, " +
             "and spent on the master ninja and the Moonless Night");
@@ -1310,7 +1311,8 @@ public partial class Hud : CanvasLayer
             else if (def.Kind == BuildingKind.Shrine)
                 b.TooltipText = $"Right click it with a worker: they bring it crystal from storage, and it channels each crystal " +
                                 $"into {def.Mana} mana in {def.ChannelTicks / Simulation.TicksPerSecond} seconds. Spells cost mana. " +
-                                "Crystal grows on the cavern walls: send workers to dig it. Automatic workers keep it once you have crystal.";
+                                "Crystal grows on the cavern walls: send workers to dig it. Automatic workers keep it once you have crystal." +
+                                (def.Draw > 0 ? $" With no crystal it draws {def.Draw} mana from the ground every {def.ChannelTicks / Simulation.TicksPerSecond} seconds on its own." : "");
             if (def.Kind == BuildingKind.Workshop)
             {
                 string takes = Goods.Name(def.Takes).ToLowerInvariant(), makes = Goods.Name(def.Makes).ToLowerInvariant();
@@ -1953,6 +1955,13 @@ public partial class Hud : CanvasLayer
         _salvageButton.Visible = false;
         _salvageButton.Pressed += () => _control.ToggleSalvage();
         abilities.AddChild(_salvageButton);
+        _harvestEarlyButton = MakeToolButton("Harvest early");
+        _harvestEarlyButton.Name = "harvest_early";
+        _harvestEarlyButton.Icon = UiIcons.Get("food");
+        _harvestEarlyButton.ToggleMode = false;
+        _harvestEarlyButton.Visible = false;
+        _harvestEarlyButton.Pressed += () => _control.HarvestEarly();
+        abilities.AddChild(_harvestEarlyButton);
 
         _unloadButton = MakeToolButton("Put ashore");
         _unloadButton.Name = "ship_unload";
@@ -4703,6 +4712,7 @@ public partial class Hud : CanvasLayer
         RefreshQuest();
         RefreshSluice();
         RefreshSalvage();
+        RefreshHarvestEarly();
         RefreshShips();
         RefreshBloom();
         RefreshEarthWall();
@@ -5259,6 +5269,7 @@ public partial class Hud : CanvasLayer
             Rts.Sim.Content.WorldEventKind.Migration => "paw",
             Rts.Sim.Content.WorldEventKind.BloodMoon => "moon",
             Rts.Sim.Content.WorldEventKind.Wreck => "ship",
+            Rts.Sim.Content.WorldEventKind.Locusts => "food",
             _ => "market",
         };
         if (icon != _eventIcon)
@@ -5274,11 +5285,13 @@ public partial class Hud : CanvasLayer
             Rts.Sim.Content.WorldEventKind.BloodMoon => $"Blood moon: {Clock(left)}",
             Rts.Sim.Content.WorldEventKind.Wreck => $"Treasure wreck: {e.Left} goods left, {Clock(left)}"
                 + (_sim.Happenings.WreckContested(PlayerControl.LocalPlayer) ? " (enemy warships at it)" : ""),
+            Rts.Sim.Content.WorldEventKind.Locusts => $"Locust swarm: {e.Fields} fields stripped, {Clock(left)}",
             _ => $"Travelling fair: open {Clock(left)}",
         };
         _eventButton.TooltipText = $"{def.Name}: {def.Hint}." + (def.Lore.Length > 0 ? "\n" + def.Lore : "") +
             (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Migration && e.Hunted > 0 ? $"\n{e.Hunted} elk hunted so far." : "") +
             (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Wreck ? $"\nYour boats have hauled up {e.Salvaged[PlayerControl.LocalPlayer]} goods." : "") +
+            (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Locusts ? $"\nIt has stripped {e.Fields} fields and {e.Bushes} bushes and saplings, and lost {e.Lost} of its strength to fire." : "") +
             (def.Kind == Rts.Sim.Content.WorldEventKind.BloodMoon ? "" : "\nClick to look where it is.");
         if (_sim.Happenings.Fair is not { } fair) return;
         int me = PlayerControl.LocalPlayer;
@@ -5575,6 +5588,24 @@ public partial class Hud : CanvasLayer
             ? "Workers stop taking it down; the work done so far is kept."
             : "Workers (automatic ones too, or right click it with workers) take it down in half the time it took to build. " +
               "Half its cost, less if it is damaged, and every good it holds go to your nearest other storage.";
+    }
+
+    /// <summary>Shows the harvest early button on a field of yours while a locust swarm is about.</summary>
+    private void RefreshHarvestEarly()
+    {
+        var b = _sim.Buildings.Get(_control.SelectedBuilding);
+        var ev = _sim.Happenings;
+        bool show = b != null && b.Owner == PlayerControl.LocalPlayer && ev.SwarmAbout && b.Active
+                    && b.Def.Kind is BuildingKind.Farm or BuildingKind.Orchard;
+        _harvestEarlyButton.Visible = show;
+        if (!show) return;
+        int bare = (int)Math.Max(0, (b!.BareUntil - _sim.Tick + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond);
+        _harvestEarlyButton.Disabled = !ev.Crop(b);
+        _harvestEarlyButton.Text = bare > 0 ? (b.Stripped ? $"Stripped by locusts ({bare}s)" : $"Harvested early ({bare}s)") : "Harvest early";
+        _harvestEarlyButton.TooltipText = "Bring the crop in now, before the locusts reach it: " +
+            (b.Def.Kind == BuildingKind.Farm ? $"{Rts.Sim.World.WorldEventSystem.EarlyRounds * _sim.Economy.FarmYieldOf(b.Owner)} food at once" : "a basket at once") +
+            $", then the field lies bare for {Rts.Sim.World.WorldEventSystem.EarlyTicks / Simulation.TicksPerSecond} seconds with nothing on it for a swarm. " +
+            "Brought in too long before the swarm comes, it grows again in time to be eaten.";
     }
 
     private void RefreshSluice()
@@ -6773,7 +6804,9 @@ public partial class Hud : CanvasLayer
             else if (b.Def.Kind == BuildingKind.Shrine)
                 parts.Add(b.SmeltTicks > 0
                     ? $"channelling a crystal {100 - 100L * b.SmeltTicks / Math.Max(1, b.Def.ChannelTicks)}% ({b.Def.Mana} mana each)"
-                    : $"no crystal to channel ({b.Def.Mana} mana each; dig crystal in the caverns)");
+                    : b.Def.Draw > 0
+                        ? $"drawing {b.Def.Draw} mana from the ground {100 - 100L * b.DrawTicks / Math.Max(1, b.Def.ChannelTicks)}% (crystal gives {b.Def.Mana} each; dig it in the caverns)"
+                        : $"no crystal to channel ({b.Def.Mana} mana each; dig crystal in the caverns)");
             text.Append(string.Join("    ", parts));
             if (b.Def.Storage || (b.Def.Kind is BuildingKind.Smelter or BuildingKind.Shrine or BuildingKind.Workshop or BuildingKind.Orchard && b.Def.Nature == null))
             {

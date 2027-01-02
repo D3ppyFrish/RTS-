@@ -473,8 +473,9 @@ void fragment() {
 
     private static Color With(Color c, float a) => new(c.R, c.G, c.B, Math.Clamp(a, 0f, 1f));
 
-    private Fx Make(in Shot s, int k)
+    private Fx Make(in Shot shot, int k)
     {
+        var s = shot;
         float bs = ChunkMesher.BlockSize;
         var u = _sim.Units;
         var defs = _sim.Content.Units;
@@ -496,6 +497,12 @@ void fragment() {
         // A shot's look goes by how the rules sent it, whatever its unit's type says.
         if (!s.Dropped && !s.Web && s.Ranged != (fx.Look.Kind > Missile.Boom))
             fx.Look = !s.Ranged ? new Look(s.Splash ? Missile.Slam : Missile.Blow, s.Splash ? DustTan : Blow) : new Look(Missile.Arrow, Arrow);
+
+        // A hunter's arrow: the rules have the deer dead of it and no more; it goes into its side.
+        if (s.Target == 0 && s.Ranged && by is { Role: UnitRole.Worker })
+            foreach (var d in _sim.Combat.Deaths)
+                if (d.Killer == s.Attacker && d.Tick == s.Tick) s = s with { Target = d.Id, Part = BodyPart.Torso, Damage = 1 };
+        fx.Shot = s;
 
         // Who was struck.
         int t = s.Target > 0 ? u.IndexOf(s.Target) : -1;
@@ -545,6 +552,8 @@ void fragment() {
             else if (by is { Machine: true, Lobs: true } && _units != null && _units.WeaponTip(s.Attacker, out var cup)) from = cup;
             else if (by is { Machine: true }) from += new Vector3(0, 0.9f * bs, 0) + way * 0.5f * bs;
             else if (kind is Missile.Orb or Missile.Leaf or Missile.Shade && _units != null && _units.WeaponTip(s.Attacker, out var tip)) from = tip;
+            // A hunter's arrow: off the string, over its bow hand.
+            else if (kind == Missile.Arrow && by is { Role: UnitRole.Worker } && _units != null && _units.WeaponTip(s.Attacker, out var bowHand)) from = bowHand;
             else from += way * 0.4f * bs;
         }
         (fx.From, fx.To) = (from, to);
@@ -644,6 +653,7 @@ void fragment() {
         DrawOozes(); // the steam and fire off an ooze burning away (CombatRenderer.Oozes.cs)
         DrawDowns(); // the dust of those knocked off their feet (CombatRenderer.Downs.cs)
         DrawAils(); // and of those something ails (CombatRenderer.Ails.cs)
+        DrawChores(); // what soldiers do between fights: torches, linen, doors kicked in, ruins gone over (CombatRenderer.Chores.cs)
         DrawPanic(); // and of those running for their lives (CombatRenderer.Panic.cs)
         DrawHive(); // the hive bursting out of the ground and out of its shells (CombatRenderer.Hive.cs)
         DrawArrivals(); // the dead and the trees that wake climbing out of the ground, the light up one that evolves (CombatRenderer.Arrivals.cs)
@@ -862,6 +872,9 @@ void fragment() {
     private void Shafted(Vector3 p, Vector3 d, float length, float thick, Color shaft, Color head, Color tail)
     {
         float bs = ChunkMesher.BlockSize;
+        // Drawn stout enough to be seen from up where a battle is watched; close by, no bigger than it was in the hand.
+        float far = Mathf.SmoothStep(7f, 18f, _eye.DistanceTo(p));
+        (length, thick) = (length * Mathf.Lerp(0.72f, 1f, far), thick * Mathf.Lerp(0.62f, 1f, far));
         Stick(p, d, length * bs, thick * bs, shaft);
         Stick(p + d * (length * 0.5f * bs), d, 0.2f * bs, thick * 1.8f * bs, head);
         if (tail.A > 0f) Stick(p - d * (length * 0.4f * bs), d, 0.24f * bs, thick * 2.2f * bs, tail);

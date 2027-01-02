@@ -109,7 +109,7 @@ public sealed partial class EconomySystem
     /// <summary>A grown orchard bears a basket (its <see cref="BuildingDef.Yield"/>), while fewer than <see cref="OrchardBaskets"/> wait.</summary>
     private void Bear(Building b)
     {
-        if (!b.Grown || Baskets(b) >= OrchardBaskets) return;
+        if (!b.Grown || Baskets(b) >= OrchardBaskets || b.Bare(_sim.Tick)) return;
         b.TownWork += b.Def.YieldTicks / FarmShare; // toward a Farm town (EconomySystem.Specialities.cs)
         var p = Player(b.Owner);
         foreach (var g in b.Def.Yield)

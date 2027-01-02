@@ -53,6 +53,7 @@ namespace Rts.Game;
 ///   surrender [rivals]           you give up the match, or with "rivals" every other player in it does
 ///   tree X,Z [KIND]   test mode: grow a tree (broadleaf, or that kind) on column (X, Z)
 ///   building ID X,Z [OWNER]   test mode: put down that building, finished, for OWNER (you), its corner at column (X, Z)
+///                        ("eventDX,DZ" for X,Z: that far off the world event coming or on)
 ///   clear X,Z RADIUS     test mode: take away every unit and building within RADIUS columns of (X, Z), nothing left behind
 ///   site ID X,Z          all your workers start building that building, its corner at column (X, Z)
 ///   repair X,Z           all your workers mend the building on column (X, Z)
@@ -63,7 +64,7 @@ namespace Rts.Game;
 ///                                     along it (0 the first; the row's middle without), HEIGHT metres up it (0.5)
 ///   lookomen [YAW PITCH DISTANCE]   move the camera focus to where the latest omen of the waking is
 ///   lookevent [YAW PITCH DISTANCE]  move the camera focus to where the world event coming or on is (its star's
-///                        crater, the fair, the herd's first elk)
+///                        crater, the fair, the herd's first elk, a locust swarm's cloud)
 ///   lookwave [YAW PITCH DISTANCE]   move the camera focus to where Survival's next wave comes from, once told of it
 ///                        (else to the first monster of the last wave out)
 ///   hintsseen ID,ID      count those first-time hints seen already, so they never show
@@ -967,6 +968,28 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
+            case "untilchore":
+            {
+                // untilchore binding|bound|bandaged|torches|thrown|kicked|searching|stones|found|prying|ducking|ease|attention [N [FRAMES]]: until so many
+                // of what soldiers do between fights has been seen, or are at it now (UnitRenderer.Chores.cs), giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "bound";
+                int want = Int(parts, 2, 1);
+                _until = () => main.ChoreSeen(what) >= want;
+                _untilWhat = $"{want} chores ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
+            case "untilhunt":
+            {
+                // untilhunt stalking|near|aiming|drawing|fetching|carrying|crept|knelt|shot|lifted [N [FRAMES]]: until a hunter drawn close up is at it now, or
+                // N (1) of them have been seen to do it (UnitRenderer.Hunters.cs), giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "shot";
+                int want = Int(parts, 2, 1);
+                _until = () => main.HuntSeen(what) >= want;
+                _untilWhat = $"{want} hunters ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
             case "untilailing":
             {
                 // untilailing reeled|breath|cough|reeling|winded|sick|cold|blind [N [FRAMES]]: until N units (1) have been drawn knocked off
@@ -1579,7 +1602,9 @@ public sealed class InputScript
                 // (SandboxSystem.Building); with TOX,TOZ one in every column from X,Z to there, as a wall is laid.
                 var sim = main.Sim;
                 if (sim == null || parts.Length < 3) return true;
-                var from = Point(parts[2]);
+                // "eventDX,DZ" for X,Z: that far off the world event coming or on (where a locust swarm rises).
+                var from = parts[2].StartsWith("event") && sim.Happenings.Current is { X: >= 0 } at
+                    ? Point(parts[2][5..]) + new Vector2(at.X, at.Z) : Point(parts[2]);
                 int owner = parts.Length > 3 ? int.Parse(parts[3], CultureInfo.InvariantCulture) : PlayerControl.LocalPlayer;
                 var to = parts.Length > 4 ? Point(parts[4]) : from;
                 for (int x = (int)Math.Min(from.X, to.X); x <= (int)Math.Max(from.X, to.X); x++)
@@ -1776,6 +1801,7 @@ public sealed class InputScript
                 // The camera on the world event coming or on: where its star falls, the fair, the herd's first elk.
                 if (main.Sim?.Happenings.Current is not { } we) return true;
                 int ex = we.X, ez = we.Z;
+                if (we.On && we.Swarm64X >= 0) (ex, ez) = (we.SwarmX, we.SwarmZ); // a locust swarm's cloud
                 if (we.Herd.Count > 0 && main.Sim.Units.IndexOf(we.Herd[0]) is int hi and >= 0)
                     (ex, ez) = (main.Sim.Units.X[hi].FloorToInt(), main.Sim.Units.Z[hi].FloorToInt());
                 if (ex < 0) return true;
@@ -2010,6 +2036,21 @@ public sealed class InputScript
             {
                 // looksnared YAW PITCH DISTANCE: the camera on whoever was caught last (UnitRenderer.Snares.cs).
                 main.LookAtSnared(Float(parts[1]), Float(parts[2]), Float(parts[3]));
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookchore":
+            {
+                // lookchore bind|bandaged|torch|hurl|kick|search|found|pry|duck|talk|whet|drink|watch|stretch|ease YAW PITCH DISTANCE: the
+                // camera on a soldier at it now (UnitRenderer.Chores.cs).
+                if (!main.LookAtChore(parts[1], Float(parts[2]), Float(parts[3]), Float(parts[4]))) GD.Print($"lookchore: nobody at {parts[1]}");
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookhunt":
+            {
+                // lookhunt stalking|near|aiming|drawing|fetching|carrying YAW PITCH DISTANCE: the camera on a hunter at it now (UnitRenderer.Hunters.cs).
+                if (!main.LookAtHunter(parts[1], Float(parts[2]), Float(parts[3]), Float(parts[4]))) GD.Print($"lookhunt: nobody {parts[1]}");
                 _waitFrames = 2;
                 return false;
             }
