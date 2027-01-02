@@ -44,7 +44,8 @@ wait 8
 print
 shot $OUT/ui-locust-feeding.png
 ticks 140
-building smudge_fire event22,8
+building smudge_fire event25,12
+building smudge_fire event-19,4
 ticks 40
 lookevent 35 45 56
 wait 8

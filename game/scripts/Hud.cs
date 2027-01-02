@@ -5268,6 +5268,7 @@ public partial class Hud : CanvasLayer
             Rts.Sim.Content.WorldEventKind.Migration => "paw",
             Rts.Sim.Content.WorldEventKind.BloodMoon => "moon",
             Rts.Sim.Content.WorldEventKind.Wreck => "ship",
+            Rts.Sim.Content.WorldEventKind.Locusts => "food",
             _ => "market",
         };
         if (icon != _eventIcon)
@@ -5283,11 +5284,13 @@ public partial class Hud : CanvasLayer
             Rts.Sim.Content.WorldEventKind.BloodMoon => $"Blood moon: {Clock(left)}",
             Rts.Sim.Content.WorldEventKind.Wreck => $"Treasure wreck: {e.Left} goods left, {Clock(left)}"
                 + (_sim.Happenings.WreckContested(PlayerControl.LocalPlayer) ? " (enemy warships at it)" : ""),
+            Rts.Sim.Content.WorldEventKind.Locusts => $"Locust swarm: {e.Fields} fields stripped, {Clock(left)}",
             _ => $"Travelling fair: open {Clock(left)}",
         };
         _eventButton.TooltipText = $"{def.Name}: {def.Hint}." + (def.Lore.Length > 0 ? "\n" + def.Lore : "") +
             (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Migration && e.Hunted > 0 ? $"\n{e.Hunted} elk hunted so far." : "") +
             (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Wreck ? $"\nYour boats have hauled up {e.Salvaged[PlayerControl.LocalPlayer]} goods." : "") +
+            (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Locusts ? $"\nIt has stripped {e.Fields} fields and {e.Bushes} bushes and saplings, and lost {e.Lost} of its strength to fire." : "") +
             (def.Kind == Rts.Sim.Content.WorldEventKind.BloodMoon ? "" : "\nClick to look where it is.");
         if (_sim.Happenings.Fair is not { } fair) return;
         int me = PlayerControl.LocalPlayer;
