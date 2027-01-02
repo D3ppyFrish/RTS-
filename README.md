@@ -397,7 +397,11 @@ together decide how a building it brings down falls, as `scripts/ui-collapse-scr
 (`untilcollapse wreck [N]` waits until N buildings are coming down at once, `untilcollapse over [N]` until N pieces are
 going over, `untilcollapse fallen N` until N have fallen in all, `untilcollapse down` until all of it lies still, and
 `untilcollapse hurt X,Z [PERCENT]` until the building on that column has lost that much (25) of what it can take, as
-`scripts/ui-collapse-detail-screenshots.sh` waits for the house its spearmen hack at),
+`scripts/ui-collapse-detail-screenshots.sh` waits for the house its spearmen hack at; `print` gives the newest building
+to fall in `last_fall` as `ID:STYLE:CAUSE:SIDE`, the side it gave way on, which is the side it was most broken on and
+not the side its last blow came from, with `:to_WAY` after it for one that went over whole (`stone_tower:Toppled:Blow:east:to_west`),
+and counts the towers and towers' tops that went all the way over in `went_over` and those that something stopped on
+the way in `stopped_short`, as `scripts/ui-collapse-fight-screenshots.sh` checks),
 and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does, and `lair MONSTER X,Z` puts down a lair of that monster with its pack, as `scripts/ui-living-wilds-screenshots.sh` does to set a wolf pack and a boar herd at feud;
 for the look alone, changing nothing in the match: `lighting LEVEL` sets the Lighting quality, `hour H` lights the
 world as at that hour and `sky WEATHER` as in that weather (`off` gives each back to the match), `flash LEVEL` holds

@@ -62,7 +62,7 @@ public sealed partial class EconomySystem
 
     /// <summary>
     /// The next step of a repair to the building: block <paramref name="k"/> of its template put back (the first gone in
-    /// build order, so bottom up, whose place is clear and has something under it), or with k = -1 the damage toward its
+    /// build order, so bottom up, whose place is clear and has something under it or holding it from beside), or with k = -1 the damage toward its
     /// next block taken away. <paramref name="h"/> is the hit points that gives back. False if nothing can be mended now.
     /// </summary>
     public bool NextMend(Building b, out int k, out int h)
@@ -85,7 +85,11 @@ public sealed partial class EconomySystem
         return true;
     }
 
-    /// <summary>True if knocked-out block k of the building can go back now: its place is clear and something is under it.</summary>
+    /// <summary>
+    /// True if knocked-out block k of the building can go back now: its place is clear, and something is under it or a
+    /// block of the building holds it from beside (see <see cref="HeldFromBeside"/>: a roof over a room has nothing
+    /// under it).
+    /// </summary>
     private bool ClearForMend(Building b, int k)
     {
         var t = b.Shape.Blocks[k];
@@ -95,8 +99,26 @@ public sealed partial class EconomySystem
         // A field's block was turned to soil; anything else goes back into air, water, leaves or rubble.
         if (t.Y < 0) return current == BlockType.Soil || current == BlockType.Air;
         if (!(current is BlockType.Air or BlockType.Water || BlockInfo.IsLeaves(current) || BlockInfo.IsRubble(current))) return false;
-        if (t.Y > 0 && y > 0 && !BlockInfo.IsSolid(World.Get(x, y - 1, z))) return false;
+        if (t.Y > 0 && y > 0 && !BlockInfo.IsSolid(World.Get(x, y - 1, z)) && !HeldFromBeside(b, x, y, z)) return false;
         return !Occupied(x, y, z);
+    }
+
+    /// <summary>
+    /// True if one of the building's own blocks stands right beside (x, y, z), on its level or the level under it (the
+    /// step below, on a roof that rises in steps). So a holed roof goes back from the walls inwards and upwards, each
+    /// block held by one that is back already, though nothing but the room is under it.
+    /// </summary>
+    private bool HeldFromBeside(Building b, int x, int y, int z)
+    {
+        var shape = b.Shape;
+        for (int level = y; level >= y - 1; level--)
+        for (int side = 0; side < 4; side++)
+        {
+            int nx = x + (side == 0 ? 1 : side == 1 ? -1 : 0), nz = z + (side == 2 ? 1 : side == 3 ? -1 : 0);
+            int j = shape.BlockAt(nx - b.X, level - b.Y, nz - b.Z);
+            if (j >= 0 && j < b.Placed && World.Get(nx, level, nz) == shape.Blocks[j].Block) return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -218,6 +240,7 @@ public sealed partial class EconomySystem
             var t = b.Shape.Blocks[k];
             World.Set(b.X + t.X, b.Y + t.Y, b.Z + t.Z, t.Block);
             b.Gone![k] = false;
+            b.NoteBack(k);
             b.Lost = Math.Max(0, b.Lost - h);
         }
         else b.Damage = 0;
@@ -225,7 +248,7 @@ public sealed partial class EconomySystem
         if (b.Lost == 0 && b.Damage == 0)
         {
             b.Mended = 0;
-            b.Gone = null;
+            b.NoneGone();
         }
     }
 }

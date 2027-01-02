@@ -234,6 +234,15 @@ public sealed partial class PhysicsSystem
     public const int PanelDelay = 8;
     /// <summary>Ticks between one side's walls starting to fold in and the next side's.</summary>
     public const int PanelGap = 5;
+    /// <summary>
+    /// Where a building is cut from under (see <see cref="PlanCaveIn"/>): ticks after the wall by the breach starts to
+    /// fold in that the roof starts to go after it, and ticks between one stretch of that wall starting to fold and
+    /// the next one along, from the breach.
+    /// </summary>
+    public const int UndercutLead = 10;
+    public const int UndercutRun = 3;
+    /// <summary>Speed (64ths of a block per tick) the roof of a building cut from under slides toward the breach at as it falls.</summary>
+    public const int UndercutPull = 12;
     /// <summary>Ticks a stretch of wall takes to fold in flat, plus <see cref="TicksPerLevel"/> for each level of its height.</summary>
     public const int PanelTicks = 8;
     /// <summary>Speed (64ths of a block per tick) the pieces of a wall folding in go on inwards at, at least, where it is stopped short.</summary>
@@ -267,6 +276,11 @@ public sealed partial class PhysicsSystem
     public const int HeavyBlocks = 8;
     /// <summary>How far round (out of <see cref="FullTurn"/>) a tower must be able to go a way, unhindered, to go over that way at all.</summary>
     public const int ClearTurn = 256;
+    /// <summary>
+    /// Loose rubble gives way under a tower going over; a heap of it does not: the tower is stopped by rubble once more
+    /// than one in this many of its blocks are in it (see <see cref="Touches"/>).
+    /// </summary>
+    public const int RubbleStops = 4;
     /// <summary>Ticks after the last of a wreck is down that rubble coming loose on its ground is still held to it (see <see cref="HoldToGround"/>).</summary>
     public const int GroundTicks = 20;
     /// <summary>Columns a falling tower's lane is wider than the tower on each side (see <see cref="TopplingSection.LaneX0"/>).</summary>
@@ -340,8 +354,14 @@ public sealed partial class PhysicsSystem
     /// <item>one a great weight came down on is driven flat onto its own ground;</item>
     /// <item>a mound of earth slumps from the top down;</item>
     /// <item>any other caves in: the roof falls into the room in a wave from where the blow came, then the walls fold
-    /// in on top of it, the side nearest the blow first and the far side last, then the chimney.</item>
+    /// in on top of it, the side nearest the blow first and the far side last, then the chimney. One that rams or
+    /// sappers cut from under goes the other way about, the wall by the breach first and the roof sliding after it
+    /// (see <see cref="PlanCaveIn"/>).</item>
     /// </list>
+    ///
+    /// What it fell to and where that came from are the caller's to say: for a building brought down in a fight,
+    /// not only its last blow but the whole fight (see <c>Units/CombatSystem.Broken.cs</c>): where it is most
+    /// broken, and what took the most of it.
     ///
     /// A building with towers of its own (see <see cref="BuildingDef.Parts"/>: a citadel's corner towers and great
     /// tower, a fortress's two) comes down in stages (see <see cref="PlanStaged"/>): each tower that still stands
@@ -647,6 +667,11 @@ public sealed partial class PhysicsSystem
     /// came in; the walls, with the eaves on them, fold in after it in stretches of up to <see cref="PanelWidth"/>
     /// columns, each side in turn from the nearest to the blow (a corner goes with the later of its two walls); a
     /// chimney stands a moment longer and goes over inwards, last.
+    ///
+    /// One cut from under (its <see cref="Wreck.Cause"/> is <see cref="HitKind.Undermine"/>: rams and sappers, at its
+    /// foot) goes the other way about. The wall on the side of the breach folds in first, stretch by stretch from the
+    /// breach (<see cref="UndercutRun"/>); the roof goes after it (<see cref="UndercutLead"/>), in the same wave but
+    /// sliding toward the gap and not toward the middle; and the other walls fold in after the roof, as above.
     /// </summary>
     private void PlanCaveIn(Wreck w, Standing s, int[] run, bool chimney, long t0)
     {
@@ -654,6 +679,7 @@ public sealed partial class PhysicsSystem
         int mx2 = s.X * 2 + sx, mz2 = s.Z * 2 + sz;
         var (ex2, ez2) = Entry(w);
         long last = t0;
+        bool undercut = w.Cause == HitKind.Undermine;
 
         // The four sides, north (z = 0), east, south, west: nearest the blow first, as the crow flies from where
         // it came to the middle of each (so the far side is last, after the two beside the blow).
@@ -682,6 +708,20 @@ public sealed partial class PhysicsSystem
             if (chimney && x == sx - 1 && z == 0) best = 4;
             side[x + z * sx] = best;
         }
+        // Cut from under, the roof waits for the wall by the breach to go: for as much of that wall as still stands
+        // (a wall the rams have already had out of it leaves nothing to wait for).
+        long roof0 = t0;
+        if (undercut)
+        {
+            int columns = 0, stand = 0;
+            for (int col = 0; col < side.Length; col++)
+            {
+                if (side[col] is < 0 or > 3 || rank[side[col]] != 0) continue;
+                columns++;
+                if (run[col] > 0) stand++;
+            }
+            if (columns > 0) roof0 = t0 + UndercutLead * stand / columns;
+        }
 
         var chunks = new SortedDictionary<int, WreckMove>();
         for (int z = 0; z < sz; z++)
@@ -694,12 +734,20 @@ public sealed partial class PhysicsSystem
             if (!chunks.TryGetValue(key, out var m)) chunks[key] = m = Add(w, t0, WreckAct.Drop);
             m.Cells.Add(new WreckBlock(s.X + x, s.Y + y, s.Z + z, block));
         }
+        // The wave runs from the part of the roof nearest where it gave way: with the roof there already gone, what is
+        // left does not wait for the wave to cross the gap.
+        int near2 = int.MaxValue;
+        foreach (var m in chunks.Values)
+        {
+            var (cx2, cz2) = Middle(m.Cells);
+            near2 = Math.Min(near2, Math.Max(Math.Abs(cx2 - ex2), Math.Abs(cz2 - ez2)));
+        }
         foreach (var (key, m) in chunks)
         {
             var (cx2, cz2) = Middle(m.Cells);
-            int d2 = Math.Max(Math.Abs(cx2 - ex2), Math.Abs(cz2 - ez2));
-            m.At = t0 + Math.Min(d2 * RoofWave, MaxWave) + Jitter(w, key, 1, 2);
-            (m.VelX, m.VelZ) = Away(mx2 - cx2, mz2 - cz2, RoofPull);
+            int d2 = Math.Max(Math.Abs(cx2 - ex2), Math.Abs(cz2 - ez2)) - near2;
+            m.At = roof0 + Math.Min(d2 * RoofWave, MaxWave) + Jitter(w, key, 1, 2);
+            (m.VelX, m.VelZ) = undercut ? Away(ex2 - cx2, ez2 - cz2, UndercutPull) : Away(mx2 - cx2, mz2 - cz2, RoofPull);
             m.Penned = true;
             last = Math.Max(last, m.At);
         }
@@ -726,7 +774,8 @@ public sealed partial class PhysicsSystem
                 {
                     var m = Add(w, 0, WreckAct.Tip);
                     int top = 0;
-                    for (int c = from + count * p / panels; c < from + count * (p + 1) / panels; c++)
+                    int c0 = from + count * p / panels, c1 = from + count * (p + 1) / panels;
+                    for (int c = c0; c < c1; c++)
                     {
                         int x = alongX ? c : a == 1 ? sx - 1 : 0, z = alongX ? (a == 0 ? 0 : sz - 1) : c;
                         top = Math.Max(top, run[x + z * sx]);
@@ -734,7 +783,13 @@ public sealed partial class PhysicsSystem
                     }
                     (m.DirX, m.DirZ) = a switch { 0 => (0, 1), 1 => (-1, 0), 2 => (0, -1), _ => (1, 0) };
                     m.Ticks = PanelTicks + TicksPerLevel * top;
-                    m.At = t0 + PanelDelay + rank[a] * PanelGap + Jitter(w, a * 64 + p, 2, 3);
+                    if (undercut && rank[a] == 0)
+                    {
+                        // The wall by the breach leads: each stretch of it as far along from the breach as it lies.
+                        int along2 = (alongX ? s.X : s.Z) * 2 + c0 + c1 - (alongX ? ex2 : ez2);
+                        m.At = t0 + Math.Abs(along2) / (2 * PanelWidth) * UndercutRun + Jitter(w, a * 64 + p, 2, 2);
+                    }
+                    else m.At = roof0 + PanelDelay + rank[a] * PanelGap + Jitter(w, a * 64 + p, 2, 3);
                     m.Penned = true;
                     last = Math.Max(last, m.At + m.Ticks);
                 }
@@ -745,7 +800,7 @@ public sealed partial class PhysicsSystem
         if (chimney && run[sx - 1] > 0)
         {
             // The stack at the corner (x = sx - 1, z = 0) goes over inwards, the way that is more away from the blow.
-            var m = Add(w, t0 + PanelDelay + 4 * PanelGap, WreckAct.Tip);
+            var m = Add(w, roof0 + PanelDelay + 4 * PanelGap, WreckAct.Tip);
             for (int y = 1; y <= run[sx - 1]; y++) m.Cells.Add(new WreckBlock(s.X + sx - 1, s.Y + y, s.Z, s.Get(sx - 1, y, 0)));
             (m.DirX, m.DirZ) = -(mx2 - w.FromX2) > mz2 - w.FromZ2 ? (-1, 0) : (0, 1);
             m.Ticks = PanelTicks + TicksPerLevel * run[sx - 1];
@@ -983,6 +1038,39 @@ public sealed partial class PhysicsSystem
         return blocks;
     }
 
+    /// <summary>The blocks leave the world, in key order (the order they are left in).</summary>
+    private List<SectionBlock> TakeAll(List<SectionBlock> blocks)
+    {
+        blocks.Sort((a, c) => Key(a.X, a.Y, a.Z).CompareTo(Key(c.X, c.Y, c.Z)));
+        foreach (var b in blocks) _w.Set(b.X, b.Y, b.Z, BlockType.Air);
+        return blocks;
+    }
+
+    /// <summary>
+    /// What lies loose on a piece about to go over goes over with it: the rubble of its own knocked-out blocks heaped
+    /// on what is left of them, mostly. Every loose block (<see cref="BlockInfo.CanFall"/>) straight over one of the
+    /// piece's <paramref name="blocks"/> (their cells in <see cref="_own"/>), and whatever is heaped on that, is
+    /// added to both. Left where it lay it would stop the piece as its back rose under it (see <see cref="Touches"/>):
+    /// a tower that had been hacked at broke up where it stood, a few degrees over.
+    /// </summary>
+    private void AddLoose(List<SectionBlock> blocks)
+    {
+        int n = blocks.Count;
+        for (int k = 0; k < n; k++)
+        {
+            var b = blocks[k];
+            for (int y = b.Y + 1; y < _w.SizeY; y++)
+            {
+                long key = Key(b.X, y, b.Z);
+                if (_own.Contains(key)) break; // a block of its own, or what lies on it already taken
+                var t = _w.Get(b.X, y, b.Z);
+                if (!BlockInfo.CanFall(t)) break;
+                blocks.Add(new SectionBlock(b.X, y, b.Z, t));
+                _own.Add(key);
+            }
+        }
+    }
+
     /// <summary>
     /// A stretch of wall (or a chimney) starts to go over the way its move says, held to the wreck's ground. It
     /// breaks where what has already fallen props it: the part of it above the heap lying against its foot on that
@@ -1086,6 +1174,7 @@ public sealed partial class PhysicsSystem
             _own.Add(Key(c.X, c.Y, c.Z));
         }
         if (standing.Count == 0) return;
+        AddLoose(standing);
         // From the blow to its middle, in half blocks: the building's, or for a tower of its own the tower's.
         int ax = w.X + w.MaxX + 1 - w.FromX2, az = w.Z + w.MaxZ + 1 - w.FromZ2;
         uint h = DeterministicRandom.Hash(w.X, w.Z, _sim.Seed ^ (ulong)w.Id);
@@ -1097,7 +1186,7 @@ public sealed partial class PhysicsSystem
         var (dx, dz) = WayOver(standing, ax, az, h);
         if (dx != 0 || dz != 0)
         {
-            var t = NewToppling(w.Id, w.By, w.Source, w.Y, Take(m.Cells), dx, dz, m.Ticks);
+            var t = NewToppling(w.Id, w.By, w.Source, w.Y, TakeAll(standing), dx, dz, m.Ticks);
             t.Heavy = t._blocks.Count >= HeavyBlocks;
             if (m.Piece == 0) (w.DirX, w.DirZ) = (dx, dz);
             else TowersFallen++;
@@ -1149,11 +1238,17 @@ public sealed partial class PhysicsSystem
             int plane = PlaneOf(standing, dx, dz);
             bool clear = true;
             for (int turn = ClearTurn / 4; turn <= ClearTurn && clear; turn += ClearTurn / 4)
+            {
+                int inRubble = 0;
                 foreach (var b in standing)
                 {
                     Turned(dx, dz, plane, level, b, turn, out int x, out int y, out int z);
-                    if (!Open(x, y, z) && !_own.Contains(Key(x, y, z))) { clear = false; break; }
+                    if (Open(x, y, z) || _own.Contains(Key(x, y, z))) continue;
+                    if (GivesWay(x, y, z) && ++inRubble * RubbleStops <= standing.Count) continue;
+                    clear = false;
+                    break;
                 }
+            }
             if (clear) return (dx, dz);
         }
         return (0, 0);
@@ -1183,6 +1278,7 @@ public sealed partial class PhysicsSystem
             _own.Add(Key(x, y, z));
         }
         if (standing.Count == 0) return false;
+        AddLoose(standing);
         // Struck from nowhere (the ground went from under it): as from the building's own middle, so it goes outwards.
         if (fromX2 == int.MinValue || fromZ2 == int.MinValue) (fromX2, fromZ2) = (b.X * 2 + shape.SizeX, b.Z * 2 + shape.SizeZ);
         var (ax, az) = FromBlow(standing, fromX2, fromZ2);
@@ -1284,14 +1380,28 @@ public sealed partial class PhysicsSystem
         return y >= _w.SizeY || !BlockInfo.IsSolid(_w.Get(x, y, z));
     }
 
-    /// <summary>True if the piece, turned that far, would be in something solid, off the map, or out of the ground it is held to.</summary>
+    /// <summary>True if what is at (x, y, z) is loose rubble, which gives way under a tower going over (see <see cref="Touches"/>).</summary>
+    private bool GivesWay(int x, int y, int z) => _w.InBounds(x, y, z) && BlockInfo.IsRubble(_w.Get(x, y, z));
+
+    /// <summary>
+    /// True if the piece, turned that far, would be stopped: in something solid, off the map, or out of the ground it
+    /// is held to. Loose rubble gives way under a tower going over (any piece not held to its building's ground): the
+    /// odd block lying in its way, or come down into it since it began to go (what was knocked out of it by the last
+    /// blows is still in the air then, and lands where the tower was), does not stop it. A heap does: it is stopped
+    /// once more than one in <see cref="RubbleStops"/> of its blocks are in rubble. What it goes through lies where
+    /// it lay; the piece breaks up on top of it (see <see cref="Shatter"/>).
+    /// </summary>
     private bool Touches(TopplingSection t, int turn)
     {
+        int inRubble = 0;
         foreach (var b in t._blocks)
         {
             Turned(t.DirX, t.DirZ, t.Plane, t.Level, b, turn, out int x, out int y, out int z);
-            if (!Open(x, y, z)) return true;
-            if (t.Penned && (x < t.PenX0 || x > t.PenX1 || z < t.PenZ0 || z > t.PenZ1)) return true;
+            if (t.Penned)
+            {
+                if (!Open(x, y, z) || x < t.PenX0 || x > t.PenX1 || z < t.PenZ0 || z > t.PenZ1) return true;
+            }
+            else if (!Open(x, y, z) && !(GivesWay(x, y, z) && ++inRubble * RubbleStops <= t._blocks.Count)) return true;
         }
         return false;
     }

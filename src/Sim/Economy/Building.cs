@@ -236,6 +236,48 @@ public sealed class Building
     /// <summary>True if block k (by index in the template) is counted in <see cref="Lost"/>: knocked out, and not put back.</summary>
     public bool IsGone(int k) => Gone != null && k >= 0 && k < Gone.Length && Gone[k];
 
+    /// <summary>How many kinds of blow there are (see <see cref="HitKind"/>).</summary>
+    public const int HitKinds = 5;
+    /// <summary>
+    /// What took each of its blocks counted in <see cref="Lost"/> (by index in the template): 1 + the
+    /// <see cref="HitKind"/> of the blow that knocked it out, or knocked out what it stood on; 0 for one that went
+    /// some other way (dug away, fallen with the ground), and for one that stands. Null while no blow has taken any.
+    /// </summary>
+    internal byte[]? GoneBy;
+    /// <summary>
+    /// The toughness of its blocks that each kind of blow has taken (see <see cref="GoneBy"/>) since it was last whole,
+    /// by <see cref="HitKind"/>; null while none has. A block a repair puts back no longer counts. When it falls, what
+    /// took the most of it says how it comes down (see <c>Units/CombatSystem.Broken.cs</c>).
+    /// </summary>
+    internal int[]? HurtBy;
+    /// <summary>The toughness of its blocks that blows of this kind have taken since it was last whole (see <see cref="HurtBy"/>).</summary>
+    public int TakenBy(HitKind kind) => HurtBy?[(int)kind] ?? 0;
+
+    /// <summary>Block k (by index in the template), just counted in <see cref="Lost"/>, was taken by a blow of this kind.</summary>
+    internal void NoteTaken(int k, HitKind kind)
+    {
+        GoneBy ??= new byte[Shape.Blocks.Count];
+        if (k < 0 || k >= GoneBy.Length || GoneBy[k] != 0) return;
+        GoneBy[k] = (byte)(1 + (int)kind);
+        (HurtBy ??= new int[HitKinds])[(int)kind] += Shape.BlockToughness(k);
+    }
+
+    /// <summary>Block k (by index in the template) stands again, or is no longer counted in <see cref="Lost"/>: whatever took it has taken that much less.</summary>
+    internal void NoteBack(int k)
+    {
+        if (GoneBy == null || k < 0 || k >= GoneBy.Length || GoneBy[k] == 0) return;
+        HurtBy![GoneBy[k] - 1] -= Shape.BlockToughness(k);
+        GoneBy[k] = 0;
+    }
+
+    /// <summary>It is whole again (repaired, or built anew as what it was upgraded to): none of its blocks are counted gone.</summary>
+    internal void NoneGone()
+    {
+        Gone = null;
+        GoneBy = null;
+        HurtBy = null;
+    }
+
     /// <summary>
     /// Hit points put back by repairs since it was last whole (see <see cref="RepairCommand"/>): what has been paid for
     /// so far, so each mend pays its exact share of the cost.
@@ -253,6 +295,24 @@ public sealed class Building
     public HitKind LastHitKind { get; internal set; }
     public int LastFromX2 { get; internal set; } = int.MinValue;
     public int LastFromZ2 { get; internal set; } = int.MinValue;
+    /// <summary>
+    /// The force of the blast, or of the great weight, that last landed on it: its damage, with that of every other of
+    /// its kind that landed within <c>CombatSystem.BlowSpan</c> ticks of the first of them. Those are one blow: the
+    /// stones of a volley, the pieces of a tower coming down on it one after another. How hard that is for a building
+    /// of its size says whether it throws the building about when it falls (see <c>CombatSystem.HeavyBlow</c>).
+    /// </summary>
+    public int Force { get; private set; }
+    /// <summary>The kind of blow <see cref="Force"/> is of: a blast or a crushing weight.</summary>
+    public HitKind ForceKind { get; private set; }
+    /// <summary>The tick the first part of <see cref="Force"/> landed, or -1 while no blast or weight has.</summary>
+    public long ForceSince { get; private set; } = -1;
+
+    /// <summary>A blast or a great weight of that kind lands on it for that much: one blow with those of its kind that landed in the last <paramref name="span"/> ticks, or a new one.</summary>
+    internal void NoteForce(HitKind kind, int damage, long tick, int span)
+    {
+        if (kind != ForceKind || ForceSince < 0 || tick - ForceSince > span) (Force, ForceKind, ForceSince) = (0, kind, tick);
+        Force = (int)Math.Min(int.MaxValue, (long)Force + damage);
+    }
     /// <summary>The tick it last took damage from anything, its owner's own side too, or -1 (for the look: fire and smoke).</summary>
     public long LastHurt { get; internal set; } = -1;
     /// <summary>True if its owner has marked it to be salvaged (see <see cref="SalvageCommand"/>): workers take it down.</summary>
@@ -523,6 +583,8 @@ public sealed class BuildingStore
             Mix(b.Planted); Mix(b.Grown ? 1 : 0);
             Mix(b.Mended); Mix(b.LastHit); Mix(b.LastHitBy);
             if (b.LastHurt >= 0) { Mix((int)b.LastHitKind); Mix(b.LastFromX2); Mix(b.LastFromZ2); Mix(b.LastHurt); }
+            if (b.ForceSince >= 0) { Mix(b.Force); Mix((int)b.ForceKind); Mix(b.ForceSince); }
+            if (b.HurtBy != null) foreach (int t in b.HurtBy) Mix(t);
             Mix(b.Salvaging ? 1 : 0); Mix(b.Salvaged);
             Mix((int)b.Speciality); Mix(b.SpecialityRank); Mix(b.TownBonus); Mix(b.TownHall); Mix(b.TownWork);
             if (b.SpecialityTicks != null) foreach (int w in b.SpecialityTicks) Mix(w);
