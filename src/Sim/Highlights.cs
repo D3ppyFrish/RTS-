@@ -14,12 +14,16 @@ public enum HighlightKind : byte
     Siege,
     /// <summary>Riders' charges landing, foes struck and bowled over.</summary>
     Charge,
+    /// <summary>A harpy carrying a soldier off in its talons.</summary>
+    Snatch,
     /// <summary>A faction power coming down.</summary>
     Power,
     /// <summary>Heroes of two sides fighting it out.</summary>
     Duel,
     /// <summary>A boss winding up its moves in a fight.</summary>
     Boss,
+    /// <summary>A grand spell channelled and landing.</summary>
+    GrandSpell,
     /// <summary>A siege at a side's last town hall.</summary>
     LastStand,
     /// <summary>Walls, gates or towers brought down.</summary>
@@ -74,6 +78,10 @@ public sealed class HighlightRecorder
     public const int GapSeconds = 2;
     /// <summary>Bonuses: a boss slain, a town hall falling, a last stand, the first and each further piece of wall brought down (at most <see cref="MaxWalls"/>), and each foe struck or bowled over by a charge.</summary>
     public const int SlainBonus = 120, HallBonus = 100, LastStandBonus = 30, WallBonus = 30, MoreWallBonus = 10, MaxWalls = 80, ChargeBonus = 6;
+    /// <summary>Bonuses: a grand spell landing (and for each foe it struck, at most <see cref="MaxGrandStruck"/>), and a wall brought down by a mine.</summary>
+    public const int GrandBonus = 60, GrandStruckBonus = 3, MaxGrandStruck = 20, UndermineBonus = 40;
+    /// <summary>Columns from a burning mine's heart within which a wall coming down is its doing.</summary>
+    public const int MineReach = 8;
     /// <summary>The most moments kept: past it the least are dropped.</summary>
     public const int MaxMoments = 240;
 
@@ -83,6 +91,9 @@ public sealed class HighlightRecorder
     // The walls, gates, towers and town halls standing at the last look: where, whose and which.
     private readonly SortedDictionary<int, (int X, int Y, int Z, int Owner, bool Hall, bool Gate)> _keys = new();
     private long _deathsSeen = -1, _impactsSeen, _bowledSeen, _next;
+    // Grand spells seen landing (by when they began and whose), and mines seen burning: where, against whom, when they give way.
+    private readonly List<(long Started, int Owner)> _grandLanded = new();
+    private readonly List<(int X, int Z, int Against, long BurnsAt)> _mines = new();
 
     private sealed class Moment
     {
@@ -132,6 +143,10 @@ public sealed class HighlightRecorder
                 ActionKind.Duel => HighlightKind.Duel,
                 ActionKind.Boss => HighlightKind.Boss,
                 ActionKind.Power => HighlightKind.Power,
+                // A grand spell's channelling is the build-up to its landing (noted below); a mine burning is the siege at its wall.
+                ActionKind.GrandSpell => HighlightKind.GrandSpell,
+                ActionKind.Snatch => HighlightKind.Snatch,
+                ActionKind.Mine => HighlightKind.Siege,
                 _ => HighlightKind.Battle,
             };
             int score = s.Score, bonus = 0;
@@ -156,6 +171,26 @@ public sealed class HighlightRecorder
             long struck = impacts + bowled;
             Note(HighlightKind.Charge, tick, at.X, at.Y, at.Z, 24, 10 + (int)Math.Min(60, struck * ChargeBonus), 0,
                 struck >= 2 ? $"Cavalry charge: {struck} struck down" : "Cavalry charge", blow: false);
+        }
+
+        // Grand spells landing: a blow, worth more the more it struck.
+        foreach (var r in _sim.GrandSpells.Rituals)
+        {
+            if (!r.Landed || r.Broken || _grandLanded.Contains((r.Started, r.Owner))) continue;
+            _grandLanded.Add((r.Started, r.Owner));
+            string name = _sim.FactionOf(r.Owner).GrandSpell?.Name ?? "a grand spell";
+            Note(HighlightKind.GrandSpell, r.Lands, r.X, r.Y, r.Z, Math.Max(14, r.Radius * 2 + 6), 0,
+                GrandBonus + Math.Min(MaxGrandStruck, r.Count) * GrandStruckBonus, $"{WarStory.Cap(WarStory.The(_sim, r.Owner))} work {name}", blow: true);
+        }
+        if (_grandLanded.Count > 32) _grandLanded.RemoveAt(0);
+
+        // Mines burning under walls: remembered, so the wall coming down over one is told as undermined.
+        _mines.RemoveAll(m => m.BurnsAt < tick - 3 * Tps);
+        foreach (var g in _sim.Economy.Galleries)
+        {
+            if (g.Stage != GalleryStage.Burning) continue;
+            var (hx, _, hz) = g.Heart;
+            if (!_mines.Exists(m => m.X == hx && m.Z == hz)) _mines.Add((hx, hz, g.Against, g.BurnsAt));
         }
 
         // Bosses killed since the last look.
@@ -217,8 +252,10 @@ public sealed class HighlightRecorder
             m.Last = tick;
             return;
         }
-        string caption = $"{WarStory.Cap(Of(owner))} {(gate ? "gate is" : "walls are")} broken";
-        Note(HighlightKind.WallsDown, tick, x, y, z, 20, 0, WallBonus, caption, blow: true);
+        bool mined = _mines.Exists(g => g.Against == owner && Math.Abs(g.X - x) <= MineReach && Math.Abs(g.Z - z) <= MineReach && tick >= g.BurnsAt - Tps);
+        string caption = mined ? $"{WarStory.Cap(Of(owner))} {(gate ? "gate is" : "walls are")} undermined"
+            : $"{WarStory.Cap(Of(owner))} {(gate ? "gate is" : "walls are")} broken";
+        Note(HighlightKind.WallsDown, tick, x, y, z, 20, 0, WallBonus + (mined ? UndermineBonus : 0), caption, blow: true);
     }
 
     /// <summary>The moment going on near (x, z), if any: the newest.</summary>

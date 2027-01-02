@@ -67,7 +67,16 @@ public class AiGalleryTests
     private const int WallX = 80;
 
     [Fact]
-    public void AHardWaveUnderminesAThickWallAndTheWallComesDown()
+    public void AHardWaveUnderminesAThickWallAndTheWallComesDown() => UndermineWave(sappersByHall: false);
+
+    /// <summary>
+    /// The sappers standing by the town hall, behind the soldiers: picked nearest the target first, they were always the ones
+    /// kept home as its guard, and no wave of a real match ever had a crew to mine with. Now a wave takes a crew of them along.
+    /// </summary>
+    [Fact]
+    public void AHardWaveTakesItsSappersFromHomeToUndermineAThickWall() => UndermineWave(sappersByHall: true);
+
+    private static void UndermineWave(bool sappersByHall)
     {
         const int size = 128;
         var w = TestWorlds.Flat(size, 32, size, Ground);
@@ -82,8 +91,10 @@ public class AiGalleryTests
             sim.Economy.PlaceFinished(1, sim.Content.Building("stone_facing"), WallX + 1, z);
         }
         foreach (int z in new[] { 0, size - 1 }) TestWorlds.Box(w, WallX - 1, 1, z, WallX + 1, 30, z, BlockType.Bedrock);
-        for (int k = 0; k < 8; k++) sim.SpawnUnit(0, "spearman", 40 + k, 60);
-        var sappers = new[] { sim.SpawnUnit(0, "sapper", 40, 66), sim.SpawnUnit(0, "sapper", 42, 66) };
+        for (int k = 0; k < (sappersByHall ? 14 : 8); k++) sim.SpawnUnit(0, "spearman", 40 + k, 60);
+        var sappers = sappersByHall
+            ? new[] { sim.SpawnUnit(0, "sapper", 20, 70), sim.SpawnUnit(0, "sapper", 21, 70) }
+            : new[] { sim.SpawnUnit(0, "sapper", 40, 66), sim.SpawnUnit(0, "sapper", 42, 66) };
         var ai = new AiPlayer(0, 1, AiLevel.Hard);
         var hall = sim.Economy.TownHall(0)!;
         bool Play(Func<bool> done, int ticks)
