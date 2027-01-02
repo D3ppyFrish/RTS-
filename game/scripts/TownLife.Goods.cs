@@ -86,6 +86,7 @@ public partial class TownLife
             for (int x = p.X0 - 1; x <= p.X1 + 1; x++)
             {
                 if (x >= p.X0 && x <= p.X1 && z >= p.Z0 && z <= p.Z1) continue;
+                if (_benches.TryGetValue(p.Building, out var bench) && bench.Found && Math.Abs(x - bench.X) <= 1 && Math.Abs(z - bench.Z) <= 1) continue; // somebody works here
                 bool corner = (x < p.X0 || x > p.X1) && (z < p.Z0 || z > p.Z1);
                 if (corner || Cell(t, x, z) is not int c || !Open(t, c)) continue;
                 // Against the wall away from the middle of town, out of the way of the door.

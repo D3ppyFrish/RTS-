@@ -1088,6 +1088,30 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `print` gives `reeled`, `winded_breaths`, `coughs`, `reeling_now`, `winded_now`, `sick_now`, `shivering_now` and
   `groping_now`; `scripts/ui-stagger-screenshots.sh`, `ui-march`, `ui-darkness`,
   `ui-plague` and `ui-basking` check them.
+- **At their trades** (`UnitRenderer.Trades.cs`, `Detail/DetailedUnits.Trades.cs`, `Detail/DetailedUnits.Labours.cs`):
+  a worker used to do everything there is to do with three motions and whatever its model held: farmers, masons,
+  gravediggers and fishers all swung the same tool. Now `TradeOf` reads its job and what it works at, and it takes the
+  tool for it off its back (18 trades: axe, pick, spade, hoe, scythe, seed, crowbar, hammer, saw, mallet and chisel,
+  trowel, rod, brush and bare hands; the tools' meshes are made by `scripts/restyle/machines.py tools`), works with
+  the whole body in strokes of its own (`Labours`), and shoulders the tool on its way there and back. What a stroke
+  does shows: clods fly off the spade, straw, sawdust, chips and dust off the rest (`CombatRenderer.Work.cs`), each
+  with its sound. **Fields** (`FieldRenderer.cs`): farms have crops in rows, each sprouting, growing 90 seconds and
+  ripening by itself, and the farmers are drawn out on them, mowing what is ripe, hoeing and sowing after it and
+  weeding when there is nothing else, under a scarecrow in their colours. **Posts** (`FieldRenderer.Posts.cs`): fishers
+  go down to the water's edge, foresters walk out to where the rules will plant their next sapling
+  (`EconomySystem.NextPlanting`), dig the hole and set it there just as it is planted (`EconomySystem.Round`,
+  `BeatOf`), quarrymen and miners stand at the stone and the mine's mouth; by the rules they all stand at the
+  building's wall, and they walk back to it (round what is in the way) when their load is full, and run when they are
+  struck. **Benches** (`TownLife.Crafts.cs`): while a sawmill, mason's yard, smelter, shrine or siege workshop has work
+  on, a craftsman of the town comes out to the bench before it and saws, chisels, stokes, prays or hammers there. All
+  of it is a look: the rules know nothing of it. `--trades=off`, `--fields=off` and `--posts=off` have things as they
+  were; `--lab=trades:MODELS` puts a row through every trade (`--lab-trade=SECONDS` each, from the
+  `--lab-first-trade=N`th). Scripted: `untilwork WHAT [N [FRAMES]]` and `lookwork WHAT YAW PITCH DISTANCE` (a job or a
+  trade by name), `work BUILDING [N]`, `work gather|clean|prospect|salvage|repair N X,Z`, `work ramp N X,Z TOX,TOZ`,
+  `trainat BUILDING UNIT [N]` and `ripen`. `print` gives `tools_out`, `tools_taken`, `labours`, `clods_thrown`,
+  `saplings_set`, `fish_landed`, `fields`, `field_hands`, `rows_mown`, `rows_hoed`, `rows_sown`, `wheat_cut`,
+  `at_posts`, `posts_taken`, `holes_dug`, `craftsmen`, `at_bench` and `came_to_work`;
+  `scripts/ui-trades-screenshots.sh` checks them.
 - **Caught fast** (`UnitRenderer.Snares.cs`, `Detail/DetailedUnits.Snares.cs`, `CombatRenderer.Snares.cs`): a unit in a
   web, held by roots, sinking in quicksand or frozen in the ice used to walk slowly or stand there with a wobble. Now
   what holds it is there and it fights it (`FindSnares`, `HeldBy`, `StepSnare`, `Motion.Snare`). A web is strands from

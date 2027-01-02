@@ -707,6 +707,20 @@ public sealed partial class EconomySystem
     }
 
     /// <summary>
+    /// How far unit i is through its round of work at a quarry, a mine, a fishing hut or a forester's lodge: the ticks it
+    /// has put in (<paramref name="done"/>) of those the round takes it (<paramref name="needed"/>). False while it is not
+    /// working there. Changes nothing: it is for showing the work.
+    /// </summary>
+    public bool Round(int i, out int done, out int needed)
+    {
+        done = needed = 0;
+        var u = U;
+        if (u.Job[i] != UnitJob.Quarry || u.Phase[i] != JobPhase.Working || Buildings.Get(u.JobTarget[i]) is not { } b || b.Def.Hunts > 0) return false;
+        (done, needed) = (u.JobTimer[i], ByWork(i, QuarryTicks(u.Owner[i], b.Def)));
+        return true;
+    }
+
+    /// <summary>
     /// How far unit i is through the tree it is cutting down: the ticks of work it has put in at the trunk
     /// (<paramref name="done"/>) of those the tree takes it (<paramref name="needed"/>), gathering its wood or
     /// felling it the way it was told to (see <see cref="FellCommand"/>). The tree comes down on the tick after
