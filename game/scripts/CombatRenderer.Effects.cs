@@ -648,6 +648,7 @@ void fragment() {
         DrawRooting(); // the roots of treants that stand their ground (CombatRenderer.Rooting.cs)
         DrawSnares(); // the silk, the roots and the sand that have hold of someone (CombatRenderer.Snares.cs)
         DrawBurns(); // the flames on those on fire, their smoke and light (CombatRenderer.Burns.cs)
+        DrawGalleries(); // mines under walls: spoil, fire and smoke (CombatRenderer.Galleries.cs)
         DrawBurrows(); // the dust of burrowers digging, ploughing and bursting up (CombatRenderer.Burrows.cs)
         DrawRelicPowers(); // hero relics' quakes, wards, war horns and shrouds (CombatRenderer.Relics.cs)
         DrawTeamwork(now); // soldiers teaming up on combo moves: cover, checks, pincers, finishers (CombatRenderer.Teamwork.cs)

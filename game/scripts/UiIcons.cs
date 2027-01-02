@@ -148,6 +148,12 @@ public static class UiIcons
             "........kkkk", "........ksSk", "........kssk", "......kkkSsk", "......kbkssk", "....kkbBksSk",
             "....kbbbkssk", "..kkbBbbkSsk", "..kbbbbBkssk", "kkbBbbbbksSk", "kbbbbBbbkssk", "kkkkkkkkkkkk",
         },
+        // Undermine: a stone wall over a gallery dug under it, its timber props and a fire set among them.
+        ["undermine"] = new[]
+        {
+            "...kkkkkk...", "...ksSssk...", "...kssSsk...", "...kSssSk...", "bbbkssSskbbb", "bBbkkkkkkbBb",
+            "bbkOkOkOkbbb", "bBkokokokkBb", "bbkokrkokbbb", "bBkoyryokbBb", "bbkkkkkkkkbb", "kkkkkkkkkkkk",
+        },
         // Ladder: a wooden siege ladder raised against a stone wall, up to its top.
         ["ladder"] = new[]
         {

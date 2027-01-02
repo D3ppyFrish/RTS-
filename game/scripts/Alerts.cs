@@ -450,6 +450,27 @@ public partial class Alerts : VBoxContainer
     private static string NemesisFoe(Rts.Sim.Units.WarbandFoe scar) => Rts.Sim.Units.MonsterSystem.FoeWords(scar);
 
     /// <summary>A big monster lived through a fight and became a nemesis, or rose a rank (see GameEventKind.NemesisRose).</summary>
+    /// <summary>How a mine gallery ended, told to the side that dug it and to the wall's owner.</summary>
+    private (string, Color) GalleryText(GameEvent e)
+    {
+        bool ours = e.Def == e.Player;
+        return (Rts.Sim.Economy.GalleryEnd)e.Detail switch
+        {
+            Rts.Sim.Economy.GalleryEnd.Brought => ours
+                ? ("The props burnt through and the wall came down over your mine: the way in is open", GoodColour)
+                : ("The enemy's mine gave way and your wall came down over it: hold the breach", AttackColour),
+            Rts.Sim.Economy.GalleryEnd.Countermined => ours
+                ? ("The enemy broke into your mine under their wall and spoilt the props", AttackColour)
+                : ("Your diggers broke into the enemy's mine: its props are spoilt and your wall stands", GoodColour),
+            Rts.Sim.Economy.GalleryEnd.Flooded => ours
+                ? ("Water got into your mine and soaked the props: they will not burn", AttackColour)
+                : ("The enemy's mine is flooded and its props soaked: your wall stands", GoodColour),
+            _ => ours
+                ? ("Your mine under the enemy's wall was left unfinished and has fallen in", Hud.PlainColour)
+                : ("The enemy left their mine under your wall unfinished", GoodColour),
+        };
+    }
+
     private (string, Color) NemesisText(GameEvent e)
     {
         string kind = Lower(_sim.Content.Units[e.Def].Name);
@@ -768,6 +789,11 @@ public partial class Alerts : VBoxContainer
                 ? $"{Rts.Sim.Units.NemesisSystem.NameOf(vn)}, the {Lower(content.Units[e.Def].Name)}, has come back for you: it is marching on your storage, stronger and readier for your {NemesisFoe(vn.Scar)} than before"
                 : $"A nemesis {Lower(content.Units[e.Def].Name)} has come back for you", AttackColour),
             GameEventKind.BountyWithdrawn => ($"The bounty on the {Lower(content.Units[e.Def].Name)} is withdrawn: nobody claimed it", Hud.PlainColour),
+            GameEventKind.GalleryHeard => ("Digging under your wall! Enemy sappers are mining a gallery beneath it to bring it down: send sappers to tunnel into it, let water in, or strike at its mouth outside", AttackColour),
+            GameEventKind.GalleryFired => (e.Def == e.Player
+                ? $"Your sappers have fired the props under the wall: it comes down in {e.Detail} seconds. Make ready to go through"
+                : $"Smoke is pouring out of the ground under your wall: the props of an enemy mine are burning, and the wall comes down in {e.Detail} seconds. Mass your soldiers behind it", e.Def == e.Player ? GoodColour : AttackColour),
+            GameEventKind.GalleryEnded => GalleryText(e),
             GameEventKind.Rumbling => ($"The ground rumbles under your town: {e.Detail} {Many(content.Units[e.Def].Name)} are about to burst up by your storage. Hold your ground there", AttackColour),
             GameEventKind.BurstUp => (e.Detail > 0
                 ? $"A {Lower(content.Units[e.Def].Name)} burst up out of the ground and threw down {e.Detail} of yours"

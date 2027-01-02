@@ -198,8 +198,8 @@ public partial class Hud : CanvasLayer
     private Label _researchLabel = null!;
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
-    private HBoxContainer _scoutRow = null!, _fireRow = null!;
-    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _brandButton = null!, _caltropsButton = null!, _digInButton = null!, _digKindButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _autoCastButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
+    private HBoxContainer _scoutRow = null!, _fireRow = null!, _digRow = null!;
+    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _brandButton = null!, _caltropsButton = null!, _digInButton = null!, _digKindButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _autoCastButton = null!, _caveInButton = null!, _sabotageButton = null!, _undermineButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Label _governorReportLabel = null!;
     private VBoxContainer _reserveBox = null!;
@@ -1447,7 +1447,13 @@ public partial class Hud : CanvasLayer
                                  "Workers carry what they dig to storage; sappers dig twice as fast and leave it.";
         _digButton.Pressed += () => _control.ToggleDig();
         _digButton.Visible = false;
-        column.AddChild(_digButton);
+        _digButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        // Undermine goes beside Dig an area (made with the abilities below) rather than a row of its own, so selecting
+        // sappers neither grows the panel up over the build panel nor wider over the ground.
+        _digRow = new HBoxContainer { Visible = false };
+        _digRow.AddThemeConstantOverride("separation", 4);
+        _digRow.AddChild(_digButton);
+        column.AddChild(_digRow);
 
         _workerPrioritiesButton = MakeToolButton("Work priorities  [Ctrl+J]");
         _workerPrioritiesButton.Name = "worker_priorities";
@@ -1677,6 +1683,17 @@ public partial class Hud : CanvasLayer
         _caveInButton.Pressed += () => _control.ToggleCaveIn();
         _caveInButton.Visible = false;
         abilities.AddChild(_caveInButton);
+        _undermineButton = MakeToolButton("Undermine  [Shift+M]");
+        _undermineButton.Name = "undermine";
+        // No icon, like Dig an area beside it: an icon makes the row taller, and the panel would grow up over the build panel.
+        _undermineButton.TooltipText = "Click an enemy wall, gate or tower: the selected sappers dig a mine gallery under it from outside, " +
+            $"prop it with timber ({EconomySystem.PropWood} wood a prop) and, once it is dug, fire the props. {EconomySystem.PropBurnTicks / Simulation.TicksPerSecond} " +
+            "seconds later they burn through and the wall above comes down. The defenders may hear the digging: if they break into the gallery, " +
+            "or water gets in, the props are spoilt. Up to " + EconomySystem.GalleryCrew + " sappers dig one gallery.";
+        _undermineButton.Pressed += () => _control.ToggleUndermine();
+        _undermineButton.Visible = false;
+        _undermineButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _digRow.AddChild(_undermineButton);
         var sabotage = _sim.Content.Combat.Sabotage;
         _sabotageButton = MakeToolButton("Sabotage  [Ctrl+N]");
         _sabotageButton.Name = "sabotage";
@@ -2625,9 +2642,9 @@ public partial class Hud : CanvasLayer
         _armyWayButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
         _armyWayButton.TooltipText = "How the army gets into a walled town. Its choice: it picks by what it has and sees, and tries another way when " +
                                      "one fails, telling you why. With catapults and towers covering the way in it brings the towers down first, " +
-                                     "waiting out of their reach; with a siege tower, or sappers and no rams, it goes over the wall; with burrowers it " +
+                                     "waiting out of their reach; before a thick stone wall with sappers it mines under it, props the gallery and fires it to bring the wall down; with a siege tower, or sappers and no rams, it goes over the wall; with burrowers it " +
                                      "tunnels under; otherwise it breaks through where the wall is weakest and least defended. Click to choose a way " +
-                                     "yourself (break through, over the wall, under the wall, towers first): it sticks to it. Right click steps back.";
+                                     "yourself (break through, over the wall, under the wall, towers first, undermine): it sticks to it. Right click steps back.";
         _armyWayButton.Pressed += () => _control.CycleArmyWay();
         _armyWayButton.GuiInput += e =>
         {
@@ -3278,6 +3295,7 @@ public partial class Hud : CanvasLayer
             SiegeApproach.Escalade => "Way in: over the wall",
             SiegeApproach.Tunnel => "Way in: under the wall",
             SiegeApproach.Bombard => "Way in: towers first",
+            SiegeApproach.Undermine => "Way in: undermine",
             _ => "Way in: its choice",
         };
         _armyTacticsButton.SetPressedNoSignal(army.Adapts);
@@ -3378,6 +3396,8 @@ public partial class Hud : CanvasLayer
             {
                 SiegeApproach.Bombard => $"\nSiege: walled out, catapults on the towers covering {what}, the rest waiting out of their reach",
                 SiegeApproach.Tunnel => $"\nSiege: walled out, digging under the wall by {what}, the rest waiting at the mouth",
+                SiegeApproach.Undermine => $"\nSiege: walled out, its sappers mining under {what}" + (_sim.Economy.GalleryById(a.Mine) is { } mg
+                    ? mg.Stage == GalleryStage.Burning ? ", the props burning" : $", {mg.StepsDone} of {mg.Steps.Count} dug" : "") + ", the rest waiting out of bowshot",
                 SiegeApproach.Escalade => $"\nSiege: walled out, going over the wall by {what}" + (a.Tower != 0 ? ", siege tower rolling up" : a.LadderX >= 0 ? ", raising a ladder" : ", waiting for a ladder"),
                 _ => $"\nSiege: walled out, breaking through {what}" + (a.Tower != 0 ? ", siege tower rolling up" : a.LadderX >= 0 ? ", raising a ladder" : ""),
             },
@@ -4401,6 +4421,23 @@ public partial class Hud : CanvasLayer
             : "Shadow step  [Ctrl+H]");
     }
 
+    /// <summary>The Undermine button: shown with sappers selected, and the mines of yours being dug or burning.</summary>
+    private void RefreshUndermine()
+    {
+        var miners = _control.OwnMiners();
+        bool tool = _control.Tool == PlayerControl.ToolMode.Undermine;
+        _undermineButton.Visible = miners.Count > 0 || tool;
+        _undermineButton.SetPressedNoSignal(tool);
+        if (!_undermineButton.Visible) return;
+        Gallery? mine = null;
+        foreach (var g in _sim.Economy.Galleries)
+            if (g.Owner == PlayerControl.LocalPlayer) { mine = g; break; }
+        _undermineButton.Text = KeyBindings.Keys(mine == null ? "Undermine  [Shift+M]"
+            : mine.Stage == GalleryStage.Burning
+            ? $"Mine burning: {Math.Max(0, (mine.BurnsAt - _sim.Tick + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond)}s"
+            : $"Mine dug {mine.StepsDone}/{mine.Steps.Count}  [Shift+M]");
+    }
+
     /// <summary>
     /// The Sabotage button: shown with saboteurs selected, greyed out with the seconds left until the first is ready.
     /// </summary>
@@ -4586,6 +4623,7 @@ public partial class Hud : CanvasLayer
         RefreshCaveIn();
         RefreshFairyPath();
         RefreshSabotage();
+        RefreshUndermine();
         RefreshClimb();
         RefreshCutRoad();
         RefreshPen();
@@ -4596,6 +4634,7 @@ public partial class Hud : CanvasLayer
         _prospectButton.SetPressedNoSignal(_control.Tool == PlayerControl.ToolMode.Prospect);
         _kindleButton.Visible = _control.OwnKindlers().Count > 0 || _control.Tool == PlayerControl.ToolMode.Kindle;
         _fireRow.Visible = _kindleButton.Visible || _autoCastButton.Visible;
+        _digRow.Visible = _digButton.Visible || _undermineButton.Visible;
         _kindleButton.SetPressedNoSignal(_control.Tool == PlayerControl.ToolMode.Kindle);
         RefreshEvolveRows();
         RefreshSkillRow();
@@ -5943,6 +5982,14 @@ public partial class Hud : CanvasLayer
                            _ => "Fairy path: click one of your fairy rings",
                        }) +
                        $"\nUp to {rules.Carry} a ring, {rules.Mana} mana each; the ring they leave rests {rules.WaitTicks / Simulation.TicksPerSecond}s   Right click or Esc to stop";
+            }
+            case PlayerControl.ToolMode.Undermine:
+            {
+                var target = _control.UndermineHere(out bool any);
+                return (target != null ? $"Undermine: click to mine under this {target.Def.Name.ToLowerInvariant()}"
+                           : any ? "Undermine: not this one (only an enemy's finished wall, gate or tower, with room to dig in from outside it)"
+                           : "Undermine: click an enemy wall, gate or tower") +
+                       $"\nThe sappers dig in from outside, prop it ({EconomySystem.PropWood} wood a prop) and fire it   Right click or Esc to stop";
             }
             case PlayerControl.ToolMode.Sabotage:
             {
