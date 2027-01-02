@@ -306,6 +306,7 @@ public sealed partial class CombatSystem
         HashColossi(Mix);
         HashGrounding(Mix);
         HashElements(Mix);
+        HashGaze(Mix);
         HashOil(Mix);
         HashDuels(Mix);
         HashDodges(Mix);
@@ -400,6 +401,7 @@ public sealed partial class CombatSystem
         StepWards();
         StepCaveIns();
         BuildGrid();
+        StepGaze(); // basilisks' stares and their statues (CombatSystem.Gaze.cs)
         StepScent(); // the Reptilians' Blood in the water (CombatSystem.Scent.cs)
         StepPlague();
         StepCaltrops(); // Clan Kage's caltrops cutting the enemy on them (CombatSystem.Caltrops.cs)
@@ -486,6 +488,7 @@ public sealed partial class CombatSystem
         if (u.Molting[i] > 0) return; // shedding its shell: it neither moves nor fights (see CombatSystem.Molt.cs)
         if (u.Asleep[i] > 0) return; // under an enchanted sleep: it neither moves nor fights (see CombatSystem.Slumber.cs)
         if (u.Frozen[i] > 0) return; // frozen fast in the ice: it neither moves nor fights (see CombatSystem.Elements.cs)
+        if (u.Petrified[i] > 0) return; // a statue, by a basilisk's stare (see CombatSystem.Gaze.cs)
         if (u.Rout[i] > 0)
         {
             // Running: it keeps going wherever it was running to, and rallies when the time is up.
@@ -764,6 +767,8 @@ public sealed partial class CombatSystem
                     if (Def(j).IsGame) continue;
                     // A gargoyle in stone looks like any statue: only those whose blows break stone pick it (MonsterSystem.Gargoyles.cs).
                     if (u.Stone[j] > 0 && def.Attack != AttackKind.Crush) continue;
+                    // A soldier a basilisk turned to stone is no threat: nobody picks it (CombatSystem.Gaze.cs).
+                    if (u.Petrified[j] > 0) continue;
                     // A mimic posing as a chest looks like a chest: only a side that knows what it is picks it (MonsterSystem.Mimics.cs).
                     if (u.Posing[j] > 0 && !_sim.Monsters.KnowsMimic(u.Owner[i], j)) continue;
                     if (guard ? !_sim.Cities.Repels(i, j) : u.Town[j] != 0 && u.Owner[j] == Simulation.WildPlayer) continue;
@@ -1452,6 +1457,7 @@ public sealed partial class CombatSystem
                 Hobble(i, def, t); // a raptor's bite (CombatSystem.Webs.cs)
                 Bewitch(i, def, t); // a wild huntsman's elf-struck blow (CombatSystem.Bewitch.cs)
                 Frighten(i, def, t); // a giant hornet's sting (CombatSystem.Fear.cs)
+                StoneBlow(i, t); // a basilisk's eye (CombatSystem.Gaze.cs)
                 Infect(i, def, t); // Clan Kage's plague (CombatSystem.Plague.cs)
                 Corrode(i, def, t); // the Deepfolk's Corrosive spit (CombatSystem.Acid.cs)
                 Stagger(i, def, t); // the Dwarves' Staggering blows (CombatSystem.Stagger.cs)
@@ -1492,6 +1498,8 @@ public sealed partial class CombatSystem
         // A gargoyle in stone: blades and arrows chip it, hammers break it; one stooping from a dive strikes harder (MonsterSystem.Gargoyles.cs).
         if (target.Stone is { } stone && U.Stone[t] > 0) m = m * (def.Attack == AttackKind.Crush ? stone.Crush : stone.Blades) / 100;
         if (MonsterSystem.Stooping(U, i, def)) m = m * (100 + def.Stone!.Dive) / 100;
+        // A statue a basilisk made: blades and arrows chip it, crushing blows break it (CombatSystem.Gaze.cs).
+        if (U.Petrified[t] > 0) m = m * (def.Attack == AttackKind.Crush ? StatueCrush : StatueBlades) / 100;
         // A mimic's first bite once it springs; one still posing caught napping (MonsterSystem.Mimics.cs).
         if (MonsterSystem.Snapping(U, i, def)) m = m * def.Mimic!.Bite / 100;
         if (target.Mimic is { } unwary && U.Posing[t] > 0) m = m * unwary.Unwary / 100;
@@ -1735,6 +1743,7 @@ public sealed partial class CombatSystem
                 continue;
             }
             if (u.Posing[i] > 0) _sim.Monsters.Stung(i, u.IndexOf(_hitBy[i])); // a mimic springs on whoever hurt it (MonsterSystem.Mimics.cs)
+            else if (u.Petrified[i] > 0) { } // a statue stays stone (CombatSystem.Gaze.cs)
             else if (u.Stone[i] > 0) _sim.Monsters.Disturb(i); // a gargoyle in stone cracks awake, slowly (MonsterSystem.Gargoyles.cs)
             else if (u.Asleep[i] > 0) Wake(i); // anything that hurts a sleeper wakes it (CombatSystem.Slumber.cs)
             if (_pending[i] > 0)
@@ -1768,7 +1777,8 @@ public sealed partial class CombatSystem
             if (u.Hp[i] <= 0)
             {
                 _dead.Add(i);
-                if (_pending[i] == 0) BledOut++;
+                if (u.Petrified[i] > 0) Crumble(i); // a statue crumbles (CombatSystem.Gaze.cs)
+                else if (_pending[i] == 0) BledOut++;
             }
             else if (u.Learned[i] != 0) CatchBreath(i); // a hero's second wind (CombatSystem.HeroSkills.cs)
         }
@@ -1839,6 +1849,7 @@ public sealed partial class CombatSystem
             {
                 _tamed.Add((u.Id[d], u.Owner[killer]));
                 _sim.Powers.Tamed(u.Owner[killer]);
+                monsters.NoteTamed(d, u.Owner[killer]); // no relic from its den for a beast kept (MonsterSystem.DenUse)
             }
             else _sim.Items.Felled(d);
         }

@@ -46,7 +46,7 @@ public static class LowPolyDens
         ["wolf"] = Wolf, ["boar"] = Boar, ["stone_giant"] = StoneGiant, ["bog_horror"] = BogHorror, ["giant_crab"] = GiantCrab,
         ["cave_crawler"] = CaveCrawler, ["cave_wyrm"] = CaveWyrm, ["shade_stalker"] = ShadeStalker, ["giant_spider"] = GiantSpider,
         ["giant_hornet"] = GiantHornet, ["gnoll"] = Gnoll, ["pirate"] = Pirate, ["werewolf"] = Werewolf, ["barrow_wight"] = Barrow,
-        ["hydra"] = Hydra, ["dragon"] = Dragon, ["necromancer"] = Necromancer, ["harpy"] = Harpy, ["warlord"] = Warlord, ["rockmaw"] = Rockmaw, ["witch"] = Witch, ["great_ooze"] = Ooze,
+        ["hydra"] = Hydra, ["dragon"] = Dragon, ["necromancer"] = Necromancer, ["harpy"] = Harpy, ["warlord"] = Warlord, ["rockmaw"] = Rockmaw, ["witch"] = Witch, ["great_ooze"] = Ooze, ["basilisk"] = Basilisk,
     };
 
     /// <summary>The den of <paramref name="id"/> ("den" for the plain one, else a monster's id) as a mesh; null if it has no low-poly look.</summary>
@@ -181,6 +181,58 @@ public static class LowPolyDens
         BoneAt(k, V(-3, 0.8f, 7.5f), V(2, 0.8f, 8));
         BoneAt(k, V(-6, 0.8f, 11), V(-5, 0.8f, 13.5f));
         k.Rock(V(4.5f, 1.2f, 11f), V(1.4f, 1f, 1.4f), Bone, 0.25f);
+    }
+
+    private static readonly Color Statue = C(0.62f, 0.61f, 0.57f), StatueDark = C(0.47f, 0.46f, 0.43f), BasiliskGreen = C(0.47f, 1f, 0.43f);
+
+    /// <summary>A stone soldier standing at <paramref name="at"/> facing +Z, his shield (if any) raised against the eyes, turned by <paramref name="turn"/>.</summary>
+    private static void StoneSoldier(LowPolyKit k, Vector3 at, float turn, bool shield, bool kneel = false)
+    {
+        var f = V(Mathf.Sin(turn), 0, Mathf.Cos(turn));
+        var side = V(f.Z, 0, -f.X);
+        float hip = kneel ? 2.4f : 4.2f;
+        if (kneel)
+        {
+            k.Stick(at + side * 0.7f, at + side * 0.7f + f * 1.6f + V(0, 1.2f, 0), 0.6f, 0.55f, Statue, 5);
+            k.Stick(at - side * 0.7f - f * 0.8f, at - side * 0.7f + V(0, hip, 0), 0.6f, 0.55f, Statue, 5);
+        }
+        else
+        {
+            k.Stick(at + side * 0.7f, at + side * 0.6f + V(0, hip, 0), 0.62f, 0.58f, Statue, 5);
+            k.Stick(at - side * 0.7f - f * 0.6f, at - side * 0.6f + V(0, hip, 0), 0.62f, 0.58f, Statue, 5);
+        }
+        var chest = at + V(0, hip + 2.0f, 0) - f * 0.3f;
+        k.Blob(chest, V(1.6f, 2.3f, 1.1f), Statue, sides: 6, rough: 0.1f);
+        k.Blob(chest + V(0, 2.6f, 0) - f * 0.2f, V(0.95f, 1.05f, 0.95f), Statue, sides: 6, rough: 0.1f);
+        // one arm up across the face, shielding the eyes from what it saw last
+        k.Stick(chest + side * 1.5f + V(0, 1.2f, 0), chest + side * 0.6f + f * 1.6f + V(0, 2.6f, 0), 0.45f, 0.4f, StatueDark, 5);
+        if (shield) k.Disc(chest - side * 1.7f + f * 1.2f + V(0, 0.6f, 0), f, 1.7f, 2.1f, StatueDark, 7, 0.35f);
+        else k.Stick(chest - side * 1.5f + V(0, 1.2f, 0), chest - side * 1.8f + f * 0.4f + V(0, -1.8f, 0), 0.45f, 0.4f, StatueDark, 5);
+        k.Plate(at - V(0, 0.1f, 0), 1.9f, 1.9f, 0.5f, StatueDark, 6, 0.2f);
+    }
+
+    /// <summary>The basilisk's hollow in the hills: an overhang of rock over a crystal bed, its old statues round the front.</summary>
+    private static void Basilisk(LowPolyKit k)
+    {
+        k.Plate(V(-0.5f, 0, -0.5f), 11.5f, 11.5f, 0.6f, DarkRock, 9, 0.18f);
+        k.Rock(V(-1f, 4.5f, -6.5f), V(9.5f, 5f, 4.5f), Rock, 0.2f, Moss, 7);
+        k.Rock(V(-7.5f, 3.4f, -1.5f), V(3.4f, 3.6f, 4.2f), Rock, 0.22f);
+        k.Rock(V(6.5f, 3f, -2.5f), V(3.6f, 3.2f, 4f), Rock, 0.22f, Moss);
+        k.Block(V(-6, 7.5f, -6), V(5.5f, 9.2f, 0.5f), DarkRock, 0.6f, 0.15f, Moss, 0.25f);   // the overhang
+        k.Plate(V(-0.5f, 0.3f, -1.5f), 4.5f, 3.2f, 0.5f, Dark, 8);                             // shade under it
+        foreach (var (x, z, h) in new[] { (-2.5f, -3f, 2.6f), (-0.8f, -3.8f, 3.6f), (1.2f, -3.2f, 2.4f), (2.4f, -2.2f, 1.8f), (-1.6f, -1.6f, 1.6f) })
+            k.Stick(V(x, 0.5f, z), V(x + k.Signed() * 0.5f, 0.5f + h, z + k.Signed() * 0.4f), 0.55f, 0.05f, Crystal, 5);
+        k.Plate(V(-0.5f, 0.1f, 6.5f), 8f, 4.5f, 0.35f, Statue, 9, 0.2f);                       // stone dust
+        StoneSoldier(k, V(-6.5f, 0.3f, 6.5f), 0.4f, true);
+        StoneSoldier(k, V(6f, 0.3f, 8f), -0.6f, false, kneel: true);
+        StoneSoldier(k, V(1.5f, 0.3f, 11f), 3.1f, false);                                      // one that turned to run
+        // one that toppled and broke
+        k.Stick(V(-9.5f, 0.9f, 1.5f), V(-8.5f, 0.9f, 5.5f), 1.1f, 1f, Statue, 6, StatueDark, 0.12f);
+        k.Blob(V(-7.2f, 0.8f, 7.6f), V(0.9f, 0.85f, 0.9f), Statue, sides: 6, rough: 0.12f);
+        k.Rock(V(-10f, 0.6f, -0.5f), V(0.8f, 0.6f, 0.8f), StatueDark, 0.25f);
+        k.Rock(V(9f, 0.6f, 4f), V(0.9f, 0.5f, 0.7f), StatueDark, 0.25f);
+        BoneAt(k, V(3, 0.8f, 4.5f), V(5.5f, 0.8f, 5.2f));
+        k.Stick(V(-3.5f, 0.6f, 9f), V(-1f, 0.7f, 10.5f), 0.18f, 0.15f, Iron, 4);               // a dropped sword
     }
 
     private static void BogHorror(LowPolyKit k)

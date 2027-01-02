@@ -346,7 +346,7 @@ public sealed partial class EconomySystem
         b.Placed = to.Shaped(b.Look).Blocks.Count;
         b.Work = to.BuildTicks;
         b.Lost = b.Damage = b.Mended = 0;
-        b.Gone = null;
+        b.NoneGone();
         b.Upgrade = null;
         b.UpgradeWork = 0;
         LiftOnto(b);

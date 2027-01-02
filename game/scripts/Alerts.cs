@@ -427,7 +427,7 @@ public partial class Alerts : VBoxContainer
         or GameEventKind.TownHallDestroyed or GameEventKind.TownHallCaptured or GameEventKind.WeatherComing or GameEventKind.WorldEventComing
         or GameEventKind.PowerComing or GameEventKind.GrandSpellComing or GameEventKind.OmenCame or GameEventKind.WaveComing or GameEventKind.AwakeningNear
         or GameEventKind.AwakeningStage or GameEventKind.ColossusComes or GameEventKind.DragonStirs or GameEventKind.BossRampage
-        or GameEventKind.CurseBrewing or GameEventKind.LairRaid or GameEventKind.AllyCalled or GameEventKind.TruceOffered or GameEventKind.DealOffered;
+        or GameEventKind.CurseBrewing or GameEventKind.BasiliskStare or GameEventKind.TurnedToStone or GameEventKind.LairRaid or GameEventKind.AllyCalled or GameEventKind.TruceOffered or GameEventKind.DealOffered;
 
     /// <summary>
     /// Routine news: good to see, never urgent. It shows for <see cref="MinorSeconds"/> rather than <see cref="ShowSeconds"/>,
@@ -648,6 +648,9 @@ public partial class Alerts : VBoxContainer
             GameEventKind.LightningStruck => (e.Def >= 0 ? $"Lightning struck your {Lower(content.Buildings[e.Def].Name)}" : "Lightning struck your units", AttackColour),
             GameEventKind.RuinSearched => (RuinFound(e), GoodColour),
             GameEventKind.ChestOpened => (ChestText(e, c => $"Your units opened a treasure chest: {Hud.CostText(c.Goods)}"), GoodColour),
+            GameEventKind.BasiliskStare => ("A basilisk is fixing its stare on your units! Get them out of its eyes, behind a wall or a shield", AttackColour),
+            GameEventKind.TurnedToStone => ("One of yours was turned to stone. Kill the basilisk or chip the statue free before it crumbles", AttackColour),
+            GameEventKind.StatueCrumbled => ("A statue of one of yours crumbled away", AttackColour),
             GameEventKind.MimicSprung => ("The chest was a mimic! It bit the one who reached for it. Fight it, or run out of its reach", AttackColour),
             GameEventKind.MimicSpotted => ("Your units saw a treasure chest breathe: it is a mimic. Right-click it to strike it while it still pretends", ResearchColour),
             GameEventKind.MimicSlain => (ChestText(e, _ => $"Your units killed a mimic and took its hoard: {Hud.CostText(_sim.Content.Mimics.Count > 0 ? _sim.Content.Mimics[0].Bounty : Array.Empty<GoodAmount>())}"), GoodColour),

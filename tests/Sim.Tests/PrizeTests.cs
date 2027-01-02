@@ -43,11 +43,12 @@ public class PrizeTests
         var db = ContentDb.Default;
         var settlers = db.Faction("settlers");
         var orcs = db.Faction("orcs");
-        // Every wild monster leaves a den with a prize, but a roaming boss (the hydra), the kraken and the warlord, who drop their relic where they fall.
+        // Every wild monster leaves a den with a prize, but a roaming boss (the hydra), the kraken, the warlord and the basilisk, who drop their relic where they fall.
         foreach (var m in db.WildMonsters)
             Assert.True(m.Lair!.Rampage != null ? m.Lair.Rampage.Relic != null && !m.Lair.Den
                 : m.Lair.Kraken != null ? m.Lair.Kraken.Relic != null && !m.Lair.Den
-                : m.Lair.Warlord != null ? m.Lair.Warlord.Relic != null && !m.Lair.Den : m.Lair.Den, m.Id);
+                : m.Lair.Warlord != null ? m.Lair.Warlord.Relic != null && !m.Lair.Den
+                : m.Lair.Den || db.Relics.Any(r => r.DropsFrom == m), m.Id); // the basilisk drops its eye where it falls
         Assert.Empty(db.DuskWarden!.Lair!.Prizes);
 
         // A wolf den: different prizes.
@@ -61,11 +62,16 @@ public class PrizeTests
         Assert.Same(db.Building("boar_pen"), boar.PrizeFor(settlers)!.Building);
         Assert.Null(db.Building("boar_pen").Faction);
 
-        // A stone giant: the Settlers take up its heart; the Orcs' prize is the giant itself, beaten and kept.
+        // A stone giant: every faction's prize is its heart (the Orcs' only if they did not tame the giant, see below).
         var giant = db.Unit("stone_giant").Lair!;
         Assert.Same(db.Relic("giant_heart"), giant.PrizeFor(settlers)!.Relic);
-        Assert.Null(giant.PrizeFor(orcs));
+        Assert.Same(db.Relic("giant_heart"), giant.PrizeFor(orcs)!.Relic);
         Assert.True(orcs.TamesMonsters);
+        // Every relic a den gives is every faction's: each faction has the same relic there, or a prize of its own.
+        foreach (var m in db.WildMonsters)
+            if (m.Lair!.Prizes.FirstOrDefault(p => p.Use.Relic != null) is { } relic)
+                foreach (var f in db.Factions)
+                    Assert.True(m.Lair.PrizeFor(f) is { } use && (use.Relic == relic.Use.Relic || m.Lair.Prizes.Any(p => p.Faction == f)), $"{m.Id} for {f.Id}");
     }
 
     /// <summary>
@@ -86,14 +92,8 @@ public class PrizeTests
         int i = Index(sim, nearer);
         int hp = sim.Units.Hp[i], maxHp = sim.MaxHpOf(i), torso = sim.Combat.Armour(i, BodyPart.Torso);
 
-        // A worker alone cannot take it up; the Orcs have no use for a giant's den.
+        // A worker alone cannot take it up.
         Assert.False(sim.Monsters.CanUseDen(Settlers, lair, new[] { Index(sim, worker) }));
-        int orc = sim.SpawnUnit(Orcs, "spearman", DenX - 1, DenZ);
-        Assert.Null(sim.Monsters.DenUse(Orcs, lair));
-        Assert.False(sim.Monsters.CanUseDen(Orcs, lair, new[] { Index(sim, orc) }));
-        sim.Schedule(sim.Tick, new DenCommand(Orcs, new[] { orc }, lair.Id));
-        sim.Step();
-        Assert.False(lair.Used);
 
         sim.Schedule(sim.Tick, new DenCommand(Settlers, new[] { worker, near, nearer }, lair.Id));
         sim.Step();
@@ -215,12 +215,12 @@ public class PrizeTests
     public void PrizeAndRelicDataIsChecked()
     {
         var files = Files();
-        Edit(files, "units.json", "\"prizes\": { \"settlers\": { \"relic\": \"giant_heart\" } }", "\"prizes\": { \"settlers\": { \"relic\": \"crown\" } }");
+        Edit(files, "units.json", "\"prizes\": { \"any\": { \"relic\": \"giant_heart\" } }", "\"prizes\": { \"any\": { \"relic\": \"crown\" } }");
         Edit(files, "units.json", "\"pack\": 1, \"guard\": 10, \"leash\": 16, \"duskTree\": true }",
             "\"pack\": 1, \"guard\": 10, \"leash\": 16, \"duskTree\": true, \"prizes\": {} }");
         Edit(files, "relics.json", "\"hp\": 150, \"armor\": 3 }", "\"hp\": 150, \"armor\": 3, \"speed\": 1 },\n  { \"id\": \"giant_heart\", \"name\": \"Again\" }");
         var e = Assert.Throws<ContentException>(() => ContentLoader.Load(files));
-        Assert.Contains("units.json: unit 'stone_giant', lair, prizes, settlers: \"relic\" is \"crown\", which is not in relics.json", e.Errors);
+        Assert.Contains("units.json: unit 'stone_giant', lair, prizes, any: \"relic\" is \"crown\", which is not in relics.json", e.Errors);
         Assert.Contains(e.Errors, m => m.Contains("unit 'dusk_warden', lair") && m.Contains("no \"biome\", \"cavern\", \"atStarts\" or \"prizes\""));
         Assert.Contains(e.Errors, m => m.StartsWith("relics.json: relic 'giant_heart'") && m.Contains("speed"));
         Assert.Contains(e.Errors, m => m.StartsWith("relics.json: relic 'giant_heart'") && m.Contains("another relic already has this id"));
@@ -254,5 +254,48 @@ public class PrizeTests
         int at = text.IndexOf(old, StringComparison.Ordinal);
         Assert.True(at >= 0, $"{file} does not contain {old}");
         files[file] = text[..at] + replacement + text[(at + old.Length)..];
+    }
+
+    /// <summary>
+    /// Every faction can take up a den's relic, but a side that tamed a beast of the pack (the Orcs) keeps the beast
+    /// instead: the den's relic is not theirs, though a rival may still take it up. Orcs that killed the pack take it.
+    /// </summary>
+    [Fact]
+    public void OrcsThatTameTheBeastGetNoRelicFromItsDen()
+    {
+        var sim = Flat();
+        var heart = sim.Content.Relic("giant_heart");
+        // Orcs beat the giant: it is tamed, not killed, and its den's heart is not theirs.
+        var lair = sim.Monsters.Place(sim.Content.Unit("stone_giant"), DenX, DenZ) ?? throw new InvalidOperationException("no ground for the den");
+        int giant = lair.Pack[0];
+        int orc = sim.SpawnUnit(Orcs, "spearman", DenX - 2, DenZ);
+        sim.Units.Hp[Index(sim, giant)] = 1;
+        sim.Schedule(sim.Tick, new AttackCommand(Orcs, new[] { orc }, giant));
+        for (int t = 0; t < 30 * Tps && !lair.Cleared; t++) sim.Step();
+        Assert.True(lair.Cleared);
+        Assert.True(sim.Units.Exists(giant) && sim.Units.Subdued[Index(sim, giant)], "the orcs tame the giant");
+        Assert.True(lair.Tamed(Orcs));
+        Assert.Null(sim.Monsters.DenUse(Orcs, lair));
+        Assert.False(sim.Monsters.CanUseDen(Orcs, lair, new[] { Index(sim, orc) }));
+        sim.Schedule(sim.Tick, new DenCommand(Orcs, new[] { orc }, lair.Id));
+        sim.Step();
+        Assert.False(lair.Used);
+        Assert.Null(sim.RelicOf(Index(sim, orc)));
+        // A Settler at the den takes it up instead.
+        int settler = sim.SpawnUnit(Settlers, "spearman", DenX + 1, DenZ);
+        sim.Schedule(sim.Tick, new DenCommand(Settlers, new[] { settler }, lair.Id));
+        sim.Step();
+        Assert.True(lair.Used);
+        Assert.Same(heart, sim.RelicOf(Index(sim, settler)));
+
+        // Orcs that killed the pack rather than taming it (it is gone, as at their most tamed beasts) take up the heart.
+        var second = ClearedLair(sim, "stone_giant", DenX, DenZ - 20);
+        Assert.False(second.Tamed(Orcs));
+        sim.Units.Z[Index(sim, orc)] = Fix64.FromInt(DenZ - 20);
+        sim.Units.X[Index(sim, orc)] = Fix64.FromInt(DenX);
+        sim.Schedule(sim.Tick, new DenCommand(Orcs, new[] { orc }, second.Id));
+        sim.Step();
+        Assert.True(second.Used);
+        Assert.Same(heart, sim.RelicOf(Index(sim, orc)));
     }
 }

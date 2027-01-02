@@ -360,6 +360,12 @@ public sealed class UnitDef
     /// </summary>
     public StoneDef? Stone { get; init; }
     /// <summary>
+    /// A stare that turns to stone (<c>"gaze"</c>, the basilisk; see <c>CombatSystem.Gaze.cs</c>): every so often it fixes
+    /// its eyes on a foe in front of it, and stone creeps over whoever it looks at until they are statues. Null for every
+    /// other unit.
+    /// </summary>
+    public GazeDef? Gaze { get; init; }
+    /// <summary>
     /// A mimic (<c>"mimic"</c>; see <c>MonsterSystem.Mimics.cs</c>): it lies out in the wilds posing as a treasure chest, and
     /// bites whoever comes to open it. Null for every other unit.
     /// </summary>
@@ -727,6 +733,37 @@ public sealed class MimicDef
     public int Share { get; init; }
     /// <summary>What a real chest holds (<c>"chest"</c>); a mimic's hoard is its <see cref="UnitDef.Bounty"/>.</summary>
     public GoodAmount[] Chest { get; init; } = Array.Empty<GoodAmount>();
+}
+
+/// <summary>
+/// A basilisk's stare (<c>"gaze": { "range": 11, "cone": 70, "warn": 15, "stare": 30, "every": 70, "turn": 120, "track": 40,
+/// "stone": 25, "hold": 45, "free": 6 }</c> on a unit; see <c>CombatSystem.Gaze.cs</c>).
+/// </summary>
+public sealed class GazeDef
+{
+    /// <summary>Columns its stare reaches (<c>"range"</c>).</summary>
+    public int Range { get; init; } = 11;
+    /// <summary>
+    /// How wide its stare is (<c>"cone"</c>): a foe is in it if the way to it is within this much of the way the eyes look,
+    /// as a percent of straight ahead (the cosine of the half-angle; 70 is about 45 degrees either side).
+    /// </summary>
+    public int Cone { get; init; } = 70;
+    /// <summary>Ticks of warning before the stare starts (<c>"warn"</c>, tenths of a second): it rears up, its eyes kindling.</summary>
+    public int WarnTicks { get; init; } = 3 * Simulation.TicksPerSecond / 2;
+    /// <summary>Ticks the stare itself lasts (<c>"stare"</c>, tenths of a second).</summary>
+    public int StareTicks { get; init; } = 3 * Simulation.TicksPerSecond;
+    /// <summary>Ticks after a stare before the next (<c>"every"</c>, tenths of a second).</summary>
+    public int EveryTicks { get; init; } = 7 * Simulation.TicksPerSecond;
+    /// <summary>Degrees a second it turns its head round to what it fights (<c>"turn"</c>).</summary>
+    public int Turn { get; init; } = 120;
+    /// <summary>Degrees a second its eyes follow its prey while it warns and stares, while the prey is still in them (<c>"track"</c>); 0: fixed once it rears up, so a quick step aside gets out.</summary>
+    public int Track { get; init; } = 0;
+    /// <summary>Ticks of its stare that turn a unit wholly to stone (<c>"stone"</c>, tenths of a second).</summary>
+    public int StoneTicks { get; init; } = 5 * Simulation.TicksPerSecond / 2;
+    /// <summary>Ticks a statue stands before it crumbles, unless freed (<c>"hold"</c>, seconds).</summary>
+    public int HoldTicks { get; init; } = 45 * Simulation.TicksPerSecond;
+    /// <summary>Ticks of one friend's chipping that free a statue (<c>"free"</c>, seconds); a worker or a healer chips twice as fast.</summary>
+    public int FreeTicks { get; init; } = 6 * Simulation.TicksPerSecond;
 }
 
 /// <summary>
@@ -1103,6 +1140,8 @@ public sealed class LairDef
     {
         foreach (var p in Prizes)
             if (p.Faction == faction) return p.Use;
+        foreach (var p in Prizes) // everyone's prize, "any" in the data
+            if (p.Faction == null) return p.Use;
         return null;
     }
 }
@@ -1542,7 +1581,8 @@ public enum CavernSpot : byte
 }
 
 /// <summary>One faction's prize for beating a lair's monster (see <see cref="LairDef.Prizes"/>).</summary>
-public sealed record LairPrize(Content.FactionDef Faction, Content.DenUse Use);
+/// <summary>A faction's prize at a den (<see cref="LairDef.Prizes"/>); a null faction is everyone's ("any" in the data) but those with a prize of their own there.</summary>
+public sealed record LairPrize(Content.FactionDef? Faction, Content.DenUse Use);
 
 /// <summary>Riding a beaten monster: a unit of type <see cref="Rider"/> near it climbs on and becomes a <see cref="Becomes"/>.</summary>
 public sealed class RideDef

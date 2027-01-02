@@ -36,19 +36,19 @@ public partial class UnitRenderer
     private readonly List<(DetailedUnits.Tie Tie, float Ground)> _ties = new();
     private readonly List<(int Id, DetailedUnits.Snare Snare, Vector3 At, float Yaw, float Ground, float Tall, bool Beast)> _held = new();
     private long _caughtTick = -1;
-    private int _webbed, _rooted, _icedFast, _sanded, _tornFree;
+    private int _webbed, _rooted, _icedFast, _sanded, _tornFree, _petrified;
 
     /// <summary>Those caught or come free since <c>Sounds.Snared</c> last asked: where, by what, and whether it came free.</summary>
     public readonly List<(Vector3 At, DetailedUnits.SnareKind Kind, bool Freed)> SnaresHeard = new();
 
     /// <summary>For scripted tests: units seen caught in a web, by roots, in ice and in quicksand so far, and those that came free of web or roots; those held now.</summary>
     public string DescribeSnares() =>
-        $"caught_web={_webbed} caught_roots={_rooted} caught_ice={_icedFast} caught_sand={_sanded} torn_free={_tornFree} held_now={_held.Count} {_detail.DescribeSnares()}";
+        $"caught_web={_webbed} caught_roots={_rooted} caught_ice={_icedFast} caught_sand={_sanded} caught_stone={_petrified} torn_free={_tornFree} held_now={_held.Count} {_detail.DescribeSnares()}";
 
     /// <summary>One of <see cref="DescribeSnares"/>'s counts by a short name, for a script to wait on.</summary>
     public int SnareSeen(string what) => what switch
     {
-        "web" => _webbed, "roots" => _rooted, "ice" => _icedFast, "sand" => _sanded, "free" => _tornFree, _ => _held.Count,
+        "web" => _webbed, "roots" => _rooted, "ice" => _icedFast, "sand" => _sanded, "stone" => _petrified, "free" => _tornFree, _ => _held.Count,
     };
 
     /// <summary>For scripted input: the unit caught last that is still there (its id), 0 for none.</summary>
@@ -107,6 +107,13 @@ public partial class UnitRenderer
     private (DetailedUnits.SnareKind Kind, int Left) HeldBy(int i)
     {
         var u = _sim.Units;
+        // Turned to stone by a basilisk's stare (CombatSystem.Gaze.cs): how far its friends have chipped it free stands
+        // for how near it is to letting go, so it shudders more as they work.
+        if (u.Petrified[i] > 0)
+        {
+            float freed = _sim.Combat.FreedShare(i) / 1000f;
+            return (DetailedUnits.SnareKind.Stone, freed > 0f ? (int)((1f - freed) * 0.9f * Simulation.TicksPerSecond) : 99 * Simulation.TicksPerSecond);
+        }
         if (u.Frozen[i] > 0) return (DetailedUnits.SnareKind.Ice, u.Frozen[i]);
         if (u.Entangled[i] > 0) return (DetailedUnits.SnareKind.Roots, u.Entangled[i]);
         if (u.Webbed[i] > 0) return (DetailedUnits.SnareKind.Web, u.Webbed[i]);
@@ -158,13 +165,14 @@ public partial class UnitRenderer
                 case DetailedUnits.SnareKind.Web: _webbed++; break;
                 case DetailedUnits.SnareKind.Roots: _rooted++; break;
                 case DetailedUnits.SnareKind.Ice: _icedFast++; break;
+                case DetailedUnits.SnareKind.Stone: _petrified++; break;
                 default: _sanded++; break;
             }
         }
         bool holds = c.Freed < 0 && since >= 0f;
         c.Hold = Mathf.MoveToward(c.Hold, holds ? 1f : 0f, delta * (c.Kind, holds) switch
         {
-            (DetailedUnits.SnareKind.Ice, _) => 30f, (DetailedUnits.SnareKind.Sand, _) => 2f,
+            (DetailedUnits.SnareKind.Ice or DetailedUnits.SnareKind.Stone, _) => 30f, (DetailedUnits.SnareKind.Sand, _) => 2f,
             (DetailedUnits.SnareKind.Web, true) => 6f, (_, true) => 3.6f, _ => 5f,
         });
         // Down into the sand while it is over it, deeper while it stays, and up out of it again.
