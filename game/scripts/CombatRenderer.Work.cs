@@ -106,20 +106,20 @@ public partial class CombatRenderer
         var u = _sim.Units;
         var world = _sim.World;
         int i = u.IndexOf(s.Id);
-        if (i < 0) return null;
+        if (i < 0 && s.Id >= 0) return null; // below 0: a craftsman of the town (TownLife.Crafts.cs)
         float bs = ChunkMesher.BlockSize;
         var facing = new Vector3(Mathf.Sin(s.Yaw), 0, Mathf.Cos(s.Yaw));
         var chest = s.At + Vector3.Up * (0.9f * bs);
         // Where the tool came down: its head as drawn, or for a model with none a point before it at the height of its hands.
         var tip = s.Tipped ? s.Tip : chest + facing * (0.6f * bs);
-        var job = u.Job[i];
+        var job = i >= 0 ? u.Job[i] : s.Work == Detail.Strike.Hammer ? UnitJob.Mend : UnitJob.Haul;
         var fx = new Fx
         {
             Born = s.When,
             Seed = Mix((uint)s.Id * 2654435761u ^ (uint)(long)(s.When * 16.0) * 40503u),
             Look = new Look(Missile.Work, Hot),
             Way = -facing,
-            Level = u.Y[i],
+            Level = i >= 0 ? u.Y[i] : Mathf.RoundToInt(s.At.Y / bs),
         };
         var block = BlockType.Air;
         var at = tip;

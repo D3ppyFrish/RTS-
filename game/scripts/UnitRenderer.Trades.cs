@@ -46,6 +46,8 @@ public partial class UnitRenderer
                 return block == BlockType.Air || CombatRenderer.MatterOf(block) != CombatRenderer.Matter.Earth ? new(Strike.Pick, DetailedUnits.Tool.Pick) : new(Strike.Dig, DetailedUnits.Tool.Spade);
             }
             case UnitJob.Farm:
+                // What its row of the field needs (FieldRenderer.cs); with no fields, one thing after the other.
+                if (FieldRenderer.WorkOf(u.Id[i]) is { } row) return row.Trade;
                 return ((u.Id[i] * 7 + sim.Tick / (FieldSeconds * Simulation.TicksPerSecond)) % 3) switch
                 {
                     0 => new(Strike.Hoe, DetailedUnits.Tool.Hoe),
@@ -76,7 +78,8 @@ public partial class UnitRenderer
                     : new(Strike.Pick, DetailedUnits.Tool.Pick);
             case UnitJob.Haul:
                 // Only while it has nothing to fetch and the work goes on: at the bench, by the fire, before the shrine.
-                if (!Tends(sim, i, out var b)) return new(Strike.Jab);
+                // Someone of the town may be at it already (TownLife.Crafts.cs).
+                if (!Tends(sim, i, out var b) || TownLife.IsManned(b.Id)) return new(Strike.Jab);
                 return b.Def.Kind switch
                 {
                     BuildingKind.Smelter => new(Strike.Dig, DetailedUnits.Tool.Spade, Heap: true),
@@ -124,6 +127,20 @@ public partial class UnitRenderer
         return x > b.X - 2f && z > b.Z - 2f && x < b.X + b.Shape.SizeX + 2f && z < b.Z + b.Shape.SizeZ + 2f;
     }
 
+    /// <summary>The newest of your units at work at <paramref name="what"/>, a job (UnitJob) or a trade (<see cref="Strike"/>) by name, and how many are, for scripted input.</summary>
+    public static (int Last, int Count) AtWorkOn(Simulation sim, string what, int owner)
+    {
+        int last = -1, count = 0;
+        for (int i = 0; i < sim.Units.Count; i++)
+        {
+            if (sim.Units.Owner[i] != owner || sim.Units.Job[i] == UnitJob.None || !AtTrade(sim, i)
+                || !what.Equals(sim.Units.Job[i].ToString(), StringComparison.OrdinalIgnoreCase) && !what.Equals(TradeOf(sim, i).Style.ToString(), StringComparison.OrdinalIgnoreCase)) continue;
+            last = i;
+            count++;
+        }
+        return (last, count);
+    }
+
     /// <summary>--lab-trade=SECONDS: how long the lab's workers keep at a trade before they go on to the next (--lab=trades:MODELS).</summary>
     public static float LabTradeSeconds = 9f;
 
@@ -167,7 +184,7 @@ public partial class UnitRenderer
     private readonly System.Collections.Generic.Dictionary<string, bool> _handy = new();
 
     /// <summary>Whether <paramref name="model"/> has the hands for a trade's tools (see <see cref="DetailedUnits.HasTrades"/>).</summary>
-    private bool Handy(string model)
+    public bool Handy(string model)
     {
         if (!_handy.TryGetValue(model, out bool has)) _handy[model] = has = _detail.HasTrades(model);
         return has;
@@ -210,6 +227,27 @@ public partial class UnitRenderer
                 mo.Matter = ChunkMesher.ColorOf(BlockType.Coal);
                 break;
         }
+    }
+
+    /// <summary>Gives a craftsman of the town (<see cref="Extra.Works"/>) the beat of its work, as a unit keeps it.</summary>
+    private void KeepBeat(int id, ref DetailedUnits.Motion mo, float alpha)
+    {
+        (mo.Blow, mo.Since) = StrokeAt(mo.Style, id, _sim.Tick - 1 + (double)alpha);
+        mo.Period = WorkBeat(mo.Style);
+        mo.Until = mo.Period - mo.Since;
+    }
+
+    private readonly System.Collections.Generic.Dictionary<int, int> _struckAtBench = new();
+
+    /// <summary>Notes a craftsman's stroke that landed this frame (see <see cref="Strokes"/>).</summary>
+    private void StruckBench(int id, in DetailedUnits.Motion mo, Vector3 at, float yaw, float alpha)
+    {
+        if (!Throws(mo.Style) || mo.Since < StrokeLag || _struckAtBench.TryGetValue(id, out int last) && last == mo.Blow) return;
+        if (_struckAtBench.Count > 256) _struckAtBench.Clear();
+        _struckAtBench[id] = mo.Blow;
+        if (mo.Since > 0.25f || !DetailedUnits.Lands(mo.Style, mo.Blow)) return;
+        bool tipped = _detail.WeaponTip(id, out var tip);
+        Strokes.Add(new WorkStroke(id, mo.Style, at, yaw, tip, tipped, _sim.Tick - 1 + (double)alpha));
     }
 
     private (int X, int Z, Vector3? At)[] _waterBesideById = Array.Empty<(int, int, Vector3?)>();

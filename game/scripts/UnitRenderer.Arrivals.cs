@@ -44,6 +44,9 @@ public partial class UnitRenderer
     /// <summary>The buildings someone is on the way out of now (by id), whose doors stand open for them (DoorRenderer.cs).</summary>
     public readonly HashSet<int> DoorsUsed = new();
 
+    /// <summary>Those of them that craftsmen go in and out by (TownLife.Crafts.cs), set before the units are drawn.</summary>
+    public readonly HashSet<int> DoorsHeld = new();
+
     private readonly Dictionary<int, long> _newborn = new();
     private readonly List<int> _arrivalsOver = new();
     private readonly Dictionary<int, (string From, long Tick, long Seen)> _evolving = new();
@@ -72,6 +75,7 @@ public partial class UnitRenderer
         Evolving.Clear();
         DoorsUsed.Clear();
         foreach (var c in _climbs.Values) if (c.Stage == ClimbStage.Door) DoorsUsed.Add(c.Door);
+        DoorsUsed.UnionWith(DoorsHeld);
         var u = _sim.Units;
         long tick = _sim.Tick;
         // Not on the first look, nor after a long way at once (a match loaded, a replay skipped on).

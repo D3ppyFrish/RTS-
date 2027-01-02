@@ -500,6 +500,9 @@ public partial class Sounds : Node3D
             // A lizard's tail shed this very tick (CombatSystem.ShedTail.cs).
             if (u.TailWait[i] > 0 && _sim.Economy.ShedTail(u.Owner[i]) is { } shed && u.TailWait[i] == shed.Wait) Want(Sfx.TailTear, at);
         }
+        // The town's craftsmen at their benches (TownLife.Crafts.cs).
+        foreach (var bench in TownLife.AtBench)
+            if (Strikes(bench.Work, bench.Id, tick)) Stroke(bench.Work, bench.At);
         foreach (var (id, seen) in _alive)
             if (seen.Hurt && !_aliveNext.ContainsKey(id) && u.IndexOf(id) < 0) Want(Sfx.Death, seen.At);
         (_alive, _aliveNext) = (_aliveNext, _alive);
@@ -786,8 +789,7 @@ public partial class Sounds : Node3D
         if (u.Job[i] == UnitJob.None || !UnitRenderer.AtTrade(_sim, i)) return;
         var work = UnitRenderer.TradeOf(_sim, i).Style;
         // This tick is drawn from the one before it up to it: the stroke that lands on the way.
-        int stroke = UnitRenderer.StrokeAt(work, u.Id[i], tick).Stroke;
-        if (stroke == UnitRenderer.StrokeAt(work, u.Id[i], tick - 1).Stroke || Detail.DetailedUnits.Trades && !Detail.DetailedUnits.Lands(work, stroke)) return;
+        if (!Strikes(work, u.Id[i], tick)) return;
         if (!Detail.DetailedUnits.Trades)
         {
             Sfx? s = u.Job[i] switch
@@ -800,6 +802,17 @@ public partial class Sounds : Node3D
             if (s is { } sound) Want(sound, at);
             return;
         }
+        Stroke(work, at);
+    }
+
+    private static bool Strikes(Detail.Strike work, int id, long tick)
+    {
+        int stroke = UnitRenderer.StrokeAt(work, id, tick).Stroke;
+        return stroke != UnitRenderer.StrokeAt(work, id, tick - 1).Stroke && (!Detail.DetailedUnits.Trades || Detail.DetailedUnits.Lands(work, stroke));
+    }
+
+    private void Stroke(Detail.Strike work, Vector3 at)
+    {
         switch (work)
         {
             case Detail.Strike.Chop: Want(Sfx.Chop, at); break;

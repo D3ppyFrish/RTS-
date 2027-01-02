@@ -162,7 +162,7 @@ public partial class UnitRenderer : Node3D
     /// unique among the extras. Positions in metres. The list is filled again every frame by whoever owns it.
     /// </summary>
     public readonly record struct Extra(string Model, Vector3 At, float Yaw, Color Team, DetailedUnits.Motion Motion, int Id,
-        float Tip = 0f, float Tall = 1f);
+        float Tip = 0f, float Tall = 1f, bool Works = false);
     public readonly List<Extra> Extras = new();
 
     /// <summary>Adds a plain model that extras can be drawn with (a hen, a crate), if there is none of that name yet.</summary>
@@ -1123,6 +1123,8 @@ void fragment() {
             // Its nerve going or gone (UnitRenderer.Panic.cs): thrown back a moment as it breaks before it runs.
             float pace = Mathf.Sqrt((cx - px) * (cx - px) + (cz - pz) * (cz - pz)) * Simulation.TicksPerSecond;
             var fright = StepPanic(i, id, defs[u.Def[i]], alpha, delta, down != null || knocked || u.Subdued[i] || u.Asleep[i] > 0 || u.Engulfed[i] != 0 || u.Aboard[i] != 0, ref x, ref z, ref pace);
+            // A farmer out on its row, or on its way there or back (FieldRenderer.cs).
+            bool afield = FieldRenderer.OutAt(id, ref x, ref z, ref pace, out float rowX, out float rowZ);
             float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + DeckUnder(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i], z);
             // Over a chasm opening or closing, it rides the ground down or up.
             y = SpellRenderer.Carried(x, z, u.Y[i], y);
@@ -1183,7 +1185,7 @@ void fragment() {
             // With the tool for its trade, where it has the hands for one (UnitRenderer.Trades.cs).
             var trade = fighting || u.Job[i] == UnitJob.None ? new Trade(Strike.Jab) : TradeOf(_sim, i);
             if (trade.Tool != DetailedUnits.Tool.None && !Handy(_modelByOwnerDef[LookOwner(i) & 7][LookDef(i)])) trade = new Trade(WorkOf(u.Job[i]));
-            var work = trade.Style != Strike.Jab && dx * dx + dz * dz < 1e-5f && AtTrade(_sim, i) ? trade.Style : Strike.Jab;
+            var work = trade.Style != Strike.Jab && dx * dx + dz * dz < 1e-5f && AtTrade(_sim, i) && !(afield && FieldRenderer.WorkOf(id) is not { AtIt: true }) ? trade.Style : Strike.Jab;
             // A soldier digging in (CombatSystem.FieldWorks.cs): a spade at a trench, a mallet at stakes, a barricade or a camp.
             int digAt = -1;
             if (work == Strike.Jab && !fighting && u.Job[i] == UnitJob.None && dx * dx + dz * dz < 1e-5f && _sim.Combat.Works.Count > 0
@@ -1274,6 +1276,7 @@ void fragment() {
                 (fx, fz) = (u.X[tended].ToFloat() - x, u.Z[tended].ToFloat() - z);
             // A boss turns to where its move will land.
             if (_acts.Count > 0 && defs[u.Def[i]].Boss != null && MoveFacing(id, out var mark)) (fx, fz) = (mark.X / bs - x, mark.Z / bs - z);
+            if (afield && !fighting && rowX * rowX + rowZ * rowZ > 0f) (fx, fz) = (rowX, rowZ);
             // On a face, to that; running after where it should be, the way it runs.
             if (climb != null && ClimbFacing(climb, x, z, bs) is { } facing) (fx, fz) = (facing.X, facing.Y);
             // And to the ground it is moving.
@@ -1649,8 +1652,14 @@ void fragment() {
         }
         foreach (var e in Extras)
         {
+            var mo = e.Motion;
+            if (e.Works) KeepBeat(e.Id, ref mo, alpha);
             if (detailed && camera != null && InView(e.At)
-                && _detail.Add(e.Model, e.At, e.At.DistanceSquaredTo(eye), e.Yaw, e.Team, e.Motion, _time, e.Id)) continue;
+                && _detail.Add(e.Model, e.At, e.At.DistanceSquaredTo(eye), e.Yaw, e.Team, in mo, _time, e.Id))
+            {
+                if (e.Works) StruckBench(e.Id, in mo, e.At, e.Yaw, alpha);
+                continue;
+            }
             if (_batches.TryGetValue(e.Model, out var plain))
                 Write(plain, Mathf.Cos(e.Yaw), Mathf.Sin(e.Yaw), e.At.X, e.At.Y, e.At.Z, e.Team, tall: e.Tall, tip: e.Tip);
         }

@@ -931,6 +931,17 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
+            case "untilwork" when parts.Length > 1:
+            {
+                // untilwork WHAT [N [FRAMES]]: until N (1) of your workers are at work at WHAT, a job (Farm, Quarry) or a trade (Hoe, Sow) by name
+                // (UnitRenderer.Trades.cs), craftsmen of the town at their benches with them (TownLife.Crafts.cs), giving up after FRAMES frames.
+                string what = parts[1];
+                int want = Int(parts, 2, 1);
+                _until = () => main.Sim is { } sim && UnitRenderer.AtWorkOn(sim, what, PlayerControl.LocalPlayer).Count + TownLife.AtBench.FindAll(b => what.Equals(b.Work.ToString(), StringComparison.OrdinalIgnoreCase)).Count >= want;
+                _untilWhat = $"{want} workers at work ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
             case "untiltail":
             {
                 // untiltail [N [FRAMES]]: until N tails (1) have been shed since the start (CombatSystem.ShedTail.cs), giving up after FRAMES frames.
@@ -1567,6 +1578,36 @@ public sealed class InputScript
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture)));
                 return true;
             }
+            case "ripen":
+                // ripen: the wheat on every field grown, its rows a little one after the other (FieldRenderer.cs).
+                main.RipenFields();
+                return true;
+            case "work" when parts.Length > 1:
+            {
+                // work BUILDING [N]: the N (1) newest of your workers with nothing to do work at your newest building of that id (in its job, or building it).
+                if (main.Sim is not { } sim) return true;
+                Rts.Sim.Economy.Building? at = null;
+                foreach (var b in sim.Buildings.All)
+                    if (b.Owner == PlayerControl.LocalPlayer && b.Def.Id == parts[1]) at = b;
+                var crew = new System.Collections.Generic.List<int>();
+                for (int i = sim.Units.Count - 1; i >= 0 && crew.Count < Int(parts, 2, 1); i--)
+                    if (sim.Units.Owner[i] == PlayerControl.LocalPlayer && sim.Units.Job[i] == Rts.Sim.Units.UnitJob.None
+                        && sim.Content.Units[sim.Units.Def[i]].Role == Rts.Sim.Units.UnitRole.Worker) crew.Add(sim.Units.Id[i]);
+                if (at == null) GD.PrintErr($"Input script: no {parts[1]} of yours to work at");
+                else sim.Schedule(sim.Tick, new WorkCommand(PlayerControl.LocalPlayer, crew.ToArray(), at.Id));
+                return true;
+            }
+            case "trainat" when parts.Length > 2:
+            {
+                // trainat BUILDING UNIT [N]: your newest building of that id trains N (1) of UNIT.
+                if (main.Sim is not { } sim) return true;
+                Rts.Sim.Economy.Building? at = null;
+                foreach (var b in sim.Buildings.All)
+                    if (b.Owner == PlayerControl.LocalPlayer && b.Def.Id == parts[1]) at = b;
+                if (at == null) GD.PrintErr($"Input script: no {parts[1]} of yours to train at");
+                else for (int k = Int(parts, 3, 1); k > 0; k--) sim.Schedule(sim.Tick, new TrainCommand(PlayerControl.LocalPlayer, at.Id, parts[2]));
+                return true;
+            }
             case "site":
             {
                 // site id x,z: your workers start building it there, its corner at that column (see BuildingDressing's scaffolding).
@@ -1870,6 +1911,28 @@ public sealed class InputScript
                 if (worst < 0) return true;
                 if (parts.Length > 3) main.LookAtBody(worst, Float(parts[1]), Float(parts[2]), Float(parts[3]));
                 else main.FocusCamera(sim.Units.X[worst].FloorToInt(), sim.Units.Z[worst].FloorToInt(), null, 0, 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookwork" when parts.Length > 4:
+            {
+                // lookwork WHAT YAW PITCH DISTANCE: the camera on the newest of your workers at work at WHAT (see untilwork), YAW degrees round
+                // from straight before its face.
+                if (main.Sim is not { } sim) return true;
+                int at = UnitRenderer.AtWorkOn(sim, parts[1], PlayerControl.LocalPlayer).Last;
+                if (TownLife.AtBench.Find(b => parts[1].Equals(b.Work.ToString(), StringComparison.OrdinalIgnoreCase)) is { Id: < 0 } bench)
+                {
+                    main.LookAtBody(bench.At, Mathf.RadToDeg(bench.Yaw) + Float(parts[2]), Float(parts[3]), Float(parts[4]));
+                    _waitFrames = 2;
+                    return false;
+                }
+                if (at < 0)
+                {
+                    GD.PrintErr($"Input script: nobody at work at {parts[1]} to look at");
+                    return true;
+                }
+                float faces = UnitRenderer.Facing(sim.Units.Id[at], out var dir) ? Mathf.RadToDeg(Mathf.Atan2(dir.X, dir.Z)) : 0f;
+                main.LookAtBody(at, faces + Float(parts[2]), Float(parts[3]), Float(parts[4]));
                 _waitFrames = 2;
                 return false;
             }

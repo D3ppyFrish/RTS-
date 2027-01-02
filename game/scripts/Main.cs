@@ -301,6 +301,7 @@ public partial class Main : Node3D
     private ItemRenderer _itemRenderer = null!;
     private PenRenderer _penRenderer = null!;
     private FieldWorksRenderer _worksRenderer = null!;
+    private FieldRenderer _fieldRenderer = null!;
     private BuildingDressing _dressing = null!;
     private ConstructionRenderer _construction = null!;
     private DoorRenderer _doors = null!;
@@ -882,6 +883,8 @@ public partial class Main : Node3D
         UnitRenderer.Panics = !(_args.TryGetValue("panic", out var panicArg) && panicArg == "off");
         // --trades=off: workers at every trade with what their models hold, in the three motions there were.
         Detail.DetailedUnits.Trades = !(_args.TryGetValue("trades", out var tradesArg) && tradesArg == "off");
+        // --fields=off: farms are bare soil, and their farmers stand at the edge.
+        FieldRenderer.On = !(_args.TryGetValue("fields", out var fieldsArg) && fieldsArg == "off");
         UnitRenderer.LabTradeSeconds = Math.Max(3f, ArgFloat(_args, "lab-trade", UnitRenderer.LabTradeSeconds));
         UnitRenderer.LabFirstTrade = (int)ArgFloat(_args, "lab-first-trade", 0f);
         // --gore=off: no blood on bodies and blades, and nobody limps or holds a wound (the drops and stains stay).
@@ -992,6 +995,9 @@ public partial class Main : Node3D
         _worksRenderer = new FieldWorksRenderer();
         _match.AddChild(_worksRenderer);
         _worksRenderer.Init(_sim, _fog);
+        _fieldRenderer = new FieldRenderer();
+        _match.AddChild(_fieldRenderer);
+        _fieldRenderer.Init(_sim, _fog, _terrain.Opaque);
         _dressing = new BuildingDressing();
         _match.AddChild(_dressing);
         _dressing.Init(_sim, _fog, _terrain.Opaque, _terrain.Broken);
@@ -1251,6 +1257,7 @@ public partial class Main : Node3D
         _itemRenderer.AddFolk((float)_clock.Scale(delta), _unitRenderer); // the people at the camps out in the wild
         _oozeRenderer.UpdateFrame((float)_clock.Scale(delta), alpha); // before the units: who is in one is drawn where it has them
         _unitRenderer.Wind = Ambience.WindTo * _lighting.Look.Wind;
+        _fieldRenderer.UpdateFrame((float)_clock.Scale(delta), alpha); // before the units: where the farmers are on their rows
         _unitRenderer.UpdateInstances(alpha, (float)delta);
         if (_canopy != null)
         {
@@ -1962,7 +1969,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} {DescribeHighlights()} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} {NemesisState()} " +
-               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} icons_fighting={_unitIcons.ShownFighting} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_combatRenderer.DescribeOozes()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeShips()} {_unitRenderer.DescribeMaws()} {_combatRenderer.DescribeBurrows()} {_combatRenderer.DescribeDowns()} {_combatRenderer.DescribePanic()} {_unitRenderer.DescribeAils()} {_combatRenderer.DescribeSnares()} {_unitRenderer.DescribeBurns()} {_combatRenderer.DescribeBurns()} {_ambience.DescribeFires()} {_itemRenderer.DescribeFolk()} {_burrowRenderer.DescribeEarth()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeTrades()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_krakenRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeTails()} {_unitRenderer.DescribeGore()} {_bloodRenderer.DescribeDrops()} {_unitRenderer.DescribeDowns()} {_unitRenderer.DescribePanic()} {_unitRenderer.DescribeSnares()} {_unitRenderer.DescribeHive()} {_combatRenderer.DescribeHive()} {_unitRenderer.DescribeRooting()} {_combatRenderer.DescribeRooting()} {_unitRenderer.DescribeArrivals()} {_combatRenderer.DescribeArrivals()} {_doors.Describe()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeJelly()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} icons_fighting={_unitIcons.ShownFighting} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_combatRenderer.DescribeOozes()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeShips()} {_unitRenderer.DescribeMaws()} {_combatRenderer.DescribeBurrows()} {_combatRenderer.DescribeDowns()} {_combatRenderer.DescribePanic()} {_unitRenderer.DescribeAils()} {_combatRenderer.DescribeSnares()} {_unitRenderer.DescribeBurns()} {_combatRenderer.DescribeBurns()} {_ambience.DescribeFires()} {_itemRenderer.DescribeFolk()} {_burrowRenderer.DescribeEarth()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeTrades()} {_fieldRenderer.Describe()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_krakenRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeTails()} {_unitRenderer.DescribeGore()} {_bloodRenderer.DescribeDrops()} {_unitRenderer.DescribeDowns()} {_unitRenderer.DescribePanic()} {_unitRenderer.DescribeSnares()} {_unitRenderer.DescribeHive()} {_combatRenderer.DescribeHive()} {_unitRenderer.DescribeRooting()} {_combatRenderer.DescribeRooting()} {_unitRenderer.DescribeArrivals()} {_combatRenderer.DescribeArrivals()} {_doors.Describe()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeJelly()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 
@@ -2040,6 +2047,7 @@ public partial class Main : Node3D
         _ambience.SetSlice(y);
         _penRenderer.SetSlice(y);
         _worksRenderer.SetSlice(y);
+        _fieldRenderer.SetSlice(y);
         _construction.SetSlice(y);
         _oreRenderer.SetSlice(y);
         _unitIcons.Material.SetShaderParameter("slice_y", y);
@@ -2227,6 +2235,9 @@ public partial class Main : Node3D
     /// <summary>How many units have been drawn off balance, winded, coughing and so on, for scripted input (see <see cref="UnitRenderer.AilSeen"/>).</summary>
     public int AilSeen(string what) => _unitRenderer.AilSeen(what);
 
+    /// <summary>Ripens the wheat on every field, for scripted input (see <see cref="FieldRenderer.Ripen"/>).</summary>
+    public void RipenFields() => _fieldRenderer.Ripen();
+
     /// <summary>The camera on the body of whoever broke last, if they are still there, for scripted input.</summary>
     public void LookAtPanic(float yaw, float pitch, float distance)
     {
@@ -2273,7 +2284,13 @@ public partial class Main : Node3D
     public void LookAtBody(int unit, float yaw, float pitch, float distance)
     {
         var u = _sim.Units;
-        _rig.Position = new Vector3(u.X[unit].ToFloat(), u.Y[unit] + 1.1f, u.Z[unit].ToFloat()) * ChunkMesher.BlockSize;
+        LookAtBody(new Vector3(u.X[unit].ToFloat(), u.Y[unit], u.Z[unit].ToFloat()) * ChunkMesher.BlockSize, yaw, pitch, distance);
+    }
+
+    /// <summary>The same of somebody standing at <paramref name="feet"/> (metres).</summary>
+    public void LookAtBody(Vector3 feet, float yaw, float pitch, float distance)
+    {
+        _rig.Position = feet + Vector3.Up * (1.1f * ChunkMesher.BlockSize);
         _rig.SetView(yaw, pitch, distance);
     }
 

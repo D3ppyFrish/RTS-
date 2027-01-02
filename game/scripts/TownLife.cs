@@ -64,6 +64,7 @@ public partial class TownLife : Node3D
         _units = units;
         _lastEventSeq = sim.Events.NextSeq - 1;
         MakeModels();
+        MakeCraftModels();
     }
 
     // ---- Towns ------------------------------------------------------------------------------------------------
@@ -189,6 +190,15 @@ public partial class TownLife : Node3D
                 for (int x = p.X0; x <= p.X1; x++)
                     if (Cell(t, x, z) is int c and >= 0) t.H[c] = -1;
         }
+        // Nor through a craftsman's bench (TownLife.Crafts.cs).
+        foreach (var p in t.Places)
+        {
+            if (p.Kind is not (PlaceKind.Workshop or PlaceKind.Shrine) || _sim.Buildings.Get(p.Building) is not { } shop || CraftOf(shop) is not { } craft
+                || !BenchOf(t, p, shop, craft.Craft, out int x, out int z)) continue;
+            int before = craft.Craft is Craft.Stoke or Craft.Pray ? -1 : 1;
+            if (Cell(t, x, z) is int stands) t.H[stands] = -1;
+            if (Cell(t, x, z + before) is int bench) t.H[bench] = -1;
+        }
         t.Homes.Clear(); t.Spots.Clear(); t.Fires.Clear(); t.Gathers.Clear();
         t.Housing = 0;
         for (int k = 0; k < t.Places.Count; k++)
@@ -309,6 +319,7 @@ public partial class TownLife : Node3D
         if (level == TownLifeLevel.Off || _sim == null)
         {
             (FolkOut, FolkInside, AnimalsShown, GoodsShown) = (0, 0, 0, 0);
+            EndCrafts();
             return;
         }
         dt = Math.Clamp(dt, 0f, 0.25f);
@@ -353,6 +364,7 @@ public partial class TownLife : Node3D
                 animals++;
             }
         }
+        StepCrafts(dt);
         DrawGoods(level);
         (FolkOut, FolkInside, AnimalsShown) = (folkOut, inside, animals);
         _ms += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -361,7 +373,7 @@ public partial class TownLife : Node3D
 
     public string Describe() =>
         $"life_towns={_towns.Count} life_places={(_towns.Count > 0 ? _towns[0].Places.Count : 0)} life_hall={(_towns.Count > 0 ? $"{_towns[0].CX},{_towns[0].CZ}" : "-")} folk_out={FolkOut} folk_inside={FolkInside} " +
-        $"town_animals={AnimalsShown} goods_piles={GoodsShown} towns_raided={Raided} towns_cheering={Cheering} town_life_ms={AverageMs:F3}";
+        $"town_animals={AnimalsShown} goods_piles={GoodsShown} towns_raided={Raided} towns_cheering={Cheering} {DescribeCrafts()} town_life_ms={AverageMs:F3}";
 
     // ---- Random numbers (the look's own, never the simulation's) --------------------------------------------
 
