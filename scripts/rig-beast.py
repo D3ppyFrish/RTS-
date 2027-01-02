@@ -26,8 +26,11 @@ rigs what stands like a person; this rigs what stands on four legs, from its sha
 A beast with a rider (a horse and its lancer, a wolf and its orc: `rider` in BEASTS) is rigged the same once its rider
 is taken off it (find_rider), between steps 2 and 3. The rider is the highest thick thing over its back, followed
 down to where it sits; a spear, a cloak or reins go with whoever holds them, or are shared out along their length.
-The rider gets two bones of its own: its body, arms and weapon, turning where it sits, and its head. Its legs stay
-the beast's, as they grip it, and the beast's back bends behind the saddle rather than under it. A centaur (`torso`)
+The rider gets two bones of its own, its body, turning where it sits, and its head, and five more for its arms: the
+upper arm and forearm of the one with its weapon, the weapon in that hand, and the upper arm and forearm of the other
+with what shield it has (find_arms). Where those are in a model is told by ARMS below, as points read off its mesh: a
+rider is small, and its arms lie along its body, its cloak and its mount's neck. Its legs stay the beast's, as they
+grip it, and the beast's back bends behind the saddle rather than under it. A centaur (`torso`)
 is found the same way, but its body from the waist up is the beast's own neck and its head the beast's head.
 
 A beast that carries a howdah or a cabin with its crew (the war mammoth, the swamp leviathan: `load` in BEASTS) has
@@ -60,7 +63,8 @@ and for each its kind (the order of BeastBone in game/scripts/Detail/Sculpted.Be
 head 3, tail 4, then upper and lower of the foreleg on the -x side 5 6, on the +x side 7 8, of the hind leg on the -x
 side 9 10, on the +x side 11 12, a rider's body 13 and head 14, and for one with more heads than one the upper half
 of its first neck 15 (its lower half is the neck, 2, and its head, 3, is on this), then the lower half, upper half and
-head of its second neck 16 17 18 and of its third 19 20 21, and a rider's own tail 22), the bone above it (-1 for the
+head of its second neck 16 17 18 and of its third 19 20 21, a rider's own tail 22, and its weapon arm's upper arm 23
+and forearm 24, its weapon 25, and its other arm's 26 and 27), the bone above it (-1 for the
 hindquarters), its joint and its far end (file voxels); the voxel copy's size and a part for each of its voxels (a
 bone's kind plus 1, 0 for none; x fastest, then y, then z); then for the triangles close up and further out, in their
 files' order, a part each and a weight a corner.
@@ -73,8 +77,9 @@ Usage: scripts/rig-beast.py NAME [NAME ...]        (needs numpy and scipy; a few
 Look at the map of every new rig: the hindquarters are white, the forequarters grey, the neck violet, the head pink,
 the tail orange, the legs' upper bones blue and green and their lower bones the paler blue and green. Each leg should
 be one colour above its middle joint and one below, cut where it meets the belly; the head should be all of the head,
-ears, horns and antlers too. A rider is yellow, with all it holds, and its head red; its legs are the grey and white
-of the beast under them, and a tail of its own is a darker yellow. The arms of one that goes on two legs are the
+ears, horns and antlers too. A rider is yellow, its head red, its weapon arm bright red and orange with its weapon
+green, and its other arm dark and pale blue, its shield with the pale; its legs are the grey and white of the beast
+under them, and a tail of its own is a darker yellow. The arms of one that goes on two legs are the
 forelegs' blue and green, each cut at its elbow. Each neck of one with more heads than one is dark violet below and
 pale violet above, in a shade of its own, with its head pink. Then see it move: the game's --lab=bend:NAME puts every
 joint through its range in the same colours, --lab=reel:NAME through everything it does. Run it again for a model
@@ -141,7 +146,7 @@ BEASTS = {'wolf': {'tail_to': 0.33}, 'boar': {'head': 0.2}, 'deer': {'nose_under
           'caravan': {'tail_to': 0.15, 'head': 0.5}, 'ox': {'tail_to': 0.15, 'head': 0.38, 'nose_under': 0.8, 'yoke': (0.55, 0.67, 0.84)},
           'rider': {'rider': True}, 'lancer': {'rider': True}, 'horselord': {'rider': True}, 'outrider': {'rider': True},
           'grave_rider': {'rider': True}, 'dune_captain': {'rider': True}, 'dune_lancer': {'rider': True}, 'dune_outrider': {'rider': True},
-          'wolf_rider': {'rider': True}, 'tusker': {'rider': True}, 'wild_huntsman': {'rider': True},
+          'wolf_rider': {'rider': True}, 'tusker': {'rider': True}, 'orcs_rider': {'rider': True}, 'wild_huntsman': {'rider': True},
           'centaur_archer': {'torso': True}, 'centaur_lancer': {'torso': True},
           'war_mammoth': {'load': True, 'tail': 0.15}, 'swamp_leviathan': {'load': True, 'tail_to': 0.3},
           'hydra': {'heads': 3}, 'basilisk': {'tail_to': 0.45}, 'raptor_rider': {'rider': True, 'rider_tail': True, 'arms': True, 'join': 4}}
@@ -155,6 +160,7 @@ BEASTS = {'wolf': {'tail_to': 0.33}, 'boar': {'head': 0.2}, 'deer': {'nose_under
 #   neck, top   where its head turns and the top of it, if its shoulders went with its head
 #   front       what is further forward than this and no arm or weapon is its mount's (a mane, its neck under the hands)
 #   body        lines along what is its body, or hangs from it, however near an arm it is, each with how far round it
+#   rein        the same of what is its mount's: the rein in the hand that lets it go for a sword
 # thick, shaft, fist, broad, trunk, deep and skull are how far round those lines each goes, as shares of the height
 # (trunk and deep: of how far out its shoulders are).
 ARMS = {
@@ -168,7 +174,8 @@ ARMS = {
     'outrider': {'weapon': ((8, 70, 47), (4, 64, 43), (4.5, 57, 52)),
                  'off': ((30, 70, 48), (30, 64, 53), (25, 59, 61)), 'seat': (19, 52, 46), 'neck': (19, 77, 46), 'top': (19, 87, 45), 'front': 62.5,
                  'body': (((33, 66, 42), (34, 55, 36), 0.04), ((7, 64, 36), (6, 56, 29), 0.04), ((8, 53, 46), (8, 53, 30), 0.03),
-                          ((15, 85, 36), (29, 64, 35), 0.05))},
+                          ((15, 85, 36), (29, 64, 35), 0.05)),
+                 'rein': (((4.8, 57, 57), (5.5, 58.5, 61), 0.03), ((5.5, 58.5, 61), (6.3, 66, 66), 0.03), ((6.3, 66, 66), (8, 69, 73), 0.045))},
     'grave_rider': {'weapon': ((32, 73, 48), (34.5, 64, 53), (32, 61, 60)), 'held': ((31.5, 63.5, 43), (32, 70, 98)),
                     'off': ((13, 73, 48), (10, 64, 52), (14, 60, 60)), 'body': (((18, 72, 42), (18, 59, 41), 0.06), ((27, 72, 42), (27, 59, 41), 0.06))},
     'wolf_rider': {'weapon': ((39, 74, 57), (42.5, 66, 62), (36, 66, 74)), 'held': ((41, 52, 44), (24, 90, 116)),
@@ -185,6 +192,10 @@ ARMS = {
 }
 # the same riders in other colours
 ARMS.update({'dune_captain': ARMS['horselord'], 'dune_lancer': ARMS['lancer'], 'dune_outrider': ARMS['outrider']})
+# the Orcs' own rider is the tusker made smaller (scripts/restyle/orc_rider.py)
+def _smaller(v, by): return tuple(_smaller(w, by) if isinstance(w, tuple) else w * by for w in v)
+ARMS['orcs_rider'] = {k: _smaller(v, 0.88) if k in ('weapon', 'held', 'off', 'seat', 'neck', 'top') else
+                      tuple((_smaller(a, 0.88), _smaller(b, 0.88), r) for a, b, r in v) if k == 'body' else v for k, v in ARMS['tusker'].items()}
 
 
 def geodesic(mask, seeds):
@@ -368,7 +379,7 @@ def find_rider(B, lo, h, hipz, shz, hints, say):
 
 def find_arms(name, R, head, seat, neck, h, say):
     """The arms of a rider (ARMS): each of its voxels (R) as the part it is of (a bone plus 1; 0 for what is its mount's
-    after all), and where each bone turns and ends. What lies close to the line of an arm, or of what it holds, is that;
+after all), where each bone turns and ends, and the rein it lets go of. What lies close to the line of an arm, or of what it holds, is that;
     what lies close to its spine is its body; the rest goes with whichever it is nearest along itself (a shoulder
     guard, a pennant, an axe's head)."""
     spec = ARMS[name]
@@ -407,6 +418,7 @@ def find_arms(name, R, head, seat, neck, h, say):
     mid = seat + np.clip((grid[:, 1] - seat[1]) / max(1.0, neck[1] - seat[1]), 0, 1)[:, None] * (neck - seat)
     near.append((RIDER, np.sqrt(((grid[:, 0] - mid[:, 0]) / wide) ** 2 + ((grid[:, 2] - mid[:, 2]) / deep) ** 2)))
     for a, b, r in spec.get('body', ()): near.append((RIDER, 0.5 * away(at(a), at(b)) / (r * h)))
+    for a, b, r in spec.get('rein', ()): near.append((len(NAMES) + 1, 0.5 * away(at(a), at(b)) / (r * h)))
     if 'neck' in spec:
         # its head over again: what is close to the line up from its neck, and over that
         top = at(spec['top'])
@@ -437,9 +449,10 @@ def find_arms(name, R, head, seat, neck, h, say):
         g = np.nonzero(left)
         out[left] = out[near[0][g], near[1][g], near[2][g]]
     out[head] = RHEAD + 1
-    out[out == len(NAMES) + 1] = 0
+    rein = out == len(NAMES) + 2
+    out[out > len(NAMES)] = 0
     say('arms ' + ' '.join(f'{NAMES[k]} {int((out == k + 1).sum() / S ** 3)}' for k in J))
-    return out, J
+    return out, J, rein
 
 
 def find_load(B, lo, h, hipz, shz, hints, say):
@@ -692,7 +705,7 @@ def segment(name, hints, say):
         rider = find_rider(B, lo, h, hipz, shz, hints, say)
         if name in ARMS:
             # and its arms and what is in its hands, told from its body
-            rider['parts'], rider['joints'] = find_arms(name, rider['all'], rider['head'], rider['seat'], rider['neck'], h, say)
+            rider['parts'], rider['joints'], rider['rein'] = find_arms(name, rider['all'], rider['head'], rider['seat'], rider['neck'], h, say)
             rider['all'] = rider['parts'] > 0
             if RIDER in rider['joints']: rider['seat'], rider['neck'], rider['top'] = (rider['joints'][k][e] for k, e in ((RIDER, 0), (RHEAD, 0), (RHEAD, 1)))
         B = B & ~rider['all']
@@ -826,6 +839,7 @@ def segment(name, hints, say):
             P[rider['head']] = RHEAD + 1
             if 'parts' in rider:
                 P[rider['all']] = rider['parts'][rider['all']]
+                P[rider['rein']] = FORE + 1
                 J.update(rider['joints'])
             J[RIDER] = (rider['seat'], rider['neck'])
             J[RHEAD] = (rider['neck'], rider['top'])
@@ -846,6 +860,7 @@ def segment(name, hints, say):
         lies = Bt & (zz >= y0) & (zz <= y1) & (np.arange(Y)[None, :, None] <= lo + hints['yoke'][2] * h)
         P[lies] = FORE + 1
         info['stiff'] = lies & (D - at_z((y0 + y1) / 2) > 3) | lies & ~reach
+    if rider is not None and 'rein' in rider and rider['rein'].any(): info['rein'] = ndi.binary_dilation(rider['rein'], low.ALL26, iterations=4) & ~np.isin(P, (RFORE + 1, RWEAPON + 1))
     if load is not None:
         P[load['all']] = FORE + 1
         # its triangles are those on it: just inside it, or a hair off it, and not in the beast
@@ -965,6 +980,8 @@ def export(name, out):
     for suffix in ('', '_lite'):
         T, C = low.loadmesh(f'{LOW}/{name}{suffix}.msh.gz')
         part, inv = tri_parts(T, P, near)
+        # too small a scrap to be kept apart but for being known: the rein out of the hand that leaves it
+        if 'rein' in info: part[inside(T, info['rein']) | (part == RWEAPON + 1) & (T.mean(1)[:, 2] * S > J[RWEAPON][0][2] + 0.07 * info['height'])] = FORE + 1
         W, radius = weights(T, part, inv, J, notes.append, info['above'])
         if 'stiff' in info:
             # what it carries bends nowhere: its walls would lean where they come down by the joint in its back

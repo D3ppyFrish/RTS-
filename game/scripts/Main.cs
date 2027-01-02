@@ -177,6 +177,7 @@ namespace Rts.Game;
 ///                         --moves=off shows bosses' telegraphed moves only as the ring on the ground, not in their bodies
 ///                         --maws=off draws the rockmaws as the plain model sinking into the ground (Detail/DetailedUnits.Maws.cs)
 ///                         --rider-arms=off draws riders in one piece from the saddle up, as before their arms were their own
+///                         --sabres=off leaves the outriders with the empty hands they are modelled with
 ///                         --astride=off holds a rider astride a neck (the giant rider's orc) as the model has him
 ///                         --crawlers=off does the same for those on many legs (the Deepfolk, the giant spider and crab)
 ///                         (see Detail/DetailedUnits.Beasts.cs)
@@ -904,6 +905,8 @@ public partial class Main : Node3D
         Detail.DetailedUnits.Moves = !(_args.TryGetValue("moves", out var movesArg) && movesArg == "off");
         // --rider-arms=off: riders in one piece from the saddle up, arms, lance and all.
         Detail.DetailedUnits.RiderArms = !(_args.TryGetValue("rider-arms", out var riderArmsArg) && riderArmsArg == "off");
+        // --sabres=off: outriders with nothing in their hands.
+        Detail.DetailedUnits.Sabres = Detail.DetailedUnits.RiderArms && !(_args.TryGetValue("sabres", out var sabresArg) && sabresArg == "off");
         // --astride=off: a rider astride a neck (the giant rider's orc) held as the model has him.
         Detail.DetailedUnits.Astride = !(_args.TryGetValue("astride", out var astrideArg) && astrideArg == "off");
         _unitRenderer = new UnitRenderer();

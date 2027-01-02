@@ -352,6 +352,8 @@ public partial class DetailedUnits
         /// followed from frame to frame (see <see cref="Motion.HandAt"/>, <see cref="Motion.MeetAt"/>).
         /// </summary>
         public Vector3 HandAt, MeetAt;
+        /// <summary>How far a rider has its sabre out (0 in its scabbard .. 1 in its hand, ready), and the seconds since it last had use for it.</summary>
+        public float Sabre, SabreIdle;
         /// <summary>
         /// Where its weapon hand, the thing in it (the way it points) and its other fist were when it was last drawn
         /// rigged, in the world, and the frame that was.

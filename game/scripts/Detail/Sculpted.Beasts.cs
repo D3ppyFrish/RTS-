@@ -175,6 +175,7 @@ public static partial class Sculpted
         ["dune_outrider"] = (BeastBlow.Ridden, false, RiderBlow.Slash),
         ["wolf_rider"] = (BeastBlow.Bite, false, RiderBlow.Lance),
         ["tusker"] = (BeastBlow.Gore, false, RiderBlow.Slash),
+        ["orcs/rider"] = (BeastBlow.Gore, false, RiderBlow.Slash),
         ["wild_huntsman"] = (BeastBlow.Gore, false, RiderBlow.Lance),
         ["centaur_lancer"] = (BeastBlow.Thrust, false, RiderBlow.None),
         ["centaur_archer"] = (BeastBlow.Loose, false, RiderBlow.None),
@@ -284,7 +285,8 @@ public static partial class Sculpted
             if (file.Has[b] != file.Has[(int)BeastBone.RiderArm] || file.Has[b] && !file.Has[(int)BeastBone.Rider]) return null;
         for (int b = (int)BeastBone.Neck2; b <= (int)BeastBone.Head3; b++)
             if (file.Has[b] != file.Has[(int)BeastBone.NeckUp]) return null;
-        string kind = name[(name.LastIndexOf('/') + 1)..];
+        // What a people rides is its own, if it has its own here.
+        string kind = BeastWays.ContainsKey(name) ? name : name[(name.LastIndexOf('/') + 1)..];
         var ways = BeastWays.GetValueOrDefault(kind);
         var sk = new BeastSkeleton
         {

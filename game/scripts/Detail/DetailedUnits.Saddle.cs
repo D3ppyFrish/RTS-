@@ -77,6 +77,7 @@ public partial class DetailedUnits
         b.ItemAxis = b.ItemReach > 1e-4f ? held / b.ItemReach : new Vector3(0f, 0f, 1f);
         b.ShieldWay = s.Shield;
         b.RiderTall = (b.RiderNeck.Y - b.Seat.Y) / BackShare;
+        if (!b.Holds && s.Rider == RiderBlow.Slash) WearSabre(b);
     }
 
     /// <summary>What a rider with arms of its own fights with (see <see cref="FighterOf"/>): a person as tall as it would stand, lifted into the saddle.</summary>
@@ -89,6 +90,7 @@ public partial class DetailedUnits
         float held = (s.End[(int)BeastBone.RiderWeapon] - s.Joint[(int)BeastBone.RiderWeapon]).Length();
         float arm = J(BeastBone.RiderArm).DistanceTo(J(BeastBone.RiderFore)) + J(BeastBone.RiderFore).DistanceTo(J(BeastBone.RiderWeapon));
         float tall = (J(BeastBone.RiderHead).Y - seat.Y) / BackShare, lift = seat.Y - SeatShare * tall;
+        if (held <= LeastHeld && s.Rider == RiderBlow.Slash && Sabres) held = SabreReach * tall / (PersonTall * u);
         return new Fighter(held > LeastHeld, s.Shield != Vector3.Zero, tall, arm, held * u, shoulder.X < seat.X ? -1f : 1f,
             shoulder.Y - lift, MathF.Abs(shoulder.X - seat.X), lift, seat.Z, true, s.Rider == RiderBlow.Lance);
     }
@@ -344,6 +346,7 @@ public partial class DetailedUnits
         ref var o = ref j.Off;
         bool lance = b.Riding == RiderBlow.Lance, shield = b.ShieldWay != Vector3.Zero;
         float guard = Math.Max(m.Guard, m.Jolt), wside = SideOf(b.WeaponSide);
+        if (b.Draws) ReachForSabre(b, ref j, ref feel);
         if (guard > 0f)
             // Between it and the blow, turned to the front; knocked back at it as it stops one.
             o.Towards(new ArmAt(-1.25f + 0.3f * m.Jolt, -0.05f, -0.45f, 0.66f - 0.2f * m.Jolt, shield ? -MathF.PI / 2f : float.NaN), shield ? guard : 0.5f * guard);
@@ -535,18 +538,20 @@ public partial class DetailedUnits
             }
             turn[arm.Hand] = hand;
             joint[arm.Hand] = wrist;
+            if (b.Draws) (_sabreFist, _sabreGrip) = (root.Times(hand), at + root.Of(wrist));
             if (note == null) continue;
             note.Grip = note.Fist = at + root.Of(wrist);
             note.Blade = b.Holds ? root.Of(hand.Of(b.ItemAxis)) : Vector3.Zero;
             note.HandsFrame = _frameNo;
             if (b.Holds) (note.Tip, note.TipFrame) = (note.Grip + note.Blade * b.ItemReach, _frameNo);
         }
+        if (b.Draws && RiderArms) (_sabreBody, _sabreSeat) = (root.Times(rider), at + root.Of(seat));
         if (note != null && RiderArms) note.Breast = at + root.Of(seat + rider.Of((b.RiderNeck - b.Seat) * 0.7f));
     }
 
     // ---- For scripted tests ------------------------------------------------------------------------------
 
-    private long _riderCharges, _riderCuts, _riderStabs, _riderWards, _riderStops, _riderIdles;
+    private long _riderCharges, _riderCuts, _riderStabs, _riderWards, _riderStops;
     private int _riderArmsNow;
 
     /// <summary>For scripted tests: the riders drawn with arms of their own in the last frame.</summary>
@@ -556,10 +561,11 @@ public partial class DetailedUnits
     /// For scripted tests: <c>rider_arms</c> (the riders drawn with arms of their own in the last frame), and the frames one
     /// was drawn with its weapon levelled in a charge (<c>rider_charges</c>), winding up or landing a cut or a stab of
     /// its own (<c>rider_cuts</c>, <c>rider_stabs</c>), warding a blow off (<c>rider_wards</c>) and having one of its
-    /// own stopped (<c>rider_stops</c>).
+    /// own stopped (<c>rider_stops</c>); <c>sabres_drawn</c> and <c>sabres_sheathed</c>: the times one took its sabre out and put it back.
     /// </summary>
     public string DescribeSaddles() =>
-        $"rider_arms={ArmedRiders} rider_charges={_riderCharges} rider_cuts={_riderCuts} rider_stabs={_riderStabs} rider_wards={_riderWards} rider_stops={_riderStops}";
+        $"rider_arms={ArmedRiders} rider_charges={_riderCharges} rider_cuts={_riderCuts} rider_stabs={_riderStabs} rider_wards={_riderWards} rider_stops={_riderStops} "
+        + $"sabres_drawn={_sabresDrawn} sabres_sheathed={_sabresSheathed}";
 
     private void CountSaddle(Beast b, in Motion m)
     {

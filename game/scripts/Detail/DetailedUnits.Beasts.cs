@@ -110,6 +110,15 @@ public partial class DetailedUnits
         public float ItemReach;
         /// <summary>How tall its rider would stand (metres).</summary>
         public float RiderTall;
+        /// <summary>
+        /// Its rider is modelled with an empty hand and wears a sabre (see <c>DetailedUnits.Sabres.cs</c>): where its hilt
+        /// hangs on the rider (metres, as the model stands) and how the arm reaches it. <see cref="Holds"/> and how far it is
+        /// drawn are the one's being drawn.
+        /// </summary>
+        public bool Draws;
+        public Vector3 Hilt;
+        public ArmAt ToHilt;
+        public float Drawn;
     }
 
     /// <summary>
@@ -1321,7 +1330,6 @@ public partial class DetailedUnits
             if (b.Upright) _centaursNow++;
             if (b.TwoLegged) _twoLeggedNow++;
             if (b.RiderTail >= 0) _riderTailsNow++;
-            if (b.Armed && RiderArms) CountSaddle(b, in m);
             int heads = b.Necks.Length, biting = 0;
             _headsNow += heads;
             for (int n = 0; n < heads; n++)
@@ -1347,6 +1355,8 @@ public partial class DetailedUnits
                 if (b.Waddle > 0.5f && pace.Gait < 2.5f) _beastWaddles++;
             }
         }
+        if (b.Draws) StepSabre(b, puppet, in m, fresh, again);
+        if (b.Armed && RiderArms && !again) CountSaddle(b, in m);
         var want = default(BeastPose);
         var stride = default(BeastPose);
         var feel = Feel.Alive;
@@ -1384,6 +1394,7 @@ public partial class DetailedUnits
         if (armed) (_saddleHand, _saddleMeet) = (puppet.HandAt, puppet.MeetAt);
         PlaceBeast(rig, b, level, pos, yaw, team, in pose, in puppet.Beast, m.Death, id, again ? null : puppet);
         if (armed && !again && Streaks && level.Skinned && b.Holds) Streaking(puppet, in m, puppet.Grip, puppet.Blade, b.ItemReach, b.RiderTall, fresh);
+        if (armed && b.Draws) AddSabre(b, level, team, again);
     }
 
     /// <summary>The steepest a beast's back tips to keep the feet of one end on the ground (a slope: rise over run).</summary>

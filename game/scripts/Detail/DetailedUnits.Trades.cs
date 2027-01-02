@@ -24,11 +24,11 @@ public partial class DetailedUnits
     /// </summary>
     public enum Tool
     {
-        None, Hands, Axe, Pick, Hammer, Mallet, Spade, Clod, Hoe, Scythe, Crowbar, Rod, Float, Saw, Chisel, Brush, Trowel, Sapling, Sawhorse, Stone, FishCaught, Bow, Quiver,
+        None, Hands, Axe, Pick, Hammer, Mallet, Spade, Clod, Hoe, Scythe, Crowbar, Rod, Float, Saw, Chisel, Brush, Trowel, Sapling, Sawhorse, Stone, FishCaught, Bow, Quiver, Sabre, Scabbard,
     }
 
     private const string ToolModel = "tools";
-    private const int ToolCount = (int)Tool.Quiver - (int)Tool.Axe + 1;
+    private const int ToolCount = (int)Tool.Scabbard - (int)Tool.Axe + 1;
 
     /// <summary>How long (seconds) it takes to change one tool for another, and how long after its work is done it keeps the last.</summary>
     private const float SwapSeconds = 0.5f, KeepSeconds = 1.6f;
