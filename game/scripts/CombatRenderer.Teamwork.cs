@@ -595,7 +595,7 @@ public partial class CombatRenderer
         float pop = age < 2f ? Mathf.Lerp(0.4f, 1.45f, age / 2f) : age < 5f ? Mathf.Lerp(1.45f, 1f, (age - 2f) / 3f) : 1f;
         float size = c.Kind == ComboKind.Finisher ? 1.25f + Math.Min(0.5f, 0.12f * (run - 1)) : 1f;
         var label = _teamWords[slot];
-        label.Visible = true;
+        label.Visible = !Plain;
         label.Text = text;
         label.Scale = Vector3.One * (pop * size);
         label.Modulate = With(colour, 1f - f * f);

@@ -110,6 +110,8 @@ public partial class StartScreen : CanvasLayer
 
     /// <summary>Raised when a replay's Watch is pressed, with its file.</summary>
     public event Action<string>? WatchPressed;
+    /// <summary>Intro was pressed: the intro film again (see <see cref="IntroCinematic"/>).</summary>
+    public event Action? IntroPressed;
 
     private VBoxContainer _replays = null!;
     private VBoxContainer _third = null!;
@@ -277,8 +279,16 @@ public partial class StartScreen : CanvasLayer
         codexButton.TooltipText = "Look up every unit, building and tech: what it costs, what it does and what it is good against";
         Hud.Frame(codexButton, Hud.PlainColour);
         codexButton.Pressed += () => EncyclopediaPanel.Toggle(this, content, _mine);
+        // The intro film again, whenever it is wanted.
+        var introButton = Hud.MakeButton("Intro");
+        introButton.Name = "start_intro";
+        introButton.ToggleMode = false;
+        introButton.TooltipText = "Watch the intro film again";
+        Hud.Frame(introButton, Hud.PlainColour);
+        introButton.Pressed += () => IntroPressed?.Invoke();
         var corner = new HBoxContainer { Theme = UiStyle.Theme };
         corner.AddThemeConstantOverride("separation", 10);
+        corner.AddChild(introButton);
         corner.AddChild(codexButton);
         corner.AddChild(achievementsButton);
         corner.AddChild(optionsButton);
@@ -299,7 +309,7 @@ public partial class StartScreen : CanvasLayer
         column.AddThemeConstantOverride("separation", 14);
         panel.AddChild(column);
 
-        var title = Hud.MakeLabel("RTS", 56);
+        var title = Hud.MakeLabel(IntroCinematic.GameTitle, 56);
         title.ThemeTypeVariation = UiStyle.Heading;
         title.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(title);

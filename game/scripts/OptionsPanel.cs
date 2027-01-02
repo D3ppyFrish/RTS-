@@ -15,7 +15,7 @@ public partial class OptionsPanel : CanvasLayer
 {
     private static OptionsPanel? _open;
 
-    private CheckButton _fullscreen = null!, _vsync = null!, _edge = null!, _softFocus = null!, _shake = null!, _battleAlerts = null!, _hints = null!;
+    private CheckButton _fullscreen = null!, _vsync = null!, _edge = null!, _softFocus = null!, _shake = null!, _battleAlerts = null!, _hints = null!, _intro = null!;
     private OptionButton _fps = null!, _scale = null!, _shadows = null!, _lighting = null!, _townLife = null!, _badges = null!;
     private HSlider _volume = null!, _pan = null!, _rotate = null!;
     private Label _volumeText = null!, _panText = null!, _rotateText = null!;
@@ -146,6 +146,8 @@ public partial class OptionsPanel : CanvasLayer
             Fill();
         };
         hintRow.AddChild(again);
+        _intro = Check("options_intro", "Intro film at every start", "Play the intro film every time the game is started. Off, it plays only the first time; the start screen's Intro button shows it whenever you like.", GameSettings.SetIntroAlways);
+        hintRow.AddChild(_intro);
         column.AddChild(hintRow);
 
         Heading(column, "Keys");
@@ -371,6 +373,7 @@ public partial class OptionsPanel : CanvasLayer
         _shake.ButtonPressed = GameSettings.CameraShake;
         _battleAlerts.ButtonPressed = GameSettings.BattleAlerts;
         _hints.ButtonPressed = GameSettings.Hints;
+        _intro.ButtonPressed = GameSettings.IntroAlways;
         _filling = false;
         Values();
     }

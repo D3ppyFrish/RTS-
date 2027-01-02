@@ -8098,6 +8098,48 @@ played with Survival, and is not offered for network matches.
   one before it in its campaign is won. Missions earn no achievements.
 - All numbers are first guesses for playtesting.
 
+## Intro film
+
+The intro film (issue #757) is not a recording: it is a real match, staged and directed tick by tick in the core
+(`src/Sim/Cinematics/IntroFilm.cs`), which the game films (`game/scripts/IntroCinematic.cs`, `Main.Intro.cs`). So it
+always shows the game as it is now, and nothing in it is drawn that the rules did not do.
+
+- **The stage.** Seed 7, a 384 map with seven sides, test mode, no fog, day and night and the Awakening on, the
+  Landfall start on so that the Settlers' camp keeps them in the match. The Settlers (player 0) come by ship to a camp
+  at their start (`LandfallSystem.PlaceCamp`/`Arrive`). The Orcs, Elves, Dwarves, Deepfolk, Fey and Gravebound
+  (players 1 to 6) each have a town hall, up to 13 buildings round it (`Grow`), their soldiers in ranks south of it
+  (`Muster`, `Courts`) and a few who walk past the ranks in their scene (`Parades`: the war mammoth, the elder treant,
+  the rune golem, the brood mother, the Erlking, the bone colossus). The trees south of each hall are felled
+  (`OpenView`) so the camera sees them, and the woods on the battlefield too. The field is the flattest open ground
+  60 to 120 columns from the Settlers' start with no old ruin on it (`PickField`, `Roughness`).
+- **The scenes** (`IntroFilm.Shots`: each with its length, the hour it is lit by and its weather, set by test-mode
+  commands as it starts): Landfall (10.5 s, dawn), the six peoples (5.2 s for the Orcs, 3.4 s each after, from
+  morning round to night), Town (7 s), March (6 s), Battle (15 s, late afternoon), Dark (8.5 s, a foggy night) and
+  Title (6.5 s): 1,514 ticks, just under 76 seconds.
+- **The direction** (`IntroFilm.Direct`, run before every tick by `ReplayPlayback`'s director). While the peoples are
+  shown the camp is finished and grown into a town of about 20 buildings with 14 more workers, all automatic, and the
+  two armies are mustered: the Settlers' 48 (knights, spearmen, lancers, longbowmen, battle mages, healers, the iron
+  colossus) by the town, the Orcs' 48 (spearmen, giant riders, wolf riders, tuskers, archers, mages, war drummers, the
+  warchief, the war mammoth) beyond the field. Each is sent in formation on an attack-move to a line past the field's
+  middle, so the lines meet on it. Both sides' grand spells are made ready as the battle starts and worked 4 and 6
+  seconds in. A second into the Dark scene the dark power is woken to its last stage (`AwakeningSystem.WakeTo`), and
+  six bolts of lightning come down round the Heartscar, setting its trees alight.
+- **Deterministic.** The film's match is a `Simulation` like any other: played twice it ends on the same state hash.
+  It is not a saved replay, so changing the game's data cannot break it.
+
+`IntroFilmTests` checks the scenes follow one another without a gap, that the film plays to its end twice the same,
+the landing and the town, each people's hall and ranks, that the armies arrive whole, fight and both lose soldiers
+without either being wiped out, that a grand spell is worked, and that the dark power sleeps until its scene.
+
+In the game the film plays through the replay path (`Main.BeginIntro`: `IntroFilm.Playback()` watched as a replay
+is), with the HUD, unit badges, hit point bars, combo words and site ghosts hidden. `IntroCinematic` drives the
+camera (a move per scene: `MoveOf`), dips to black at each cut, shows the story's lines and each people's name, slows
+the match as the lines meet and as the meteors land (`SlowNow`), holds the music up by scene (`Sounds.MusicFloor`)
+and shows the title last. It plays on the first plain launch (`GameSettings.IntroSeen`, kept in user://settings.cfg),
+from the start screen's Intro button (`start_intro`), at every start with the Options panel's switch
+(`options_intro`, `GameSettings.IntroAlways`), and with `--intro`. `scripts/ui-intro-screenshots.sh` takes a picture
+of every scene and checks the film ends on the start screen, plays again from the button and is skipped by Esc.
+
 ## Start screen, match end and replays
 
 Started without command-line options (or with `--menu`), the game opens on the start screen
