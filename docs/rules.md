@@ -3198,6 +3198,25 @@ areas, and Orcs who beat a wolf keep it.
     harpies are after the goods, not a fight: `MonsterSystem.GoRaid`), and carry off 20 goods each. The owner is warned
     ("3 harpies from an eyrie are flying at your town"). A laden harpy killed on the way pays its load into its killer's
     storage. An eyrie placed in test mode hatches up to raiding strength at once and sends its first raid within 5 seconds.
+  - **Carrying soldiers off** (`TalonTests`; `lift` under `flies`, `LiftDef`, `CombatSystem.Talons.cs`, `UnitStore.Clutch`/
+    `Clutched`/`Plunge`): a harpy whose dive lands on a soldier on foot with nobody of its side within 4 columns, of at
+    most 120 hit points (a spearman or an archer, not a knight; never a rider, engine, hero, boss, flyer or ship), snatches
+    him up. Carrying him it fights nobody, climbs 3 levels over its flying height and makes for its eyrie (or straight away
+    from his side) at 55% of its pace; he hangs under it, kicking, out of everyone's reach. After 3.5 seconds, or once it
+    gets where it was going, it lets go: he falls, faster each tick, and lands losing 8 hit points for each level beyond 3
+    that he fell (none into water), and the harpy dives on him again where he lies. **Shoot it down**: a harpy that loses
+    18 hit points while it carries one (or is killed, stunned, put to sleep, frozen, webbed or brought down) lets go at
+    once, and just after the grab that is hardly a fall. Shooters weigh a harpy carrying one of their side as far nearer
+    (15%), blades 40%. **Keep together**: soldiers in company are only raked. The player is warned ("A harpy has snatched your
+    spearman up into the air"). Armies with judgment read harpies about (the `Skyward` tactic,
+    `ArmySystem.Talons.cs`): their shooters go at the harpies, the one carrying a soldier of theirs first, and a soldier of
+    the main body standing off on his own with nothing to fight walks back in to the nearest of the rest. Computer players
+    turn their shooters at home within 30 columns, and any within 14, on a harpy carrying one of theirs
+    (`AI/AiPlayer.Harpies.cs`). Drawn: the soldier hauled up by the shoulders gripping at the talons and kicking, swinging
+    under the harpy like a weight on a rope, the harpy labouring with its legs locked down and wings beating wide; let go,
+    he falls flailing and turning, and lands crushed onto his knees in a burst of dust and clods; a harpy shot into letting
+    go bursts into drifting feathers, and one shot dead spins as it plummets (`UnitRenderer.Talons.cs`,
+    `Detail/DetailedUnits.Talons.cs`, `CombatRenderer.Talons.cs`; `scripts/ui-talons-screenshots.sh`).
   **Whoever knocks the eyrie down** gets 60 food, 40 iron and 60 gold and its whole hoard, and Orcs or Settlers take up the
   **storm pinion** from its nest (a relic: +20 hit points, +3 damage). A harpy shot down out of the air plummets to the
   ground. All numbers are first guesses for playtesting.
