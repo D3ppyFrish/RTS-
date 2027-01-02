@@ -1506,7 +1506,11 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `machines` and `machine_crew` (drawn in the last frame), `wheel_turns`, `arm_shots`, `log_blows`,
   `winding_pulls`, `storeys_raised`, `bridges_dropped` and `machine_wrecks`; `scripts/ui-machines-screenshots.sh`
   sets all three on a walled gate, wrecks them in the lab, and checks those counts and that there are none with both
-  switched off.
+  switched off. Out of the camera's view or too far off for its parts to be told, an engine is drawn in one piece
+  and its crew stand at it in the plain worker models; so does whoever leads a beast, and a ship's hands too far off
+  to be posed. They are drawn beside a unit without being one, so the room for them is made as they are written
+  (`UnitRenderer.Grow`); `print` says how many there were in the last frame and the most in any (`far_crew`,
+  `far_crew_most`), and the script checks the ten of its three engines with the camera turned away.
 - **Carts and led beasts** (`Detail/DetailedUnits.Carts.cs`): the hauling cart is a machine too (`machines.py`'s `cart`:
   a planked bed on two tall wheels, its sides in its owner's colour, and two shafts), drawn by an ox that is a beast
   on bones of its own (`haulers.py`'s `ox`, its yoke stiff on its shoulders: the `yoke` hint in `scripts/rig-beast.py`).
