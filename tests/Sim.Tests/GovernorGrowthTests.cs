@@ -187,4 +187,79 @@ public class GovernorGrowthTests
         Assert.NotNull(r.Tech);
         Assert.DoesNotContain(sim.Buildings.All, b => b.Owner == 0 && b.Def.Kind == BuildingKind.Smelter);
     }
+
+    private static void GrantKeep(Simulation sim, bool masonry = true)
+    {
+        foreach (var t in sim.Content.Techs)
+            if (t.Id is "farming" or "smelting" || masonry && t.Id == "masonry") sim.Economy.Grant(0, t);
+    }
+
+    [Fact]
+    public void ATownStillFillingUpPutsUpItsSmelterForTheKeep()
+    {
+        // Issue #51: the keep's iron starts coming in before the town is staffed, as its stone does.
+        var (sim, hall) = Town(wood: 300, stone: 400, workers: AutomationSystem.QuarryWorkers, hallDef: "great_hall");
+        GrantKeep(sim);
+        sim.Schedule(0, new ReserveCommand(0, Good.Food, ReserveCommand.Most)); // it trains nobody, and so stays short
+        sim.Run(5 * Tps);
+        Assert.NotEqual(GovernorTask.Saving, sim.Automation.Report(hall.Id)?.Task);
+        Assert.Contains(sim.Buildings.All, b => b.Owner == 0 && b.Def.Kind == BuildingKind.Smelter);
+    }
+
+    [Fact]
+    public void ATownStillFillingUpWithoutTheKeepsTechPutsUpNoSmelter()
+    {
+        var (sim, _) = Town(wood: 300, stone: 400, workers: AutomationSystem.QuarryWorkers, hallDef: "great_hall");
+        GrantKeep(sim, masonry: false);
+        sim.Schedule(0, new ReserveCommand(0, Good.Food, ReserveCommand.Most));
+        sim.Run(5 * Tps);
+        Assert.DoesNotContain(sim.Buildings.All, b => b.Owner == 0 && b.Def.Kind == BuildingKind.Smelter);
+    }
+
+    /// <summary>
+    /// A staffed great hall's town with ore and coal in store, four automatic workers cutting a wood, and then a smelter
+    /// put up (so none of them took it while looking for work). Returns the smelter and the woodcutters.
+    /// </summary>
+    private static (Simulation Sim, Building Hall, Building Smelter, int[] Cutters) SmelterTown(bool masonry)
+    {
+        var (sim, hall) = Town(wood: 300, stone: 400, hallDef: "great_hall");
+        GrantKeep(sim, masonry);
+        hall.Stock[(int)Good.IronOre] = 20;
+        hall.Stock[(int)Good.Coal] = 10;
+        int cx = hall.X + hall.Def.SizeX / 2, cz = hall.Z + hall.Def.SizeZ / 2;
+        // A mine already, so the town builds none (its builders would be taken from the woodcutters).
+        Place(sim, "mine", cx - 20, cz + 24);
+        for (int x = cx + 2; x <= cx + 14; x += 3)
+            for (int z = cz + 32; z <= cz + 44; z += 3) TestWorlds.Tree(sim.World, x, z, 6);
+        var cutters = new int[4];
+        for (int k = 0; k < cutters.Length; k++) cutters[k] = sim.SpawnUnit(0, "worker", cx + 2 + k, cz + 29);
+        sim.Schedule(sim.Tick, new AutomateCommand(0, cutters, true));
+        sim.Run(3 * Tps);
+        var smelter = Place(sim, "smelter", cx + 4, cz + 20);
+        return (sim, hall, smelter, cutters);
+    }
+
+    private static bool AtSmelter(Simulation sim, Building smelter, int[] ids) =>
+        ids.Any(id => sim.Units.IndexOf(id) is var i and >= 0 && sim.Units.Job[i] == Units.UnitJob.Haul && sim.Units.JobTarget[i] == smelter.Id);
+
+    [Fact]
+    public void AnEmptySmelterGetsAWorkerWhileTheKeepWantsIron()
+    {
+        // Issue #51: a staffed town's smelter stood empty for minutes with ore and coal in store, the keep waiting on its iron.
+        var (sim, _, smelter, cutters) = SmelterTown(masonry: true);
+        for (int t = 0; t < 15 * Tps && !AtSmelter(sim, smelter, cutters); t++) sim.Step();
+        Assert.True(AtSmelter(sim, smelter, cutters));
+        // Only the one place: nobody else is sent.
+        sim.Run(10 * Tps);
+        Assert.Equal(1, cutters.Count(id => sim.Units.Job[sim.Units.IndexOf(id)] == Units.UnitJob.Haul));
+    }
+
+    [Fact]
+    public void WithNoIronWantedTheSmelterWaitsForAnIdleWorker()
+    {
+        // No Masonry, so the keep isn't wanted: the governor sends nobody, as before.
+        var (sim, _, smelter, cutters) = SmelterTown(masonry: false);
+        sim.Run(15 * Tps);
+        Assert.False(AtSmelter(sim, smelter, cutters));
+    }
 }

@@ -1816,6 +1816,14 @@ its commands played back ends the same. An order of the player's always comes fi
   the upgrade (not while the hall is being upgraded). While it saves for an upgrade short of stone it puts up a
   second as soon as the first is built (`SavingQuarries`), worked or not, and a third (`GoalQuarries`) once every
   quarry it has is fully worked, while all their places come to no more than a third of its workers.
+  **Iron for the keep** (issue #51, `AutomationSystem.GovernorGrowth.cs`, `GovernorGrowthTests`): the castle keep
+  takes 10 iron. Once a governed town has 8 workers and its hall's next tier takes iron it lacks (and you may build
+  that tier), it puts up a smelter ahead, while it is still filling up or saving stone, and in On mode a mine by
+  the nearest ore before the rest of what it wants. While it wants that iron, a smelter of the town's with ore and
+  coal to smelt and nobody at it gets a worker: the governor sends the gatherer nearest the hall of the good the
+  most gatherers are on (a staffed town's workers all have work, and only an idle worker takes a smelter's place by
+  itself). While it saves for the keep short of stone too, up to 2 of its gatherers work the mine if it has a free,
+  safe place.
   **Walls** (issue #317, `AutomationSystem.GovernorWalls.cs`): once a Defence governor wants nothing else
   (its barracks and watchtowers are up) and you have 12 workers, it walls the town: a square 28 columns out
   from the hall's middle, just outside the town, so nothing it builds stands in the way. It lays a side at a

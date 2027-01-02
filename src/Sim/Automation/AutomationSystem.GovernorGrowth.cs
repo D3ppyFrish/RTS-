@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using Rts.Sim.Content;
 using Rts.Sim.Economy;
+using Rts.Sim.Units;
 
 namespace Rts.Sim.Automation;
 
@@ -31,7 +33,12 @@ namespace Rts.Sim.Automation;
 ///   a smelter without ore): iron counts as a good the town can make once the player may build a smelter. While the
 ///   goal is short of iron the governor puts up a smelter if the town has none (see <see cref="WantsSmelterFor"/>), its
 ///   gatherers dig iron ore (a smelter makes ore worth gathering, see <see cref="Needs"/>), and the report says it is
-///   saving for the goal. A smelter it cannot build yet is waited for: "Waiting for you to research Smelting".
+///   saving for the goal. A smelter it cannot build yet is waited for: "Waiting for you to research Smelting". The
+///   smelter and the iron mine go up ahead, as the first quarry does for stone: once the town has
+///   <see cref="QuarryWorkers"/> workers and its hall's next tier takes iron it lacks (see <see cref="IronAhead"/>;
+///   issue #51: the castle keep waited 2 to 6 minutes on its 10 iron after the stone was in). Its smelter, with ore and
+///   coal to smelt and nobody at it, is given a worker (see <see cref="StaffSmelter"/>), and while the goal is short of
+///   stone too, its mine is worked by up to <see cref="PlanGatherers"/>.
 /// - **Room for it** (issue #726: on seed 3 a hall stayed a town hall from minute 13 to 30, the report reading
 ///   "Watching", because one block of rubble from a road the enemy tore up lay beside it): rubble no longer keeps a
 ///   building from growing (it is cleared as the building grows over it), and a hall with no room to grow for any
@@ -64,8 +71,26 @@ public sealed partial class AutomationSystem
     private bool WantsSmelterFor(int p, Building hall, Stats s, int cx, int cz)
     {
         if (HasNear(p, BuildingKind.Smelter, cx, cz, GovernFar)) return false;
-        return UpgradeGoal(p, hall, s, cx, cz) is (_, { } to) && IronShort(p, s, to);
+        return IronAhead(p, hall, s) || UpgradeGoal(p, hall, s, cx, cz) is (_, { } to) && IronShort(p, s, to);
     }
+
+    /// <summary>
+    /// True if the hall's next tier takes iron the player lacks, the player may build that tier, and the town has
+    /// <see cref="QuarryWorkers"/> workers: the smelter and the iron mine then go up ahead, while the town is still
+    /// filling up or saving stone (issue #51: playing twelve seeds, the castle keep waited on 10 iron for 2 to 6
+    /// minutes after its stone was in, because the smelter went up only once the keep was the town's goal and the mine
+    /// only after everything else the town wanted). Not while the hall itself is being upgraded.
+    /// </summary>
+    private bool IronAhead(int p, Building hall, Stats s) =>
+        hall.Upgrade == null && hall.Def.Upgrade is { } next && s.Workers >= QuarryWorkers && Economy.Unlocked(p, next)
+        && IronShort(p, s, next);
+
+    /// <summary>
+    /// True if the town wants iron for its hall (see <see cref="IronAhead"/>) or its upgrade goal, so a mine for the
+    /// smelter's ore goes up before the rest of what the town wants (see <see cref="WantedMine"/>).
+    /// </summary>
+    private bool WantsIronFor(int p, Building hall, Stats s, int cx, int cz) =>
+        IronAhead(p, hall, s) || UpgradeGoal(p, hall, s, cx, cz) is (_, { } to) && IronShort(p, s, to);
 
     /// <summary>True if the player has less iron than the building takes, keeping their reserve.</summary>
     private bool IronShort(int p, Stats s, BuildingDef to)
@@ -122,7 +147,49 @@ public sealed partial class AutomationSystem
         }
         Note(hall, s, GovernorTask.Saving, to);
         // Iron is made of ore at the smelter: its gatherers dig the ore.
-        if (Shortfall(p, to.Cost) is { Need: > 0 } shortOf) GatherForPlan(p, hall, shortOf.Good == Good.Iron ? Good.IronOre : shortOf.Good, cx, cz);
+        var shortOf = Shortfall(p, to.Cost);
+        if (shortOf.Need > 0) GatherForPlan(p, hall, shortOf.Good == Good.Iron ? Good.IronOre : shortOf.Good, cx, cz);
+        // Short of iron as well as something else: the town's mine is worked meanwhile, by a few (issue #51: the keep
+        // waited on its iron for minutes after its stone was in, the mine standing empty while every gatherer went to
+        // stone). Only at a mine with a free place that is safe: not ore dug block by block, out where raiders are.
+        if (!(shortOf.Need > 0 && shortOf.Good == Good.Iron) && IronShort(p, s, to) && FreeQuarry(p, Good.IronOre, cx, cz, _sim.Tick) != null)
+            GatherForPlan(p, hall, Good.IronOre, cx, cz, most: PlanGatherers);
+        return true;
+    }
+
+    /// <summary>
+    /// While the town wants iron for its hall (see <see cref="WantsIronFor"/>), a smelter of its own with ore and coal
+    /// to smelt and nobody at it gets a worker: the gatherer nearest the hall of the good the most gatherers are on (issue
+    /// #51: playing 24 seeds, a town's smelter stood empty for minutes with 30 to 60 ore and coal in store, because a
+    /// staffed town's workers all had work and only an idle worker takes a smelter's). True if it sent one.
+    /// </summary>
+    private bool StaffSmelter(int p, Building hall, Stats s, int cx, int cz)
+    {
+        Building? smelter = null;
+        long r2 = 4L * GovernFar * GovernFar;
+        foreach (var b in Buildings.All)
+            if (b.Owner == p && b.Def.Kind == BuildingKind.Smelter && b.Active && b.CentreDistance2(cx, cz) <= r2 && Wants(b, s) == 2
+                && !Unsafe(p, b)) { smelter = b; break; }
+        if (smelter == null || !WantsIronFor(p, hall, s, cx, cz)) return false;
+        int kinds = Gatherable.Length;
+        Span<int> on = stackalloc int[kinds];
+        Span<int> pick = stackalloc int[kinds];
+        TownGatherers(p, hall, s, on, pick);
+        int from = -1;
+        for (int k = 0; k < kinds; k++)
+        {
+            if (pick[k] < 0 || on[k] <= 1) continue;
+            if (Gatherable[k].Good == Good.Food && s.Stock[(int)Good.Food] < PlanFoodSpare) continue;
+            if (from < 0 || on[k] > on[from]) from = k;
+        }
+        if (from < 0) return false;
+        int w = pick[from], me = U.Id[w];
+        Issue(new WorkCommand(p, new[] { me }, smelter.Id));
+        if (U.Job[w] != UnitJob.Haul) return false;
+        _assigned[me] = new Assignment(_sim.Tick, UnitJob.Haul, smelter.Id, 0, 0, 0, BlockType.Air); // after the command, which forgets the last one
+        _working[smelter.Id] = _working.GetValueOrDefault(smelter.Id) + 1;
+        PlanMoves++;
+        _dirty = true;
         return true;
     }
 
