@@ -511,7 +511,9 @@ user://). The match goes on behind the panel.
   When a town is raided its folk run indoors, when the raid is beaten off (or an enemy town falls) they come out
   and cheer at the hall and market, and at night most go home, a few staying out round the fires (Orcs, Dwarves
   and Fey stay up late; Reptilians and Clan Kage are all in by dark). It is a look only: they cannot be clicked,
-  take no orders and change nothing in the match. *Low* shows fewer of them, *Off* none.
+  take no orders and change nothing in the match. While a sawmill, mason's yard, smelter, shrine or siege workshop has
+  work on, one of them comes out to its bench and saws, chisels, stokes, prays or hammers there, so you see at a glance
+  which workshops are busy. *Low* shows fewer of them, *Off* none.
 
   **Unit badges**: *In fights* (the default): the type badges over units show over every unit with the camera far
   out, and over the units fighting at the usual playing distance. *Far out*: only with the camera far out.

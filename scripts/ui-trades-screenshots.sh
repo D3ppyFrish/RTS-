@@ -106,9 +106,7 @@ ticks 60
 print
 shot $OUT/ui-trades-quarry.png
 $LODGE
-untilwork Dig 2 400
-lookwork Dig 60 20 7
-ticks 60
+ticks 90
 shot $OUT/ui-trades-forester-dig.png
 untilwork Plant 1 400
 lookwork Plant 60 20 7
