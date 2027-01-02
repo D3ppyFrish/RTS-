@@ -3,6 +3,7 @@ using System.Linq;
 using Rts.Sim.Content;
 using Rts.Sim.Units;
 using Rts.Sim.World;
+using Rts.Sim.Sandbox;
 using Xunit;
 
 namespace Rts.Sim.Tests;
@@ -305,5 +306,84 @@ public class BasiliskTests
             return sim.StateHash();
         }
         Assert.Equal(Play(), Play());
+    }
+
+    // --- The basilisk's eye -------------------------------------------------------------------------------------------
+
+    /// <summary>A hero of player 0 bearing the basilisk's eye, and a spearman of player 1 holding its ground beside it.</summary>
+    private static (Simulation Sim, int Hero, int Foe) Eye(string foe = "spearman")
+    {
+        var sim = Flat();
+        int hero = sim.SpawnUnit(0, "marshal", 20, 20);
+        Assert.True(sim.GiveRelic(I(sim, hero), sim.Content.Relic("basilisk_eye")));
+        int man = sim.SpawnUnit(1, foe, 21, 20);
+        sim.Units.Stance[I(sim, man)] = UnitStance.Hold;
+        sim.Units.Hp[I(sim, man)] = 1000; // lives through the blows it takes until it is stone
+        return (sim, hero, man);
+    }
+
+    [Fact]
+    public void TheBasiliskDropsItsEyeWhereItFallsForAHeroOfAnySide()
+    {
+        var db = Flat().Content;
+        var eye = db.Relic("basilisk_eye");
+        Assert.True(eye.Hero);
+        Assert.Equal(RelicPowerKind.Petrify, eye.Power!.Kind);
+        Assert.Same(db.Unit("basilisk"), eye.DropsFrom);
+        foreach (var f in db.Factions) Assert.Null(db.Unit("basilisk").Lair!.PrizeFor(f)); // no den prize: it drops instead
+
+        var s = Flat();
+        s.TestMode = true;
+        int bas = Basilisk(s);
+        s.Step();
+        s.Schedule(s.Tick, new SandboxUnitsCommand(0, new[] { bas }, SandboxAction.Kill));
+        RunUntil(s, () => !s.Units.Exists(bas), 2 * Tps);
+        var item = Assert.Single(s.Items.Items);
+        Assert.Equal("basilisk_eye", item.Relic!.Id);
+    }
+
+    [Fact]
+    public void TheEyesBlowsTurnAFoeToStoneAndItBreaksFreeAfterItsTime()
+    {
+        var (sim, hero, man) = Eye();
+        var eye = sim.Content.Relic("basilisk_eye").Power!;
+        Assert.True(RunUntil(sim, () => sim.Units.Stoning[I(sim, man)] > 0, 10 * Tps), "no stone from the first blow");
+        Assert.True(RunUntil(sim, () => sim.Combat.IsPetrified(I(sim, man)), 30 * Tps), "never a statue");
+        Assert.Equal(1, sim.Combat.EyeStatues);
+        Assert.True(sim.Units.Exists(man));
+        Assert.True(sim.Combat.EyeBlows >= 100 / eye.Percent);
+        int hp = sim.Units.Hp[I(sim, man)];
+        Assert.True(hp > 0);
+
+        // The hero leaves the statue be, and it breaks free by itself once its time is up: it never crumbles.
+        Assert.True(RunUntil(sim, () => !sim.Combat.IsPetrified(I(sim, man)), eye.Ticks + 2 * Tps), "still stone");
+        Assert.True(sim.Units.Exists(man));
+        Assert.Equal(1, sim.Combat.EyeStatuesWoke);
+        Assert.Equal(0, sim.Combat.StatuesCrumbled);
+    }
+
+    [Fact]
+    public void AHeroTakesTwiceAsManyBlowsOfTheEyeAndABossNone()
+    {
+        var (sim, _, man) = Eye("bowmaster");
+        Assert.True(RunUntil(sim, () => sim.Units.Stoning[I(sim, man)] > 0, 10 * Tps));
+        var eye = sim.Content.Relic("basilisk_eye").Power!;
+        Assert.Equal(CombatSystem.StoneFull * eye.Percent * CombatSystem.HeroPercent / 10000, sim.Units.Stoning[I(sim, man)]);
+
+        var (boss, _, giant) = Eye("stone_giant");
+        boss.Units.Owner[I(boss, giant)] = Wild;
+        Run(boss, 8 * Tps);
+        Assert.Equal(0, boss.Units.Stoning[I(boss, giant)]);
+    }
+
+    [Fact]
+    public void KillingTheEyesBearerFreesItsStatues()
+    {
+        var (sim, hero, man) = Eye();
+        sim.TestMode = true;
+        Assert.True(RunUntil(sim, () => sim.Combat.IsPetrified(I(sim, man)), 30 * Tps));
+        sim.Schedule(sim.Tick, new SandboxUnitsCommand(0, new[] { hero }, SandboxAction.Kill));
+        Assert.True(RunUntil(sim, () => !sim.Combat.IsPetrified(I(sim, man)), 2 * Tps));
+        Assert.True(sim.Units.Exists(man));
     }
 }

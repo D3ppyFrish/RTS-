@@ -3412,8 +3412,8 @@ areas, and Orcs who beat a wolf keep it.
   - **Seeing it coming**: a soldier in an army or of a computer player that is in its eyes as it rears dives out to the
     side it stands on and fights on from there (as in Dodging). Armies' and computer players' idle soldiers within 14
     columns go to their own statues and chip them free, two to a statue.
-  - **Worth it**: 40 gold and 20 stone as a bounty; the lair pays 120 gold, 60 stone and 30 crystal, and its prize for the
-    Settlers and the Orcs is the **Basilisk's eye** relic (+20 hit points, +4 damage, +1 armour).
+  - **Worth it**: 40 gold and 20 stone as a bounty; the lair pays 120 gold, 60 stone and 30 crystal. Where it
+    falls it leaves the **Basilisk's eye**, a hero relic for a hero of any side (see Hero relics, *Petrify*).
 - **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
   `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
   blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed
@@ -5397,6 +5397,11 @@ how the hero fights.
     once the ward is ready is turned aside whole, as a shield stops one; then it waits 5 seconds.
   - *Thorns* (the Hydra-hide hauberk, the hydra's): a melee blow that lands on the bearer gives the striker 40% of its
     damage back, at the legs.
+  - *Petrify* (the Basilisk's eye, the basilisk's; +20 hit points, +4 damage, +1 armour): every blow the bearer lands
+    creeps half the way to stone over whom it strikes (a quarter on a hero; bosses and colossi shrug it off), so two
+    make a statue, as the basilisk's stare does: out of the fight, ignored by foes, chipped free by friends. The stone
+    lingers 3 seconds after a blow, then falls back off over 10. A statue of the eye's breaks free by itself after 5
+    seconds (it never crumbles), or at once if the bearer dies.
   - *Horn* (the Warlord's horn, the warlord's): when the bearer goes for an enemy unit 3 to 16 columns off, it sounds the
     charge for 5 seconds, as a war drummer beats one: its side's units within 7 columns walk 30% faster and the first blow
     each strikes in that time deals 40% more. Then it waits 25 seconds, counted from the call.

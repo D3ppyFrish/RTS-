@@ -2133,6 +2133,7 @@ public partial class Hud : CanvasLayer
             RelicPowerKind.Ward => "turns a blow aside" + Wait(u.WardReady[i]),
             RelicPowerKind.Veil => _sim.Combat.RelicVeiled(i) ? "hides those by it: hidden" : "hides those by it",
             RelicPowerKind.Thorns => $"cuts melee strikers for {p.Percent}%",
+            RelicPowerKind.Petrify => $"each blow turns {p.Percent}% of a foe to stone",
             _ => u.HornLeft[i] > 0 ? "sounding the charge" : "sounds the charge" + Wait(u.HornReady[i]),
         };
     }

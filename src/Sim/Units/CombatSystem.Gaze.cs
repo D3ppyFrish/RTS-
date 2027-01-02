@@ -174,7 +174,9 @@ public sealed partial class CombatSystem
             if (u.Stoning[i] > 0 && u.StonedAt[i] < tick)
             {
                 int by = u.IndexOf(u.PetrifiedBy[i]);
-                int back = by >= 0 && Def(by).Gaze is { } g ? StoneFull / Math.Max(1, 3 * g.StoneTicks) : StoneFull / (3 * 5 * Tps / 2);
+                bool eye = by >= 0 && Def(by).Gaze == null;
+                if (eye && tick - u.StonedAt[i] <= EyeLinger) continue; // a basilisk's eye's stone lingers between blows
+                int back = by >= 0 && Def(by).Gaze is { } g ? StoneFull / Math.Max(1, 3 * g.StoneTicks) : eye ? StoneFull / EyeFade : StoneFull / (3 * 5 * Tps / 2);
                 u.Stoning[i] = Math.Max(0, u.Stoning[i] - Math.Max(1, back));
                 if (u.Stoning[i] == 0) u.PetrifiedBy[i] = 0;
             }
@@ -314,7 +316,7 @@ public sealed partial class CombatSystem
             u.Stoning[j] = Math.Min(StoneFull, u.Stoning[j] + creep);
             u.StonedAt[j] = tick;
             u.PetrifiedBy[j] = u.Id[i];
-            if (u.Stoning[j] >= StoneFull) Petrify(j, i, gaze);
+            if (u.Stoning[j] >= StoneFull) Petrify(j, i, gaze.HoldTicks);
         }
     }
 
@@ -345,13 +347,50 @@ public sealed partial class CombatSystem
         return false;
     }
 
-    /// <summary>Unit j is a statue now, by basilisk i's stare.</summary>
-    private void Petrify(int j, int i, GazeDef gaze)
+    /// <summary>
+    /// Unit i's blow landed on t: if i bears a basilisk's eye (<see cref="Content.RelicPowerKind.Petrify"/>), the stone
+    /// creeps the power's percent of the way over t (half that on a hero), and t is a statue once it is stone all over.
+    /// Bosses and colossi shrug it off. A statue of the eye's stands for the power's time and then breaks free by itself
+    /// (it never crumbles), sooner if its friends chip it free or the bearer dies; the stone falls back off one it no
+    /// longer strikes, as off one a stare has left.
+    /// </summary>
+    private void StoneBlow(int i, int t)
+    {
+        var u = U;
+        if (!u.BearsAnyRelic(i) || _sim.RelicPower(i, Content.RelicPowerKind.Petrify) is not { } p) return;
+        if (u.Hp[t] <= 0 || u.Petrified[t] > 0 || !Stoneable(t) || IsBoss(t) || Def(t).Colossus != null || u.Subdued[t] || u.Guise[t] != 0 || Def(t).IsGame) return;
+        if (!Hostile(u.Owner[i], u.Owner[t])) return;
+        int creep = StoneFull / 100 * p.Percent * (Def(t).Hero ? HeroPercent : 100) / 100;
+        u.Stoning[t] = Math.Min(StoneFull, u.Stoning[t] + Math.Max(1, creep));
+        u.StonedAt[t] = _sim.Tick;
+        u.PetrifiedBy[t] = u.Id[i];
+        EyeBlows++;
+        if (u.Stoning[t] >= StoneFull)
+        {
+            EyeStatues++;
+            Petrify(t, i, Math.Max(1, p.Ticks));
+        }
+    }
+
+    /// <summary>Ticks after a basilisk's eye's last blow before its stone starts to fall back off whom it struck.</summary>
+    public const int EyeLinger = 3 * Tps;
+    /// <summary>Ticks the stone of a basilisk's eye takes to fall back off wholly once it does.</summary>
+    public const int EyeFade = 10 * Tps;
+
+    /// <summary>Blows of a basilisk's eye that landed and crept stone over whom they struck, since the match began.</summary>
+    public long EyeBlows { get; private set; }
+    /// <summary>Units a basilisk's eye turned wholly to stone, since the match began.</summary>
+    public long EyeStatues { get; private set; }
+    /// <summary>Statues of a basilisk's eye that broke free by themselves once its time was up, since the match began.</summary>
+    public long EyeStatuesWoke { get; private set; }
+
+    /// <summary>Unit j is a statue now, by basilisk i's stare or the blow of i's basilisk's eye, for <paramref name="hold"/> ticks.</summary>
+    private void Petrify(int j, int i, int hold)
     {
         var u = U;
         u.ClearCombat(j);
         u.Order[j] = UnitOrder.Idle;
-        u.Petrified[j] = gaze.HoldTicks;
+        u.Petrified[j] = hold;
         u.PetrifiedBy[j] = u.Id[i];
         u.Stoning[j] = StoneFull;
         u.FreeWork[j] = 0;
@@ -426,6 +465,11 @@ public sealed partial class CombatSystem
         }
         if (call) CallFreers(j);
         if (u.Petrified[j] > 1) u.Petrified[j]--;
+        else if (u.Petrified[j] == 1 && gaze == null)
+        {
+            Unpetrify(j); // a basilisk's eye's statue: its time is up and it breaks free
+            EyeStatuesWoke++;
+        }
         else if (u.Petrified[j] == 1)
         {
             u.Petrified[j] = 1;
@@ -565,6 +609,6 @@ public sealed partial class CombatSystem
 
     private void HashGaze(Action<long> mix)
     {
-        mix(Stares); mix(StaresBroken); mix(Petrifications); mix(StatuesFreed); mix(StoneBroken); mix(StatuesCrumbled); mix(GazesDodged); mix(GazeScreened);
+        mix(Stares); mix(StaresBroken); mix(Petrifications); mix(StatuesFreed); mix(StoneBroken); mix(StatuesCrumbled); mix(GazesDodged); mix(GazeScreened); mix(EyeBlows); mix(EyeStatues); mix(EyeStatuesWoke);
     }
 }

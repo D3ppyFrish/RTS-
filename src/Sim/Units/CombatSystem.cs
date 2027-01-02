@@ -1457,6 +1457,7 @@ public sealed partial class CombatSystem
                 Hobble(i, def, t); // a raptor's bite (CombatSystem.Webs.cs)
                 Bewitch(i, def, t); // a wild huntsman's elf-struck blow (CombatSystem.Bewitch.cs)
                 Frighten(i, def, t); // a giant hornet's sting (CombatSystem.Fear.cs)
+                StoneBlow(i, t); // a basilisk's eye (CombatSystem.Gaze.cs)
                 Infect(i, def, t); // Clan Kage's plague (CombatSystem.Plague.cs)
                 Corrode(i, def, t); // the Deepfolk's Corrosive spit (CombatSystem.Acid.cs)
                 Stagger(i, def, t); // the Dwarves' Staggering blows (CombatSystem.Stagger.cs)
