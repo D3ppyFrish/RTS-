@@ -44,6 +44,7 @@ public sealed partial class EconomySystem
             case UnitJob.Ramp: StepRamp(i); break;
             case UnitJob.Dam: StepDam(i); break;
             case UnitJob.Ladder: StepLadder(i); break;
+            case UnitJob.Undermine: StepUndermine(i); break;
             case UnitJob.Fell: StepFell(i); break;
             case UnitJob.Prospect: StepProspect(i); break;
             case UnitJob.Bring: StepBring(i); break;

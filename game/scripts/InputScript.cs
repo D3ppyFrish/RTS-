@@ -266,6 +266,21 @@ public sealed class InputScript
                 _untilLeft = 20000;
                 return false;
             }
+            case "untilmine":
+            {
+                // untilmine fired | brought | ended: wait until a mine gallery under a wall has its props fired, has brought its
+                // wall down, or has come to an end any way (see EconomySystem.Galleries.cs).
+                string what = parts.Length > 1 ? parts[1].ToLowerInvariant() : "fired";
+                _until = () => main.Sim is { } sim && what switch
+                {
+                    "brought" => sim.Economy.GalleriesBrought > 0,
+                    "ended" => sim.Economy.GalleryEnds.Count > 0,
+                    _ => sim.Economy.Galleries.Any(g => g.Stage == Rts.Sim.Economy.GalleryStage.Burning),
+                };
+                _untilWhat = $"a mine gallery: {what}";
+                _untilLeft = 20000;
+                return false;
+            }
             case "untiloil":
             {
                 // untiloil N: wait until N pools of boiling oil lie at the foot of the walls at once (see CombatSystem.OilPools).
@@ -788,6 +803,38 @@ public sealed class InputScript
                 };
                 _untilWhat = $"flyers to carry {want} loads";
                 _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untiltalons":
+            {
+                // untiltalons grab|carry|shot|drop|land [FRAMES]: until a harpy snatches a soldier up, is carrying one, is
+                // shot so it lets go, drops one, or one lands from a fall (Units/CombatSystem.Talons.cs).
+                string kind = parts.Length > 1 ? parts[1] : "grab";
+                long since = main.Sim?.Tick ?? 0; // only what happens from now on
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    var c = sim.Combat;
+                    if (kind == "carry") return Enumerable.Range(0, sim.Units.Count).Any(i => sim.Units.Clutched[i] != 0 && sim.Units.Y[i] > sim.Movement.GroundUnder(sim.Units.X[i].FloorToInt(), sim.Units.Z[i].FloorToInt()) + 2);
+                    var want = kind switch { "shot" => Rts.Sim.Units.TalonMoment.Shot, "drop" => Rts.Sim.Units.TalonMoment.Drop, "land" => Rts.Sim.Units.TalonMoment.Landed, _ => Rts.Sim.Units.TalonMoment.Grab };
+                    return c.TalonMoments.Any(m => m.Kind == want && m.Tick >= since);
+                };
+                _untilWhat = $"a harpy's talons: {kind}";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "looktalons":
+            {
+                // looktalons [YAW PITCH DISTANCE]: the camera on the latest soldier in a harpy's talons or falling from them,
+                // or on the latest talon moment.
+                if (main.Sim is not { } sim) return true;
+                int x = -1, z = -1;
+                var held = sim.Combat.Taloned;
+                if (held.Count > 0 && sim.Units.IndexOf(held[^1]) is var t and >= 0) (x, z) = (sim.Units.X[t].FloorToInt(), sim.Units.Z[t].FloorToInt());
+                else if (sim.Combat.TalonMoments.Count > 0) (x, z) = (sim.Combat.TalonMoments[^1].X.FloorToInt(), sim.Combat.TalonMoments[^1].Z.FloorToInt());
+                if (x < 0) return true;
+                main.FocusCamera(x, z, parts.Length > 3 ? (float?)Float(parts[1]) : null, parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
                 return false;
             }
             case "untilaloft":
@@ -1484,6 +1531,20 @@ public sealed class InputScript
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture), n));
                 return true;
             }
+            case "building":
+            {
+                // building ID X,Z [OWNER] [TOX,TOZ]: test mode puts up a finished building (you by default) at once
+                // (SandboxSystem.Building); with TOX,TOZ one in every column from X,Z to there, as a wall is laid.
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 3) return true;
+                var from = Point(parts[2]);
+                int owner = parts.Length > 3 ? int.Parse(parts[3], CultureInfo.InvariantCulture) : PlayerControl.LocalPlayer;
+                var to = parts.Length > 4 ? Point(parts[4]) : from;
+                for (int x = (int)Math.Min(from.X, to.X); x <= (int)Math.Max(from.X, to.X); x++)
+                for (int z = (int)Math.Min(from.Y, to.Y); z <= (int)Math.Max(from.Y, to.Y); z++)
+                    sim.Schedule(sim.Tick, new SandboxBuildingCommand(PlayerControl.LocalPlayer, owner, parts[1], x, z));
+                return true;
+            }
             case "grant":
             {
                 // grant TECH [OWNER]: test mode gives the player (you by default) the tech at once (SandboxSystem.Tech).
@@ -1564,17 +1625,6 @@ public sealed class InputScript
                 var xz = parts[1].Split(',');
                 var kind = parts.Length > 2 && Enum.TryParse<Rts.Sim.World.TreeKind>(parts[2], true, out var k) ? k : Rts.Sim.World.TreeKind.Broadleaf;
                 sim.Schedule(sim.Tick, new SandboxTreeCommand(PlayerControl.LocalPlayer, kind,
-                    int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture)));
-                return true;
-            }
-            case "building":
-            {
-                // building id x,z [owner]: test mode puts the finished building down with its corner at that column.
-                var sim = main.Sim;
-                if (sim == null || parts.Length < 3) return true;
-                var xz = parts[2].Split(',');
-                int owner = parts.Length > 3 ? int.Parse(parts[3], CultureInfo.InvariantCulture) : PlayerControl.LocalPlayer;
-                sim.Schedule(sim.Tick, new SandboxBuildingCommand(PlayerControl.LocalPlayer, owner, parts[1],
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture)));
                 return true;
             }

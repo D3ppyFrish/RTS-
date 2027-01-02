@@ -1333,6 +1333,8 @@ void fragment() {
             if (swallowed || (id < _slimedById.Length && _slimedById[id] > 0f))
                 Swallowed(id, swallowed, delta, ref x, ref y, ref z, ref yaw, ref sick, out inside);
             if (down != null) y += DownFacing(down, alpha, ref yaw);
+            // In a harpy's talons, or carrying one off, falling from them or landing (UnitRenderer.Talons.cs).
+            Taloned(i, id, delta, alpha, ref x, ref y, ref z, ref yaw, out var talons);
             float s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
             var team = TeamColors[LookOwner(i) & 7];
             // A skinchanger in disguise (MonsterSystem.Skinchangers.cs) wears the shape of the worker it poses as; every
@@ -1574,6 +1576,7 @@ void fragment() {
                 // it is curled up already. The dead lie still on their backs.
                 mo.Asleep = Lying(id, asleep, swallowed || !drawnBefore, def.Role == UnitRole.Monster ? 0.45f : 1f, delta) > 0f;
                 mo.Jelly = inside.Held && _detail.Struggles(model) ? inside : default;
+                mo.Talons = talons;
                 if (mo.Jelly.Held) mo.Asleep = false;
                 if (mo.Asleep)
                     mo.Death = new DetailedUnits.Death(_lyingById[id], false, !def.Undead, false);
@@ -2521,7 +2524,7 @@ void fragment() {
             else if (t > c.Stay) y -= (t - c.Stay) / SinkSeconds * c.Sink;
             var at = new Vector3(x * bs, y * bs, z * bs);
             var team = TeamColors[d.Owner & 7];
-            float yaw = c.Yaw + c.Turn * Mathf.SmoothStep(0f, 0.45f, t);
+            float yaw = c.Yaw + c.Turn * Mathf.SmoothStep(0f, 0.45f, t) + Plummet(c, dropT); // a flyer spins down (UnitRenderer.Talons.cs)
             if (c.HeadOff && t > 0) HeadsOff++;
             var mo = c.Was;
             mo.Fright = None;

@@ -688,6 +688,28 @@ public enum GameEventKind : byte
     /// the den, <see cref="GameEvent.Subject"/> the lair's id and <see cref="GameEvent.Def"/> the monster's unit type.
     /// </summary>
     DenBlocksWood,
+    /// <summary>
+    /// The player hears a mine gallery being dug under a wall (see <see cref="Economy.Gallery"/>): a unit or listening post of
+    /// theirs is near enough to hear the diggers. (x, y, z) is where the wall would come down, <see cref="GameEvent.Subject"/>
+    /// the gallery's id and <see cref="GameEvent.Def"/> its owner.
+    /// </summary>
+    GalleryHeard,
+    /// <summary>
+    /// A mine gallery's props were set alight: to its owner, and to the wall's owner (smoke pours from the ground). Same
+    /// fields as <see cref="GalleryHeard"/>; <see cref="GameEvent.Detail"/> is the seconds until it gives way.
+    /// </summary>
+    GalleryFired,
+    /// <summary>
+    /// A mine gallery came to an end: told to its owner, and to the wall's owner. Same fields as <see cref="GalleryHeard"/>;
+    /// <see cref="GameEvent.Detail"/> is how (<see cref="Economy.GalleryEnd"/>).
+    /// </summary>
+    GalleryEnded,
+    /// <summary>
+    /// A flyer snatched one of the player's soldiers up into the air (see <c>Units/CombatSystem.Talons.cs</c>): (x, y, z) is
+    /// where, <see cref="GameEvent.Subject"/> the soldier's id, <see cref="GameEvent.Def"/> its unit type and
+    /// <see cref="GameEvent.Detail"/> the flyer's unit type.
+    /// </summary>
+    Snatched,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -1015,6 +1037,18 @@ public sealed partial class EventLog
     internal void QuestLost(int player, World.Quest q, int by) =>
         Add(player, GameEventKind.QuestLost, q.GoalX, q.GoalY, q.GoalZ, by, q.Index);
 
+    /// <summary>The player hears the gallery being dug (see <see cref="GameEventKind.GalleryHeard"/>).</summary>
+    internal void GalleryHeard(int player, Economy.Gallery g, int x, int y, int z) =>
+        Add(player, GameEventKind.GalleryHeard, x, y, z, g.Id, g.Owner);
+
+    /// <summary>The gallery's props were fired (see <see cref="GameEventKind.GalleryFired"/>).</summary>
+    internal void GalleryFired(int player, Economy.Gallery g, int x, int y, int z) =>
+        Add(player, GameEventKind.GalleryFired, x, y, z, g.Id, g.Owner, Economy.EconomySystem.PropBurnTicks / Simulation.TicksPerSecond);
+
+    /// <summary>The gallery came to an end (see <see cref="GameEventKind.GalleryEnded"/>).</summary>
+    internal void GalleryEnded(int player, Economy.Gallery g, Economy.GalleryEnd end, int x, int y, int z) =>
+        Add(player, GameEventKind.GalleryEnded, x, y, z, g.Id, g.Owner, (int)end);
+
     /// <summary>The den keeps the player's automatic workers from the woods (see <see cref="GameEventKind.DenBlocksWood"/>).</summary>
     internal void DenBlocksWood(int player, Units.Lair lair) =>
         Add(player, GameEventKind.DenBlocksWood, lair.X, lair.Y, lair.Z, lair.Id, lair.Monster.Index);
@@ -1069,6 +1103,10 @@ public sealed partial class EventLog
     /// <summary>Tells the player an ooze of type <paramref name="ooze"/> swallowed their unit <paramref name="id"/> (of type <paramref name="def"/>) at (x, y, z).</summary>
     internal void Swallowed(int player, int x, int y, int z, int id, int def, int ooze) =>
         Add(player, GameEventKind.Swallowed, x, y, z, id, def, ooze);
+
+    /// <summary>Tells the player a flyer of type <paramref name="flyer"/> snatched their soldier <paramref name="id"/> (of type <paramref name="def"/>) up at (x, y, z).</summary>
+    internal void Snatched(int player, int x, int y, int z, int id, int def, int flyer) =>
+        Add(player, GameEventKind.Snatched, x, y, z, id, def, flyer);
 
     /// <summary>Tells the player their unit <paramref name="id"/> (of type <paramref name="def"/>) fell out of a killed ooze alive at (x, y, z).</summary>
     internal void SwallowedFreed(int player, int x, int y, int z, int id, int def) =>

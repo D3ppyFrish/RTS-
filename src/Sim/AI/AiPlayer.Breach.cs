@@ -59,7 +59,7 @@ public sealed partial class AiPlayer
         _shield.Clear();
         int far = (int)IntMath.ISqrt(d2);
         Bombard(sim, foe, issue);
-        if (!Undermine(sim, foe, cx, cz, issue)) Escalade(sim, foe, cx, cz, far, issue);
+        if (!Mine(sim, foe, cx, cz, issue) && !Undermine(sim, foe, cx, cz, issue)) Escalade(sim, foe, cx, cz, far, issue);
         ClimbWalls(sim, foe, cx, cz, issue);
         if (sim.Tick - _breachSent < 5 * ArmyTicks) return true;
         _breachSent = sim.Tick;

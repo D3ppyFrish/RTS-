@@ -172,6 +172,7 @@ public sealed partial class AiPlayer
         home.Remove(_denRunner); // on its way to a den (AiPlayer.Dens.cs)
         home.Remove(_itemRunner); // on its way to a dropped item (AiPlayer.Items.cs)
         home.Remove(_bandRunner); // on its way to a lost band (AiPlayer.Bands.cs)
+        home.RemoveAll(CounterDigger); // digging in to an enemy mine under its wall (AiPlayer.Mines.cs)
         // Help for a party or its wave losing a fight, from those at home (AiPlayer.Relief.cs): first, before a party that is
         // outweighed breaks off and comes home, so that the enemy it fled is beaten off too.
         ReliefStep(sim, hall, home, Math.Max(LeastGuard, home.Count * HomeGuardPercent(sim, home) / 100), issue);
@@ -189,6 +190,7 @@ public sealed partial class AiPlayer
         DragonStep(sim, hall, home, issue); // a dragon over the town (AiPlayer.Dragon.cs)
         KrakenStep(sim, home, issue); // a kraken holding one of its ships (AiPlayer.Kraken.cs)
         OozeStep(sim, home, issue); // an ooze holding one of its units (AiPlayer.Oozes.cs)
+        HarpyStep(sim, home, issue); // a harpy carrying one of its soldiers off (AiPlayer.Harpies.cs)
         HuntStep(sim, hall, home, HomeGuardPercent(sim, home), issue);
         DelveStep(sim, hall, home, HomeGuardPercent(sim, home), issue);
         EventStep(sim, hall, home, HomeGuardPercent(sim, home), issue); // world events (AiPlayer.WorldEvents.cs)
