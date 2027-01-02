@@ -2660,6 +2660,10 @@ public partial class Hud : CanvasLayer
                 $"{Rts.Sim.VisionSystem.SpotSubmerged} columns, or {ArmySystem.KeenSpot} with keen eyes (riders, flyers, heroes, scouts). Once they are well " +
                 $"inside the trap it strikes together: each soldier's first blow {ArmySystem.SurprisePercent}% harder and the enemy shaken. Too strong " +
                 "an enemy it lets pass. Found, it fights, or slips away to other cover if it is outnumbered and its battle plan says to fall back."),
+            (ArmyGoal.Waylay, "Waylay them", $"Click the ground the army watches over: an ambush that lays its own trap within {ArmySystem.WaylayReach} columns of it, " +
+                "on the way your scouts and soldiers have seen the enemy walk most, or (having seen too little of them) on the way a rival would come, " +
+                "by cover to hide in. It lies in wait there like any ambush, and moves the trap on its own once it is found there, once a rival has met " +
+                $"it there often enough to march round it, or after {ArmySystem.WaylayIdleSeconds / 60} minutes with nothing sprung while the enemy walks elsewhere."),
             (ArmyGoal.None, "Stand down", "No goal: the army gathers where it is and waits."),
         })
         {
@@ -2676,6 +2680,7 @@ public partial class Hud : CanvasLayer
                 ArmyGoal.HuntBounties => "bounties",
                 ArmyGoal.TakeSites => "sites",
                 ArmyGoal.Ambush => "ambush",
+                ArmyGoal.Waylay => "waylay",
                 _ => "raid",
             });
             button.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
@@ -3209,6 +3214,7 @@ public partial class Hud : CanvasLayer
             ? $"taking the ancient site at {site.X},{site.Z}"
             : $"waiting at {a.X},{a.Z} to take the sites",
         ArmyGoal.Ambush => AmbushText(a),
+        ArmyGoal.Waylay => WaylayText(a) + ": " + AmbushText(a),
         ArmyGoal.HuntBounties => (a.Target != 0 && _sim.Bounties.On(a.Target) is { } bounty
             ? $"hunting the {WantedName(bounty)} for its bounty of {bounty.Gold} gold"
             : $"waiting at {a.X},{a.Z} to hunt the bounties") + HuntReportText(a),
@@ -3253,6 +3259,15 @@ public partial class Hud : CanvasLayer
         }
         return sb.ToString();
     }
+
+    /// <summary>Why a waylaying army's trap lies where it does, for the army panel (ArmySystem.Waylay.cs).</summary>
+    private static string WaylayText(Army a) => (a.TrapWhy switch
+    {
+        WaylayWhy.Trail => $"waylaying by {a.PostX},{a.PostZ}, where the enemy has been seen walking",
+        WaylayWhy.TheirWay => $"waylaying by {a.PostX},{a.PostZ}, on the way the enemy would come",
+        WaylayWhy.NoCover => $"waylaying by {a.PostX},{a.PostZ}, with no cover in reach",
+        _ => $"waylaying by {a.PostX},{a.PostZ}",
+    }) + (a.TrapMoves > 0 ? $" (trap moved {a.TrapMoves} time{(a.TrapMoves == 1 ? "" : "s")})" : "");
 
     /// <summary>What an army setting an ambush is doing, for the army panel (ArmySystem.Ambush.cs).</summary>
     private string AmbushText(Army a) => a.Ambush switch
@@ -5932,6 +5947,7 @@ public partial class Hud : CanvasLayer
                     ArmyGoal.TakeSites => "Take the sites: click where the army waits, by the ancient sites to take",
                     ArmyGoal.HuntBounties => "Hunt bounties: click where the army waits for a wanted monster to come near",
                     ArmyGoal.Ambush => "Set an ambush: click the trap, on a road or in a pass the enemy will come by",
+                    ArmyGoal.Waylay => "Waylay them: click the ground the army watches over; it lays and moves its own trap",
                     _ => "Raid caravans: click where the army lies in wait",
                 };
                 return what + (_control.SelectedArmy() is { } a ? $" (army {a.Id})" : "") + "\nThe buttons pick another goal   Right click or Esc to stop";

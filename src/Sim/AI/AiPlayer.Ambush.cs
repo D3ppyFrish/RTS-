@@ -89,14 +89,16 @@ public sealed partial class AiPlayer
             issue(new ArmySetupCommand(Player, a.Id, false, UnitStance.Aggressive, 0));
             var (plan, rules) = PlanFor(sim, PowerOf(sim, ids));
             if (plan != BattlePlan.None) issue(new ArmyPlanCommand(Player, a.Id, plan, rules));
-            issue(new ArmyGoalCommand(Player, a.Id, ArmyGoal.Ambush, _ambushAt.X, _ambushAt.Z));
+            // From Hard it waylays: the party lays its own trap by the spot, where it sees their soldiers walk, and moves it
+            // when it is found or learned (ArmySystem.Waylay.cs).
+            issue(new ArmyGoalCommand(Player, a.Id, Level >= AiLevel.Hard ? ArmyGoal.Waylay : ArmyGoal.Ambush, _ambushAt.X, _ambushAt.Z));
             return;
         }
         if (_ambushArmy != 0)
         {
             var a = armies.Get(_ambushArmy);
             string? why = a == null || a.Count * 100 < _ambushSize * AmbushBeatenPercent ? "is beaten"
-                : a.Goal != ArmyGoal.Ambush ? "was given other orders"
+                : !ArmySystem.Ambushes(a) ? "was given other orders"
                 : a.Ambush == Units.AmbushStep.Waiting && a.CoverCount == 0 ? "found no cover there"
                 : sim.Tick - _ambushSent >= AmbushOutTicks && a.Springs == 0 && a.Ambush == Units.AmbushStep.Waiting ? "waited long enough"
                 : null;

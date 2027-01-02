@@ -655,6 +655,7 @@ void fragment() {
         DrawAils(); // and of those something ails (CombatRenderer.Ails.cs)
         DrawChores(); // what soldiers do between fights: torches, linen, doors kicked in, ruins gone over (CombatRenderer.Chores.cs)
         DrawPanic(); // and of those running for their lives (CombatRenderer.Panic.cs)
+        DrawAmbush(); // leaves and dirt thrown up by those leaping out of an ambush (CombatRenderer.Ambush.cs)
         DrawHive(); // the hive bursting out of the ground and out of its shells (CombatRenderer.Hive.cs)
         DrawArrivals(); // the dead and the trees that wake climbing out of the ground, the light up one that evolves (CombatRenderer.Arrivals.cs)
         DrawRooting(); // the roots of treants that stand their ground (CombatRenderer.Rooting.cs)
