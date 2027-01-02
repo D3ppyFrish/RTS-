@@ -3824,21 +3824,26 @@ all seen on the map, as packs that fight, grow, walk off to new dens and give ch
 `DenTests` (issue #3): once a lair is cleared, its den can be used once, by a player with one of their
 units within 8 blocks of it (`DenCommand`). What it becomes is that faction's prize for beating that
 monster, the lair's `prizes` in `units.json` (`PrizeTests`): each monster has its own, and two factions can
-share one. A faction with no prize there leaves the den be, and a monster with no prizes leaves no den.
+share one. A prize under `any` is every faction's but those with a prize of their own there: every relic a den
+gives is open to every faction. A faction with no prize there leaves the den be, and a monster with no prizes leaves no den.
 The den is gone from the map either way.
 
-| Monster | Settlers | Orcs |
+The Orcs tame beasts by beating them (see above), and a beast kept is its den's reward: an Orc side that tamed a
+beast of the pack gets no relic from its den (`Lair.TamedBy`, `MonsterSystem.NoteTamed`, `DenUse`). Orcs that
+killed the whole pack instead (at their most tamed beasts, or a pack that cannot be tamed) take the relic like
+anyone else, and their own buildings at a den (the wolf lodge, crab pots) are theirs either way. The boss relics
+dropped where a boss falls (the basilisk's eye) go the same way: a boss tamed drops nothing.
+
+| Monster | Every faction | Orcs |
 | --- | --- | --- |
-| Wolf | a spearman becomes a Wolfheart | a wolf lodge |
-| Wild boar | a boar pen | a boar pen |
-| Stone giant | a fighting unit takes up the giant's heart | none: they keep the beaten giant itself, or ride it |
-| Bog horror | a fighting unit takes up the bog lantern | the same: the bog lantern |
+| Wolf | the Settlers: a spearman becomes a Wolfheart | a wolf lodge |
+| Wild boar | the Settlers: a boar pen | a boar pen |
+| Stone giant | a fighting unit takes up the giant's heart | the same, unless they tamed the giant (they keep it, or ride it) |
+| Bog horror | a fighting unit takes up the bog lantern | the same, unless they tamed one |
 | Giant crab | a fighting unit takes up a crab shell shield | crab pots |
-| Giant spider | a fighting unit takes up the spider silk | the same: the spider silk |
-| Giant hornet | a fighting unit takes up the queen's sting | the same: the queen's sting |
-| Gnoll | a fighting unit takes up the packlord's flail | the same: the packlord's flail |
+| Every other den (giant spider, giant hornet, gnoll, werewolf, pirate, barrow wight, bandit, necromancer, harpy, rockmaw, skinchanger, witch, great ooze, gargoyle, shade stalker) | a fighting unit takes up its relic | the same, unless they tamed one of the pack (the undead, oozes and the like they cannot tame, so they always get those) |
 | Cave crawler | none | none |
-| Cave wyrm | a fighting unit takes up the wyrm crystal | the same: the wyrm crystal (and they keep the beaten wyrm) |
+| Cave wyrm | a fighting unit takes up the wyrm crystal | the same, unless they tamed the wyrm |
 | Dusk Warden | the Dusk Staff, by healing the tree (see "Dusk tree") | the beaten warden itself |
 
 
@@ -3856,7 +3861,7 @@ The den is gone from the map either way.
   den cannot be used. The numbers are first guesses for playtesting.
 - **Anyone: the boar pen.** At a cleared boar wallow either faction's workers can put up a boar pen
   (25 wood, 12 seconds): it houses 2 and its boars bring in 8 food every 15 seconds.
-- **Settlers: the giant's heart, a relic.** A relic (`{ "relic": id }`, from `data/relics.json`) is a
+- **Anyone: the giant's heart, a relic.** A relic (`{ "relic": id }`, from `data/relics.json`) is a
   one-of-a-kind thing a unit takes up: the selected fighting unit (not a worker) nearest the den that bears
   no relic yet takes it up at once. The giant's heart, a boss's prize, gives its bearer 150 more hit points (it gets them
   at once too) and 3 more armour on every part. A unit bears one relic at most, keeps it when it evolves,
