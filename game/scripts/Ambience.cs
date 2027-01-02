@@ -442,7 +442,7 @@ public partial class Ambience : Node3D
             if (b.State != BuildingState.Active || !_fog.Shows(b)) continue;
             float seed = (b.Id * 0.618034f) % 1f;
             var def = b.Shape;
-            if (b.Ablaze > 0) AddBuildingFire(b, def, seed); // set alight by a torch (CombatSystem.Torches.cs)
+            if (b.Ablaze > 0 && UnitRenderer.Live?.TorchInAir(b.Id) != true) AddBuildingFire(b, def, seed); // set alight by a torch (CombatSystem.Torches.cs)
             if (def.Rod > 0)
             {
                 _rods.Add(new Vector3(b.X + 0.5f, b.Y + def.WallHeight, b.Z + 0.5f) * Bs);

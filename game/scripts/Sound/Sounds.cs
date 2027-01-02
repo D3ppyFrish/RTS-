@@ -152,6 +152,22 @@ public partial class Sounds : Node3D
         units.AilsHeard.Clear();
     }
 
+    /// <summary>What soldiers do between fights (UnitRenderer.Chores.cs): torches thrown and come down, doors kicked in, a ruin's stones thrown aside, a find.</summary>
+    private void Choring()
+    {
+        if (UnitRenderer.Live is not { } units) return;
+        foreach (var (what, at, size) in units.ChoresHeard)
+            switch (what)
+            {
+                case UnitRenderer.ChoreMoment.Hurled: Want(Sfx.Whoosh, at, -4f, 1.5f); break;
+                case UnitRenderer.ChoreMoment.Landed: Want(Sfx.CatchFire, at, 0f, 0.9f); break;
+                case UnitRenderer.ChoreMoment.Kicked: Want(Sfx.Chop, at, 2f, Mathf.Clamp(0.72f - 0.1f * (size - 1f), 0.5f, 0.8f)); break;
+                case UnitRenderer.ChoreMoment.StoneTossed: Want(Sfx.StoneDrop, at, -3f, 1.35f); break;
+                case UnitRenderer.ChoreMoment.Found: Want(Sfx.Ward, at, 0f, 1.5f); break;
+            }
+        units.ChoresHeard.Clear();
+    }
+
     /// <summary>Those caught in a web or by roots, and those tearing loose of them (UnitRenderer.Snares.cs).</summary>
     private void Snared()
     {
@@ -547,6 +563,7 @@ public partial class Sounds : Node3D
         Downed();
         Panicked();
         Ailing();
+        Choring();
         Snared();
         Hive();
         Comings();
