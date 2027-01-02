@@ -911,7 +911,7 @@ public partial class DetailedUnits
         else if (m.Lame + m.Gut + m.Maimed + m.Weak > 0f && m.Death == null) Hurting(sk, in m, time, id, still, ref j);
         // A wyvern on all fours fights as a beast (OnAllFours), not as a person with a weapon.
         bool fours = rig.Fours && sk.HasLegs;
-        if (m.Fight > 0f && !fours)
+        if (m.Fight > 0f && !fours && m.Trade == Tool.None)
         {
             var st = Striking(in m, sk.Shield == free, rig.Pipe, time, id, ref feel);
             float f = m.Fight;
@@ -1596,6 +1596,9 @@ public partial class DetailedUnits
         // What it carries (DetailedUnits.Burdens.cs).
         bool burdened = Burdened(puppet, in m);
         if (burdened) StepBurden(sk, puppet, in m, pos, yaw, puppet.Phase, id, fresh, again, ref want, ref feel);
+        // Its trade (DetailedUnits.Trades.cs).
+        bool trade = AtTrade(puppet, in m);
+        if (trade) StepTrade(rig, sk, puppet, in m, time, id, fresh, again, ref want, ref feel);
         if (!again && m.Death == null && (rig.Shambles || m.Drift > 0f)) CountDead(in m, rig.Shambles, puppet.Phase < was);
         if (fresh)
         {
@@ -1641,8 +1644,9 @@ public partial class DetailedUnits
         _onChest = default;
         _getting = m.Down is { Rise: > 0f } up && m.Death is { } lay && sk.HasLegs && !rig.Fours && !rig.Tail && sk.Rider < 0 ? (Math.Min(1f, up.Rise), lay) : default;
         if (burdened) GripBurden(sk, puppet.Burden!, pos, yaw);
-        if (!again) Clutch(puppet, sk, in m, burdened, fresh, id);
-        if (puppet.Clutch > 0f && !burdened && m.Hold0 + m.Hold1 <= 0f) HoldWound(puppet, sk, in m, pos, yaw, id);
+        if (trade) GripTool(sk, puppet, in m, in pose);
+        if (!again) Clutch(puppet, sk, in m, burdened || trade && puppet.Trade!.On > 0f, fresh, id);
+        if (puppet.Clutch > 0f && !burdened && !(trade && puppet.Trade!.On > 0f) && m.Hold0 + m.Hold1 <= 0f) HoldWound(puppet, sk, in m, pos, yaw, id);
         if (m.Burn.Fire > 0f && !burdened && sk.HasLegs) PatFlames(sk, in m, pos, time, id, again);
         if (_getting.Up > 0f) PlantHands(sk, in m, pos, yaw);
         if (m.Climb.Grip > 0f && m.Death == null) GripFace(sk, in m.Climb, pos, yaw);
@@ -1656,6 +1660,7 @@ public partial class DetailedUnits
         if (!again) (puppet.Grip, puppet.Blade, puppet.Free, puppet.HandsFrame) = (grip, blade, hands.Free, _frameNo);
         if (!again) (puppet.Fist, puppet.Mouth, puppet.Breast) = (hands.Weapon, hands.Mouth, hands.Breast);
         if (burdened) AddBurden(sk, level, puppet, in m, in hands, pos, yaw, team, again);
+        if (trade) AddTool(sk, level, puppet, in m, in hands, pos, yaw, team, time, id, again);
         if (!again && (m.Burn.Any || m.Snare.Any && m.Death == null)) AddTie(rig, sk, in m, id, in hands);
         if (!again && m.Rooted > 0f && m.Death == null && sk.HasLegs) TakenRoot.Add(BodyOf(sk, default, id, in hands));
         // The arrow or bolt it has ready.
@@ -1676,8 +1681,8 @@ public partial class DetailedUnits
     /// </summary>
     private (Vector3 At0, Vector3 At1, float Hold0, float Hold1) _held;
 
-    /// <summary>The same places as they lie on the chest of the unit being placed (its own as it stands, metres), and how far they are those rather than the ones in the world (0..1).</summary>
-    private (Vector3 At0, Vector3 At1, float Share) _onChest;
+    /// <summary>The same places as they lie on the chest of the unit being placed (its own as it stands, metres), and how far each is that rather than the one in the world (0..1).</summary>
+    private (Vector3 At0, Vector3 At1, float Share0, float Share1) _onChest;
 
     /// <summary>How far over one struck down lies: flat out on its face or its back, its feet no lower than its neck.</summary>
     private static float LiesAt(in Death death) => death.Side ? death.Lie : death.Lie + (MathF.PI / 2f - 1.5f);
@@ -1892,7 +1897,8 @@ public partial class DetailedUnits
                 float bring = holds ? work : parry;
                 var goal = !holds ? handAt : _getting.Up > 0f ? root.T().Of((side == 0 ? _held.At0 : _held.At1) - at) : heading.T().Of((side == 0 ? _held.At0 : _held.At1) - pos);
                 // On something it carries, which goes with its chest.
-                if (holds && _onChest.Share > 0f) goal = goal.Lerp(waist + chest.Of((side == 0 ? _onChest.At0 : _onChest.At1) - sk.Waist), _onChest.Share);
+                float share = side == 0 ? _onChest.Share0 : _onChest.Share1;
+                if (holds && share > 0f) goal = goal.Lerp(waist + chest.Of((side == 0 ? _onChest.At0 : _onChest.At1) - sk.Waist), share);
                 var to = chest.T().Of(goal - (waist + chest.Of(arm.Root - sk.Waist)));
                 float far = to.Length();
                 var mixed = far > 1e-4f ? way.Lerp(to / far, bring) : way;

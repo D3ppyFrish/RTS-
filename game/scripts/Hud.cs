@@ -183,6 +183,11 @@ public partial class Hud : CanvasLayer
     private Button _powerButton = null!;
     private Button _powerAutoButton = null!;
     private int _powerFramed = -1;
+    // The grand spell (Rts.Sim.Units.GrandSpellSystem): its button, its auto-cast switch, and the colour it is framed in.
+    private Button _grandButton = null!;
+    private Button _grandAutoButton = null!;
+    private HBoxContainer _grandRow = null!;
+    private int _grandFramed = -1;
     private int _nextSite;
     // The leader the sites button was last framed for (-1 nobody, -2 not yet).
     private int _sitesFramedFor = -2;
@@ -603,15 +608,45 @@ public partial class Hud : CanvasLayer
                 .Select(c => c.Size.X).DefaultIfEmpty(0).Max();
             return size.X - 12 - widest - 12;
         }
-        float wide = RightOf(top, top + Math.Max(rowHeight, _underBar.GetCombinedMinimumSize().Y));
+        // How tall the row is when it wraps in a given width, worked out from its buttons rather than read off the flow
+        // itself: the flow's own height is last frame's, at last frame's width, and going by it let the row and the
+        // alerts column swap places every other frame (the row wrapping onto a third line beside the column reached
+        // down past the wider corner buttons, so the column went under it, the row unwrapped, and back again).
+        var shown = _underBar.GetChildren().OfType<Control>().Where(c => c.Visible).Select(c => c.GetCombinedMinimumSize().X).ToList();
+        float HeightAt(float width)
+        {
+            if (shown.Count == 0) return 0;
+            int rows = 1;
+            float used = 0;
+            foreach (float w in shown)
+            {
+                if (used > 0 && used + 6 + w > width) { rows++; used = w; }
+                else used += used > 0 ? 6 + w : w;
+            }
+            return rows * rowHeight + (rows - 1) * 4;
+        }
+        // As wide as the corner buttons beside it let it be, for as many rows as it then takes (narrower reaches lower).
+        float WideFrom(float from)
+        {
+            float w = RightOf(top, top + rowHeight);
+            for (int pass = 0; pass < 3; pass++) w = RightOf(top, top + Math.Max(rowHeight, HeightAt(w - from)));
+            return w;
+        }
+        float wide = WideFrom(left);
         float underRight = Math.Min(RightOf(_freeTop, _freeTop + rowHeight), _freeRight);
         // Beside the alerts column too, while that leaves the row room for a few buttons; in a narrow window the row
         // takes the width and the alerts go under it instead.
         bool besideAlerts = _alerts.Visible && _alerts.GetCombinedMinimumSize().Y > 0 && _alerts.GetRect().Position.X <= left + 8;
-        if (besideAlerts && wide - (_alerts.GetRect().End.X + 8) >= 400) left = Math.Max(left, _alerts.GetRect().End.X + 8);
+        float besideLeft = Math.Max(left, _alerts.GetRect().End.X + 8);
+        float besideWide = besideAlerts ? WideFrom(besideLeft) : wide;
+        if (besideAlerts && besideWide - (_alerts.GetRect().End.X + 8) >= 400)
+        {
+            left = besideLeft;
+            wide = besideWide;
+        }
         else if (besideAlerts && HasUnderButtons())
         {
-            PlaceAlerts(top + _underBar.GetCombinedMinimumSize().Y + 6);
+            PlaceAlerts(top + HeightAt(wide - left) + 6);
         }
         bool up = _freeTop < top && UnderWidth() <= underRight - left;
         _underBar.OffsetTop = up ? _freeTop : top;
@@ -850,6 +885,26 @@ public partial class Hud : CanvasLayer
         _powerAutoButton.TooltipText = "Auto-cast your faction's power: once it is charged it comes down by itself on the biggest fight you see.  [Ctrl+Shift+A]";
         _powerAutoButton.Pressed += () => _control.TogglePowerAuto();
         under.AddChild(_powerAutoButton);
+
+        // The grand spell: its mana and wait, then ready to work (Ctrl+Shift+G); the Auto switch beside it (Ctrl+Shift+H).
+        _grandButton = MakeButton("");
+        _grandButton.Name = "grand_spell_button";
+        _grandButton.ToggleMode = false;
+        _grandButton.Icon = UiIcons.Get("power");
+        _grandButton.Visible = false;
+        _grandButton.Pressed += () => _control.ToggleGrandSpell();
+        // The button and its Auto switch wrap onto the next row of the top bar together.
+        _grandRow = new HBoxContainer { Name = "grand_spell_row", Visible = false };
+        _grandRow.AddThemeConstantOverride("separation", 6);
+        under.AddChild(_grandRow);
+        _grandRow.AddChild(_grandButton);
+        _grandAutoButton = MakeButton("Auto");
+        _grandAutoButton.Name = "grand_spell_auto";
+        _grandAutoButton.ToggleMode = true;
+        _grandAutoButton.Visible = false;
+        _grandAutoButton.TooltipText = "Auto-cast your grand spell: whenever you have the mana and it is ready, it is worked by itself on the biggest fight a caster of yours reaches.  [Ctrl+Shift+H]";
+        _grandAutoButton.Pressed += () => _control.ToggleGrandSpellAuto();
+        _grandRow.AddChild(_grandAutoButton);
 
         _darkPowerButton = MakeButton("");
         _darkPowerButton.Name = "dark_power_button";
@@ -4660,6 +4715,7 @@ public partial class Hud : CanvasLayer
         RefreshQuests();
         RefreshGreatWork();
         RefreshPower();
+        RefreshGrandSpell();
         RefreshDarkPower();
         RefreshWaves();
         RefreshWorldEvent();
@@ -5072,6 +5128,57 @@ public partial class Hud : CanvasLayer
         _powerButton.TooltipText = $"{def!.Name}: {def.Description}\n\nCharged by {ChargedBy(def)}. Once full and {powers.WakeTicks / (60 * Simulation.TicksPerSecond)} minutes into the match, " +
             $"click it (Ctrl+A), then a spot you see. Everyone sees it coming for {def.WarnTicks / Simulation.TicksPerSecond} seconds before it lands, {def.Radius} columns round.";
         _powerAutoButton.SetPressedNoSignal(powers.Auto(me));
+    }
+
+    /// <summary>
+    /// The grand spell button: shown once the match is awake for it and you have a caster to lead it; its mana or its wait,
+    /// then ready to work (Ctrl+Shift+G), then channelling or working. The Auto switch beside it.
+    /// </summary>
+    private void RefreshGrandSpell()
+    {
+        int me = PlayerControl.LocalPlayer;
+        var g = _sim.GrandSpells;
+        var def = g.SpellOf(me);
+        bool show = def != null && !_sim.Match.Over && (g.RitualOf(me) != null || g.Auto(me)
+            || _sim.Tick + 60 * Simulation.TicksPerSecond >= g.WakeTicks && g.HasCaster(me));
+        _grandButton.Visible = show;
+        _grandAutoButton.Visible = show;
+        _grandRow.Visible = show;
+        if (!show) return;
+        var why = g.CanCast(me);
+        int mana = _sim.Economy.Player(me).Mana;
+        int framed;
+        if (g.RitualOf(me) is { } r)
+        {
+            _grandButton.Text = r.Landed ? $"{def!.Name}: working" : $"{def!.Name}: channelling";
+            framed = 2;
+        }
+        else if (why == GrandSpellResult.Ok)
+        {
+            _grandButton.Text = _control.Tool == PlayerControl.ToolMode.GrandSpell ? $"{def!.Name}: click where  [Ctrl+Shift+G]" : $"{def!.Name} ready  [Ctrl+Shift+G]";
+            framed = 1;
+        }
+        else
+        {
+            long wait = (why == GrandSpellResult.Asleep ? Math.Max(0, g.WakeTicks - _sim.Tick) : g.WaitLeft(me)) / Simulation.TicksPerSecond;
+            _grandButton.Text = why switch
+            {
+                GrandSpellResult.Asleep or GrandSpellResult.Waiting => $"{def!.Name} in {wait / 60}:{wait % 60:00}",
+                GrandSpellResult.NoMana => $"{def!.Name} {mana}/{def.Mana} mana",
+                _ => $"{def!.Name}: no caster",
+            };
+            framed = 0;
+        }
+        if (_grandFramed != framed)
+        {
+            _grandFramed = framed;
+            Frame(_grandButton, framed == 1 ? new Color(0.42f, 0.25f, 0.62f) : framed == 2 ? new Color(0.45f, 0.18f, 0.12f) : PlainColour);
+        }
+        _grandButton.TooltipText = $"{def!.Name} (grand spell): {def.Description}\n\nCosts {def.Mana} {(_sim.FactionOf(me).Souls != null ? "souls" : "mana")}. " +
+            $"Click it (Ctrl+Shift+G), then a spot within {GrandSpellSystem.Reach} columns of one of your casters: the nearest stands and channels it for " +
+            $"{def.ChannelTicks / Simulation.TicksPerSecond} seconds while everyone sees it coming, {def.Radius} columns round. Cut down, put to sleep, " +
+            $"frozen or routed before then, the ritual breaks and half the mana is lost. Once it lands, {def.WaitTicks / Simulation.TicksPerSecond} seconds before the next.";
+        _grandAutoButton.SetPressedNoSignal(g.Auto(me));
     }
 
     /// <summary>What fills the power, in words.</summary>
@@ -6031,6 +6138,18 @@ public partial class Hud : CanvasLayer
                            _ => "Shadow step: click a spot you have seen, out of the daylight",
                        }) +
                        $"\nThe caster takes up to {rules.Carry - 1} of the selected units within {rules.Gather} columns of it   Right click or Esc to stop";
+            }
+            case PlayerControl.ToolMode.GrandSpell:
+            {
+                var def = _sim.GrandSpells.SpellOf(PlayerControl.LocalPlayer);
+                string name = def?.Name ?? "Grand spell";
+                return (_control.GrandSpellHere() switch
+                       {
+                           GrandSpellResult.Ok => $"{name}: click to work it here",
+                           GrandSpellResult.NotSeen => $"{name}: work it where you can see",
+                           GrandSpellResult.TooFar => $"{name}: too far from your casters (within {GrandSpellSystem.Reach} columns)",
+                           _ => $"{name}: click a spot near one of your casters",
+                       }) + $"\nThe nearest caster channels it for {(def?.ChannelTicks ?? 0) / Simulation.TicksPerSecond} seconds; keep it alive   Right click or Esc to stop";
             }
             case PlayerControl.ToolMode.Power:
             {

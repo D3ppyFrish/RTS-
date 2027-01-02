@@ -55,6 +55,30 @@ public enum Strike
     /// hauled up with both arms (an earth wall) or torn apart with them (a chasm), held, and let go.
     /// </summary>
     Conjure,
+    /// <summary>Work with the tool for it (see <c>DetailedUnits.Trades.cs</c>): a pick at rock.</summary>
+    Pick,
+    /// <summary>Work: a spade in earth, stabbed in, levered up and thrown.</summary>
+    Dig,
+    /// <summary>Work: a scythe swung low and wide through what grows.</summary>
+    Mow,
+    /// <summary>Work: seed cast by the handful.</summary>
+    Sow,
+    /// <summary>Work: berries and herbs picked by hand.</summary>
+    Pluck,
+    /// <summary>Work: a crowbar heaved on, at what is to come down.</summary>
+    Pry,
+    /// <summary>Work: scrubbing on its knees.</summary>
+    Scrub,
+    /// <summary>Work: the ground sounded, tapped with a hammer and an ear laid to it.</summary>
+    Sound,
+    /// <summary>Work: saplings set, on its knees with a trowel.</summary>
+    Plant,
+    /// <summary>Work: a log sawn across a sawhorse.</summary>
+    Saw,
+    /// <summary>Work: a stone cut with mallet and chisel.</summary>
+    Chisel,
+    /// <summary>A shrine's keeper before it: arms lifted, and a bow.</summary>
+    Pray,
 }
 
 /// <summary>
@@ -251,8 +275,8 @@ public partial class DetailedUnits : Node3D
         public bool Pipe;
     }
 
-    /// <summary>What a shooter has ready for its next shot; and a stretch of a bow's string, or of the rope a beast is led by.</summary>
-    public enum Shaft { Arrow, Bolt, Dart, String, Rope }
+    /// <summary>What a shooter has ready for its next shot; and a stretch of a bow's string, of the rope a beast is led by, or of a fisher's line.</summary>
+    public enum Shaft { Arrow, Bolt, Dart, String, Rope, Line }
 
     /// <summary>
     /// An arrow, bolt or dart in a shooter's hand, on its string or laid on its stock, or a stretch of bowstring: its
@@ -502,6 +526,7 @@ public partial class DetailedUnits : Node3D
         BeginMaws();
         BeginCarts();
         BeginBurdens();
+        BeginTrades();
         // Now and then, forget the units not drawn for a while.
         if (_frameNo % 600 == 0)
         {

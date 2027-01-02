@@ -48,8 +48,11 @@ public sealed partial class AiPlayer
     /// <summary>Weavings of illusions its enchanters made.</summary>
     public int GlamoursCast { get; private set; }
 
-    /// <summary>True if it has mana to spare (see the top of this file).</summary>
-    private bool ManaRich(Simulation sim) => SpendsSpareMana && sim.Economy.Player(Player).Mana >= RichMana;
+    /// <summary>True if it has mana to spare (see the top of this file), what it keeps back for its grand spell aside (AiPlayer.GrandSpells.cs).</summary>
+    /// <summary>True if it has mana to spare now (for tests).</summary>
+    public bool ManaToSpare(Simulation sim) => ManaRich(sim);
+
+    private bool ManaRich(Simulation sim) => SpendsSpareMana && sim.Economy.Player(Player).Mana - GrandReserve(sim) >= RichMana;
 
     /// <summary>True while caster <paramref name="id"/> is stepping up to cast a pall or a curse: no other errand takes it off it.</summary>
     private bool SteppingToCast(Simulation sim, int id) => _castStep.TryGetValue(id, out long at) && sim.Tick - at < CastStepTicks;

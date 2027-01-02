@@ -135,7 +135,7 @@ public partial class UnitRenderer : Node3D
     /// A model put through its motions where it stands (--poses, --falls, --lab): scenery, to look at how units move.
     /// <see cref="Mode"/>: "strike" strikes over and over, a blow every <see cref="Period"/> seconds, one with a
     /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot;
-    /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "climb" goes up a face, over the edge and
+    /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "trades" works at every trade in turn, its tool over its shoulder between them; "climb" goes up a face, over the edge and
     /// back down off it; "wade" goes through water to its waist and "swim" lies down in it and swims, both now and then
     /// standing still (there is no water to see); "drift" is a shade's way of going; "hurt" is wounded, each in the row somewhere else;
     /// "rest" sits, warms its hands, drinks, whets its blade, talks, waves, points and juggles or bows its head;
@@ -162,7 +162,7 @@ public partial class UnitRenderer : Node3D
     /// unique among the extras. Positions in metres. The list is filled again every frame by whoever owns it.
     /// </summary>
     public readonly record struct Extra(string Model, Vector3 At, float Yaw, Color Team, DetailedUnits.Motion Motion, int Id,
-        float Tip = 0f, float Tall = 1f);
+        float Tip = 0f, float Tall = 1f, bool Works = false);
     public readonly List<Extra> Extras = new();
 
     /// <summary>Adds a plain model that extras can be drawn with (a hen, a crate), if there is none of that name yet.</summary>
@@ -334,6 +334,9 @@ public partial class UnitRenderer : Node3D
 
     /// <summary>For scripted tests: the goods carried on foot (see <see cref="DetailedUnits.DescribeBurdens"/>).</summary>
     public string DescribeBurdens() => _detail.DescribeBurdens();
+
+    /// <summary>For scripted tests: the tools of the trades (see <see cref="DetailedUnits.DescribeTrades"/>).</summary>
+    public string DescribeTrades() => _detail.DescribeTrades();
 
     /// <summary>For scripted tests: models with wings on their backs drawn with them on bones, and their wing beats (see <see cref="DetailedUnits.DescribeWings"/>).</summary>
     public string DescribeWings() => _detail.DescribeWings();
@@ -1124,7 +1127,10 @@ void fragment() {
             // Its nerve going or gone (UnitRenderer.Panic.cs): thrown back a moment as it breaks before it runs.
             float pace = Mathf.Sqrt((cx - px) * (cx - px) + (cz - pz) * (cz - pz)) * Simulation.TicksPerSecond;
             var fright = StepPanic(i, id, defs[u.Def[i]], alpha, delta, down != null || knocked || u.Subdued[i] || u.Asleep[i] > 0 || u.Engulfed[i] != 0 || u.Aboard[i] != 0, ref x, ref z, ref pace);
-            float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + DeckUnder(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i], z);
+            // A farmer out on its row or another worker at its post, or on its way there or back (FieldRenderer.cs).
+            bool afield = FieldRenderer.OutAt(id, ref x, ref z, ref pace, out float rowX, out float rowZ);
+            float rise = afield ? FieldRenderer.ShiftOf(id).Y : 0f;
+            float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + rise + DeckUnder(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i] + Mathf.RoundToInt(rise), z);
             // Over a chasm opening or closing, it rides the ground down or up.
             y = SpellRenderer.Carried(x, z, u.Y[i], y);
 
@@ -1181,16 +1187,29 @@ void fragment() {
                 closing = !fighting && inReach;
             }
             // Working (building, chopping, mining, farming, fishing) at its job: the same blend into the work's motion.
-            var work = !fighting && u.Phase[i] == JobPhase.Working && dx * dx + dz * dz < 1e-5f ? WorkOf(i) : Strike.Jab;
+            // With the tool for its trade, where it has the hands for one (UnitRenderer.Trades.cs).
+            var trade = fighting || u.Job[i] == UnitJob.None ? new Trade(Strike.Jab) : TradeOf(_sim, i);
+            if (trade.Tool != DetailedUnits.Tool.None && !Handy(_modelByOwnerDef[LookOwner(i) & 7][LookDef(i)])) trade = new Trade(WorkOf(u.Job[i]));
+            var work = trade.Style != Strike.Jab && dx * dx + dz * dz < 1e-5f && AtTrade(_sim, i) && !(afield && FieldRenderer.WorkOf(id) is not { AtIt: true }) ? trade.Style : Strike.Jab;
             // A soldier digging in (CombatSystem.FieldWorks.cs): a spade at a trench, a mallet at stakes, a barricade or a camp.
             int digAt = -1;
             if (work == Strike.Jab && !fighting && u.Job[i] == UnitJob.None && dx * dx + dz * dz < 1e-5f && _sim.Combat.Works.Count > 0
                 && (digAt = _sim.Combat.Digging(u.Id[i])) >= 0)
-                work = _sim.Combat.Works[digAt].Kind == FieldWorkKind.Trench ? Strike.Hoe : Strike.Hammer;
+            {
+                bool trench = _sim.Combat.Works[digAt].Kind == FieldWorkKind.Trench;
+                bool handy = DetailedUnits.Trades && Handy(_modelByOwnerDef[LookOwner(i) & 7][LookDef(i)]);
+                trade = !handy ? new Trade(trench ? Strike.Hoe : Strike.Hammer)
+                    : trench ? new Trade(Strike.Dig, DetailedUnits.Tool.Spade, Heap: true) : new Trade(Strike.Hammer, DetailedUnits.Tool.Mallet, Low: _sim.Combat.Works[digAt].Kind == FieldWorkKind.Stakes);
+                work = trade.Style;
+            }
             // A prisoner (Units/PrisonerSystem.cs): on its knees with its hands up, marched bowed with them bound, kneeling
             // bound at the town hall, or hammering away there when put to work.
             var captive = u.Subdued[i] && _sim.Prisoners.All.Count > 0 ? _sim.Prisoners.Of(id) : null;
-            if (captive is { Stage: PrisonerStage.Working } && work == Strike.Jab && dx * dx + dz * dz < 1e-5f) work = Strike.Hammer;
+            if (captive is { Stage: PrisonerStage.Working } && work == Strike.Jab && dx * dx + dz * dz < 1e-5f)
+            {
+                trade = new Trade(Strike.Hammer, DetailedUnits.Trades && Handy(_modelByOwnerDef[LookOwner(i) & 7][LookDef(i)]) ? DetailedUnits.Tool.Hammer : DetailedUnits.Tool.None);
+                work = trade.Style;
+            }
             if (captive != null || _captiveById.ContainsKey(id))
             {
                 bool kneel = captive is { Stage: PrisonerStage.Yielding or PrisonerStage.Held or PrisonerStage.WinningOver } && dx * dx + dz * dz < 1e-5f;
@@ -1249,6 +1268,19 @@ void fragment() {
                     _ => 1,
                 };
             }
+            // A caster channelling a grand spell (Rts.Sim.Units.GrandSpellSystem): its staff planted, heaved up and held to the
+            // sky, trembling, the whole while; as the spell lands it brings it down at the spot.
+            if (!conjuring && detailed && work == Strike.Jab && GrandRitual(id) is { } grand)
+            {
+                Room(id);
+                float elapsed = (_sim.Tick - 1 - grand.Started + alpha) / Simulation.TicksPerSecond;
+                float hold = DetailedUnits.ConjurePlant + DetailedUnits.ConjureHeave + DetailedUnits.ConjureHold * 0.5f;
+                castSince = grand.Landed ? hold + (_sim.Tick - 1 - grand.Lands + alpha) / Simulation.TicksPerSecond * 1.4f : Math.Min(elapsed, hold);
+                conjuring = castSince >= 0f && castSince < DetailedUnits.ConjureTime && u.Asleep[i] == 0;
+                castAt = new Vector3((grand.X + 0.5f) * bs, grand.Y * bs, (grand.Z + 0.5f) * bs);
+                castBlow = 0;
+                _grandPoses++;
+            }
             tending &= !conjuring;
             bool stance = fighting || closing || work != Strike.Jab || tending || conjuring;
             _fightById[id] = Mathf.MoveToward(_fightById[id], stance ? 1f : 0f, delta * (stance ? FightInPerSecond : FightOutPerSecond));
@@ -1262,6 +1294,7 @@ void fragment() {
                 (fx, fz) = (u.X[tended].ToFloat() - x, u.Z[tended].ToFloat() - z);
             // A boss turns to where its move will land.
             if (_acts.Count > 0 && defs[u.Def[i]].Boss != null && MoveFacing(id, out var mark)) (fx, fz) = (mark.X / bs - x, mark.Z / bs - z);
+            if (afield && !fighting && rowX * rowX + rowZ * rowZ > 0f) (fx, fz) = (rowX, rowZ);
             // On a face, to that; running after where it should be, the way it runs.
             if (climb != null && ClimbFacing(climb, x, z, bs) is { } facing) (fx, fz) = (facing.X, facing.Y);
             // And to the ground it is moving.
@@ -1425,6 +1458,7 @@ void fragment() {
                 mo.Down = null;
                 mo.Burden = DetailedUnits.Burden.None;
                 if (bears) Bear(i, work, ref mo);
+                Ply(i, in trade, work != Strike.Jab, x, y, z, ref mo);
                 if (def.Flies)
                 {
                     // On the wing while it is off the ground or going somewhere; diving while it drops or swoops low.
@@ -1442,8 +1476,7 @@ void fragment() {
                 if (work != Strike.Jab)
                 {
                     // Work keeps a steady beat of the match's own clock, each worker a little out of step with the next.
-                    float beat = WorkBeat(work);
-                    (mo.Blow, mo.Since) = StrokeAt(work, id, _sim.Tick - 1 + (double)alpha);
+                    (mo.Blow, mo.Since, float beat) = BeatOf(_sim, i, work, _sim.Tick - 1 + (double)alpha);
                     mo.Style = work;
                     mo.Period = beat;
                     mo.Until = beat - mo.Since;
@@ -1587,7 +1620,7 @@ void fragment() {
                         if (_batches.TryGetValue(sailor, out var hands)) Write(hands, Mathf.Cos(faces), Mathf.Sin(faces), stands.X, stands.Y, stands.Z, team);
                     _detail.FarCrew.Clear();
                     // A stroke of an axe at a tree bites into the trunk where its head comes down.
-                    if (work is Strike.Hammer or Strike.Chop or Strike.Hoe && Struck(id, work, in mo, at, yaw, alpha) && work == Strike.Chop)
+                    if (Throws(work) && Struck(id, work, in mo, at, yaw, alpha) && work == Strike.Chop)
                         CutTree(i, Strokes[^1].Tipped ? Strokes[^1].Tip.Y / bs : float.NaN, coarse: false);
                     continue;
                 }
@@ -1643,8 +1676,14 @@ void fragment() {
         }
         foreach (var e in Extras)
         {
+            var mo = e.Motion;
+            if (e.Works) KeepBeat(e.Id, ref mo, alpha);
             if (detailed && camera != null && InView(e.At)
-                && _detail.Add(e.Model, e.At, e.At.DistanceSquaredTo(eye), e.Yaw, e.Team, e.Motion, _time, e.Id)) continue;
+                && _detail.Add(e.Model, e.At, e.At.DistanceSquaredTo(eye), e.Yaw, e.Team, in mo, _time, e.Id))
+            {
+                if (e.Works) StruckBench(e.Id, in mo, e.At, e.Yaw, alpha);
+                continue;
+            }
             if (_batches.TryGetValue(e.Model, out var plain))
                 Write(plain, Mathf.Cos(e.Yaw), Mathf.Sin(e.Yaw), e.At.X, e.At.Y, e.At.Z, e.Team, tall: e.Tall, tip: e.Tip);
         }
@@ -1770,6 +1809,8 @@ void fragment() {
                 if (p.Mode == "swim") mo.Swim = Mathf.SmoothStep(2f, 2.4f, u) * (1f - Mathf.SmoothStep(6.6f, 7f, u));
                 return (mo, 0);
             }
+            case "trades":
+                return (LabTrade(k, t), 0);
             case "carry":
             {
                 // Every kind of goods in turn (the next in the row a kind on), five seconds each: lifted, borne off at a walk, laid
@@ -2114,6 +2155,18 @@ void fragment() {
         Strike.Hammer => 0.6f,
         Strike.Chop => 1.1f,
         Strike.Hoe => 1.4f,
+        Strike.Pick => 1.25f,
+        Strike.Dig => 2.2f,
+        Strike.Mow => 1.7f,
+        Strike.Sow => 1.5f,
+        Strike.Pluck => 0.9f,
+        Strike.Pry => 1.9f,
+        Strike.Scrub => 0.85f,
+        Strike.Sound => 0.7f,
+        Strike.Plant => 4.6f,
+        Strike.Saw => 1.05f,
+        Strike.Chisel => 0.7f,
+        Strike.Pray => 5.2f,
         _ => 2.4f,
     };
 
@@ -2187,6 +2240,21 @@ void fragment() {
     /// <summary>Druids drawn singing a beast over since the start.</summary>
     public int CoaxPoses => _coaxPoses;
 
+    // Casters drawn channelling a grand spell, for print.
+    private int _grandPoses;
+    /// <summary>Casters drawn channelling a grand spell since the match began (for scripted tests).</summary>
+    public int GrandPoses => _grandPoses;
+
+    /// <summary>The grand spell unit <paramref name="id"/> is channelling, or brought down in the last moment, or null.</summary>
+    private Rts.Sim.Units.GrandSpellSystem.Ritual? GrandRitual(int id)
+    {
+        var g = _sim.GrandSpells;
+        if (g.Rituals.Count == 0) return null;
+        foreach (var r in g.Rituals)
+            if (r.Caster == id && !r.Broken && (!r.Landed || _sim.Tick - r.Lands < Simulation.TicksPerSecond)) return r;
+        return null;
+    }
+
     /// <summary>Whether unit <paramref name="id"/> was drawn this frame as a healer tending someone (see <see cref="Strike.Tend"/>).</summary>
     public bool Tending(int id) => id > 0 && id < _tendingById.Length && _tendingById[id] == _frame;
 
@@ -2218,7 +2286,7 @@ void fragment() {
     {
         if (mo.Blow == _struckById[id] || mo.Since < StrokeLag) return false;
         _struckById[id] = mo.Blow;
-        if (mo.Fight < 0.98f || mo.Since > 0.25f) return false;
+        if (mo.Fight < 0.98f || mo.Since > 0.25f || !DetailedUnits.Lands(work, mo.Blow)) return false;
         bool tipped = _detail.WeaponTip(id, out var tip);
         Strokes.Add(new WorkStroke(id, work, at, yaw, tip, tipped, _sim.Tick - 1 + (double)alpha));
         return true;
@@ -2243,6 +2311,7 @@ void fragment() {
     private (float X, float Z) WorkFacing(int i, float x, float z)
     {
         var u = _sim.Units;
+        if (DetailedUnits.Trades && TradeFacing(i, x, z) is { } to) return to;
         switch (u.Job[i])
         {
             case UnitJob.Gather or UnitJob.Fell or UnitJob.Prospect:
@@ -2663,7 +2732,7 @@ void fragment() {
             mo.Burden = DetailedUnits.Burden.Basket;
         else return;
         mo.AtWork = work != Strike.Jab;
-        mo.LaidBy = work is Strike.Hammer or Strike.Hoe or Strike.Fish || work == Strike.Chop && _sim.Economy.Felling(i, out _, out _);
+        mo.LaidBy = work is not (Strike.Jab or Strike.Chop or Strike.Pick or Strike.Dig) || work == Strike.Chop && _sim.Economy.Felling(i, out _, out _);
     }
 
     /// <summary>How a good lies in a cart's bed, and in what colour.</summary>

@@ -425,7 +425,7 @@ public partial class Alerts : VBoxContainer
     /// </summary>
     public static bool IsUrgent(GameEventKind kind) => kind is GameEventKind.UnitsAttacked or GameEventKind.BuildingAttacked
         or GameEventKind.TownHallDestroyed or GameEventKind.TownHallCaptured or GameEventKind.WeatherComing or GameEventKind.WorldEventComing
-        or GameEventKind.PowerComing or GameEventKind.OmenCame or GameEventKind.WaveComing or GameEventKind.AwakeningNear
+        or GameEventKind.PowerComing or GameEventKind.GrandSpellComing or GameEventKind.OmenCame or GameEventKind.WaveComing or GameEventKind.AwakeningNear
         or GameEventKind.AwakeningStage or GameEventKind.ColossusComes or GameEventKind.DragonStirs or GameEventKind.BossRampage
         or GameEventKind.CurseBrewing or GameEventKind.BasiliskStare or GameEventKind.TurnedToStone or GameEventKind.LairRaid or GameEventKind.AllyCalled or GameEventKind.TruceOffered or GameEventKind.DealOffered;
 
@@ -883,6 +883,15 @@ public partial class Alerts : VBoxContainer
                 ($"{Possessive(_sim.FactionOf(e.Subject).Name)} {_sim.FactionOf(e.Subject).Power?.Name ?? "power"} is coming down in " +
                  $"{(e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond} seconds: get clear of the ring", AttackColour),
             GameEventKind.PowerLanded => (PowerText(e), e.Detail < 0 ? ScoutColour : GoodColour),
+            GameEventKind.GrandSpellComing when e.Subject != e.Player =>
+                ($"{Possessive(_sim.FactionOf(e.Subject).Name)} caster is working {_sim.FactionOf(e.Subject).GrandSpell?.Name ?? "a grand spell"}: it lands in " +
+                 $"{(e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond} seconds. Cut the caster down to break it, or get clear of the ring", AttackColour),
+            GameEventKind.GrandSpellComing => ($"Your caster channels {_sim.FactionOf(e.Player).GrandSpell?.Name ?? "the grand spell"}: keep it alive for " +
+                $"{(e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond} seconds", ScoutColour),
+            GameEventKind.GrandSpellLanded => (GrandSpellText(e), GoodColour),
+            GameEventKind.GrandSpellBroken when e.Subject == e.Player =>
+                ($"Your {_sim.FactionOf(e.Player).GrandSpell?.Name ?? "grand spell"} was broken: its caster was cut down, and half the mana is lost", AttackColour),
+            GameEventKind.GrandSpellBroken => ($"{Possessive(_sim.FactionOf(e.Subject).Name)} {_sim.FactionOf(e.Subject).GrandSpell?.Name ?? "grand spell"} was broken before it landed", GoodColour),
             GameEventKind.PowerEnded => ($"The enemy tore your {_sim.FactionOf(e.Player).Power?.Name ?? "power"} banner down", AttackColour),
             GameEventKind.BroodRising => ($"A brood of {e.Def} corrupted beasts rises from the Heartscar and comes for you", AttackColour),
             GameEventKind.Sighted => (Sighted(e), ScoutColour),
@@ -921,6 +930,25 @@ public partial class Alerts : VBoxContainer
     private static string Possessive(string name) => name.EndsWith('s') ? $"The {name}'" : $"{name}'s";
 
     /// <summary>What the player's power did where it landed.</summary>
+    /// <summary>What the player's grand spell did as it landed.</summary>
+    private string GrandSpellText(GameEvent e)
+    {
+        string name = _sim.FactionOf(e.Player).GrandSpell?.Name ?? "grand spell";
+        int n = Math.Max(0, e.Detail);
+        return (GrandSpellKind)e.Def switch
+        {
+            GrandSpellKind.Meteors => $"{name}: the stones are falling",
+            GrandSpellKind.Storm => $"{name}: the storm breaks",
+            GrandSpellKind.Acid => $"{name}: the acid rain falls",
+            GrandSpellKind.Grasp => $"{name}: {n} enemies held fast by the roots",
+            GrandSpellKind.Rune => $"{name}: {n} of yours under the rune",
+            GrandSpellKind.Mark => $"{name}: {n} enemies marked for death",
+            GrandSpellKind.Beasts => $"{name}: {n} trolls burst out of the ground",
+            GrandSpellKind.Hunt => $"{name}: {n} huntsmen ride out",
+            _ => $"{name}: {n} enemies reaped",
+        };
+    }
+
     private string PowerText(GameEvent e)
     {
         string name = _sim.FactionOf(e.Player).Power?.Name ?? "power";

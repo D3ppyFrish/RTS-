@@ -157,6 +157,17 @@ public partial class DetailedUnits
         public Burden Burden;
         public bool LaidBy, AtWork;
         /// <summary>
+        /// The tool its trade asks for (see <c>DetailedUnits.Trades.cs</c>), <see cref="Tool.None"/> for one with no trade in
+        /// hand; how high over its feet (metres) lies what it works at, where the water is that it fishes (in the world, zero
+        /// for none near), and the colour of what it digs.
+        /// </summary>
+        public Tool Trade;
+        public float WorkY;
+        public Vector3 WorkAt;
+        public Color Matter;
+        /// <summary>At its trade: throwing what it digs on ahead rather than aside, working low down on one knee, and looking over its shoulder.</summary>
+        public bool Heap, Low, Sly;
+        /// <summary>
         /// For a siege tower at a wall: how high (metres) the top its bridge goes onto is, 0 when it stands at none, and how
         /// far it is through letting the bridge down (0..1, 1 once it is down).
         /// </summary>
@@ -348,6 +359,8 @@ public partial class DetailedUnits
         public PackState? Pack;
         /// <summary>What one on two legs carries (see <c>DetailedUnits.Burdens.cs</c>); null until it first carries anything.</summary>
         public BurdenState? Burden;
+        /// <summary>The tool one at a trade has in its hand, and how it works with it (see <c>DetailedUnits.Trades.cs</c>); null until it first has one.</summary>
+        public TradeState? Trade;
         /// <summary>For a beast or a crawler: how many mouths it has, the first in <see cref="Mouth"/>, the others of one with more heads, and the top of what is on its back, in the world.</summary>
         public int MouthCount;
         public Vector3 Mouth1, Mouth2, Perch;
@@ -446,8 +459,9 @@ public partial class DetailedUnits
         Bloody(in m, id);
         if (rig.Skel is { } sk)
         {
-            // Its tools put away while it needs its hands for what it carries.
-            if (HandsFull(sk, in m, id) && CrewModel(model) is { } empty && RigOf(empty) is { Skel: { } bareSk } bareRig && LevelAt(bareRig, distanceSquared) is { } bareLevel)
+            // Its own tool put away while it needs its hands for what it carries, or has another for its trade in them.
+            bool full = HandsFull(sk, in m, id);
+            if ((TakesTool(sk, in m, id, full) || full) && CrewModel(model) is { } empty && RigOf(empty) is { Skel: { } bareSk } bareRig && LevelAt(bareRig, distanceSquared) is { } bareLevel)
                 (rig, sk, level) = (bareRig, bareSk, bareLevel);
             AddSkel(rig, sk, level, pos, yaw, team, in m, time, id);
             PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -656,12 +670,21 @@ public partial class DetailedUnits
         }
     }
 
+    /// <summary>A trade's motion (DetailedUnits.Trades.cs) as one of the three there are for those without the hands to take up its tool.</summary>
+    private static Strike Plainly(Strike style) => style switch
+    {
+        Strike.Pick or Strike.Pry => Strike.Chop,
+        Strike.Dig or Strike.Mow or Strike.Sow or Strike.Scrub or Strike.Plant or Strike.Pray => Strike.Hoe,
+        Strike.Pluck or Strike.Sound or Strike.Saw or Strike.Chisel => Strike.Hammer,
+        _ => style,
+    };
+
     /// <summary>The upper body of a unit fighting or working as <paramref name="m"/> says, now.</summary>
     private static Stance Fighting(Rig rig, in Motion m, float time, int id, ref Feel feel)
     {
         float period = Math.Max(0.3f, m.Period);
         float beat = Mathf.Sin(time * 5.2f + id * 1.7f);
-        switch (m.Style)
+        switch (Plainly(m.Style))
         {
             case Strike.Bow:
             {

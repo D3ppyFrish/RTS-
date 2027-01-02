@@ -524,6 +524,9 @@ public partial class Sounds : Node3D
             // A lizard's tail shed this very tick (CombatSystem.ShedTail.cs).
             if (u.TailWait[i] > 0 && _sim.Economy.ShedTail(u.Owner[i]) is { } shed && u.TailWait[i] == shed.Wait) Want(Sfx.TailTear, at);
         }
+        // The town's craftsmen at their benches (TownLife.Crafts.cs).
+        foreach (var bench in TownLife.AtBench)
+            if (Strikes(bench.Work, bench.Id, tick)) Stroke(bench.Work, bench.At);
         foreach (var (id, seen) in _alive)
             if (seen.Hurt && !_aliveNext.ContainsKey(id) && u.IndexOf(id) < 0) Want(Sfx.Death, seen.At);
         (_alive, _aliveNext) = (_aliveNext, _alive);
@@ -686,6 +689,24 @@ public partial class Sounds : Node3D
                 Moment(Sting.Power, at);
             }
         }
+        // Grand spells: rising while the caster channels, a boom as it lands, and each meteor's and bolt's crash.
+        foreach (var rit in _sim.GrandSpells.Rituals)
+        {
+            if (!_fog.Sees(rit.X, rit.Z) && !_fog.Sees(rit.CasterX, rit.CasterZ)) continue;
+            var at = new Vector3(rit.X + 0.5f, rit.Y + 1, rit.Z + 0.5f) * bs;
+            if (rit.Started == tick)
+            {
+                float seconds = (rit.Lands - rit.Started) / (float)Simulation.TicksPerSecond;
+                Want(Sfx.PowerRise, new Vector3(rit.CasterX + 0.5f, rit.CasterY + 1, rit.CasterZ + 0.5f) * bs, 2f, Mathf.Clamp(2.1f / Math.Max(0.5f, seconds), 0.5f, 1.6f));
+            }
+            if (rit.Lands == tick)
+            {
+                Want(Sfx.PowerLand, at, 3f);
+                Moment(Sting.Power, at);
+            }
+            foreach (var s in rit.Strikes)
+                if (s.Tick == tick && s.X >= 0) Want(rit.Kind == Rts.Sim.Content.GrandSpellKind.Storm ? Sfx.Zap : Sfx.PowerLand, new Vector3(s.X + 0.5f, s.Y + 1, s.Z + 0.5f) * bs, 1.2f, 1.3f);
+        }
         if (UnitRenderer.Live is { } r)
         {
             foreach (var f in r.BossFalls)
@@ -802,24 +823,55 @@ public partial class Sounds : Node3D
     }
 
     /// <summary>
-    /// A worker's stroke at its work, heard in the tick it is seen to land (see <see cref="UnitRenderer.StrokeAt"/>:
+    /// A worker's stroke at its work, heard in the tick it is seen to land (see <see cref="UnitRenderer.StrokeLands"/>:
     /// each worker keeps its own beat, so a crew does not strike as one).
     /// </summary>
     private void Work(int i, Vector3 at, long tick)
     {
         var u = _sim.Units;
-        if (u.Phase[i] != JobPhase.Working) return;
-        var work = UnitRenderer.WorkOf(u.Job[i]);
+        if (u.Job[i] == UnitJob.None || !UnitRenderer.AtTrade(_sim, i)) return;
+        var work = UnitRenderer.TradeOf(_sim, i).Style;
         // This tick is drawn from the one before it up to it: the stroke that lands on the way.
-        if (UnitRenderer.StrokeAt(work, u.Id[i], tick).Stroke == UnitRenderer.StrokeAt(work, u.Id[i], tick - 1).Stroke) return;
-        Sfx? s = u.Job[i] switch
+        if (!UnitRenderer.StrokeLands(_sim, i, work, tick)) return;
+        if (!Detail.DetailedUnits.Trades)
         {
-            UnitJob.Build or UnitJob.Ramp => Sfx.Hammer,
-            UnitJob.Quarry => Sfx.Pick,
-            UnitJob.Gather or UnitJob.Dig or UnitJob.Tunnel => KindOf(u.JobBlock[i]),
-            _ => null,
-        };
-        if (s is { } sound) Want(sound, at);
+            Sfx? s = u.Job[i] switch
+            {
+                UnitJob.Build or UnitJob.Ramp => Sfx.Hammer,
+                UnitJob.Quarry => Sfx.Pick,
+                UnitJob.Gather or UnitJob.Dig or UnitJob.Tunnel => KindOf(u.JobBlock[i]),
+                _ => null,
+            };
+            if (s is { } sound) Want(sound, at);
+            return;
+        }
+        Stroke(work, at);
+    }
+
+    private static bool Strikes(Detail.Strike work, int id, long tick)
+    {
+        int stroke = UnitRenderer.StrokeAt(work, id, tick).Stroke;
+        return stroke != UnitRenderer.StrokeAt(work, id, tick - 1).Stroke && (!Detail.DetailedUnits.Trades || Detail.DetailedUnits.Lands(work, stroke));
+    }
+
+    private void Stroke(Detail.Strike work, Vector3 at)
+    {
+        switch (work)
+        {
+            case Detail.Strike.Chop: Want(Sfx.Chop, at); break;
+            case Detail.Strike.Pick: Want(Sfx.Pick, at); break;
+            case Detail.Strike.Dig: Want(Sfx.Dig, at); break;
+            case Detail.Strike.Hoe or Detail.Strike.Plant: Want(Sfx.Dig, at, -7f, 1.25f); break;
+            case Detail.Strike.Hammer: Want(Sfx.Hammer, at); break;
+            case Detail.Strike.Sound: Want(Sfx.Pick, at, -5f, 0.8f); break;
+            case Detail.Strike.Mow: Want(Sfx.Scythe, at, -3f); break;
+            case Detail.Strike.Pluck: Want(Sfx.Rustle, at, -3f); break;
+            case Detail.Strike.Sow: Want(Sfx.Rustle, at, -9f, 1.5f); break;
+            case Detail.Strike.Scrub: Want(Sfx.Rustle, at, -6f, 0.7f); break;
+            case Detail.Strike.Saw: Want(Sfx.Saw, at, -2f); break;
+            case Detail.Strike.Chisel: Want(Sfx.Chisel, at, -2f); break;
+            case Detail.Strike.Pry: Want(Sfx.Pry, at); break;
+        }
     }
 
     /// <summary>What a stroke at a block sounds like: an axe in wood, a pick in stone and ore, a spade in the rest.</summary>
@@ -855,7 +907,7 @@ public partial class Sounds : Node3D
         Sfx.Blast or Sfx.Conduct or Sfx.Shatter or Sfx.Freeze or Sfx.SpellEarth or Sfx.SpellWater or Sfx.SpellDark or Sfx.SpellSleep => 2.5f,
         Sfx.IceBreak or Sfx.Drain or Sfx.Grow => 2f,
         Sfx.Death or Sfx.TreeFall or Sfx.Rumble or Sfx.HeavyImpact => 1.8f,
-        Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer => 0.6f,
+        Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer or Sfx.Saw or Sfx.Scythe or Sfx.Rustle or Sfx.Chisel or Sfx.Pry => 0.6f,
         Sfx.Wade => 0.4f,
         Sfx.MawBurst => 3.5f,
         Sfx.MawChurn => 1.4f,
@@ -981,7 +1033,7 @@ public partial class Sounds : Node3D
     /// <summary>Decibels each kind is played at in the world.</summary>
     private static float Gain(Sfx s) => s switch
     {
-        Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer or Sfx.Wade => -14f,
+        Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer or Sfx.Wade or Sfx.Saw or Sfx.Scythe or Sfx.Rustle or Sfx.Chisel or Sfx.Pry => -14f,
         Sfx.BowRelease or Sfx.ArrowHit or Sfx.MagicBolt => -13f,
         Sfx.Heal or Sfx.Ward or Sfx.SpellSleep => -15f,
         Sfx.ArrowPlate or Sfx.ArrowMail or Sfx.ArrowFlesh => -12f,

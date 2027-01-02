@@ -26,7 +26,7 @@ namespace Rts.Game;
 /// Its controls are named for scripted input: test_tab_place, test_cat_unit (and _building, _tree, _block,
 /// _lair, _blood, _erase), test_item, test_owner, test_size, test_height, test_place, test_heal, test_kill,
 /// test_remove, test_bleed, test_veteran, test_wound, test_switch, test_weather_storm (and the others), test_time_6 (and
-/// 12, 20, 0), test_goods_P, test_techs_P, test_speciality_KIND (forge, farm, trade, war, magic), test_power_P, test_cheat_NAME_P (instantbuild, instanttrain, instantresearch,
+/// 12, 20, 0), test_goods_P, test_techs_P, test_speciality_KIND (forge, farm, trade, war, magic), test_power_P, test_grand_P, test_cheat_NAME_P (instantbuild, instanttrain, instantresearch,
 /// invulnerable), test_step, test_save, test_scenarios, test_load.
 /// </summary>
 public partial class TestPanel : CanvasLayer
@@ -508,6 +508,7 @@ public partial class TestPanel : CanvasLayer
             if (p == Simulation.WildPlayer) continue;
             int pp = p;
             charge.AddChild(Small($"Charge power: {_sim.Economy.Player(p).Faction.Name}", $"test_power_{p}", () => Issue(new SandboxTechCommand(PlayerControl.LocalPlayer, pp, "power"))));
+            charge.AddChild(Small($"Grand spell ready: {_sim.Economy.Player(p).Faction.Name}", $"test_grand_{p}", () => Issue(new SandboxTechCommand(PlayerControl.LocalPlayer, pp, "grand"))));
         }
         return page;
     }
