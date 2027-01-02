@@ -21,6 +21,9 @@ namespace Rts.Game;
 ///   lookmission [YAW PITCH DISTANCE]   the camera where the mission panel's Look button takes it
 ///   lookconquest [YAW PITCH DISTANCE]  the camera on the honour guard a conquest battle started with
 ///   missionmarch         every soldier of yours on an attack-move to the mission's objective
+///   intro TICK|SCENE[+S]|over   the intro film (--intro) skips ahead to that tick of its match, or S seconds into that
+///                        scene (landfall, orcs, elves, dwarves, deepfolk, fey, gravebound, town, march, battle, dark,
+///                        title), and waits until it is there; over: waits until it has ended and the start screen shows
 ///   waitmatch            wait until a match is running (after Start match on the start screen; gives up
 ///                        after a minute)
 ///   key SPEC[*N]         press and release a key N times: space, pagedown, t, 1, ctrl+1, minus, ...
@@ -1146,6 +1149,41 @@ public sealed class InputScript
             }
             case "waitmatch":
                 _waitForMatch = 3600;
+                return false;
+            case "intro" when parts.Length > 1:
+                // intro TICK|SCENE[+SECONDS]|over [FRAMES]: the intro film skips ahead to that tick of its match, or to
+                // that many seconds into a scene (landfall, orcs, ..., title), and the step waits until it is there, the film
+                // held at that moment until the next intro step;
+                // "over" waits until the film has ended and the start screen shows (IntroCinematic.cs).
+                {
+                    string to = parts[1];
+                    main.IntroHold(false);
+                    if (to == "over")
+                    {
+                        _until = () => !main.IntroOn;
+                        _untilWhat = "the intro film to end";
+                    }
+                    else
+                    {
+                        long tick;
+                        var bits = to.Split('+');
+                        if (Enum.TryParse<Rts.Sim.Cinematics.IntroScene>(bits[0], ignoreCase: true, out var scene))
+                            tick = Rts.Sim.Cinematics.IntroFilm.Shot(scene).Start + (bits.Length > 1
+                                ? (long)(double.Parse(bits[1], CultureInfo.InvariantCulture) * Simulation.TicksPerSecond) : 0);
+                        else tick = long.Parse(to, CultureInfo.InvariantCulture);
+                        bool asked = false;
+                        _until = () =>
+                        {
+                            if (main.Intro == null || main.Sim == null) return false; // still loading
+                            if (!asked) { main.IntroHold(false); main.IntroSkipTo(tick); asked = true; }
+                            if (main.Sim.Tick < tick && !main.Intro.Ending) return false;
+                            main.IntroHold(true); // the moment held still for a screenshot, until the next intro step
+                            return true;
+                        };
+                        _untilWhat = $"the intro film at tick {tick}";
+                    }
+                    _untilLeft = Int(parts, 2, 3600);
+                }
                 return false;
             case "untilfinale" when parts.Length > 1:
                 // untilfinale SECONDS [FRAMES]: waits until the finale has played that long (or is over).

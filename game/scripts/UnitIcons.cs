@@ -145,6 +145,9 @@ void fragment() {
     private ShaderMaterial _material = null!;
 
     public ShaderMaterial Material => _material;
+    /// <summary>No badges at all for now: the intro film is showing (see <see cref="IntroCinematic"/>).</summary>
+    public static bool Hidden { get; set; }
+
     /// <summary>Badges drawn this frame (for scripted tests).</summary>
     public int Shown { get; private set; }
     /// <summary>Of those, the ones shown only because the unit is fighting (for scripted tests).</summary>
@@ -199,6 +202,11 @@ void fragment() {
     public void UpdateFrame(float alpha)
     {
         Shown = ShownFighting = 0;
+        if (Hidden)
+        {
+            _node.Visible = false;
+            return;
+        }
         var mode = GameSettings.UnitBadges;
         bool held = KeyBindings.Held("show_badges");
         float far = mode == UnitBadgeMode.Off ? 0 : Mathf.Clamp((_rig.Distance - ShowFrom) / (FullAt - ShowFrom), 0, 1);

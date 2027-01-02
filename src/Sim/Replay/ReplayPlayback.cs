@@ -14,14 +14,16 @@ namespace Rts.Sim.Replay;
 /// </summary>
 public sealed class ReplayPlayback
 {
-    private readonly CommandLog _log;
+    private readonly CommandLog? _log;
+    private readonly Action? _direct;
+    private readonly long _end;
     private int _next;
 
     /// <summary>The simulation playing the match back.</summary>
     public Simulation Sim { get; }
 
     /// <summary>The tick the match ended on, where the replay stops.</summary>
-    public long End => _log.Ticks;
+    public long End => _log?.Ticks ?? _end;
 
     /// <summary>The replay has played to the end of the match.</summary>
     public bool AtEnd => Sim.Tick >= End;
@@ -41,11 +43,25 @@ public sealed class ReplayPlayback
         Sim.Outbox = Drop;
     }
 
+    /// <summary>
+    /// A staged match played the same way (the intro film, see <see cref="Cinematics.IntroFilm"/>): <paramref name="sim"/>
+    /// stepped to tick <paramref name="end"/>, with <paramref name="direct"/> called before each tick to give that tick's
+    /// orders (with <see cref="Simulation.Enqueue"/>). Orders from anyone else are dropped, as in a replay.
+    /// </summary>
+    internal ReplayPlayback(Simulation sim, long end, Action direct)
+    {
+        Sim = sim;
+        _end = end;
+        _direct = direct;
+        Sim.Outbox = Drop;
+    }
+
     /// <summary>Plays one tick of the match: the commands carried out on it, then the tick. False at the end.</summary>
     public bool Step()
     {
         if (AtEnd) return false;
-        while (_next < _log.Commands.Count && _log.Commands[_next].Tick <= Sim.Tick)
+        _direct?.Invoke();
+        while (_log != null && _next < _log.Commands.Count && _log.Commands[_next].Tick <= Sim.Tick)
         {
             var c = _log.Commands[_next++];
             if (c.Tick < Sim.Tick) throw new InvalidOperationException($"Command at tick {c.Tick} is in the past");

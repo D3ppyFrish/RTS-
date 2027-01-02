@@ -492,8 +492,8 @@ public partial class Main : Node3D
             ShowLobby(hosted, _args.TryGetValue("net-join", out var address) ? address : null, autoStart: peers - 1,
                 watch: _args.ContainsKey("net-watch"));
         }
-        else if (_args.Count == 0 || _args.ContainsKey("menu"))
-            ShowStartScreen(new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, test, dominion ?? true, awakening ?? true, factions,
+        else if (_args.Count == 0 || _args.ContainsKey("menu") || _args.ContainsKey("intro"))
+            ShowStartScreenOrIntro(new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, test, dominion ?? true, awakening ?? true, factions,
                 WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall, Survival: survival, Leaders: leaders, WorldEvents: worldEvents ?? true, Teams: teams));
         else if (_args.TryGetValue("mission", out var missionId) && _content.Mission(missionId) is { } missionDef)
             StartMatch(MatchSetup.ForMission(missionDef, seed ?? 1234UL), fromMenu: false);
@@ -522,6 +522,10 @@ public partial class Main : Node3D
         else if (_highlightsNext != null)
         {
             ContinueHighlights();
+        }
+        else if (_introThen != null && _intro == null)
+        {
+            if (--_introFrames <= 0) BeginIntro();
         }
         else if (_watchNext != null && --_watchFrames <= 0)
         {
@@ -589,6 +593,11 @@ public partial class Main : Node3D
         _menuSetup = setup;
         screen.ShowSaves(Replays.ListSaves(SavesDir));
         screen.ShowReplays(Replays.ListReplays(ReplaysDir));
+        screen.IntroPressed += () =>
+        {
+            if (_starting != null || _resume != null || _watchNext != null || _highlightsNext != null || _editorFrom != null) return;
+            QueueIntro(_menuSetup ?? setup);
+        };
         screen.WatchPressed += path =>
         {
             if (_starting != null || _resume != null || _watchNext != null || _highlightsNext != null) return;
@@ -1110,6 +1119,7 @@ public partial class Main : Node3D
             _replayBar.SkipPressed += () => _skipTo = Math.Min(watching.End, Math.Max(_skipTo, _sim.Tick) + ReplayBar.SkipTicks);
             _replayBar.LeavePressed += LeaveWatch;
             BeginReel();
+            FilmIntro();
         }
         // The tutorial (issue #402): its steps panel, counting from the match as it starts. A saved game carries on
         // without it, and a networked match never has it.
@@ -1617,6 +1627,10 @@ public partial class Main : Node3D
         DropPreroll();
         _highlights = null;
         _reelView = null;
+        _intro = null;
+        _introFilm = null;
+        UnitIcons.Hidden = false;
+        CombatRenderer.Plain = false;
     }
 
     /// <summary>Who plays whom, for a replay's or a saved game's first line.</summary>
@@ -2010,7 +2024,9 @@ public partial class Main : Node3D
     public string DescribeUi()
     {
         if (_editor != null) return $"screen=editor {_editor.Describe()}";
-        if (_match == null) return _lobby != null ? $"screen=lobby lobby_talk={_lobby.TalkCount}" : $"screen=start {_startScreen?.Describe()} {DescribeOptions()}";
+        if (_match == null && _introThen != null) return $"screen=intro intro=loading {DescribeOptions()}";
+        if (_match == null) return _lobby != null ? $"screen=lobby lobby_talk={_lobby.TalkCount}" : $"screen=start {_startScreen?.Describe()} {DescribeOptions()} intro_seen={(GameSettings.IntroSeen ? 1 : 0)} intros_played={_introsPlayed} intros_skipped={_introsSkipped}";
+        if (_intro != null) return $"tick={_sim.Tick} screen=intro {_intro.Describe()} units={_sim.Units.Count} {_lighting.Describe()} {_sounds.Describe()} {DescribeOptions()}";
         string screen = _endPanel is { Visible: true } ? "end" : _playback != null ? "replay" : "match";
         var lairs = _sim.Monsters.Lairs.GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}");
         return $"tick={_sim.Tick} hash={_sim.StateHash():X16} computers={_computer.Count} paused={(_clock.Paused ? 1 : 0)} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +

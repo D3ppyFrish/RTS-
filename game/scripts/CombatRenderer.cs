@@ -265,8 +265,12 @@ public partial class CombatRenderer : Node3D
     }
 
     /// <summary>A bar of the given width and height centred at p, facing the camera, filled to f (0..1) from the left.</summary>
+    /// <summary>No hit point bars and no words over the fighting: the intro film shows the battle bare (IntroCinematic.cs).</summary>
+    public static bool Plain { get; set; }
+
     private void Bar(Vector3 p, float width, float height, float f, Vector3 right, Vector3 up, Vector3 back)
     {
+        if (Plain) return;
         f = Mathf.Clamp(f, 0, 1);
         _bars.Add(right * (width + 0.04f), up * (height + 0.04f), back, p, BarBack);
         if (f <= 0) return;

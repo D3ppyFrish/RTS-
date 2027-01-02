@@ -92,6 +92,10 @@ public static class GameSettings
     public static bool SoftFocus { get; private set; } = true;
     /// <summary>The camera jolted when something heavy comes down near where it looks (see <see cref="CameraRig.Jolt"/>).</summary>
     public static bool CameraShake { get; private set; } = true;
+    /// <summary>The intro film (see <see cref="IntroCinematic"/>) has been shown on this PC: it plays by itself only the first time the game is started.</summary>
+    public static bool IntroSeen { get; private set; }
+    /// <summary>Play the intro film every time the game is started, not only the first.</summary>
+    public static bool IntroAlways { get; private set; }
     /// <summary>An alert after each battle that opens its report (see <see cref="BattleReportPanel"/>); the reports are kept either way.</summary>
     public static bool BattleAlerts { get; private set; } = true;
 
@@ -176,6 +180,8 @@ public static class GameSettings
             EdgeScroll = (bool)cfg.GetValue("camera", "edge_scroll", EdgeScroll);
             SoftFocus = (bool)cfg.GetValue("camera", "soft_focus", SoftFocus);
             CameraShake = (bool)cfg.GetValue("camera", "shake", CameraShake);
+            IntroSeen = (bool)cfg.GetValue("intro", "seen", IntroSeen);
+            IntroAlways = (bool)cfg.GetValue("intro", "always", IntroAlways);
             BattleAlerts = (bool)cfg.GetValue("alerts", "battle_reports", BattleAlerts);
             Hints = (bool)cfg.GetValue("hints", "on", Hints);
             foreach (var id in ((string)cfg.GetValue("hints", "seen", "")).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -196,6 +202,9 @@ public static class GameSettings
     public static void ForceTownLife(TownLifeLevel level) { TownLife = level; Changed?.Invoke(); }
     public static void SetPanSpeed(int percent) { PanSpeed = Math.Clamp(percent, 25, 300); Done(); }
     public static void SetRotateSpeed(int percent) { RotateSpeed = Math.Clamp(percent, 25, 300); Done(); }
+    /// <summary>The intro film has been shown once (played or skipped), so it is not shown again at the start by itself.</summary>
+    public static void SetIntroSeen() { if (IntroSeen) return; IntroSeen = true; Done(); }
+    public static void SetIntroAlways(bool on) { IntroAlways = on; Done(); }
     public static void SetEdgeScroll(bool on) { EdgeScroll = on; Done(); }
     public static void SetSoftFocus(bool on) { SoftFocus = on; Done(); }
     public static void SetCameraShake(bool on) { CameraShake = on; Done(); }
@@ -250,6 +259,7 @@ public static class GameSettings
         EdgeScroll = true;
         SoftFocus = true;
         CameraShake = true;
+        IntroAlways = false;
         BattleAlerts = true;
         Hints = UseSaved || _hintsForced;
         Done(window: true);
@@ -288,6 +298,8 @@ public static class GameSettings
         cfg.SetValue("camera", "edge_scroll", EdgeScroll);
         cfg.SetValue("camera", "soft_focus", SoftFocus);
         cfg.SetValue("camera", "shake", CameraShake);
+        cfg.SetValue("intro", "seen", IntroSeen);
+        cfg.SetValue("intro", "always", IntroAlways);
         cfg.SetValue("alerts", "battle_reports", BattleAlerts);
         cfg.SetValue("hints", "on", Hints);
         cfg.SetValue("hints", "seen", string.Join(",", SeenHints));

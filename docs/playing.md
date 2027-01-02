@@ -61,6 +61,13 @@ match (army, workers, goods gathered or kills, picked by the buttons over it). T
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
 Watch replay plays the match back from its start, the whole map showing, with a bar of controls at the bottom (Restart, Play/Pause, speeds up to 8x, Skip 1 min, Leave); the start screen lists the newest replays to watch too. New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
 
+**Intro film.** The first time the game is started it plays a short film before the start screen, about 75 seconds
+of the game's own world: the Settlers' ships coming in at dawn, the six peoples who were there before them drawn up
+before their halls, the camp grown into a town, the army's march, a battle, and the dark power waking under the
+Heartscar, with the game's name over the last shot. Esc, Space, Enter, a click or a gamepad button skips it. The
+start screen's **Intro** button (top right) plays it again, and the Options panel's **Intro film at every start**
+plays it each time the game starts. `--intro` plays it whatever the settings say.
+
 **Highlights.** While you play, the game notes the match's best moments: big battles and sieges, hero duels, bosses
 fighting and slain, cavalry charges landing, grand spells worked, soldiers carried off by harpies, walls, gates and
 towers brought down (told as undermined when a mine brought them down), town halls falling and last stands
