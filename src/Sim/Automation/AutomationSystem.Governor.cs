@@ -192,6 +192,8 @@ public sealed partial class AutomationSystem
         if (_reports.TryGetValue(hall.Id, out var said) && said.Task == GovernorTask.Watching && said.Tick == _sim.Tick
             && NoteWaiting(hall, s, cx, cz)) saving = true;
 
+        StaffSmelter(p, hall, s, cx, cz); // a worker at the smelter while the town wants iron for its hall (AutomationSystem.GovernorGrowth.cs)
+
         TendForest(hall, s, cx, cz); // foresters while wood is short, and the den keeping the town from the woods (AutomationSystem.GovernorWood.cs)
 
         if (!saving && !(_reports.TryGetValue(hall.Id, out var now) && now.Task == GovernorTask.Saving && now.Tick == _sim.Tick))
@@ -375,6 +377,9 @@ public sealed partial class AutomationSystem
         // A smelter for the iron the town's next upgrade takes (AutomationSystem.GovernorGrowth.cs).
         if (WantsSmelterFor(p, hall, s, cx, cz) && (def = Unlocked(p, BuildingKind.Smelter)) != null && Spot(p, def, hall, mode, out x, out z))
             return (def, x, z);
+        // And, in On mode, a mine for its ore before the rest (it stands by ore beyond the settlement, see WantedBeyond).
+        if (mode == GovernorMode.On && WantsIronFor(p, hall, s, cx, cz) && WantedMine(p, hall, s, cx, cz, () => OreSpot(cx, cz)) is { Def: not null } mine)
+            return mine;
 
         bool threat =mode == GovernorMode.On && s.Workers >= ThreatWorkers && NearestThreat(p, cx, cz) != null;
         switch (focus)

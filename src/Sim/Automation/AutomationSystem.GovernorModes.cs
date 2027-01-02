@@ -156,14 +156,7 @@ public sealed partial class AutomationSystem
             && FindRoom(p, def, o.X, o.Z, OutpostSlack, out x, out z, clear ? (bx, bz) => !OnKeepClear(p, def, bx, bz) : null, growRoom: true, unpaid: true))
             return (def, x, z);
 
-        if (s.Smelter && s.Stock[(int)Good.IronOre] < SmelterOre && (def = QuarryFor(p, Good.IronOre)) != null
-            && !HasQuarryNear(p, Good.IronOre, cx, cz, GovernFar))
-        {
-            var m = def;
-            if (Ore() is { } mo && FindRoom(p, m, mo.X, mo.Z, OutpostSlack, out x, out z, clear ? (bx, bz) => !OnKeepClear(p, m, bx, bz) : null, growRoom: true, unpaid: true))
-                return (m, x, z);
-            if (Spot(p, m, hall, GovernorMode.On, out x, out z)) return (m, x, z);
-        }
+        if (WantedMine(p, hall, s, cx, cz, Ore) is { Def: not null } mine) return mine;
 
         if (s.Workers >= ThreatWorkers && NearestThreat(p, cx, cz) is { } enemy && (def = Unlocked(p, BuildingKind.ListeningPost)) != null)
         {
@@ -178,6 +171,21 @@ public sealed partial class AutomationSystem
                     return (post, x, z);
             }
         }
+        return (null, 0, 0);
+    }
+
+    /// <summary>
+    /// A mine by the nearest ore beyond the settlement (else anywhere in it) while the player's smelter is short of
+    /// ore and the town has none near, or (null, ..). <paramref name="ore"/> finds that ore, once.
+    /// </summary>
+    private (BuildingDef? Def, int X, int Z) WantedMine(int p, Building hall, Stats s, int cx, int cz, Func<(int X, int Z)?> ore)
+    {
+        if (!s.Smelter || s.Stock[(int)Good.IronOre] >= SmelterOre || QuarryFor(p, Good.IronOre) is not { } m
+            || HasQuarryNear(p, Good.IronOre, cx, cz, GovernFar)) return (null, 0, 0);
+        bool clear = Economy.HasZone(p, ZoneKind.KeepClear);
+        if (ore() is { } mo && FindRoom(p, m, mo.X, mo.Z, OutpostSlack, out int x, out int z, clear ? (bx, bz) => !OnKeepClear(p, m, bx, bz) : null, growRoom: true, unpaid: true))
+            return (m, x, z);
+        if (Spot(p, m, hall, GovernorMode.On, out x, out z)) return (m, x, z);
         return (null, 0, 0);
     }
 

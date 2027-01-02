@@ -47,8 +47,11 @@ public sealed partial class AutomationSystem
     /// <summary>Of those, workers moved off a good the town had piled up (see <see cref="EaseGlut"/>). Bookkeeping: it decides nothing.</summary>
     public int GlutMoves { get; private set; }
 
-    /// <summary>The governor of the hall, saving up for a building short of <paramref name="good"/>, moves a gatherer of its town over to it, if one is wanted there.</summary>
-    private void GatherForPlan(int p, Building hall, Good good, int cx, int cz)
+    /// <summary>
+    /// The governor of the hall, saving up for a building short of <paramref name="good"/>, moves a gatherer of its town
+    /// over to it, if one is wanted there: up to a third of the town's gatherers, or <paramref name="most"/> if given.
+    /// </summary>
+    private void GatherForPlan(int p, Building hall, Good good, int cx, int cz, int most = int.MaxValue)
     {
         int want = GatherIndex(good);
         if (want < 0 || p >= _stats.Count) return;
@@ -57,7 +60,7 @@ public sealed partial class AutomationSystem
         Span<int> on = stackalloc int[kinds];
         Span<int> pick = stackalloc int[kinds];
         int total = TownGatherers(p, hall, s, on, pick);
-        if (on[want] >= Math.Max(PlanGatherers, (total + 2) / 3)) return;
+        if (on[want] >= Math.Min(most, Math.Max(PlanGatherers, (total + 2) / 3))) return;
 
         // From the good with the most gatherers on it that has one to spare.
         int from = -1;
