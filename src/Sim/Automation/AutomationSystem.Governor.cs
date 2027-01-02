@@ -367,7 +367,7 @@ public sealed partial class AutomationSystem
             return (def, x, z);
         if (WantedFoodHut(p, hall, mode, s, cx, cz) is { Def: not null } hut) return hut; // food without farms (AutomationSystem.GovernorFood.cs)
         if (WantedForest(p, hall, mode, s, cx, cz) is { Def: not null } forest) return forest; // wood grown at home (AutomationSystem.GovernorWood.cs)
-        if (WantsQuarry(p, s, cx, cz, StoneWanted(p, hall, s, cx, cz)) && (def = QuarryFor(p, Good.Stone)) != null && Spot(p, def, hall, mode, out x, out z))
+        if (WantsQuarry(p, s, cx, cz, StoneWanted(p, hall, s, cx, cz), StoneAhead(p, hall)) && (def = QuarryFor(p, Good.Stone)) != null && Spot(p, def, hall, mode, out x, out z))
             return (def, x, z);
         if (WantedCamp(p, mode, cx, cz) is { Def: not null } c) return c; // a storehouse by far work (AutomationSystem.GovernorCamps.cs)
         // A smelter for the iron the town's next upgrade takes (AutomationSystem.GovernorGrowth.cs).

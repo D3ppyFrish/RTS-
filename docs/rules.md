@@ -1722,6 +1722,12 @@ its commands played back ends the same. An order of the player's always comes fi
   farmer, or one gathering block by block) off a good the town holds 2,000 or more of (`Glut`) to the good most
   needed, while that good is under 500: the first, most needed first, with a free quarry or a block in reach. Once
   food runs under 1,000 the farms fill again. First guesses for playtesting.
+  **Quarries for the hall** (issues #726 and #51, `AutomationSystem.GovernorWalls.cs`, `GovernorPlentyTests`,
+  `GovernorGrowthTests`): a governed town with 8 workers (`QuarryWorkers`) and less stone than its hall's next tier
+  takes puts up its first stone quarry while it is still filling up, so stone is coming in by the time it saves for
+  the upgrade (not while the hall is being upgraded). While it saves for an upgrade short of stone it puts up a
+  second as soon as the first is built (`SavingQuarries`), worked or not, and a third (`GoalQuarries`) once every
+  quarry it has is fully worked, while all their places come to no more than a third of its workers.
   **Walls** (issue #317, `AutomationSystem.GovernorWalls.cs`): once a Defence governor wants nothing else
   (its barracks and watchtowers are up) and you have 12 workers, it walls the town: a square 28 columns out
   from the hall's middle, just outside the town, so nothing it builds stands in the way. It lays a side at a

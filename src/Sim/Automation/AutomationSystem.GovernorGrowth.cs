@@ -19,7 +19,11 @@ namespace Rts.Sim.Automation;
 ///   workers can gather themselves (or the player already holds) are saved for, so it never waits on cut stone it
 ///   cannot make. It is no saving for a building: soldiers still train meanwhile.
 /// - **Stone for it**: a stone quarry is wanted while the town holds less stone than that upgrade takes, not only
-///   while it holds less than <see cref="QuarryStone"/>.
+///   while it holds less than <see cref="QuarryStone"/>. The first goes up before the town is staffed, once it has
+///   <see cref="QuarryWorkers"/> workers and less stone than its hall's next tier takes (see <see cref="StoneAhead"/>),
+///   and a second as soon as the first is built while the town saves (<see cref="SavingQuarries"/>), worked or not
+///   (issue #51: playing twelve seeds, stone sat at 44 from minute 3 until the town was staffed near minute 9, and the
+///   second quarry waited until the first had all three quarrymen, so most great halls went up between minutes 14 and 17).
 /// - **The tech for it**: the next tier of the town hall that waits on a tech (Masonry, for the castle keep) is the
 ///   last thing a governor's research advice names (see <see cref="Recommend"/>), so a governor that may research gets it.
 /// - **Iron for it** (found playtesting: a town with its great hall sat "Watching" for the rest of the match, its 30
@@ -77,6 +81,20 @@ public sealed partial class AutomationSystem
         if (UpgradeGoal(p, hall, s, cx, cz) is not (_, { } to)) return 0;
         int n = 0;
         foreach (var c in to.Cost)
+            if (c.Good == Good.Stone) n += c.Amount + Economy.Reserve(p, Good.Stone);
+        return n;
+    }
+
+    /// <summary>
+    /// Stone the hall's next tier takes (with the reserve), if the player may build it: while the town is still filling
+    /// up, its first quarry goes up for this, so stone is coming in by the time the town saves for the upgrade (issue #51).
+    /// None while the hall is being upgraded: the goods just paid for it are not yet to be made up.
+    /// </summary>
+    private int StoneAhead(int p, Building hall)
+    {
+        if (hall.Upgrade != null || hall.Def.Upgrade is not { } next || !Economy.Unlocked(p, next)) return 0;
+        int n = 0;
+        foreach (var c in next.Cost)
             if (c.Good == Good.Stone) n += c.Amount + Economy.Reserve(p, Good.Stone);
         return n;
     }
