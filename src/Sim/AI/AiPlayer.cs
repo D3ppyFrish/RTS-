@@ -382,6 +382,7 @@ public sealed partial class AiPlayer
             Bell(sim, hall, issue); // the Settlers' watch bell when the town is overrun (AiPlayer.Bell.cs)
             SearchForSkinchangers(sim, issue); // soldiers sent to look where mischief was done (AiPlayer.Skinchangers.cs)
             Molt(sim, hall, issue);
+            if (Smart) GrandSpells(sim, raw); // its grand spell first, before smaller spells spend the mana (AiPlayer.GrandSpells.cs)
             Smoke(sim, hall, issue);
             Caltrops(sim, issue); // Clan Kage's caltrops before rival fighters coming at them (AiPlayer.Caltrops.cs)
             Glamour(sim, issue); // the Fey's illusions (AiPlayer.Glamour.cs)

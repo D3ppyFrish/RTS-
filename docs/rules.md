@@ -7374,6 +7374,51 @@ charged a hint points at the button, and the first time a rival's power comes do
 both are in the Encyclopedia's Guide. In test mode the "Charge power" buttons on the Cheats tab fill one at once.
 Tests in `tests/Sim.Tests/PowerTests.cs`; screenshots from `scripts/ui-powers-screenshots.sh`.
 
+## Grand spells
+
+`src/Sim/Units/GrandSpellSystem.cs`: each faction has one rare, very costly spell of its own (`"grandSpell"` in
+`data/factions.json`, `GrandSpellDef`), cast from a caster's own magic to turn a battle. Unlike a faction power,
+which play charges, a grand spell is bought with mana (souls for the Gravebound), and it is what a side that has
+banked hundreds of mana spends it on.
+
+- **When**: once the match is 6 minutes old and you have the mana and a caster (a unit with the caster role, or for
+  the Deepfolk a spitter), the grand spell button on the top bar lights up (Ctrl+Shift+G). Click it, then a spot you
+  see within 24 columns of one of your casters.
+- **The ritual**: the nearest caster channels the spell for 3 to 5 seconds (`channel`), held where it stands, and every
+  player sees its ring on the ground and the caster's light, its name in an alert. The enemy can get out of the
+  ring, or go for the caster: soldiers of every side weigh a channelling enemy caster heavily as a target.
+- **Broken**: if the caster dies, is put to sleep, frozen, knocked down, staggered, taken prisoner, breaks and runs or
+  goes aboard a ship before the spell lands, the ritual is broken: half the mana comes back and the spell waits 10
+  seconds.
+- **The wait**: once it lands the spell waits 2 to 3 minutes (`wait`) before it can be cast again.
+- **Auto-cast**: the Auto switch beside the button (Ctrl+Shift+H) casts it by itself when it is ready, on the biggest
+  crowd of enemy fighters in a caster's reach (at least 6; for a spell that helps your own side, at least 4 of yours
+  in a fight). Computer players from Easy up cast theirs the same way, Normal and Hard waiting for a bigger fight
+  (9 enemy fighters, 6 of theirs). While theirs is ready or nearly so they keep its cost back rather than spending
+  that mana on lesser things. From Normal up they answer a rival's ritual: up to 6 of their nearest fighters within 18
+  columns go for the caster, and the rest walk out of a ring that would strike them.
+
+The spells (radius in columns round the spot, cost in mana):
+
+| Faction | Spell | Cost | What it does |
+| --- | --- | --- | --- |
+| Settlers | Meteor Storm (9) | 300 | 12 burning stones fall over 6 seconds, each dealing 45 to the enemies where it lands, throwing them down and leaving a crater |
+| Orcs | Call of the Wild (6) | 300 | 3 trolls burst up out of the ground, dealing 25 to the enemies over them, and fight for the clan for 45 seconds |
+| Deepfolk | Acid Rain (8) | 250 | For 10 seconds the enemies under the cloud take 8 a second and are corroded, every hit on them landing 40% harder |
+| Elves | Grasp of the Old Wood (10) | 300 | Every enemy on dry ground in it is held fast for 8 seconds, thorns cutting them 5 a second; heroes, machines and anything in water tear free |
+| Dwarves | The Great Rune (10) | 300 | For 25 seconds your units under the rune take half from every blow and shot |
+| Reptilians | Marsh Storm (10) | 300 | 10 bolts strike the enemies in it over 6 seconds, 40 each and a jolt that stuns, running on at 60% to every enemy wading within 5 columns |
+| Clan Kage | Mark of a Thousand Blades (12) | 250 | For 15 seconds every enemy in it takes 60% more from the clan, whose fighters go for the marked first |
+| Fey | The Wild Hunt Rides (10) | 500 | 8 wild huntsmen ride out of the air and fight for 45 seconds; every enemy there loses 30 morale |
+| Gravebound | The Reaping (9) | 250 souls | Every living enemy in it loses 35 hit points, the Gravebound's dead there are mended as much, and up to 10 of those it kills rise as skeletons for 45 seconds |
+
+In the game the caster raises its staff in a circle of runes, a beam of light climbing from it, and the ring at the
+spot shows the spell's colour; each spell has its own look (stones streaking down and bursting, bolts and their
+forks over the water, a green cloud and its rain, roots and thorns, the glowing rune, red marks over the doomed,
+the hunt riding in, life drawn out of the struck). In test mode the "Grand spell ready" buttons on the Cheats tab
+ready one with the mana at once. Tests in `tests/Sim.Tests/GrandSpellTests.cs`; screenshots from
+`scripts/ui-grandspell-screenshots.sh`.
+
 ## Terrain magic
 
 `src/Sim/Units/SpellSystem.cs`: spells that reshape the ground, made of the same blocks digging and building
