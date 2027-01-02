@@ -46,7 +46,9 @@ public partial class UnitRenderer
         /// <summary>The building the torch is for, and where on it that is to land.</summary>
         public int Mark;
         public Vector3 To;
-        public float Kindle, KickAt, Kick, Search, SearchAt, Found, Pry, PryAt, PryTurn, Duck, Watch, Stretch;
+        public float Kindle, KickAt, Kick, Search, SearchAt, Found, Pry, PryAt, PryTurn, Near, Duck, Watch, Stretch;
+        /// <summary>From where it stands by the rules to where it kneels at a chest's lid (metres).</summary>
+        public Vector3 PryGo;
         public Pastime Act;
         public float Timer, For, Turn;
         public int With;
@@ -125,7 +127,7 @@ public partial class UnitRenderer
         foreach (var ruin in _sim.Ruins.Ruins)
             if (ruin.Searched && _sim.Tick - ruin.SearchedAt < 3.4 * Simulation.TicksPerSecond) _finders.Add(ruin.Finder);
         foreach (var mo in _sim.Monsters.ChestMoments)
-            if (mo.Kind == ChestMomentKind.Opened && _sim.Tick - mo.Tick is > 6 and < (long)(3.4 * Simulation.TicksPerSecond)) _finders.Add(mo.Other);
+            if (mo.Kind == ChestMomentKind.Opened && _sim.Tick - mo.Tick < 3.4 * Simulation.TicksPerSecond) _finders.Add(mo.Other);
     }
 
     private void Holds(HeldThing what, int id, float much, Vector3 way, float size, Vector3 going = default, BodyPart part = default, float hurl = 0f, bool weapon = false)
@@ -153,10 +155,10 @@ public partial class UnitRenderer
     }
 
     /// <summary>
-    /// What unit <paramref name="i"/>, standing at <paramref name="at"/> (metres), does between blows, moved on by
+    /// What unit <paramref name="i"/>, standing at <paramref name="at"/> (metres, a step nearer to what it works at), does between blows, moved on by
     /// <paramref name="delta"/> seconds. <paramref name="busy"/>: on the ground, on a ladder, held fast, running for its life.
     /// </summary>
-    private void ChoreMotion(int i, int id, UnitDef def, string model, Vector3 at, ref float yaw, float pace, float fight, float delta, float alpha, bool busy, ref DetailedUnits.Motion mo)
+    private void ChoreMotion(int i, int id, UnitDef def, string model, ref Vector3 at, ref float yaw, float pace, float fight, float delta, float alpha, bool busy, ref DetailedUnits.Motion mo)
     {
         mo.Chore = default;
         mo.Leisure = default;
@@ -195,7 +197,7 @@ public partial class UnitRenderer
         if (d.Kindle > 0f) Holds(HeldThing.Torch, id, Math.Min(1f, d.Kindle * 2f), ahead, size, hurl: -1f);
 
         Searches(i, id, model, at, ahead, size, now, delta, idle && !binding, ref d);
-        Pries(i, id, at, ahead, size, now, delta, stands && fight < 0.05f && !binding, ref yaw, ref d);
+        Pries(i, id, ref at, size, now, delta, stands && fight < 0.05f && !binding, ref yaw, ref d);
 
         // On a wall, a bow or a crossbow in hand: down behind the stones with it while it is loaded, and up for the shot.
         bool ducks = stands && def.IsRanged && fight > 0.5f && mo.Period > 1.1f && mo.Until > 0.72f && mo.Since > 0.22f && _sim.Economy.WallUnder(i) is { Def.Walkway: true };
@@ -381,8 +383,11 @@ public partial class UnitRenderer
 
     // ---- Chests -------------------------------------------------------------------------------------------
 
+    /// <summary>How far from the middle of a chest one kneels to have its hands on the lid (metres, for one of a man's size).</summary>
+    private const float LidFrom = 0.50f;
+
     /// <summary>A treasure chest's lid heaved at by one of those sent to open it, the others standing by.</summary>
-    private void Pries(int i, int id, Vector3 at, Vector3 ahead, float size, float now, float delta, bool may, ref float yaw, ref Doing d)
+    private void Pries(int i, int id, ref Vector3 at, float size, float now, float delta, bool may, ref float yaw, ref Doing d)
     {
         bool pries = false;
         int k = may && _sim.Units.Order[i] == UnitOrder.Idle && d.Found <= 0f ? _sim.Monsters.OpeningChest(i) : -1;
@@ -394,9 +399,12 @@ public partial class UnitRenderer
             {
                 pries = true;
                 _pried.Add(k);
-                if (to.Length() > 0.1f) d.PryTurn = Mathf.Wrap(MathF.Atan2(to.X, to.Z) - yaw, -MathF.PI, MathF.PI);
+                if (to.Length() > 0.1f) (d.PryTurn, d.PryGo) = (Mathf.Wrap(MathF.Atan2(to.X, to.Z) - yaw, -MathF.PI, MathF.PI), to.Normalized() * (to.Length() - LidFrom * size));
             }
         }
+        // Up to the lid as it goes down on its knee, and there until it is off.
+        d.Near = may ? Mathf.MoveToward(d.Near, pries || d.Found > 0f ? 1f : 0f, delta * (pries ? 2.6f : 1.1f)) : Mathf.MoveToward(d.Near, 0f, delta * 3f);
+        if (d.Near > 0f) at += d.PryGo * Mathf.SmoothStep(0f, 1f, d.Near);
         d.Pry = Mathf.MoveToward(d.Pry, pries ? 1f : 0f, delta * 3.2f);
         if (d.Pry <= 0f) return;
         yaw += d.PryTurn * Mathf.SmoothStep(0f, 1f, Math.Min(1f, d.Pry * 1.4f));
