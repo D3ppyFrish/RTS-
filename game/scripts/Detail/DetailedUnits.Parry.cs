@@ -17,15 +17,20 @@ public partial class DetailedUnits
     /// What a model fights with, for working out where two weapons meet: a weapon in its hand that it swings or
     /// thrusts (<see cref="Rod"/>), a shield on its arm, how tall it stands, how long its weapon arm is and how far
     /// its weapon reaches from the grip (metres), which side its weapon arm is on (-1 or 1 along its own x), and its
-    /// weapon shoulder up from its feet and out from its middle (metres).
+    /// weapon shoulder up from its feet and out from its middle (metres). One in the saddle
+    /// (<see cref="Mounted"/>) is that from the saddle up: as tall as it would stand, lifted
+    /// <see cref="Lift"/> off the ground and sitting <see cref="Ahead"/> of its mount's middle (metres), with a lance
+    /// (<see cref="Lance"/>) or something it cuts with.
     /// </summary>
-    public readonly record struct Fighter(bool Rod, bool Shield, float Height, float Arm, float Reach, float Side, float ShoulderUp, float ShoulderOut);
+    public readonly record struct Fighter(bool Rod, bool Shield, float Height, float Arm, float Reach, float Side, float ShoulderUp, float ShoulderOut,
+        float Lift = 0f, float Ahead = 0f, bool Mounted = false, bool Lance = false);
 
     private static readonly Dictionary<string, Fighter?> Fighters = new();
 
     /// <summary>
-    /// What <paramref name="model"/> fights with; false for a model with no bones of a person's (a beast, a machine, a
-    /// model drawn stiff-limbed or on all fours), which neither wards a blow off nor has its own stopped.
+    /// What <paramref name="model"/> fights with; false for a model with no bones of a person's (a beast without a rider
+    /// whose arms are its own, a machine, a model drawn stiff-limbed or on all fours), which neither wards a blow off nor
+    /// has its own stopped.
     /// </summary>
     public static bool FighterOf(string model, out Fighter fighter)
     {
@@ -41,6 +46,7 @@ public partial class DetailedUnits
                 found = new Fighter(s.Item[w] == Held.Rod, shield, s.Height * u, arm * u, s.ItemReach[w] * u, SideOf(w),
                     s.Shoulder[w].Y * u, Math.Abs(s.Shoulder[w].X) * u);
             }
+            else if (def?.Beast is { } beast) found = FromTheSaddle(beast);
             Fighters[model] = found;
         }
         fighter = found ?? default;

@@ -56,6 +56,7 @@ scripts/ui-ramp-screenshots.sh        # scripted ramp: a ramp drawn up a cliff, 
 scripts/ui-climbers-screenshots.sh    # scripted climbing: soldiers drawn going up a ladder, archers to their posts and down, a jump off a ledge
 scripts/ui-arrivals-screenshots.sh    # scripted arrivals: recruits out of a door that opens, skeletons and a treant out of the ground, knights made, a jump aboard and ashore; none with --arrivals=off
 scripts/ui-trades-screenshots.sh      # scripted trades: farmers mowing and hoeing, craftsmen at the benches, fishers, quarrymen and foresters out at their posts
+scripts/ui-cavalry-screenshots.sh     # scripted cavalry: lancers charging knights, outriders with sabres, the Orcs' riders, each with arms of its own; none with --rider-arms=off
 scripts/ui-chores-screenshots.sh      # scripted soldiers between fights: torches thrown at houses, a ruin gone over, wounds bound, standing easy; none with --chores=off
 scripts/ui-wading-screenshots.sh      # scripted wading: soldiers drawn wading a channel, a scale guard and merfolk swimming it, a fight in the water
 scripts/ui-sailing-screenshots.sh     # scripted ships under way: sails going up and furled, a bombard loaded and fired, a net cast and hauled, ships foundering
@@ -874,8 +875,8 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   shield where the shield arm really holds it, and a thrust warded with a sword is swept out past the flank; a
   blow may be drawn up to 6 ticks early to meet one coming the other way. Where steel meets steel sparks fly
   and it rings; where either is wood (a spear's shaft, a staff, a hide shield) it knocks and throws splinters
-  (`CombatRenderer.Clashes.cs`; which is which is a table by unit in `WeaponOf` and `SteelShield`). Riders
-  strike as they did, but a shield on foot catches their blows too. A combo move's blow (a finisher, a
+  (`CombatRenderer.Clashes.cs`; which is which is a table by unit in `WeaponOf` and `SteelShield`). Riders'
+  blows are stopped and ward off others' the same way, from the saddle (see *Riders' arms* below). A combo move's blow (a finisher, a
   pincer's, a charge checked on a spear) always gets through here and is drawn by the combo's own effects
   (`ComboBlow`; `CombatRenderer.Teamwork.cs`). `--parries=off` draws every blow getting
   through; `blows_through`, `blows_parried`, `blows_shielded`, `blows_clashed`, `clash_sparks`, `clash_knocks`
@@ -1624,12 +1625,12 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `killkraken` put it through all of it, and `scripts/ui-kraken-screenshots.sh` checks it.
 - **Riders and centaurs** are beasts too. A mounted unit is one model, horse and rider; `scripts/rig-beast.py`
   tells the two apart for the models with `rider` in `BEASTS` (the rider, lancer, horselord, outrider, grave
-  rider, the Sandwolves' captain, lancer and outrider, the wolf rider, tusker and wild huntsman): the rider is
+  rider, the Sandwolves' captain, lancer and outrider, the wolf rider, the Orcs' own rider, tusker and wild huntsman): the rider is
   the highest thick thing over the back, followed down to where it sits (`find_rider`); what it holds goes with
   it (a spear a hair off its hand, a raised sword arm, a cloak), and what both touch (reins, a cloak lying on the
   horse) is shared out along its length. The mount is then rigged as any beast, with its back bending behind
-  the saddle, and the rider gets two bones more: its body with all it holds, turning where it sits, and its
-  head (yellow and red on the map). Its legs stay part of the mount, which they grip. In the game the mount
+  the saddle, and the rider gets two bones more, its body, turning where it sits, and its head (yellow and red
+  on the map), and five for its arms. Its legs stay part of the mount, which they grip. In the game the mount
   moves as a beast does and the rider rides it: it keeps itself upright for the most part as the mount rocks,
   lunges and rears under it (`RiderKeeps`), leans forward into a canter and a gallop, gives with each beat of
   the gait, and looks about on its own when standing, while a horse with a rider up paws the ground instead of
@@ -1651,6 +1652,28 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   turns side on and leans back to draw (`BeastBlow.Loose`). `print` adds `beast_riders` and `centaurs` (those drawn on
   their bones in the last frame) and `rider_blows` and `centaur_blows` (frames one was drawn in a blow); the
   beasts script has a lancer, a wolf rider and a centaur lancer in its fight and its paces.
+- **Riders' arms** (`Detail/DetailedUnits.Saddle.cs`, `Detail/DetailedUnits.Sabres.cs`): a rider used to be one piece
+  from the saddle up, so a lance went where its chest went and nobody on a horse could lift a hand. Now each has two
+  arms of two bones and its weapon in the hand of one (`BeastBone.RiderArm` to `RiderOffFore`). A rider is small and
+  its arms lie along its body, its cloak and its mount's neck, so `scripts/rig-beast.py` is told where they are
+  (`ARMS`: shoulder, elbow and hand of each, both ends of what is held, its shield or its reins) and cuts them out of the mesh, closing
+  the holes this leaves (`find_arms`). In the game they are posed by the same numbers and springs as the arms of those
+  on foot, in the frame of the saddle. A lance is carried upright at a walk, comes down as the mount gathers speed and
+  is couched in the charge; in close it is stabbed from under the arm, down over the shoulder or leaning out low. A
+  blade is cut down on its own side with the rider leaning out after it, brought back across the mount's neck, or
+  swung from standing in the stirrups, while the mount turns its weapon side to the foe. Riders raise their shields,
+  ward blows off and have their own caught on shields, warded off and met in the air, with the same sparks and knocks
+  as on foot (`FromTheSaddle`, `DetailedUnits.Parry.cs`). Between fights they rest the weapon, pat the mount's neck
+  and look about; over a foe they have brought down they hold the weapon high, when their nerve is gone they cling to
+  the mount's neck, and dying their arms go slack. The **outriders**, modelled with empty hands, wear a **sabre** at
+  the hip: they draw it when they close with somebody and sheathe it a couple of seconds after the last blow. The
+  **Orcs' own rider** was the last soldier still drawn in blocks; `scripts/restyle/orc_rider.py` makes it from the
+  tusker, on a younger, greyer boar with shorter tusks. All of it is a look. `--rider-arms=off` has riders in one
+  piece again, `--sabres=off` leaves the outriders' hands empty, and `--lab=charge:MODELS` puts a row through a charge
+  and the blows after it. `print` adds `rider_arms` (riders drawn with arms of their own in the last frame), the
+  frames one was drawn with its weapon levelled in a charge (`rider_charges`), cutting (`rider_cuts`), stabbing
+  (`rider_stabs`), warding (`rider_wards`) and having a blow stopped (`rider_stops`), and `sabres_drawn` and
+  `sabres_sheathed`; `scripts/ui-cavalry-screenshots.sh` checks them.
 - **The one on two legs**: the raptor under its rider runs on its hind legs. `scripts/rig-beast.py` (`arms` in
   `BEASTS`) finds two feet on the ground, one a side, and rigs them as the hind legs; its forelegs are its arms,
   each followed up from where its claws hang in front of the toes, in two bones as a leg is, and the lizard on its

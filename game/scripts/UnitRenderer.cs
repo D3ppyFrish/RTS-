@@ -134,7 +134,8 @@ public partial class UnitRenderer : Node3D
     /// <summary>
     /// A model put through its motions where it stands (--poses, --falls, --lab): scenery, to look at how units move.
     /// <see cref="Mode"/>: "strike" strikes over and over, a blow every <see cref="Period"/> seconds, one with a
-    /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot;
+    /// <see cref="Shield"/> blocking a blow between its own (issue #352); "charge" has a rider ride a foe down, strike
+    /// three times and raise its weapon over it; "idle" stands; "walk" walks on the spot;
     /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "trades" works at every trade in turn, its tool over its shoulder between them; "hunt" stalks, shoots, and shoulders a deer and bears it off; "climb" goes up a face, over the edge and
     /// back down off it; "wade" goes through water to its waist and "swim" lies down in it and swims, both now and then
     /// standing still (there is no water to see); "drift" is a shade's way of going; "hurt" is wounded, each in the row somewhere else;
@@ -1467,6 +1468,9 @@ void fragment() {
                 mo.Stride = _strideById[id];
                 mo.Speed = _speedById[id] * bs;
                 mo.Fight = fight;
+                // A rider running down its foe: its lance comes down as its mount gathers speed (CombatSystem.Charges.cs).
+                float running = def.Role == UnitRole.Cavalry ? _sim.Combat.GallopOf(i) / (float)CombatSystem.GallopPercent : 0f;
+                mo.Charge = Mathf.MoveToward(mo.Charge, Mathf.SmoothStep(0.2f, 0.75f, running), delta * (running > 0f ? 2.5f : 4f));
                 mo.Death = null;
                 mo.Down = null;
                 mo.Burden = DetailedUnits.Burden.None;
@@ -2049,6 +2053,22 @@ void fragment() {
                 float lying = u < 1f ? 0f : u < 7f ? u - 1f : Math.Max(0f, down - (u - 7f) * 0.9f);
                 if (lying > 0f) (mo.Asleep, mo.Death) = (true, new DetailedUnits.Death(lying, false, p.Kind != 1, false));
                 return (mo, 0);
+            }
+            case "charge":
+            {
+                // A rider gathering speed, its lance coming down, in among its foes, two blows more and the last of them, and off again.
+                float u = Mathf.PosMod(t, 9f), far = ChunkMesher.BlockSize;
+                mo.Stride = 1f - Mathf.SmoothStep(4f, 4.2f, u) + Mathf.SmoothStep(8.2f, 8.5f, u);
+                mo.Speed = far * (Mathf.Lerp(3f, 8f, Mathf.SmoothStep(0.2f, 1.2f, u)) + 3f * Mathf.SmoothStep(1.6f, 2.6f, u)) * mo.Stride;
+                mo.Charge = Mathf.SmoothStep(1.8f, 2.7f, u) * (1f - Mathf.SmoothStep(4f, 4.2f, u));
+                mo.Fight = Mathf.SmoothStep(3.75f, 3.95f, u) * (1f - Mathf.SmoothStep(6.3f, 6.6f, u));
+                mo.Blow = u < 4f ? 0 : u < 5f ? 1 : u < 6f ? 2 : 3;
+                mo.Finisher = 3;
+                mo.Period = 1f;
+                mo.Since = u < 4f ? 100f : u - (3f + mo.Blow);
+                mo.Until = u < 6f ? 4f + mo.Blow - u : 0f;
+                mo.Flourish = Flourishing(u - 6f);
+                return (mo, (int)MathF.Floor(t / 9f));
             }
             case "paces":
             {
