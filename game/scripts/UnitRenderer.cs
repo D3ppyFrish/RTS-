@@ -1080,6 +1080,7 @@ void fragment() {
         FindDowns();
         FindFrights();
         FindAils();
+        FindChores();
         FindSnares();
         FindRooters();
         FindArrivals();
@@ -1608,6 +1609,7 @@ void fragment() {
                 ClimbMotion(climb, at.Y, model, ref mo);
                 ArrivalMotion(climb, ref mo);
                 AilMotion(i, id, def, model, at, yaw, delta, alpha, down != null || mo.Asleep || mo.Jelly.Held || mo.Tumble > 0f || mo.Climb.Grip > 0f || mo.Kneel > 0f || u.Frozen[i] > 0 || u.Aboard[i] != 0, ref mo);
+                ChoreMotion(i, id, def, model, ref at, ref yaw, pace, fight, delta, alpha, down != null || mo.Asleep || mo.Jelly.Held || mo.Tumble > 0f || mo.Climb.Grip > 0f || mo.Kneel > 0f || snare.Any || mo.Fly > 0.05f || u.Frozen[i] > 0 || u.Aboard[i] != 0, ref mo);
                 TailMotion(i, id, yaw, alpha, team, ref mo);
                 HiveMotion(i, id, alpha, model, yaw, team, ref at, ref mo);
                 RootMotion(i, id, def, model, at, yaw, pace, delta, climb != null || down != null || mo.Asleep || snare.Any || u.Aboard[i] != 0, drawnBefore, ref mo);
@@ -1961,6 +1963,10 @@ void fragment() {
             case "hive":
                 // Up out of the ground, then out of its old shell (UnitRenderer.Hive.cs).
                 LabHive(t, in p, k, ref mo);
+                return (mo, 0);
+            case "chores":
+                // A wound bound, a torch thrown, a door kicked in and the rest, one after the other (UnitRenderer.Chores.cs).
+                LabChore(t, k, p.Model, p.At, p.Yaw, ref mo);
                 return (mo, 0);
             case "ail":
                 // Off balance, winded, sick, cold and blinded, one after the other in the row (UnitRenderer.Ails.cs).

@@ -61,6 +61,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 3 ] || fail "expected 3 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" chests_shut)" -ge 2 ] || fail "the two chests do not both stand shut: ${UI[0]}"
 [ "$(field "${UI[2]}" chests_opened)" -ge 1 ] || fail "nobody opened the real chest: ${UI[2]}"
+[ "$(field "${UI[2]}" chest_heaves)" -ge 1 ] && [ "$(field "${UI[2]}" finds_held_up)" -ge 1 ] || fail "nobody was seen heaving at the lid or holding up the gold: ${UI[2]}"
 [ "$(field "${UI[2]}" mimic_bites)" -ge 1 ] || fail "the mimic never bit anyone: ${UI[2]}"
 for f in posing opened bite hoard; do [ -f "$OUT/ui-mimic-$f.png" ] || fail "missing ui-mimic-$f.png"; done
 echo "UI mimic screenshot test OK: $OUT"
