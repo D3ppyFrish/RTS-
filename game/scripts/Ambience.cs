@@ -453,6 +453,20 @@ public partial class Ambience : Node3D
                 _wells.Add((new Vector3(b.X + def.SizeX / 2f, b.Y + def.WallHeight, b.Z + def.SizeZ / 2f) * Bs, def.SizeX, def.SizeZ));
                 continue;
             }
+            if (def.Smudge > 0)
+            {
+                // A smudge fire (WorldEventSystem.Locusts.cs): banked to a wisp, or with a swarm about lit, low flames
+                // under thick rolling smoke off every side of the heap.
+                var heap = new Vector3(b.X + def.SizeX / 2f, b.Y + def.WallHeight, b.Z + def.SizeZ / 2f) * Bs;
+                if (!_sim.Happenings.Smoking(b) || storm) _chimneys.Add((heap, 0.3f, seed));
+                else
+                {
+                    _fires.Add((heap, 0.5f, seed));
+                    for (int k = 0; k < 4; k++)
+                        _chimneys.Add((heap + new Vector3((k % 2 - 0.5f) * 0.9f, 0.1f * k, (k / 2 - 0.5f) * 0.9f) * Bs, 1.6f, (seed + 0.27f * k) % 1f));
+                }
+                continue;
+            }
             if (def.Kind == BuildingKind.Light)
             {
                 var top = new Vector3(b.X + def.SizeX / 2f, b.Y + def.WallHeight, b.Z + def.SizeZ / 2f) * Bs; // the middle, on bigger fire pits

@@ -46,7 +46,7 @@ public class WorldEventTests
     public void TheEventsAreData()
     {
         var db = ContentDb.Default;
-        Assert.Equal(new[] { "great_starfall", "great_migration", "blood_moon", "travelling_fair", "treasure_wreck" }, db.WorldEvents.Select(e => e.Id));
+        Assert.Equal(new[] { "great_starfall", "great_migration", "blood_moon", "travelling_fair", "treasure_wreck", "locust_swarm" }, db.WorldEvents.Select(e => e.Id));
         var herd = db.WorldEvents.First(e => e.Kind == WorldEventKind.Migration);
         Assert.Equal("elk", herd.Beast!.Id);
         Assert.NotEmpty(herd.Beast.Bounty);

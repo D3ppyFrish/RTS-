@@ -53,6 +53,7 @@ namespace Rts.Game;
 ///   surrender [rivals]           you give up the match, or with "rivals" every other player in it does
 ///   tree X,Z [KIND]   test mode: grow a tree (broadleaf, or that kind) on column (X, Z)
 ///   building ID X,Z [OWNER]   test mode: put down that building, finished, for OWNER (you), its corner at column (X, Z)
+///                        ("eventDX,DZ" for X,Z: that far off the world event coming or on)
 ///   site ID X,Z          all your workers start building that building, its corner at column (X, Z)
 ///   repair X,Z           all your workers mend the building on column (X, Z)
 ///   upgrade X,Z          all your workers make the building on column (X, Z) into the next of its kind, paid for
@@ -62,7 +63,7 @@ namespace Rts.Game;
 ///                                     along it (0 the first; the row's middle without), HEIGHT metres up it (0.5)
 ///   lookomen [YAW PITCH DISTANCE]   move the camera focus to where the latest omen of the waking is
 ///   lookevent [YAW PITCH DISTANCE]  move the camera focus to where the world event coming or on is (its star's
-///                        crater, the fair, the herd's first elk)
+///                        crater, the fair, the herd's first elk, a locust swarm's cloud)
 ///   lookwave [YAW PITCH DISTANCE]   move the camera focus to where Survival's next wave comes from, once told of it
 ///                        (else to the first monster of the last wave out)
 ///   hintsseen ID,ID      count those first-time hints seen already, so they never show
@@ -1596,7 +1597,9 @@ public sealed class InputScript
                 // (SandboxSystem.Building); with TOX,TOZ one in every column from X,Z to there, as a wall is laid.
                 var sim = main.Sim;
                 if (sim == null || parts.Length < 3) return true;
-                var from = Point(parts[2]);
+                // "eventDX,DZ" for X,Z: that far off the world event coming or on (where a locust swarm rises).
+                var from = parts[2].StartsWith("event") && sim.Happenings.Current is { X: >= 0 } at
+                    ? Point(parts[2][5..]) + new Vector2(at.X, at.Z) : Point(parts[2]);
                 int owner = parts.Length > 3 ? int.Parse(parts[3], CultureInfo.InvariantCulture) : PlayerControl.LocalPlayer;
                 var to = parts.Length > 4 ? Point(parts[4]) : from;
                 for (int x = (int)Math.Min(from.X, to.X); x <= (int)Math.Max(from.X, to.X); x++)
@@ -1783,6 +1786,7 @@ public sealed class InputScript
                 // The camera on the world event coming or on: where its star falls, the fair, the herd's first elk.
                 if (main.Sim?.Happenings.Current is not { } we) return true;
                 int ex = we.X, ez = we.Z;
+                if (we.On && we.Swarm64X >= 0) (ex, ez) = (we.SwarmX, we.SwarmZ); // a locust swarm's cloud
                 if (we.Herd.Count > 0 && main.Sim.Units.IndexOf(we.Herd[0]) is int hi and >= 0)
                     (ex, ez) = (main.Sim.Units.X[hi].FloorToInt(), main.Sim.Units.Z[hi].FloorToInt());
                 if (ex < 0) return true;

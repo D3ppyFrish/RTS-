@@ -221,6 +221,8 @@ public enum Loop
     Town,
     /// <summary>The roar of a great host fighting: many voices yelling and a sea of steel, far off; swells with how many are in the fight.</summary>
     Roar,
+    /// <summary>A locust swarm overhead: the drone of a million wings, rising and falling as the cloud churns.</summary>
+    Swarm,
 }
 
 /// <summary>
@@ -1597,6 +1599,25 @@ public static class SoundBank
                     float at = (float)rng.NextDouble() * (seconds - 0.05f);
                     var pop = Synth.BandPass(Synth.Noise(rng, 0.04f, 0, 0.0003f, 0.003f + 0.006f * (float)rng.NextDouble()), 900 + 3000 * (float)rng.NextDouble(), 1.5f);
                     Synth.Mix(b, pop, 0.4f + 1.4f * (float)rng.NextDouble() * (float)rng.NextDouble(), at);
+                }
+                return b;
+            }
+            case Loop.Swarm:
+            {
+                // Many wings at once: detuned buzzing tones beating against each other, under a rough hiss, the whole
+                // swelling and falling as the cloud churns.
+                var b = Synth.Buffer(seconds);
+                for (int k = 0; k < 14; k++)
+                {
+                    float f = 150 + 140 * (float)rng.NextDouble();
+                    Synth.Saw(b, 0, f, f * (0.97f + 0.06f * (float)rng.NextDouble()), 0.05f, 0.5f, seconds - 1f, 0.5f, 0.02f);
+                }
+                Synth.LowPass(b, 1400);
+                var hiss = Synth.BandPass(Synth.Noise(rng, seconds, 0, 0.001f, 1e6f), 2400, 1.2f);
+                for (int i = 0; i < b.Length; i++)
+                {
+                    float t = Synth.T(i), swell = 0.7f + 0.2f * MathF.Sin(2 * MathF.PI * t / 4.25f) + 0.1f * MathF.Sin(2 * MathF.PI * t / 1.7f + 2);
+                    b[i] = (b[i] * (0.8f + 0.2f * MathF.Sin(2 * MathF.PI * 31f * t)) + hiss[i] * 0.25f) * swell;
                 }
                 return b;
             }

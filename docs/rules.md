@@ -6012,6 +6012,54 @@ story missions.
   masts awry, barrels afloat round it and gold in its hold, settling lower as it is emptied; the top bar counts what is
   left and says when enemy warships are at it. Computer players send their warships, not a party on foot (see Fleet goals
   under Ships and docks).
+- **A locust swarm darkens the sky** (`locusts`, `World/WorldEventSystem.Locusts.cs`, `LocustTests`, warned 90 seconds
+  ahead): the event's own enemy, a living cloud that takes the food off the land but never hurts a unit or a building.
+  It gathers, a thin dark wisp thickening over the marked spot (the fair spot, as far from every town hall as can be)
+  while the warning runs down, then rises with a strength of **240** (`strength`) and for up to 4 minutes:
+  - **Hunts fields**: once a second it makes for the nearest field (a finished farm, or a grown orchard, of any player's)
+    within 256 columns (`HuntReach`) that has a crop on it and that no smoke covers, flying at 3 blocks a second; in a
+    gale the wind carries it along too. The owner is told when it turns toward their fields ("The locust swarm is
+    heading for your farm"), once for each time it turns to a new player.
+  - **Strips them**: settled over its field (within 2 columns of its middle) it feeds for **8 seconds** (`FeedTicks`),
+    then the field is stripped bare for **2 minutes** (`StripTicks`, `Building.BareUntil`/`Stripped`): its farmers bring
+    nothing in and an orchard bears nothing until it grows again. The swarm grows by 20 for each field (`FieldGain`) and
+    moves on to the next; on its way it eats the berry bushes and the foresters' saplings under its middle (3 columns,
+    up to 4 a second, 2 strength each). It grows to twice its strength at most.
+  - **Fire burns it**: every second each unit of a player's within its reach (**7 columns**, `radius`) whose blows are
+    fire (fire pots, mages and other casters, the dragon) or who carries a lit firebrand (`FirebrandCommand`, 1 wood)
+    burns **5** of its strength (`BrandBurn`). Arrows and blades barely touch a million insects: every 4 other soldiers
+    under it swat 1 a second. So 8 spearmen with firebrands burn a fresh swarm away in 6 seconds; without them it
+    takes them two minutes.
+  - **Smoke turns it**: a **smudge fire** (`smudge_fire` in `data/buildings.json`, every faction, no tech, 20 wood and
+    6 stone, a 2 by 2 ring of stones round a heap of green wood) is banked low until a swarm is announced, then smokes
+    over **9 columns** (`smudge`, `BuildingDef.Smudge`), its smoke drifting a third of that downwind in a gale (so it
+    goes upwind of the field). A burning building smokes over 5 columns past its walls and burning trees over 3. The
+    swarm never settles on a field the smoke covers, and one whose cloud drifts into smoke (its middle within the smoke's
+    reach and half its own) drops its field, is driven straight away and burns 8 a second for each smoke it is in (up to
+    3).
+  - **Harvest early** (`HarvestEarlyCommand`, the field's Harvest early button, only while a swarm is announced or on):
+    the crop comes in at once, 2 rounds of a farmer's harvest (12 food) or an orchard's basket into the storage nearest
+    it, and the field lies bare for **1 minute** (`EarlyTicks`) with nothing on it for a swarm. Brought in too long before
+    the swarm comes, it grows back in time to be eaten.
+  - **Over** once it is burned away (`SwarmEnd.Burned`), has stripped **8 fields** (`count`) and flies off gorged, has had
+    no field to make for for **30 seconds** (`StarveSeconds`) and flies off hungry, or when its time is up. Everyone is
+    told how it went and how much of it their fire burned.
+  - **Town governors** (`Automation/AutomationSystem.GovernorLocusts.cs`), while a swarm or where it will rise is within
+    200 columns of the hall: they lay a smudge fire by the town's field nearest the swarm that none covers, one at a
+    time, up to 4 (`MostSmudges`); bring in early a field the swarm makes for once it is within 24 columns of it with no
+    smoke over it (`EarlyReach`); and while it is within 24 columns of the town, light firebrands for up to 8 of the
+    town's idle soldiers and town guard and send them at the cloud, following it, standing them down where they stood
+    once it is gone.
+  - **Computer players** (`AI/AiPlayer.Locusts.cs`): from Easy up they lay smudge fires (up to 3, `AiSmudges`) and bring
+    crops in early the same way for the fields within 64 columns of their hall; from Normal up up to 8 of their soldiers
+    at home light firebrands and go at a swarm over their fields.
+  - **In the game** (`game/scripts/LocustRenderer.cs`): four thousand insects wheeling round the cloud's middle, the
+    inner ones faster, rising and dipping in waves, their wings a flicker, a dark shadow sliding over the ground under
+    them; over a field it sinks low and churns tight while the rows vanish under it one by one (`FieldRenderer.cs`), and
+    a stripped field stands as chewed brown stalks, one harvested early as stubble, until it is sown again. In smoke it
+    breaks up and boils upward; when it is over it rises and blows away (burned away, it thins out as it goes). It
+    thickens as it feeds and thins as fire burns it, and drones as it flies (`Loop.Swarm`). The smudge fire shows in the
+    build menu. `scripts/ui-locust-screenshots.sh`.
 - **Computer players** (`AI/AiPlayer.WorldEvents.cs`): from Easy up they walk their units out of a star's blast before
   it lands. From Normal up they answer an event within reach of their town (`EventReach`, nearer to them than to
   their rivals by `EventNearPercent`): a party of up to 10 soldiers (`EventPartyMost`) holds the crater once the star
