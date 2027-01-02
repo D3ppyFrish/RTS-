@@ -379,9 +379,9 @@ def find_rider(B, lo, h, hipz, shz, hints, say):
 
 def find_arms(name, R, head, seat, neck, h, say):
     """The arms of a rider (ARMS): each of its voxels (R) as the part it is of (a bone plus 1; 0 for what is its mount's
-after all), where each bone turns and ends, and the rein it lets go of. What lies close to the line of an arm, or of what it holds, is that;
-    what lies close to its spine is its body; the rest goes with whichever it is nearest along itself (a shoulder
-    guard, a pennant, an axe's head)."""
+    after all), where each bone turns and ends, and the rein it lets go of. What lies close to the line of an arm, or
+    of what it holds, is that; what lies close to its spine is its body; the rest goes with whichever it is nearest
+    along itself (a shoulder guard, a pennant, an axe's head)."""
     spec = ARMS[name]
     at = lambda p: np.array(p, float) * S - 0.5
     if 'seat' in spec: seat = at(spec['seat'])
