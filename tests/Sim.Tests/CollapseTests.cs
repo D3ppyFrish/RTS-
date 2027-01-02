@@ -423,6 +423,488 @@ public class CollapseTests
         Assert.Equal(0, Standing(sim));
     }
 
+    // --- By the whole fight (CombatSystem.Broken.cs) ----------------------------------------------------------
+
+    /// <summary>
+    /// Blows of that kind from the middle of that column, a hundred points at a time, until the building has lost that
+    /// many hundredths of what was built. It stands.
+    /// </summary>
+    private static void Batter(Simulation sim, Building b, HitKind kind, int fromX, int fromZ, int percent)
+    {
+        for (int hits = 0; b.Lost * 100L < (long)b.Built * percent; hits++)
+        {
+            Assert.True(hits < 2000, "it never lost that much");
+            Hit(sim, b, 100, kind, fromX, fromZ);
+            Assert.Same(b, sim.Buildings.Get(b.Id));
+        }
+    }
+
+    /// <summary>The walls that fold in as the wreck comes down, in the order they start: which way each goes, and when.</summary>
+    private static List<(int Id, long Started, int DirX, int DirZ)> WallsOf(Simulation sim, Action? each = null)
+    {
+        var walls = new List<(int Id, long Started, int DirX, int DirZ)>();
+        ComeDown(sim, () =>
+        {
+            each?.Invoke();
+            foreach (var t in sim.Physics.Toppling)
+                if (!walls.Any(p => p.Id == t.Id)) walls.Add((t.Id, t.Started, t.DirX, t.DirZ));
+        });
+        return walls;
+    }
+
+    [Fact]
+    public void AHallGivesWayWhereItIsMostBrokenWhicheverSideItsLastBlowComesFrom()
+    {
+        // Battered from the east all the fight, and finished by one blow from the west.
+        var sim = Flat();
+        var hall = Place(sim, "town_hall", 20, 20); // x and z 20..26: its middle is 47 in half blocks, both ways
+        Assert.False(CombatSystem.Broken(hall, out _, out _)); // whole
+        Batter(sim, hall, HitKind.Blow, 32, 23, 8);
+        Assert.True(CombatSystem.Broken(hall, out int x2, out int z2));
+        Assert.True(x2 > 47 + 4, $"most broken at {x2}"); // well into its east half
+        Assert.InRange(z2, 47 - 3, 47 + 3);
+        // The east wall is breached in the middle and stands to either side of that: there is something of it to fold in.
+        Assert.Equal(0, Standing(sim, 26, 23, 26, 23));
+        Assert.True(Standing(sim, 26, 21, 26, 21) > 1 && Standing(sim, 26, 25, 26, 25) > 1);
+        var w = Fell(sim, hall, HitKind.Blow, 14, 23);
+        Assert.Equal(CollapseStyle.CavedIn, w.Style);
+        Assert.Equal(HitKind.Blow, w.Cause);
+        Assert.Equal((x2, z2), (w.FromX2, w.FromZ2));
+        var walls = WallsOf(sim);
+        // The east wall folds in first (to the west), and the west wall, where the last blow came from, last.
+        long first = walls.Min(p => p.Started), last = walls.Max(p => p.Started);
+        Assert.All(walls.Where(p => p.Started == first), p => Assert.Equal((-1, 0), (p.DirX, p.DirZ)));
+        Assert.All(walls.Where(p => p.Started == last), p => Assert.Equal((1, 0), (p.DirX, p.DirZ)));
+        Assert.True(walls.Where(p => p.DirX < 0).Max(p => p.Started) < walls.Where(p => p.DirX >= 0).Min(p => p.Started), "the east wall before the rest");
+
+        // A hall with nothing gone falls by its last blow, as ever: from the west.
+        var whole = Flat();
+        var other = Place(whole, "town_hall", 20, 20);
+        var byBlow = Fell(whole, other, HitKind.Blow, 14, 23);
+        Assert.Equal((14 * 2 + 1, 23 * 2 + 1), (byBlow.FromX2, byBlow.FromZ2));
+        var order = WallsOf(whole);
+        Assert.All(order.Where(p => p.Started == order.Min(q => q.Started)), p => Assert.Equal((1, 0), (p.DirX, p.DirZ)));
+    }
+
+    [Fact]
+    public void AHallBrokenAsMuchOnEverySideFallsByItsLastBlow()
+    {
+        var sim = Flat();
+        var hall = Place(sim, "town_hall", 20, 20);
+        Batter(sim, hall, HitKind.Blow, 32, 23, 8); // from the east
+        Batter(sim, hall, HitKind.Blow, 14, 23, 16); // and as much again from the west
+        Assert.True(hall.Lost > 0);
+        Assert.False(CombatSystem.Broken(hall, out _, out _), "it is broken more on one side");
+        Assert.Equal((HitKind.Blow, 14 * 2 + 1, 23 * 2 + 1), sim.Combat.HowItFalls(hall));
+        var w = Fell(sim, hall, HitKind.Blow, 23, 14); // the last blow, from the north
+        Assert.Equal((23 * 2 + 1, 14 * 2 + 1), (w.FromX2, w.FromZ2));
+        var walls = WallsOf(sim);
+        Assert.All(walls.Where(p => p.Started == walls.Min(q => q.Started)), p => Assert.Equal((0, 1), (p.DirX, p.DirZ))); // the north wall first
+    }
+
+    [Fact]
+    public void ATowerGoesOverAwayFromWhereItIsMostBrokenUnlessABlastLandsTheLastBlow()
+    {
+        // Hacked at from the east, then one blow from the west: over to the west, away from its broken side (and not
+        // to the east, onto those who broke it).
+        var sim = Flat();
+        var tower = Place(sim, "stone_tower", 28, 28); // x and z 28..32
+        Batter(sim, tower, HitKind.Blow, 40, 30, 12);
+        Assert.True(CombatSystem.Broken(tower, out int x2, out _));
+        Assert.True(x2 > 61, $"most broken at {x2}"); // east of its middle
+        var w = Fell(sim, tower, HitKind.Blow, 20, 30);
+        Assert.Equal(CollapseStyle.Toppled, w.Style);
+        sim.Step();
+        Assert.Equal((-1, 0), (w.DirX, w.DirZ));
+        // And all the way over, for all the rubble of the fight lying on it and against it: it breaks up as it lies.
+        var smashes = new List<Smash>();
+        ComeDown(sim, () => smashes.AddRange(sim.Physics.Smashes));
+        var smash = Assert.Single(smashes, p => p.Heavy);
+        Assert.Equal(PhysicsSystem.FullTurn, smash.Turn);
+        Assert.True(smash.X < 28, $"it broke up at {smash.X}"); // west of where it stood
+        Assert.Equal(0, Standing(sim));
+
+        // The same tower, but a blast lands the last blow: its force is what sends the tower over, away from the blast.
+        var blasted = Flat();
+        var second = Place(blasted, "stone_tower", 28, 28);
+        Batter(blasted, second, HitKind.Blow, 40, 30, 12);
+        var byBlast = Fell(blasted, second, HitKind.Blast, 20, 30);
+        Assert.Equal(CollapseStyle.Toppled, byBlast.Style);
+        Assert.Equal((20 * 2 + 1, 30 * 2 + 1), (byBlast.FromX2, byBlast.FromZ2));
+        blasted.Step();
+        // Not back toward the blast: to the east, or, with the rubble of the fight heaped against its east face, to a side.
+        Assert.NotEqual((0, 0), (byBlast.DirX, byBlast.DirZ));
+        Assert.NotEqual((-1, 0), (byBlast.DirX, byBlast.DirZ));
+    }
+
+    [Theory]
+    [InlineData(HitKind.Fire, HitKind.Blow, HitKind.Fire, CollapseStyle.Burnt)] // fire took the most of it: it burns down though a blow finished it
+    [InlineData(HitKind.Fire, HitKind.Undermine, HitKind.Fire, CollapseStyle.Burnt)]
+    [InlineData(HitKind.Undermine, HitKind.Blow, HitKind.Undermine, CollapseStyle.CavedIn)] // rams and sappers: cut from under
+    [InlineData(HitKind.Blow, HitKind.Undermine, HitKind.Blow, CollapseStyle.CavedIn)] // blows took the most: a plain cave-in, though a ram finished it
+    [InlineData(HitKind.Blast, HitKind.Blow, HitKind.Blow, CollapseStyle.CavedIn)] // the blasts' force is spent: it falls to the blow
+    [InlineData(HitKind.Crush, HitKind.Undermine, HitKind.Undermine, CollapseStyle.CavedIn)]
+    [InlineData(HitKind.Blow, HitKind.Blast, HitKind.Blast, CollapseStyle.Blown)] // a blast that lands the last blow throws it apart
+    [InlineData(HitKind.Fire, HitKind.Blast, HitKind.Blast, CollapseStyle.Blown)]
+    [InlineData(HitKind.Blow, HitKind.Crush, HitKind.Crush, CollapseStyle.Flattened)] // and a great weight flattens it
+    [InlineData(HitKind.Blow, HitKind.Fire, HitKind.Fire, CollapseStyle.Burnt)] // fire that lands the last blow burns it, as ever
+    [InlineData(HitKind.Undermine, HitKind.Fire, HitKind.Fire, CollapseStyle.Burnt)]
+    public void WhatTookTheMostOfABuildingSaysHowItFallsUnlessABlastOrAWeightLandsTheLastBlow(HitKind most, HitKind last, HitKind cause, CollapseStyle style)
+    {
+        var sim = Flat();
+        var house = Place(sim, "house", 20, 20); // x and z 20..23: planks and thatch, all of it burns
+        Batter(sim, house, most, 28, 22, 30); // from the east
+        // All it has lost, that kind of blow took: the blocks knocked out and what they held up.
+        Assert.Equal(house.Lost, house.TakenBy(most));
+        Assert.Equal(house.Lost, Enum.GetValues<HitKind>().Sum(house.TakenBy));
+        Assert.Equal(most, CombatSystem.MainHurt(house));
+        Assert.True(CombatSystem.Broken(house, out int x2, out int z2));
+        Assert.True(x2 > 44, $"most broken at {x2}");
+        Hit(sim, house, 1, last, 14, 22); // a scratch of the other kind, from the west: the last blow, and it took nothing
+        Assert.Equal(most, CombatSystem.MainHurt(house));
+        bool force = last is HitKind.Blast or HitKind.Crush;
+        // Were it to fall now, it would fall by the fight, where it is most broken: a scratch of a blast or of a weight
+        // has no force to throw it anywhere (see ABlastOrAWeightTooLightForTheBuildingIsOnlyTheLastStraw).
+        Assert.Equal((force ? most : cause, x2, z2), sim.Combat.HowItFalls(house));
+        var w = Fell(sim, house, last, 14, 22); // hard enough to bring down any house at a blow
+        Assert.Equal(cause, w.Cause);
+        Assert.Equal(style, w.Style);
+        // A blast or a weight throws it from where that blow came; any other blow finds it where it is most broken.
+        Assert.Equal(force ? (14 * 2 + 1, 22 * 2 + 1) : (x2, z2), (w.FromX2, w.FromZ2));
+    }
+
+    [Theory]
+    [InlineData(HitKind.Blast, CollapseStyle.Blown)]
+    [InlineData(HitKind.Crush, CollapseStyle.Flattened)]
+    public void ABlastOrAWeightTooLightForTheBuildingIsOnlyTheLastStraw(HitKind kind, CollapseStyle style)
+    {
+        // A town hall that rams (or blows of that kind) from the east have all but brought down: less left in it
+        // than an eighth of what it could bear.
+        (Simulation Sim, Building Hall) Battered(HitKind by)
+        {
+            var sim = Flat();
+            var hall = Place(sim, "town_hall", 20, 20); // x and z 20..26
+            int light = hall.MaxHealth / CombatSystem.HeavyBlow;
+            for (int hits = 0; hall.Health >= light; hits++)
+            {
+                Assert.True(hits < 2000, "it never lost that much");
+                Hit(sim, hall, 20, by, 32, 23);
+                Assert.Same(hall, sim.Buildings.Get(hall.Id));
+            }
+            ComeDown(sim);
+            Assert.Equal(by, CombatSystem.MainHurt(hall));
+            return (sim, hall);
+        }
+        Wreck Finish(Simulation sim, Building hall, int damage)
+        {
+            Hit(sim, hall, damage, kind, 12, 23); // from the west
+            Assert.Null(sim.Buildings.Get(hall.Id));
+            return sim.Physics.Wrecks[^1];
+        }
+
+        // Just enough of a blast (or a weight) to finish what the rams began: the last straw. The hall comes down as
+        // they left it, cut from under on the east.
+        var (sim1, hall1) = Battered(HitKind.Undermine);
+        Assert.True(CombatSystem.Broken(hall1, out int x2, out int z2));
+        Assert.True(x2 > 20 * 2 + 7);
+        Assert.True((long)hall1.Health * CombatSystem.HeavyBlow < hall1.MaxHealth);
+        var straw = Finish(sim1, hall1, hall1.Health);
+        Assert.Equal(kind, hall1.LastHitKind);
+        Assert.Equal((HitKind.Undermine, CollapseStyle.CavedIn), (straw.Cause, straw.Style));
+        Assert.Equal((x2, z2), (straw.FromX2, straw.FromZ2));
+
+        // A heavy one throws the same hall apart (or flattens it), from where it came.
+        var (sim2, hall2) = Battered(HitKind.Undermine);
+        var heavy = Finish(sim2, hall2, hall2.MaxHealth / CombatSystem.HeavyBlow + 1);
+        Assert.Equal((kind, style), (heavy.Cause, heavy.Style));
+        Assert.Equal((12 * 2 + 1, 23 * 2 + 1), (heavy.FromX2, heavy.FromZ2));
+
+        // And where blows of that kind took the most of it, the last of them needs no weight of its own.
+        var (sim3, hall3) = Battered(kind);
+        var last = Finish(sim3, hall3, hall3.Health);
+        Assert.Equal((kind, style), (last.Cause, last.Style));
+        Assert.Equal((12 * 2 + 1, 23 * 2 + 1), (last.FromX2, last.FromZ2));
+    }
+
+    /// <summary>
+    /// Blasts, or weights, that land together are one blow: all that lands within a second of the first of them
+    /// (<see cref="CombatSystem.BlowSpan"/>), whatever other blows land between them. A volley of three stones, each
+    /// too light for the hall, throws it apart, where the same three stones a little further apart do not. So do the
+    /// pieces of a tower coming down on it one after another.
+    /// </summary>
+    [Theory]
+    [InlineData(HitKind.Blast, CollapseStyle.Blown)]
+    [InlineData(HitKind.Crush, CollapseStyle.Flattened)]
+    public void BlastsOrWeightsThatLandTogetherAreOneBlow(HitKind kind, CollapseStyle style)
+    {
+        // A town hall the rams have left with less than three such blows in it, each a twentieth of what it could
+        // bear; the third brings it down. Between them, that many ticks go by (and a sword lands, if asked).
+        (Wreck Wreck, Building Hall) Finished(int between, bool swords)
+        {
+            var sim = Flat();
+            var hall = Place(sim, "town_hall", 20, 20); // x and z 20..26
+            int each = hall.MaxHealth / 20;
+            Assert.True((long)each * 2 * CombatSystem.HeavyBlow < hall.MaxHealth, "two of them are still light for it");
+            Assert.True((long)each * 3 * CombatSystem.HeavyBlow >= hall.MaxHealth, "three of them are heavy for it");
+            for (int hits = 0; hall.Health > each * 3 - 10; hits++)
+            {
+                Assert.True(hits < 2000, "it never lost that much");
+                Hit(sim, hall, 20, HitKind.Undermine, 32, 23); // from the east
+                Assert.Same(hall, sim.Buildings.Get(hall.Id));
+            }
+            ComeDown(sim);
+            Assert.True(hall.Health > each * 2);
+            for (int n = 1; n <= 3; n++)
+            {
+                Hit(sim, hall, each, kind, 12, 23); // from the west
+                if (n == 3) break;
+                Assert.Same(hall, sim.Buildings.Get(hall.Id));
+                for (int t = 0; t < between; t++)
+                {
+                    if (swords && t == 0) Hit(sim, hall, 1, HitKind.Blow, 23, 12);
+                    else sim.Step();
+                }
+            }
+            Assert.Null(sim.Buildings.Get(hall.Id));
+            return (sim.Physics.Wrecks[^1], hall);
+        }
+
+        // One after another, a tick apart: one blow, and heavy.
+        var (volley, hall1) = Finished(0, swords: false);
+        Assert.Equal((kind, style), (volley.Cause, volley.Style));
+        Assert.Equal((12 * 2 + 1, 23 * 2 + 1), (volley.FromX2, volley.FromZ2));
+        Assert.Equal(hall1.MaxHealth / 20 * 3, hall1.Force);
+        Assert.Equal(kind, hall1.ForceKind);
+
+        // The third lands a second to the tick after the first: still the same blow, though swords land in between.
+        int span = CombatSystem.BlowSpan;
+        Assert.Equal(0, span % 2);
+        var (spread, hall2) = Finished(span / 2 - 1, swords: true);
+        Assert.Equal(hall2.ForceSince + span, hall2.LastHurt);
+        Assert.Equal((kind, style), (spread.Cause, spread.Style));
+
+        // A tick later than that it is a blow of its own, too light for the hall: only the last straw. The hall falls
+        // as the rams left it, cut from under on the east.
+        var (late, hall3) = Finished(span / 2, swords: false);
+        Assert.Equal(hall3.ForceSince, hall3.LastHurt);
+        Assert.Equal(hall3.MaxHealth / 20, hall3.Force);
+        Assert.Equal((HitKind.Undermine, CollapseStyle.CavedIn), (late.Cause, late.Style));
+        Assert.True(late.FromX2 > 20 * 2 + 7);
+    }
+
+    /// <summary>
+    /// The blow that brings a building down has only just landed. One that goes some time after it was last struck,
+    /// the ground dug from under it, falls to no blow: the blast that shook it then has long spent its force, and it
+    /// caves in where it is most broken.
+    /// </summary>
+    [Fact]
+    public void ABuildingThatGoesSomeTimeAfterItsLastBlowFallsToNoBlow()
+    {
+        var sim = Flat();
+        var hall = Place(sim, "town_hall", 20, 20); // x and z 20..26
+        Hit(sim, hall, hall.MaxHealth / 3, HitKind.Blast, 12, 23); // a great blast from the west, and it stands
+        Assert.Same(hall, sim.Buildings.Get(hall.Id));
+        ComeDown(sim);
+        for (int t = 0; t < 5 * Tps; t++) sim.Step();
+        Assert.Equal(HitKind.Blast, hall.LastHitKind);
+        Assert.Equal(HitKind.Blast, CombatSystem.MainHurt(hall));
+        Assert.True((long)hall.Force * CombatSystem.HeavyBlow >= hall.MaxHealth);
+        // Had a blow felled it then, it would have been that blast. Now none has.
+        Assert.Equal(HitKind.Blow, sim.Combat.HowItFalls(hall).Cause);
+
+        // The ground is dug from under it, column after column from the east, until it goes.
+        int wrecks = sim.Physics.Wrecks.Count;
+        for (int x = 26; x >= 20; x--)
+        for (int z = 20; z <= 26 && sim.Buildings.Get(hall.Id) != null; z++)
+        {
+            sim.World.Set(x, Ground, z, BlockType.Air);
+            sim.Step();
+        }
+        Assert.Null(sim.Buildings.Get(hall.Id));
+        Assert.Equal(wrecks + 1, sim.Physics.Wrecks.Count);
+        var w = sim.Physics.Wrecks[^1];
+        Assert.Equal((HitKind.Blow, CollapseStyle.CavedIn), (w.Cause, w.Style));
+        Assert.True(w.FromX2 != 12 * 2 + 1, "not from where the blast came");
+    }
+
+    [Fact]
+    public void ABuildingCutFromUnderLosesTheWallByItsBreachFirstAndItsRoofSlidesAfterIt()
+    {
+        (Wreck Wreck, long FirstPiece, List<(int Id, long Started, int DirX, int DirZ)> Walls, int East, int West) Fall(HitKind kind)
+        {
+            var sim = Flat();
+            var hall = Place(sim, "town_hall", 20, 20); // x and z 20..26
+            var w = Fell(sim, hall, kind, 32, 23); // from the east
+            long firstPiece = -1;
+            var walls = WallsOf(sim, () =>
+            {
+                if (firstPiece < 0 && sim.Physics.Falling.Count > 0) firstPiece = sim.Tick;
+            });
+            Assert.Equal(0, Standing(sim));
+            return (w, firstPiece, walls, Rubble(sim, 24, 20, 26, 26), Rubble(sim, 20, 20, 22, 26));
+        }
+
+        var cut = Fall(HitKind.Undermine);
+        Assert.Equal(CollapseStyle.CavedIn, cut.Wreck.Style);
+        Assert.Equal(HitKind.Undermine, cut.Wreck.Cause);
+        // The wall by the breach (the east wall, folding in to the west) starts first, before anything of the roof falls.
+        long first = cut.Walls.Min(p => p.Started);
+        Assert.All(cut.Walls.Where(p => p.Started == first), p => Assert.Equal((-1, 0), (p.DirX, p.DirZ)));
+        Assert.True(first < cut.FirstPiece, $"first wall at {first}, first of the roof at {cut.FirstPiece}");
+        Assert.True(cut.FirstPiece - cut.Wreck.Started >= PhysicsSystem.UndercutLead, $"the roof went after {cut.FirstPiece - cut.Wreck.Started} ticks");
+        // Its stretches go one after another from the breach (struck at the middle: the middle stretch leads).
+        var east = cut.Walls.Where(p => p.DirX < 0).ToList();
+        Assert.True(east.Count >= 2);
+        Assert.True(east.Max(p => p.Started) < cut.FirstPiece + PhysicsSystem.PanelDelay);
+        // The other three walls fold in after the roof has begun to go, the far wall last.
+        var others = cut.Walls.Where(p => p.DirX >= 0).ToList();
+        Assert.Equal(3, others.Select(p => (p.DirX, p.DirZ)).Distinct().Count());
+        Assert.True(others.Min(p => p.Started) >= cut.Wreck.Started + PhysicsSystem.UndercutLead + PhysicsSystem.PanelDelay);
+        Assert.All(cut.Walls.Where(p => p.Started == cut.Walls.Max(q => q.Started)), p => Assert.Equal((1, 0), (p.DirX, p.DirZ)));
+
+        // The same hall hacked down from the same side caves in the other way about: the roof first.
+        var caved = Fall(HitKind.Blow);
+        Assert.Equal(HitKind.Blow, caved.Wreck.Cause);
+        Assert.True(caved.FirstPiece < caved.Walls.Min(p => p.Started));
+        // And the roof of the one cut from under slid toward the gap: more of it lies by the breach.
+        Assert.True(cut.East - cut.West > caved.East - caved.West, $"cut from under: {cut.East} east, {cut.West} west; caved in: {caved.East} east, {caved.West} west");
+    }
+
+    [Fact]
+    public void ABuildingKeepsCountOfWhatEachKindOfBlowTookAndARepairPutsItBack()
+    {
+        var sim = Flat();
+        var hall = Place(sim, "town_hall", 4, 4);
+        for (int g = 0; g < hall.Stock.Length; g++) hall.Stock[g] = 500;
+        var house = Place(sim, "large_house", 30, 30); // x and z 30..35
+        Assert.All(Enum.GetValues<HitKind>(), k => Assert.Equal(0, house.TakenBy(k)));
+
+        Batter(sim, house, HitKind.Blow, 40, 32, 5); // from the east
+        int byBlows = house.TakenBy(HitKind.Blow);
+        Assert.Equal(house.Lost, byBlows);
+        // A ram at its west foot: each block it knocks out takes the column over it too, and all of that is the ram's.
+        Batter(sim, house, HitKind.Undermine, 24, 32, 35);
+        int byRams = house.TakenBy(HitKind.Undermine);
+        Assert.Equal(byBlows, house.TakenBy(HitKind.Blow));
+        Assert.Equal(house.Lost, byBlows + byRams);
+        Assert.True(byRams > byBlows);
+        Assert.Equal(HitKind.Undermine, CombatSystem.MainHurt(house));
+        Assert.True(CombatSystem.Broken(house, out int x2, out _));
+        Assert.True(x2 < 66, $"most broken at {x2}"); // west of its middle
+
+        // A block that goes some other way, long after the last blow, is no blow's: it counts as lost all the same.
+        for (int t = 0; t < 5; t++) sim.Step();
+        int k = Enumerable.Range(0, house.Placed).First(j => !house.IsGone(j) && house.Shape.Blocks[j].Y > 0
+            && Enumerable.Range(0, house.Placed).All(o => house.Shape.Blocks[o].X != house.Shape.Blocks[j].X
+                || house.Shape.Blocks[o].Z != house.Shape.Blocks[j].Z || house.Shape.Blocks[o].Y <= house.Shape.Blocks[j].Y)); // the top of its column
+        var top = house.Shape.Blocks[k];
+        int lost = house.Lost;
+        sim.World.Set(house.X + top.X, house.Y + top.Y, house.Z + top.Z, BlockType.Air);
+        sim.Step();
+        Assert.True(house.IsGone(k));
+        Assert.True(house.Lost > lost);
+        Assert.Equal(byBlows + byRams, Enum.GetValues<HitKind>().Sum(house.TakenBy));
+
+        // Repaired whole, it has forgotten all of it, and it falls by its last blow again.
+        var workers = Enumerable.Range(0, 4).Select(i => sim.SpawnUnit(0, "worker", 28, 30 + i)).ToArray();
+        sim.Schedule(sim.Tick, new RepairCommand(0, workers, house.Id));
+        int taken = byBlows + byRams;
+        bool less = false;
+        for (int t = 0; t < 600 * Tps && house.Damaged; t++)
+        {
+            sim.Step();
+            int now = Enum.GetValues<HitKind>().Sum(house.TakenBy);
+            Assert.True(now <= taken, "a repair made it more");
+            less |= now < taken && now > 0;
+            taken = now;
+        }
+        Assert.False(house.Damaged);
+        Assert.True(less, "what the blows took never went down block by block");
+        Assert.All(Enum.GetValues<HitKind>(), kind => Assert.Equal(0, house.TakenBy(kind)));
+        Assert.False(CombatSystem.Broken(house, out _, out _));
+        Assert.Equal((HitKind.Blow, 40 * 2 + 1, 33 * 2 + 1), sim.Combat.HowItFalls(Scratch(sim, house, HitKind.Blow, 40, 33)));
+    }
+
+    /// <summary>The building takes one point from a blow of that kind from the middle of that column; it is returned.</summary>
+    /// <summary>
+    /// Only what a building stands on lets it fall. Leaves of a tree's crown cleared out of its room as it is put up
+    /// held nothing up (halls used to start a match with tiles of the roof gone wherever a big tree stood beside
+    /// them), and neither does rubble carted out of the room. The ground dug from under its floor does: the floor
+    /// over the hole and the roof over that drop.
+    /// </summary>
+    [Fact]
+    public void WhatIsClearedOutOfABuildingsRoomHoldsUpNothingOfIt()
+    {
+        var sim = Flat(land: w =>
+        {
+            // A tree just east of where the hall goes, its crown over the hall's east side and down into its room.
+            for (int y = Base; y < Base + 9; y++) w.Set(28, y, 23, BlockType.Wood);
+            for (int y = Base + 2; y < Base + 10; y++)
+            for (int z = 19; z <= 27; z++)
+            for (int x = 22; x <= 32; x++)
+                if (w.Get(x, y, z) == BlockType.Air) w.Set(x, y, z, BlockType.Leaves);
+        });
+        var hall = Place(sim, "town_hall", 20, 20); // x and z 20..26
+        int roofOver(int x, int z) => Enumerable.Range(0, hall.Placed).Count(k => hall.Shape.Blocks[k].X == x - hall.X
+            && hall.Shape.Blocks[k].Z == z - hall.Z && hall.Shape.Blocks[k].Y > 1 && !hall.IsGone(k));
+        Assert.True(roofOver(24, 23) > 0 && roofOver(23, 23) > 0);
+        for (int t = 0; t < 2 * Tps; t++) sim.Step();
+        Assert.False(hall.Damaged);
+        Assert.Empty(sim.Physics.Falling);
+
+        // Rubble lying in its room, under the roof, is carted out.
+        sim.World.Set(24, Base + 1, 23, BlockType.Rubble);
+        sim.Step();
+        sim.World.Set(24, Base + 1, 23, BlockType.Air);
+        for (int t = 0; t < 2 * Tps; t++) sim.Step();
+        Assert.False(hall.Damaged);
+        Assert.Empty(sim.Physics.Falling);
+
+        // The ground is dug from under its floor, one column of it: the floor there and the roof over it drop.
+        int roof = roofOver(23, 23);
+        sim.World.Set(23, Base - 1, 23, BlockType.Air);
+        sim.Step();
+        Assert.True(hall.Damaged);
+        Assert.Equal(0, roofOver(23, 23));
+        Assert.Equal(roof, Enumerable.Range(0, hall.Placed).Count(k => hall.IsGone(k) && hall.Shape.Blocks[k].Y > 1));
+    }
+
+    /// <summary>
+    /// A damaged building that grows into its next tier stands whole: what the blows took of the old one is forgotten
+    /// with it, and the blows on the new one are counted afresh, by its own blocks.
+    /// </summary>
+    [Fact]
+    public void ABuildingThatGrowsHasForgottenWhatBlowsTookOfTheOldOne()
+    {
+        var sim = Flat();
+        var hall = Place(sim, "town_hall", 4, 4);
+        for (int g = 0; g < hall.Stock.Length; g++) hall.Stock[g] = 500;
+        var house = Place(sim, "house", 30, 30);
+        Batter(sim, house, HitKind.Blow, 40, 32, 20); // from the east
+        int byBlows = house.TakenBy(HitKind.Blow);
+        Assert.True(byBlows > 0);
+        if (!sim.Physics.Settled) ComeDown(sim);
+
+        int worker = sim.SpawnUnit(0, "worker", 28, 36);
+        sim.Schedule(sim.Tick, new UpgradeCommand(0, new[] { worker }, house.Id));
+        for (int t = 0; t < 200 * Tps && house.Def.Id != "large_house"; t++) sim.Step();
+        Assert.Equal("large_house", house.Def.Id);
+        Assert.False(house.Damaged);
+        Assert.All(Enum.GetValues<HitKind>(), kind => Assert.Equal(0, house.TakenBy(kind)));
+        Assert.False(CombatSystem.Broken(house, out _, out _));
+
+        Batter(sim, house, HitKind.Undermine, 24, 32, 10); // a ram at its west foot
+        Assert.True(house.Lost > 0);
+        Assert.Equal(house.Lost, house.TakenBy(HitKind.Undermine));
+        Assert.Equal(0, house.TakenBy(HitKind.Blow));
+    }
+
+    private static Building Scratch(Simulation sim, Building b, HitKind kind, int fromX, int fromZ)
+    {
+        Hit(sim, b, 1, kind, fromX, fromZ);
+        return b;
+    }
+
     // --- Blown apart ------------------------------------------------------------------------------------------
 
     [Fact]
@@ -999,6 +1481,174 @@ public class CollapseTests
     }
 
     [Fact]
+    public void WhatLiesLooseOnATowerGoesOverWithIt()
+    {
+        var sim = Flat();
+        var tower = Place(sim, "stone_tower", 28, 28); // x and z 28..32, its top at Base + 8
+        int blocks = BlocksOf(sim, tower).Count;
+        // Rubble lying on its roof (as the blocks knocked out of a tower in a fight lie on what is left of it): two
+        // heaped at its east edge, one at its west.
+        var loose = new[] { (32, Base + 9, 30), (32, Base + 10, 30), (28, Base + 9, 29) };
+        foreach (var (x, y, z) in loose) sim.World.Set(x, y, z, BlockType.StoneRubble);
+        sim.Step();
+        Assert.All(loose, c => Assert.Equal(BlockType.StoneRubble, sim.World.Get(c.Item1, c.Item2, c.Item3)));
+
+        // Struck from the east it goes over to the west: its east edge rises as it turns, under what lies on it.
+        var w = Fell(sim, tower, HitKind.Blow, 40, 30);
+        sim.Step();
+        Assert.Equal((-1, 0), (w.DirX, w.DirZ));
+        var t = Assert.Single(sim.Physics.Toppling);
+        // The rubble is part of the piece, and gone from where it lay.
+        int levels = 9 - 9 / 4;
+        Assert.Equal(25 * levels + loose.Length, t.Blocks.Count);
+        Assert.All(loose, c => Assert.Contains(t.Blocks, b => (b.X, b.Y, b.Z) == c && b.Block == BlockType.StoneRubble));
+        Assert.All(loose, c => Assert.Equal(BlockType.Air, sim.World.Get(c.Item1, c.Item2, c.Item3)));
+        // The tower turns about the same line as one with nothing on it, and nothing stops it: all the way over.
+        Assert.Equal((28, Base + 9 / 4), (t.Plane, t.Level));
+        var smashes = new List<Smash>();
+        ComeDown(sim, () => smashes.AddRange(sim.Physics.Smashes));
+        var smash = Assert.Single(smashes);
+        Assert.Equal(PhysicsSystem.FullTurn, smash.Turn);
+        Assert.Equal(t.Blocks.Count, smash.Blocks);
+        // All of it lies as rubble, what lay on it too; none of that where the tower stood.
+        Assert.Equal(0, Standing(sim));
+        Assert.Equal(blocks + loose.Length, Rubble(sim));
+        Assert.Equal(25 * (9 / 4), Rubble(sim, 28, 28, 32, 32));
+    }
+
+    [Fact]
+    public void ATowerGoesOverThroughLooseRubbleAndBreaksUpOnAHeapOfIt()
+    {
+        // Rubble heaped against its east face, a block thick and five high: two levels over the line the tower turns about.
+        var sim = Flat();
+        var tower = Place(sim, "stone_tower", 28, 28); // x and z 28..32
+        int blocks = BlocksOf(sim, tower).Count;
+        var bank = new List<(int X, int Y, int Z)>();
+        for (int z = 28; z <= 32; z++)
+        for (int y = Base; y < Base + 5; y++)
+            bank.Add((33, y, z));
+        foreach (var (x, y, z) in bank) sim.World.Set(x, y, z, BlockType.StoneRubble);
+        sim.Step();
+        // Struck from the west it goes east all the same, through the bank and all the way over: loose rubble does
+        // not hem a tower in, nor stop it.
+        var w = Fell(sim, tower, HitKind.Blow, 20, 30);
+        sim.Step();
+        Assert.Equal((1, 0), (w.DirX, w.DirZ));
+        var smashes = new List<Smash>();
+        ComeDown(sim, () => smashes.AddRange(sim.Physics.Smashes));
+        Assert.Equal(PhysicsSystem.FullTurn, Assert.Single(smashes).Turn);
+        // The bank lies where it lay, under what came down on it.
+        Assert.All(bank, c => Assert.True(BlockInfo.IsRubble(sim.World.Get(c.X, c.Y, c.Z))));
+        Assert.Equal(blocks + bank.Count, Rubble(sim));
+        Assert.Equal(0, Standing(sim));
+
+        // A heap of it as long as the tower is high, five deep: the tower comes down into it and breaks up there, short
+        // of lying flat, once a quarter of it is in the heap.
+        var other = Flat();
+        var second = Place(other, "stone_tower", 28, 28);
+        for (int z = 28; z <= 32; z++)
+        for (int x = 33; x <= 39; x++)
+        for (int y = Base; y < Base + 5; y++)
+            other.World.Set(x, y, z, BlockType.StoneRubble);
+        other.Step();
+        var onto = Fell(other, second, HitKind.Blow, 20, 30);
+        other.Step();
+        Assert.Equal((1, 0), (onto.DirX, onto.DirZ));
+        var t = Assert.Single(other.Physics.Toppling);
+        int most = 0;
+        smashes.Clear();
+        ComeDown(other, () =>
+        {
+            smashes.AddRange(other.Physics.Smashes);
+            if (other.Physics.Toppling.Contains(t)) most = Math.Max(most, t.Turn);
+        });
+        var smash = Assert.Single(smashes);
+        Assert.InRange(smash.Turn, PhysicsSystem.ClearTurn, PhysicsSystem.FullTurn - 1);
+        Assert.True(smash.Turn >= most);
+        Assert.Equal(blocks + 7 * 5 * 5, Rubble(other));
+        Assert.Equal(0, Standing(other));
+    }
+
+    /// <summary>
+    /// A tower brought down in a real fight goes all the way over. Hacked at, rammed or shot at, it is knocked to
+    /// pieces block by block before it goes: rubble of its own lies on what is left of it, and the blocks the last
+    /// blows knocked out are still in the air as it starts to go, and land in its way. Neither stops it. (They used
+    /// to: a tower that soldiers or engines had brought down broke up where it stood after a few degrees, and only
+    /// one felled at a single blow ever went over.)
+    /// </summary>
+    [Theory]
+    [InlineData("watchtower", "spearman", 8, "", 0)]
+    [InlineData("stone_tower", "spearman", 6, "battering_ram", 2)]
+    [InlineData("stone_tower", "spearman", 6, "catapult", 2)]
+    [InlineData("great_tower", "knight", 8, "catapult", 4)]
+    public void ATowerBroughtDownInARealFightGoesAllTheWayOver(string def, string unit, int count, string engine, int engines)
+    {
+        var sim = Flat();
+        var tower = Place(sim, def, 24, 28, owner: 1);
+        var ids = Enumerable.Range(0, count).Select(k => sim.SpawnUnit(0, unit, tower.MaxX + 3, tower.Z + k % (tower.MaxZ - tower.Z + 1))).ToList();
+        for (int k = 0; k < engines; k++) ids.Add(sim.SpawnUnit(0, engine, tower.MaxX + (engine == "catapult" ? 12 : 4), tower.Z + 2 * k));
+        sim.Schedule(sim.Tick, new AttackBuildingCommand(0, ids.ToArray(), tower.Id));
+
+        var went = new Dictionary<int, TopplingSection>();
+        var smashes = new List<Smash>();
+        bool hacked = false;
+        for (int t = 0; t < 20 * 60 * Tps && (sim.Buildings.Get(tower.Id) != null || !sim.Physics.Settled); t++)
+        {
+            sim.Step();
+            // It is taken apart before it falls: this is no tower felled whole at a blow.
+            if (sim.Buildings.Get(tower.Id) != null && tower.Lost * 8 >= tower.Built) hacked = true;
+            foreach (var p in sim.Physics.Toppling)
+                if (!p.Penned) went[p.Id] = p;
+            smashes.AddRange(sim.Physics.Smashes);
+        }
+        Assert.Null(sim.Buildings.Get(tower.Id));
+        Assert.True(hacked, "it was not knocked to pieces first");
+        var w = sim.Physics.Wrecks.Count > 0 ? sim.Physics.Wrecks[^1] : null;
+        Assert.Null(w); // all of it is down
+        var piece = Assert.Single(went.Values);
+        var smash = Assert.Single(smashes, m => m.Piece == piece.Id);
+        Assert.Equal(PhysicsSystem.FullTurn, smash.Turn);
+        Assert.Equal(0, Standing(sim, tower.X, tower.Z, tower.MaxX, tower.MaxZ));
+    }
+
+    [Fact]
+    public void ABuildingCutFromUnderWhoseWallByTheBreachIsAlreadyOutDoesNotWaitForIt()
+    {
+        var sim = Flat();
+        var hall = Place(sim, "town_hall", 20, 20); // x and z 20..26
+        int EastWall() => Count(sim, BlockInfo.IsBuilt, 26, 20, 26, 26, Base + 1);
+        Assert.True(EastWall() > 0);
+        // Rams at its east wall until nothing of that wall stands: each block they knock out of its foot brings down
+        // the wall over it.
+        for (int hits = 0; EastWall() > 0; hits++)
+        {
+            Assert.True(hits < 400, "its east wall never went");
+            Hit(sim, hall, 100, HitKind.Undermine, 32, 23);
+            Assert.Same(hall, sim.Buildings.Get(hall.Id));
+        }
+        ComeDown(sim);
+        Assert.Equal(HitKind.Undermine, CombatSystem.MainHurt(hall));
+
+        // One more brings it down, cut from under; there is no wall by the breach left to go first, and the roof
+        // comes down at once (a whole one waits UndercutLead for its wall: see the test above).
+        var w = Fell(sim, hall, HitKind.Undermine, 32, 23);
+        Assert.Equal(CollapseStyle.CavedIn, w.Style);
+        Assert.Equal(HitKind.Undermine, w.Cause);
+        long firstPiece = -1;
+        var walls = WallsOf(sim, () =>
+        {
+            if (firstPiece < 0 && sim.Physics.Falling.Count > 0) firstPiece = sim.Tick;
+        });
+        Assert.True(firstPiece >= 0, "nothing of its roof fell");
+        Assert.True(firstPiece - w.Started <= 3, $"the roof went after {firstPiece - w.Started} ticks");
+        // No wall folds in from the east: the three others do, after the roof has begun to go.
+        Assert.DoesNotContain(walls, p => p.DirX < 0);
+        Assert.Equal(3, walls.Select(p => (p.DirX, p.DirZ)).Distinct().Count());
+        Assert.True(walls.Min(p => p.Started) >= w.Started + PhysicsSystem.PanelDelay);
+        Assert.Equal(0, Standing(sim));
+    }
+
+    [Fact]
     public void AFallingTowerWrecksWhatItLandsOnAndThatFallsFlattened()
     {
         var sim = Flat();
@@ -1068,7 +1718,7 @@ public class CollapseTests
         Assert.Equal(CollapseStyle.CavedIn, w.Style);
         Assert.Equal(HitKind.Blow, w.Cause);
         Assert.Equal(1, w.By);
-        Assert.True(w.FromX2 < 30 * 2, $"struck from {w.FromX2}");
+        Assert.True(w.FromX2 < 30 * 2 + 4, $"it gave way at {w.FromX2}"); // where they broke it: its west half (x 30..33)
         int hp = spears.Sum(id => Hp(sim, id));
         var walls = new List<(long Started, int DirX)>();
         ComeDown(sim, () =>

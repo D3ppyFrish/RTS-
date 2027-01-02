@@ -5,6 +5,7 @@ using Rts.Sim.AI;
 using Rts.Sim.Content;
 using Rts.Sim.Economy;
 using Rts.Sim.Units;
+using Rts.Sim.World;
 using Xunit;
 
 namespace Rts.Sim.Tests;
@@ -97,6 +98,50 @@ public class RepairTests
         // Done: the workers stop.
         sim.Step();
         Assert.All(workers, id => Assert.NotEqual(UnitJob.Repair, sim.Units.Job[sim.Units.IndexOf(id)]));
+    }
+
+    /// <summary>
+    /// A building with holes in the roof over its room is repaired whole: a roof's block has nothing under it but the
+    /// room, and goes back held by the blocks beside it, from the walls inwards (it used to be left out for good, and
+    /// the building stayed damaged). With the rubble of the fight lying in the room, and with it carted off.
+    /// </summary>
+    [Theory]
+    [InlineData("house", false)]
+    [InlineData("house", true)]
+    [InlineData("large_house", true)]
+    [InlineData("barracks", false)]
+    [InlineData("town_hall", false)]
+    [InlineData("town_hall", true)]
+    public void AHoledRoofIsRepairedWhole(string def, bool carted)
+    {
+        var sim = Flat();
+        sim.TestMode = true;
+        Hall(sim, 0, 4, 4, 5000);
+        var b = Place(sim, 0, def, 30, 30);
+        var whole = new Dictionary<(int, int, int), BlockType>();
+        foreach (var t in b.Shape.Blocks) whole[(b.X + t.X, b.Y + t.Y, b.Z + t.Z)] = t.Block;
+        // Blows from the east, a hundred points at a time, until a quarter of it is gone: its east wall and the roof behind it.
+        for (int hits = 0; b.Lost * 4 < b.Built; hits++)
+        {
+            Assert.True(hits < 2000);
+            sim.Schedule(sim.Tick, new SandboxDamageCommand(0, b.X, b.Z, 100, HitKind.Blow, 44, 32));
+            sim.Step();
+        }
+        Run(sim, () => sim.Physics.Settled, 40 * Tps, "what was knocked out to come down");
+        int roof = Enumerable.Range(0, b.Placed).Count(k => b.IsGone(k) && b.Shape.Blocks[k].Y > 0
+            && !BlockInfo.IsSolid(sim.World.Get(b.X + b.Shape.Blocks[k].X, b.Y + b.Shape.Blocks[k].Y - 1, b.Z + b.Shape.Blocks[k].Z)));
+        Assert.True(roof > 0, "none of what is gone hangs over the room");
+        if (carted)
+            for (int y = Ground + 1; y < 16; y++)
+            for (int z = 20; z < 50; z++)
+            for (int x = 20; x < 50; x++)
+                if (BlockInfo.IsRubble(sim.World.Get(x, y, z))) sim.World.Set(x, y, z, BlockType.Air);
+        var workers = Enumerable.Range(0, 4).Select(i => sim.SpawnUnit(0, "worker", 28, 30 + i)).ToArray();
+        sim.Schedule(sim.Tick, new RepairCommand(0, workers, b.Id));
+        Run(sim, () => !b.Damaged, 300 * Tps, $"the {def} to be repaired whole");
+        Assert.Equal(0, b.Lost);
+        Assert.Equal(b.MaxHealth, b.Health);
+        Assert.All(whole, kv => Assert.Equal(kv.Value, sim.World.Get(kv.Key.Item1, kv.Key.Item2, kv.Key.Item3)));
     }
 
     [Fact]
