@@ -1747,7 +1747,7 @@ public static class ContentLoader
             var id = o.Id();
             o.Keys("id", "name", "kind", "size", "wallHeight", "wall", "footing", "roof", "chimney", "mound", "cost", "buildTime",
                 "housing", "storage", "raidable", "workerSlots", "sight", "light", "requires", "faction", "icon", "fromDen", "yield", "yieldTime", "grow",
-                "sturdy", "thick", "walkway", "upgrade", "facing", "aim", "speed", "works", "workTime", "shore", "plants", "hunts", "mends", "mana", "channelTime", "takes", "makes", "makeTime", "keep", "hearing", "murderHoles", "pen", "lens", "nature", "regrow", "thorns", "rod", "warmth", "douse", "market", "parts");
+                "sturdy", "thick", "walkway", "upgrade", "facing", "aim", "speed", "works", "workTime", "shore", "plants", "hunts", "mends", "mana", "channelTime", "takes", "makes", "makeTime", "keep", "hearing", "murderHoles", "pen", "lens", "nature", "regrow", "thorns", "rod", "warmth", "douse", "smudge", "market", "parts");
             if (id == null) return;
             if (_db.TryGetBuilding(id, out _))
             {
@@ -1875,6 +1875,7 @@ public static class ContentLoader
                 Rod = o.Int("rod", 1, 64, 0),
                 Warmth = o.Int("warmth", 1, 32, 0),
                 Douse = o.Int("douse", 1, 32, 0),
+                Smudge = o.Int("smudge", 1, 32, 0),
                 FromDen = o.Bool("fromDen"),
                 Yield = o.Cost("yield"),
                 YieldTicks = o.Int("yieldTime", 1, MaxSeconds, 0) * Tps,
@@ -1907,6 +1908,7 @@ public static class ContentLoader
             if (def.Rod > 0 && kind != BuildingKind.Light) o.Error("only a post (kind \"light\") is a lightning \"rod\"");
             if (def.Warmth > 0 && kind != BuildingKind.Light) o.Error("only a fire (kind \"light\") gives \"warmth\"");
             if (def.Douse > 0 && kind != BuildingKind.Light) o.Error("only a well (kind \"light\") can \"douse\" fires");
+            if (def.Smudge > 0 && kind != BuildingKind.Light) o.Error("only a fire (kind \"light\") can \"smudge\" off locusts");
             if (kind == BuildingKind.ListeningPost && def.Hearing == 0)
                 o.Error("a listening post needs \"hearing\" (how many columns round it it hears units underground)");
             if (kind != BuildingKind.ListeningPost && def.Hearing > 0)
@@ -3307,7 +3309,7 @@ public static class ContentLoader
         private void ReadWorldEvent(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "kind", "name", "hint", "lore", "warn", "seconds", "radius", "damage", "lode", "beast", "count", "percent", "guard", "reward", "offers");
+            o.Keys("id", "kind", "name", "hint", "lore", "warn", "seconds", "radius", "damage", "lode", "beast", "count", "percent", "guard", "reward", "offers", "strength");
             if (id == null) return;
             foreach (var other in _db.WorldEvents)
                 if (other.Id == id)
@@ -3322,9 +3324,10 @@ public static class ContentLoader
                 WorldEventKind.Migration => new[] { "beast", "count" },
                 WorldEventKind.BloodMoon => new[] { "percent", "guard", "reward" },
                 WorldEventKind.Wreck => new[] { "radius", "lode", "count" },
+                WorldEventKind.Locusts => new[] { "radius", "count", "strength" },
                 _ => new[] { "radius", "offers" },
             };
-            foreach (var key in new[] { "radius", "damage", "lode", "beast", "count", "percent", "guard", "reward", "offers" })
+            foreach (var key in new[] { "radius", "damage", "lode", "beast", "count", "percent", "guard", "reward", "offers", "strength" })
                 if (o.Has(key) && System.Array.IndexOf(own, key) < 0) o.Error($"\"{key}\" is not for a {kind.ToString().ToLowerInvariant()} event");
             var lode = kind is WorldEventKind.Starfall or WorldEventKind.Wreck ? o.Cost("lode") : System.Array.Empty<GoodAmount>();
             if (kind == WorldEventKind.Wreck && lode.Length == 0) o.Error("needs a \"lode\": the hoard in the wreck's hold, { \"gold\": 300 }");
@@ -3362,10 +3365,12 @@ public static class ContentLoader
                 WarnTicks = o.Int("warn", 10, 600, 60) * Tps,
                 Ticks = o.Int("seconds", 10, 1800, 180, required: true) * Tps,
                 Radius = kind == WorldEventKind.Starfall ? o.Int("radius", 2, 8, 5) : kind == WorldEventKind.Fair ? o.Int("radius", 4, 32, 10)
-                    : kind == WorldEventKind.Wreck ? o.Int("radius", 2, 12, 4) : 0,
+                    : kind == WorldEventKind.Wreck ? o.Int("radius", 2, 12, 4) : kind == WorldEventKind.Locusts ? o.Int("radius", 3, 16, 7) : 0,
                 Damage = kind == WorldEventKind.Starfall ? o.Int("damage", 0, 1000, 60) : 0,
                 Lode = lode,
-                Count = kind == WorldEventKind.Migration ? o.Int("count", 1, 60, 12) : kind == WorldEventKind.Wreck ? o.Int("count", 1, 200, 10) : 0,
+                Count = kind == WorldEventKind.Migration ? o.Int("count", 1, 60, 12) : kind == WorldEventKind.Wreck ? o.Int("count", 1, 200, 10)
+                    : kind == WorldEventKind.Locusts ? o.Int("count", 1, 60, 8) : 0,
+                Strength = kind == WorldEventKind.Locusts ? o.Int("strength", 10, 5000, 240) : 0,
                 Percent = kind == WorldEventKind.BloodMoon ? o.Int("percent", 0, 300, 50) : 0,
                 Guard = kind == WorldEventKind.BloodMoon ? o.Int("guard", 0, 300, 100) : 0,
                 Reward = kind == WorldEventKind.BloodMoon ? o.Int("reward", 0, 500, 100) : 0,

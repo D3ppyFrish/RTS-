@@ -26,6 +26,13 @@
 //       warship hostile to them (a pirate sloop too) lies within 10 columns of it. Over once the hold is empty.
 //       radius: how near (columns) a boat must lie to haul; lode: the hoard, hauled up in the order listed;
 //       count: goods a boat hauls up each time
+//     locusts: a living cloud of locusts rises on the marked spot and drifts from field to field, stripping farms and
+//       orchards (no food from one for 2 minutes), berry bushes and saplings. Blows and arrows barely touch it; fire burns
+//       it (units with fire or a lit firebrand under it, burning trees and buildings) and smoke turns it away (a smudge
+//       fire, lit while a swarm is about). Harvest a field early to leave it nothing. Over once burned away, gorged, or
+//       when its time is up. See World/WorldEventSystem.Locusts.cs.
+//       radius: how far (columns) the cloud reaches; count: fields it strips before it is gorged and flies off;
+//       strength: what fire has to burn away
 //   name: what the alerts and the top bar call it; hint: what it means for you, said when it is announced
 //   lore: a line of the land's story, read on hovering the alert
 //   warn: seconds it is announced before it comes; seconds: how long it lasts once it has come
@@ -55,6 +62,10 @@
   { "id": "treasure_wreck", "kind": "wreck", "name": "A treasure galleon founders at sea",
     "hint": "boats with a deck lying at the wreck haul its gold up, but not while an enemy warship is near it: send your fleet",
     "lore": "The plate fleet of the old kings ran before the storm and lost its flagship on the shoals, hold full of tribute. Her masts still show at low tide, and every captain on the coast has heard.",
-    "warn": 60, "seconds": 300, "radius": 4, "count": 10, "lode": { "gold": 300, "iron": 60 } }
+    "warn": 60, "seconds": 300, "radius": 4, "count": 10, "lode": { "gold": 300, "iron": 60 } },
+  { "id": "locust_swarm", "kind": "locusts", "name": "A locust swarm darkens the sky",
+    "hint": "it will strip every field it settles on: light smudge fires by your farms, harvest early where it heads, and burn it with firebrands",
+    "lore": "First a hum on the wind, then a shadow over the hills like weather coming. The old ones know it and run for the fields with green wood and pitch; by evening there is nothing left standing that was green.",
+    "warn": 90, "seconds": 240, "radius": 7, "count": 8, "strength": 240 }
 
 ]

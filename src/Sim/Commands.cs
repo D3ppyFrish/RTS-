@@ -938,6 +938,13 @@ public sealed record FairyPathCommand(int PlayerId, int[] Units, int Ring) : Uni
 public sealed record RingBellCommand(int PlayerId, int Building) : Command(PlayerId);
 
 /// <summary>
+/// While a locust swarm is announced or on, the player brings the crop of their farm or orchard <paramref name="Building"/>
+/// in early: a round's food at once, and the field lies bare for a minute, nothing for the swarm to eat (see
+/// <c>World/WorldEventSystem.Locusts.cs</c>).
+/// </summary>
+public sealed record HarvestEarlyCommand(int PlayerId, int Building) : Command(PlayerId);
+
+/// <summary>
 /// Shadow step (Clan Kage's shadow casters, see <see cref="Content.TechEffectType.ShadowStep"/>): the first ready caster
 /// among the units takes itself and the others of them standing round it through the shadows to column
 /// (<paramref name="X"/>, <paramref name="Z"/>), a spot its side has seen, out of the daylight (see

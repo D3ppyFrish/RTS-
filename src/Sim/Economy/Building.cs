@@ -132,6 +132,15 @@ public sealed class Building
     public int CursePlayer { get; internal set; } = -1;
 
     /// <summary>
+    /// A farm or orchard bare of crop until this tick (see <c>World/WorldEventSystem.Locusts.cs</c>): stripped by a locust
+    /// swarm, or harvested early to leave one nothing. Its farmers bring nothing (an orchard bears nothing) until then.
+    /// </summary>
+    public long BareUntil { get; internal set; }
+    /// <summary>True if the field was last laid bare by locusts, false if harvested early (the look differs).</summary>
+    public bool Stripped { get; internal set; }
+    /// <summary>True if the field has no crop on it at the tick.</summary>
+    public bool Bare(long tick) => BareUntil > tick;
+    /// <summary>
     /// Ticks it still burns, set alight by a torch (see <c>CombatSystem.Torches.cs</c>): once a second it loses a share of
     /// its health to the fire. 0 when it is not burning.
     /// </summary>
@@ -568,7 +577,7 @@ public sealed class BuildingStore
             foreach (int s in b.Supply) Mix(s);
             foreach (int s in b.Due) Mix(s);
             Mix(b.RaidPlayer); Mix((int)b.Raid); Mix(b.RaidTicks); Mix(b.SmeltTicks);
-            Mix(b.Sabotaged); Mix(b.SabotageWork); Mix(b.SabotagePlayer); Mix(b.Cursed); Mix(b.CursePlayer); Mix(b.Ablaze); Mix(b.AblazeBy); Mix(b.PathWait); Mix(b.BellWait);
+            Mix(b.Sabotaged); Mix(b.SabotageWork); Mix(b.SabotagePlayer); Mix(b.Cursed); Mix(b.CursePlayer); Mix(b.Ablaze); Mix(b.AblazeBy); Mix(b.BareUntil); Mix(b.Stripped ? 1 : 0); Mix(b.PathWait); Mix(b.BellWait);
             Mix(b.Queue.Count);
             foreach (int q in b.Queue) Mix(q);
             Mix(b.TrainTicks);
