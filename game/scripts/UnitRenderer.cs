@@ -332,6 +332,15 @@ public partial class UnitRenderer : Node3D
     /// <summary>For scripted tests: the siege engines drawn with their parts working, their crews, and what they were drawn doing (see <see cref="DetailedUnits.DescribeMachines"/>).</summary>
     public string DescribeMachines() => _detail.DescribeMachines();
 
+    // Those drawn beside a unit in the plain models (see Grow): in the last frame drawn to its end, and the most in any.
+    private int _besideNow, _besideMost;
+
+    /// <summary>
+    /// For scripted tests: how many were drawn beside units out of view or too far off for their own parts to be told
+    /// (crews at siege engines, whoever leads a beast, a ship's hands) in the last frame, and the most in any frame.
+    /// </summary>
+    public string DescribeBeside() => $"far_crew={_besideNow} far_crew_most={_besideMost}";
+
     /// <summary>For scripted tests: the carts drawn behind their oxen, whoever leads a beast, and what went into the carts and out of them (see <see cref="DetailedUnits.DescribeCarts"/>).</summary>
     public string DescribeCarts() => _detail.DescribeCarts();
 
@@ -1105,6 +1114,7 @@ void fragment() {
             foreach (var plane in camera.GetFrustum())
                 if (_frustumCount < _frustum.Length) _frustum[_frustumCount++] = plane;
         var defs = _sim.Content.Units;
+        int beside = 0;
         for (int i = 0; i < u.Count; i++)
         {
             if (!_fog.Shows(i)) continue;
@@ -1653,7 +1663,11 @@ void fragment() {
                 {
                     // A ship drawn in its parts from too far off for its crew to be: they are still seen aboard.
                     foreach (var (sailor, stands, faces) in _detail.FarCrew)
-                        if (_batches.TryGetValue(sailor, out var hands)) Write(hands, Mathf.Cos(faces), Mathf.Sin(faces), stands.X, stands.Y, stands.Z, team);
+                        if (_batches.TryGetValue(sailor, out var hands))
+                        {
+                            Write(hands, Mathf.Cos(faces), Mathf.Sin(faces), stands.X, stands.Y, stands.Z, team);
+                            beside++;
+                        }
                     _detail.FarCrew.Clear();
                     // A stroke of an axe at a tree bites into the trunk where its head comes down.
                     if (Throws(work) && Struck(id, work, in mo, at, yaw, alpha) && work == Strike.Chop)
@@ -1679,11 +1693,20 @@ void fragment() {
             // Too far off for a siege engine's parts to be told, its crew are still seen at it.
             if (detailed && IsEngine(defs[u.Def[i]]) && _batches.TryGetValue(_crewByOwner[u.Owner[i] & 7], out var crew))
                 foreach (var stand in _detail.CrewStands(model))
+                {
                     Write(crew, c, s, (x + stand.X * c + stand.Y * s) * bs, y * bs, (z - stand.X * s + stand.Y * c) * bs, team);
+                    beside++;
+                }
             // Nor is whoever leads a beast ever out of sight.
             if (detailed && IsLed(defs[u.Def[i]]) && _detail.LeadStand(model) is { } lead && _batches.TryGetValue(_crewByOwner[u.Owner[i] & 7], out var leader))
+            {
                 Write(leader, c, s, (x + lead.X * c + lead.Y * s) * bs, y * bs, (z - lead.X * s + lead.Y * c) * bs, team);
+                beside++;
+            }
         }
+        // Counted only once every unit is drawn: a frame that broke off says nothing (see DescribeBeside).
+        _besideNow = beside;
+        _besideMost = Math.Max(_besideMost, beside);
         EndClimbs();
         DrawCorpses(alpha, detailed && camera != null, eye);
         foreach (var town in _sim.Cities.Towns)
@@ -2832,6 +2855,21 @@ void fragment() {
     private float[] _perchById = new float[1024];
 
     /// <summary>
+    /// Room for twice as many in a batch that is full. Room is made ahead for every unit and body (see
+    /// <see cref="UpdateInstances"/>), but not for whoever is drawn beside a unit without being one: the crew at a siege
+    /// engine and whoever leads a beast while it is out of the camera's view or too far off for its own parts to be
+    /// told, a ship's hands too far off to be posed. They are written as more of the owner's workers, so a town's
+    /// workers and a few engines were enough to write past the end. Nothing is sent to the engine before the frame's
+    /// end, so what was written so far is kept.
+    /// </summary>
+    private static void Grow(Batch b)
+    {
+        int cap = Math.Max(16, b.Mesh.InstanceCount * 2);
+        b.Mesh.InstanceCount = cap;
+        Array.Resize(ref b.Buffer, cap * FloatsPerInstance);
+    }
+
+    /// <summary>
     /// Adds an instance turned by yaw (sine s, cosine c) at (x, y, z) metres, tinted <paramref name="tint"/>; a negative
     /// <paramref name="sick"/> is the swarm frenzy's red instead of the plague's green.
     /// </summary>
@@ -2839,6 +2877,7 @@ void fragment() {
         float tip = 0f, float stone = 0f)
     {
         int o = b.Count++ * FloatsPerInstance;
+        if (o + FloatsPerInstance > b.Buffer.Length) Grow(b);
         var buf = b.Buffer;
         if (lying)
         {

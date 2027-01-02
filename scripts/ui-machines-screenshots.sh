@@ -7,6 +7,9 @@
 # First a real siege in test mode (seed 1234): an Orc stone wall with a gate in it across the open grass, a tower sent
 # to the wall's foot, a catapult at the wall and a ram at the gate. Every one must be drawn with its parts and its
 # crew, and the turns of a wheel, shots, blows, pulls at a windlass, storeys wound up and bridges dropped are counted.
+# Out of the camera's view an engine is drawn in one piece with its crew standing at it, as more of the owner's plain
+# workers. With the camera turned away from the engines and the town, the ten of them are more than the room made for
+# the town's eight workers (four more are spawned for it), and all ten must still be drawn (see Grow in UnitRenderer.cs).
 # Then all three are wrecked over and over in the lab (--lab=die), and must come apart. Last, with --crews=off nobody
 # is at them, and with --machines=off they are drawn in one piece as before.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
@@ -41,6 +44,7 @@ ${WALL}building stone_gate 170,399 1
 spawn catapult 158,405
 spawn battering_ram 161,399
 spawn siege_tower 166,394
+spawn worker 153,410 4
 ticks 10
 key f1
 $(send 166,394 169,394)
@@ -60,6 +64,10 @@ camera 168,395 160 30 10
 ticks 200
 print
 shot $OUT/ui-machines-tower.png
+camera 230,399 20 42 15
+wait 3
+print
+shot $OUT/ui-machines-away.png
 "
 LOG="$OUT/ui-machines.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
@@ -67,7 +75,7 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
   | grep -E "^(UI|Saved|Screenshot|Input script)" | tee "$LOG"
 ! grep -q '^Input script' "$LOG" || fail "a scripted step failed: $(grep '^Input script' "$LOG")"
 mapfile -t UI < <(grep '^UI ' "$LOG")
-[ "${#UI[@]}" -eq 2 ] || fail "expected 2 UI lines from the siege, got ${#UI[@]}"
+[ "${#UI[@]}" -eq 3 ] || fail "expected 3 UI lines from the siege, got ${#UI[@]}"
 [ "$(field "${UI[0]}" machine_rigs)" = "7" ] || fail "expected the parts of 7 machines read (the three siege engines, the cart, a pack, what workers carry and the tools of their trades): ${UI[0]}"
 [ "$(field "${UI[0]}" machines)" = "3" ] || fail "the three engines were not drawn with their parts: ${UI[0]}"
 [ "$(field "${UI[0]}" machine_crew)" = "10" ] || fail "expected a crew of ten (two, four and four): ${UI[0]}"
@@ -78,7 +86,9 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[1]}" siege_towers_down)" = "1" ] || fail "the siege tower did not let its bridge down: ${UI[1]}"
 [ "$(field "${UI[1]}" storeys_raised)" -gt 0 ] || fail "the tower's storeys were not drawn winding up: ${UI[1]}"
 [ "$(field "${UI[1]}" bridges_dropped)" -gt 0 ] || fail "the tower's bridge was not drawn dropping: ${UI[1]}"
-[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 4 ] || fail "missing screenshots"
+[ "$(field "${UI[2]}" machines)" = "0" ] || fail "an engine out of view was still drawn with its parts: ${UI[2]}"
+[ "$(field "${UI[2]}" far_crew)" = "10" ] || fail "the crew of ten were not drawn standing at their engines out of view: ${UI[2]}"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 5 ] || fail "missing screenshots"
 
 lab() { # lab LOG STEPS [EXTRA ARGS...]: the three in a row, destroyed again and again
   local log=$1 steps=$2
