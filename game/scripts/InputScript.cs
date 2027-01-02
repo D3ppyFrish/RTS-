@@ -82,6 +82,8 @@ namespace Rts.Game;
 ///                        N waves are beaten
 ///   untilbuilt [upgrades]  wait (up to 3600 frames) until none of your buildings is a site still being built (plans
 ///                        not yet started do not count; with upgrades, none being made into the next of its kind)
+///   untilcoming door|grave|evolved|aboard|ashore|back [N]   wait (up to 1800 frames) until N units (1) have been drawn on their way
+///                        out of a door or a grave, changing, or jumping aboard or ashore (UnitRenderer.Arrivals.cs)
 ///   untilspell rise|fall|open|close [N [FRAMES]]   wait (up to FRAMES frames, 1800 if not given) until the ground
 ///                        magic moves has begun, N times in all (1 if not given), to rise as an earth wall, to fall
 ///                        back as one crumbles, to open as a chasm or to close over one: for a picture of it on its way
@@ -921,6 +923,17 @@ public sealed class InputScript
                 int want = Int(parts, 2, 1);
                 _until = () => main.SnareSeen(what) >= want;
                 _untilWhat = $"{want} units caught ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
+            case "untilcoming":
+            {
+                // untilcoming door|grave|evolved|aboard|ashore|back [N [FRAMES]]: until N units (1) have been drawn starting on their way out of
+                // a door or their graves, changing, or jumping aboard or ashore (UnitRenderer.Arrivals.cs), giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "door";
+                int want = Int(parts, 2, 1);
+                _until = () => main.ComingSeen(what) >= want;
+                _untilWhat = $"{want} units coming ({what})";
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }

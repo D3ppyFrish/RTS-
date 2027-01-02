@@ -230,6 +230,14 @@ public static class DetailShader
     /// </summary>
     public const float Pale = 2f, Sick = 4f, Flushed = 6f, Ghostly = 8f, Stone = 10f, Charred = 12f, Burning = 14f, Whole = 16f, Husk = 18f, Fresh = 20f;
 
+    /// <summary>
+    /// The wash of one drawn only up to a height in the world (<paramref name="y"/>, metres), and only over it, with a line of
+    /// light along the cut: one unit turning into another (UnitRenderer.Arrivals.cs). Told by the height within 8 metres,
+    /// which no unit is taller than half of, so that it is exact enough for the half-size numbers instances carry.
+    /// </summary>
+    public static float Under(float y) => -1f - Mathf.PosMod(y, 8f);
+    public static float Over(float y) => -17f - Mathf.PosMod(y, 8f);
+
     public const string Code = @"
 shader_type spatial;
 render_mode cull_back;
@@ -268,6 +276,9 @@ varying float v_embers;
 varying float v_husk;
 varying float v_gone;
 varying float v_fresh;
+// Drawn only under (1) or over (-1) a height, and that height within 8 metres (see Under and Over).
+varying float v_cut;
+varying float v_cut_at;
 // The blood on this part (DetailedUnits.Gore.cs): how much, the pattern it lies in, how it lies (0 soaked in, 1 on a blade,
 // 2 spattered, 3 soaked in and still running), and where on the part as it was made this is, so that it stays where it is
 // on the skin.
@@ -329,10 +340,17 @@ void vertex() {
     v_husk = kind == 9 ? 1.0 : 0.0;
     v_gone = kind == 9 ? clamp(wash - 18.0, 0.0, 1.0) : 0.0;
     v_fresh = kind == 10 ? clamp(wash - 20.0, 0.0, 1.0) : 0.0;
-
+    v_cut = wash < -16.5 ? -1.0 : wash < -0.5 ? 1.0 : 0.0;
+    v_cut_at = wash < -16.5 ? -17.0 - wash : -1.0 - wash;
 }
 void fragment() {
     if (v_world_y > slice_y) discard;
+    float cut = 0.0;
+    if (abs(v_cut) > 0.5) {
+        // How far over the line this is; the line itself flickers a little.
+        cut = mod(v_world_y - v_cut_at + 4.0, 8.0) - 4.0 + 0.02 * sin(v_local.x * 60.0 + v_local.z * 47.0 + TIME * 19.0);
+        if (cut * v_cut > 0.0) discard;
+    }
     // The owner's colour, a strong blue nudged toward green: the tonemapper turns strong blues purple.
     vec3 team = v_team;
     team.g += 0.3 * max(team.b - max(team.r, team.g), 0.0);
@@ -485,6 +503,12 @@ void fragment() {
         emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop * rim_light * (1.0 - v_ghost) * (1.0 - 0.8 * v_char) * (1.0 - 0.75 * wet) * (1.0 - 0.8 * stone) * (1.0 - v_husk);
         // A shade is lit from within by a cold light, brightest where its edges thin out, that runs up it in bands.
         if (v_ghost > 0.0) emit += vec3(0.42, 0.72, 0.70) * v_washed * (0.10 + rim * (0.75 + 0.35 * sin(v_world_y * 7.0 - TIME * 2.6)));
+    }
+    if (abs(v_cut) > 0.5) {
+        // Gold hot at the line; under it what is new cools down slowly, over it what was goes pale before it.
+        float line = 1.0 - smoothstep(0.0, 0.035, abs(cut)), near = 1.0 - smoothstep(0.0, v_cut > 0.0 ? 0.42 : 0.2, abs(cut));
+        col = mix(col, vec3(1.0, 0.86, 0.5), 0.55 * near * near);
+        emit += vec3(1.0, 0.72, 0.26) * (2.6 * line + 0.75 * near * near);
     }
     ALBEDO = linear_of(col);
     ROUGHNESS = rough;
