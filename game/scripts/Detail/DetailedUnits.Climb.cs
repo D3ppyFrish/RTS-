@@ -181,6 +181,6 @@ public partial class DetailedUnits
         }
         (_held.At0, _held.At1) = (_held.Hold0 > 0f ? _held.At0.Lerp(at[0], k) : at[0], _held.Hold1 > 0f ? _held.At1.Lerp(at[1], k) : at[1]);
         (_held.Hold0, _held.Hold1) = (Math.Max(_held.Hold0, k), Math.Max(_held.Hold1, k));
-        _onChest.Share *= 1f - k;
+        (_onChest.Share0, _onChest.Share1) = (_onChest.Share0 * (1f - k), _onChest.Share1 * (1f - k));
     }
 }

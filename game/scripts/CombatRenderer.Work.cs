@@ -19,7 +19,7 @@ namespace Rts.Game;
 public partial class CombatRenderer
 {
     /// <summary>What a stroke of work lands on, which says what it throws off.</summary>
-    private enum Matter : byte
+    internal enum Matter : byte
     {
         /// <summary>A trunk or timber: pale splinters and bark, sawdust.</summary>
         Wood,
@@ -35,10 +35,14 @@ public partial class CombatRenderer
         Timber,
         /// <summary>Stonework at a building: a knock of stone dust and a chip.</summary>
         Masonry,
+        /// <summary>A saw through a log: sawdust trickling out from under the cut.</summary>
+        Sawn,
+        /// <summary>Seed broadcast over a field: grains scattered out of the hand.</summary>
+        Seed,
     }
 
     private static readonly Color Heartwood = new(0.87f, 0.71f, 0.46f), BirchHeart = new(0.93f, 0.87f, 0.7f), Charcoal = new(0.2f, 0.18f, 0.16f),
-        Sawdust = new(0.9f, 0.8f, 0.6f), IceWhite = new(0.93f, 0.97f, 1f);
+        Sawdust = new(0.9f, 0.8f, 0.6f), Straw = new(0.86f, 0.72f, 0.34f), Grain = new(0.94f, 0.8f, 0.42f), IceWhite = new(0.93f, 0.97f, 1f);
 
     private long _strokes, _raised, _eventsSeen;
     private readonly int[] _strokesOf = new int[Enum.GetValues<Matter>().Length];
@@ -76,7 +80,7 @@ public partial class CombatRenderer
         }
     }
 
-    private static Matter MatterOf(BlockType b) =>
+    internal static Matter MatterOf(BlockType b) =>
         BlockInfo.IsTrunk(b) || BlockInfo.IsDuskTree(b) || b is BlockType.CharredWood or BlockType.WoodRubble or BlockType.TreeRubble or BlockType.Planks
             or BlockType.Palisade or BlockType.Trestle or BlockType.Door or BlockType.Gate or BlockType.Floor or BlockType.Ladder or BlockType.Livewood
             or BlockType.Thatch ? Matter.Wood
@@ -102,20 +106,20 @@ public partial class CombatRenderer
         var u = _sim.Units;
         var world = _sim.World;
         int i = u.IndexOf(s.Id);
-        if (i < 0) return null;
+        if (i < 0 && s.Id >= 0) return null; // below 0: a craftsman of the town (TownLife.Crafts.cs)
         float bs = ChunkMesher.BlockSize;
         var facing = new Vector3(Mathf.Sin(s.Yaw), 0, Mathf.Cos(s.Yaw));
         var chest = s.At + Vector3.Up * (0.9f * bs);
         // Where the tool came down: its head as drawn, or for a model with none a point before it at the height of its hands.
         var tip = s.Tipped ? s.Tip : chest + facing * (0.6f * bs);
-        var job = u.Job[i];
+        var job = i >= 0 ? u.Job[i] : s.Work == Detail.Strike.Hammer ? UnitJob.Mend : UnitJob.Haul;
         var fx = new Fx
         {
             Born = s.When,
             Seed = Mix((uint)s.Id * 2654435761u ^ (uint)(long)(s.When * 16.0) * 40503u),
             Look = new Look(Missile.Work, Hot),
             Way = -facing,
-            Level = u.Y[i],
+            Level = i >= 0 ? u.Y[i] : Mathf.RoundToInt(s.At.Y / bs),
         };
         var block = BlockType.Air;
         var at = tip;
@@ -153,7 +157,12 @@ public partial class CombatRenderer
                 block = BlockType.Road;
                 break;
             case UnitJob.Quarry:
-                block = BlockType.Stone;
+                // Rock at a quarry or a mine; a forester sets its saplings in earth.
+                block = s.Work == Detail.Strike.Plant ? BlockType.Soil : BlockType.Stone;
+                break;
+            case UnitJob.Haul:
+                // One waiting on a workshop, at the bench by it, or stoking the fire of a smelter.
+                block = s.Work == Detail.Strike.Dig ? BlockType.Coal : BlockType.StoneBrick;
                 break;
             case UnitJob.Build or UnitJob.Repair or UnitJob.Salvage or UnitJob.Sabotage:
             {
@@ -185,6 +194,11 @@ public partial class CombatRenderer
             if (!found) block = BlockType.Soil;
         }
         if (fx.Matter is not (Matter.Timber or Matter.Masonry)) fx.Matter = MatterOf(block);
+        if (s.Work is Detail.Strike.Saw) fx.Matter = Matter.Sawn;
+        if (s.Work is Detail.Strike.Sow) fx.Matter = Matter.Seed;
+        if (s.Work is Detail.Strike.Chisel) fx.Matter = Matter.Masonry;
+        bool mown = s.Work is Detail.Strike.Mow;
+        if (mown) fx.Matter = Matter.Plant;
         if (found)
         {
             // A trunk goes on up: the axe bites it at the height it is swung at.
@@ -201,7 +215,7 @@ public partial class CombatRenderer
             back.Y = 0;
             if (back.LengthSquared() > 0.04f * bs * bs) fx.Way = back.Normalized();
         }
-        if (job == UnitJob.Farm || trench) at.Y = Math.Min(at.Y, s.At.Y + 0.12f * bs); // the hoe comes down into the furrow, the spade into the trench
+        if (job == UnitJob.Farm && fx.Matter != Matter.Seed || trench) at.Y = Math.Min(at.Y, s.At.Y + 0.12f * bs); // the hoe comes down into the furrow, the spade into the trench
 
         var own = block == BlockType.Air ? ChunkMesher.ColorOf(BlockType.Soil) : ChunkMesher.ColorOf(block);
         switch (fx.Matter)
@@ -225,6 +239,9 @@ public partial class CombatRenderer
                     _ => Hot,
                 }, block is BlockType.GoldOre or BlockType.Crystal ? 1.5f : 1f);
                 break;
+            case Matter.Plant when mown:
+                (fx.Chip, fx.Dark) = (Straw, Darker(Straw, 0.2f));
+                break;
             case Matter.Plant:
                 fx.Chip = BlockInfo.IsLeaves(block) ? ChunkMesher.HorizonColor(block, 2) : own;
                 fx.Dark = BlockInfo.IsBush(block) ? LeafGreen : Darker(fx.Chip, 0.25f);
@@ -236,6 +253,12 @@ public partial class CombatRenderer
             case Matter.Timber:
                 fx.Chip = Heartwood;
                 fx.Dark = ChunkMesher.ColorOf(BlockType.Planks);
+                break;
+            case Matter.Sawn:
+                (fx.Chip, fx.Dark) = (Sawdust, Heartwood);
+                break;
+            case Matter.Seed:
+                (fx.Chip, fx.Dark, fx.Way) = (Grain, Darker(Grain, 0.25f), facing); // out over the field, away from the hand
                 break;
             case Matter.Masonry:
                 fx.Chip = ChunkMesher.ColorOf(BlockType.StoneBrick);
@@ -254,7 +277,7 @@ public partial class CombatRenderer
         {
             Matter.Wood => fx.Crown > 0f ? 58f : 40f,
             Matter.Stone or Matter.Ice => 40f,
-            Matter.Timber or Matter.Masonry => 26f,
+            Matter.Timber or Matter.Masonry or Matter.Sawn => 26f,
             _ => 36f,
         };
         int cx = Mathf.FloorToInt(at.X / bs), cz = Mathf.FloorToInt(at.Z / bs);
@@ -353,6 +376,14 @@ public partial class CombatRenderer
             }
             case Matter.Plant:
                 Leafing(at, way, t, fx.Seed, N(5), 1.5f, 0.12f * unit, fx);
+                break;
+            case Matter.Sawn:
+                // Dust out from under the teeth, falling where it is, and a little of it hanging.
+                Chips(at, way, t, fx.Seed, N(9), 0.75f, 0.05f * unit, fx, fx.Chip, fx.Dark, false, 0.6f);
+                if (a < 10f) Puff(at - Vector3.Up * (0.02f * bs * a), (0.11f + 0.035f * a) * unit, With(Sawdust, 0.5f * (1f - a / 10f)), fx.Seed % 16);
+                break;
+            case Matter.Seed:
+                Chips(at, way, t, fx.Seed, N(12), 1.7f, 0.045f * unit, fx, fx.Chip, fx.Dark);
                 break;
             case Matter.Timber:
             case Matter.Masonry:

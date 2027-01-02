@@ -182,7 +182,7 @@ public partial class DetailedUnits
         };
         if (hand == 0) (_held.At0, _held.Hold0, _onChest.At0) = (pos, near * much, place);
         else (_held.At1, _held.Hold1, _onChest.At1) = (pos, near * much, place);
-        _onChest.Share = 1f;
+        (_onChest.Share0, _onChest.Share1) = (1f, 1f);
     }
 
     /// <summary>

@@ -60,13 +60,14 @@ public partial class DetailedUnits
 
     /// <summary>
     /// Makes ready a side's workers with nothing in their hands, as they crew its machines and carry a stone, and what
-    /// they carry (DetailedUnits.Burdens.cs), so that the first one seen does not hold up the match.
+    /// they carry and work with (DetailedUnits.Burdens.cs, DetailedUnits.Trades.cs), so that the first one seen does not hold up the match.
     /// </summary>
     public void WarmCrew(string worker)
     {
         if (!Sculpted.Machines) return;
         if (CrewModel(worker) is { } model) RigOf(model);
         RigOf(BurdenModel);
+        if (Trades) RigOf(ToolModel);
     }
 
     /// <summary>

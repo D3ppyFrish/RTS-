@@ -68,6 +68,20 @@ public sealed partial class EconomySystem
     /// </summary>
     internal bool Plant(Building b)
     {
+        if (NextPlanting(b) is not { } at) return false;
+        var kind = NearestKind(b.X + b.Def.SizeX / 2, b.Z + b.Def.SizeZ / 2, 2 * b.Def.Plants + Math.Max(b.Def.SizeX, b.Def.SizeZ));
+        World.Set(at.X, at.Y, at.Z, SaplingBlock(kind));
+        _saplings.Add(new Sapling(at.X, at.Y, at.Z, kind, _sim.Tick, b.Id));
+        return true;
+    }
+
+    /// <summary>
+    /// Where the next sapling of lodge <paramref name="b"/> goes as things stand (see <see cref="Plant"/>), or null if
+    /// there is no room; with <paramref name="before"/>, the one that goes in after saplings planted there. Changes
+    /// nothing: it is for showing its foresters at work where the trees will stand.
+    /// </summary>
+    public (int X, int Y, int Z)? NextPlanting(Building b, IReadOnlyList<(int X, int Y, int Z)>? before = null)
+    {
         var w = World;
         int s = Math.Clamp(w.TreeScale, 1, Trees.MaxScale);
         int reach = b.Def.Plants;
@@ -81,14 +95,18 @@ public sealed partial class EconomySystem
         {
             long dx = x + s / 2 - cx, dz = z + s / 2 - cz;
             long key = (dx * dx + dz * dz) << 16 | DeterministicRandom.Hash(x, z, _sim.Seed + 71) & 0xFFFF;
-            if (key >= bestKey || !CanPlant(x, z, s, out int g)) continue;
+            if (key >= bestKey || Crowded(x, z) || !CanPlant(x, z, s, out int g)) continue;
             (bestX, bestZ, bestG, bestKey) = (x, z, g, key);
         }
-        if (bestKey == long.MaxValue) return false;
-        var kind = NearestKind(cx, cz, 2 * reach + Math.Max(b.Def.SizeX, b.Def.SizeZ));
-        w.Set(bestX, bestG + 1, bestZ, SaplingBlock(kind));
-        _saplings.Add(new Sapling(bestX, bestG + 1, bestZ, kind, _sim.Tick, b.Id));
-        return true;
+        return bestKey == long.MaxValue ? null : (bestX, bestG + 1, bestZ);
+
+        bool Crowded(int x, int z)
+        {
+            if (before != null)
+                foreach (var p in before)
+                    if (Math.Abs(p.X - x) < (TreeSpacing + 1) * s && Math.Abs(p.Z - z) < (TreeSpacing + 1) * s) return true;
+            return false;
+        }
     }
 
     /// <summary>

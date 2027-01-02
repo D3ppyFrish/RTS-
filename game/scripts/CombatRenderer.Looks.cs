@@ -735,7 +735,7 @@ public partial class CombatRenderer
     /// How many times each kind of thing a shooter has ready has been drawn so far, one a frame it shows (see
     /// <see cref="DrawLoaded"/>; a bowstring is two stretches): for scripted tests.
     /// </summary>
-    private readonly long[] _held = new long[5];
+    private readonly long[] _held = new long[Enum.GetValues<Detail.DetailedUnits.Shaft>().Length];
 
     /// <summary>
     /// The arrow in a bowman's draw hand and on its string, the bolt a crossbowman lays on its stock, the dart a
@@ -756,6 +756,11 @@ public partial class CombatRenderer
             if (s.Kind == Detail.DetailedUnits.Shaft.Rope)
             {
                 Stick(s.At, s.Dir, s.Length, 0.02f, LeadRope);
+                continue;
+            }
+            if (s.Kind == Detail.DetailedUnits.Shaft.Line)
+            {
+                Stick(s.At, s.Dir, s.Length, 0.006f, Bowstring);
                 continue;
             }
             var (thick, shaft, head, tail) = s.Kind switch

@@ -42,6 +42,33 @@ public class ForesterTests
     }
 
     [Fact]
+    public void WhereTheNextSaplingsGoAndWhenIsKnownAhead()
+    {
+        var (sim, lodge, workers) = Lodge();
+        sim.Run(2 * Tps);
+        // Two rounds at once: the first sapling goes to the one place, the second to the other.
+        var first = sim.Economy.NextPlanting(lodge)!.Value;
+        var second = sim.Economy.NextPlanting(lodge, new[] { first })!.Value;
+        Assert.NotEqual(first, second);
+        ulong before = sim.StateHash();
+        sim.Economy.NextPlanting(lodge);
+        Assert.Equal(before, sim.StateHash());
+        while (sim.Economy.Saplings.Count == 0)
+        {
+            int least = workers.Select(id => sim.Units.IndexOf(id)).Min(i => sim.Economy.Round(i, out int done, out int needed) ? needed - done : int.MaxValue);
+            sim.Step();
+            Assert.Equal(least <= 1, sim.Economy.Saplings.Count > 0);
+        }
+        sim.Run(2);
+        var planted = sim.Economy.Saplings.Select(p => (p.X, p.Y, p.Z)).ToList();
+        Assert.Equal(first, planted[0]);
+        if (planted.Count > 1) Assert.Equal(second, planted[1]);
+        else Assert.Equal(second, sim.Economy.NextPlanting(lodge));
+        // Nobody at work there: no round to tell of.
+        Assert.False(sim.Economy.Round(sim.Units.IndexOf(sim.SpawnUnit(0, "worker", 20, 20)), out _, out _));
+    }
+
+    [Fact]
     public void ForestersPlantSaplingsThatGrowIntoTrees()
     {
         var (sim, lodge, workers) = Lodge();
