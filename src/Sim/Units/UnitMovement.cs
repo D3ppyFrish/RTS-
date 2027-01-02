@@ -568,9 +568,9 @@ public sealed partial class UnitMovement
     // The search's nodes: every node it found, in the order it found them (to clear their bits), and the ones it
     // took off the queue, nearest the goal first as it went.
     private int[] _open = Array.Empty<int>();
-    private int[] _taken = Array.Empty<int>();
+    private long[] _taken = Array.Empty<long>();
     // The queue: (score << NodeBits) | node, smallest first (ties to the lowest node).
-    private readonly System.Collections.Generic.PriorityQueue<long, long> _nearQueue = new();
+    private readonly KeyHeap _nearQueue = new();
     private const int NodeBits = 26; // 2048 x 2048 columns x 4 levels is 2^24 nodes
 
     /// <summary>How near node a of graph g is to the goal (gx, gy, gz): across first, then in height.</summary>
@@ -600,14 +600,14 @@ public sealed partial class UnitMovement
         var seen = _seen;
         var open = _open;
         if (open.Length == 0) open = _open = new int[1024];
-        if (_taken.Length < NearestSearchLimit) _taken = new int[NearestSearchLimit];
+        if (_taken.Length < NearestSearchLimit) _taken = new long[NearestSearchLimit];
         var taken = _taken;
         var queue = _nearQueue;
         queue.Clear();
         int tail = 0;
         open[tail++] = start;
         seen[start >> 6] |= 1UL << start;
-        queue.Enqueue(start, (NearScore(g, start, gx, gy, gz) << NodeBits) | (uint)start);
+        queue.Push((NearScore(g, start, gx, gy, gz) << NodeBits) | (uint)start);
         int visited = 0;
         Span<int> offsets = stackalloc int[8];
         for (int d = 0; d < 8; d++) offsets[d] = g.StepOffset(d);
@@ -615,9 +615,9 @@ public sealed partial class UnitMovement
         int side = GateSide(u, i);
         while (queue.Count > 0 && visited < NearestSearchLimit)
         {
-            long key = queue.Dequeue();
+            long key = queue.Pop();
             int a = (int)(key & ((1L << NodeBits) - 1));
-            taken[visited++] = a;
+            taken[visited++] = key; // its score and the node, as it was queued
             if (tail + 8 > open.Length)
             {
                 Array.Resize(ref open, open.Length * 2);
@@ -636,8 +636,11 @@ public sealed partial class UnitMovement
                 // Not through someone else's gate, shut to it: what lies beyond is no nearer place it can get to. Before, a
                 // unit sent from afar at a town inside a wall found the way in through its gate, took a place in there as
                 // the nearest, and stood where it was (issue #614).
-                if (Shut(w, side, g.ColumnX(b), g.Level(b), g.ColumnZ(b))) continue;
-                queue.Enqueue(b, (NearScore(g, b, gx, gy, gz) << NodeBits) | (uint)b);
+                // (Its column and level worked out once, for the gate and for how near it is: see NearScore.)
+                int col = b >> WalkGraph.LevelBits, bz = col / g.SizeX, bx = col - bz * g.SizeX, by = g.Level(b);
+                if (Shut(w, side, bx, by, bz)) continue;
+                long ddx = bx - gx, ddz = bz - gz;
+                queue.Push((((ddx * ddx + ddz * ddz) * 1024 + Math.Abs(by - gy)) << NodeBits) | (uint)b);
             }
         }
         queue.Clear();
@@ -650,19 +653,16 @@ public sealed partial class UnitMovement
         _notOut.Clear();
         for (int attempt = 0; attempt < TrapTries; attempt++)
         {
-            int best = -1;
-            long bestScore = long.MaxValue;
+            // The least key is the least score, ties to the lowest node (a key is the score over the node: see above).
+            long bestKey = long.MaxValue;
+            bool skip = _notOut.Count > 0;
             for (int k = 0; k < visited; k++)
             {
-                int a = taken[k];
-                if (_notOut.Contains(a)) continue;
-                long score = NearScore(g, a, gx, gy, gz);
-                if (score < bestScore || (score == bestScore && a < best))
-                {
-                    bestScore = score;
-                    best = a;
-                }
+                long key = taken[k];
+                if (key >= bestKey || skip && _notOut.Contains((int)(key & ((1L << NodeBits) - 1)))) continue;
+                bestKey = key;
             }
+            int best = bestKey == long.MaxValue ? -1 : (int)(bestKey & ((1L << NodeBits) - 1));
             if (best < 0 || WalksBackFrom(best, startTrapped, _notOut)) return best;
         }
         return start;

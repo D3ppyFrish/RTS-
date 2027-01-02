@@ -512,6 +512,9 @@ To time the drawing of big towns and a big battle, play a battle bench scenario 
 `scripts/benchmark.sh 20 --scenario=build/battle.rtslog --benchmark-digs=off --focus=start0 --cam-distance=90` for
 a town, `--focus=X,Z` with the battlefield's column for the battle (the scenario plays on, not paused). The line adds
 `dressed`, `modelled`, `dressing_tris`, `model_meshes` (meshes made and shared) and `units_alive`.
+`frame_parts` is the main thread's time a frame for each part of a match frame (`sim`, `units`, `combat`, `dressing`,
+`hud` and the rest, costliest 16 first, milliseconds). `--benchmark-draw=off` draws nothing, so a machine without a
+graphics card (the cloud dev container) times that work at a real frame rate; its FPS then says nothing about drawing.
 
 ### Levels of detail and half-size ground
 

@@ -2104,6 +2104,7 @@ public partial class DetailedUnits
         {
             int cap = b.Buffer.Length / FloatsPerInstance * 2;
             b.Mesh.InstanceCount = cap;
+            b.Shown = -1;
             Array.Resize(ref b.Buffer, cap * FloatsPerInstance);
         }
         int k = b.Count++ * FloatsPerInstance;

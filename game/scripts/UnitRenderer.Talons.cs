@@ -45,15 +45,23 @@ public partial class UnitRenderer
             Array.Resize(ref _swingById, n);
             Array.Resize(ref _swingVel, n);
         }
-        int frame = (int)Engine.GetProcessFrames(); // scripted runs draw only some frames
+        int frame = _frame; // this renderer's own frames: a call into the engine for every unit costs (scripted runs draw only some frames)
         if (frame != _talonsFrame)
         {
             (TalonsCarrying, TalonsHeld, TalonsFalling, TalonsLanding) = (Math.Max(TalonsCarrying, _carryingNow), Math.Max(TalonsHeld, _heldNow), Math.Max(TalonsFalling, _fallingNow), Math.Max(TalonsLanding, _landingNow));
             (_talonsFrame, _carryingNow, _heldNow, _fallingNow, _landingNow) = (frame, 0, 0, 0, 0);
         }
         bool carrying = u.Clutch[i] != 0, held = u.Clutched[i] != 0, falling = u.Plunge[i] > 0;
+        // Nearly everyone, nearly always: nothing to do with talons, nor just now.
+        if (!carrying && !held && !falling && _carryById[id] == 0f && _heldById[id] <= 0f && _plungeById[id] <= 0f && _sim.Combat.TalonMoments.Count == 0)
+        {
+            _heldFor[id] = 0f;
+            _swingById[id] = _swingVel[id] = Vector2.Zero;
+            return;
+        }
         float ease = 1f - Mathf.Exp(-delta * 10f);
         _carryById[id] = Mathf.Lerp(_carryById[id], carrying ? 1f : 0f, ease);
+        if (!carrying && _carryById[id] < 1e-3f) _carryById[id] = 0f;
         _heldById[id] = held ? Math.Min(1f, _heldById[id] + delta * 6f) : Math.Max(0f, _heldById[id] - delta * 5f);
         _plungeById[id] = falling ? Math.Min(1f, _plungeById[id] + delta * 8f) : Math.Max(0f, _plungeById[id] - delta * 6f);
         _heldFor[id] = held ? _heldFor[id] + delta : 0f;

@@ -43,7 +43,7 @@ public sealed partial class UnitMovement
     /// <summary>Times a unit scrambled up out of a trap since the match began.</summary>
     public long Scrambles { get; private set; }
 
-    private readonly HashSet<int> _trap = new();
+    private readonly NodeSet _trap = new();
     private readonly HashSet<int> _beyond = new();
     private readonly HashSet<int> _notOut = new();
     private readonly List<int> _trapOrder = new();
@@ -56,7 +56,26 @@ public sealed partial class UnitMovement
     private readonly List<int> _ledge = new();
 
     /// <summary>True if a unit at <paramref name="node"/> can walk to more than <see cref="TrapLimit"/> places: it is not in a trap.</summary>
-    private bool OutInTheOpen(int node, HashSet<int> found) => _sim.Walkable.ReachesMoreThan(node, TrapLimit, found);
+    private bool OutInTheOpen(int node, HashSet<int> found)
+    {
+        // Out in the open is remembered until the ground changes: a crowd stuck in the same hole all looked at the same
+        // banks, and each bank leading out was a search of a thousand nodes for every one of them. What a trap reaches
+        // (found) is only wanted for one that is not out, so that is still searched every time.
+        var g = _sim.Walkable;
+        if (_openVersion != g.Version)
+        {
+            _openNodes.Clear();
+            _openVersion = g.Version;
+        }
+        if (_openNodes.Contains(node)) return true;
+        if (!g.ReachesMoreThan(node, TrapLimit, found)) return false;
+        _openNodes.Add(node);
+        return true;
+    }
+
+    /// <summary>Nodes found out in the open (see <see cref="OutInTheOpen"/>) since the walk graph was last changed (its <see cref="WalkGraph.Version"/>).</summary>
+    private readonly NodeSet _openNodes = new();
+    private int _openVersion = -1;
 
     /// <summary>
     /// True if a unit that can walk from <paramref name="start"/> to <paramref name="node"/> could walk back from there,

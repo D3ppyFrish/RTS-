@@ -76,6 +76,11 @@ public sealed class FireSystem
     private readonly Simulation _sim;
     /// <summary>Burning blocks by key (see <see cref="Harvest.Key"/>): seconds left to burn, and who lit it (-1 for no one).</summary>
     private readonly SortedDictionary<long, (int Left, int By)> _burning = new();
+    /// <summary>
+    /// Burning blocks in each column (x + z * size x) that has any, so <see cref="HeatAt"/>, asked for every unit, looks
+    /// only in columns with a fire instead of at its 36 blocks round the unit. Only looked up, never walked.
+    /// </summary>
+    private readonly Dictionary<int, int> _hotColumns = new();
     private readonly List<long> _keys = new();
     private readonly SortedSet<int> _scorched = new();
     private readonly Dictionary<int, int> _scorchBy = new();
@@ -174,6 +179,7 @@ public sealed class FireSystem
         if (_burning.ContainsKey(k)) return false;
         if (_soaked.TryGetValue(k, out long dry) && _sim.Tick < dry) return false;
         _burning[k] = (BlockInfo.IsTrunk(b) ? TrunkBurn : LeafBurn, by);
+        _hotColumns[x + z * w.SizeX] = _hotColumns.GetValueOrDefault(x + z * w.SizeX) + 1;
         return true;
     }
 
@@ -196,11 +202,25 @@ public sealed class FireSystem
     public int HeatAt(int x, int y, int z)
     {
         if (_burning.Count == 0) return 0;
-        for (int dy = -1; dy <= 2; dy++)
+        var w = _sim.World;
         for (int dz = -1; dz <= 1; dz++)
         for (int dx = -1; dx <= 1; dx++)
-            if (Burning(x + dx, y + dy, z + dz)) return HeatDamage;
+        {
+            int cx = x + dx, cz = z + dz;
+            if (cx < 0 || cz < 0 || cx >= w.SizeX || cz >= w.SizeZ || !_hotColumns.ContainsKey(cx + cz * w.SizeX)) continue;
+            for (int dy = -1; dy <= 2; dy++)
+                if (Burning(cx, y + dy, cz)) return HeatDamage;
+        }
         return 0;
+    }
+
+    /// <summary>Block <paramref name="k"/>, in column (x, z), burns no more.</summary>
+    private void PutOut(long k, int x, int z)
+    {
+        if (!_burning.Remove(k)) return;
+        int c = x + z * _sim.World.SizeX;
+        if (_hotColumns.TryGetValue(c, out int n) && n > 1) _hotColumns[c] = n - 1;
+        else _hotColumns.Remove(c);
     }
 
     /// <summary>Once a tick: on each second, every fire spreads, burns down or goes out, and scorches the buildings beside it.</summary>
@@ -227,18 +247,18 @@ public sealed class FireSystem
             var block = w.Get(x, y, z);
             if (!CanBurn(block))
             {
-                _burning.Remove(k); // cut down, dug away or fallen while it burned
+                PutOut(k, x, z); // cut down, dug away or fallen while it burned
                 continue;
             }
             if (douse > 0 && Roll(k, 1, seed) < douse)
             {
-                _burning.Remove(k);
+                PutOut(k, x, z);
                 Doused++;
                 continue;
             }
             if (_wells.Count > 0 && InWellReach(x, z) && Roll(k, 3, seed) < WellDouse)
             {
-                _burning.Remove(k);
+                PutOut(k, x, z);
                 _soaked[k] = _sim.Tick + SoakSeconds * Simulation.TicksPerSecond;
                 WellDoused++;
                 continue;
@@ -250,7 +270,7 @@ public sealed class FireSystem
                 _burning[k] = (left, by);
                 continue;
             }
-            _burning.Remove(k);
+            PutOut(k, x, z);
             BurntOut++;
             bool foot = BlockInfo.IsTrunk(block) && !BlockInfo.IsTrunk(w.Get(x, y - 1, z)) && w.Get(x, y - 1, z) != BlockType.CharredWood
                 && BlockInfo.IsSolid(w.Get(x, y - 1, z));

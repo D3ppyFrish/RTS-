@@ -1174,19 +1174,42 @@ public partial class Main : Node3D
             double seconds = double.TryParse(bench, System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var secs) ? secs : 10.0;
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+            // --benchmark-draw=off: nothing is drawn, so a machine without a graphics card (the cloud dev container) times the
+            // main thread's own work per frame at a real frame rate. The FPS figures then say nothing about drawing.
+            if (_args.GetValueOrDefault("benchmark-draw", "on") == "off") RenderingServer.RenderLoopEnabled = false;
             _benchmark = new Benchmark(seconds, setup.Seed, loadTimer.Elapsed.TotalMilliseconds,
                 _args.TryGetValue("benchmark-out", out var outPath) ? outPath : "user://benchmark.txt");
             _benchmark.Extra = () => $"{_chunks.Describe()} detail={(Detail.DetailedUnits.Enabled ? "on" : "off")} detailed_units={_unitRenderer.DetailedCount} unit_draw_ms={_unitRenderer.AverageUpdateMs:F2} detail_place_upload_ms={_unitRenderer.DetailSplit} " +
                 $"keeps={_args.GetValueOrDefault("keeps", "0")} keep_tris={Detail.DetailedKeep.Triangles}/{Detail.DetailedKeep.FarTriangles} keep_lod={(Detail.DetailedKeep.Lod ? "on" : "off")} " +
                 $"unit_build_ms={Detail.DetailedUnits.BuildMs:F0} unit_tris={string.Join(",", Detail.DetailedUnits.Triangles.Select(t => $"{t.Key}:{t.Value}"))} " +
                 $"detail_fine={(Detail.DetailedUnits.Fine ? "on" : "off")} fine_units={_unitRenderer.FineCount} golems={_unitRenderer.Showpieces.Count} " +
-                $"dressed={BuildingDressing.Count} modelled={BuildingDressing.Modelled} broken_models={BuildingDressing.BrokenCount} model_boxes={BuildingDressing.BoxesMade} model_parts={BuildingModels.PartsMade} dressing_tris={BuildingDressing.Triangles} model_meshes={BuildingModels.SharedMeshes} model_lod={(BuildingModels.Lod ? "on" : "off")} units_alive={_sim.Units.Count} {_townLife.Describe()} town_folk={_townLife.FolkOut}";
+                $"dressed={BuildingDressing.Count} modelled={BuildingDressing.Modelled} broken_models={BuildingDressing.BrokenCount} model_boxes={BuildingDressing.BoxesMade} model_parts={BuildingModels.PartsMade} dressing_tris={BuildingDressing.Triangles} model_meshes={BuildingModels.SharedMeshes} model_lod={(BuildingModels.Lod ? "on" : "off")} units_alive={_sim.Units.Count} {_townLife.Describe()} town_folk={_townLife.FolkOut} frame_parts={PartCosts()}";
         }
     }
+
+    // For --benchmark: how long each part of a match frame's work takes on the main thread, averaged (PartCosts).
+    private readonly SortedDictionary<string, double> _partMs = new(StringComparer.Ordinal);
+    private long _partAt;
+    private int _partFrames;
+
+    /// <summary>With a benchmark running, counts the time since the last part (or the frame's start) to <paramref name="name"/>.</summary>
+    private void Part(string name)
+    {
+        if (_benchmark == null) return;
+        long now = Stopwatch.GetTimestamp();
+        _partMs[name] = _partMs.GetValueOrDefault(name) + (now - _partAt) * 1000.0 / Stopwatch.Frequency;
+        _partAt = now;
+    }
+
+    /// <summary>For the benchmark line: the costliest parts of a match frame, milliseconds a frame on average, costliest first.</summary>
+    private string PartCosts() => _partFrames == 0 ? "-" : string.Join(",", _partMs.OrderByDescending(p => p.Value).Take(16)
+        .Select(p => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{p.Key}:{p.Value / _partFrames:F2}")));
 
     /// <summary>A frame of the match: the simulation ticks the clock allows, then the renderers and the HUD.</summary>
     private void RunMatch(double delta, long workStart)
     {
+        _partAt = workStart;
+        if (_benchmark != null) _partFrames++;
         // Fixed-rate simulation ticks, independent of frame rate; the clock sets pause and speed.
         _accumulator += _clock.Scale(delta);
         double step = 1.0 / Simulation.TicksPerSecond;
@@ -1250,6 +1273,7 @@ public partial class Main : Node3D
             }
         }
         if (ticks == MaxTicksPerFrame) _accumulator = Math.Min(_accumulator, step);
+        Part("sim");
         NoteHighlights();
         if (_playback != null)
         {
@@ -1268,12 +1292,18 @@ public partial class Main : Node3D
                 SaveGame(autosave: true);
         }
         _fog.Update();
+        Part("fog");
         float alpha = (float)Math.Clamp(_accumulator / step, 0, 1);
         _lighting.UpdateFrame(alpha);
+        Part("lighting");
         _ambience.UpdateFrame((float)delta);
+        Part("ambience");
         _atmosphere.UpdateFrame((float)delta);
+        Part("atmosphere");
         _actionCam.UpdateFrame((float)delta);
+        Part("actionCam");
         _sounds.UpdateFrame((float)delta, _clock.Paused || _ended);
+        Part("sounds");
         if (_lifeCheck && ++_lifeFrame % 20 == 0)
         {
             // --town-life-check: the match's checksum before and after town life's frame, to show it changes nothing.
@@ -1283,51 +1313,90 @@ public partial class Main : Node3D
             if (_sim.StateHash() != before) _lifeChanged++;
         }
         else _townLife.UpdateFrame((float)_clock.Scale(delta), (float)delta);
+        Part("townLife");
         _itemRenderer.AddFolk((float)_clock.Scale(delta), _unitRenderer); // the people at the camps out in the wild
+        Part("folk");
         _oozeRenderer.UpdateFrame((float)_clock.Scale(delta), alpha); // before the units: who is in one is drawn where it has them
+        Part("ooze");
         _unitRenderer.Wind = Ambience.WindTo * _lighting.Look.Wind;
         _fieldRenderer.UpdateFrame((float)_clock.Scale(delta), alpha); // before the units: where the farmers are on their rows
+        Part("fields");
         _unitRenderer.UpdateInstances(alpha, (float)delta);
+        Part("units");
         if (_canopy != null)
         {
             _canopy.Update(_rig.Position, alpha);
             _terrain.SetCanopy(_canopy.Texture, _canopy.Origin);
         }
         _control.UpdateFrame();
+        Part("control");
         _selectionRenderer.UpdateRings(_control.Selected, _control.Preview, PlayerControl.LocalPlayer, alpha, delta);
+        Part("selectionRings");
         _selectionRenderer.UpdateTools(_control);
+        Part("selectionTools");
         _ghostRenderer.UpdateGhosts(_control);
+        Part("ghost");
         _burrowRenderer.UpdateFrame((float)delta, alpha);
+        Part("burrow");
         _combatRenderer.SetAir(_lighting.Light, _lighting.Look.Wind, Ambience.WindTo);
         _combatRenderer.UpdateFrame(alpha, _control.Selected);
+        Part("combat");
         _bloodRenderer.UpdateFrame(alpha, _unitRenderer, _rig.Camera.GlobalPosition);
+        Part("blood");
         _waveBlastRenderer.UpdateFrame(alpha);
+        Part("waveBlast");
         _wakeRenderer.UpdateFrame(alpha, (float)delta);
+        Part("wake");
         _krakenRenderer.UpdateFrame(alpha, (float)delta);
+        Part("kraken");
         _splashRenderer.UpdateFrame((float)delta, _rig.Camera.GlobalPosition);
+        Part("splash");
         _grappleRenderer.UpdateFrame(alpha);
+        Part("grapple");
         _mimicRenderer.UpdateFrame((float)delta, alpha);
+        Part("mimic");
         _corruptionRenderer.UpdateFrame();
+        Part("corruption");
         _iceRenderer.UpdateFrame();
+        Part("ice");
         _smokeRenderer.UpdateFrame();
+        Part("smoke");
         _locustRenderer.UpdateFrame((float)delta, alpha);
+        Part("locust");
         _siegeRenderer.UpdateFrame((float)delta);
+        Part("siege");
         _itemRenderer.UpdateFrame((float)delta);
+        Part("item");
         _penRenderer.UpdateFrame();
+        Part("pen");
         _worksRenderer.UpdateFrame((float)delta, alpha);
+        Part("works");
         _doors.UpdateFrame(_unitRenderer, (float)delta); // open for those who walk out
+        Part("doors");
         _construction.UpdateFrame(alpha); // before the dressing, so a model settles the frame it first shows
+        Part("construction");
         _dressing.UpdateFrame((float)delta);
+        Part("dressing");
         BuildingStyles.Update(_sim, _chunks.MarkDirty);
+        Part("buildingStyles");
         _oreRenderer.UpdateFrame((float)delta, OreRenderer.Wanted(_control, _slice.CutHeight != null));
+        Part("ore");
         _townSiteRenderer.UpdateFrame(_control, (float)delta);
+        Part("townSite");
         _specialityRenderer.UpdateFrame((float)delta);
+        Part("speciality");
         _bountyRenderer.UpdateFrame((float)delta);
+        Part("bounty");
         _nemesisRenderer.UpdateFrame((float)delta);
+        Part("nemesis");
         _unitIcons.UpdateFrame(alpha);
+        Part("unitIcons");
         _fallingRenderer.UpdateFrame(alpha, (float)delta, (float)_clock.Scale(1.0));
+        Part("falling");
         _spellRenderer.UpdateFrame(alpha);
+        Part("spell");
         _hud.Refresh(delta);
+        Part("hud");
 
         if (_benchmark != null)
         {
