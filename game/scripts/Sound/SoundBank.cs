@@ -174,6 +174,17 @@ public enum Sfx
     Grunt,
     /// <summary>Someone sick: two or three wet coughs.</summary>
     Cough,
+    // Work with the right tool for it (DetailedUnits.Trades.cs).
+    /// <summary>A stroke of a saw through a log: a rasp out, and a shorter one back.</summary>
+    Saw,
+    /// <summary>A scythe through the straw: a long dry swish.</summary>
+    Scythe,
+    /// <summary>A hand in a bush, or a brush at a wall: leaves rustling.</summary>
+    Rustle,
+    /// <summary>A mallet on a chisel: a dull knock and a small bright ring of the iron.</summary>
+    Chisel,
+    /// <summary>A crowbar at a joint: wood creaking, then giving with a crack.</summary>
+    Pry,
 }
 
 /// <summary>The weapons a hit on a unit is heard by (an arrow or bolt counts on its own).</summary>
@@ -279,7 +290,7 @@ public static class SoundBank
     /// <summary>The loudest each effect is made, so a small tick does not ring as loud as a blast.</summary>
     private static float Peak(Sfx s) => s switch
     {
-        Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer => 0.55f,
+        Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer or Sfx.Saw or Sfx.Scythe or Sfx.Rustle or Sfx.Chisel or Sfx.Pry => 0.55f,
         Sfx.ArrowHit or Sfx.BowRelease => 0.6f,
         Sfx.Death => 0.6f,
         Sfx.Heal => 0.5f,
@@ -432,6 +443,60 @@ public static class SoundBank
                 var b = Synth.BandPass(Synth.Noise(rng, 0.18f, 0, 0.001f, 0.012f), 1500 * v, 2f);
                 Synth.Tone(b, 0, 560 * v, 520 * v, 0.6f, 0.001f, 0.03f, 0.02f);
                 Synth.Bell(b, 0, 3100 * v, 0.12f, 0.05f, 1f);
+                return b;
+            }
+            case Sfx.Saw:
+            {
+                // Teeth catching one after another: noise chopped by a buzz, louder on the push than on the way back.
+                var b = Synth.BandPass(Synth.Noise(rng, 0.85f, 0, 0.001f, 1e6f), 1900 * v, 1.1f);
+                float phase = 0f;
+                for (int i = 0; i < b.Length; i++)
+                {
+                    float t = Synth.T(i), push = Bow(t, 0.02f, 0.42f), back = Bow(t, 0.48f, 0.34f);
+                    phase += MathF.Tau * (70f + 55f * push + 40f * back) * v / Synth.Rate;
+                    b[i] *= (0.35f + 0.65f * MathF.Abs(MathF.Sin(phase))) * (push + 0.5f * back);
+                }
+                return b;
+                static float Bow(float t, float from, float len) => t < from || t > from + len ? 0f : MathF.Sin(MathF.PI * (t - from) / len);
+            }
+            case Sfx.Scythe:
+            {
+                // The blade sweeping up in pitch, and the stalks parting.
+                var b = Synth.BandPass(Synth.Noise(rng, 0.45f, 0, 0.12f, 0.09f), 3000 * v, 1.2f);
+                var stalks = Synth.HighPass(Synth.Noise(rng, 0.45f, 0.08f, 0.05f, 0.07f), 4200);
+                for (int i = 0; i < stalks.Length; i++) stalks[i] *= rng.NextDouble() < 0.25 ? 1f : 0.15f;
+                Synth.Mix(b, stalks, 0.7f);
+                return b;
+            }
+            case Sfx.Rustle:
+            {
+                var b = Synth.Buffer(0.35f);
+                for (int k = 0; k < 9; k++)
+                {
+                    float at = 0.2f * (float)rng.NextDouble();
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.12f, 0, 0.012f, 0.025f), (2200 + 2600 * (float)rng.NextDouble()) * v, 1.4f), 0.35f + 0.5f * (float)rng.NextDouble(), at);
+                }
+                return b;
+            }
+            case Sfx.Chisel:
+            {
+                var b = Synth.BandPass(Synth.Noise(rng, 0.2f, 0, 0.001f, 0.012f), 800 * v, 2f);
+                Synth.Tone(b, 0, 330 * v, 300 * v, 0.5f, 0.001f, 0.025f, 0.02f);
+                Synth.Bell(b, 0, 3700 * v, 0.28f, 0.04f, 1f, 1.61f);
+                return b;
+            }
+            case Sfx.Pry:
+            {
+                // Short slips of wood on wood, closer and closer, and the crack as it lets go.
+                var b = Synth.Buffer(0.6f);
+                for (float at = 0f, gap = 0.05f; at < 0.4f; at += gap, gap *= 0.9f)
+                {
+                    var slip = Synth.BandPass(Synth.Noise(rng, 0.04f, 0, 0.001f, 0.008f), (420 + 500 * at) * v, 5f);
+                    Synth.Mix(b, slip, 0.35f + 0.8f * at, at);
+                }
+                var crack = Synth.BandPass(Synth.Noise(rng, 0.15f, 0, 0.0005f, 0.018f), 1300 * v, 1.6f);
+                Synth.Tone(crack, 0, 300 * v, 210 * v, 0.6f, 0.001f, 0.03f, 0.02f);
+                Synth.Mix(b, crack, 1f, 0.42f);
                 return b;
             }
             case Sfx.TreeFall:

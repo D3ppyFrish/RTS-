@@ -335,6 +335,9 @@ public partial class UnitRenderer : Node3D
     /// <summary>For scripted tests: the goods carried on foot (see <see cref="DetailedUnits.DescribeBurdens"/>).</summary>
     public string DescribeBurdens() => _detail.DescribeBurdens();
 
+    /// <summary>For scripted tests: the tools of the trades (see <see cref="DetailedUnits.DescribeTrades"/>).</summary>
+    public string DescribeTrades() => _detail.DescribeTrades();
+
     /// <summary>For scripted tests: models with wings on their backs drawn with them on bones, and their wing beats (see <see cref="DetailedUnits.DescribeWings"/>).</summary>
     public string DescribeWings() => _detail.DescribeWings();
     /// <summary>For scripted tests: tails drawn on their bones, lashes and tails shed (see <see cref="DetailedUnits.DescribeTails"/>).</summary>

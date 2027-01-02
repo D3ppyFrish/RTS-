@@ -70,6 +70,8 @@ public partial class DetailedUnits
         /// <summary>Earth on the spade, and a clod of it in the air.</summary>
         public Vector3 Clod, ClodVel;
         public float ClodAge = 9f, ClodSpin;
+        /// <summary>Whether its mallet is for a chisel, not for driving stakes in.</summary>
+        public bool Carves;
         /// <summary>The bench it is at: where, which way it faces, and how far up it has come.</summary>
         public Tool Bench;
         public Vector3 BenchAt;
@@ -409,7 +411,8 @@ public partial class DetailedUnits
         }
         else if (works && !again) (puppet.Tip, puppet.TipFrame) = (m.Style == Strike.Pluck && Turn(m.Blow, 2) == 1 ? hands.Free : hands.Weapon, _frameNo);
         if (s.Held == Tool.Spade || s.ClodAge < 1f) Spadeful(s, level, c, in m, works, p, from, in turn, root, k, pos, id, again);
-        if (s.Held == Tool.Mallet && f > 0f)
+        if (!again && s.On > 0f && IsLabour(m.Style)) s.Carves = m.Style == Strike.Chisel;
+        if (s.Held == Tool.Mallet && f > 0f && s.Carves)
         {
             // The chisel, set to the stone.
             var d = root.Of(new Vector3(-0.10f * side, -0.74f, 0.66f)).Normalized();
@@ -419,7 +422,7 @@ public partial class DetailedUnits
         if (s.Held == Tool.Trowel || s.SetAge[0] < 12f || s.SetAge[1] < 12f || s.SetAge[2] < 12f) Saplings(s, level, c, in m, works, p, in hands, root, k, pos, id, again);
         if (s.Held == Tool.Rod && works) Fishing(s, level, c, in m, p, puppet.Tip, in hands, root, k, pos, time, id, again);
         // What it stands at.
-        var bench = m.Trade == Tool.Saw ? Tool.Sawhorse : m.Trade == Tool.Mallet ? Tool.Stone : Tool.None;
+        var bench = m.Trade == Tool.Saw ? Tool.Sawhorse : m.Trade == Tool.Mallet && s.Carves ? Tool.Stone : Tool.None;
         if (!again)
         {
             if (bench != Tool.None && works && s.BenchUp <= 0f) (s.Bench, s.BenchAt, s.BenchYaw) = (bench, pos + root.Of(0f, 0f, (bench == Tool.Sawhorse ? 23f : 18f) * q), yaw);
