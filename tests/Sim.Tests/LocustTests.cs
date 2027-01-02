@@ -268,4 +268,102 @@ public class LocustTests
         }
         Assert.Equal(Play(), Play());
     }
+
+    // --- Town governors and computer players --------------------------------------------------------
+
+    /// <summary>One town in the west of the map (the swarm rises out in the middle), a farm east of its hall toward it.</summary>
+    private static (Simulation Sim, Building Hall, Building Farm) Town(int wood = 200)
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(256, 32, 256, Ground));
+        sim.Map.Starts.Add(new StartArea(0, 40, Ground + 1, 128));
+        sim.PlaceStartingBuildings();
+        sim.WorldEvents = true;
+        var hall = sim.Economy.TownHall(0)!;
+        var store = sim.Economy.NearestStorage(0, 40, 128)!;
+        store.Stock[(int)Good.Wood] = wood;
+        store.Stock[(int)Good.Stone] = wood;
+        store.Stock[(int)Good.Food] = 500;
+        var farm = Field(sim, 0, hall.X + hall.Def.SizeX + 6, hall.Z);
+        for (int k = 0; k < 4; k++) sim.SpawnUnit(0, "worker", hall.X - 3 + k, hall.Z - 3);
+        return (sim, hall, farm);
+    }
+
+    private static void Play(Simulation sim, Rts.Sim.AI.AiPlayer? ai, int ticks, Func<bool>? done = null)
+    {
+        for (int t = 0; t < ticks && (done == null || !done()); t++)
+        {
+            ai?.Think(sim, c => sim.Schedule(sim.Tick, c));
+            sim.Step();
+        }
+    }
+
+    [Fact]
+    public void AGovernorLaysASmudgeFireByItsFieldWhenASwarmIsAnnounced()
+    {
+        var (sim, hall, farm) = Town();
+        sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Growth));
+        sim.Run(Tps);
+        var (fx, fz) = Mid(farm);
+        Assert.False(sim.Happenings.Covered(fx, fz, 0));
+        Announce(sim);
+        sim.Run(6 * Tps);
+        Assert.Contains(sim.Buildings.All, b => b.Owner == 0 && b.Def.Smudge > 0);
+        Assert.True(sim.Happenings.Covered(fx, fz, 0));
+        Assert.True(sim.Automation.GovernorSmudges >= 1);
+        // The workers put it up, and the swarm passes the field by.
+        var e = sim.Happenings.Swarm!;
+        sim.Run((int)(e.StartsAt - sim.Tick) + 60 * Tps);
+        Assert.False(farm.Bare(sim.Tick) && farm.Stripped);
+    }
+
+    [Fact]
+    public void AGovernorHarvestsEarlyWhereTheSwarmHeadsAndSendsFirebrands()
+    {
+        var (sim, hall, farm) = Town(wood: 0); // nothing to build a smudge fire with
+        var spears = Enumerable.Range(0, 6).Select(k => sim.SpawnUnit(0, "spearman", hall.X + k, hall.Z + hall.Def.SizeZ + 3)).ToArray();
+        sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Growth));
+        sim.Run(Tps);
+        var store = sim.Economy.NearestStorage(0, 40, 128)!;
+        var e = Announce(sim);
+        Rise(sim, e);
+        store.Stock[(int)Good.Wood] = 20; // enough for firebrands, not a smudge fire
+        RunUntil(sim, () => farm.Bare(sim.Tick), 60 * Tps, "the governor brings the crop in before the swarm strips it");
+        Assert.False(farm.Stripped);
+        Assert.True(sim.Automation.GovernorEarlyHarvests >= 1);
+        // With no field left to eat it lingers over the town: the soldiers go at it with firebrands.
+        var (hx, hz) = Mid(hall);
+        RunUntil(sim, () => sim.Automation.GovernorBrands > 0, 60 * Tps, "firebrands are lit");
+        Assert.Contains(spears, id => sim.Combat.Brand(sim.Units.IndexOf(id)));
+        RunUntil(sim, () => e.Burned[0] > 30, 60 * Tps, "they burn it");
+    }
+
+    [Fact]
+    public void AComputerPlayerLaysSmudgeFiresHarvestsEarlyAndBurnsTheSwarm()
+    {
+        var (sim, hall, farm) = Town();
+        for (int k = 0; k < 8; k++) sim.SpawnUnit(0, "spearman", hall.X + k % 4, hall.Z + hall.Def.SizeZ + 3 + k / 4);
+        var ai = new Rts.Sim.AI.AiPlayer(0, 1, Rts.Sim.AI.AiLevel.Normal);
+        Play(sim, ai, 5 * Tps);
+        var e = Announce(sim);
+        Play(sim, ai, 20 * Tps);
+        Assert.True(ai.SmudgesLaid >= 1);
+        Assert.Contains(sim.Buildings.All, b => b.Owner == 0 && b.Def.Smudge > 0);
+        Assert.Contains(ai.Journal, j => j.Text.Contains("smudge fire"));
+
+        // Another with nothing to build one with brings its crop in early and sends fire at the cloud.
+        var (sim2, hall2, farm2) = Town(wood: 0);
+        for (int k = 0; k < 8; k++) sim2.SpawnUnit(0, "spearman", hall2.X + k % 4, hall2.Z + hall2.Def.SizeZ + 3 + k / 4);
+        var ai2 = new Rts.Sim.AI.AiPlayer(0, 1, Rts.Sim.AI.AiLevel.Normal);
+        Play(sim2, ai2, 5 * Tps);
+        var e2 = Announce(sim2);
+        Play(sim2, ai2, (int)(e2.StartsAt - sim2.Tick) + 1);
+        sim2.Economy.NearestStorage(0, 40, 128)!.Stock[(int)Good.Wood] = 20;
+        Play(sim2, ai2, 60 * Tps, () => farm2.Bare(sim2.Tick));
+        Assert.True(farm2.Bare(sim2.Tick));
+        Assert.False(farm2.Stripped);
+        Assert.True(ai2.EarlyHarvests >= 1);
+        Play(sim2, ai2, 60 * Tps, () => e2.Burned[0] > 30);
+        Assert.True(ai2.SwarmHunts > 0);
+        Assert.True(e2.Burned[0] > 30);
+    }
 }
