@@ -2087,7 +2087,32 @@ give, right after automation each tick, so a replay gives the same orders again.
       sets the trap again once it is back.
     - The selection panel says where it stands ("lying in wait by 226,398, 8 of 8 hidden in cover", "letting 12 enemies pass:
       too strong for it", "ambush sprung"), and the owner hears when it springs, lets an enemy pass or is found. Computer
-      players do not set ambushes yet. All numbers are first guesses.
+      players' ambush parties are in Battle lessons below. All numbers are first guesses.
+    - **The look**: a soldier lying in wait crouches in its cover on one knee, weapon low, head up, now and then peeking
+      round. When the ambush springs, found or not, each leaps out a beat after the last (up to 0.35 seconds), weapon over
+      its head, into a run, leaves and dirt thrown up where it lay (`UnitRenderer.Ambush.cs`, `DetailedUnits.Ambush.cs`,
+      `CombatRenderer.Ambush.cs`; `ambush_leaps`, `ambush_crouched`, `ambush_bursts` in `print`).
+  - *Waylay them* (`ArmySystem.Waylay.cs`, `ArmyWaylayTests`): an ambush that picks its own trap and moves it. The player
+    clicks the ground the army watches over (its post); the army lays its trap within 24 columns of it (`WaylayReach`) and
+    lies in wait there as Set an ambush does, everything above holding.
+    - **Where the enemy walks**: every 2 seconds (`TrailSeconds`) each player marks, on a grid of 4 columns (`TrailCell`),
+      the enemy units it sees walking (a soldier 2, anyone else 1; not flyers, beasts of the wild or boats). The marks fade
+      by half every 3 minutes (`TrailFadeSeconds`). A trap's trail is the marks within 8 columns of it, nearer cells counting
+      more.
+    - **Choosing the trap**: with a trail of 8 or more near the post (`WaylayTrailMin`), the army takes the spot with the
+      most, less a little for each column from the post ("where the enemy walks"). With none it takes the way the enemy
+      would come: from the nearest enemy town hall it knows of toward the post, or the side a rival has come at its town
+      from twice (Battle lessons), the spot on that line nearest the post with cover ("on the way the enemy would come").
+      Either way the spot needs 6 or more covered columns within 8 (`WaylayCoverNeeded`), the best 40 looked at
+      (`WaylayCoverLooks`); with no such spot it lies at the post itself. Places it was found at in the last 10 minutes, traps
+      another waylaying army of its player left then (given another goal or disbanded there),
+      and places a rival has learned (met twice), are passed over.
+    - **Moving it**: it lays its trap somewhere else when it is found there (after the fight), when a rival has learned the
+      place, or when for 2 minutes (`WaylayIdleSeconds`) nothing came and another spot within reach has twice its trail
+      and 8 or more, at least 16 columns off; it looks every 10 seconds (`WaylayLookSeconds`). The owner hears where it goes
+      and why ("Army 1 moves its ambush to 240,388: the enemy walks this way"), and the panel names the trap and why it
+      lies there.
+    - **Computer players**: Hard's ambush parties waylay rather than wait at a fixed trap.
   - *None*: it gathers where it is and waits.
 - **Main body**: the soldiers within 12 columns of where the army stands. Soldiers further off (reinforcements,
   the healed coming back, stragglers) walk out to it, fighting on the way, and join it once there.

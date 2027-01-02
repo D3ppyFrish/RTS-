@@ -1050,6 +1050,7 @@ public sealed class CommandLog
         ArmyGoal.TakeSites => "take-sites",
         ArmyGoal.Ambush => "ambush",
         ArmyGoal.HuntBounties => "hunt-bounties",
+        ArmyGoal.Waylay => "waylay",
         _ => throw new NotSupportedException($"No log name for army goal {(int)g}"),
     };
 
@@ -1066,6 +1067,7 @@ public sealed class CommandLog
         "take-sites" => ArmyGoal.TakeSites,
         "ambush" => ArmyGoal.Ambush,
         "hunt-bounties" => ArmyGoal.HuntBounties,
+        "waylay" => ArmyGoal.Waylay,
         _ => throw new FormatException($"Unknown army goal '{s}'"),
     };
 

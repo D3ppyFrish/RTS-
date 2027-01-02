@@ -1041,6 +1041,7 @@ public partial class DetailedUnits
         if (m.Unearth > 0f && m.Death == null && !fours && sk.HasLegs) UnearthSkel(rig, sk, in m, time, id, ref j, ref feel);
         if (m.Jelly.Held && m.Death == null) JellySkel(sk, in m, time, id, ref j, ref feel);
         if (m.Talons.Any && !fours) TalonsSkel(sk, rig, in m, time, id, ref j, ref feel); // in a harpy's talons (DetailedUnits.Talons.cs)
+        if (m.Ambush.Any && m.Death == null && m.Down == null && !fours && sk.HasLegs) AmbushSkel(sk, rig, in m, time, id, ref j, ref feel); // lying in ambush, leaping out (DetailedUnits.Ambush.cs)
         if (sk.Winged) AimWings(sk, in m, time, id, gait.Run, ref j);
         if (sk.Rider >= 0) AimRider(sk, in m, time, id, phase, ref j);
         var standing = j;

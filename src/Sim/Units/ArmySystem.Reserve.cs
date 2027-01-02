@@ -99,7 +99,7 @@ public sealed partial class ArmySystem
     /// <summary>True if the army may hold a reserve: a person's, on, going about a goal of its own with its own judgment.</summary>
     private bool CanHoldReserve(Army a) =>
         a.HoldsReserve && !_sim.Leaders.IsComputer(a.Owner) && a.State == ArmyState.Advancing && !a.Committed
-        && a.Goal is not (ArmyGoal.None or ArmyGoal.Ambush) && a.Joint == JointStep.None && a.RescueFor == 0 && !a.Relieving
+        && a.Goal is not (ArmyGoal.None or ArmyGoal.Ambush or ArmyGoal.Waylay) && a.Joint == JointStep.None && a.RescueFor == 0 && !a.Relieving
         && a.Step == SiegeStep.None;
 
     /// <summary>The reserve (if any) rejoins the main body.</summary>

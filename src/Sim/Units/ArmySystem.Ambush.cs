@@ -111,7 +111,7 @@ public sealed partial class ArmySystem
         a.Hidden.Clear();
         a.Spotter = 0;
         a.LetPass = 0;
-        if (a.Goal != ArmyGoal.Ambush)
+        if (!Ambushes(a))
         {
             a.Ambush = AmbushStep.None;
             a.Hides.Clear();
@@ -119,6 +119,7 @@ public sealed partial class ArmySystem
         }
         a.Ambush = AmbushStep.Hiding;
         a.AmbushTick = _sim.Tick;
+        if (a.Goal == ArmyGoal.Waylay) SetWaylay(a); // it lays its own trap (ArmySystem.Waylay.cs)
         PickHides(a, -1, -1);
         CountLying();
     }
@@ -462,6 +463,7 @@ public sealed partial class ArmySystem
             {
                 _sim.Events.AmbushFound(by, a.Owner, a.Id, u.X[spotter].FloorToInt(), u.Z[spotter].FloorToInt(), fit.Count);
                 LearnTrap(by, a.Owner, a.X, a.Z); // the finder remembers where it lay (ArmySystem.Lessons.cs)
+                if (a.Goal == ArmyGoal.Waylay) Spend(a); // found here: the next trap lies elsewhere (ArmySystem.Waylay.cs)
             }
             if (Strikes(a, look.Weight))
             {
@@ -477,6 +479,8 @@ public sealed partial class ArmySystem
         if (!deep)
         {
             if (look.Inside == 0) a.LetPass = 0;
+            // Waylaying, with nobody round: it may move its trap (ArmySystem.Waylay.cs).
+            if (look.Near == 0 && look.Close == 0 && (_sim.Tick + a.Id * 7) % (WaylayLookSeconds * Tps) < Tps) Rethink(a, true);
             return true;
         }
         if (!Strikes(a, look.Weight))
@@ -507,6 +511,7 @@ public sealed partial class ArmySystem
         a.Springs++;
         CountLying();
         var ids = Ids(fit);
+        NoteSpring(a); // they leap out of cover together, found or not (the look, ArmySystem.Waylay.cs)
         if (surprise)
         {
             _sim.Combat.PrimeAmbush(ids, _sim.Tick + SurpriseSeconds * Tps);
@@ -582,6 +587,7 @@ public sealed partial class ArmySystem
         if (look.Weight > 0 || look.Near > 0) a.AmbushTick = _sim.Tick;
         else if (_sim.Tick - a.AmbushTick >= QuietSeconds * Tps)
         {
+            if (Rethink(a, false)) return; // waylaying: found or learned here, it lays its trap elsewhere (ArmySystem.Waylay.cs)
             a.Ambush = AmbushStep.Hiding;
             a.AmbushTick = _sim.Tick;
             a.Fresh = true;
@@ -622,4 +628,6 @@ public enum ArmyAmbushNews : byte
     Found,
     /// <summary>The enemy found it and it was outmatched: it slips away.</summary>
     Slipping,
+    /// <summary>Waylaying, it moved its trap (the event's count is the <see cref="WaylayMove"/>, why).</summary>
+    Moved,
 }

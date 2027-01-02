@@ -297,7 +297,7 @@ public sealed partial class ArmySystem
     {
         long tick = _sim.Tick;
         bool baiting = (was & ArmyTactic.Bait) != 0;
-        bool barred = !AdaptsNow(a) || a.Committed || a.Acting >= 0 || a.Step != SiegeStep.None || a.Goal == ArmyGoal.Ambush || a.Joint != JointStep.None;
+        bool barred = !AdaptsNow(a) || a.Committed || a.Acting >= 0 || a.Step != SiegeStep.None || Ambushes(a) || a.Joint != JointStep.None;
         if (baiting)
         {
             var f = ReadField(a, false);

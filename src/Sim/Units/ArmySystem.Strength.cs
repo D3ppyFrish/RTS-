@@ -23,7 +23,7 @@ public sealed partial class ArmySystem
             Prune(a);
             foreach (var m in a.Roll) Count(a, U.Def[U.IndexOf(m.Id)], 1);
         }
-        _armies.RemoveAll(Disbanded);
+        _armies.RemoveAll(Gone);
     }
 
     /// <summary>

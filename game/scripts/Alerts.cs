@@ -840,8 +840,14 @@ public partial class Alerts : VBoxContainer
                 ArmyAmbushNews.Sprung => $"Army {e.Subject} sprang its ambush on {e.Detail} enemies",
                 ArmyAmbushNews.LetPass => $"Army {e.Subject} lets {e.Detail} enemies pass its ambush: too strong for it",
                 ArmyAmbushNews.Found => $"Army {e.Subject}'s ambush was found: it fights",
+                ArmyAmbushNews.Moved => $"Army {e.Subject} moves its ambush to {e.X},{e.Z}: " + ((WaylayMove)e.Detail switch
+                {
+                    WaylayMove.Found => "found at the last one",
+                    WaylayMove.Learned => "the enemy has learned the last one",
+                    _ => "the enemy walks this way",
+                }),
                 _ => $"Army {e.Subject}'s ambush was found: it slips away",
-            }, (ArmyAmbushNews)e.Def is ArmyAmbushNews.Sprung ? GoodColour : (ArmyAmbushNews)e.Def is ArmyAmbushNews.LetPass ? ScoutColour : AttackColour),
+            }, (ArmyAmbushNews)e.Def is ArmyAmbushNews.Sprung ? GoodColour : (ArmyAmbushNews)e.Def is ArmyAmbushNews.LetPass or ArmyAmbushNews.Moved ? ScoutColour : AttackColour),
             GameEventKind.ArmyAmbushFound => ($"Your scouts found {e.Detail} enemy soldiers lying in wait", ScoutColour),
             GameEventKind.ArmyLearned when (ArmyLesson)e.Def == ArmyLesson.Trap =>
                 ($"Your armies learned: {Possessive(_sim.FactionOf(e.Subject).Name)} soldiers lie in wait here (met twice). They march round it now", ScoutColour),

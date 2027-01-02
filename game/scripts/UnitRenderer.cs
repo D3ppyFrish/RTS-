@@ -1075,6 +1075,7 @@ void fragment() {
         FindBlocks(alpha);
         FindDowns();
         FindFrights();
+        FindAmbushes(); // UnitRenderer.Ambush.cs
         FindAils();
         FindSnares();
         FindRooters();
@@ -1147,7 +1148,7 @@ void fragment() {
             // A lurking monster lying in the water sinks to its eyes, and rises as it comes out at someone.
             if (id >= _sinkById.Length) Array.Resize(ref _sinkById, Math.Max(id + 1, _sinkById.Length * 2));
             // A Reptilian lying in the water sinks too; Clan Kage's shinobi and kunoichi hiding crouch low.
-            float sinkTo = _sim.Combat.Hiding(i) || _sim.Monsters.LyingInWait(i) || _sim.Armies.Hidden(i) ? HidingCrouch : _sim.Monsters.Submerged(i) || _sim.Combat.Lurking(i) ? SubmergedSink : 0f;
+            float sinkTo = _sim.Combat.Hiding(i) || _sim.Monsters.LyingInWait(i) || _sim.Armies.Hidden(i) && !AmbushLooks ? HidingCrouch : _sim.Armies.Hidden(i) ? HidingCrouch * 0.25f : _sim.Monsters.Submerged(i) || _sim.Combat.Lurking(i) ? SubmergedSink : 0f;
             // A burrower digging in sinks into the ground as it digs; one just come up rises out of it, fast after a burst.
             if (_sim.Monsters.DelveOf(id) is { Under: false } digging && defs[u.Def[i]].Lair?.Burrow is { } burrow)
                 sinkTo = BurrowSink * Math.Clamp((float)(_sim.Tick - digging.Since) / Math.Max(1, burrow.DigTicks), 0f, 1f);
@@ -1348,6 +1349,8 @@ void fragment() {
             if (down != null) y += DownFacing(down, alpha, ref yaw);
             // In a harpy's talons, or carrying one off, falling from them or landing (UnitRenderer.Talons.cs).
             Taloned(i, id, delta, alpha, ref x, ref y, ref z, ref yaw, out var talons);
+            // Crouched in cover in an ambush, or leaping out of it (UnitRenderer.Ambush.cs).
+            var ambush = down == null && !swallowed ? Ambushed(i, id, delta, alpha, x, ref y, z, yaw) : default;
             float s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
             var team = TeamColors[LookOwner(i) & 7];
             // A skinchanger in disguise (MonsterSystem.Skinchangers.cs) wears the shape of the worker it poses as; every
@@ -1590,6 +1593,7 @@ void fragment() {
                 mo.Asleep = Lying(id, asleep, swallowed || !drawnBefore, def.Role == UnitRole.Monster ? 0.45f : 1f, delta) > 0f;
                 mo.Jelly = inside.Held && _detail.Struggles(model) ? inside : default;
                 mo.Talons = talons;
+                mo.Ambush = ambush;
                 if (mo.Jelly.Held) mo.Asleep = false;
                 if (mo.Asleep)
                     mo.Death = new DetailedUnits.Death(_lyingById[id], false, !def.Undead, false);
