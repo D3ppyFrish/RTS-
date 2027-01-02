@@ -459,7 +459,8 @@ public class CollapseTests
         var sim = Flat();
         var hall = Place(sim, "town_hall", 20, 20); // x and z 20..26: its middle is 47 in half blocks, both ways
         Assert.False(CombatSystem.Broken(hall, out _, out _)); // whole
-        Batter(sim, hall, HitKind.Blow, 32, 23, 8);
+        Batter(sim, hall, HitKind.Blow, 32, 23, 6); // short of what folds the east wall in while the hall stands (FrameTests)
+        Assert.Equal(0, sim.Combat.BaysGivenWay);
         Assert.True(CombatSystem.Broken(hall, out int x2, out int z2));
         Assert.True(x2 > 47 + 4, $"most broken at {x2}"); // well into its east half
         Assert.InRange(z2, 47 - 3, 47 + 3);
@@ -491,8 +492,9 @@ public class CollapseTests
     {
         var sim = Flat();
         var hall = Place(sim, "town_hall", 20, 20);
-        Batter(sim, hall, HitKind.Blow, 32, 23, 8); // from the east
-        Batter(sim, hall, HitKind.Blow, 14, 23, 16); // and as much again from the west
+        Batter(sim, hall, HitKind.Blow, 32, 23, 6); // from the east
+        Batter(sim, hall, HitKind.Blow, 14, 23, 12); // and as much again from the west
+        Assert.Equal(0, sim.Combat.BaysGivenWay); // neither wall has folded in (FrameTests): each is breached as much
         Assert.True(hall.Lost > 0);
         Assert.False(CombatSystem.Broken(hall, out _, out _), "it is broken more on one side");
         Assert.Equal((HitKind.Blow, 14 * 2 + 1, 23 * 2 + 1), sim.Combat.HowItFalls(hall));
@@ -702,7 +704,7 @@ public class CollapseTests
     {
         var sim = Flat();
         var hall = Place(sim, "town_hall", 20, 20); // x and z 20..26
-        Hit(sim, hall, hall.MaxHealth / 3, HitKind.Blast, 12, 23); // a great blast from the west, and it stands
+        Hit(sim, hall, hall.MaxHealth / 6, HitKind.Blast, 12, 23); // a great blast from the west, and it stands
         Assert.Same(hall, sim.Buildings.Get(hall.Id));
         ComeDown(sim);
         for (int t = 0; t < 5 * Tps; t++) sim.Step();
@@ -779,7 +781,8 @@ public class CollapseTests
         var house = Place(sim, "large_house", 30, 30); // x and z 30..35
         Assert.All(Enum.GetValues<HitKind>(), k => Assert.Equal(0, house.TakenBy(k)));
 
-        Batter(sim, house, HitKind.Blow, 40, 32, 5); // from the east
+        Batter(sim, house, HitKind.Blow, 40, 32, 2); // from the east: a few blocks off the top of its wall
+        Assert.Equal(0, sim.Combat.BaysGivenWay);
         int byBlows = house.TakenBy(HitKind.Blow);
         Assert.Equal(house.Lost, byBlows);
         // A ram at its west foot: each block it knocks out takes the column over it too, and all of that is the ram's.

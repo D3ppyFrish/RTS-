@@ -244,6 +244,8 @@ public partial class CombatRenderer
     private long _thudsTaken, _slamsTaken, _fallsTaken, _tipsTaken, _cindersTaken, _firesCarried, _greatFalls, _rumbles;
     /// <summary>Towers and towers' tops that have gone all the way over, and those that something stopped on the way (they broke up where they were).</summary>
     private long _wentOver, _stoppedShort;
+    // Parts of standing buildings that gave way (see PhysicsSystem.GaveWay) taken up so far.
+    private long _gaveWay;
     private int _firesDrawn, _smokesDrawn;
     private float _jolted;
 
@@ -305,6 +307,7 @@ public partial class CombatRenderer
     /// </summary>
     public string DescribeCollapses() =>
         $"towers_fallen={_sim.Physics.TowersFallen} tops_fallen={_sim.Physics.TopsFallen} tops_shot_off={_sim.Combat.TopsShotOff} last_fall={DescribeFall(_lastWreck)} " +
+        $"bays_folded={_sim.Combat.BaysGivenWay} roofs_fell_in={_sim.Combat.RoofsGivenWay} gave_way={_gaveWay} " +
         $"thuds={_thudsTaken} crashes={_slamsTaken} falls={_fallsTaken} great_falls={_greatFalls} fall_rumbles={_rumbles} tips={_tipsTaken} went_over={_wentOver} stopped_short={_stoppedShort} cinders={_cindersTaken} " +
         $"collapse_fx={_thuds.Count + _slams.Count + _falls.Count + _tips.Count + _cinders.Count} " +
         $"building_fires={_firesDrawn} building_smokes={_smokesDrawn} blazes={_blazes.Count} fires_carried={_firesCarried} " +
@@ -392,6 +395,15 @@ public partial class CombatRenderer
         _collapseTick = tick;
         float bs = ChunkMesher.BlockSize;
         var physics = _sim.Physics;
+
+        // A part of a standing building let go (a stretch of wall folding in, the roof falling in): the ground feels
+        // it. Its dust and chips are those of its pieces, as they go over and as they land.
+        foreach (var g in physics.GaveWay)
+        {
+            if (!_fog.Sees(g.X, g.Z)) continue;
+            _gaveWay++;
+            Jolt(new Vector3(g.X + 0.5f, g.Y + 0.5f, g.Z + 0.5f) * bs, Mathf.Sqrt(g.Blocks) / 14f);
+        }
 
         foreach (var s in physics.Smashes)
         {

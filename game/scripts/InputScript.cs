@@ -301,9 +301,11 @@ public sealed class InputScript
             }
             case "untilcollapse":
             {
-                // untilcollapse wreck [N] | over [N] | fallen N | down | hurt X,Z [PERCENT]: wait until N wrecks are coming
-                // down at once, N pieces are going over, N buildings have fallen in all, everything has come down, or the
-                // building on column X,Z has lost PERCENT (25) of what it can take (see PhysicsSystem.BringDown).
+                // untilcollapse wreck [N] | over [N] | fallen N | down | bay [N] | roof [N] | hurt X,Z [PERCENT]: wait until N
+                // wrecks are coming down at once, N pieces are going over, N buildings have fallen in all, everything has
+                // come down, N stretches of wall have folded into standing buildings or N roofs have fallen into them in
+                // all (see CombatSystem.Frames.cs), or the building on column X,Z has lost PERCENT (25) of what it can take
+                // (see PhysicsSystem.BringDown).
                 string what = parts.Length > 1 ? parts[1].ToLowerInvariant() : "wreck";
                 if (what == "hurt" && parts.Length > 2)
                 {
@@ -320,6 +322,8 @@ public sealed class InputScript
                         "over" => sim.Physics.Toppling.Count >= n,
                         "fallen" => sim.Physics.Collapses.Sum() >= n,
                         "down" => sim.Physics.Settled,
+                        "bay" => sim.Combat.BaysGivenWay >= n,
+                        "roof" => sim.Combat.RoofsGivenWay >= n,
                         _ => sim.Physics.Wrecks.Count >= n,
                     };
                 }
@@ -1580,6 +1584,16 @@ public sealed class InputScript
                 for (int x = (int)Math.Min(from.X, to.X); x <= (int)Math.Max(from.X, to.X); x++)
                 for (int z = (int)Math.Min(from.Y, to.Y); z <= (int)Math.Max(from.Y, to.Y); z++)
                     sim.Schedule(sim.Tick, new SandboxBuildingCommand(PlayerControl.LocalPlayer, owner, parts[1], x, z));
+                return true;
+            }
+            case "clear":
+            {
+                // clear X,Z RADIUS: test mode takes away every unit and building within RADIUS columns of X,Z at
+                // once, leaving nothing behind (SandboxSystem.Clear).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 3) return true;
+                var at = Point(parts[1]);
+                sim.Schedule(sim.Tick, new SandboxClearCommand(PlayerControl.LocalPlayer, (int)at.X, (int)at.Y, int.Parse(parts[2], CultureInfo.InvariantCulture)));
                 return true;
             }
             case "grant":

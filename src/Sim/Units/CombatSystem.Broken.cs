@@ -95,6 +95,9 @@ public sealed partial class CombatSystem
     /// Where the building is most broken: the middle of the blocks it has lost (knocked out, fallen or dug away, and
     /// not put back), each counted by its toughness, in half blocks. False if it has lost none, or that middle lies
     /// within <see cref="EvenlyBroken"/> of the building's own middle both ways: it is broken as much on every side.
+    ///
+    /// A house's roof that has fallen in (see <c>CombatSystem.Frames.cs</c>) is gone all over, and says nothing of
+    /// where the house is broken: with none of the roof over its room left, that roof is not counted.
     /// </summary>
     public static bool Broken(Building b, out int x2, out int z2)
     {
@@ -103,10 +106,18 @@ public sealed partial class CombatSystem
         if (gone == null) return false;
         var shape = b.Shape;
         var blocks = shape.Blocks;
+        var roof = shape.Frame is { FallsIn: true } frame ? frame : null;
+        if (roof != null)
+            foreach (int k in roof.Roof)
+                if (k >= b.Placed || k >= gone.Length || !gone[k])
+                {
+                    roof = null; // some of it is still up (or was never built)
+                    break;
+                }
         long sum = 0, sumX = 0, sumZ = 0;
         for (int k = 0; k < b.Placed && k < gone.Length; k++)
         {
-            if (!gone[k]) continue;
+            if (!gone[k] || (roof != null && roof.InRoof(k))) continue;
             int tough = shape.BlockToughness(k);
             sum += tough;
             sumX += (long)tough * (blocks[k].X * 2 + 1);

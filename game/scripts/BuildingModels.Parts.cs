@@ -210,14 +210,16 @@ public static partial class BuildingModels
             bool room = f.Other < 0;
             var at = new Vector3(t.X + f.Dx, t.Y + f.Dy, t.Z + f.Dz);
             uint h = DressingKit.Hash((uint)i, 0x51ED270Bu);
-            var tone = room ? Shaded(_tone[k], InsideShade) : _tone[k];
+            // The inside of a wall or the underside of a roof is in the shade; a floor lies open to the light.
+            bool floor = t.Block == BlockType.Floor;
+            var tone = room && !floor ? Shaded(_tone[k], InsideShade) : _tone[k];
             for (int r = 0; r < f.Count; r++)
             {
                 int o = (f.Rects + r) * 4;
                 int u0 = _rects[o], v0 = _rects[o + 1], u1 = _rects[o + 2], v1 = _rects[o + 3];
                 // A whole face where two blocks broke apart is rough; the rest is flat, each stretch its own shade.
                 if (!room && u0 == 0 && v0 == 0 && u1 == Fine && v1 == Fine) Break(to, at, f.Way, tone, h);
-                else Flat(to, at, f.Way, u0, v0, u1, v1, DressingKit.Vary(tone, DressingKit.Hash(h, (uint)r), room ? 0.04f : 0.11f));
+                else Flat(to, at, f.Way, u0, v0, u1, v1, DressingKit.Vary(tone, DressingKit.Hash(h, (uint)r), room && !floor ? 0.04f : 0.11f));
             }
         }
 
@@ -405,6 +407,11 @@ public static partial class BuildingModels
     /// <summary>Models cut up so far, for <c>print</c>.</summary>
     public static int PartsMade { get { lock (_lock) return _parts.Count; } }
 
+    private static int _skinShutIn;
+
+    /// <summary>Triangles of skin left out of the models cut up so far because nobody can see them while the building is whole (see <see cref="Cut"/>), for <c>print</c>.</summary>
+    public static int SkinShutIn => System.Threading.Volatile.Read(ref _skinShutIn);
+
     /// <summary>
     /// The model a building that stood as <paramref name="src"/> says was drawn as, cut up by its blocks; null if it
     /// was not drawn as a model (see <see cref="Shows"/>): a site, one being taken down, one in another shape, one
@@ -478,9 +485,35 @@ public static partial class BuildingModels
             return k >= 0 ? k : Nearest(cell);
         }
 
+        // Skin nobody can see while the building is whole is left out: a model sculpted a storey at a time has the
+        // lid of each storey and the underside of the next inside it, which would close a room over again once its
+        // roof has fallen in. Only skin within the building's own blocks and the room they shut in: what a model
+        // has out past its blocks (a porch, a cage of bars, a fence) is never looked at.
+        var inside = new Inside(m, shape);
+        var open = OpenCells(shape);
+        int shutIn = 0;
+        bool Within(Vector3 p)
+        {
+            int x = Mathf.FloorToInt(p.X), y = Mathf.FloorToInt(p.Y), z = Mathf.FloorToInt(p.Z);
+            return shape.BlockAt(x, y, z) >= 0 || !open(x, y, z);
+        }
+
         void Emit(Vector3 a, Vector3 b, Vector3 c, Color col, int owner)
         {
-            if ((b - a).Cross(c - a).LengthSquared() < 1e-10f || owner < 0) return;
+            var cross = (b - a).Cross(c - a);
+            if (cross.LengthSquared() < 1e-10f || owner < 0) return;
+            // Looked at in its middle and near each of its corners.
+            var mid = (a + b + c) / 3f;
+            Vector3 pa = a.Lerp(mid, 0.15f), pb = b.Lerp(mid, 0.15f), pc = c.Lerp(mid, 0.15f);
+            if (Within(mid) && Within(pa) && Within(pb) && Within(pc))
+            {
+                var normal = cross.Normalized();
+                if (inside.ShutIn(mid, normal) && inside.ShutIn(pa, normal) && inside.ShutIn(pb, normal) && inside.ShutIn(pc, normal))
+                {
+                    shutIn++;
+                    return;
+                }
+            }
             corners.Add(a); corners.Add(b); corners.Add(c);
             colours.Add(col);
             owners.Add(owner);
@@ -602,11 +635,12 @@ public static partial class BuildingModels
             }
             tone[k] = weight > 0 ? new Color(mean.X / weight, mean.Y / weight, mean.Z / weight) : ChunkMesher.ColorOf(blocks[k].Block);
         }
+        // A floor is its boards, whatever the underside of the model looks like: it is seen once the roof is off.
+        for (int k = 0; k < n; k++)
+            if (blocks[k].Block == BlockType.Floor) tone[k] = ChunkMesher.ColorOf(BlockType.Floor);
 
         // What closes the model where it breaks: between the cells of two blocks' shares, and between a block and the
         // room, the part of the plane that is inside the model on both sides.
-        var inside = new Inside(m, shape);
-        var open = OpenCells(shape);
         int OwnerOfCell(int x, int y, int z)
         {
             int k = shape.BlockAt(x, y, z);
@@ -645,6 +679,7 @@ public static partial class BuildingModels
         var outFaces = new Face[faces.Count];
         foreach (var (block, face) in faces) outFaces[faceNext[block]++] = face;
 
+        System.Threading.Interlocked.Add(ref _skinShutIn, shutIn);
         return new Parts(shape, outCorners, outNormals, outColours, start, tone, outFaces, faceStart, rects.ToArray());
     }
 
@@ -775,7 +810,33 @@ public static partial class BuildingModels
                 for (int y = _ny - 1; y >= 0 && !skin[(y * _nz + z) * _nx + x]; y--) _in[(y * _nz + z) * _nx + x] = false;
             for (int i = 0; i < skin.Length; i++)
                 if (skin[i]) _in[i] = false;
+
+            // The open air: every voxel reached from the sides and the top of the grid without passing through skin.
+            // (Not from under it: a model with no underside stands on the ground.)
+            _skin = skin;
+            _open = new bool[skin.Length];
+            var queue = new Queue<int>();
+            void Flood(int x, int y, int z)
+            {
+                if (x < 0 || y < 0 || z < 0 || x >= _nx || y >= _ny || z >= _nz) return;
+                int i = (y * _nz + z) * _nx + x;
+                if (skin[i] || _open[i]) return;
+                _open[i] = true;
+                queue.Enqueue(i);
+            }
+            for (int y = 0; y < _ny; y++)
+            for (int z = 0; z < _nz; z++)
+            for (int x = 0; x < _nx; x++)
+                if (x == 0 || z == 0 || x == _nx - 1 || z == _nz - 1 || y == _ny - 1) Flood(x, y, z);
+            while (queue.Count > 0)
+            {
+                int i = queue.Dequeue();
+                int x = i % _nx, z = i / _nx % _nz, y = i / _nx / _nz;
+                Flood(x + 1, y, z); Flood(x - 1, y, z); Flood(x, y + 1, z); Flood(x, y - 1, z); Flood(x, y, z + 1); Flood(x, y, z - 1);
+            }
         }
+
+        private readonly bool[] _skin, _open;
 
         /// <summary>Whether the fine voxel (x, y, z), counted from the building's corner, is inside the model.</summary>
         private bool At(int x, int y, int z)
@@ -783,6 +844,34 @@ public static partial class BuildingModels
             x += _pad * Fine;
             z += _pad * Fine;
             return x >= 0 && y >= 0 && z >= 0 && x < _nx && y < _ny && z < _nz && _in[(y * _nz + z) * _nx + x];
+        }
+
+        /// <summary>
+        /// What is at the point <paramref name="p"/> (blocks from the building's corner): 1 the open air round the
+        /// model (reached from outside it without passing through skin), 0 skin, -1 air that is shut in.
+        /// </summary>
+        private int AirAt(Vector3 p)
+        {
+            int x = Mathf.FloorToInt((p.X + _pad) * Fine), y = Mathf.FloorToInt(p.Y * Fine), z = Mathf.FloorToInt((p.Z + _pad) * Fine);
+            if (y < 0) return -1;
+            if (x < 0 || z < 0 || x >= _nx || y >= _ny || z >= _nz) return 1;
+            int i = (y * _nz + z) * _nx + x;
+            return _open[i] ? 1 : _skin[i] ? 0 : -1;
+        }
+
+        /// <summary>
+        /// Whether a point <paramref name="p"/> of the skin, which faces <paramref name="normal"/> there, is shut in:
+        /// on neither side of it is the open air. Nobody sees skin that is so all over while the building is whole
+        /// (the lid of a storey under the next, a wall behind a tower built against it). Each side is looked at a
+        /// fine voxel off the skin and again most of another further, so that a second skin right behind the first
+        /// does not hide what lies past it; a side where both are skin says nothing, and the point counts as seen.
+        /// A gap in the skin lets the air in and keeps everything behind it.
+        /// </summary>
+        public bool ShutIn(Vector3 p, Vector3 normal)
+        {
+            Vector3 near = normal * (1f / Fine), far = normal * (1.75f / Fine);
+            int a = AirAt(p + near), b = AirAt(p + far), c = AirAt(p - near), d = AirAt(p - far);
+            return a <= 0 && b <= 0 && (a < 0 || b < 0) && c <= 0 && d <= 0 && (c < 0 || d < 0);
         }
 
         /// <summary>

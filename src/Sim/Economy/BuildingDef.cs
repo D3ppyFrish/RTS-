@@ -477,6 +477,7 @@ public sealed class BuildingDef
             mound._toughness = null;
             mound._indexAt = null;
             mound._partBlocks = null;
+            mound._frame = null;
             mound._height = -1;
             mound._bodyHeight = -1;
             mound._solid = mound._hollow = 1;
@@ -484,6 +485,26 @@ public sealed class BuildingDef
             _mound = mound;
         }
         return mound;
+    }
+
+    /// <summary>
+    /// True if it is built as a house: a floor, walls round the edge and a stepped roof over the room inside (see
+    /// <see cref="Blocks"/>). Not a field, a totem, a wall, gate or tower, a light, a bridge, nor a mound of earth.
+    /// </summary>
+    public bool Framed => _base == null && !Mound && !IsRampart
+        && Kind is not (BuildingKind.Farm or BuildingKind.Orchard or BuildingKind.Pen or BuildingKind.Totem or BuildingKind.Light or BuildingKind.Bridge);
+
+    private BuildingFrame? _frame;
+
+    /// <summary>How it stands up, for a house (see <see cref="Framed"/>): its bays of wall and the roof over its room; null for anything else.</summary>
+    public BuildingFrame? Frame
+    {
+        get
+        {
+            if (!Framed) return null;
+            // Built in a local first: definitions are shared, and another thread may be reading them.
+            return _frame ??= new BuildingFrame(this);
+        }
     }
 
     private TemplateBlock[]? _blocks;
