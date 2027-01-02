@@ -136,7 +136,7 @@ public class AiDenTests
         Assert.Equal(0, ai.DenRunner);
         Assert.False(lair.Used);
 
-        var (sim, giant) = Map("orcs", "stone_giant"); // the Orcs have no use for a giant's den
+        var (sim, giant) = Map("dwarves", "wolf"); // the Dwarves have no use for a wolf den
         var orcs = new AiPlayer(0, 1, AiLevel.Hard);
         Play(sim, orcs, 30 * Tps, () => false);
         Assert.Equal(0, orcs.DenRunner);
