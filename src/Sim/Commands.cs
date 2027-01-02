@@ -350,6 +350,17 @@ public sealed record GuardCommand(int PlayerId, int[] Units, int Unit, int Build
 }
 
 /// <summary>
+/// Sappers undermine the enemy wall section, gate or tower on column (X, Z): they dig a mine gallery under it, prop the
+/// wall up on timber as they go, fire the props and bring the wall down (see <see cref="Economy.Gallery"/>). Sent at a wall
+/// they already have a gallery under, they join it. Other units ignore it.
+/// </summary>
+public sealed record UndermineCommand(int PlayerId, int[] Units, int X, int Z) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(UndermineCommand? other) => base.Equals(other) && X == other!.X && Z == other.Z;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), X, Z);
+}
+
+/// <summary>
 /// Sappers dig a tunnel two blocks high from where they stand to column (X, Z), ending with their feet at
 /// level Y, going at most one level up or down per column. Other units ignore it.
 /// </summary>

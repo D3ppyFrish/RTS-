@@ -266,6 +266,21 @@ public sealed class InputScript
                 _untilLeft = 20000;
                 return false;
             }
+            case "untilmine":
+            {
+                // untilmine fired | brought | ended: wait until a mine gallery under a wall has its props fired, has brought its
+                // wall down, or has come to an end any way (see EconomySystem.Galleries.cs).
+                string what = parts.Length > 1 ? parts[1].ToLowerInvariant() : "fired";
+                _until = () => main.Sim is { } sim && what switch
+                {
+                    "brought" => sim.Economy.GalleriesBrought > 0,
+                    "ended" => sim.Economy.GalleryEnds.Count > 0,
+                    _ => sim.Economy.Galleries.Any(g => g.Stage == Rts.Sim.Economy.GalleryStage.Burning),
+                };
+                _untilWhat = $"a mine gallery: {what}";
+                _untilLeft = 20000;
+                return false;
+            }
             case "untiloil":
             {
                 // untiloil N: wait until N pools of boiling oil lie at the foot of the walls at once (see CombatSystem.OilPools).
@@ -887,6 +902,17 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
+            case "untilailing":
+            {
+                // untilailing reeled|breath|cough|reeling|winded|sick|cold|blind [N [FRAMES]]: until N units (1) have been drawn knocked off
+                // balance, breathing out winded or coughing, or are at one of them now (UnitRenderer.Ails.cs), giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "reeled";
+                int want = Int(parts, 2, 1);
+                _until = () => main.AilSeen(what) >= want;
+                _untilWhat = $"{want} units ailing ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
             case "untilsnared":
             {
                 // untilsnared web|roots|ice|sand|free|now [N [FRAMES]]: until N units (1) have been seen caught in a web, by roots, in ice
@@ -1462,6 +1488,20 @@ public sealed class InputScript
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture), n));
                 return true;
             }
+            case "building":
+            {
+                // building ID X,Z [OWNER] [TOX,TOZ]: test mode puts up a finished building (you by default) at once
+                // (SandboxSystem.Building); with TOX,TOZ one in every column from X,Z to there, as a wall is laid.
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 3) return true;
+                var from = Point(parts[2]);
+                int owner = parts.Length > 3 ? int.Parse(parts[3], CultureInfo.InvariantCulture) : PlayerControl.LocalPlayer;
+                var to = parts.Length > 4 ? Point(parts[4]) : from;
+                for (int x = (int)Math.Min(from.X, to.X); x <= (int)Math.Max(from.X, to.X); x++)
+                for (int z = (int)Math.Min(from.Y, to.Y); z <= (int)Math.Max(from.Y, to.Y); z++)
+                    sim.Schedule(sim.Tick, new SandboxBuildingCommand(PlayerControl.LocalPlayer, owner, parts[1], x, z));
+                return true;
+            }
             case "grant":
             {
                 // grant TECH [OWNER]: test mode gives the player (you by default) the tech at once (SandboxSystem.Tech).
@@ -1542,17 +1582,6 @@ public sealed class InputScript
                 var xz = parts[1].Split(',');
                 var kind = parts.Length > 2 && Enum.TryParse<Rts.Sim.World.TreeKind>(parts[2], true, out var k) ? k : Rts.Sim.World.TreeKind.Broadleaf;
                 sim.Schedule(sim.Tick, new SandboxTreeCommand(PlayerControl.LocalPlayer, kind,
-                    int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture)));
-                return true;
-            }
-            case "building":
-            {
-                // building id x,z [owner]: test mode puts the finished building down with its corner at that column.
-                var sim = main.Sim;
-                if (sim == null || parts.Length < 3) return true;
-                var xz = parts[2].Split(',');
-                int owner = parts.Length > 3 ? int.Parse(parts[3], CultureInfo.InvariantCulture) : PlayerControl.LocalPlayer;
-                sim.Schedule(sim.Tick, new SandboxBuildingCommand(PlayerControl.LocalPlayer, owner, parts[1],
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture)));
                 return true;
             }

@@ -502,6 +502,7 @@ public static class ChunkMesher
         BlockType.Rampart => new Color(0.78f, 0.77f, 0.73f),
         BlockType.Trestle => new Color(0.5f, 0.35f, 0.2f),
         BlockType.Ladder => new Color(0.55f, 0.38f, 0.2f),
+        BlockType.Prop => new Color(0.42f, 0.28f, 0.14f),
         BlockType.Hive => new Color(0.6f, 0.44f, 0.28f),
         BlockType.Livewood => new Color(0.55f, 0.46f, 0.33f),
         BlockType.CharredWood => new Color(0.12f, 0.1f, 0.09f), // a forest fire's charred stump: black, a little warm

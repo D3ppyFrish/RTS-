@@ -1116,7 +1116,7 @@ public sealed partial class AiPlayer
         {
             Bombard(sim, foe, issue);
             // A wave of burrowers tunnels under a wall; a ladder goes up only where no tunnel will do.
-            if (!Undermine(sim, foe, cx, cz, issue)) Escalade(sim, foe, cx, cz, far, issue);
+            if (!Mine(sim, foe, cx, cz, issue) && !Undermine(sim, foe, cx, cz, issue)) Escalade(sim, foe, cx, cz, far, issue);
             ClimbWalls(sim, foe, cx, cz, issue); // Clan Kage's climbers go up the wall (AiPlayer.Climb.cs)
         }
         if (far > SiegeRadius && !MostAt(sim, tx, tz))
@@ -1230,6 +1230,7 @@ public sealed partial class AiPlayer
         ResetLadders();
         ResetClimbs();
         ResetTunnels();
+        ResetMines();
         ResetFerry();
         ResetIce();
     }

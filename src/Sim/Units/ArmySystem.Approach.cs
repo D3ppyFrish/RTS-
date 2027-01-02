@@ -17,6 +17,8 @@ public enum SiegeApproach : byte
     Tunnel,
     /// <summary>Silence the towers first: the army holds back out of their reach while its catapults bring down the towers covering the breach.</summary>
     Bombard,
+    /// <summary>Bring the wall down from below: its sappers dig a mine gallery under it, prop it, fire the props and the wall falls (see <c>ArmySystem.Undermine.cs</c>).</summary>
+    Undermine,
 }
 
 /// <summary>Why an army goes about its way in as it does, or why it gave one up (see <c>ArmySystem.Approach.cs</c>).</summary>
@@ -63,6 +65,10 @@ public enum SiegeWhy : byte
     TooSlow,
     /// <summary>Every way it has was tried: it starts again with a breach.</summary>
     AllTried,
+    /// <summary>Undermine: a thick stone wall, and sappers to mine under it.</summary>
+    Mine,
+    /// <summary>Undermine failed: its galleries were broken into, flooded or lost.</summary>
+    MineLost,
 }
 
 /// <summary>How far an army's tunnel under a wall has got (see <c>ArmySystem.Approach.cs</c>).</summary>
@@ -133,6 +139,8 @@ public sealed partial class ArmySystem
         a.LaddersRaised = 0;
         LoseTunnel(a, 0);
         a.TunnelsDug = 0;
+        LoseMine(a, 0);
+        a.MinesDug = 0;
     }
 
     /// <summary>What an army brings to a siege: its rams, catapults, siege tower, sappers and burrowers.</summary>
@@ -195,6 +203,7 @@ public sealed partial class ArmySystem
             StartWatch(a, breach, body);
             if (a.Using == SiegeApproach.Escalade) a.LaddersRaised = 0;
             if (a.Using == SiegeApproach.Tunnel) a.TunnelsDug = 0;
+            if (a.Using == SiegeApproach.Undermine) a.MinesDug = 0;
             return a.Using;
         }
         var was = a.Using;
@@ -211,6 +220,8 @@ public sealed partial class ArmySystem
     private void TakeUp(Army a, Building target, Building breach, SiegeKit kit, List<int> body, (SiegeApproach Way, SiegeWhy Why) pick)
     {
         if (pick.Way != SiegeApproach.Tunnel) LoseTunnel(a, 0);
+        if (pick.Way != SiegeApproach.Undermine) LoseMine(a, 0);
+        a.MinesDug = 0;
         a.Using = pick.Way;
         a.Why = pick.Why;
         a.LaddersRaised = 0;
@@ -256,12 +267,17 @@ public sealed partial class ArmySystem
             case SiegeApproach.Tunnel:
                 if (kit.Sappers == 0) return (SiegeApproach.Breach, SiegeWhy.NoDiggers);
                 return FindCrossing(a, breach) != null ? (SiegeApproach.Tunnel, SiegeWhy.Chosen) : (SiegeApproach.Breach, SiegeWhy.NoCrossing);
+            case SiegeApproach.Undermine:
+                if (kit.Sappers == 0) return (SiegeApproach.Breach, SiegeWhy.NoDiggers);
+                return MineFor(a, breach) != null ? (SiegeApproach.Undermine, SiegeWhy.Chosen) : (SiegeApproach.Breach, SiegeWhy.NoCrossing);
         }
         bool Open(SiegeApproach w) => (a.Tried & Bit(w)) == 0;
         if (Open(SiegeApproach.Bombard) && kit.Catapults > 0 && covering > 0) return (SiegeApproach.Bombard, SiegeWhy.TowersCover);
         if (Open(SiegeApproach.Escalade) && kit.Tower != 0) return (SiegeApproach.Escalade, SiegeWhy.SiegeTower);
         if (Open(SiegeApproach.Tunnel) && kit.Burrowers > 0 && FindCrossing(a, breach) != null) return (SiegeApproach.Tunnel, SiegeWhy.Burrowers);
         if (Open(SiegeApproach.Breach) && kit.Rams && breach.Def.Kind == BuildingKind.Gate) return (SiegeApproach.Breach, SiegeWhy.RamsAtGate);
+        // A thick stone wall that rams and blades get little done against: its sappers bring a stretch of it down from below.
+        if (Open(SiegeApproach.Undermine) && kit.Sappers > 0 && SuitsMine(breach) && MineFor(a, breach) != null) return (SiegeApproach.Undermine, SiegeWhy.Mine);
         if (Open(SiegeApproach.Escalade) && kit.Sappers > 0 && !kit.Rams) return (SiegeApproach.Escalade, SiegeWhy.Ladders);
         if (Open(SiegeApproach.Breach))
             return (SiegeApproach.Breach, breach.MaxHealth > 0 && breach.Health * 10 < breach.MaxHealth * 9 ? SiegeWhy.Damaged : SiegeWhy.Weakest);
@@ -291,6 +307,11 @@ public sealed partial class ArmySystem
                 if (a.Dig is TunnelDig.None or TunnelDig.ToMouth && kit.Sappers == 0) return SiegeWhy.NoDiggers;
                 if (a.Dig == TunnelDig.None && a.TunnelsDug >= ArmyTunnels && tick >= a.DigAt) return SiegeWhy.TunnelLost;
                 if (a.Dig == TunnelDig.None && tick >= a.DigAt && FindCrossing(a, breach) == null) return SiegeWhy.NoCrossing;
+                break;
+            case SiegeApproach.Undermine:
+                if (a.Mine == 0 && kit.Sappers == 0) return SiegeWhy.NoDiggers;
+                if (a.Mine == 0 && a.MinesDug >= ArmyMines && tick >= a.MineAt) return SiegeWhy.MineLost;
+                if (a.Mine == 0 && tick >= a.MineAt && MineFor(a, breach) == null) return SiegeWhy.NoCrossing;
                 break;
             case SiegeApproach.Breach:
                 if (since >= BreachTrySeconds * Tps && breach.Id == a.WayBreach && breach.MaxHealth > 0
@@ -460,6 +481,7 @@ public sealed partial class ArmySystem
                 _ => "tunnelling under the wall",
             },
             SiegeApproach.Bombard => "silencing the towers first",
+            SiegeApproach.Undermine => a.Mine != 0 ? "undermining the wall (its sappers mining under it)" : "undermining the wall",
             _ => "",
         };
         if (way == "") return "";
@@ -480,6 +502,7 @@ public sealed partial class ArmySystem
             SiegeWhy.NoDiggers => "it has no sappers to dig",
             SiegeWhy.NoCrossing => "there is nowhere to dig under the wall",
             SiegeWhy.AllTried => "every way it has was tried, so it starts again",
+            SiegeWhy.Mine => "a thick stone wall, and its sappers can bring it down from below",
             _ => "",
         };
         string s = why == "" ? way : $"{way}: {why}";
@@ -497,6 +520,7 @@ public sealed partial class ArmySystem
         SiegeApproach.Escalade => "going over the wall",
         SiegeApproach.Tunnel => "tunnelling under",
         SiegeApproach.Bombard => "silencing the towers",
+        SiegeApproach.Undermine => "undermining the wall",
         _ => "its own choice",
     };
 
@@ -506,6 +530,7 @@ public sealed partial class ArmySystem
         SiegeWhy.BreachHeld => "the wall held while it bled",
         SiegeWhy.LaddersDown => "its ladders were thrown down",
         SiegeWhy.TunnelLost => "its tunnels were lost",
+        SiegeWhy.MineLost => "its mines were broken into or flooded",
         SiegeWhy.NoCrossing => "nowhere to dig under the wall",
         SiegeWhy.CatapultsLost => "its catapults were lost",
         SiegeWhy.NoClimbers => "no one left to raise ladders",

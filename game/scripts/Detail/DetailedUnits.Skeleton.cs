@@ -1005,6 +1005,7 @@ public partial class DetailedUnits
         // At its ease: sat by a fire, talking, a cup in its hand (DetailedUnits.Leisure.cs).
         if (m.Leisure.Any && m.Death == null && !fours && sk.HasLegs) LeisureSkel(sk, rig, in m, time, id, ref j, ref feel);
         // Its nerve going, or gone (DetailedUnits.Panic.cs).
+        if (m.Ail.Any && m.Death == null && m.Down == null && !fours && sk.HasLegs) AilSkel(rig, sk, in m, time, id, still, ref j, ref g, ref feel);
         if (m.Fright.Any && m.Death == null && !fours && sk.HasLegs) PanicSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
         // Stood its ground until it has taken root (DetailedUnits.Rooting.cs).
         if (m.Rooted > 0f && m.Death == null && !fours && sk.HasLegs) RootSkel(rig, sk, in m, time, id, still, ref j, ref feel);

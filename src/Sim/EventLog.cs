@@ -689,6 +689,22 @@ public enum GameEventKind : byte
     /// </summary>
     DenBlocksWood,
     /// <summary>
+    /// The player hears a mine gallery being dug under a wall (see <see cref="Economy.Gallery"/>): a unit or listening post of
+    /// theirs is near enough to hear the diggers. (x, y, z) is where the wall would come down, <see cref="GameEvent.Subject"/>
+    /// the gallery's id and <see cref="GameEvent.Def"/> its owner.
+    /// </summary>
+    GalleryHeard,
+    /// <summary>
+    /// A mine gallery's props were set alight: to its owner, and to the wall's owner (smoke pours from the ground). Same
+    /// fields as <see cref="GalleryHeard"/>; <see cref="GameEvent.Detail"/> is the seconds until it gives way.
+    /// </summary>
+    GalleryFired,
+    /// <summary>
+    /// A mine gallery came to an end: told to its owner, and to the wall's owner. Same fields as <see cref="GalleryHeard"/>;
+    /// <see cref="GameEvent.Detail"/> is how (<see cref="Economy.GalleryEnd"/>).
+    /// </summary>
+    GalleryEnded,
+    /// <summary>
     /// A grand spell is being channelled at (x, y, z) (<see cref="Units.GrandSpellSystem"/>): <see cref="GameEvent.Subject"/> is the
     /// player whose caster works it (the player told may be that one), <see cref="GameEvent.Def"/> its
     /// <see cref="Content.GrandSpellKind"/>, <see cref="GameEvent.Detail"/> the ticks before it lands.
@@ -1039,6 +1055,18 @@ public sealed partial class EventLog
     /// <summary>The quest the player took is gone; <paramref name="by"/> ended it (-1 for nobody).</summary>
     internal void QuestLost(int player, World.Quest q, int by) =>
         Add(player, GameEventKind.QuestLost, q.GoalX, q.GoalY, q.GoalZ, by, q.Index);
+
+    /// <summary>The player hears the gallery being dug (see <see cref="GameEventKind.GalleryHeard"/>).</summary>
+    internal void GalleryHeard(int player, Economy.Gallery g, int x, int y, int z) =>
+        Add(player, GameEventKind.GalleryHeard, x, y, z, g.Id, g.Owner);
+
+    /// <summary>The gallery's props were fired (see <see cref="GameEventKind.GalleryFired"/>).</summary>
+    internal void GalleryFired(int player, Economy.Gallery g, int x, int y, int z) =>
+        Add(player, GameEventKind.GalleryFired, x, y, z, g.Id, g.Owner, Economy.EconomySystem.PropBurnTicks / Simulation.TicksPerSecond);
+
+    /// <summary>The gallery came to an end (see <see cref="GameEventKind.GalleryEnded"/>).</summary>
+    internal void GalleryEnded(int player, Economy.Gallery g, Economy.GalleryEnd end, int x, int y, int z) =>
+        Add(player, GameEventKind.GalleryEnded, x, y, z, g.Id, g.Owner, (int)end);
 
     /// <summary>The den keeps the player's automatic workers from the woods (see <see cref="GameEventKind.DenBlocksWood"/>).</summary>
     internal void DenBlocksWood(int player, Units.Lair lair) =>

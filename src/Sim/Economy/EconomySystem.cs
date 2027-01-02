@@ -594,6 +594,7 @@ public sealed partial class EconomySystem
         MixRamps(ref h);
         MixDams(ref h);
         MixLadders(ref h);
+        MixGalleries(ref h);
         MixTowers(ref h);
         MixTools(ref h);
         MixSaplings(ref h);
@@ -623,6 +624,7 @@ public sealed partial class EconomySystem
         PruneRamps();
         PruneDams();
         StepLadders();
+        StepGalleries();
         StepTowers();
         StepSaplings();
         StepOrchards();

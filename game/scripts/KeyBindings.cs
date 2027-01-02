@@ -202,6 +202,7 @@ public static class KeyBindings
             new("slumber", Powers, "Enchanted sleep", Ctrl(Key.Q)),
             new("ward", Powers, "Rune of warding", Ctrl(Key.O)),
             new("sabotage", Powers, "Sabotage", Ctrl(Key.N)),
+            new("undermine", Powers, "Undermine a wall", Shift(Key.M)),
             new("climb", Powers, "Climb", Ctrl(Key.K)),
             new("cut_road", Powers, "Cut road", Ctrl(Key.D)),
             new("cave_in", Powers, "Bring down the roof", Shift(Key.N)),
