@@ -25,8 +25,8 @@ public partial class UnitRenderer
     /// <summary>Whether the player has picked this unit (by id): whoever is stands to attention.</summary>
     public Func<int, bool>? Picked { get; set; }
 
-    /// <summary>What of that is to be drawn or heard: a torch leaving the hand and coming down (for the ear only), a door kicked, a stone thrown aside, the dust brushed off, the linen pulled tight, something found.</summary>
-    public enum ChoreMoment { Hurled, Landed, Kicked, StoneTossed, Brushed, Tied, Found }
+    /// <summary>What of that is to be drawn or heard: a torch leaving the hand and coming down (for the ear only), a door kicked, a stone thrown aside, the dust brushed off, the linen pulled tight, something found, a heave at a chest's lid.</summary>
+    public enum ChoreMoment { Hurled, Landed, Kicked, StoneTossed, Brushed, Tied, Found, Heaved }
 
     /// <summary>What one at its ease is doing.</summary>
     private enum Pastime : byte { None, Talk, Listen, Whet, Drink, Stretch, Watch, Wave }
@@ -46,7 +46,7 @@ public partial class UnitRenderer
         /// <summary>The building the torch is for, and where on it that is to land.</summary>
         public int Mark;
         public Vector3 To;
-        public float Kindle, KickAt, Kick, Search, SearchAt, Found, Duck, Watch, Stretch;
+        public float Kindle, KickAt, Kick, Search, SearchAt, Found, Pry, PryAt, PryTurn, Duck, Watch, Stretch;
         public Pastime Act;
         public float Timer, For, Turn;
         public int With;
@@ -55,6 +55,8 @@ public partial class UnitRenderer
 
     private Doing[] _doingById = new Doing[256];
     private readonly List<int> _finders = new();
+    private readonly HashSet<int> _pried = new();
+    private int _heaves, _pryingNow;
     private int _boundUp, _torchesThrown, _doorsKicked, _stonesTurned, _findsShown, _pastimes, _toAttention;
     private int _bindingNow, _bandagedNow, _bandagedMost, _torchesNow, _torchesMost, _duckingNow, _duckingMost, _atEaseNow, _atEaseMost, _searchingNow, _searchingMost;
 
@@ -73,13 +75,13 @@ public partial class UnitRenderer
     /// <summary>For scripted tests: what has been seen of it so far, and the most at it at once.</summary>
     public string DescribeChores() =>
         $"wounds_bound={_boundUp} bandaged={_bandagedMost} bandaged_now={_bandagedNow} torches_in_hand={_torchesMost} torches_thrown={_torchesThrown} doors_kicked={_doorsKicked} ruins_searched_by={_searchingMost} "
-        + $"stones_turned={_stonesTurned} finds_held_up={_findsShown} ducked={_duckingMost} at_ease={_atEaseMost} at_ease_now={_atEaseNow} pastimes={_pastimes} to_attention={_toAttention}";
+        + $"stones_turned={_stonesTurned} finds_held_up={_findsShown} chest_heaves={_heaves} ducked={_duckingMost} at_ease={_atEaseMost} at_ease_now={_atEaseNow} pastimes={_pastimes} to_attention={_toAttention}";
 
     /// <summary>One of <see cref="DescribeChores"/>'s counts by a short name, for a script to wait on.</summary>
     public int ChoreSeen(string what) => what switch
     {
         "binding" => _bindingNow, "bound" => _boundUp, "bandaged" => _bandagedNow, "torches" => _torchesNow, "thrown" => _torchesThrown, "kicked" => _doorsKicked, "searching" => _searchingNow, "stones" => _stonesTurned,
-        "found" => _findsShown, "ducking" => _duckingNow, "ease" => _atEaseNow, "attention" => _toAttention, _ => 0,
+        "found" => _findsShown, "prying" => _pryingNow, "ducking" => _duckingNow, "ease" => _atEaseNow, "attention" => _toAttention, _ => 0,
     };
 
     /// <summary>The unit furthest into it now (its index), for a script's camera: binding, torch, hurl, kick, search, found, duck, ease.</summary>
@@ -95,7 +97,7 @@ public partial class UnitRenderer
             float far = what switch
             {
                 "bind" => d.Bind, "bandaged" => d.Bound != 0 && d.Bind <= 0f ? 1f : 0f, "torch" => d.Torch, "hurl" => d.Hurl > 0f ? 1f : 0f, "kick" => d.KickAt, "search" => d.Search,
-                "found" => d.Found, "duck" => d.Duck, "ease" => d.Act != Pastime.None ? d.Timer : 0f, _ => string.Equals(d.Act.ToString(), what, StringComparison.OrdinalIgnoreCase) ? d.Timer : 0f,
+                "found" => d.Found, "pry" => d.Pry, "duck" => d.Duck, "ease" => d.Act != Pastime.None ? d.Timer : 0f, _ => string.Equals(d.Act.ToString(), what, StringComparison.OrdinalIgnoreCase) ? d.Timer : 0f,
             };
             if (far > most) (best, most) = (i, far);
         }
@@ -107,8 +109,9 @@ public partial class UnitRenderer
     {
         ChoreMoments.Clear();
         HeldThings.Clear();
-        (_bindingNow, _bandagedNow, _torchesNow, _duckingNow, _atEaseNow, _searchingNow) = (0, 0, 0, 0, 0, 0);
+        (_bindingNow, _bandagedNow, _torchesNow, _duckingNow, _atEaseNow, _searchingNow, _pryingNow) = (0, 0, 0, 0, 0, 0, 0);
         _finders.Clear();
+        _pried.Clear();
         if (!Chores) return;
         for (int k = _torchesUp.Count - 1; k >= 0; k--)
             if (_time >= _torchesUp[k].When)
@@ -121,6 +124,8 @@ public partial class UnitRenderer
                 if (_time > lands + 30f || _time < lands - 30f) _torchLands.Remove(b);
         foreach (var ruin in _sim.Ruins.Ruins)
             if (ruin.Searched && _sim.Tick - ruin.SearchedAt < 3.4 * Simulation.TicksPerSecond) _finders.Add(ruin.Finder);
+        foreach (var mo in _sim.Monsters.ChestMoments)
+            if (mo.Kind == ChestMomentKind.Opened && _sim.Tick - mo.Tick is > 6 and < (long)(3.4 * Simulation.TicksPerSecond)) _finders.Add(mo.Other);
     }
 
     private void Holds(HeldThing what, int id, float much, Vector3 way, float size, Vector3 going = default, BodyPart part = default, float hurl = 0f, bool weapon = false)
@@ -128,8 +133,18 @@ public partial class UnitRenderer
         if (HeldThings.Count < 400) HeldThings.Add((what, id, much, way, going, part, size, hurl, weapon));
     }
 
-    /// <summary>Whether the torch that set building <paramref name="id"/> alight is still in the air.</summary>
-    public bool TorchInAir(int id) => _torchLands.TryGetValue(id, out float lands) && _time < lands;
+    /// <summary>
+    /// Whether <paramref name="b"/>, alight by the rules, is not to be seen burning yet: the torch that lit it is still in the air,
+    /// or the one that lit the building it caught from, its fire having got across in the same breath.
+    /// </summary>
+    public bool TorchInAir(Building b)
+    {
+        if (_torchLands.TryGetValue(b.Id, out float lands)) return _time < lands;
+        if (_torchLands.Count == 0 || CombatSystem.BurnSeconds * Simulation.TicksPerSecond - b.Ablaze > 3 * Simulation.TicksPerSecond) return false;
+        foreach (var (id, down) in _torchLands)
+            if (_time < down + 1.1f && _sim.Buildings.Get(id) is { } from && b.ColumnDistance((from.X + from.MaxX) / 2, (from.Z + from.MaxZ) / 2) < 8) return true;
+        return false;
+    }
 
     private void Chored(ChoreMoment what, int id, Vector3 at, Vector3 way, Vector3 to, float size, bool heard = true)
     {
@@ -180,20 +195,21 @@ public partial class UnitRenderer
         if (d.Kindle > 0f) Holds(HeldThing.Torch, id, Math.Min(1f, d.Kindle * 2f), ahead, size, hurl: -1f);
 
         Searches(i, id, model, at, ahead, size, now, delta, idle && !binding, ref d);
+        Pries(i, id, at, ahead, size, now, delta, stands && fight < 0.05f && !binding, ref yaw, ref d);
 
         // On a wall, a bow or a crossbow in hand: down behind the stones with it while it is loaded, and up for the shot.
         bool ducks = stands && def.IsRanged && fight > 0.5f && mo.Period > 1.1f && mo.Until > 0.72f && mo.Since > 0.22f && _sim.Economy.WallUnder(i) is { Def.Walkway: true };
         d.Duck = Mathf.MoveToward(d.Duck, ducks ? 1f : 0f, delta * (ducks ? 4f : 5f));
         if (d.Duck > 0.5f) _duckingMost = Math.Max(_duckingMost, ++_duckingNow);
 
-        Ease(i, id, def, model, at, size, delta, idle && !binding && d.Search <= 0f && d.Found <= 0f && d.Torch <= 0f, ref yaw, ref d);
+        Ease(i, id, def, model, at, size, delta, idle && !binding && d.Search <= 0f && d.Found <= 0f && d.Pry <= 0f && d.Torch <= 0f, ref yaw, ref d);
 
         if (d.Hurl > 0f) mo.Fight *= 0.25f;
         mo.Leisure = d.Now;
         mo.Chore = new DetailedUnits.Chore
         {
             Bind = d.Bind, Wound = d.Wound, Part = d.Part, Torch = d.Torch, Hurl = d.Hurl, Kindle = d.Kindle, Kick = d.Kick, KickAt = d.KickAt,
-            Search = d.Search, SearchAt = d.SearchAt, Found = d.Found, Duck = d.Duck, Watch = d.Watch, Stretch = d.Stretch,
+            Search = d.Search, SearchAt = d.SearchAt, Found = d.Found, Pry = d.Pry, PryAt = d.PryAt, Duck = d.Duck, Watch = d.Watch, Stretch = d.Stretch,
         };
     }
 
@@ -363,6 +379,37 @@ public partial class UnitRenderer
         if (at_ > DetailedUnits.SearchToss + 0.8f && at_ < DetailedUnits.SearchStand - 0.2f && (int)(at_ / brush) != (int)(was / brush)) Chored(ChoreMoment.Brushed, id, at, ahead, at, size, heard: false);
     }
 
+    // ---- Chests -------------------------------------------------------------------------------------------
+
+    /// <summary>A treasure chest's lid heaved at by one of those sent to open it, the others standing by.</summary>
+    private void Pries(int i, int id, Vector3 at, Vector3 ahead, float size, float now, float delta, bool may, ref float yaw, ref Doing d)
+    {
+        bool pries = false;
+        int k = may && _sim.Units.Order[i] == UnitOrder.Idle && d.Found <= 0f ? _sim.Monsters.OpeningChest(i) : -1;
+        if (k >= 0 && k < _sim.Monsters.Chests.Count && !_pried.Contains(k))
+        {
+            var (cx, _, cz) = _sim.Monsters.ChestAt(_sim.Monsters.Chests[k]);
+            var to = new Vector3(cx.ToFloat() * ChunkMesher.BlockSize - at.X, 0f, cz.ToFloat() * ChunkMesher.BlockSize - at.Z);
+            if (to.Length() < 2.2f * ChunkMesher.BlockSize)
+            {
+                pries = true;
+                _pried.Add(k);
+                if (to.Length() > 0.1f) d.PryTurn = Mathf.Wrap(MathF.Atan2(to.X, to.Z) - yaw, -MathF.PI, MathF.PI);
+            }
+        }
+        d.Pry = Mathf.MoveToward(d.Pry, pries ? 1f : 0f, delta * 3.2f);
+        if (d.Pry <= 0f) return;
+        yaw += d.PryTurn * Mathf.SmoothStep(0f, 1f, Math.Min(1f, d.Pry * 1.4f));
+        _pryingNow++;
+        float was = d.PryAt;
+        d.PryAt = Mathf.PosMod(now + Chance(id, 61), DetailedUnits.PryRound);
+        if (d.Pry > 0.8f && was < DetailedUnits.PryHeave && d.PryAt >= DetailedUnits.PryHeave)
+        {
+            _heaves++;
+            Chored(ChoreMoment.Heaved, id, at, new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw)), at, size);
+        }
+    }
+
     // ---- Standing easy -------------------------------------------------------------------------------------
 
     /// <summary>How long (seconds) soldiers stand before they stand easy.</summary>
@@ -472,7 +519,7 @@ public partial class UnitRenderer
     private void LabChore(float t, int k, string model, Vector3 at, float yaw, ref DetailedUnits.Motion mo)
     {
         const float each = 5.6f;
-        int n = ((int)(t / each) + k) % 11, id = -1000 - k;
+        int n = ((int)(t / each) + k) % 12, id = -1000 - k;
         float u = Mathf.PosMod(t, each), on = Mathf.SmoothStep(0.2f, 0.6f, u) * (1f - Mathf.SmoothStep(each - 0.5f, each - 0.1f, u));
         if (!Chores) return;
         var ahead = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
@@ -505,6 +552,7 @@ public partial class UnitRenderer
             if (c.Found > 0.35f) Holds(HeldThing.Find, id, c.Found, ahead, 1f, weapon: _detail.WorksWithWeaponHand(model, id, false));
         }
         else if (n == 9) c.Watch = on;
+        else if (n == 10) (c.Pry, c.PryAt) = (on, Mathf.PosMod(u, DetailedUnits.PryRound));
         else c.Stretch = on;
         mo.Until = 0f;
     }

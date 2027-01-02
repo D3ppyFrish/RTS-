@@ -1121,7 +1121,8 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   building catches: the first comes down at the corner its fire starts from, and the fire waits for it
   (`TorchInAir`, `Ambience`). Those who come to take a storehouse kick its door in. Whoever searches an old ruin goes
   over it on a knee, heaves stones aside and brushes the dirt away, and the one who finds what was in it holds it up
-  (`AncientRuin.Finder`). Once a fight has been over for 3 seconds the hurt go down on a knee and bind their wounds,
+  (`AncientRuin.Finder`). A treasure chest's lid is heaved at by one of those sent to open it, and its goods held up
+  the same way (`Pries`). Once a fight has been over for 3 seconds the hurt go down on a knee and bind their wounds,
   the worst first and not while it still bleeds (or as soon as their side knows Field dressings); the linen stays on,
   a band round the head, the chest, an arm or a leg (`Gore.Band`, in the unit's own shader), until the wound has
   healed or is cut open again. One whose hands are both needed sticks its weapon in the ground beside it (`AddLaid`:
@@ -1129,10 +1130,10 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   its stones to load. Left alone for 7 seconds soldiers stand easy: two talk, one whets its blade, drinks, stretches,
   shades its eyes and looks out, or waves (`Ease`, `Pastime`), and select them and they stand to attention. Not the
   wild, the machines or those on more than two legs. All of it is a look. `--chores=off` has them as they were;
-  `--lab=chores:MODELS` puts a row through eleven of these, 5.6 seconds each. Scripted: `untilchore WHAT [N [FRAMES]]`
+  `--lab=chores:MODELS` puts a row through twelve of these, 5.6 seconds each. Scripted: `untilchore WHAT [N [FRAMES]]`
   and `lookchore WHAT YAW PITCH DISTANCE`. `print` gives `wounds_bound`, `bandaged`, `bandaged_now`, `torches_in_hand`,
   `torches_thrown`, `torches_drawn`, `torches_landed`, `doors_kicked`, `ruins_searched_by`, `stones_turned`,
-  `finds_held_up`, `ducked`, `at_ease`, `at_ease_now`, `pastimes` and `to_attention`;
+  `finds_held_up`, `chest_heaves`, `ducked`, `at_ease`, `at_ease_now`, `pastimes` and `to_attention`;
   `scripts/ui-chores-screenshots.sh` checks them.
 - **Caught fast** (`UnitRenderer.Snares.cs`, `Detail/DetailedUnits.Snares.cs`, `CombatRenderer.Snares.cs`): a unit in a
   web, held by roots, sinking in quicksand or frozen in the ice used to walk slowly or stand there with a wobble. Now

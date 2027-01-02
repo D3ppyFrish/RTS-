@@ -6,8 +6,8 @@ namespace Rts.Game.Detail;
 
 /// <summary>
 /// What soldiers do between blows and after them, for those on two legs: a wound tied up on one knee, a torch carried to a
-/// house and thrown onto its roof, a storehouse's door kicked in, a wood set alight, an old ruin gone over stone by stone, the
-/// find held up; on a wall, down behind the battlements between one shot and the next, or a hand over the eyes looking out.
+/// house and thrown onto its roof, a storehouse's door kicked in, a wood set alight, an old ruin gone over stone by stone, a
+/// chest pried open, the find held up; on a wall, down behind the battlements between one shot and the next, or a hand over the eyes looking out.
 /// Which of them one is at, and how far, comes from its caller (<c>UnitRenderer.Chores.cs</c>); what goes with it, the linen,
 /// the torch, the dust, is drawn by <c>CombatRenderer.Chores.cs</c>.
 /// </summary>
@@ -31,6 +31,8 @@ public partial class DetailedUnits
         public float Search, SearchAt;
         /// <summary>What it has found, held up.</summary>
         public float Found;
+        /// <summary>On a knee at a treasure chest, heaving at its lid, and the seconds into one heave (see <see cref="PryRound"/>).</summary>
+        public float Pry, PryAt;
         /// <summary>Down behind the battlements.</summary>
         public float Duck;
         /// <summary>A hand over its eyes, looking out.</summary>
@@ -39,9 +41,9 @@ public partial class DetailedUnits
         public float Stretch;
 
         /// <summary>How far its weapon is stuck in the ground beside it, both hands wanted for what it is at.</summary>
-        public readonly float Laid => Math.Min(1f, Bind + Search + Found);
+        public readonly float Laid => Math.Min(1f, Bind + Search + Found + Pry);
 
-        public readonly bool Any => Bind + Torch + Kindle + KickAt + Search + Found + Duck + Watch + Stretch + Hurl > 0f;
+        public readonly bool Any => Bind + Torch + Kindle + KickAt + Search + Found + Pry + Duck + Watch + Stretch + Hurl > 0f;
     }
 
     /// <summary>Seconds from the start of a throw to the torch leaving the hand, and to the arm being down again.</summary>
@@ -49,6 +51,9 @@ public partial class DetailedUnits
 
     /// <summary>Seconds of one round of searching: a stone heaved up and thrown aside (<see cref="SearchLift"/> to <see cref="SearchToss"/>), the ground brushed clear until <see cref="SearchStand"/>, and a look round.</summary>
     public const float SearchRound = 5.6f, SearchLift = 0.75f, SearchToss = 1.55f, SearchStand = 4.1f;
+
+    /// <summary>Seconds from one heave at a chest's lid to the next, and when in it its weight comes onto it.</summary>
+    public const float PryRound = 0.72f, PryHeave = 0.24f;
 
     /// <summary>Turns of linen a second, as a wound is bound.</summary>
     private const float WindsPerSecond = 1.25f;
@@ -269,6 +274,21 @@ public partial class DetailedUnits
                 j.Nod += 0.10f * l;
             }
             (feel.Body, feel.BodyDamp) = (Math.Clamp(feel.Body, 12f, 16f), Math.Max(feel.BodyDamp, 0.9f));
+        }
+        if (c.Pry > 0f)
+        {
+            // Both hands at the lid, its back into it: a heave, the shoulders up round its ears, and hold of it again.
+            float w = Ease(c.Pry), heave = Ease(Seg(c.PryAt, PryHeave, PryHeave + 0.13f)) * (1f - Ease(Seg(c.PryAt, PryHeave + 0.25f, PryRound)));
+            var arm = ArmAt.Between(new ArmAt(-0.96f, 0.05f, -0.20f, 0.95f, float.NaN, 0f, 0f), new ArmAt(-1.22f, 0.08f, -0.20f, 0.80f, float.NaN, 0f, 0.15f), heave);
+            OneKnee(sk, w, ref j);
+            Arm(ref j, sk, hand, arm, w);
+            if (!shield) Arm(ref j, sk, 1 - hand, arm, w);
+            j.Lean += (0.46f - 0.30f * heave) * w;
+            j.HipLean += (0.10f - 0.08f * heave) * w;
+            j.Y += 0.05f * leg * heave * w;
+            j.Nod = Mix(j.Nod, 0.16f - 0.26f * heave, w);
+            j.Turn *= 1f - w;
+            (feel.Body, feel.Arms) = (Math.Max(feel.Body, 20f), Math.Max(feel.Arms, 24f));
         }
         if (c.Bind > 0f) Binding(sk, in m, time, id, ref j, ref feel);
         if (c.Found > 0f)
