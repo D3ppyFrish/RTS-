@@ -43,11 +43,12 @@ public class PrizeTests
         var db = ContentDb.Default;
         var settlers = db.Faction("settlers");
         var orcs = db.Faction("orcs");
-        // Every wild monster leaves a den with a prize, but a roaming boss (the hydra), the kraken and the warlord, who drop their relic where they fall.
+        // Every wild monster leaves a den with a prize, but a roaming boss (the hydra), the kraken, the warlord and the basilisk, who drop their relic where they fall.
         foreach (var m in db.WildMonsters)
             Assert.True(m.Lair!.Rampage != null ? m.Lair.Rampage.Relic != null && !m.Lair.Den
                 : m.Lair.Kraken != null ? m.Lair.Kraken.Relic != null && !m.Lair.Den
-                : m.Lair.Warlord != null ? m.Lair.Warlord.Relic != null && !m.Lair.Den : m.Lair.Den, m.Id);
+                : m.Lair.Warlord != null ? m.Lair.Warlord.Relic != null && !m.Lair.Den
+                : m.Lair.Den || db.Relics.Any(r => r.DropsFrom == m), m.Id); // the basilisk drops its eye where it falls
         Assert.Empty(db.DuskWarden!.Lair!.Prizes);
 
         // A wolf den: different prizes.

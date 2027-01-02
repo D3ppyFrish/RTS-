@@ -57,7 +57,7 @@ public partial class CombatRenderer
         foreach (var (tie, ground) in _units.Ties())
         {
             var snare = tie.Snare;
-            if (snare.Kind is DetailedUnits.SnareKind.Ice or DetailedUnits.SnareKind.None) continue;
+            if (snare.Kind is DetailedUnits.SnareKind.Ice or DetailedUnits.SnareKind.Stone or DetailedUnits.SnareKind.None) continue;
             _detail = _eye.DistanceSquaredTo(tie.Hips) > 45f * 45f ? 0.5f : 1f;
             if (snare.Kind == DetailedUnits.SnareKind.Sand)
             {

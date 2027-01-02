@@ -47,6 +47,8 @@ public class GovernorGrowthTests
     public void AStaffedTownSavesForAGreatHallAndSaysSo()
     {
         var (sim, hall) = Town(wood: 300, stone: 20);
+        // A second quarry too: with one, the town saving for stone puts up another first.
+        Place(sim, "quarry", hall.X + hall.Def.SizeX / 2 - 22, hall.Z + hall.Def.SizeZ / 2 + 12);
         sim.Run(5 * Tps);
         var r = sim.Automation.Report(hall.Id) ?? throw new Xunit.Sdk.XunitException("no report");
         Assert.Equal(GovernorTask.Saving, r.Task);
@@ -83,6 +85,26 @@ public class GovernorGrowthTests
         sim.Run(5 * Tps);
         Assert.Contains(sim.Buildings.All, b => b.Owner == 0 && b.Def.IsQuarry && b.Def.Works.Any(w => w.Good == Good.Stone));
         Assert.Equal("quarry", sim.Automation.Report(hall.Id)?.Building?.Id);
+    }
+
+    [Fact]
+    public void ATownStillFillingUpPutsUpItsFirstQuarryForItsNextHall()
+    {
+        // Issue #51: stone for the great hall starts coming in before the town is staffed.
+        var (sim, hall) = Town(wood: 300, stone: 44, workers: AutomationSystem.QuarryWorkers, quarry: false);
+        sim.Schedule(0, new ReserveCommand(0, Good.Food, ReserveCommand.Most)); // it trains nobody, and so stays short
+        sim.Run(5 * Tps);
+        Assert.NotEqual(GovernorTask.Saving, sim.Automation.Report(hall.Id)?.Task);
+        Assert.Single(sim.Buildings.All, b => b.Owner == 0 && b.Def.IsQuarry && b.Def.Works.Any(w => w.Good == Good.Stone));
+    }
+
+    [Fact]
+    public void ATownStillFillingUpWithTheStoneForItsNextHallPutsUpNoQuarry()
+    {
+        var (sim, _) = Town(wood: 300, stone: 300, workers: AutomationSystem.QuarryWorkers, quarry: false);
+        sim.Schedule(0, new ReserveCommand(0, Good.Food, ReserveCommand.Most));
+        sim.Run(5 * Tps);
+        Assert.DoesNotContain(sim.Buildings.All, b => b.Owner == 0 && b.Def.IsQuarry && b.Def.Works.Any(w => w.Good == Good.Stone));
     }
 
     [Fact]

@@ -652,7 +652,10 @@ public sealed partial class MonsterSystem
     /// </summary>
     public List<Lair> PlaceOozes() => PlaceWild(raiders: true, oozes: true);
 
-    private List<Lair> PlaceWild(bool raiders, bool burrowers = false, bool guisers = false, bool oozes = false, bool roosts = false)
+    /// <summary>Match setup, last of all: the basilisks' lairs (a monster with <see cref="UnitDef.Gaze"/>, CombatSystem.Gaze.cs), spread as the rest are. Returns the lairs placed.</summary>
+    public List<Lair> PlaceBasilisks() => PlaceWild(raiders: false, gazers: true);
+
+    private List<Lair> PlaceWild(bool raiders, bool burrowers = false, bool guisers = false, bool oozes = false, bool roosts = false, bool gazers = false)
     {
         var placed = new List<Lair>();
         var monsters = _sim.Content.WildMonsters;
@@ -661,7 +664,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((monster.Stone != null) != roosts || (def.Raid != null) != raiders || (def.Burrow != null) != burrowers || (def.Guise != null) != guisers || (monster.Ooze != null) != oozes || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Coven != null || def.Warlord != null || def.Kraken != null) continue;
+            if ((monster.Gaze != null) != gazers || (monster.Stone != null) != roosts || (def.Raid != null) != raiders || (def.Burrow != null) != burrowers || (def.Guise != null) != guisers || (monster.Ooze != null) != oozes || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Coven != null || def.Warlord != null || def.Kraken != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;

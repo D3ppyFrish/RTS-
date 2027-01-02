@@ -264,6 +264,8 @@ MODELS = {
     'swamp_leviathan': {'glow': 'ffd228,fff5a0', 'tris': 6500, 'smooth': 0.5},
     'shadow_oni': {'glow': 'be5aff,f0c8ff', 'tris': 6000, 'smooth': 0.45},
     'erlking': {'glow': '96dcff,e6f8ff', 'tris': 6000, 'smooth': 0.4},
+    # The basilisk, sculpted in voxels by scripts/restyle/basilisk.py: its eyes of green fire.
+    'basilisk': {'glow': '78ff6e', 'tris': 4500, 'smooth': 0.7},
     'stone_giant': {'boxes': [(79, 182, 47, 82, 186, 50, 'ffb340'), (86, 182, 47, 89, 186, 50, 'ffb340')], 'tris': 4500, 'smooth': 0.9, 'k': 14, 'spread': 4},
 }
 

@@ -47,6 +47,8 @@ public enum RelicPowerKind
     Thorns,
     /// <summary>Going for a foe, the bearer sounds a charge: its side near it run faster and strike their first blow harder.</summary>
     Horn,
+    /// <summary>The bearer's blows turn whom they strike to stone a share at a time, as a basilisk's stare does (CombatSystem.Gaze.cs).</summary>
+    Petrify,
 }
 
 /// <summary>A hero relic's power (<c>"power"</c> in data/relics.json), its numbers read as its kind needs them.</summary>
@@ -55,11 +57,11 @@ public sealed class RelicPowerDef
     public RelicPowerKind Kind { get; init; }
     /// <summary>Blocks round the felled (quake), the bearer (veil, horn) it reaches.</summary>
     public int Radius { get; init; }
-    /// <summary>Percent: of the felling blow (quake), of the blow taken (thorns), more on the charge's first blow (horn).</summary>
+    /// <summary>Percent: of the felling blow (quake), of the blow taken (thorns), more on the charge's first blow (horn), of a whole statue each blow creeps (petrify).</summary>
     public int Percent { get; init; }
     /// <summary>Percent faster the charge runs (horn).</summary>
     public int Speed { get; init; }
-    /// <summary>Ticks it lasts: the stagger (quake), the charge (horn).</summary>
+    /// <summary>Ticks it lasts: the stagger (quake), the charge (horn), a statue before it breaks free (petrify).</summary>
     public int Ticks { get; init; }
     /// <summary>Ticks before it can come again (quake, ward, horn).</summary>
     public int EveryTicks { get; init; }

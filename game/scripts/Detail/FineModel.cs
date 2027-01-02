@@ -222,12 +222,13 @@ public static class DetailShader
     /// What an instance's custom alpha says beside 1 for nothing: a colour washed over the whole unit, each of these
     /// plus how strongly (0..1). Pale (a hive unit molting, an illusion, faerie fire), sickly green (the plague, acid),
     /// flushed red (a swarm's frenzy, a blood rage), as the plain unit shader draws them too; and the cold light of a
-    /// haunted ruin's shade. Charred: burnt black in patches, that much of it; Burning: the same with the fire still
+    /// haunted ruin's shade; stone creeping up from the feet as a basilisk's stare takes a unit (<see cref="Stone"/>,
+    /// plus how far: 1 is a statue). Charred: burnt black in patches, that much of it; Burning: the same with the fire still
     /// eating its way along their edges (DetailedUnits.Burns.cs). Husk: the dry, hollow shell one of the hive has molted out
     /// of, split down its back, that much of it crumbled away; Fresh: the new body, milky and wet, not yet hard
     /// (DetailedUnits.Hive.cs). <see cref="Whole"/> paints a part in the instance's colour alone, to see how it is rigged.
     /// </summary>
-    public const float Pale = 2f, Sick = 4f, Flushed = 6f, Ghostly = 8f, Charred = 12f, Burning = 14f, Whole = 16f, Husk = 18f, Fresh = 20f;
+    public const float Pale = 2f, Sick = 4f, Flushed = 6f, Ghostly = 8f, Stone = 10f, Charred = 12f, Burning = 14f, Whole = 16f, Husk = 18f, Fresh = 20f;
 
     /// <summary>
     /// The wash of one drawn only up to a height in the world (<paramref name="y"/>, metres), and only over it, with a line of
@@ -263,6 +264,11 @@ varying float v_smooth;
 varying vec3 v_wash;
 varying float v_washed;
 varying float v_ghost;
+// Stone creeping up it from the feet (a basilisk's stare): whether, how far above this part's origin its line is (metres;
+// a statue's is far over its head), and how far above its origin this point is.
+varying float v_stone;
+varying float v_stone_line;
+varying float v_stone_h;
 // How much of it is burnt black, and whether the fire is still at the edges of that (see Charred and Burning).
 varying float v_char;
 varying float v_embers;
@@ -324,10 +330,13 @@ void vertex() {
     float wash = INSTANCE_CUSTOM.a;
     int kind = wash > 1.5 && (wash < 15.5 || wash > 17.5) ? int(floor(wash * 0.5)) : 0;
     v_wash = kind == 1 ? vec3(0.93, 0.86, 0.74) : kind == 2 ? vec3(0.52, 0.62, 0.22) : kind == 3 ? vec3(0.86, 0.16, 0.10) : vec3(0.64, 0.78, 0.76);
-    v_washed = kind > 0 && kind < 6 ? clamp(wash - float(kind) * 2.0, 0.0, 1.0) : 0.0;
+    v_washed = kind > 0 && kind < 5 ? clamp(wash - float(kind) * 2.0, 0.0, 1.0) : 0.0;
     v_char = kind == 6 || kind == 7 ? clamp(wash - float(kind) * 2.0, 0.0, 1.0) : 0.0;
     v_embers = kind == 7 ? 1.0 : 0.0;
     v_ghost = kind == 4 ? 1.0 : 0.0;
+    v_stone = kind == 5 ? 1.0 : 0.0;
+    v_stone_line = wash > 10.9995 ? 100.0 : (wash - 10.5) * 8.0;
+    v_stone_h = v_world_y - MODEL_MATRIX[3].y;
     v_husk = kind == 9 ? 1.0 : 0.0;
     v_gone = kind == 9 ? clamp(wash - 18.0, 0.0, 1.0) : 0.0;
     v_fresh = kind == 10 ? clamp(wash - 20.0, 0.0, 1.0) : 0.0;
@@ -401,6 +410,25 @@ void fragment() {
         if (v_col.a >= 0.5) col = clamp((col - 0.45) * (1.0 + 0.35 * pop) + 0.5, 0.0, 1.0); // more contrast, a little brighter
     }
     if (v_washed > 0.0) col = mix(col, v_wash * shade, v_washed);
+    float stone = 0.0;
+    if (v_stone > 0.0) {
+        // Grey stone, mottled and cracked, up to a ragged line that climbs from the feet to the crown; just above the
+        // line the flesh is going grey and dark veins run up into it.
+        float h = v_stone_h + 0.22 * (blotch(q * 0.07) - 0.5) + 0.08 * (blotch(q * 0.31) - 0.5);
+        float line = v_stone_line;
+        float edge = max(fwidth(h), 0.01);
+        stone = smoothstep(line + edge, line - edge, h);
+        vec3 rock = vec3(0.56, 0.55, 0.52) * (0.80 + 0.32 * blotch(q * 0.33)) * mix(0.93, 1.0, shade);
+        float crack = 1.0 - smoothstep(0.0, 0.035, abs(blotch(q * 0.11 + 4.0) - 0.5));
+        rock *= 1.0 - 0.5 * crack;
+        float near = smoothstep(0.16, 0.0, h - line) * (1.0 - stone);
+        float vein = 1.0 - smoothstep(0.0, 0.05, abs(blotch(vec3(q.x * 0.2, q.y * 0.05, q.z * 0.2)) - 0.5));
+        col = mix(col, mix(vec3(dot(col, vec3(0.33))), vec3(0.26, 0.25, 0.24), 0.7 * vein), 0.75 * near);
+        col = mix(col, rock, stone);
+        rough = mix(rough, 0.96, stone);
+        metal *= 1.0 - stone;
+        emit *= 1.0 - stone;
+    }
     if (v_husk > 0.5) {
         // Dry as parchment, thin enough at the edges for the light to come through, open in a ragged slit where whoever
         // wore it got out; crumbling, it goes in holes that eat into one another.
@@ -481,7 +509,7 @@ void fragment() {
             at = bloodied(p, v_blood);
         }
         float edge = max(fwidth(at), 0.012);
-        wet = smoothstep(-edge, edge, at);
+        wet = smoothstep(-edge, edge, at) * (1.0 - stone); // stone over the blood too
         if (wet > 0.0) {
             // Dark where it is thick, browner where it has dried at the edges; bright, wet and glistening where it runs.
             float thick = smoothstep(0.0, 0.14, at);
@@ -499,7 +527,7 @@ void fragment() {
         col *= 1.0 + pop * (0.22 * max(v_nrm.y, 0.0) - 0.25 * max(-v_nrm.y, 0.0));
         // A rim of light in the owner's colour on the faces turned away from the camera.
         float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
-        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop * rim_light * (1.0 - v_ghost) * (1.0 - 0.8 * v_char) * (1.0 - 0.75 * wet) * (1.0 - v_husk);
+        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop * rim_light * (1.0 - v_ghost) * (1.0 - 0.8 * v_char) * (1.0 - 0.75 * wet) * (1.0 - 0.8 * stone) * (1.0 - v_husk);
         // A shade is lit from within by a cold light, brightest where its edges thin out, that runs up it in bands.
         if (v_ghost > 0.0) emit += vec3(0.42, 0.72, 0.70) * v_washed * (0.10 + rim * (0.75 + 0.35 * sin(v_world_y * 7.0 - TIME * 2.6)));
     }

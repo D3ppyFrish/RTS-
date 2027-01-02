@@ -173,6 +173,8 @@ public static partial class Sculpted
         ["war_mammoth"] = (BeastBlow.Gore, false, RiderBlow.None),
         // The hydra's three heads bite one after the other.
         ["hydra"] = (BeastBlow.Heads, false, RiderBlow.None),
+        // The basilisk bites, low and sideways.
+        ["basilisk"] = (BeastBlow.Bite, false, RiderBlow.None),
         // The raptor bites under its rider's spear.
         ["raptor_rider"] = (BeastBlow.Snap, false, RiderBlow.Lance),
     };

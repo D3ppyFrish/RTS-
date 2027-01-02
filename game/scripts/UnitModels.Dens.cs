@@ -307,6 +307,21 @@ public static partial class UnitModels
             .Box(8, 3, -6, 8, 5, -4, CrabShell).Box(-10, 3, 2, -10, 5, 4, MerScale)                     // shields of every colour
             .Box(3, 1, -9, 6, 1, -9, Bone).Box(-6, 1, -8, -6, 1, -6, Bone),
 
+        // The basilisk: a hollow of cracked rock and stone dust, and round it the statues of those who came too close,
+        // a soldier still raising his shield, another fallen on his knees, a horse turned to stone.
+        "basilisk" => new Builder()
+            .Box(-12, 0, -12, 11, 0, 11, DarkRock).Box(-9, 1, -10, 8, 3, 4, Rock)
+            .Box(-7, 4, -9, 6, 6, 1, Rock).Box(-5, 7, -8, 4, 8, -2, DarkRock)
+            .Clear(-3, 1, 0, 2, 4, 4).Box(-3, 1, -1, 2, 4, -1, Dark)                                 // the way in
+            .Box(-6, 0, 6, 5, 0, 11, GraveStone)                                                    // stone dust
+            .Box(-10, 1, 6, -9, 6, 7, GraveStone).Box(-10, 7, 6, -9, 8, 7, GraveStone)              // a soldier, his shield up
+            .Box(-11, 3, 8, -11, 7, 9, GraveStone).Box(-8, 4, 7, -8, 9, 7, GraveStone)
+            .Box(7, 1, 7, 8, 3, 8, GraveStone).Box(7, 4, 7, 8, 5, 8, GraveStone)                     // another on his knees
+            .Box(8, 1, -8, 10, 4, -3, GraveStone).Box(8, 5, -9, 10, 6, -2, GraveStone)               // a horse of stone
+            .Box(9, 7, -2, 10, 9, -1, GraveStone)
+            .Box(-11, 1, -6, -10, 2, -3, GraveStone).Box(-12, 1, -2, -11, 1, -1, GraveStone)          // a statue fallen to pieces
+            .Box(3, 1, 9, 3, 1, 9, Bone).Box(-4, 1, 10, -3, 1, 10, Iron),
+
         _ => null,
     };
 }
