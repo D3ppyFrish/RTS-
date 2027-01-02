@@ -84,6 +84,11 @@ public partial class DetailedUnits
         /// stretch it wakes with (0..1: rising, wings flung wide, a roar, and settling).
         /// </summary>
         public float Perch, Crack, Wake;
+        /// <summary>
+        /// A basilisk fixing its stare (see <c>DetailedUnits.Basilisk.cs</c>): how far it has reared up to it (0..1), and how
+        /// hard it holds it (0..1: its head trembling).
+        /// </summary>
+        public float Glare, Stare;
         /// <summary>How far through a dive out of harm it is (0..1; 0 for none): a forward roll (see <c>DetailedUnits.Dodge.cs</c>).</summary>
         public float Tumble;
         /// <summary>
@@ -411,6 +416,23 @@ public partial class DetailedUnits
     /// <summary>The wash of the unit being written (see <see cref="Motion.Wash"/>), as its instances carry it: 1 for none.</summary>
     private float _wash = 1f;
 
+    /// <summary>Where the unit being written stands and how tall it is (metres), for stone creeping up it (see <see cref="WashAt"/>).</summary>
+    private float _foot, _tall = 2.3f;
+
+    /// <summary>
+    /// The wash an instance of the unit being written carries with its origin <paramref name="oy"/> metres up: as it is,
+    /// but for stone creeping up from the feet (<see cref="DetailShader.Stone"/> plus how far), which each part is told
+    /// as how far above its own origin the stone's line is (eighths of 8 metres about the middle; 1 whole), since a part
+    /// does not know where the feet are.
+    /// </summary>
+    private float WashAt(float oy)
+    {
+        if (_wash < DetailShader.Stone || _wash >= DetailShader.Stone + 1.5f) return _wash;
+        float far = _wash - DetailShader.Stone;
+        if (far >= 0.999f) return DetailShader.Stone + 1f;
+        return DetailShader.Stone + Math.Clamp((_foot + far * _tall - oy) / 8f + 0.5f, 0.001f, 0.998f);
+    }
+
     // The most units drawn in full detail in one frame with a colour washed over them, and lying asleep.
     private int _washed, _washedNow, _asleep, _asleepNow;
 
@@ -431,6 +453,7 @@ public partial class DetailedUnits
         Drawn++;
         if (level.Near) DrawnFine++;
         _wash = m.Wash != 0f ? m.Wash : 1f;
+        (_foot, _tall) = (pos.Y, rig.Beast != null ? 3f : 2.3f);
         if (m.Wash > 0f) _washed = Math.Max(_washed, ++_washedNow);
         if (m.Asleep) _asleep = Math.Max(_asleep, ++_asleepNow);
         Bloody(in m, id);

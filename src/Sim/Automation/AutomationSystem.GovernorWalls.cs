@@ -34,6 +34,8 @@ public sealed partial class AutomationSystem
     public const int QuarryStone = 40;
     /// <summary>Most quarries for stone a governor puts up in a town saving for an upgrade short of stone.</summary>
     public const int GoalQuarries = 3;
+    /// <summary>Quarries for stone a town saving for an upgrade short of stone puts up as soon as the last is built, worked or not (issue #51).</summary>
+    public const int SavingQuarries = 2;
     /// <summary>Workers the player has before a Defence governor walls the town.</summary>
     public const int WallWorkers = 12;
     /// <summary>Columns (along each axis) from the hall's middle to a Defence governor's wall: just outside the settlement.</summary>
@@ -72,14 +74,20 @@ public sealed partial class AutomationSystem
         return false;
     }
 
-    /// <summary>True if the settlement wants a quarry for stone (see the summary above).</summary>
-    private bool WantsQuarry(int p, Stats s, int cx, int cz, int stoneWanted = 0)
+    /// <summary>
+    /// True if the settlement wants a quarry for stone (see the summary above). <paramref name="stoneWanted"/> is what its
+    /// upgrade goal takes; <paramref name="stoneAhead"/> what its hall's next tier will take, for the first quarry only.
+    /// </summary>
+    private bool WantsQuarry(int p, Stats s, int cx, int cz, int stoneWanted = 0, int stoneAhead = 0)
     {
         int stone = s.Stock[(int)Good.Stone];
-        if (s.Workers < QuarryWorkers || stone >= Math.Max(QuarryStone, stoneWanted)) return false;
-        int n = StoneQuarries(p, cx, cz, out bool free, out int slots);
-        // Another only while the town could staff it and still keep two thirds of its workers at other work.
-        return n == 0 || stone < stoneWanted && !free && n < GoalQuarries && slots + QuarrySlots(p) <= s.Workers / 3;
+        if (s.Workers < QuarryWorkers || stone >= Math.Max(Math.Max(QuarryStone, stoneWanted), stoneAhead)) return false;
+        int n = StoneQuarries(p, cx, cz, out bool free, out bool going, out int slots);
+        if (n == 0) return true;
+        // Another only while the town could staff it and still keep two thirds of its workers at other work. Up to
+        // SavingQuarries once the last is built; more only once every one is fully worked.
+        return stone < stoneWanted && !going && (n < SavingQuarries || !free) && n < GoalQuarries
+            && slots + QuarrySlots(p) <= s.Workers / 3;
     }
 
     /// <summary>Places at the quarry for stone the player would build, or 0 if they can build none.</summary>
@@ -87,19 +95,20 @@ public sealed partial class AutomationSystem
 
     /// <summary>
     /// The player's quarries for stone (built or being built) in the settlement at (cx, cz), and whether any of them is
-    /// still going up or has a free place.
+    /// still going up or has a free place, and whether any is still going up.
     /// </summary>
-    private int StoneQuarries(int p, int cx, int cz, out bool free, out int slots)
+    private int StoneQuarries(int p, int cx, int cz, out bool free, out bool going, out int slots)
     {
         long r2 = 4L * GovernFar * GovernFar;
         int n = 0;
-        free = false;
+        free = going = false;
         slots = 0;
         foreach (var b in Buildings.All)
         {
             if (b.Owner != p || !b.Def.IsQuarry || b.Planned || !Gives(b.Def, Good.Stone) || b.CentreDistance2(cx, cz) > r2) continue;
             n++;
             slots += b.Def.WorkerSlots;
+            if (!b.Active) going = true;
             if (!b.Active || _working.GetValueOrDefault(b.Id) < b.Def.WorkerSlots) free = true;
         }
         return n;

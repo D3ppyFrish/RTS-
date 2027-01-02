@@ -2188,6 +2188,7 @@ public partial class Hud : CanvasLayer
             RelicPowerKind.Ward => "turns a blow aside" + Wait(u.WardReady[i]),
             RelicPowerKind.Veil => _sim.Combat.RelicVeiled(i) ? "hides those by it: hidden" : "hides those by it",
             RelicPowerKind.Thorns => $"cuts melee strikers for {p.Percent}%",
+            RelicPowerKind.Petrify => $"each blow turns {p.Percent}% of a foe to stone",
             _ => u.HornLeft[i] > 0 ? "sounding the charge" : "sounds the charge" + Wait(u.HornReady[i]),
         };
     }
@@ -6344,6 +6345,11 @@ public partial class Hud : CanvasLayer
                 : u.RunStage[i] != 0 ? "    stampeding"
                 : u.PenFor[i] != 0 ? "    going into the beast pen"
                 : u.Tired[i] > 0 ? $"    tired after the stampede ({(u.Tired[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
+                : u.Petrified[i] > 0 ? (_sim.Combat.FreedShare(i) > 0
+                    ? $"    turned to stone: being chipped free ({_sim.Combat.FreedShare(i) / 10}%), crumbles in {(u.Petrified[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
+                    : $"    turned to stone by a basilisk: crumbles in {(u.Petrified[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s unless a friend chips it free or the basilisk dies")
+                : def.Gaze != null && _sim.Combat.GazeWarning(i) ? "    fixing its stare: get out of its eyes!"
+                : def.Gaze != null && _sim.Combat.Staring(i) ? "    staring: whoever is in its eyes turns to stone"
                 : u.Webbed[i] > 0 ? $"    caught in a web ({(u.Webbed[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
                 : _sim.Combat.Works.Count > 0 && _sim.Combat.Digging(u.Id[i]) is var dw and >= 0
                     ? $"    digging in: {WorkName(_sim.Combat.Works[dw].Kind)} {_sim.Combat.Works[dw].Progress / 10}%"
@@ -6440,6 +6446,7 @@ public partial class Hud : CanvasLayer
             if (u.Reeling[i] > 0) heals += " (reeling, wide open to a finisher)"; // combo moves (CombatSystem.Combos.cs)
             if (u.Covering[i] != 0) heals += " (standing cover for an archer)";
             if (_sim.Combat.StandsToCharge(i)) heals += " (standing to take a charge on its spear)";
+            if (u.Stoning[i] > 0 && u.Petrified[i] == 0) heals += $" (turning to stone, {_sim.Combat.StoneOf(i) / 10}%: out of the basilisk's eyes and it wears off)"; // CombatSystem.Gaze.cs
             if (u.Frozen[i] > 0) heals += " (frozen fast in the ice: a heavy blow shatters it)"; // elemental combos (CombatSystem.Elements.cs)
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.IsBraced(i)) heals += " (braced)"; // the Dwarves' Braced crossbows
             if (_sim.Combat.IsGiantTo(PlayerControl.LocalPlayer, i)) heals += $" (a giant to your axes, +{_sim.Economy.GiantSlayer(PlayerControl.LocalPlayer)?.Percent}% from your hits)"; // the Dwarves' Giant-slayers

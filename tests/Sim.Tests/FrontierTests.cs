@@ -112,7 +112,7 @@ public class FrontierTests
     public void AnElderLairPaysDouble()
     {
         var sim = Match(RegionGenerator.LargeSize, players: 4);
-        var lair = sim.Monsters.Lairs.First(l => l.Elder && l.Monster.Lair!.Reward.Length > 0 && l.Monster.Lair.Totem == null);
+        var lair = sim.Monsters.Lairs.First(l => l.Elder && l.Monster.Lair!.Reward.Length > 0 && l.Monster.Lair.Totem == null && l.Monster.Gaze == null);
         var reward = lair.Monster.Lair!.Reward;
         int spearman = sim.SpawnUnit(0, "spearman", lair.X + 3, lair.Z + 3);
         Assert.True(spearman > 0);

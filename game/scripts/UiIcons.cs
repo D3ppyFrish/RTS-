@@ -1134,6 +1134,18 @@ public static class UiIcons
             "............", "..kkk..kkk..", ".kslSkkslSk.", "kslsSSfsSSSk", "kssSSffSSSSk", "kSSSSfSSSSSk",
             ".kSSSffSSSk.", "..kSSSfSSk..", "...kSSfSk...", "....kSSk....", ".....kk.....", "............",
         },
+        // A basilisk: a crowned lizard's head in profile, its eye burning green.
+        ["basilisk"] = new[]
+        {
+            "............", "...k.k.k....", "..kykykyk...", "..kGGGGGGk..", ".kGgggggGGk.", "kGggtkggggGk",
+            "kGgggggggggk", "kGGggggrrrrk", ".kGGgggkkkk.", "..kGGGGk....", "...kkkk.....", "............",
+        },
+        // The basilisk's eye: a dull jade eye with a slit of a pupil, set in a ring of grey scale.
+        ["basilisk_eye"] = new[]
+        {
+            "............", "....kkkk....", "..kkSSSSkk..", ".kSGggggGSk.", ".kGgggkggGk.", "kSggggkgggSk",
+            "kSggggkgggSk", ".kGgggkggGk.", ".kSGggggGSk.", "..kkSSSSkk..", "....kkkk....", "............",
+        },
         // The face of many: a pale borrowed face, dried thin, with empty eyes.
         ["face_of_many"] = new[]
         {

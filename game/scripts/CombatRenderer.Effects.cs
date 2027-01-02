@@ -636,6 +636,7 @@ void fragment() {
         DrawColossi(); // colossi coming and toppling (CombatRenderer.Colossi.cs)
         DrawBossFalls(alpha); // bosses brought down: shock, dust, debris, what they are made of (CombatRenderer.BossFalls.cs)
         DrawGargoyles(); // gargoyles cracking awake and turning to stone (CombatRenderer.Gargoyles.cs)
+        DrawBasilisks(); // basilisks staring, the stone creeping over those caught, statues freed and crumbling (CombatRenderer.Basilisks.cs)
         DrawTalons(); // harpies snatching soldiers up, shot so they let go, and the falls landing (CombatRenderer.Talons.cs)
         DrawDuels(); // hero duels: challenges, the ring, parries, the finishing move (CombatRenderer.Duels.cs)
         DrawBossMoves(); // bosses' warning rings, their moves landing, and a boss cracked open (CombatRenderer.Bosses.cs)

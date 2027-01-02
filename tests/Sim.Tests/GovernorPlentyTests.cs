@@ -139,9 +139,41 @@ public class GovernorPlentyTests
     }
 
     [Fact]
-    public void WithAFreePlaceAtItsQuarryItPutsUpNoOther()
+    public void ATownSavingForStoneGetsASecondQuarryOnceItsFirstIsBuiltWorkedOrNot()
     {
-        var (sim, _, _, _) = StaffedTown(wood: 300, stone: 20);
+        // Issue #51: the second goes up without waiting for the first to have all its quarrymen.
+        var (sim, hall, quarry, _) = StaffedTown(wood: 300, stone: 20);
+        sim.Run(5 * Tps);
+        Assert.Equal(0, At(sim, quarry, UnitJob.Quarry));
+        Assert.Equal(AutomationSystem.SavingQuarries, sim.Buildings.All.Count(b => b.Owner == 0 && b.Def.Id == "quarry"));
+        Assert.Equal("quarry", sim.Automation.Report(hall.Id)?.Building?.Id);
+    }
+
+    [Fact]
+    public void WithAFreePlaceAtItsQuarriesItPutsUpNoThird()
+    {
+        var (sim, hall, _, _) = StaffedTown(wood: 300, stone: 20);
+        int cx = hall.X + hall.Def.SizeX / 2, cz = hall.Z + hall.Def.SizeZ / 2;
+        Place(sim, "quarry", cx - 22, cz + 12);
+        sim.Run(5 * Tps);
+        Assert.Equal(AutomationSystem.SavingQuarries, sim.Buildings.All.Count(b => b.Owner == 0 && b.Def.Id == "quarry"));
+    }
+
+    [Fact]
+    public void WhileItsSecondQuarryIsGoingUpItPutsUpNoThird()
+    {
+        var (sim, hall, _, ids) = StaffedTown(wood: 300, stone: 20);
+        int cx = hall.X + hall.Def.SizeX / 2, cz = hall.Z + hall.Def.SizeZ / 2;
+        sim.Schedule(0, new BuildCommand(0, new[] { ids[0] }, "quarry", cx - 22, cz + 12)); // 30 seconds to build
+        sim.Run(5 * Tps);
+        Assert.Contains(sim.Buildings.All, b => b.Owner == 0 && b.Def.Id == "quarry" && b.State == BuildingState.Site);
+        Assert.Equal(2, sim.Buildings.All.Count(b => b.Owner == 0 && b.Def.Id == "quarry"));
+    }
+
+    [Fact]
+    public void ATownWithTheStoneItIsSavingForPutsUpNoSecondQuarry()
+    {
+        var (sim, _, _, _) = StaffedTown(wood: 100, stone: 400); // short of wood for the great hall, not of stone
         sim.Run(5 * Tps);
         Assert.Equal(1, sim.Buildings.All.Count(b => b.Owner == 0 && b.Def.Id == "quarry"));
     }
