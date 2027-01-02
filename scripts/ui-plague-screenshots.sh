@@ -46,5 +46,6 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[1]}" plague_struck)" -ge 1 ] || fail "no bolt made anyone sick: ${UI[1]}"
 [ "$(field "${UI[1]}" plague_caught)" -ge 1 ] || fail "the plague did not spread: ${UI[1]}"
 [ "$(field "${UI[1]}" plague_sick)" -ge 1 ] || fail "nobody sick at the shot: ${UI[1]}"
+[ "$(field "${UI[1]}" sick_now)" -ge 1 ] || fail "the sick do not show it: ${UI[1]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 2 ] || fail "missing screenshots"
 echo "UI plague screenshot test OK: $OUT"
