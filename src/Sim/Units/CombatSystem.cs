@@ -1849,6 +1849,7 @@ public sealed partial class CombatSystem
             {
                 _tamed.Add((u.Id[d], u.Owner[killer]));
                 _sim.Powers.Tamed(u.Owner[killer]);
+                monsters.NoteTamed(d, u.Owner[killer]); // no relic from its den for a beast kept (MonsterSystem.DenUse)
             }
             else _sim.Items.Felled(d);
         }

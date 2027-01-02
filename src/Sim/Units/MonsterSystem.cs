@@ -42,6 +42,13 @@ public sealed class Lair
     public bool Used { get; internal set; }
     /// <summary>The player who used the den, or -1.</summary>
     public int UsedBy { get; internal set; } = -1;
+    /// <summary>
+    /// The players (a bit each) who tamed a beast of this pack rather than killing it: they keep the beast
+    /// instead of the den's relic (see <see cref="MonsterSystem.DenUse"/>).
+    /// </summary>
+    public long TamedBy { get; internal set; }
+    /// <summary>True if the player tamed a beast of this pack.</summary>
+    public bool Tamed(int player) => player >= 0 && player < 64 && (TamedBy & (1L << player)) != 0;
     /// <summary>The building put up on the den when it was used, or 0.</summary>
     public int Building { get; internal set; }
     /// <summary>
@@ -340,8 +347,8 @@ public enum RampageState : byte
 /// faction has a prize for beating that monster (<see cref="LairDef.Prizes"/>, see <see cref="DenCommand"/>):
 /// a building put up on the den, a site their workers build (the Orcs' wolf lodge at a wolf den, anyone's boar
 /// pen at a boar wallow); a form, which the nearest of the units that can take it takes (the Settlers'
-/// Wolfheart); or a relic, which the nearest of the fighting units without one takes up (the Settlers' giant's
-/// heart). The den is gone from the map either way.
+/// Wolfheart); or a relic, which the nearest of the fighting units without one takes up (anyone's giant's
+/// heart; not for a side that tamed a beast of the pack, see <see cref="NoteTamed"/>). The den is gone from the map either way.
 /// All numbers are starting guesses to be tuned in playtests.
 /// </summary>
 public sealed partial class MonsterSystem
@@ -464,7 +471,7 @@ public sealed partial class MonsterSystem
         {
             Mix(lair.Id); Mix(lair.Monster.Index); Mix(lair.X); Mix(lair.Y); Mix(lair.Z);
             Mix(lair.Cleared ? 1 : 0); Mix(lair.ClearedBy); Mix(lair.LastBeatenBy);
-            Mix(lair.Used ? 1 : 0); Mix(lair.UsedBy); Mix(lair.Building); Mix(lair.Totem); Mix(lair.TotemHitBy);
+            Mix(lair.Used ? 1 : 0); Mix(lair.UsedBy); Mix(lair.TamedBy); Mix(lair.Building); Mix(lair.Totem); Mix(lair.TotemHitBy);
             Mix(lair.Roam); Mix(lair.HomeX); Mix(lair.HomeY); Mix(lair.HomeZ); Mix(lair.NextRoam); Mix(lair.NextBirth);
             Mix(lair.NextSpread); Mix(lair.Parent);
             Mix(lair.LastBeatenByLair); Mix(lair.RiledUntil); Mix(lair.Kills); Mix(lair.TakenBy); Mix(lair.ClearedAt); Mix(lair.Feuding ? 1 : 0); Mix(lair.NextFeud);
@@ -2015,8 +2022,19 @@ public sealed partial class MonsterSystem
     // --- Dens --------------------------------------------------------------------------------------
 
     /// <summary>What the player's faction makes of the lair's den once it is cleared, its prize there, or null if nothing.</summary>
+    /// <remarks>A player who tamed a beast of the pack (the Orcs) keeps the beast instead of the den's relic.</remarks>
     public Content.DenUse? DenUse(int player, Lair lair) =>
-        player >= 0 && player != Simulation.WildPlayer ? lair.Monster.Lair!.PrizeFor(Economy.Faction(player)) : null;
+        player >= 0 && player != Simulation.WildPlayer && lair.Monster.Lair!.PrizeFor(Economy.Faction(player)) is { } use
+        && !(use.Relic != null && lair.Tamed(player)) ? use : null;
+
+    /// <summary>Unit <paramref name="i"/>, a wild monster, is tamed by the player rather than killed: its pack's den keeps its relic from them.</summary>
+    internal void NoteTamed(int i, int player)
+    {
+        if (player < 0 || player >= 64) return;
+        int id = U.Id[i];
+        foreach (var lair in _lairs)
+            if (lair.PackIds.Contains(id)) lair.TamedBy |= 1L << player;
+    }
 
     /// <summary>True if the player's faction has a prize at any monster's den.</summary>
     public bool HasPrizes(int player)

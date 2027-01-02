@@ -1140,6 +1140,8 @@ public sealed class LairDef
     {
         foreach (var p in Prizes)
             if (p.Faction == faction) return p.Use;
+        foreach (var p in Prizes) // everyone's prize, "any" in the data
+            if (p.Faction == null) return p.Use;
         return null;
     }
 }
@@ -1579,7 +1581,8 @@ public enum CavernSpot : byte
 }
 
 /// <summary>One faction's prize for beating a lair's monster (see <see cref="LairDef.Prizes"/>).</summary>
-public sealed record LairPrize(Content.FactionDef Faction, Content.DenUse Use);
+/// <summary>A faction's prize at a den (<see cref="LairDef.Prizes"/>); a null faction is everyone's ("any" in the data) but those with a prize of their own there.</summary>
+public sealed record LairPrize(Content.FactionDef? Faction, Content.DenUse Use);
 
 /// <summary>Riding a beaten monster: a unit of type <see cref="Rider"/> near it climbs on and becomes a <see cref="Becomes"/>.</summary>
 public sealed class RideDef
