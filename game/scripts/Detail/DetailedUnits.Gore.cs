@@ -25,9 +25,19 @@ public partial class DetailedUnits
         public float Blade, Spatter;
         /// <summary>Which of its wounds are bleeding: a bit for each <see cref="BodyPart"/>, as the rules have it.</summary>
         public byte Open;
+        /// <summary>The linen round its wounds, by where they are: how much of it is on (0..1).</summary>
+        public float BandHead, BandTorso, BandArms, BandLegs;
 
-        public readonly bool Any => Head + Torso + Arms + Legs + Blade + Spatter > 0.02f;
+        public readonly bool Any => Head + Torso + Arms + Legs + Blade + Spatter + BandHead + BandTorso + BandArms + BandLegs > 0.02f;
         public readonly float Of(BodyPart part) => part switch { BodyPart.Head => Head, BodyPart.Arms => Arms, BodyPart.Legs => Legs, _ => Torso };
+        public readonly float BandOf(BodyPart part) => part switch { BodyPart.Head => BandHead, BodyPart.Arms => BandArms, BodyPart.Legs => BandLegs, _ => BandTorso };
+        public void Band(BodyPart part, float to)
+        {
+            if (part == BodyPart.Head) BandHead = to;
+            else if (part == BodyPart.Arms) BandArms = to;
+            else if (part == BodyPart.Legs) BandLegs = to;
+            else BandTorso = to;
+        }
         public void Raise(BodyPart part, float to)
         {
             if (part == BodyPart.Head) Head = Math.Max(Head, to);
@@ -40,8 +50,9 @@ public partial class DetailedUnits
     /// <summary>Whether blood shows on bodies and blades and the wounded limp and hold their wounds (<c>--gore=off</c>: neither).</summary>
     public static bool Wounds { get; set; } = true;
 
-    // How a part's blood lies (see blood_on in DetailShader): soaked in from a wound, on a blade, spattered, or running fresh.
-    private enum Lies { Soaked, Blade, Spatter, Running }
+    // How a part's blood lies (see v_blood_lies in DetailShader): soaked in from a wound, on a blade, spattered, or running fresh; or
+    // what is over it, linen wound round a limb, round a brow, or round a body and over its shoulder.
+    private enum Lies { Soaked, Blade, Spatter, Running, LimbBand, BrowBand, BodyBand }
 
     // What is added to the colour of the part being written, for the shader to take off again: twice the blood on it (0..7), twice
     // the pattern it lies in (0..7) and twice how it lies.
@@ -93,6 +104,13 @@ public partial class DetailedUnits
         return Stain(g.Spatter * (where == BodyPart.Legs ? 0.5f : 1f), Lies.Spatter, id, part);
     }
 
+    /// <summary>
+    /// Linen wound round a part, <paramref name="on"/> of it (0..1), at <paramref name="far"/> metres from the joint the part
+    /// turns about: that goes to the shader where the pattern of a stain would, in steps of 3 cm.
+    /// </summary>
+    private static Vector3 Linen(float on, Lies lies, float far) =>
+        new(2f * Math.Clamp((int)MathF.Ceiling(on * 7f), 1, 7), 2f * Math.Clamp((int)MathF.Round(far / 0.03f), 1, 15), 2f * (int)lies);
+
     /// <summary>The blood on a part of someone on two legs.</summary>
     private static Vector3 StainOf(RigBone bone, Skel sk, in Gore g, int id)
     {
@@ -100,6 +118,12 @@ public partial class DetailedUnits
         int part = (int)bone;
         switch (bone)
         {
+            case RigBone.Head when g.BandHead > 0.02f: return Linen(g.BandHead, Lies.BrowBand, 0.62f * (sk.Height - sk.Neck.Y));
+            case RigBone.Chest when g.BandTorso > 0.02f: return Linen(g.BandTorso, Lies.BodyBand, 0.42f * (sk.Neck.Y - sk.Waist.Y));
+            case RigBone.UpperArmL or RigBone.UpperArmR when g.BandArms > 0.02f && (bone == RigBone.UpperArmL ? 0 : 1) == HurtSide(id, BodyPart.Arms):
+                return Linen(g.BandArms, Lies.LimbBand, 0.66f * sk.Arm[bone == RigBone.UpperArmL ? 0 : 1].L1);
+            case RigBone.ThighL or RigBone.ThighR when g.BandLegs > 0.02f && (bone == RigBone.ThighL ? 0 : 1) == HurtSide(id, BodyPart.Legs):
+                return Linen(g.BandLegs, Lies.LimbBand, 0.62f * sk.Leg[bone == RigBone.ThighL ? 0 : 1].L1);
             case RigBone.Head: return StainOn(in g, BodyPart.Head, 1f, id, part);
             case RigBone.Chest: return StainOn(in g, BodyPart.Torso, 1f, id, part);
             case RigBone.Pelvis: return StainOn(in g, BodyPart.Torso, 0.6f, id, part);

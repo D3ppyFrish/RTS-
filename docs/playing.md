@@ -285,6 +285,11 @@ Soldiers go up a ladder hand over hand, one behind the other, and heave themselv
 posts; and anyone sent over a ledge jumps down off it. A unit that has climbed counts as up there from the moment it
 starts, so its fight can begin a second or two before you see it arrive.
 
+Soldiers have things to do between fights, and they tell you something: one on a knee winding linen round an arm is
+hurt and out of the fight (the bandage stays on until the wound has healed), torches lit on the way to a building mean
+it is undefended and will burn, and those left with nothing to do stand easy, talk, drink and whet their blades until you
+select them.
+
 Water a block deep can be waded: soldiers push through it to their waists, slower than on land, with their weapons held up
 out of it, and drip on the far bank. The Reptilians and the merfolk lie down in it and swim. A fight in the water throws it
 about and clouds it with blood.

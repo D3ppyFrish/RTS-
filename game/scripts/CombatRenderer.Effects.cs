@@ -644,6 +644,7 @@ void fragment() {
         DrawOozes(); // the steam and fire off an ooze burning away (CombatRenderer.Oozes.cs)
         DrawDowns(); // the dust of those knocked off their feet (CombatRenderer.Downs.cs)
         DrawAils(); // and of those something ails (CombatRenderer.Ails.cs)
+        DrawChores(); // what soldiers do between fights: torches, linen, doors kicked in, ruins gone over (CombatRenderer.Chores.cs)
         DrawPanic(); // and of those running for their lives (CombatRenderer.Panic.cs)
         DrawHive(); // the hive bursting out of the ground and out of its shells (CombatRenderer.Hive.cs)
         DrawArrivals(); // the dead and the trees that wake climbing out of the ground, the light up one that evolves (CombatRenderer.Arrivals.cs)

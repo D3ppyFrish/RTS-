@@ -163,7 +163,9 @@ public class CavernTests
         orcs.Schedule(0, new AttackCommand(Orcs, new[] { spearman }, beast));
         RunUntil(orcs, () => orcs.Units.Owner[Index(orcs, beast)] == Orcs, 5 * Tps, "the spearman beats the wyrm");
         Assert.True(den.Cleared);
-        Assert.Same(orcs.Content.Relic("wyrm_crystal"), orcs.Monsters.DenUse(Orcs, den)!.Relic);
+        // The Orcs keep the beaten wyrm instead of its crystal (MonsterSystem.DenUse); a rival may still take it up.
+        Assert.Null(orcs.Monsters.DenUse(Orcs, den));
+        Assert.Same(orcs.Content.Relic("wyrm_crystal"), orcs.Monsters.DenUse(Settlers, den)!.Relic);
     }
 
     // --- Roaming ------------------------------------------------------------------------------------

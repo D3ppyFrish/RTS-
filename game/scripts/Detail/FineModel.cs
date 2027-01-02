@@ -461,8 +461,35 @@ void fragment() {
         emit += vec3(1.0, 0.30, 0.045) * v_embers * edge * (0.95 + 0.5 * sin(TIME * 8.0 + n * 60.0));
     }
     float wet = 0.0;
-    if (v_blood > 0.01) {
-        int lies = int(v_blood_lies + 0.5);
+    int lies = int(v_blood_lies + 0.5);
+    if (v_blood > 0.01 && lies > 3) {
+        // Linen wound round it over the wound (v_blood_seed: how far from the joint, 3 cm a step), turn over turn, each a
+        // little off the last, the blood come through the middle of it. What is not wound yet is open.
+        float far = v_blood_seed * 0.03, wide = (lies == 4 ? 0.30 : lies == 5 ? 0.17 : 0.30) * far;
+        float turn = atan(v_rest.x, v_rest.z);
+        float along = lies == 4 ? length(v_rest) : v_rest.y + 0.10 * v_rest.z;
+        float lay = (along - far) / wide + 0.16 * sin(turn * 2.0 + 1.0);
+        float band = 1.0 - abs(lay);
+        if (lies == 6) {
+            // And over one shoulder.
+            float sash = 1.0 - abs(dot(v_rest - vec3(0.0, far, 0.0), vec3(0.78, -0.62, 0.0))) / (wide * 0.8);
+            if (sash > band && v_rest.y > far) { band = sash; lay = sash * 2.0 + v_rest.y * 20.0; }
+        }
+        band = min(band, (v_blood * 1.1 - 0.5 - 0.5 * lay) * 8.0);
+        float edge = max(fwidth(band), 0.02);
+        float on = smoothstep(-edge, edge, band);
+        if (on > 0.0) {
+            float wraps = fract(lay * 1.9 + turn * 0.16);
+            float fold = smoothstep(0.0, 0.16, wraps) * (1.0 - 0.35 * smoothstep(0.8, 1.0, wraps));
+            vec3 linen = mix(vec3(0.50, 0.45, 0.37), vec3(0.90, 0.86, 0.76), fold) * (0.93 + 0.12 * blotch(v_rest * 90.0));
+            float seep = 0.62 - length(vec2(lay * 0.75, (turn - 0.35) * 0.9)) + 0.5 * (blotch(v_rest * 34.0) - 0.5);
+            linen = mix(linen, vec3(0.46, 0.05, 0.04), smoothstep(0.0, 0.3, seep) * 0.85);
+            col = mix(col, linen * shade, on);
+            rough = mix(rough, 0.95, on);
+            metal *= 1.0 - on;
+            emit *= 1.0 - on;
+        }
+    } else if (v_blood > 0.01) {
         // Each part its own patch of the pattern.
         vec3 p = v_rest + vec3(v_blood_seed * 3.7 + 11.0, v_blood_seed * 1.9 + 5.0, v_blood_seed * 5.3 + 7.0);
         float at;

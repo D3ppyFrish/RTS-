@@ -98,8 +98,9 @@
 // a den that one player of a faction with a prize can use, once: { "building": id } puts that building (one
 // with "fromDen" in buildings.json) up on the den as a site to build, { "form": id } has the nearest unit
 // near the den that can take that form (one with "fromDen") take it, and { "relic": id } has the nearest
-// fighting unit near it without a relic take up that relic (relics.json). Two factions can share a prize.
-// Without prizes, a cleared lair leaves no den.
+// fighting unit near it without a relic take up that relic (relics.json). Two factions can share a prize,
+// and one under "any" is every faction's but those with a prize of their own there. A side that tamed a beast
+// of the pack (the Orcs) keeps the beast instead of the den's relic. Without prizes, a cleared lair leaves no den.
 // hunt (optional, blocks, needs biome; the werewolves) makes the pack keep the hours of the moon, with day and night on:
 // by day it sleeps at its den and wakes only when one of it is hurt; by night it hunts any unit out of the light up to
 // hunt blocks from the den (more than its leash), breaking off from quarry that steps into the light. A lair that hunts
@@ -304,7 +305,7 @@
     "attack": "crush", "armor": { "head": 4, "torso": 4, "arms": 4, "legs": 4 },
     "lair": { "lore": "The giant crumbles where it fell, and the pass it held for a hundred years is open. Its lair is a cleft heaped with what it took from those who tried the road: cut stone, iron and the gold of caravans that never came down the other side. In the rubble of its chest something still glows.",
       "pack": 1, "guard": 10, "leash": 14, "reward": { "stone": 600, "iron": 200, "gold": 100 }, "biome": "hills", "count": 1, "pass": true,
-      "prizes": { "settlers": { "relic": "giant_heart" } } },
+      "prizes": { "any": { "relic": "giant_heart" } } },
     "ride": { "rider": "spearman", "becomes": "giant_rider" }
     ,"boss": { "open": 50,
       "moves": [
@@ -317,14 +318,14 @@
     "attack": "slash", "armor": { "torso": 1 }, "regen": 2, "tracksBlood": true,
     "lair": { "lore": "The things sink back into the pools they came from and do not rise again. On the bank where they dragged their kills, under the reeds, is a cold green lantern that never goes out, and the bog is only a bog again.",
       "pack": 2, "guard": 9, "leash": 14, "reward": { "food": 120 }, "biome": "swamp", "count": 2, "lurk": true, "ambush": 100, "rivals": [ "giant_crab" ],
-      "prizes": { "orcs": { "relic": "bog_lantern" }, "settlers": { "relic": "bog_lantern" } } } },
+      "prizes": { "any": { "relic": "bog_lantern" } } } },
   { "id": "giant_crab", "name": "Giant crab", "role": "monster",
     "description": "A shore crab the size of a cart, in pairs on the beaches: slow, shelled hard all over, with claws that crush. Settlers make shields of its shell; Orcs set crab pots where it lived.",
     "speed": 3.5, "hp": 160, "model": "giant_crab", "damage": 10, "attackTime": 1.25, "range": 1.25, "sight": 7,
     "attack": "crush", "body": "beast", "armor": { "head": 3, "body": 5, "legs": 2 },
     "lair": { "lore": "The crabs lie on their backs at the tide line, claws still twitching. Their shells are as broad as a door and harder than oak, and under them is sweet white meat by the barrel.",
       "pack": 2, "guard": 8, "leash": 12, "reward": { "food": 150 }, "biome": "beach", "count": 2, "rivals": [ "bog_horror" ],
-      "prizes": { "orcs": { "building": "crab_pots" }, "settlers": { "relic": "crab_shell" } } } },
+      "prizes": { "orcs": { "building": "crab_pots" }, "any": { "relic": "crab_shell" } } } },
   { "id": "cave_crawler", "name": "Cave crawler", "role": "monster",
     "description": "A pale, many-legged thing the size of a dog that nests in the cavern in swarms. Each bite is small, but they come quickly and many at once.",
     "speed": 6.5, "hp": 40, "model": "cave_crawler", "damage": 5, "attackTime": 0.8, "range": 1.25, "sight": 8,
@@ -337,7 +338,7 @@
     "attack": "crush", "body": "beast", "armor": { "head": 4, "body": 4, "legs": 3 },
     "lair": { "lore": "The wyrm's coils go slack across the deepest chamber, and the cavern is silent for the first time in an age. It lay on a bed of stone and ore it had ground smooth with its belly, and the crystal grown through its skull still hums.",
       "pack": 1, "guard": 12, "leash": 18, "reward": { "stone": 150, "iron": 120 }, "cavern": "deepest", "count": 1,
-      "prizes": { "orcs": { "relic": "wyrm_crystal" }, "settlers": { "relic": "wyrm_crystal" } } }
+      "prizes": { "any": { "relic": "wyrm_crystal" } } }
     ,"boss": { "open": 50,
       "moves": [
         { "id": "sweep", "name": "Tail sweep", "at": "self", "radius": 4, "windup": 15, "damage": 45, "attack": "crush", "every": 10, "first": 5, "exposed": 25, "down": 8 },
@@ -358,7 +359,7 @@
     "lair": { "lore": "The stalkers fade like smoke when the last one falls, and the gloom round their den thins. Their den is a pit of black glass where the dark power seeped up; shadow crystal grows from its walls, and the gold of those they hunted lies in the dust.",
       "pack": 3, "guard": 12, "leash": 18, "reward": { "crystal": 40, "gold": 20 }, "biome": "wilds", "count": 2, "rivals": [ "wolf", "deer" ],
       "grow": 150, "growTo": 9, "spread": 300, "spreadTo": 3,
-      "prizes": { "orcs": { "relic": "shade_pelt" }, "settlers": { "relic": "shade_pelt" } } } },
+      "prizes": { "any": { "relic": "shade_pelt" } } } },
 
   // The giant spiders: nests of three in the hill caves, a totem at the bottom of each. They spit webs so nobody can run, and their bites poison.
   { "id": "giant_spider", "name": "Giant spider", "role": "monster",
@@ -367,7 +368,7 @@
     "attack": "pierce", "body": "beast", "armor": { "body": 1 }, "web": { "pace": 40, "time": 3, "range": 8, "every": 6 }, "poison": { "damage": 2, "time": 6 },
     "lair": { "lore": "The totem topples and the silk round it tears like old sailcloth. Wrapped in it are the stores of those the nest caught: sacks of grain and bundles of wood, and skeins of silk stronger than rope.",
       "pack": 3, "guard": 10, "leash": 16, "reward": { "food": 80, "wood": 40 }, "biome": "hills", "count": 2, "cave": true, "totem": "spider_totem",
-      "prizes": { "orcs": { "relic": "spider_silk" }, "settlers": { "relic": "spider_silk" } } } },
+      "prizes": { "any": { "relic": "spider_silk" } } } },
   // Giant hornets swarm from a papery hive on a dead stump in the forests. Their stings frighten (each takes "fear"
   // morale), so a swarm sends a squad running; the hive hatches a new hornet every "grow" seconds while it stands, so the
   // nest is cleared by knocking the hive down, not by swatting hornets. First guesses for playtesting.
@@ -378,7 +379,7 @@
     "lair": { "lore": "The hive falls off its stump and breaks open, papery combs spilling over the moss. No more hornets will hatch from it. Its cells are full of honey and grubs, and in the middle lies the queen, her sting as long as a dagger.",
       "pack": 5, "guard": 10, "leash": 18, "reward": { "food": 120, "wood": 30 }, "biome": "forest", "count": 2, "totem": "hornet_hive",
       "grow": 20, "growTo": 5,
-      "prizes": { "orcs": { "relic": "queens_sting" }, "settlers": { "relic": "queens_sting" } } } },
+      "prizes": { "any": { "relic": "queens_sting" } } } },
 
   // Gnolls: hyena-headed raiders in war camps out in the grassland, round a totem of hides and skulls that takes in a
   // new gnoll every "grow" seconds while it stands. A camp more than "party" strong sends that many at the nearest town's
@@ -393,7 +394,7 @@
       "pack": 4, "guard": 12, "leash": 18, "reward": { "food": 120, "wood": 40, "gold": 40 }, "biome": "grassland", "count": 1, "totem": "gnoll_camp", "rivals": [ "wolf", "deer" ],
       "grow": 60, "growTo": 7,
       "raid": { "first": 900, "every": 300, "party": 4, "range": 160, "carry": 25, "give": 180 },
-      "prizes": { "orcs": { "relic": "packlord_flail" }, "settlers": { "relic": "packlord_flail" } } } },
+      "prizes": { "any": { "relic": "packlord_flail" } } } },
 
   // Werewolves: a pack of three dens deep in the forests. By day it sleeps at its den and wakes only when hurt; by night
   // (not at dawn or dusk) it hunts whoever stands out of the light within "hunt" blocks of the den, and shuns the light:
@@ -404,7 +405,7 @@
     "attack": "slash", "body": "beast", "armor": { "body": 1 }, "regen": 3, "nightRegen": true, "tracksBlood": true,
     "lair": { "lore": "The last of the pack falls, and as the light touches it the grey fur seems thinner, the shape under it almost a man's. Their den is a hollow under the roots of an old oak, strewn with the packs and purses of travellers who walked the forest road after dark. On a cord among the bones hangs a fang that gleams like silver.",
       "pack": 3, "guard": 10, "leash": 16, "hunt": 80, "reward": { "food": 60, "gold": 60 }, "biome": "forest", "count": 1, "rivals": [ "boar", "deer" ],
-      "prizes": { "orcs": { "relic": "moonfang" }, "settlers": { "relic": "moonfang" } } } },
+      "prizes": { "any": { "relic": "moonfang" } } } },
 
   // The hydra: the map's roaming boss. It sleeps in its swamp until the twentieth minute, then crosses the map to each
   // player's town in turn, fighting whatever it meets, smashes the town for a minute and goes home to rest. Its three
@@ -438,7 +439,7 @@
       "pack": 4, "guard": 12, "leash": 18, "reward": { "gold": 120, "food": 60, "planks": 40 }, "biome": "beach", "count": 2, "totem": "pirate_cove",
       "grow": 60, "growTo": 7,
       "sea": { "ship": "pirate_sloop", "first": 720, "every": 300, "party": 4, "range": 200, "carry": 30, "give": 240, "rebuild": 240 },
-      "prizes": { "orcs": { "relic": "captains_cutlass" }, "settlers": { "relic": "captains_cutlass" } } } },
+      "prizes": { "any": { "relic": "captains_cutlass" } } } },
   // The pirates' sloop: nobody builds one; each pirate cove keeps one at its berth (see "sea" on the pirate's lair).
   { "id": "pirate_sloop", "name": "Pirate sloop", "role": "boat", "model": "pirate_sloop",
     "description": "A black-hulled, single-masted sloop under a black sail, with a swivel gun on its bow, sailing out of a pirate cove. It seats 6, holds 60 goods, and its gun hits other boats twice as hard. A boat it sinks gives up half its cargo into its hold. Knock the cove's lookout down and the sloop is yours.",
@@ -862,7 +863,7 @@
     "lair": { "lore": "The last words of the rite are said and the cold goes out of the air. Under the capstone the barrow is only an old grave again: a chieftain's bones on a bier of rotted oak, and round him the grave goods his people buried with him, bronze and gold green with age. In his folded hands lies a sword that has not rusted.",
       "pack": 4, "guard": 10, "leash": 16, "grow": 60, "growTo": 6, "reward": { "gold": 150, "iron": 40 }, "biome": "grassland", "count": 1,
       "barrow": { "first": 600, "range": 160, "rite": 20 },
-      "prizes": { "orcs": { "relic": "barrow_blade" }, "settlers": { "relic": "barrow_blade" } } } },
+      "prizes": { "any": { "relic": "barrow_blade" } } } },
 
   // Bandits: outlaws whose hideout lies hidden under the trees of the forest (no glade round it). From the tenth minute,
   // three minutes after each ambush, a hideout more than four strong sends four to lie in wait, hidden, by the road of a
@@ -878,7 +879,7 @@
       "pack": 4, "guard": 10, "leash": 16, "reward": { "gold": 100, "food": 60, "wood": 40 }, "biome": "forest", "count": 1, "totem": "bandit_hideout",
       "grow": 60, "growTo": 7,
       "waylay": { "first": 600, "every": 180, "party": 4, "range": 160, "wait": 150, "spring": 10, "escort": 8, "carry": 40, "strike": 50 },
-      "prizes": { "orcs": { "relic": "bandit_hood" }, "settlers": { "relic": "bandit_hood" } } } },
+      "prizes": { "any": { "relic": "bandit_hood" } } } },
 
   // Necromancers: a sorcerer of the dead alone in a ring of grave-stones in the swamp, with a guard of "guards" of the dead
   // he raised. From "first" seconds, and "every" seconds after each raising, he looks for the place within "range" of his
@@ -894,7 +895,7 @@
     "lair": { "lore": "The necromancer falls among his grave-stones and the green light goes out of his eyes. All across the swamp the dead he raised drop where they stand, only bones again. In the ring, under a slab carved with names nobody can read, lies what he gathered from the battlefields: the purses and rings of the fallen. His staff lies where he dropped it, the skull's eyes still faintly glowing.",
       "pack": 1, "guard": 10, "leash": 16, "reward": { "gold": 180, "crystal": 20 }, "biome": "swamp", "count": 1,
       "necro": { "first": 480, "every": 120, "range": 160, "blood": 480, "field": 8, "cast": 6, "party": 6, "most": 12, "guards": 2, "march": 160, "risen": "risen_dead" },
-      "prizes": { "orcs": { "relic": "necro_staff" }, "settlers": { "relic": "necro_staff" } } } },
+      "prizes": { "any": { "relic": "necro_staff" } } } },
   // The risen dead: what a necromancer raises from the battlefields (see "necro" above). Slow, tireless and fearless; they do
   // not bleed, so their own fall raises nothing, and they fall when he does.
   { "id": "risen_dead", "name": "Risen dead", "role": "monster",
@@ -921,7 +922,7 @@
       "pack": 3, "guard": 14, "leash": 24, "reward": { "food": 60, "iron": 40, "gold": 60 }, "biome": "hills", "count": 2, "totem": "harpy_eyrie",
       "grow": 45, "growTo": 6, "perch": true,
       "raid": { "first": 720, "every": 240, "party": 3, "range": 180, "carry": 20, "give": 150 },
-      "prizes": { "orcs": { "relic": "storm_pinion" }, "settlers": { "relic": "storm_pinion" } } } },
+      "prizes": { "any": { "relic": "storm_pinion" } } } },
 
   // Mimics (see "mimic" on a unit; MonsterSystem.Mimics.cs): "chests" treasure chests lie out in the wilds for each 512 by
   // 512 blocks, and "share" percent of them are mimics posing as chests. A real chest holds "chest"; a mimic's hoard is its
@@ -1024,7 +1025,7 @@
       "grow": 90, "growTo": 4,
       "raid": { "first": 1080, "every": 300, "party": 2, "range": 200, "carry": 25, "give": 200 },
       "burrow": { "speed": 3, "dig": 4, "burst": 30, "radius": 3, "army": 3, "warn": 40, "knock": 20, "daze": 6 },
-      "prizes": { "orcs": { "relic": "maw_tooth" }, "settlers": { "relic": "maw_tooth" } } } },
+      "prizes": { "any": { "relic": "maw_tooth" } } } },
 
   // Skinchangers: the enemy that wins by deceit (see "guise" on a lair; MonsterSystem.Skinchangers.cs). A hollow of two in the
   // forest round a stump of skins that takes in a new one every "grow" seconds while it stands, up to three. From the
@@ -1044,7 +1045,7 @@
       "grow": 60, "growTo": 3,
       "raid": { "first": 1800, "every": 360, "party": 1, "range": 220, "carry": 30, "give": 420 },
       "guise": { "spot": 4, "watch": 5, "acts": 2, "work": 6, "stall": 60, "spoil": 25, "caught": 20, "town": 30 },
-      "prizes": { "orcs": { "relic": "face_of_many" }, "settlers": { "relic": "face_of_many" } } } },
+      "prizes": { "any": { "relic": "face_of_many" } } } },
   // The vaults' guardians: stone sentinels the vault-builders left standing in each sealed vault in the deep caves'
   // lower level (World/RuinSystem.cs). Nobody can search a vault while one stands. "vault" keeps their lair there only.
   { "id": "vault_sentinel", "name": "Vault sentinel", "role": "monster",
@@ -1348,7 +1349,7 @@
     "attack": "crush", "armor": { "torso": 1 },
     "lair": { "lore": "The last of the witches falls by the cauldron and its green glow sputters and goes out. All round the clearing the charms hung in the trees stop turning, and somewhere far off a cursed storehouse smells only of bread again. In the biggest hut, behind jars of things best left unnamed, lie the gifts the townsfolk left on the stump to be spared: coin, crystal and sacks of grain, and over the door hangs the eldest witch's charm of twigs and bone.",
       "pack": 3, "guard": 12, "leash": 18, "reward": { "gold": 150, "crystal": 30, "food": 80 }, "biome": "forest", "count": 1,
-      "prizes": { "orcs": { "relic": "hag_charm" }, "settlers": { "relic": "hag_charm" } },
+      "prizes": { "any": { "relic": "hag_charm" } },
       "coven": { "first": 600, "every": 300, "range": 160, "cast": 20, "break": 120, "hex": 120, "cut": 25, "pace": 75, "radius": 14, "army": 6, "rot": 3, "rotEvery": 10 } } },
 
   // Oozes: the enemy blades only make more of (see "ooze" on a unit; CombatSystem.Oozes.cs, MonsterSystem.Oozes.cs). A pool of
@@ -1367,7 +1368,7 @@
       "pack": 2, "guard": 10, "leash": 16, "reward": { "food": 40, "wood": 60, "iron": 40, "gold": 80 }, "biome": "swamp", "count": 1, "totem": "ooze_pool",
       "grow": 75, "growTo": 4,
       "raid": { "first": 1680, "every": 330, "party": 2, "range": 160, "carry": 20, "give": 240 },
-      "prizes": { "orcs": { "relic": "quivering_core" }, "settlers": { "relic": "quivering_core" } } } },
+      "prizes": { "any": { "relic": "quivering_core" } } } },
 
   // Gargoyles (see "stone" on a unit; MonsterSystem.Gargoyles.cs): living stone roosting three to a hilltop, each on a
   // plinth of the broken watch-post there ("perch"). By day each is a statue: blades and arrows deal it "blades" percent,
@@ -1387,7 +1388,7 @@
     "bounty": { "stone": 30, "gold": 20 },
     "lair": { "lore": "The last of them cracks apart in mid-air and falls in pieces among the plinths. At the foot of the old column, under centuries of moss and droppings, lies what the watch-post's last garrison left: a strongbox of coin, cut stone for repairs that never came, and, set in a niche where the gargoyles always perched closest, a heart of grey stone with a seam of ember light still glowing in it.",
       "pack": 3, "guard": 8, "leash": 20, "reward": { "stone": 120, "gold": 80, "crystal": 20 }, "biome": "hills", "count": 1, "perch": true,
-      "prizes": { "orcs": { "relic": "gargoyle_heart" }, "settlers": { "relic": "gargoyle_heart" } } } },
+      "prizes": { "any": { "relic": "gargoyle_heart" } } } },
   // The players' own gargoyles, carved on their towers by Gargoyle wardens (wall_gargoyles in data/techs.json): stone by day,
   // waking when a foe comes near the tower or night falls, falling on foes round the walls and flying back to stone.
   { "id": "warden_gargoyle", "name": "Warden gargoyle", "role": "flyer",

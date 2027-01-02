@@ -55,6 +55,8 @@ scripts/ui-bridge-screenshots.sh      # scripted bridge: a deck drawn across a r
 scripts/ui-ramp-screenshots.sh        # scripted ramp: a ramp drawn up a cliff, heaped by the workers and walked up
 scripts/ui-climbers-screenshots.sh    # scripted climbing: soldiers drawn going up a ladder, archers to their posts and down, a jump off a ledge
 scripts/ui-arrivals-screenshots.sh    # scripted arrivals: recruits out of a door that opens, skeletons and a treant out of the ground, knights made, a jump aboard and ashore; none with --arrivals=off
+scripts/ui-trades-screenshots.sh      # scripted trades: farmers mowing and hoeing, craftsmen at the benches, fishers, quarrymen and foresters out at their posts
+scripts/ui-chores-screenshots.sh      # scripted soldiers between fights: torches thrown at houses, a ruin gone over, wounds bound, standing easy; none with --chores=off
 scripts/ui-wading-screenshots.sh      # scripted wading: soldiers drawn wading a channel, a scale guard and merfolk swimming it, a fight in the water
 scripts/ui-sailing-screenshots.sh     # scripted ships under way: sails going up and furled, a bombard loaded and fired, a net cast and hauled, ships foundering
 scripts/ui-ladder-screenshots.sh      # scripted siege ladder: a ladder placed against a cliff, raised by the workers and climbed
@@ -395,7 +397,11 @@ together decide how a building it brings down falls, as `scripts/ui-collapse-scr
 (`untilcollapse wreck [N]` waits until N buildings are coming down at once, `untilcollapse over [N]` until N pieces are
 going over, `untilcollapse fallen N` until N have fallen in all, `untilcollapse down` until all of it lies still, and
 `untilcollapse hurt X,Z [PERCENT]` until the building on that column has lost that much (25) of what it can take, as
-`scripts/ui-collapse-detail-screenshots.sh` waits for the house its spearmen hack at),
+`scripts/ui-collapse-detail-screenshots.sh` waits for the house its spearmen hack at; `print` gives the newest building
+to fall in `last_fall` as `ID:STYLE:CAUSE:SIDE`, the side it gave way on, which is the side it was most broken on and
+not the side its last blow came from, with `:to_WAY` after it for one that went over whole (`stone_tower:Toppled:Blow:east:to_west`),
+and counts the towers and towers' tops that went all the way over in `went_over` and those that something stopped on
+the way in `stopped_short`, as `scripts/ui-collapse-fight-screenshots.sh` checks),
 and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does, and `lair MONSTER X,Z` puts down a lair of that monster with its pack, as `scripts/ui-living-wilds-screenshots.sh` does to set a wolf pack and a boar herd at feud;
 for the look alone, changing nothing in the match: `lighting LEVEL` sets the Lighting quality, `hour H` lights the
 world as at that hour and `sky WEATHER` as in that weather (`off` gives each back to the match), `flash LEVEL` holds
@@ -1112,6 +1118,27 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `saplings_set`, `fish_landed`, `fields`, `field_hands`, `rows_mown`, `rows_hoed`, `rows_sown`, `wheat_cut`,
   `at_posts`, `posts_taken`, `holes_dug`, `craftsmen`, `at_bench` and `came_to_work`;
   `scripts/ui-trades-screenshots.sh` checks them.
+- **Between fights** (`UnitRenderer.Chores.cs`, `Detail/DetailedUnits.Chores.cs`, `CombatRenderer.Chores.cs`): what
+  soldiers do with their hands when they are not striking. The rules had a good deal of it already, with nothing to
+  see; the rest is made of what the rules know of a unit. Sent at a building that can be torched (`Torchable`, not
+  `Defended`), or to burn a storehouse, they light torches 20 columns off and carry them, and throw them as the
+  building catches: the first comes down at the corner its fire starts from, and the fire waits for it
+  (`TorchInAir`, `Ambience`). Those who come to take a storehouse kick its door in. Whoever searches an old ruin goes
+  over it on a knee, heaves stones aside and brushes the dirt away, and the one who finds what was in it holds it up
+  (`AncientRuin.Finder`). A treasure chest's lid is heaved at by one of those sent to open it, and its goods held up
+  the same way (`Pries`). Once a fight has been over for 3 seconds the hurt go down on a knee and bind their wounds,
+  the worst first and not while it still bleeds (or as soon as their side knows Field dressings); the linen stays on,
+  a band round the head, the chest, an arm or a leg (`Gore.Band`, in the unit's own shader), until the wound has
+  healed or is cut open again. One whose hands are both needed sticks its weapon in the ground beside it (`AddLaid`:
+  the model's weapon alone, `MODEL+held`, and its body with empty hands, `MODEL+bare`). Archers on a wall duck behind
+  its stones to load. Left alone for 7 seconds soldiers stand easy: two talk, one whets its blade, drinks, stretches,
+  shades its eyes and looks out, or waves (`Ease`, `Pastime`), and select them and they stand to attention. Not the
+  wild, the machines or those on more than two legs. All of it is a look. `--chores=off` has them as they were;
+  `--lab=chores:MODELS` puts a row through twelve of these, 5.6 seconds each. Scripted: `untilchore WHAT [N [FRAMES]]`
+  and `lookchore WHAT YAW PITCH DISTANCE`. `print` gives `wounds_bound`, `bandaged`, `bandaged_now`, `torches_in_hand`,
+  `torches_thrown`, `torches_drawn`, `torches_landed`, `doors_kicked`, `ruins_searched_by`, `stones_turned`,
+  `finds_held_up`, `chest_heaves`, `ducked`, `at_ease`, `at_ease_now`, `pastimes` and `to_attention`;
+  `scripts/ui-chores-screenshots.sh` checks them.
 - **Caught fast** (`UnitRenderer.Snares.cs`, `Detail/DetailedUnits.Snares.cs`, `CombatRenderer.Snares.cs`): a unit in a
   web, held by roots, sinking in quicksand or frozen in the ice used to walk slowly or stand there with a wobble. Now
   what holds it is there and it fights it (`FindSnares`, `HeldBy`, `StepSnare`, `Motion.Snare`). A web is strands from

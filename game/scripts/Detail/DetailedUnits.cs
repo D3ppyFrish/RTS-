@@ -229,6 +229,8 @@ public partial class DetailedUnits : Node3D
     private sealed class Rig
     {
         public required Role[] Roles;
+        /// <summary>For the thing a unit holds without the unit (<see cref="JustHeld"/>): how far it goes on beyond the fist at its other end (metres).</summary>
+        public float Butt;
         /// <summary>Whether it is a model with what it holds taken out of its hands (<see cref="BareHands"/>).</summary>
         public bool Bare;
         /// <summary>The model it is of: the same for a unit's own and for that with its hands empty (<see cref="BareHands"/>).</summary>
@@ -375,10 +377,11 @@ public partial class DetailedUnits : Node3D
     }
 
     /// <summary>A level of a sculpted rig at <paramref name="step"/>: its low-poly meshes if it has them, else its voxels.</summary>
-    private Level MakeLevel(RigDef def, int step, float reach, bool near, List<int> tris, bool bare = false)
+    private Level MakeLevel(RigDef def, int step, float reach, bool near, List<int> tris, bool bare, bool held, ref float butt)
     {
         if (def.Meshes?.Invoke(step) is not { } m) return MakeLevel(def.Build(step), Sculpt.UnitSize * step, reach, near, tris);
         if (bare && def.Bones is { } bones) Empty(m.Parts, bones);
+        if (held && def.Bones is { } whole) butt = Math.Max(butt, OnlyHeld(m.Parts, whole, whole.Weapon));
         return MakeLevel(m.Parts, m.Triangles, Sculpt.UnitSize * step, reach, near, tris, skinned: def.Bones != null || def.Beast != null || def.Crawler != null || def.Serpent != null || def.Hoverer != null || def.Machine != null, machine: def.Machine != null);
     }
 
@@ -412,16 +415,17 @@ public partial class DetailedUnits : Node3D
         if (_rigs.TryGetValue(model, out var rig)) return rig;
         var tris = new List<int>();
         // One of a machine's crew: a unit's own model, its hands empty (DetailedUnits.Crew.cs).
-        bool bare = model.EndsWith(BareHands, StringComparison.Ordinal);
-        if (Sculpted.Rigs.TryGetValue(bare ? model[..^BareHands.Length] : model, out var def) && (def.Maw == null || Sculpted.Maws && ChunkRenderer.LowPoly))
+        bool bare = model.EndsWith(BareHands, StringComparison.Ordinal), held = model.EndsWith(JustHeld, StringComparison.Ordinal);
+        float butt = 0f;
+        if (Sculpted.Rigs.TryGetValue(bare ? model[..^BareHands.Length] : held ? model[..^JustHeld.Length] : model, out var def) && (def.Maw == null || Sculpted.Maws && ChunkRenderer.LowPoly))
         {
             var levels = new List<Level>
             {
-                MakeLevel(def, 1, float.NaN, true, tris, bare),
-                MakeLevel(def, 2, def.Reach, false, tris, bare),
+                MakeLevel(def, 1, float.NaN, true, tris, bare, held, ref butt),
+                MakeLevel(def, 2, def.Reach, false, tris, bare, held, ref butt),
             };
             levels[0].Shadow = ShadowsOf(levels[1], Sculpt.UnitSize * 2);
-            if (def.Far) levels.Add(MakeLevel(def.Build(4), Sculpt.UnitSize * 4, float.PositiveInfinity, false, tris));
+            if (def.Far && !held) levels.Add(MakeLevel(def.Build(4), Sculpt.UnitSize * 4, float.PositiveInfinity, false, tris));
             var pivots = new Vector3[def.Pivots.Length];
             for (int p = 0; p < pivots.Length; p++) pivots[p] = def.Pivots[p] * Sculpt.UnitSize;
             rig = new Rig
@@ -453,6 +457,7 @@ public partial class DetailedUnits : Node3D
         {
             rig.Model = bare ? model[..^BareHands.Length] : model;
             rig.Bare = bare;
+            rig.Butt = butt;
             rig.Body = Array.IndexOf(rig.Roles, Role.Body);
             rig.HasWeaponArm = Array.IndexOf(rig.Roles, Role.ArmB) >= 0;
             int free = Array.IndexOf(rig.Roles, Role.ArmA);

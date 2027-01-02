@@ -381,6 +381,8 @@ public partial class FieldRenderer : Node3D
             var (ex, ez) = At(f, f.Long * 0.5f, k + 0.5f);
             float near = MathF.Abs(f.Turned ? ex - h.X : ez - h.Z);
             float cost = r.Need switch { Need.Mow => 10f, Need.Sow => 12f, Need.Hoe => 14f, _ => 100f + Age(r) * 50f } - (r.Done > 0f ? 9f : 0f) + near * 0.5f;
+            // Not elbow to elbow with another.
+            if (k > 0 && f.Rows[k - 1].By != 0 || k + 1 < f.Rows.Length && f.Rows[k + 1].By != 0) cost += 1.5f;
             if (cost < least) (least, best) = (cost, k);
         }
         if (best < 0) return false;
