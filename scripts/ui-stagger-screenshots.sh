@@ -42,5 +42,6 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[0]}" staggers)" -eq 0 ] || fail "staggers before the fight: ${UI[0]}"
 [ "$(field "${UI[0]}" staggered)" -eq 0 ] || fail "units staggered before the fight: ${UI[0]}"
 [ "$(field "${UI[1]}" staggers)" -ge 1 ] || fail "no hammer blow staggered anyone in the fight: ${UI[1]}"
+[ "$(field "${UI[1]}" reeled)" -ge 1 ] || fail "nobody was drawn thrown off balance: ${UI[1]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 2 ] || fail "missing screenshots"
 echo "UI stagger screenshot test OK: $OUT"

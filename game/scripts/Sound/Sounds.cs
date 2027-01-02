@@ -143,6 +143,15 @@ public partial class Sounds : Node3D
         units.PanicsHeard.Clear();
     }
 
+    /// <summary>Those knocked off balance grunting, and the sick coughing (UnitRenderer.Ails.cs), the bigger the deeper.</summary>
+    private void Ailing()
+    {
+        if (UnitRenderer.Live is not { } units) return;
+        foreach (var (what, at, size) in units.AilsHeard)
+            Want(what == UnitRenderer.AilMoment.Cough ? Sfx.Cough : Sfx.Grunt, at, 0f, Mathf.Clamp(1.15f - 0.3f * (size - 1f), 0.6f, 1.25f));
+        units.AilsHeard.Clear();
+    }
+
     /// <summary>Those caught in a web or by roots, and those tearing loose of them (UnitRenderer.Snares.cs).</summary>
     private void Snared()
     {
@@ -510,6 +519,7 @@ public partial class Sounds : Node3D
         Splashes();
         Downed();
         Panicked();
+        Ailing();
         Snared();
         Hive();
         Comings();
@@ -828,6 +838,8 @@ public partial class Sounds : Node3D
         Sfx.TailTear => 2f,
         Sfx.BodyFall or Sfx.ArmourFall => 1.3f,
         Sfx.PanicCry => 1.6f,
+        Sfx.Grunt => 1.1f,
+        Sfx.Cough => 0.7f,
         Sfx.WebCatch or Sfx.RootGrip => 1.7f,
         Sfx.TearFree => 1.4f,
         Sfx.HiveBurst => 2.2f,
@@ -963,6 +975,8 @@ public partial class Sounds : Node3D
         Sfx.TailTear => -8f,
         Sfx.BodyFall or Sfx.ArmourFall => -9f,
         Sfx.PanicCry => -11f,
+        Sfx.Grunt => -13f,
+        Sfx.Cough => -15f,
         Sfx.WebCatch or Sfx.RootGrip => -8f,
         Sfx.TearFree => -9f,
         Sfx.HiveBurst => -7f,
