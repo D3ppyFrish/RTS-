@@ -505,7 +505,7 @@ public static partial class BuildingModels
             // Looked at in its middle and near each of its corners.
             var mid = (a + b + c) / 3f;
             Vector3 pa = a.Lerp(mid, 0.15f), pb = b.Lerp(mid, 0.15f), pc = c.Lerp(mid, 0.15f);
-            if (Within(mid) && Within(pa) && Within(pb) && Within(pc))
+            if (!KeepShutIn && Within(mid) && Within(pa) && Within(pb) && Within(pc))
             {
                 var normal = cross.Normalized();
                 if (inside.ShutIn(mid, normal) && inside.ShutIn(pa, normal) && inside.ShutIn(pb, normal) && inside.ShutIn(pc, normal))

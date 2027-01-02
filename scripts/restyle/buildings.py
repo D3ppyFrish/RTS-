@@ -43,9 +43,43 @@ def add(o, col, jitter=0.05):
     return o
 
 
+def turn_out(bm):
+    """Winds every closed piece of the mesh so that its faces look out of it. The game takes a face's front from the
+    order of its corners: a piece wound inside out shows its far inner faces while its building is whole, and turns
+    dark once the building is damaged and both sides of its skin are drawn. recalc_face_normals alone is not enough:
+    it goes by the normals the faces had before their corners were moved (a cylinder laid on its side by swapping two
+    axes is a mirror of itself), and it can take a thin plate's outside for its inside. So what decides is the piece's
+    volume taken by its faces' winding, which is below zero when they look inward
+    (tests/Sim.Tests/BuildingModelTests.cs checks the files the same way)."""
+    bm.normal_update()
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    seen = set()
+    for first in bm.faces:
+        if first in seen: continue
+        seen.add(first)
+        island, todo = [], [first]
+        while todo:
+            f = todo.pop()
+            island.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in seen:
+                        seen.add(g); todo.append(g)
+        if any(len(e.link_faces) != 2 for f in island for e in f.edges): continue  # an open sheet has no inside
+        corners = [v.co for f in island for v in f.verts]
+        mid = sum(corners, Vector()) / len(corners)
+        volume = 0.0
+        for f in island:
+            vs = [v.co - mid for v in f.verts]
+            vs = vs[-1:] + vs[:-1]  # the fan write() cuts a face into, from its last corner: a warped face counts as written
+            for k in range(1, len(vs) - 1):
+                volume += vs[0].dot(vs[k].cross(vs[k + 1]))
+        if volume < 0: bmesh.ops.reverse_faces(bm, faces=island)
+
+
 def obj(bm, col, jitter=0.05):
     me = bpy.data.meshes.new('p')
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    turn_out(bm)
     bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new('p', me)
     bpy.context.scene.collection.objects.link(o)
@@ -53,6 +87,8 @@ def obj(bm, col, jitter=0.05):
 
 
 def box(x0, y0, z0, x1, y1, z1, col, bevel=0.0, jitter=0.05, wonk=0.0):
+    # Given from its far corner to its near one a box would be a mirror of itself, and its bevel would grow outward.
+    x0, x1, y0, y1, z0, z1 = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1), min(z0, z1), max(z0, z1)
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     for v in bm.verts:
@@ -3604,6 +3640,11 @@ def write(name):
         for p in corners:
             data += struct.pack('<fff', *p) + bytes((int(rgb[0] * 255), int(rgb[1] * 255), int(rgb[2] * 255), a))
     path = os.path.join(OUT, name + '.msh.gz')
+    if os.path.exists(path):  # a model that comes out as it was is left alone: the file's header holds the time it was written
+        with gzip.open(path, 'rb') as f:
+            if f.read() == bytes(data):
+                print(f'{name}: {len(tris)} triangles, unchanged')
+                return
     with gzip.open(path, 'wb', compresslevel=9) as f:
         f.write(bytes(data))
     print(f'{name}: {len(tris)} triangles -> {path}')

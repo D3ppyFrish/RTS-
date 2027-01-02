@@ -84,6 +84,12 @@ public static partial class BuildingModels
     public static bool AlwaysCut;
 
     /// <summary>
+    /// Keep the skin nobody can see while a building is whole in its cut form (--models=cut-keep): a picture taken
+    /// so, set beside one with --models=cut, shows whether anything that was left out could be seen.
+    /// </summary>
+    public static bool KeepShutIn;
+
+    /// <summary>
     /// The model <paramref name="b"/> is drawn as: its owner's faction's own (<c>ID.FACTION.msh.gz</c>, the Elves'
     /// house grown of living wood, the Dwarves' cut into stone) if there is one, else the kind's (<c>ID.msh.gz</c>).
     /// </summary>

@@ -792,7 +792,8 @@ public partial class Main : Node3D
         ConstructionRenderer.On = !(_args.TryGetValue("construction", out var constructionArg) && constructionArg == "off");
         BuildingStyles.On = !(_args.TryGetValue("styles", out var stylesArg) && stylesArg == "off");
         BuildingModels.On = !(_args.TryGetValue("models", out var modelsArg) && modelsArg == "off");
-        BuildingModels.AlwaysCut = modelsArg == "cut";
+        BuildingModels.AlwaysCut = modelsArg is "cut" or "cut-keep";
+        BuildingModels.KeepShutIn = modelsArg == "cut-keep";
         BuildingModels.Lod = !(_args.TryGetValue("model-lod", out var modelLod) && modelLod == "off");
         ChunkRenderer.Lod = !(_args.TryGetValue("lod", out var lodArg) && lodArg == "off");
         if (_args.TryGetValue("lod-reach", out var reachArg))
