@@ -222,9 +222,20 @@ public static class DetailShader
     /// What an instance's custom alpha says beside 1 for nothing: a colour washed over the whole unit, each of these
     /// plus how strongly (0..1). Pale (a hive unit molting, an illusion, faerie fire), sickly green (the plague, acid),
     /// flushed red (a swarm's frenzy, a blood rage), as the plain unit shader draws them too; and the cold light of a
-    /// haunted ruin's shade. <see cref="Whole"/> paints a part in the instance's colour alone, to see how it is rigged.
+    /// haunted ruin's shade. Charred: burnt black in patches, that much of it; Burning: the same with the fire still
+    /// eating its way along their edges (DetailedUnits.Burns.cs). Husk: the dry, hollow shell one of the hive has molted out
+    /// of, split down its back, that much of it crumbled away; Fresh: the new body, milky and wet, not yet hard
+    /// (DetailedUnits.Hive.cs). <see cref="Whole"/> paints a part in the instance's colour alone, to see how it is rigged.
     /// </summary>
-    public const float Pale = 2f, Sick = 4f, Flushed = 6f, Ghostly = 8f, Whole = 16f;
+    public const float Pale = 2f, Sick = 4f, Flushed = 6f, Ghostly = 8f, Charred = 12f, Burning = 14f, Whole = 16f, Husk = 18f, Fresh = 20f;
+
+    /// <summary>
+    /// The wash of one drawn only up to a height in the world (<paramref name="y"/>, metres), and only over it, with a line of
+    /// light along the cut: one unit turning into another (UnitRenderer.Arrivals.cs). Told by the height within 8 metres,
+    /// which no unit is taller than half of, so that it is exact enough for the half-size numbers instances carry.
+    /// </summary>
+    public static float Under(float y) => -1f - Mathf.PosMod(y, 8f);
+    public static float Over(float y) => -17f - Mathf.PosMod(y, 8f);
 
     public const string Code = @"
 shader_type spatial;
@@ -252,14 +263,58 @@ varying float v_smooth;
 varying vec3 v_wash;
 varying float v_washed;
 varying float v_ghost;
+// How much of it is burnt black, and whether the fire is still at the edges of that (see Charred and Burning).
+varying float v_char;
+varying float v_embers;
+// Whether it is an empty shell and how much of that has crumbled, and how soft and new it is (see Husk and Fresh).
+varying float v_husk;
+varying float v_gone;
+varying float v_fresh;
+// Drawn only under (1) or over (-1) a height, and that height within 8 metres (see Under and Over).
+varying float v_cut;
+varying float v_cut_at;
+// The blood on this part (DetailedUnits.Gore.cs): how much, the pattern it lies in, how it lies (0 soaked in, 1 on a blade,
+// 2 spattered, 3 soaked in and still running), and where on the part as it was made this is, so that it stays where it is
+// on the skin.
+varying float v_blood;
+varying float v_blood_seed;
+varying float v_blood_lies;
+varying vec3 v_rest;
 vec3 linear_of(vec3 c) { return mix(c, c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878), 0.85); }
 float hash(vec3 p) {
     p = fract(p * vec3(0.1031, 0.1030, 0.0973));
     p += dot(p, p.yxz + 33.33);
     return fract((p.x + p.y) * p.z);
 }
+float blotch(vec3 p) {
+    vec3 c = floor(p), f = p - c;
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash(c), hash(c + vec3(1.0, 0.0, 0.0)), f.x), mix(hash(c + vec3(0.0, 1.0, 0.0)), hash(c + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+        mix(mix(hash(c + vec3(0.0, 0.0, 1.0)), hash(c + vec3(1.0, 0.0, 1.0)), f.x), mix(hash(c + vec3(0.0, 1.0, 1.0)), hash(c + vec3(1.0)), f.x), f.y), f.z);
+}
+// How far inside a patch of soaked in blood p is (over 0: inside it).
+float soaked(vec3 p, float much) {
+    return mix(0.24, 0.55, much) - (0.74 * blotch(p * 6.0) + 0.26 * blotch(p * 19.0));
+}
+// The same with the blood that has run down from above it: down a few narrow streams, each its own length.
+float bloodied(vec3 p, float much) {
+    float at = soaked(p, much);
+    vec3 stream = vec3(floor(p.x * 46.0 + 0.7 * sin(p.y * 31.0)), 3.0, floor(p.z * 46.0 + 0.7 * sin(p.y * 27.0 + 2.0)));
+    float far = hash(stream + floor(p * 0.01));
+    if (far > 0.45) {
+        far = (far - 0.45) * (0.10 + 0.22 * much);
+        for (int i = 1; i < 4; i++) at = max(at, soaked(p + vec3(0.0, far * float(i) / 3.0, 0.0), much) - 0.03);
+    }
+    return at;
+}
 void vertex() {
-    v_team = team_tint.a > 0.0 ? team_tint.rgb : INSTANCE_CUSTOM.rgb;
+    v_rest = VERTEX;
+    // Blood is told by whole twos on top of the owner's colour.
+    vec3 blood = floor(INSTANCE_CUSTOM.rgb * 0.5);
+    v_blood = blood.r / 7.0;
+    v_blood_seed = blood.g;
+    v_blood_lies = blood.b;
+    v_team = team_tint.a > 0.0 ? team_tint.rgb : INSTANCE_CUSTOM.rgb - blood * 2.0;
     v_col = COLOR;
     v_local = VERTEX;
     v_nrm = NORMAL;
@@ -267,13 +322,26 @@ void vertex() {
     v_smooth = UV.y;
     v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
     float wash = INSTANCE_CUSTOM.a;
-    int kind = wash > 1.5 && wash < 15.5 ? int(floor(wash * 0.5)) : 0;
+    int kind = wash > 1.5 && (wash < 15.5 || wash > 17.5) ? int(floor(wash * 0.5)) : 0;
     v_wash = kind == 1 ? vec3(0.93, 0.86, 0.74) : kind == 2 ? vec3(0.52, 0.62, 0.22) : kind == 3 ? vec3(0.86, 0.16, 0.10) : vec3(0.64, 0.78, 0.76);
-    v_washed = kind > 0 ? clamp(wash - float(kind) * 2.0, 0.0, 1.0) : 0.0;
+    v_washed = kind > 0 && kind < 6 ? clamp(wash - float(kind) * 2.0, 0.0, 1.0) : 0.0;
+    v_char = kind == 6 || kind == 7 ? clamp(wash - float(kind) * 2.0, 0.0, 1.0) : 0.0;
+    v_embers = kind == 7 ? 1.0 : 0.0;
     v_ghost = kind == 4 ? 1.0 : 0.0;
+    v_husk = kind == 9 ? 1.0 : 0.0;
+    v_gone = kind == 9 ? clamp(wash - 18.0, 0.0, 1.0) : 0.0;
+    v_fresh = kind == 10 ? clamp(wash - 20.0, 0.0, 1.0) : 0.0;
+    v_cut = wash < -16.5 ? -1.0 : wash < -0.5 ? 1.0 : 0.0;
+    v_cut_at = wash < -16.5 ? -17.0 - wash : -1.0 - wash;
 }
 void fragment() {
     if (v_world_y > slice_y) discard;
+    float cut = 0.0;
+    if (abs(v_cut) > 0.5) {
+        // How far over the line this is; the line itself flickers a little.
+        cut = mod(v_world_y - v_cut_at + 4.0, 8.0) - 4.0 + 0.02 * sin(v_local.x * 60.0 + v_local.z * 47.0 + TIME * 19.0);
+        if (cut * v_cut > 0.0) discard;
+    }
     // The owner's colour, a strong blue nudged toward green: the tonemapper turns strong blues purple.
     vec3 team = v_team;
     team.g += 0.3 * max(team.b - max(team.r, team.g), 0.0);
@@ -333,14 +401,86 @@ void fragment() {
         if (v_col.a >= 0.5) col = clamp((col - 0.45) * (1.0 + 0.35 * pop) + 0.5, 0.0, 1.0); // more contrast, a little brighter
     }
     if (v_washed > 0.0) col = mix(col, v_wash * shade, v_washed);
+    if (v_husk > 0.5) {
+        // Dry as parchment, thin enough at the edges for the light to come through, open in a ragged slit where whoever
+        // wore it got out; crumbling, it goes in holes that eat into one another.
+        float n = 0.62 * blotch(v_rest * 13.0 + 2.0) + 0.38 * blotch(v_rest * 41.0 + 5.0);
+        float slit = abs(v_rest.x) - 0.075 * (0.35 + 0.9 * n);
+        if (v_nrm.y > 0.05 && slit < 0.0) discard;
+        if (n < v_gone * 1.12 - 0.1) discard;
+        float grey = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(vec3(0.40, 0.27, 0.14), vec3(0.84, 0.72, 0.49), smoothstep(0.05, 0.55, grey + 0.35 * (n - 0.5))) * shade;
+        float torn = v_nrm.y > 0.05 ? 1.0 - smoothstep(0.0, 0.02, slit) : 0.0;
+        col = mix(col, vec3(0.93, 0.86, 0.68), 0.7 * max(torn, 1.0 - smoothstep(0.0, 0.05, n - v_gone * 1.12 + 0.1)));
+    }
+    if (v_fresh > 0.0) {
+        // The colours of its new shell show through the milk of it as it hardens, the thin of its legs and jaws last.
+        float grey = dot(col, vec3(0.299, 0.587, 0.114));
+        vec3 milk = mix(vec3(0.80, 0.62, 0.55), vec3(0.97, 0.91, 0.82), smoothstep(0.0, 0.5, grey)) * shade;
+        col = mix(col, milk, 0.76 * v_fresh);
+        rough = mix(rough, 0.22, v_fresh);
+    }
+    if (v_char > 0.004) {
+        // Burnt in from where it caught, patch by patch, until there is no other colour left on it: black, ash grey where
+        // it has cracked. Round each patch it is singed brown, and while it burns the edge glows.
+        float n = 0.64 * blotch(v_rest * 8.0 + 3.1) + 0.36 * blotch(v_rest * 27.0);
+        float at = mix(0.14, 0.94, v_char) - n;
+        float ash = smoothstep(0.62, 0.86, blotch(v_rest * 38.0 + 7.0));
+        float grey = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, vec3(0.62, 0.45, 0.32) * grey, smoothstep(-0.16, -0.02, at) * mix(0.55, 0.85, v_char));
+        col = mix(col, mix(vec3(0.05, 0.043, 0.04), vec3(0.2, 0.19, 0.185), ash) * shade, smoothstep(-0.05, 0.05, at) * 0.96);
+        float edge = smoothstep(-0.04, -0.005, at) * (1.0 - smoothstep(0.0, 0.055, at)) * (0.3 + 0.7 * smoothstep(0.2, 0.6, v_char));
+        emit += vec3(1.0, 0.30, 0.045) * v_embers * edge * (0.95 + 0.5 * sin(TIME * 8.0 + n * 60.0));
+    }
+    float wet = 0.0;
+    if (v_blood > 0.01) {
+        int lies = int(v_blood_lies + 0.5);
+        // Each part its own patch of the pattern.
+        vec3 p = v_rest + vec3(v_blood_seed * 3.7 + 11.0, v_blood_seed * 1.9 + 5.0, v_blood_seed * 5.3 + 7.0);
+        float at;
+        if (lies == 1) {
+            // On what is in the hand, thickest towards its end, dripping back along it.
+            float along = smoothstep(0.10, 0.34, length(v_rest));
+            at = mix(0.10, 0.92, v_blood * along) - (0.6 * blotch(p * 13.0) + 0.4 * blotch(p * 31.0));
+            at = along * v_blood > 0.03 ? at : -1.0;
+        } else if (lies == 2) {
+            // Spattered: flecks and drops, no two the same, thick in some places and none in others.
+            vec3 grid = p * vec3(30.0, 24.0, 30.0), in_cell = floor(grid);
+            float big = hash(in_cell + 3.0);
+            float has = step(1.0 - 0.75 * v_blood * smoothstep(0.35, 0.75, blotch(p * 5.0)), hash(in_cell));
+            vec3 off = grid - in_cell - 0.5 - 0.4 * (vec3(hash(in_cell + 7.0), hash(in_cell + 13.0), hash(in_cell + 19.0)) - 0.5);
+            at = has * (0.06 + 0.34 * big * big * big + 0.22 * blotch(p * 75.0)) - length(off);
+        } else {
+            at = bloodied(p, v_blood);
+        }
+        float edge = max(fwidth(at), 0.012);
+        wet = smoothstep(-edge, edge, at);
+        if (wet > 0.0) {
+            // Dark where it is thick, browner where it has dried at the edges; bright, wet and glistening where it runs.
+            float thick = smoothstep(0.0, 0.14, at);
+            float fresh = lies == 3 ? 1.0 : lies == 1 ? 0.55 : 0.15;
+            vec3 red = mix(vec3(0.42, 0.08, 0.05), vec3(0.36, 0.015, 0.025), thick);
+            red = mix(red, vec3(0.62, 0.015, 0.025), fresh * (0.35 + 0.65 * blotch(vec3(p.x * 24.0, p.y * 14.0 + TIME * 1.3, p.z * 24.0))));
+            col = mix(col, red, wet * 0.95);
+            rough = mix(rough, mix(0.62, 0.24, max(fresh, thick * 0.4)), wet);
+            metal *= 1.0 - wet;
+            emit *= 1.0 - wet;
+        }
+    }
     if (pop > 0.0) {
         // Lit from above like a painted miniature: tops of shapes brighter, undersides darker.
         col *= 1.0 + pop * (0.22 * max(v_nrm.y, 0.0) - 0.25 * max(-v_nrm.y, 0.0));
         // A rim of light in the owner's colour on the faces turned away from the camera.
         float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
-        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop * rim_light * (1.0 - v_ghost);
+        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop * rim_light * (1.0 - v_ghost) * (1.0 - 0.8 * v_char) * (1.0 - 0.75 * wet) * (1.0 - v_husk);
         // A shade is lit from within by a cold light, brightest where its edges thin out, that runs up it in bands.
         if (v_ghost > 0.0) emit += vec3(0.42, 0.72, 0.70) * v_washed * (0.10 + rim * (0.75 + 0.35 * sin(v_world_y * 7.0 - TIME * 2.6)));
+    }
+    if (abs(v_cut) > 0.5) {
+        // Gold hot at the line; under it what is new cools down slowly, over it what was goes pale before it.
+        float line = 1.0 - smoothstep(0.0, 0.035, abs(cut)), near = 1.0 - smoothstep(0.0, v_cut > 0.0 ? 0.42 : 0.2, abs(cut));
+        col = mix(col, vec3(1.0, 0.86, 0.5), 0.55 * near * near);
+        emit += vec3(1.0, 0.72, 0.26) * (2.6 * line + 0.75 * near * near);
     }
     ALBEDO = linear_of(col);
     ROUGHNESS = rough;
@@ -360,7 +500,7 @@ void fragment() {
         .Replace("render_mode cull_back;", "render_mode cull_disabled;")
         .Replace("    v_col = COLOR;\n    v_local = VERTEX;", @"    v_col = CUSTOM0;
     // Looking at how a model is rigged: the whole part in the instance's colour, by how light it is.
-    if (INSTANCE_CUSTOM.a > 15.5) v_col = vec4(vec3(0.45 + 0.55 * dot(CUSTOM0.rgb, vec3(0.3333))), 0.0);
+    if (INSTANCE_CUSTOM.a > 15.5 && INSTANCE_CUSTOM.a < 17.5) v_col = vec4(vec3(0.45 + 0.55 * dot(CUSTOM0.rgb, vec3(0.3333))), 0.0);
     float follow = clamp(UV.y - 1.0, 0.0, 1.0);
     if (follow > 0.0) {
         vec4 back = normalize(mix(vec4(0.0, 0.0, 0.0, 1.0), COLOR, follow));

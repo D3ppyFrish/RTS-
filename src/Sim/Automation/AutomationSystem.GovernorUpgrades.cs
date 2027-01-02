@@ -16,7 +16,7 @@ namespace Rts.Sim.Automation;
 /// - **What**, in the focus's order (see <see cref="UpgradeOrder"/>), each while the town needs it:
 ///   the town hall (a great hall, a castle keep, then a citadel: always worth it); a house while fewer than
 ///   <see cref="UpgradeHouseHeadroom"/> places are free in the player's housing; a farm while every farm place is
-///   worked; a barracks under Army or Defence, or a Growth governor in On mode keeping its guard; a storehouse
+///   worked and the town holds less than <see cref="FarmPlenty"/> food; a barracks under Army or Defence, or a Growth governor in On mode keeping its guard; a storehouse
 ///   (a warehouse cannot be captured or burned) under Defence, or once an enemy building is known; a smelter
 ///   while <see cref="UpgradeSmelterOre"/> iron ore waits in store. The building of a kind nearest the hall
 ///   goes first; one with no room to grow is passed over. A tier the player lacks the tech for waits, and so do
@@ -51,19 +51,43 @@ public sealed partial class AutomationSystem
         // A town with no room left in its housing grows only by upgrading (no house fitted, or it would be going
         // up), so a full town does not wait for workers it cannot train.
         if (s.Workers < UpgradeWorkers && s.Population + s.Waiting < s.Housing) return false;
+        if (UpgradeGoingUp(p, cx, cz)) return false; // one at a time
+        if (NextUpgrade(p, hall, s, focus, mode, cx, cz, spareOnly: true) is not ({ } best, _)) return false;
+        Issue(new UpgradeCommand(p, Array.Empty<int>(), best.Id, Stretch: false));
+        return true;
+    }
+
+    /// <summary>True if a building in the town (walls aside) is being upgraded: one upgrade at a time.</summary>
+    private bool UpgradeGoingUp(int p, int cx, int cz) => UpgradeUnderway(p, cx, cz) != null;
+
+    /// <summary>The first building in the town (walls aside) being upgraded, or null.</summary>
+    private Building? UpgradeUnderway(int p, int cx, int cz)
+    {
         long r2 = 4L * GovernFar * GovernFar; // CentreDistance2 is in half-columns
         var all = Buildings.All;
         for (int k = 0; k < all.Count; k++)
         {
             var b = all[k];
-            if (b.Owner == p && b.Upgrade != null && !b.Def.IsWall && b.CentreDistance2(cx, cz) <= r2) return false; // one at a time
+            if (b.Owner == p && b.Upgrade != null && !b.Def.IsWall && b.CentreDistance2(cx, cz) <= r2) return b;
         }
+        return null;
+    }
 
+    /// <summary>
+    /// The town's next upgrade, the first wanted in the focus's order (see the summary above), and what it becomes;
+    /// (null, null) if none. With <paramref name="spareOnly"/> only one paid for out of spare goods; without, one
+    /// the player may build now or could once they have the goods (see AutomationSystem.GovernorGrowth.cs).
+    /// </summary>
+    private (Building? B, BuildingDef? To) NextUpgrade(int p, Building hall, Stats s, GovernorFocus focus, GovernorMode mode, int cx, int cz, bool spareOnly)
+    {
+        long r2 = 4L * GovernFar * GovernFar; // CentreDistance2 is in half-columns
+        var all = Buildings.All;
         bool threat = NearestThreat(p, cx, cz) != null;
         foreach (var kind in UpgradeOrder(focus))
         {
             if (!UpgradeWanted(kind, s, focus, mode, threat)) continue;
             Building? best = null;
+            BuildingDef? bestTo = null;
             long bestD = long.MaxValue;
             for (int k = 0; k < all.Count; k++)
             {
@@ -72,14 +96,14 @@ public sealed partial class AutomationSystem
                 if (kind == BuildingKind.TownHall && b != hall) continue; // each hall is its own governor's
                 long d = b.CentreDistance2(cx, cz);
                 if (d > r2 || d > bestD || d == bestD && best != null && b.Id > best.Id) continue;
-                if (Economy.CanUpgrade(b) != PlaceResult.Ok || !Spare(p, to.Cost) || !GrowsWhereAllowed(p, b, to, mode)) continue;
-                (best, bestD) = (b, d);
+                var can = Economy.CanUpgrade(b);
+                if (spareOnly ? can != PlaceResult.Ok || !Spare(p, to.Cost) : can is not (PlaceResult.Ok or PlaceResult.CannotAfford)) continue;
+                if (!GrowsWhereAllowed(p, b, to, mode)) continue;
+                (best, bestTo, bestD) = (b, to, d);
             }
-            if (best == null) continue;
-            Issue(new UpgradeCommand(p, Array.Empty<int>(), best.Id, Stretch: false));
-            return true;
+            if (best != null) return (best, bestTo);
         }
-        return false;
+        return (null, null);
     }
 
     /// <summary>True if the town needs a building of that kind upgraded (see the summary above).</summary>
@@ -87,7 +111,7 @@ public sealed partial class AutomationSystem
     {
         BuildingKind.TownHall => true,
         BuildingKind.House => s.Housing - (s.Population + s.Waiting) < UpgradeHouseHeadroom,
-        BuildingKind.Farm => s.FarmSlots > 0 && s.FreeFarmSlots == 0,
+        BuildingKind.Farm => s.FarmSlots > 0 && s.FreeFarmSlots == 0 && s.Stock[(int)Good.Food] < FarmPlenty,
         BuildingKind.Barracks => focus is GovernorFocus.Army or GovernorFocus.Defence
             || focus == GovernorFocus.Growth && mode == GovernorMode.On && threat && s.Workers >= ThreatWorkers,
         BuildingKind.Storehouse => focus == GovernorFocus.Defence || threat,

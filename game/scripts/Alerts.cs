@@ -661,6 +661,7 @@ public partial class Alerts : VBoxContainer
             GameEventKind.QuestLost => (QuestText(e, q => e.Subject >= 0 && e.Subject < Simulation.WildPlayer
                 ? $"{q.Def.Name} is gone: the {Faction(e.Subject)} finished it first"
                 : $"{q.Def.Name} can no longer be done"), Hud.PlainColour),
+            GameEventKind.DenBlocksWood => ($"The {Lower(content.Units[e.Def].Name)} den keeps your workers from the woods: clear it to cut there", AttackColour),
             GameEventKind.LairCleared => ($"You cleared a {Lower(content.Units[e.Def].Name)} lair: click to see what you found", GoodColour),
             GameEventKind.BandNeedsRoom => (e.Def >= 0 && e.Def < _sim.Bands.Bands.Count
                 ? $"{Capital(_sim.Bands.Bands[e.Def].Def.Name)} will come once you have room for {_sim.Bands.Bands[e.Def].Def.Workers}: build houses"
@@ -829,6 +830,13 @@ public partial class Alerts : VBoxContainer
             GameEventKind.ArmyBackIn => ($"Army {e.Subject} goes back in: {ArmySystem.BackInText((BackInWhy)e.Def)}" +
                 (e.Detail > 0 ? $" (at {e.Detail}% of the enemy it fled)" : " (the enemy it fled is gone)"), ScoutColour),
             GameEventKind.ArmyCallsHelp => (CallText(e), (CallAnswer)(e.Def % 16) == CallAnswer.Coming ? ScoutColour : AttackColour),
+            GameEventKind.ArmyReserve => ((ReserveNews)(e.Def / 16)) switch
+            {
+                ReserveNews.Goes => ($"Army {e.Subject} sends its reserve of {e.Detail} round the enemy's " +
+                    ((FlankSide)(e.Def % 16) switch { FlankSide.Rear => "rear", FlankSide.Left => "left flank", _ => "right flank" }), ScoutColour),
+                ReserveNews.Strikes => ($"Army {e.Subject}'s reserve falls on the enemy {ArmySystem.FlankWords((FlankSide)(e.Def % 16))}: they waver", GoodColour),
+                _ => ($"Army {e.Subject}'s reserve is caught on its way round and falls on the enemy where it is", ScoutColour),
+            },
             GameEventKind.ArmyFlankStrike => ($"Army {e.Subject} falls on the enemy {ArmySystem.FlankWords((FlankSide)e.Def)} " +
                 (e.Detail > 0 ? $"to save army {e.Detail}" : "to relieve your soldiers there"), GoodColour),
             // A rival's relief (ArmySystem.Relief.cs): the horn, the first sight of it, and its blow, so that it comes as no surprise.

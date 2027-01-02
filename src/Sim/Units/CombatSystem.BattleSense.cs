@@ -52,6 +52,8 @@ public sealed partial class CombatSystem
         // Fighting as a group (CombatSystem.Tactics.cs): archers shoot what their side already shoots, riders go for the back line.
         if (Focuses(def) && Focused(i, j)) w = w * FocusWeight / 100;
         if (Flanks(def) && InBackLine(j)) w = w * FlankWeight / 100;
+        // A rider picks its charge: around braced spears, onto the wavering and the open flank (CombatSystem.Charges.cs).
+        if (Flanks(def)) w = w * ChargeWeight(i, j) / 100;
         // An enemy to set off an elemental combo on: lightning into the water, a heavy blow on the frozen, fire on the ice (CombatSystem.Elements.cs).
         if (Combo(i, def, j)) w = w * ComboWeight / 100;
         // An ooze: shots, fire and magic go for it, blades leave one that splits, everyone frees their own (CombatSystem.Oozes.cs).

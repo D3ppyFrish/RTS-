@@ -122,10 +122,86 @@ public sealed partial class AiPlayer
         for (int i = 0; i < order.Length; i++)
         {
             if (i == DiscoveriesAfter && Smart)
-                foreach (var tech in sim.Content.Techs)
-                    if (tech.Discovery != Discovery.None && sim.Economy.Discovered(Player, tech.Discovery)) yield return tech.Id;
+            {
+                // Its casters' techs first: with the mana banked and nothing to spend it on, they pay off at once too, and a
+                // discovery tech it was short of food for held them back for whole matches (issue #729).
+                if (!KeepsCasters)
+                    foreach (string id in Discoveries(sim)) yield return id;
+                if (CasterTechDue(sim) is { } magic) yield return magic; // to train casters again (AiPlayer.Casters.cs)
+                foreach (string id in CasterSpells)
+                    if (SpellDue(sim, id, mana: true) is { } next) yield return next;
+                foreach (string id in CasterArts)
+                    if (SpellDue(sim, id, mana: false) is { } next) yield return next;
+                if (KeepsCasters)
+                    foreach (string id in Discoveries(sim)) yield return id;
+            }
             yield return order[i];
         }
+    }
+
+    /// <summary>The discovery techs (in the data's order) whose discovery it has made.</summary>
+    private IEnumerable<string> Discoveries(Simulation sim)
+    {
+        foreach (var tech in sim.Content.Techs)
+            if (tech.Discovery != Discovery.None && sim.Economy.Discovered(Player, tech.Discovery)) yield return tech.Id;
+    }
+
+    /// <summary>
+    /// The spells its casters cast in a fight (AiPlayer.Glamour.cs, .Slumber.cs, .Wards.cs, .ShadowStep.cs, .Darkness.cs,
+    /// .Curse.cs), as techs. Each comes in early (see <see cref="SpellDue"/>) once it has the casters for it and the mana
+    /// to cast it, instead of waiting at the end of the order behind dozens of techs, where it never came: the Fey trained
+    /// up to 16 enchanters and banked over 3,000 mana without ever learning Enchanted sleep.
+    /// </summary>
+    public static readonly string[] CasterSpells = { "fey_glamour", "fey_slumber", "dwarf_wards", "kage_shadow_step", "kage_darkness", "kage_curse" };
+    /// <summary>
+    /// Caster techs that cost no mana to use (the Elves' Grasping roots ride on every druid's bolt): they come in early
+    /// as <see cref="CasterSpells"/> do, once it has the casters, whatever its mana.
+    /// </summary>
+    public static readonly string[] CasterArts = { "elf_roots" };
+    /// <summary>Casters of a spell, and mana in hand, it has before it researches the spell out of turn.</summary>
+    public const int SpellCasters = 2, SpellMana = 100;
+
+    /// <summary>
+    /// For a spell tech of <see cref="CasterSpells"/> (or <see cref="CasterArts"/>, with <paramref name="mana"/> false) of
+    /// its faction it has not researched yet, with at least <see cref="SpellCasters"/> of a unit the tech teaches the
+    /// spell and <see cref="SpellMana"/> mana in hand (with less, the research would only buy a spell it has no mana for):
+    /// the tech to research next on the way to it. That is the spell itself once the techs before it are researched, or
+    /// else the first of those it can research now (Basic magic, then Shadow step before Blinding darkness): computer
+    /// players start with their casters but came to Basic magic late in the match or never, so the spells behind it never
+    /// came either. Null for none.
+    /// </summary>
+    private string? SpellDue(Simulation sim, string id, bool mana)
+    {
+        if (!sim.Content.TryGetTech(id, out var tech)) return null;
+        var econ = sim.Economy;
+        if (mana && econ.Player(Player).Mana < SpellMana) return null;
+        if (econ.HasTech(Player, tech)) return null;
+        if (tech.Faction != null && tech.Faction != econ.Faction(Player)) return null;
+        var u = sim.Units;
+        bool casters = false;
+        foreach (var e in tech.Effects)
+        {
+            if (e.Unit == null) continue;
+            int n = 0;
+            for (int i = 0; i < u.Count && n < SpellCasters; i++)
+                if (u.Owner[i] == Player && u.Hp[i] > 0 && sim.Content.Units[u.Def[i]] == e.Unit) n++;
+            if (n >= SpellCasters) { casters = true; break; }
+        }
+        return casters ? NextOnTheWay(sim, tech, 0)?.Id : null;
+    }
+
+    /// <summary>
+    /// The tech it can research now on the way to <paramref name="tech"/>: the tech itself if it has every tech before it,
+    /// else the first tech before it (in the data's order, depth first) that leads there. Null if none can be researched
+    /// yet (one of another faction's, or a chain deeper than any in the data).
+    /// </summary>
+    private TechDef? NextOnTheWay(Simulation sim, TechDef tech, int depth)
+    {
+        var econ = sim.Economy;
+        if (depth > 8 || (tech.Faction != null && tech.Faction != econ.Faction(Player))) return null;
+        foreach (var before in tech.Requires)
+            if (!econ.HasTech(Player, before)) return NextOnTheWay(sim, before, depth + 1);
+        return tech;
     }
 
     /// <summary>True once one of its units has been caught in a web (see <see cref="Wanted"/>).</summary>

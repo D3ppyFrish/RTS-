@@ -2,6 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Godot;
+using Rts.Sim.Units;
 
 namespace Rts.Game.Detail;
 
@@ -87,7 +88,7 @@ public partial class DetailedUnits
         public float TailLength, TailThick, TailHeavy;
         /// <summary>Where goods it carries rest on it (see <see cref="Skeleton.ShoulderTop"/>), in metres.</summary>
         public Vector3[] ShoulderTop = new Vector3[2];
-        public float BackZ, BellyZ;
+        public float BackZ, BellyZ, FrontZ, RearZ;
         public float[] HeadSide = new float[2];
         /// <summary>Where what it digs is heaped in a basket of its own, in metres, and how big (0 for none; see <see cref="RigDef.Basket"/>).</summary>
         public Vector3 Basket;
@@ -114,7 +115,7 @@ public partial class DetailedUnits
             do up = Skeleton.Parent(up); while (s.Part[(int)up] < 0);
             sk.Above[p] = s.Part[(int)up];
         }
-        (sk.BackZ, sk.BellyZ) = (s.BackZ * u, s.BellyZ * u);
+        (sk.BackZ, sk.BellyZ, sk.FrontZ, sk.RearZ) = (s.BackZ * u, s.BellyZ * u, s.FrontZ * u, s.RearZ * u);
         (sk.Basket, sk.BasketSize) = (new Vector3(s.Basket.X, s.Basket.Y, s.Basket.Z) * u, s.Basket.W);
         for (int side = 0; side < 2; side++)
         {
@@ -835,31 +836,46 @@ public partial class DetailedUnits
             float u = phase / MathF.Tau;
             u -= MathF.Floor(u);
             float lift = leg * Mix(0.13f, 0.30f, run);
-            var a = Step(u, gait.Stride, gait.Contact, lift);
+            // One hurt in a leg gets off it as fast as it can: that foot's step goes by quicker than the other's, and barely
+            // leaves the ground. Its body lurches on over it by as much, so the foot stays where it is on the ground.
+            float liftA = lift, liftB = lift, lurch = 0f;
+            if (m.Lame > 0f)
+            {
+                bool lame = HurtSide(id, BodyPart.Legs) == sk.Lead;
+                float on = u - (lame ? 0f : 0.5f) - gait.Contact * 0.5f, hurry = 0.42f * m.Lame / MathF.Tau * MathF.Sin(MathF.Tau * on);
+                lurch = hurry * gait.Stride;
+                u += hurry;
+                u -= MathF.Floor(u);
+                if (lame) liftA *= 1f - 0.7f * m.Lame; else liftB *= 1f - 0.7f * m.Lame;
+                Limping(m.Lame * s, SideOf(HurtSide(id, BodyPart.Legs)), leg, 0.5f + 0.5f * MathF.Cos(MathF.Tau * on), ref g);
+            }
+            var a = Step(u, gait.Stride, gait.Contact, liftA);
             float ub = u + 0.5f;
             if (ub >= 1f) ub -= 1f;
-            var b = Step(ub, gait.Stride, gait.Contact, lift);
-            (g.FootAY, g.FootAZ) = (a.Up * s, a.Forward * s);
-            (g.FootBY, g.FootBZ) = (b.Up * s, b.Forward * s);
+            var b = Step(ub, gait.Stride, gait.Contact, liftB);
+            (g.FootAY, g.FootAZ) = (a.Up * s, (a.Forward + lurch) * s);
+            (g.FootBY, g.FootBZ) = (b.Up * s, (b.Forward + lurch) * s);
+            g.Z += lurch * s;
             // The feet a little under the body, not out at the hips' width.
             g.FootAX = g.FootBX = -sk.Stance * Mix(0.15f, 0.4f, run) * s;
             // Down as each foot takes the weight, up between them: a walk is lowest as the feet change over, a run in
             // the middle of each footfall, and bounces more.
             float low = Mix(0.04f, gait.Contact * 0.5f, run);
             float mid = MathF.Cos(MathF.Tau * (u - gait.Contact * 0.5f));
-            g.Y = -leg * s * (Mix(0.03f, 0.09f, run) + Mix(0.018f, 0.05f, run) * MathF.Cos(2f * MathF.Tau * (u - low)));
+            g.Y += -leg * s * (Mix(0.03f, 0.09f, run) + Mix(0.018f, 0.05f, run) * MathF.Cos(2f * MathF.Tau * (u - low)));
             // Over the foot that bears it.
             g.X = lside * leg * Mix(0.05f, 0.02f, run) * s * mid;
             g.HipTwist = -lside * Mix(0.13f, 0.22f, run) * s * cw;
+            float rolled = g.Roll, stooped = g.Lean, bowed = g.Nod;
             g.HipRoll = lside * Mix(0.05f, 0.03f, run) * s * mid;
             g.HipLean = Mix(0.02f, 0.07f, run) * s * rig.Lean;
-            g.Lean = Mix(0.04f, 0.15f, run) * s * rig.Lean;
+            g.Lean = stooped + Mix(0.04f, 0.15f, run) * s * rig.Lean;
             // The upper body as free to go with the stride as what else it is doing leaves it.
             float carry = (1f - m.Fight) * (1f - m.Flourish) * (1f - guard);
             g.Twist = -g.HipTwist * (1f + 0.8f * carry);
-            g.Roll = -g.HipRoll * 0.9f;
+            g.Roll = rolled - g.HipRoll * 0.9f;
             g.Turn = -(g.Twist + g.HipTwist) * 0.8f;
-            g.Nod = -(g.Lean + g.HipLean) * 0.7f;
+            g.Nod = bowed - (g.Lean + g.HipLean) * 0.7f;
             // The arms against the legs, their elbows bent the more it runs; the weapon carried rather than pumped.
             float swing = Mix(0.36f, 0.8f, run) * s * cw * carry;
             // A shield is carried, not swung.
@@ -891,6 +907,8 @@ public partial class DetailedUnits
         // The walking dead, and a shade adrift (DetailedUnits.Dead.cs).
         if (adrift) Drift(sk, in m, time, id, ref j);
         else if (shambles) Slouch(sk, in m, time, id, ref j);
+        // The wounded (DetailedUnits.Gore.cs).
+        else if (m.Lame + m.Gut + m.Maimed + m.Weak > 0f && m.Death == null) Hurting(sk, in m, time, id, still, ref j);
         // A wyvern on all fours fights as a beast (OnAllFours), not as a person with a weapon.
         bool fours = rig.Fours && sk.HasLegs;
         if (m.Fight > 0f && !fours)
@@ -984,6 +1002,18 @@ public partial class DetailedUnits
             j.Nod = Mix(j.Nod, -0.3f, f);
             j.Y += 0.02f * size * f;
         }
+        // At its ease: sat by a fire, talking, a cup in its hand (DetailedUnits.Leisure.cs).
+        if (m.Leisure.Any && m.Death == null && !fours && sk.HasLegs) LeisureSkel(sk, rig, in m, time, id, ref j, ref feel);
+        // Its nerve going, or gone (DetailedUnits.Panic.cs).
+        if (m.Fright.Any && m.Death == null && !fours && sk.HasLegs) PanicSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
+        // Stood its ground until it has taken root (DetailedUnits.Rooting.cs).
+        if (m.Rooted > 0f && m.Death == null && !fours && sk.HasLegs) RootSkel(rig, sk, in m, time, id, still, ref j, ref feel);
+        // Become something else (DetailedUnits.Arrivals.cs).
+        if (m.Evolve > 0f && m.Death == null && !fours && sk.HasLegs) EvolveSkel(rig, sk, in m, time, id, ref j, ref feel);
+        // Held by a web, by roots or by the sand under it (DetailedUnits.Snares.cs).
+        if (m.Snare.Any && m.Death == null && !fours && sk.HasLegs) SnareSkel(rig, sk, in m, time, id, phase, ref j, ref g, ref feel);
+        // On fire (DetailedUnits.Burns.cs).
+        if (m.Burn.Any && m.Death is null or { Seconds: <= 0f } && !fours && sk.HasLegs) BurnSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
         // A boss's telegraphed move, over all of that.
         if (!fours) AimMove(sk, rig, in m, time, id, ref j, ref g, ref feel);
         if (fours) OnAllFours(sk, rig, in m, time, id, phase, in gait, ref j, ref g, ref feel);
@@ -999,11 +1029,23 @@ public partial class DetailedUnits
         if (m.Tumble > 0f && m.Death == null && !fours && sk.Rider < 0) DodgeSkel(sk, rig, in m, ref j, ref feel);
         if ((m.Wade > 0f || m.Swim > 0f) && m.Death == null && !fours && (sk.HasLegs || rig.Tail)) WaterSkel(rig, sk, in m, time, id, phase, ref j, ref g, ref feel);
         if (m.Climb.Grip > 0f || m.Climb.Air > 0f || m.Climb.Landed > 0f) ClimbSkel(sk, in m, ref j, ref g, ref feel);
+        if (m.Climb.Duck > 0f && m.Death == null)
+        {
+            // Out under a lintel lower than it is: its back bent, its head down between its shoulders.
+            j.Lean += 0.55f * m.Climb.Duck;
+            j.HipLean += 0.12f * m.Climb.Duck;
+            j.Nod += 0.15f * m.Climb.Duck;
+            j.Y -= 0.12f * sk.LegLength * m.Climb.Duck;
+        }
+        if (m.Unearth > 0f && m.Death == null && !fours && sk.HasLegs) UnearthSkel(rig, sk, in m, time, id, ref j, ref feel);
         if (m.Jelly.Held && m.Death == null) JellySkel(sk, in m, time, id, ref j, ref feel);
         if (m.Talons.Any && !fours) TalonsSkel(sk, rig, in m, time, id, ref j, ref feel); // in a harpy's talons (DetailedUnits.Talons.cs)
         if (sk.Winged) AimWings(sk, in m, time, id, gait.Run, ref j);
         if (sk.Rider >= 0) AimRider(sk, in m, time, id, phase, ref j);
+        var standing = j;
         if (m.Death is { } death) DyingSkel(sk, death, id, ref j, ref feel);
+        if (m.Burn.Dead && m.Death is { Seconds: > 0f } burnt && !fours && sk.HasLegs) PyreSkel(sk, in m.Burn, burnt, time, id, ref j);
+        if (m.Down != null && !fours && sk.HasLegs && !rig.Tail && sk.Rider < 0) DownSkel(sk, in m, in standing, time, id, ref j, ref feel);
         if (m.Asleep && m.Death is { } bed) SleepSkel(bed, time, id, ref j);
         if (Bend) Exercise(sk, time, ref j);
         if (Splay > 0f)
@@ -1275,6 +1317,8 @@ public partial class DetailedUnits
         public Vector3 Mouth, Breast;
         /// <summary>Where it bends at the waist: what lies on its chest turns about here with <see cref="Chest"/>.</summary>
         public Vector3 Waist;
+        /// <summary>Its hips, and the ankle and knee of the leg on its -x and on its +x side.</summary>
+        public Vector3 Hips, Foot0, Knee0, Foot1, Knee1;
     }
 
     /// <summary>
@@ -1539,6 +1583,9 @@ public partial class DetailedUnits
         bool fresh = puppet.Frame != _frameNo - 1 || !Same(puppet.Rig, rig), again = puppet.Frame == _frameNo;
         // Its legs go round as fast as the ground goes by.
         var gait = rig.Shambles ? ShambleAt(sk, m.Speed) : GaitAt(sk, m.Speed);
+        if (m.Fright.Panic > 0f && !rig.Shambles) gait = Bolting(sk, in gait, m.Fright.Panic);
+        if (m.Burn.Fire > 0f && !rig.Shambles && (m.Death == null || m.Burn.Dead)) gait = Bolting(sk, in gait, 0.75f * m.Burn.Fire * (1f - Math.Clamp(m.Fight, 0f, 1f)));
+        if (m.Snare is { Hold: > 0f, Kind: SnareKind.Web or SnareKind.Sand }) gait = Dragging(in gait, m.Snare.Hold);
         float was = puppet.Phase;
         if (!again) puppet.Phase = Mathf.PosMod(puppet.Phase + m.Speed * _delta * MathF.Tau / gait.Stride, MathF.Tau);
         var want = default(Pose);
@@ -1574,6 +1621,7 @@ public partial class DetailedUnits
             var add = MemoryMarshal.CreateSpan(ref stride.FootAX, Pose.Count);
             for (int k = 0; k < Pose.Count; k++) to[k] += add[k] * alive;
         }
+        Stiffen(puppet, in m, time, id, ref pose);
         // Where its hand goes to ward and where the blades meet: taken as they are given while nothing of them shows,
         // then followed, so a new place does not jerk the arm across. A blow it stops drives hand and blade back at it.
         if (!again)
@@ -1590,7 +1638,12 @@ public partial class DetailedUnits
         if (sk.Rider >= 0) CountRider(sk, puppet, ref pose, in m, again, fresh);
         _held = (m.Held0, m.Held1, m.Death == null ? m.Hold0 : 0f, m.Death == null ? m.Hold1 : 0f);
         _onChest = default;
+        _getting = m.Down is { Rise: > 0f } up && m.Death is { } lay && sk.HasLegs && !rig.Fours && !rig.Tail && sk.Rider < 0 ? (Math.Min(1f, up.Rise), lay) : default;
         if (burdened) GripBurden(sk, puppet.Burden!, pos, yaw);
+        if (!again) Clutch(puppet, sk, in m, burdened, fresh, id);
+        if (puppet.Clutch > 0f && !burdened && m.Hold0 + m.Hold1 <= 0f) HoldWound(puppet, sk, in m, pos, yaw, id);
+        if (m.Burn.Fire > 0f && !burdened && sk.HasLegs) PatFlames(sk, in m, pos, time, id, again);
+        if (_getting.Up > 0f) PlantHands(sk, in m, pos, yaw);
         if (m.Climb.Grip > 0f && m.Death == null) GripFace(sk, in m.Climb, pos, yaw);
         _afloat = m.Swim > (m.Death == null ? 0f : 0.3f) && !rig.Fours && (sk.HasLegs || rig.Tail) && sk.Rider < 0 ? Afloat(rig, Math.Clamp(m.Swim, 0f, 1f), m.Death == null ? m.Water : m.Water - m.Sunk) : default;
         _jelly = m.Death == null ? Afloat(in m.Jelly, time, id) : default;
@@ -1602,6 +1655,8 @@ public partial class DetailedUnits
         if (!again) (puppet.Grip, puppet.Blade, puppet.Free, puppet.HandsFrame) = (grip, blade, hands.Free, _frameNo);
         if (!again) (puppet.Fist, puppet.Mouth, puppet.Breast) = (hands.Weapon, hands.Mouth, hands.Breast);
         if (burdened) AddBurden(sk, level, puppet, in m, in hands, pos, yaw, team, again);
+        if (!again && (m.Burn.Any || m.Snare.Any && m.Death == null)) AddTie(rig, sk, in m, id, in hands);
+        if (!again && m.Rooted > 0f && m.Death == null && sk.HasLegs) TakenRoot.Add(BodyOf(sk, default, id, in hands));
         // The arrow or bolt it has ready.
         if (!again)
         {
@@ -1622,6 +1677,22 @@ public partial class DetailedUnits
 
     /// <summary>The same places as they lie on the chest of the unit being placed (its own as it stands, metres), and how far they are those rather than the ones in the world (0..1).</summary>
     private (Vector3 At0, Vector3 At1, float Share) _onChest;
+
+    /// <summary>How far over one struck down lies: flat out on its face or its back, its feet no lower than its neck.</summary>
+    private static float LiesAt(in Death death) => death.Side ? death.Lie : death.Lie + (MathF.PI / 2f - 1.5f);
+
+    /// <summary>
+    /// How far above the ground one lying down turns, so that what is under it (its front, or its back and the
+    /// cloak or pack on it) lies on the ground: a thin one lies lower than a stout one.
+    /// </summary>
+    private static float RestsAt(Skel sk, in Death death, float size, float foot)
+    {
+        float most = size * 0.17f;
+        if (death.Side) return most;
+        // On its face, its head is turned to the side: a cheek on the ground, not its nose.
+        float deep = death.Forward ? Math.Max(sk.FrontZ, (sk.Neck.Z + sk.Snout.Z) / 2f) : -sk.RearZ;
+        return Math.Clamp(deep + size * 0.02f - foot, 0f, most);
+    }
 
     /// <summary>
     /// Writes the parts of rigged <paramref name="rig"/> in pose <paramref name="j"/> standing at <paramref name="pos"/>
@@ -1651,14 +1722,15 @@ public partial class DetailedUnits
             // Over about its heels (falling back), its toes (falling forward) or its side, coming to rest on its
             // back rather than half sunk into the ground.
             float body = d.HeadOff ? d.Seconds - 0.22f : d.Seconds;
-            float over = Toppled(body, d.Lie);
-            float foot = rig.Size * 0.12f, rest = Math.Abs(MathF.Sin(over)) * rig.Size * 0.17f;
+            float over = Toppled(body, LiesAt(d));
+            float foot = rig.Size * 0.12f, rest = Math.Abs(MathF.Sin(over)) * RestsAt(sk, d, rig.Size, foot);
             Vector3 about;
             if (d.Side) { root.TurnZ(over); about = new Vector3(foot, 0f, 0f); }
             else if (d.Forward) { root.TurnX(over); about = new Vector3(0f, 0f, foot); }
             else { root.TurnX(-over); about = new Vector3(0f, 0f, -foot); }
             at += heading.Of(about.X, about.Y + rest, about.Z) - root.Of(about.X, about.Y, about.Z);
             if (d.HeadOff) headSeconds = d.Seconds;
+            if (_getting.Up > 0f) GetUp(rig, sk, in heading, pos, ref root, ref at);
         }
         else if (_jelly.Held) Suspend(sk, ref root, ref at);
         else if (tumble > 0f && sk.Rider < 0) Roll(tumble, rig.Size, heading, ref root, ref at);
@@ -1685,6 +1757,8 @@ public partial class DetailedUnits
                 float x = SideOf(side);
                 var hip = centre + hipTurn.Of(leg.Root - sk.Centre);
                 var planted = leg.End + new Vector3(x * (a ? j.FootAX : j.FootBX), a ? j.FootAY : j.FootBY, a ? j.FootAZ : j.FootBZ);
+                // Getting up, it is tipped over still, but its feet are on the ground it stands up from.
+                if (_getting.Up > 0f) planted = root.T().Of(pos + heading.Of(planted) - at);
                 float length = leg.L1 + leg.L2;
                 var hang = hip + hipTurn.Of(Way(a ? j.LegA : j.LegB, j.LegSpread, 0f, x)) * (length * (1f - 0.45f * (a ? j.KneeA : j.KneeB)));
                 foot2[side] = planted.Lerp(hang, Math.Clamp(j.Loose, 0f, 1f));
@@ -1696,6 +1770,7 @@ public partial class DetailedUnits
                     float flat = new Vector2(to.X - from.X, to.Z - from.Z).LengthSquared();
                     float reach = length * 0.985f;
                     float need = from.Y - (to.Y + MathF.Sqrt(MathF.Max(0f, reach * reach - flat)));
+                    if (_getting.Up > 0f) need *= Stages(_getting.Up).Stand;
                     sink = Math.Max(sink, need * (1f - j.Loose));
                 }
             }
@@ -1814,7 +1889,7 @@ public partial class DetailedUnits
                 // Warding, or at work on a machine: the hand (the fist, for that) to the place given, as far as the arm reaches.
                 bool holds = work > 0.001f;
                 float bring = holds ? work : parry;
-                var goal = holds ? heading.T().Of((side == 0 ? _held.At0 : _held.At1) - pos) : handAt;
+                var goal = !holds ? handAt : _getting.Up > 0f ? root.T().Of((side == 0 ? _held.At0 : _held.At1) - at) : heading.T().Of((side == 0 ? _held.At0 : _held.At1) - pos);
                 // On something it carries, which goes with its chest.
                 if (holds && _onChest.Share > 0f) goal = goal.Lerp(waist + chest.Of((side == 0 ? _onChest.At0 : _onChest.At1) - sk.Waist), _onChest.Share);
                 var to = chest.T().Of(goal - (waist + chest.Of(arm.Root - sk.Waist)));
@@ -1909,7 +1984,14 @@ public partial class DetailedUnits
         (hands.Weapon, hands.Free, hands.Chest) = (at + root.Of(fist[sk.Weapon]), at + root.Of(fist[1 - sk.Weapon]), root.Times(chest));
         hands.Breast = at + root.Of(waist + chest.Of(sk.Breast - sk.Waist));
         hands.Waist = at + root.Of(waist);
+        hands.Hips = at + root.Of((sk.Leg[0].Root + sk.Leg[1].Root) * 0.5f);
+        if (sk.HasLegs)
+        {
+            (hands.Foot0, hands.Knee0) = (at + root.Of(foot2[0]), at + root.Of(joint[sk.Leg[0].Lower]));
+            (hands.Foot1, hands.Knee1) = (at + root.Of(foot2[1]), at + root.Of(joint[sk.Leg[1].Lower]));
+        }
         hands.Mouth = sk.Head >= 0 ? at + root.Of(joint[sk.Head] + turn[sk.Head].Of(sk.Snout - sk.Neck)) : hands.Breast;
+        if (_gore.Open != 0) PlaceWounds(sk, in root, at, turn, joint);
         // Each part about its joint, and, for its skin, how it is turned from the part above it.
         for (int p = 0; p < parts; p++)
         {
@@ -1922,6 +2004,7 @@ public partial class DetailedUnits
                 // Struck off: it flies on its own, tumbling, not falling with the body.
                 var neck = rig.Pivots[p];
                 var (up, forward, spin) = HeadFlight(headSeconds, neck.Y);
+                if (Wounds) Stumps.Add((_goreOf, o, root.Of((above >= 0 ? turn[above] : turn[p]).Of(0f, 1f, 0f)), headSeconds));
                 m = heading;
                 m.TurnX(spin);
                 m.TurnZ(spin * 0.37f);
@@ -1940,6 +2023,7 @@ public partial class DetailedUnits
                 m = Stubbed(in m, sk.TailWay[sk.BoneOf[p] - RigBone.Tail1], stump.Grown);
                 hue = Raw(team, stump.Raw);
             }
+            if (_gore.Any) _stain = StainOf(sk.BoneOf[p], sk, in _gore, _goreOf);
             if (level.Skinned)
             {
                 // Looking at how a model is cut (--lab=cut): each part in a colour of its own.
@@ -1956,6 +2040,7 @@ public partial class DetailedUnits
                 if (level.Shadow != null) Write(level.Shadow[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, hue);
             }
             _wash = wash;
+            _stain = Vector3.Zero;
         }
     }
 
@@ -1995,6 +2080,6 @@ public partial class DetailedUnits
         buf[k + 4] = m.Yx; buf[k + 5] = m.Yy; buf[k + 6] = m.Yz; buf[k + 7] = o.Y;
         buf[k + 8] = m.Zx; buf[k + 9] = m.Zy; buf[k + 10] = m.Zz; buf[k + 11] = o.Z;
         buf[k + 12] = q.X; buf[k + 13] = q.Y; buf[k + 14] = q.Z; buf[k + 15] = q.W;
-        buf[k + 16] = tint.R; buf[k + 17] = tint.G; buf[k + 18] = tint.B; buf[k + 19] = whole ? DetailShader.Whole : _wash;
+        buf[k + 16] = tint.R + _stain.X; buf[k + 17] = tint.G + _stain.Y; buf[k + 18] = tint.B + _stain.Z; buf[k + 19] = whole ? DetailShader.Whole : _wash;
     }
 }

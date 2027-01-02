@@ -81,7 +81,9 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   the building it came from trains. It grows from its middle, half the extra columns on each side (the odd
   one on the far side), so it needs room round it: the new footprint must be on the map, keep the one-column
   gap from other buildings and from city-states, and the new ground must be within a block of the
-  building's level with nothing solid over it (the same as putting it down there). It is paid for when it is
+  building's level with nothing solid over it (the same as putting it down there). Rubble lying on the new ground
+  does not count: it is cleared away as the building grows over it (issue #726: a road the enemy tore up beside a
+  town hall left one block of stone rubble that kept the hall from growing for the rest of the match). It is paid for when it is
   ordered, and is builders' work; meanwhile the building works as it is, and nothing can be put on the ground
   it is to grow onto. Once the work is done, idle units on that ground are sent off it (it waits up to 10
   seconds for them), then the old building comes down and the new one stands whole on the levelled ground.
@@ -127,7 +129,8 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   (`StepShrine`; `mana` and `channelTime` in the data). It upgrades to a **crystal sanctum** (5 by 5, 80 stone and
   30 wood) that takes two keepers and channels twice as fast. Mana (`PlayerEconomy.Mana`) is a number for the
   player, not a good: nobody carries it, it cannot be captured or burned, and every player starts with 50,
-  enough for a spell or two before the first shrine. The Fey build no shrine and dig no crystal for it: their fairy
+  enough for a spell or two before the first shrine. The Dwarves' and Clan Kage's town halls well up a little of it
+  as well (see [The Dwarves](#the-dwarves) and [Clan Kage](#clan-kage)). The Fey build no shrine and dig no crystal for it: their fairy
   ring channels mana from the trees round it (see [The Fey](#the-fey)). Spells spend it (see Terrain magic). Automatic workers keep
   a shrine when there is crystal in storage, but do not dig crystal on their own: the caverns are dangerous, so
   sending workers there is the player's call. Test mode's goods cheat and `--goods` also give mana; both sides
@@ -382,7 +385,10 @@ All the numbers are first guesses for playtesting.
   stop short on the bank above. Every unit finds that place however far the way bends (#593; computer players' and
   the wild's units too since #599): the search for it heads for the goal first, round a ravine or a long ridge,
   rather than spreading out evenly round the unit and running out of room on its own side. A building's roof counts here too: a move order onto a building with no
-  height given aims for its roof, which nobody can reach, so the unit goes to the ground beside it.
+  height given aims for its roof, which nobody can reach, so the unit goes to the ground beside it. The search does not
+  go through a gate shut to the unit (someone else's, see "Walls and gates"), so a unit sent at a place inside an enemy's wall walks
+  up to the wall rather than standing still (issue #614: it took a place inside, through their gate, as the nearest, and a
+  computer player's wave of fifty stood at home for twelve minutes, sent at a walled town hall across the map).
 - **Digging out** (#37): a worker or sapper sent somewhere from a pit, hole or cave it cannot walk out of
   (64 places to stand or fewer) digs a stair out instead (as a sapper tunnels, at its own digging pace),
   to the nearest ground outside, and stops once it can walk on. An automatic worker then takes up work
@@ -695,6 +701,20 @@ All the numbers are first guesses for playtesting.
   round that soldier, 4 columns out to the side of the way it does not stand on, then straight at its target once past.
   Riding at the back line it does not turn on the soldiers it passes (an enemy archer, caster or healer it can hit
   still turns it). The numbers are first guesses for playtesting.
+- **Cavalry charges** (`CombatSystem.Charges.cs`, `ChargeTests`; no tech, every faction): a melee rider (the cavalry
+  role, not a tusker, whose gore run is its own) builds up a **run** as it rides, a column for every column it covers up
+  to 24, and loses it when it stands. Riding at a foe it means to strike, it **gallops**: up to 30% faster, at full pace
+  once the run is 6 columns. Its first blow after a run of 6 or more is a **charge**: 75% harder, the struck **knocked
+  down** for 0.75 seconds (it neither walks nor strikes, and loses 15 morale), and up to 2 more foes within 1.5 columns of
+  it **bowled over**, each dealt 40% of the blow and down for half a second. Riders, heroes, bosses, monsters' big beasts
+  and machines keep their feet, and a boss takes a charge as an ordinary blow; a treant, a tree, is neither knocked down nor frightened by one. **Braced spears stop it**: a charge checked on a spear (see the spear check below), on the
+  front of a shield wall or on a foe with a standing spearman of its side within 2 columns lands as an ordinary blow,
+  with no knock-down. **Riders pick their moment**: a rider fighting on its own weighs a target with braced spears, a
+  shield wall or a standing spearman beside it three times as far, an enemy wavering (under 50 morale) or already
+  fighting another of its side as nearer, so it goes for the flanks, the archers and the shaken. **Wheeling out**: after
+  2 blows locked in a melee with a foe that is not nearly dead, a rider fighting on its own (not on an attack order,
+  guarding or holding its ground) rides 10 columns straight away from it and turns to charge again, its run built on
+  the way out. The numbers are first guesses for playtesting.
 - **Combo moves** (`CombatSystem.Combos.cs`, `ComboTests`; no tech, every faction): a player's soldiers of different kinds
   team up by themselves when the fight suits (a computer player's too; wild monsters do not, but can be set up), so a
   mixed army does more than the sum of its parts:
@@ -779,8 +799,8 @@ All the numbers are first guesses for playtesting.
   burrowers shed their shells when badly hurt (a quarter of their hit points or less). A molting unit stops where it
   stands, drops whatever it was doing and does not fight; over 15 seconds it heals back to full, a little each tick,
   and orders given meanwhile wait until it is done. Then it is soft for 30 seconds. While molting and soft it has no
-  armour, every hit on it deals half as much again, and (soft) it walks at 60% of its speed; it is drawn pale until
-  its new shell hardens. A hurt unit that can molt, standing idle and out of the fight for the recovery delay (10
+  armour, every hit on it deals half as much again, and (soft) it walks at 60% of its speed; it is drawn heaving
+  itself out of its old shell, which stays behind, and pale until its new one hardens. A hurt unit that can molt, standing idle and out of the fight for the recovery delay (10
   seconds), molts by itself. A swarm that can pull back and cover its molting units can turn a near loss into a second
   wave. The numbers are `molt` in `data/roles.json`, first guesses for playtesting. Computer players at every level
   take a badly hurt unit that can molt out of their army: with a rival soldier they see within 10 columns of it they
@@ -1211,7 +1231,8 @@ All the numbers are first guesses for playtesting.
   pour it like anyone (Hard already posts archers on its walls and by its gates). The unit panel of your unit on a wall
   says "boiling oil ready" or "heating oil" with the seconds left, and of a unit in it "burning in boiling oil". The game
   draws an iron pot over the edge tipping, the dark stream falling from its lip, a splash, and a pool burning under black
-  smoke that lights the wall (steaming in the rain) (`SiegeRenderer.cs`; `ui-oil-screenshots.sh`).
+  smoke that lights the wall (steaming in the rain) (`SiegeRenderer.cs`; `ui-oil-screenshots.sh`), and whoever is caught
+  in it on fire (`UnitRenderer.Burns.cs`; `ui-burn-screenshots.sh`).
 - **Damage in stages** (look only, `SiegeRenderer.cs`): a wall, gate or tower that has lost a quarter of what it can take
   shows hairline cracks across some of its faces, more and wider at half (branching) and at three quarters (with chips
   knocked out of the face and dust trickling off its top), and the blocks beside a gap knocked in it are always a stage
@@ -1592,6 +1613,22 @@ its commands played back ends the same. An order of the player's always comes fi
   order of the player's ends a worker's cover, and a worker the player sends to work stays at that work whatever
   danger comes, until it is done. Turning take cover off sends every worker taking cover back to work. The unit panel
   says "taking cover at the town hall until it is safe". All numbers are first guesses.
+- **Keeping clear of dens** (`AutomationSystem.Dens.cs`, found playtesting issue #702): automation sends no
+  automatic worker to gather a block when the straight way from the worker to it passes within a wild lair's guard
+  and 3 columns more (`DenMargin`) of a den the player has seen, whose lair is not cleared and whose pack is still
+  out. Herds of deer are not shunned, and once the monsters spare the player's workers (Beast lore) no den is. The
+  straight line is a guess at the way the worker walks. Before this, a governed town whose near woods were cut sent
+  worker after worker past the wolves by its start and lost one every 20 to 30 seconds.
+- **Wood when a den is in the way** (`AutomationSystem.GovernorWood.cs`, issue #720): a den counts as keeping the
+  player's workers from the woods when it turned one back from a wood block in the last 20 seconds and no worker of
+  theirs has found wood to cut since (`DenBlockingWood`). A governed town with less than 200 wood then puts up a
+  forester's lodge after its houses and food: at least 10 columns from the hall, the way there clear of known dens,
+  with room for 6 saplings; a second once the first is fully worked. Automatic workers leave a lodge alone, so the
+  governor sends the town's workers there itself, one each look (idle ones first, then a spare gatherer), and lets
+  them go back to other work once the town has 600 wood. The trees grow by the town and its wood cutters fell them.
+  The report names the den ("Saving for a house: 20 more wood (the wolf den at 171,216 keeps the workers from the
+  woods)", "Planting trees at the forester's lodge: ..."), says "Short of wood: ... Clear it to cut there" when no
+  lodge can be built, and an alert points at the den once. The governor sends no soldiers at the den. First guesses.
 - **Supply rules** (`SupplyCommand`, the Keep stocked buttons of a selected storehouse or town hall,
   `EconomySystem.Supply.cs`): a storage building of yours can be told how much of each good to keep (25,
   50, 100 or 200 from the buttons; up to 500). Workers on supply duty there fetch the good it is shortest
@@ -1630,7 +1667,9 @@ its commands played back ends the same. An order of the player's always comes fi
   each look, when a site or an upgrade of yours in its town (within 48 columns of the hall) wants a builder and has
   none, none of your units is building anything, and none of your automatic workers that build is idle (it would
   take the site at its next turn), the governor sends the nearest of your automatic workers that is gathering with
-  empty hands to build it, if its priority list puts building before that gathering (the standard list does). One
+  empty hands to build it, if its priority list puts building before that gathering (the standard list does); with
+  nobody gathering, the nearest worker at a farm or a quarry instead (a town of farmers and quarry workers otherwise
+  left its castle keep without a builder for good). One
   worker, and only while nobody builds: a builder goes on from one site to the next by itself, so a wall laid in
   forty stretches calls one worker, not forty, and the rest of the work is left to whoever comes free. Left at
   their work: workers you hold, workers you sent to their work yourself (they keep at it until it is done) and
@@ -1649,6 +1688,14 @@ its commands played back ends the same. An order of the player's always comes fi
   nearest free quarry or mine of that good, else to the nearest block of it. Left alone, as for calls to a site:
   workers you hold, sent to work yourself, taking cover or on their way to another town. Once the building is paid
   for they stay at the new good until the next shortfall moves them on. The numbers are first guesses for playtesting.
+  **Food and goods to spare** (issue #726, `AutomationSystem.GovernorGather.cs`, `GovernorPlentyTests`): playing a
+  spread of seeds, most governed towns held 4,000 to 8,000 food by minute 30 with 24 of their 30 workers farming,
+  while the stone their next hall waited on came in from three quarrymen. So while a governed town holds 1,000 food
+  or more (`FarmPlenty`) its farms take no new workers and are not upgraded, and a governor saving up may move a
+  farmer too (counting farmers as food gatherers). When it is not saving, on each look it moves one gatherer (a
+  farmer, or one gathering block by block) off a good the town holds 2,000 or more of (`Glut`) to the good most
+  needed, while that good is under 500: the first, most needed first, with a free quarry or a block in reach. Once
+  food runs under 1,000 the farms fill again. First guesses for playtesting.
   **Walls** (issue #317, `AutomationSystem.GovernorWalls.cs`): once a Defence governor wants nothing else
   (its barracks and watchtowers are up) and you have 12 workers, it walls the town: a square 28 columns out
   from the hall's middle, just outside the town, so nothing it builds stands in the way. It lays a side at a
@@ -1682,7 +1729,7 @@ its commands played back ends the same. An order of the player's always comes fi
   smelters; Defence at storehouses (a warehouse cannot be captured or burned), barracks, the hall, houses, farms
   and smelters. The hall is always worth growing (a great hall, then a castle keep, then a citadel once there is cut
   stone to spare: a governor puts up no mason's yard itself); a house only while fewer than
-  8 places are free in your housing; a farm while every farm place is worked; a barracks under Army or Defence, or
+  8 places are free in your housing; a farm while every farm place is worked and the town holds under 1,000 food; a barracks under Army or Defence, or
   for a Growth governor in On mode keeping its guard; a storehouse under Defence or once you have seen an enemy
   building; a smelter while 40 iron ore waits in store. Of a kind, the one nearest the hall goes first; one with no
   room to grow is passed over, and a tier you lack the tech for (masonry for a manor, a castle keep, a citadel or a
@@ -1691,6 +1738,30 @@ its commands played back ends the same. An order of the player's always comes fi
   nothing grows onto a keep-clear zone. It pays only out of what you can spare, as for strengthening the wall: 100
   wood, and 60 stone when it takes stone, stay in hand after paying. The automatic workers build it like any
   upgrade. All numbers are first guesses for playtesting.
+  **Growing once staffed** (issue #51, the build order: `AutomationSystem.GovernorGrowth.cs`, `GovernorGrowthTests`):
+  once the town has all the workers its focus wants (30 for Growth), or its housing is full, a governor that found
+  nothing else to do no longer only waits for spare goods: it picks the next upgrade the same way and saves for it,
+  its report saying "Saving for a great hall: 130 stone short", moving gatherers onto the good it lacks, and orders
+  it as soon as it can pay (keeping any reserve you set) rather than once there is 100 wood to spare. While a stone
+  goal is short it wants a quarry until it has the goal's stone plus the reserve in hand, not only under 40 stone,
+  and while every quarry it has is fully worked it puts up another, up to 3 (`GoalQuarries`), while all their places
+  come to no more than a third of its workers (issue #726: a great hall took six and a half minutes to save 106
+  stone with three quarrymen and no stone in reach). If the hall has no room to grow into its next tier (raised
+  ground or a building beside it) and the town has nothing else to grow, the report says "No room to grow into a
+  great hall" (`GovernorTask.Cramped`) rather than "Watching".
+  A goal that needs a good no worker gathers (cut stone for a citadel) is passed over. While its upgrade goes up the
+  report says "Upgrading to a great hall". Once the hall's next tier waits on a tech (masonry for the castle keep),
+  that tech is recommended in the research alert, and researched for it if you let the governor research. Found by
+  playtesting: a town at its 30 workers built nothing more for the rest of the match while wood piled up past 2,000.
+  A farm being upgraded now gets its builders: only builders count toward how many can work on a site or an
+  upgrade (`AutomationSystem._builders`), so the farm's own farmers no longer fill its one builder's place and hold
+  the upgrade, and every one after it, at its start for good.
+  Iron for it: iron counts as a good the town can make once you may build a smelter, so the castle keep's 10 iron is
+  saved for too. While the goal is short of iron the governor puts up a smelter if the town has none (then a mine
+  by ore, as for any smelter), its gatherers dig iron ore, and the report says "Saving for a castle keep: 10 iron
+  short". Without Smelting it says "Waiting for you to research Smelting" instead of "Watching". Found by
+  playtesting: a town with its great hall sat "Watching" for the rest of the match, 24 of its 30 workers farming
+  5,000 food, because nobody dug ore without a smelter nor built a smelter without ore.
   **Roads** (`AutomationSystem.GovernorRoads.cs`, `GovernorRoadTests`): once you have the Roads tech, a governor (Zones
   or On) paves its town, every 20 seconds (`RoadTicks`) when no building, blueprint or wall was ordered that turn and you have 8 workers
   (ahead of upgrading the town and strengthening the wall, which would otherwise spend the stone down first),
@@ -1843,17 +1914,41 @@ its commands played back ends the same. An order of the player's always comes fi
   looks at the enemy fighters that player sees within 24 columns (and 8 levels) of one, and in this order: mages
   freeze an **ice bridge** over the water where it freezes at least 2 of them fast (see
   [Elemental combos](#elemental-combos)); they open a **chasm** on the line (across or along, through one of them) that catches the most of them, at least 3, and
-  nobody else; failing that they raise an **earth wall** across the way of at least 2 enemy melee fighters on the
+  nobody else; failing that (and only for casters without a chasm, see below) they raise an **earth wall** across the way of at least 2 enemy melee fighters on the
   move at the player's archers and casters, 4 to 16 columns off (none closer), halfway between and square to the
   way they come, if earth rises on 5 of its columns; marsh shamans **flood** the line under at least 2 enemies who
   are not amphibious, with nobody on it who is not amphibious and not an enemy; enchanters cast an **enchanted
-  sleep** on the spot catching the most enemy fighters, at least 3; shadow casters cast **darkness** on the spot
+  sleep** on the spot catching the most enemy fighters not yet in the fight, at least 3; shadow casters cast **darkness** on the spot
   blinding the most enemy shooters, at least 2; runesmiths carve a **rune of warding** under the spot warding the
   most of the player's soldiers in a fight, at least 3. Terrain spells are cast only by casters already in range of
   the line (as many as are, and the mana pays for, up to a group of three), so none walks into the fight; they stop
   the caster, so a caster walking where the player sent it, or with orders queued, is left to its walk. The rest
   are cast where the caster stands without stopping it. Spells cost their mana and waits as when cast by hand. The
   thresholds are the computer players' own.
+
+  **Holding a spell that would be wasted** (`Automation/CastSense.cs`, shared with the computer players): casters
+  time their spells with the rest of the side's fighters round them (its own and its allies', within 32 columns of a
+  caster) and hold a spell, and its mana, when it would do little:
+  - **the fight is won**: when the side's fighters there outweigh the enemy's 3 times over (hit points times damage
+    a second, so a few nearly beaten foes weigh little), no spell is cast at all and the mana is kept for the next fight;
+  - **sleep** goes only on enemies not yet in the fight: none within 3 columns (and 2 levels) of one of the side's
+    fighters, nor one a melee fighter of the side is going at. The next blow on a sleeper wakes it, so a sleep on the
+    brawl is wasted; on the enemy still coming it holds them out of the fight while the side fights the rest;
+  - **earth walls** are held while one of the mages knows Chasm: in open-field lab fights a wall shut off the side's own
+    archers' and mages' shots while the charge walked round its ends, and the same mana did far more as a chasm. A
+    caster with a wall and no chasm still raises it, but not while at least half as many of the side's melee fighters as
+    there are chargers stand by its shooters or out toward the charge (they meet it), not once they are already
+    fighting it (a wall would cut the fight in two), and not where it would rise within 2 columns of one of them.
+
+  Each caster on auto-cast keeps a note of why it last cast or held a spell (`AutomationSystem.CastNote`, not part of
+  the match's state); the auto-cast switch's tooltip shows the newest of the selected casters', with how long ago (the unit
+  panel is left as it was, so that it does not grow up over the world). A spell cast by hand always goes, and J switches auto-cast off for the selected casters. The
+  computer players use the same judgement: their mages open no chasm on a fight already won and raise no earth wall
+  with their own blades in front of their shooters, already fighting the charge or on the wall's line, and their
+  enchanters sleep only rivals not yet locked with their own soldiers. In 64 lab fights (8 kinds, 8 placings each) this
+  left the side on auto-cast better off in 7 kinds of fight; in a brawl already joined everywhere it kept the mana
+  rather than sleeping enemies that wake at once, and did slightly worse there. All the numbers are first guesses for
+  playtesting.
 
 `AutomationTests` has the issue's check: a town hall and five workers, given orders only at the start
 (all workers automatic, train workers on repeat, research farming), grow for 10 minutes without running out
@@ -2240,6 +2335,37 @@ give, right after automation each tick, so a replay gives the same orders again.
   fair to the side it falls on: every rival who sees the fight hears the enemy's horn when it sets out ("An enemy horn sounds
   at the fight ... Watch your flanks"), is told once when it first comes into their sight and from which way, and when it
   strikes.
+- **The reserve** (`ArmySystem.Reserve.cs`, `ArmyReserveTests`): an army of a person's (not a computer player's: they hold back
+  reserves of their own, see "Reserve" under Winning and computer players) holds back a reserve when Holds reserve is on (on for a
+  new army and in the Smart, Cautious and Hold the line styles; off in Aggressive and Manual, `ArmyReserveCommand`).
+  - *Held back*: going about its goal on its own (not falling back, called to charge, in a joint attack, a rescue, a relief, a
+    siege plan or an ambush), with at least 12 soldiers in its main body (`ReserveFrom`) and no enemy round it, it holds back a
+    quarter of them (`ReservePercent`, at least 3, `LeastReserve`): its soldiers that walk at least a quarter faster than the
+    pace most of its line walks at (`ReservePacePercent`; riders), melee first, fastest first, never machines, heroes, colossi,
+    casters, healers or flyers. With fewer than 3 such, it holds none: tried with foot, the reserve was still on its way round
+    when the line, a quarter short, lost the fight.
+  - *Trailing*: they walk 16 columns behind the main body's middle (`ReserveTrail`), away from the way it heads (the enemy it
+    sees within 40 columns, else its goal), and count in its odds when it reads the battle wherever they are.
+  - *A stronger enemy*: an enemy seen within 40 columns, not yet in the fight, that weighs more than 110% of the whole army
+    (`ReserveOutweighedPercent`) has the reserve back in the line: held back against it, the weaker side only lost more.
+  - *Going round*: once a quarter of the main body is at grips (`ReserveEngagedPercent`) with an enemy weighing at least 40% of
+    it (`ReserveCallPercent`), or the main body fighting is worn below 75% of the most it weighed (`ReserveWornPercent`), the
+    reserve goes round as a rescuer does: the enemy's front faces the main body, and it goes for the spot 12 columns past their
+    middle on their rear or a flank, whichever it gets to soonest without walking through them, the rear let be 12 columns
+    further. It marches there without picking a fight (in a line across the way to them if the army marches in formation),
+    following them as they move. With nothing to turn (the main body fights buildings or a monster), or set upon itself (a third
+    of it at grips), it joins the fight at once.
+  - *The blow*: once within 6 columns of the spot it falls on them: war drums, every enemy within 10 columns of their middle loses
+    20 morale from the rear or 10 from a flank (as a rescuer's blow), and it charges through their middle. Caught on its way, or
+    not there within 25 seconds (`ReserveFlankSeconds`), it falls on them where it is, without the shake. 6 seconds after it
+    strikes (`ReserveStrikeSeconds`) it is one with the main body again, and it is held back anew once the army has had no enemy
+    round it for 8 seconds (`ReserveQuietSeconds`). Gone (the enemy beaten or run) before it strikes, it rejoins the line.
+  - *Fair*: every rival who sees the fight hears the enemy's horn when it sets out ("Watch your flanks") and is told when it strikes.
+    The player hears a horn and is told when it sets out ("Army 2 sends its reserve of 4 round the enemy's left flank") and when it
+    strikes; the panel says what the reserve does and when it gets round.
+  - *Measured*: mirror fights of 16 to 24 soldiers on open ground, two armies meeting and one attacking a town the other holds, 32
+    matchups of 16 fights each on fresh seeds: the side with the reserve won 47 more fights than without it, and kept far more of
+    its strength. It does worst where riders are a third of both armies (a few fights fewer won). All numbers are first guesses.
 - **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.
@@ -2852,8 +2978,8 @@ areas, and Orcs who beat a wolf keep it.
   totem last, if it does not tame monsters, and either faction then takes up the **spider silk** from its den (a relic:
   +1 damage, and its bearer's blows web whom they strike, at 60% for 2 seconds). Orcs beat spiders as they beat any
   monster, and keep them. Computer players' hunting parties go down into the cave and, with no spider in sight, knock
-  the totem down (`AiPlayer.Hunt.cs`, `MonsterSystem.TotemOf`). In the game a webbed unit's panel says "caught in a web
-  (Ns)". All numbers are first guesses for playtesting.
+  the totem down (`AiPlayer.Hunt.cs`, `MonsterSystem.TotemOf`). In the game the strands hold a webbed unit to the ground
+  round it until it tears them, and its panel says "caught in a web (Ns)". All numbers are first guesses for playtesting.
 - **Giant hornets swarm from hives in the forests** (`HornetTests`; `giant_hornet` in `data/units.json`, `fear` on a unit or a
   relic, `CombatSystem.Fear.cs`, `hornet_hive` in `data/buildings.json`): two nests for each 512 by 512 blocks of map
   (four on the default map) lie in the forests, spread like any lair (100 from every start, 40 from every other lair and
@@ -4158,10 +4284,12 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   - **Taking root** (`"rooted"`, `UnitDef.Rooted`, `CombatSystem.TakenRoot`): a treant that has not moved since its last
     once-a-second look has taken root, and heals 3% of its hit points a second even in a fight (or the usual rate out of
     the fight, if faster). One that is walking, chasing or being pushed does not, so a treant left to hold a gap mends as
-    it holds it. The unit panel says "rooted".
+    it holds it. Its roots are drawn running out from its feet, with green light in them while it mends, and the unit
+    panel says "rooted".
   - **Falling as a tree** (`"fallsAsTree"`, `UnitDef.FallsAsTree`, `SpellSystem.GrowTreeAt`): where a treant dies a
     full-grown tree springs up on the tree-grid square it lay on, as Grow Forest grows one, if that square has room (no
-    building, water, unit or anything else in the way). The fallen are cover for archers and a screen in the way, and
+    building, water, unit or anything else in the way); where only units stand on it (riders crowding round the treant
+    they cut down), it springs up once they move off, if within 10 seconds (`CombatSystem.FallenWait`). The fallen are cover for archers and a screen in the way, and
     wood for the workers.
 - **Forest veil** (`elf_veil`, 50 wood and 40 food, needs Archery; the `veil` tech effect with a `radius`,
   `CombatSystem.Veil.cs`): the glade folk learn to stand as still as the trees. Once researched, a unit of theirs
@@ -4232,7 +4360,8 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   free and **cannot be rooted again for 8 seconds** from the bolt, so one druid cannot pin one foe for good. Machines,
   ships, heroes, illusions, units aboard and anything standing with its feet in water are not held. A druid behind the
   archers slows the head of a charge for them to shoot at, and holds a fleeing rider for the wardens to catch. The game
-  draws a rooted unit sunk to the ankles and twisting to tear free, and its panel says "held by grasping roots".
+  draws the roots coming up round the unit and winding up its legs while it hauls and hacks at them, breaking as it
+  tears free, and its panel says "held by grasping roots".
 - **Far shot** (`elf_far_shot`, 40 food and 60 wood, 40 seconds, needs Forest veil and Archery; the `far_shot` tech
   effect with a `unit`, `range` and `percent`, `CombatSystem.FarShot.cs`, `FarShotTests`): the elf archers learn to read
   the wind over a long flight. Once researched, an elf archer's arrow that lands on an enemy unit (not stopped by a
@@ -4293,6 +4422,10 @@ hard to bring down, and an enemy that kills one of theirs pays for it for the re
   - The **runesmith** (caster, 60 hit points) hurls rune-struck stones (9 crushing damage at 7 blocks, splashing) and
     casts Earth Wall and Chasm (see [Terrain magic](#terrain-magic)), but not Ice Bridge or Grow Forest. 50 food and
     30 stone; needs Basic magic.
+- **Hearth-runes** (`"wellspring"` in `data/factions.json`, `FactionDef.Wellspring`, `EconomySystem.StepWellspring`, as
+  the Fey's; `EarlyFactionTests`): a trait of theirs from the start. The runes cut in the hearthstone of every finished
+  town hall of theirs give them **1 mana every 4 seconds** (15 a minute), a quarter of a crystal shrine, so their
+  runesmiths carve a rune now and then before any crystal comes home from the deep. A shrine still gives far more.
 - **Born miners**: with Better tools, Dwarf workers sound the ground (prospecting) in 6 seconds, quicker than a foreman,
   and 16 columns round them instead of 12; they fell trees as the Orcs' and Deepfolk's workers do.
 - **Stonework** (`stonework` in `data/buildings.json`): the wall tool lays dwarf stonework where everyone else lays a
@@ -4405,7 +4538,8 @@ hard to bring down, and an enemy that kills one of theirs pays for it for the re
   great work, the **Mountain King's hall** (see [Ascendancy and great works](#ascendancy-and-great-works)). With their
   soldiers the Dwarves hack the dusk tree down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
-Computer players play the Dwarves as a balanced faction: they wall their town with stonework (the wall tool's building,
+Computer players play the Dwarves as a balanced faction. They leave out Horse breeding (the ironshield stands in for the
+rider) and any other tech of everyone's that opens nothing they can use (`AiPlayer.Brood.cs`, `HasNoUse`), and they wall their town with stonework (the wall tool's building,
 `AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder, Staggering blows, Braced crossbows, Tunnel fighters, Deep-hewn stone, Giant-slayers, Avenge the fallen, Bring down the roof and Runes of warding, after their other techs, and with fog of
 war on they see the units that bear them a grudge. At every level their ready runesmiths with the mana carve a rune of
 warding under their own soldiers in a fight within range, on the spot that wards the most of them, if at least 3
@@ -4597,6 +4731,11 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   - The **shadow caster** (caster, 45 hit points) hurls bolts of shadow (9 crushing damage at 8 blocks) that curse
     whoever they strike with dread: each that lands takes 8 morale, as a hornet's sting (`fear`). No terrain magic.
     50 food and 20 wood; needs Basic magic.
+- **The hidden shrine** (`"wellspring"` in `data/factions.json`, `FactionDef.Wellspring`, `EconomySystem.StepWellspring`,
+  as the Fey's; `EarlyFactionTests`): a trait of theirs from the start. A shrine to the shadow hidden under every
+  finished town hall of theirs gives them **1 mana every 4 seconds** (15 a minute), a quarter of a crystal shrine, so
+  their shadow casters have a step, a pall or a curse now and then before any crystal comes home. A shrine still gives
+  far more.
 - **Hiding** (`"camouflage"`, `UnitDef.Camouflage`): a shinobi or kunoichi standing still (no order to go anywhere, no
   job, nothing to fight, no attack, attack-move, patrol or guard order, not running, not aboard a ship) is hidden, as a
   Reptilian lying in the water (`CombatSystem.Hiding`, `Lurking`): with fog of war on, its enemies see it only within 3
@@ -4780,7 +4919,8 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   or in a pen it cannot cast. The game draws the pall as a heap of near-black voxel puffs (`SmokeRenderer.cs`), a unit's
   panel says "blinded by the dark", and while you pick the spot the hint says why a spot will not do. Computer players
   at every level have each ready caster with the mana cast it on the rival archers and casters they see within its
-  range, on the spot that blinds the most of them, if at least 2 (`AI/AiPlayer.Darkness.cs`, `DarkLeast`), and
+  range, on the spot that blinds the most of them, if at least 2 (`AI/AiPlayer.Darkness.cs`, `DarkLeast`; with mana to
+  spare, 1, or a crowd of 3 rival soldiers of any kind, see "Mana to spare" in the Fey's section), and
   research it after Plague. Every number is a first guess to be tuned in playtests.
 - **Curse of ruin** (`kage_curse`, after Blinding dark; the `curse` tech effect, `Units/CombatSystem.Curse.cs`,
   `CurseTests`; numbers in `curse` in `data/roles.json`): the design doc's shadow casters who "curse buildings". A ready
@@ -4799,7 +4939,7 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   (`SmokeRenderer.cs`), its panel says "Cursed" and for how long, and while you pick the building the hint says why one
   will not do. Computer players at every level have each ready caster with the mana curse the rival building within its
   reach that the most of their fighting units stand at (within 2 columns), if at least 2 (`AI/AiPlayer.Curse.cs`,
-  `CurseLeast`), and research it after Caltrops. Every number is a first guess to be tuned in playtests.
+  `CurseLeast`; with mana to spare, 1), and research it after Caltrops. Every number is a first guess to be tuned in playtests.
 - **Hidden villages** (`"hiddenVillage": 5` in `data/factions.json`, `FactionDef.HiddenVillage`;
   `VisionSystem.Villages.cs`): a trait of the clan's from the start, not a tech. With fog of war on, a rival does not see
   a building of theirs, finished, a site or a plan, even where its columns are in the rival's sight, until the rival has
@@ -4848,7 +4988,7 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
 Computer players go by hidden villages as anyone does: they know only the buildings they have found. From Easy up,
 while a rival plays Clan Kage under fog of war, a scout looking for its town goes right up to each place it looks at
 (within 8 columns, half the scouting grid) instead of being done with it once it has seen it from afar, and every place
-it passes that near on the way is done too (`AiPlayer.RivalHides`, `HiddenLook`, `PassBy`). Computer players play Clan Kage as a waves faction. They leave out Horse breeding (the shinobi stands in for the rider;
+it passes that near on the way is done too (`AiPlayer.RivalHides`, `HiddenLook`, `PassBy`). On Hard, a wave looking for the rest of a hidden town goes the same way (`AiPlayer.WaveLooked`): a place is done once the wave is within 8 columns of it, or within 21 with most of the wave standing idle (as near as it can get), and every place it passes that near is done too. Before, a place it saw from afar was done for the next step but not for its choice of where to look, and the wave turned back to the same place for the rest of the match (issue #614, seed 4 of `ai-ffa.sh`). Computer players play Clan Kage as a waves faction. They leave out Horse breeding (the shinobi stands in for the rider;
 `AI/AiPlayer.Brood.cs`, `HasNoUse`), research Strike from the shadows early, right after Lurkers' strike in the order
 (after Archery), so the clan's soldiers waiting at home strike first out of hiding, and Smoke bombs and Shadow step
 after their other techs, then Saboteurs, Wall climbing and Plague (their shadow casters' bolts then carry it with no more said). From Easy up, a wave within siege reach of its target that
@@ -4975,8 +5115,17 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
   (`SmokeRenderer.cs`) and each sleeper lying on its side where it fell (`UnitRenderer.cs`), a unit's panel says
   "asleep under a fey spell" and for how long, and while you pick the spot the hint says why a spot will not do. Computer
   players at every level have each ready enchanter with the mana cast it on the rival soldiers they see within its range,
-  on the spot that catches the most of them, if at least 3 (`AI/AiPlayer.Slumber.cs`, `SleepLeast`), and research it after
-  Moonlit revels. Every number is a first guess to be tuned in playtests.
+  on the spot that catches the most of them, if at least 3 (`AI/AiPlayer.Slumber.cs`, `SleepLeast`; with mana to spare,
+  2). With none in range
+  but such a bunch up to 12 columns further (`SleepStep`), the enchanter steps up to the edge of its range of them (at most
+  once every 3 seconds; neither its rally point nor growing a grove calls it back meanwhile) and casts once there. From
+  Easy up they research Glamour and then Enchanted sleep out of turn, right after their first two techs, once they have 2
+  enchanters and 100 mana (`AiPlayer.CasterSpells`, `SpellCasters`, `SpellMana`; the same goes for the Dwarves' runes of
+  warding and Clan Kage's shadow step, darkness and curse, and, whatever their mana, for the Elves' Grasping roots,
+  `CasterArts`). A spell whose techs before it are not researched yet brings in the first of them it can research
+  (Basic magic, the Book of Grudges, Shadow step) instead: they start with their casters, but came to Basic magic late
+  in the match or never, so the spells behind it never came either (issue #723). Before that they research it after Moonlit revels. Every number is a first
+  guess to be tuned in playtests.
 - **Faerie fire** (`fey_faerie_fire`, 50 food and 40 wood, 40 seconds, after Glamour; the `faerie_fire` tech effect,
   `Units/CombatSystem.FaerieFire.cs`, `FaerieFireTests`; numbers in the effect in `data/techs.json`): the wisps'
   witchfire clings. A wisp's spark that lands on another player's unit (not a splash, not one a shield stops) outlines it
@@ -5056,6 +5205,21 @@ it that stand by one of their fairy rings take the paths to their finished ring 
 32 columns of it; their defence then sends them at it (`AI/AiPlayer.FairyPaths.cs`). They train wisps and enchanters only with the mana
 for them (`Weight` in `AiPlayer.Smart.cs`; the Classic level's barracks choice too), and the town governor likewise.
 All numbers are first guesses to be tuned in playtests.
+
+**Mana to spare** (`AI/AiPlayer.Surplus.cs`, `SurplusTests`; issue #734). The Fey and Clan Kage banked 600 to 900 mana a
+match because their spells waited for a fight shaped just right. A computer player, at every level, with at least 250
+mana in hand (`RichMana`) spends it more freely:
+- a pall of darkness goes on a single rival shooter, or on a crowd of 3 rival soldiers of any kind (`RichDarkCrowd`;
+  the pall counts as shadow, so the clan fights in it as at night and the blinded rivals fight only who is beside them);
+- a curse of ruin goes on a rival building that even one of its fighters stands at;
+- an enchanted sleep is cast on 2 rival soldiers (`RichSleepLeast`) rather than 3;
+- an enchanter weaves its illusions once a rival soldier is within 16 columns (`RichGlamourClose`) rather than 10;
+- a shadow caster with such a pall or curse up to 12 columns past its reach (`CastStep`) steps up to the edge of its
+  reach (at most once every 3 seconds, as an enchanter does for a sleep) and casts once there;
+- from Easy up, the barracks weighs the units paid in mana (wisps, wild huntsmen; casters aside, which it keeps a set
+  number of) at 150% (`RichManaPercent`).
+
+Below 250 mana it casts as before.
 
 ## The Gravebound
 
@@ -6424,7 +6588,16 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   4 columns further back; a scout gives a place up after 4 stops. With fog of war on it looks at the town
   again every 3 minutes while no wave is out. Its barracks weigh what to train by the soldiers it has seen: much more of the roles
   strong against them, less of the roles they are strong against, a few sappers for each wave and at
-  most two siege units. Its first wave waits until 5 minutes (meeting the classic player's 3-minute wave
+  most two siege units. It keeps casters (issue #729, `AI/AiPlayer.Casters.cs`, `AiCasterTests`), of the kinds its faction starts with (mages
+  or its own; healers, which cast nothing, are weighed as before, `KeptCaster`): once they have a use
+  (100 mana in hand, `SpellMana`, or a tech of theirs researched), a barracks keeps 2 of them in its army, one more for every
+  8 soldiers past 16, up to 4 (`CastersWanted`), and while it has fewer a caster weighs 48 at the barracks
+  (`CasterWeight`), so the fallen are trained again, but at most one every 90 seconds (`CasterRetrainTicks`: retraining
+  each at once, where casters kept falling, took the push out of its waves); with fewer than 2 of its starting casters left and the mana for
+  them (or the Elves' Grasping roots to learn) it researches Basic magic, which every caster needs, out of turn, right
+  after its first two techs, and its casters' techs come before the discovery techs there.
+  Before, it never trained casters past its starting ones, and banked hundreds of mana with nobody to spend it.
+  Its first wave waits until 5 minutes (meeting the classic player's 3-minute wave
   at home, by the town hall, wins that fight), and a wave sets out when big enough and not much weaker
   than the enemy army it knows of, or small when it is twice as strong. A wave marches in formation
   (melee in front, ranged behind) to a line 24 columns short of its target, then attacks. A wave that
@@ -6554,9 +6727,21 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   - With the rival town it would attack more than 620 columns off (the large map), a lair within 64 columns of the
     straight way there, short of that town, is in its hunting parties' reach however far from home (see "Hunting
     parties"): it clears the shade stalkers' dens in the wilds between the towns before they grow.
-  - In a free-for-all with two or more rivals left, a wave that has razed every rival building it knew of and goes
-    looking for the rest searches the ground within 96 columns of each of its guesses at a rival's town (the places
-    across the map from its own) before anywhere else, not the ground round the last town it razed.
+  - In a free-for-all (two or more rivals at the start, however many are left), a wave that has razed every rival
+    building it knew of and goes looking for the rest searches the ground within 96 columns of each of its guesses at a
+    rival's town (the places across the map from its own) before anywhere else, not the ground round the last town it
+    razed: the ground within 48 columns of every guess first, then the rest (before, it searched all the ground round
+    one guess, a town razed by another rival, for ten minutes before it looked round the next, on seed 2). A guess within 96 columns of a town hall it knew of whose owner is out of the match is that rival's town and
+    is passed over (unless every guess is), and once a rival is out the search no longer starts from the last building
+    of theirs it saw. Before, with one rival left, the Orcs on seed 1 of `ai-ffa.sh` searched the far side of the map
+    round the Deepfolk's razed town for half an hour while the Elves stood on their own coast.
+  - On Hard, a wave out on a rival building that has stopped short of it, most of it standing idle more than 14 and no more
+    than 36 columns off (as near as it can get), with a wall, gate or tower of theirs it knows of within 16 columns of
+    it, is sent at the building itself rather than on
+    at its door again: those that cannot get to it break through the wall on the way (see "Walls and gates"), and its
+    catapults, tunnels, ladders and climbers carry on as they would at the target; the idle are sent again every 5
+    seconds (`AI/AiPlayer.Breach.cs`, `BreakThrough`). Before, waves of 150 and 220 stood at the last town's wall for
+    the last ten minutes of seeds 2 and 8 of `ai-ffa.sh` (issue #614).
   - A wave on its way that has got no nearer the building it goes for in 4 minutes, with no rival soldier within 20
     columns of it, gives up and comes home (`WaveStuckTicks`, test in `AiReserveTests`): it stands where it cannot walk on
     from. In a free-for-all a wave of 180 stood idle on a plateau 199 columns short of a walled town for 12 minutes, fed
@@ -7987,8 +8172,9 @@ cannot change a normal match, a computer players' match or the determinism check
   runs out and would flood the land.
 - **Units**: heal (full health, wounds and bleeding gone, morale back), kill (as by falling ground: they
   fall and bleed, and nobody gets the kill), remove, bleed (bleeding from the legs for 12 seconds), wound (down
-  to a fifth of their hit points, not bleeding) or season (the most experience there is) the selected units, anyone's; and play the other side (with fog
-  of war off).
+  to a fifth of their hit points, not bleeding), break (brought down to 1 hit point and routing, to be taken prisoner),
+  frighten (all their morale gone, unhurt: they break and run by the rules, and rally) or season (the most experience
+  there is) the selected units, anyone's; and play the other side (with fog of war off).
 - **World**: the weather (for four hours) and the time of day, with day and night on; 1000 more of every
   good, or every tech, for either side.
 - **Cheats**, for either side: instant building (sites go up at once, with or without workers), instant

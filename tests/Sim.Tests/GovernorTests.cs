@@ -154,7 +154,8 @@ public class GovernorTests
         sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Defence));
         RunFollowingAdvice(sim, 12 * 60 * Tps);
         Assert.Equal(4, Count(sim, 0, BuildingKind.Tower, built: true));
-        Assert.Equal(1, Count(sim, 0, BuildingKind.Barracks, built: true));
+        // One barracks, and a War town (AutomationSystem.GovernorSpeciality.cs) may have grown a second by now.
+        Assert.InRange(Count(sim, 0, BuildingKind.Barracks, built: true), 1, 2);
         int cx = hall.X + hall.Def.SizeX / 2, cz = hall.Z + hall.Def.SizeZ / 2;
         var corners = sim.Buildings.All.Where(b => b.Owner == 0 && b.Def.IsTower)
             .Select(b => (Math.Sign(b.X + b.Def.SizeX / 2 - cx), Math.Sign(b.Z + b.Def.SizeZ / 2 - cz))).ToHashSet();
@@ -304,7 +305,8 @@ public class GovernorTests
             && sim.Content.Units[sim.Units.Def[i]].Role is not (UnitRole.Worker or UnitRole.Hauler)), 0, AutomationSystem.GrowthGuard);
         AssertRoomToGrow(sim, 0);
         var hall = sim.Economy.TownHall(0)!;
-        Assert.NotEqual(PlaceResult.Blocked, sim.Economy.CanUpgrade(hall));
+        // Its hall has room to grow (or is growing already: with no food piled up, a staffed town gets there by minute 10).
+        Assert.True(hall.Upgrade != null || sim.Economy.CanUpgrade(hall) != PlaceResult.Blocked, "room for the hall to grow");
         Assert.Contains(given, g => g.Command is AutomateCommand);
         Assert.Contains(given, g => g.Command is TrainCommand { Unit: "worker" });
     }

@@ -11,7 +11,9 @@ namespace Rts.Sim.Automation;
 /// - A quarry, for any focus, once the player has <see cref="QuarryWorkers"/> workers, has less than
 ///   <see cref="QuarryStone"/> stone in store and no quarry for stone in the settlement. It is placed like any
 ///   other building (see <see cref="Wanted"/>), and the automatic workers work it when stone is what they are
-///   short of.
+///   short of. While the town saves for an upgrade short of stone and every quarry it has is fully worked, it puts
+///   up another, up to <see cref="GoalQuarries"/> and while all their places come to no more than a third of its workers (issue #726: on seed 9 a great hall took six and a half minutes to
+///   save 106 stone with three quarrymen while fifteen farmers piled up food and no stone lay in reach).
 /// - A wall with gates, for a Defence governor, once nothing else is wanted (its barracks and watchtowers are up)
 ///   and the player has <see cref="WallWorkers"/> workers. The wall runs along a square <see cref="WallRing"/>
 ///   columns out from the middle of the hall, just outside the settlement, so nothing the governor builds stands
@@ -30,6 +32,8 @@ public sealed partial class AutomationSystem
     public const int QuarryWorkers = 8;
     /// <summary>A governor puts up a quarry when the player has less stone than this in store.</summary>
     public const int QuarryStone = 40;
+    /// <summary>Most quarries for stone a governor puts up in a town saving for an upgrade short of stone.</summary>
+    public const int GoalQuarries = 3;
     /// <summary>Workers the player has before a Defence governor walls the town.</summary>
     public const int WallWorkers = 12;
     /// <summary>Columns (along each axis) from the hall's middle to a Defence governor's wall: just outside the settlement.</summary>
@@ -69,8 +73,37 @@ public sealed partial class AutomationSystem
     }
 
     /// <summary>True if the settlement wants a quarry for stone (see the summary above).</summary>
-    private bool WantsQuarry(int p, Stats s, int cx, int cz) =>
-        s.Workers >= QuarryWorkers && s.Stock[(int)Good.Stone] < QuarryStone && !HasQuarryNear(p, Good.Stone, cx, cz, GovernFar);
+    private bool WantsQuarry(int p, Stats s, int cx, int cz, int stoneWanted = 0)
+    {
+        int stone = s.Stock[(int)Good.Stone];
+        if (s.Workers < QuarryWorkers || stone >= Math.Max(QuarryStone, stoneWanted)) return false;
+        int n = StoneQuarries(p, cx, cz, out bool free, out int slots);
+        // Another only while the town could staff it and still keep two thirds of its workers at other work.
+        return n == 0 || stone < stoneWanted && !free && n < GoalQuarries && slots + QuarrySlots(p) <= s.Workers / 3;
+    }
+
+    /// <summary>Places at the quarry for stone the player would build, or 0 if they can build none.</summary>
+    private int QuarrySlots(int p) => QuarryFor(p, Good.Stone)?.WorkerSlots ?? 0;
+
+    /// <summary>
+    /// The player's quarries for stone (built or being built) in the settlement at (cx, cz), and whether any of them is
+    /// still going up or has a free place.
+    /// </summary>
+    private int StoneQuarries(int p, int cx, int cz, out bool free, out int slots)
+    {
+        long r2 = 4L * GovernFar * GovernFar;
+        int n = 0;
+        free = false;
+        slots = 0;
+        foreach (var b in Buildings.All)
+        {
+            if (b.Owner != p || !b.Def.IsQuarry || b.Planned || !Gives(b.Def, Good.Stone) || b.CentreDistance2(cx, cz) > r2) continue;
+            n++;
+            slots += b.Def.WorkerSlots;
+            if (!b.Active || _working.GetValueOrDefault(b.Id) < b.Def.WorkerSlots) free = true;
+        }
+        return n;
+    }
 
     /// <summary>
     /// A Defence governor's wall: lays the first side (toward the threat first) that has open columns, if the

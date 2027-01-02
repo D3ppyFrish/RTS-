@@ -425,7 +425,16 @@ public partial class DetailedUnits
             j.ClawSwingL = Mix(j.ClawSwingL, 0.35f + 0.3f * shake, f);
             j.ClawSwingR = Mix(j.ClawSwingR, 0.35f - 0.3f * shake, f);
         }
+        if (m.Fright.Any && m.Death == null) PanicCrawler(rig, in m, leg, time, id, ref j, ref feel);
+        if (m.Snare.Any && m.Death == null) SnareCrawler(rig, in m, leg, time, id, ref j);
+        if (m.Burn.Fire > 0f && m.Death == null) BurnCrawler(rig, in m, leg, time, id, ref j);
+        if (m.Death == null)
+        {
+            if (m.Molt > 0f && m.Shell <= 0f) MoltCrawler(c, in m, time, id, ref j, ref feel);
+            if (m.Sprung > 0f) SpringCrawler(c, in m, time, id, ref j, ref feel);
+        }
         if (m.Death is { } death) DyingCrawler(c, death, id, ref j, ref feel);
+        if (m.Down is { } felled) DownCrawler(felled, time, id, ref j, ref feel);
         if (Bend) Exercise(c, time, ref j);
         if (Splay > 0f) j.Spread += Splay;
     }
@@ -513,6 +522,8 @@ public partial class DetailedUnits
     public int CrawlerLegs { get; private set; }
 
     private int _crawlersNow, _crawlerLegsNow;
+    /// <summary>How big (of itself) the one being placed is.</summary>
+    private float _crawlerSize = 1f;
     private long _crawlerSteps, _crawlerBlows, _crawlerFalls, _crawlerFeetDown, _crawlerFeetUp;
 
     /// <summary>
@@ -542,7 +553,8 @@ public partial class DetailedUnits
         if (!again) puppet.Phase = Mathf.PosMod(puppet.Phase + m.Speed * _delta * MathF.Tau / pace.Stride, MathF.Tau);
         float stride = Math.Clamp(m.Stride, 0f, 1f);
         bool walking = m.Death == null && stride > 0.5f && m.Speed > 0.05f;
-        if (!again)
+        if (!again) CountHive(puppet, in m);
+        if (!again && m.Shell <= 0f)
         {
             _crawlersNow++;
             _crawlerLegsNow += c.Leg.Length;
@@ -555,6 +567,16 @@ public partial class DetailedUnits
         var feel = Feel.Alive;
         (feel.Arms, feel.ArmsDamp) = (11f, 0.4f);
         AimCrawler(rig, c, in m, time, id, puppet.Phase, in pace, ref want, ref gait, ref feel);
+        if (m.Shell > 0f)
+        {
+            gait = default;
+            ShellCrawler(c, in m, time, id, ref want, ref feel);
+        }
+        // Into its shell as it splits, all at once: the shell itself hides it.
+        if (m.Molt > MoltSplit && puppet.Molted <= MoltSplit) fresh = true;
+        if (!again) puppet.Molted = m.Molt;
+        if (m.Death == null) pos.Y += SprungHeight(c, m.Sprung);
+        _crawlerSize = m.Shell > 0f || m.Death != null ? 1f : MoltSize(m.Molt);
         if (fresh)
         {
             // Not drawn last frame (new, or back in view): it takes up its pose as it is.
@@ -574,6 +596,7 @@ public partial class DetailedUnits
             for (int k = 0; k < CrawlerPose.Count; k++) to[k] += add[k] * alive;
         }
         if (!again) CountMove(puppet, in m);
+        _kick = KickOf(in m, time, id);
         PlaceCrawler(rig, c, level, pos, yaw, team, in pose, in puppet.CrawlerVel, puppet.Phase / MathF.Tau, stride * alive, in pace, m.Death, id, walking && !again, again ? null : puppet);
     }
 
@@ -606,6 +629,7 @@ public partial class DetailedUnits
             float land = StaggerSeconds + FallSeconds;
             twitch = Seg(since, land, land + 0.15f) * (1f - Seg(since, land + 0.3f, land + TwitchSeconds));
         }
+        if (_crawlerSize != 1f) root.Scale(_crawlerSize);
         int parts = rig.Roles.Length, legs = c.Leg.Length;
         Span<M3> turn = stackalloc M3[parts];
         Span<Vector3> joint = stackalloc Vector3[parts];
@@ -683,7 +707,15 @@ public partial class DetailedUnits
             {
                 // Limp: hanging from the body, folded in over its belly, knees out; a last few twitches once it is down.
                 float fold = Math.Clamp(j.Curl + 0.16f * twitch * MathF.Sin(since * (21f + 3f * k) + k * 2.3f), 0f, 1f);
-                var way = new Vector3(-c.Side[k] * Mix(0.1f, 0.75f, fold), -1f, 0.3f * (leg.End.Z - leg.Root.Z) / (leg.L1 + leg.L2)).Normalized();
+                float fore = 0.3f * (leg.End.Z - leg.Root.Z) / (leg.L1 + leg.L2);
+                if (_kick.K > 0f)
+                {
+                    // On its back but alive, it claws at the air, every leg in its own time.
+                    float beat = _kick.Time * 16f + k * 2.3f;
+                    fold = Math.Clamp(fold + _kick.K * (0.42f * MathF.Sin(beat) - 0.3f), 0f, 1f);
+                    fore += 0.45f * _kick.K * MathF.Cos(beat);
+                }
+                var way = new Vector3(-c.Side[k] * Mix(0.1f, 0.75f, fold), -1f, fore).Normalized();
                 var hang = top + body.Of(way) * ((leg.L1 + leg.L2) * Mix(0.95f, 0.5f, fold));
                 foot = foot.Lerp(hang, loose);
                 pole = pole.Lerp(new Vector3(c.Side[k], -0.25f, 0f), loose).Normalized();
@@ -734,6 +766,7 @@ public partial class DetailedUnits
         {
             var m = root.Times(turn[p]);
             var o = at + root.Of(joint[p]);
+            if (_gore.Any) _stain = StainOf(c.Kind[p] is CrawlerBone.Head, c.Kind[p] >= CrawlerBone.Claw, in _gore, _goreOf, p);
             if (level.Skinned)
             {
                 var q = Quaternion.Identity;
@@ -755,6 +788,7 @@ public partial class DetailedUnits
                 Write(level.Parts[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, team);
                 if (level.Shadow != null) Write(level.Shadow[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, team);
             }
+            _stain = Vector3.Zero;
         }
     }
 

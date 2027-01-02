@@ -95,10 +95,12 @@ public static class LowPolyFoliage
     private static bool IsWood(BlockType t) => BlockInfo.IsTrunk(t) && t != BlockType.MushroomStem;
 
     /// <summary>Leaves drawn as clumps (not a giant mushroom's cap).</summary>
-    private static bool IsCrown(BlockType t) => IsTree(t) && !BlockInfo.IsTrunk(t) && t != BlockType.MushroomCap;
+    internal static bool IsCrown(BlockType t) => IsTree(t) && !BlockInfo.IsTrunk(t) && t != BlockType.MushroomCap;
 
     /// <summary>Blocks a side of the cells a crown is gathered in: each cell with leaves in it is one clump.</summary>
-    private const int Clump = 4;
+    internal const int Clump = 4;
+    /// <summary>The fewest leaves in a cell that are drawn at all.</summary>
+    internal const int LeastLeaves = 3;
 
     /// <summary>
     /// Trunks and branches: a six-sided post through each block of wood, its rings shared with the blocks above
@@ -445,7 +447,7 @@ public static class LowPolyFoliage
                 int k = KindSlot(t);
                 if (++kinds[k] > best) { best = kinds[k]; kind = t; }
             }
-            if (n < 3) continue;
+            if (n < LeastLeaves) continue;
             var c = sum / n;
             var spread = sq / n - c * c;
             var r = new Vector3(Mathf.Sqrt(Mathf.Max(spread.X, 0)), Mathf.Sqrt(Mathf.Max(spread.Y, 0)), Mathf.Sqrt(Mathf.Max(spread.Z, 0)));

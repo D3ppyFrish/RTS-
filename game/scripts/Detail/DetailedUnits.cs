@@ -205,6 +205,8 @@ public partial class DetailedUnits : Node3D
     private sealed class Rig
     {
         public required Role[] Roles;
+        /// <summary>Whether it is a model with what it holds taken out of its hands (<see cref="BareHands"/>).</summary>
+        public bool Bare;
         /// <summary>The model it is of: the same for a unit's own and for that with its hands empty (<see cref="BareHands"/>).</summary>
         public string Model = "";
         /// <summary>Pivots in metres.</summary>
@@ -426,6 +428,7 @@ public partial class DetailedUnits : Node3D
         if (rig != null)
         {
             rig.Model = bare ? model[..^BareHands.Length] : model;
+            rig.Bare = bare;
             rig.Body = Array.IndexOf(rig.Roles, Role.Body);
             rig.HasWeaponArm = Array.IndexOf(rig.Roles, Role.ArmB) >= 0;
             int free = Array.IndexOf(rig.Roles, Role.ArmA);
@@ -482,10 +485,14 @@ public partial class DetailedUnits : Node3D
     {
         Drawn = 0;
         DrawnFine = 0;
-        _washedNow = _asleepNow = 0;
+        _washedNow = _asleepNow = _shellsNow = 0;
+        _bloodiedNow = _redBladesNow = _limpingNow = _clutchingNow = 0;
+        Stumps.Clear();
         _delta = Math.Clamp(delta, 0.0001f, 0.1f);
         _frameNo++;
         Shafts.Clear();
+        Tied.Clear();
+        TakenRoot.Clear();
         BeginBeasts();
         BeginCrawlers();
         BeginSerpents();
@@ -564,7 +571,7 @@ public partial class DetailedUnits : Node3D
         buf[o + 4] = m10; buf[o + 5] = m11; buf[o + 6] = m12; buf[o + 7] = oy;
         buf[o + 8] = m20; buf[o + 9] = m21; buf[o + 10] = m22; buf[o + 11] = oz;
         buf[o + 12] = 1; buf[o + 13] = 1; buf[o + 14] = 1; buf[o + 15] = 1;
-        buf[o + 16] = tint.R; buf[o + 17] = tint.G; buf[o + 18] = tint.B; buf[o + 19] = _wash;
+        buf[o + 16] = tint.R + _stain.X; buf[o + 17] = tint.G + _stain.Y; buf[o + 18] = tint.B + _stain.Z; buf[o + 19] = _wash;
     }
 
     // ---- Models -------------------------------------------------------------------------------------

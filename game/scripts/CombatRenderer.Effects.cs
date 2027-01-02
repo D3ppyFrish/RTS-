@@ -379,7 +379,7 @@ void fragment() {
         $"mana_casts={_spells?.Casts.Found ?? 0} casts_drawn={_castsDrawn} " +
         $"held_arrows={_held[(int)Detail.DetailedUnits.Shaft.Arrow]} held_bolts={_held[(int)Detail.DetailedUnits.Shaft.Bolt]} " +
         $"held_darts={_held[(int)Detail.DetailedUnits.Shaft.Dart]} bowstrings={_held[(int)Detail.DetailedUnits.Shaft.String]} " +
-        TreeCuts.Describe() + " " + DescribeCombos() + " " + DescribeTeamwork() + " " + TrollLooks + " " + DescribeCollapses() + " " + DescribeBossFalls();
+        TreeCuts.Describe() + " " + DescribeCombos() + " " + DescribeTeamwork() + " " + DescribeCharges() + " " + TrollLooks + " " + DescribeCollapses() + " " + DescribeBossFalls();
 
     /// <summary>Lets the effects ask where a unit's staff or blade is as drawn (see <see cref="UnitRenderer.WeaponTip"/>).</summary>
     public void Follow(UnitRenderer units) => _units = units;
@@ -630,6 +630,7 @@ void fragment() {
         DrawLoaded();
         DrawPowers(); // faction powers coming down and landing (CombatRenderer.Powers.cs)
         DrawTrolls(now); // firebrands, seared trolls, trolls' wounds closing and the bridge's toll changing hands (CombatRenderer.Trolls.cs)
+        DrawReserves(); // armies' reserves going round the enemy and falling on them (CombatRenderer.Reserve.cs)
         DrawCovens(); // witch covens brewing, their curses landing and lying on towns, the hexed (CombatRenderer.Coven.cs)
         DrawColossi(); // colossi coming and toppling (CombatRenderer.Colossi.cs)
         DrawBossFalls(alpha); // bosses brought down: shock, dust, debris, what they are made of (CombatRenderer.BossFalls.cs)
@@ -639,6 +640,13 @@ void fragment() {
         DrawBossMoves(); // bosses' warning rings, their moves landing, and a boss cracked open (CombatRenderer.Bosses.cs)
         DrawThrows(); // the boulders and the fire their moves throw (CombatRenderer.Throws.cs)
         DrawOozes(); // the steam and fire off an ooze burning away (CombatRenderer.Oozes.cs)
+        DrawDowns(); // the dust of those knocked off their feet (CombatRenderer.Downs.cs)
+        DrawPanic(); // and of those running for their lives (CombatRenderer.Panic.cs)
+        DrawHive(); // the hive bursting out of the ground and out of its shells (CombatRenderer.Hive.cs)
+        DrawArrivals(); // the dead and the trees that wake climbing out of the ground, the light up one that evolves (CombatRenderer.Arrivals.cs)
+        DrawRooting(); // the roots of treants that stand their ground (CombatRenderer.Rooting.cs)
+        DrawSnares(); // the silk, the roots and the sand that have hold of someone (CombatRenderer.Snares.cs)
+        DrawBurns(); // the flames on those on fire, their smoke and light (CombatRenderer.Burns.cs)
         DrawBurrows(); // the dust of burrowers digging, ploughing and bursting up (CombatRenderer.Burrows.cs)
         DrawRelicPowers(); // hero relics' quakes, wards, war horns and shrouds (CombatRenderer.Relics.cs)
         DrawTeamwork(now); // soldiers teaming up on combo moves: cover, checks, pincers, finishers (CombatRenderer.Teamwork.cs)

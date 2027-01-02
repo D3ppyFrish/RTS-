@@ -82,6 +82,8 @@ namespace Rts.Game;
 ///                        N waves are beaten
 ///   untilbuilt [upgrades]  wait (up to 3600 frames) until none of your buildings is a site still being built (plans
 ///                        not yet started do not count; with upgrades, none being made into the next of its kind)
+///   untilcoming door|grave|evolved|aboard|ashore|back [N]   wait (up to 1800 frames) until N units (1) have been drawn on their way
+///                        out of a door or a grave, changing, or jumping aboard or ashore (UnitRenderer.Arrivals.cs)
 ///   untilspell rise|fall|open|close [N [FRAMES]]   wait (up to FRAMES frames, 1800 if not given) until the ground
 ///                        magic moves has begun, N times in all (1 if not given), to rise as an earth wall, to fall
 ///                        back as one crumbles, to open as a chasm or to close over one: for a picture of it on its way
@@ -369,7 +371,7 @@ public sealed class InputScript
             }
             case "untilteam":
             {
-                // untilteam KIND [N]: until N (1) combo moves of that kind (cover, check, charge, pincer, finisher) have been made
+                // untilteam KIND [N]: until N (1) combo moves of that kind (cover, check, charge, pincer, finisher; impact, bowled, wheel for cavalry charges) have been made
                 // (CombatSystem.Combos.cs); kill: until a finisher that killed its mark is among those just made.
                 string kind = parts.Length > 1 ? parts[1].ToLowerInvariant() : "finisher";
                 int most = parts.Length > 2 ? Int(parts, 2, 1) : 1;
@@ -386,6 +388,9 @@ public sealed class InputScript
                     "check" => sim.Combat.SpearChecks,
                     "charge" => sim.Combat.CounterCharges,
                     "pincer" => sim.Combat.Pincers,
+                    "impact" => sim.Combat.ChargeImpacts, // a rider's charge landing (CombatSystem.Charges.cs)
+                    "bowled" => sim.Combat.BowledOver,
+                    "wheel" => sim.Combat.Wheels,
                     "kill" => Kills(sim),
                     _ => sim.Combat.ComboFinishers,
                 } >= most;
@@ -881,6 +886,72 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
+            case "untilwound" when parts.Length > 1:
+            {
+                // untilwound bloodied|red|limping|clutching|spurts|necks [N [FRAMES]]: until N units (1) have been drawn at once bloody, with
+                // blood on their blades, limping or holding a wound, or N bad wounds or beheaded necks have spurted, giving up after FRAMES frames.
+                int want = Int(parts, 2, 1);
+                string what = parts[1];
+                _until = () => main.WoundsSeen(what) >= want;
+                _untilWhat = $"{want} wounds ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
+            case "untildown":
+            {
+                // untildown back|face|side|up|killed|now|any [N [FRAMES]]: until N units (1) have been knocked onto their backs, their
+                // faces or their sides (beasts, riders), have got up again, been killed where they lay, or lie there now, giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "any";
+                int want = Int(parts, 2, 1);
+                _until = () => main.DownsSeen(what) >= want;
+                _untilWhat = $"{want} units knocked down ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
+            case "untilpanic":
+            {
+                // untilpanic broke|rallied|cowered|wavered|now [N [FRAMES]]: until N units (1) have been seen to break, to rally, to cower
+                // or to waver, or are running for their lives now (UnitRenderer.Panic.cs), giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "broke";
+                int want = Int(parts, 2, 1);
+                _until = () => main.PanicSeen(what) >= want;
+                _untilWhat = $"{want} units losing their nerve ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
+            case "untilsnared":
+            {
+                // untilsnared web|roots|ice|sand|free|now [N [FRAMES]]: until N units (1) have been seen caught in a web, by roots, in ice
+                // or in quicksand, or coming free of web or roots, or are held now (UnitRenderer.Snares.cs), giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "now";
+                int want = Int(parts, 2, 1);
+                _until = () => main.SnareSeen(what) >= want;
+                _untilWhat = $"{want} units caught ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
+            case "untilcoming":
+            {
+                // untilcoming door|grave|evolved|aboard|ashore|back [N [FRAMES]]: until N units (1) have been drawn starting on their way out of
+                // a door or their graves, changing, or jumping aboard or ashore (UnitRenderer.Arrivals.cs), giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "door";
+                int want = Int(parts, 2, 1);
+                _until = () => main.ComingSeen(what) >= want;
+                _untilWhat = $"{want} units coming ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
+            case "untilburning":
+            {
+                // untilburning caught|out|doused|dead|now [N [FRAMES]]: until N units (1) have been seen catching fire, putting it out,
+                // put out by water or burning to death, or are alight or smoking now (UnitRenderer.Burns.cs), giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "now";
+                int want = Int(parts, 2, 1);
+                _until = () => main.BurnSeen(what) >= want;
+                _untilWhat = $"{want} units on fire ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
             case "untiltail":
             {
                 // untiltail [N [FRAMES]]: until N tails (1) have been shed since the start (CombatSystem.ShedTail.cs), giving up after FRAMES frames.
@@ -936,6 +1007,22 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "untilreserve":
+            {
+                // untilreserve STEP [FRAMES]: until an army of yours has its reserve at that step (trailing, flanking or striking;
+                // ArmySystem.Reserve.cs).
+                var want = parts.Length > 1 ? parts[1] : "striking";
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var a in sim.Armies.All)
+                        if (a.Owner == PlayerControl.LocalPlayer && a.Reserve.ToString().Equals(want, StringComparison.OrdinalIgnoreCase)) return true;
+                    return false;
+                };
+                _untilWhat = $"an army of yours to have its reserve {want}";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "untilrest":
             {
                 // untilrest [FRAMES]: until a soldier of an army of yours rests behind the line, swapped out (ArmySystem.Rotation.cs).
@@ -974,6 +1061,17 @@ public sealed class InputScript
                     _until = () => main.FinaleTime < 0 || main.FinaleTime >= at;
                     _untilWhat = $"the finale at {at}s";
                     _untilLeft = Int(parts, 2, 3600);
+                }
+                return false;
+            case "untilreel" when parts.Length > 1:
+                // untilreel clip|card|done [INDEX] [FRAMES]: waits until the highlights reel shows a clip (or a card) of
+                // that moment (any, without INDEX) or is over (HighlightReel.cs).
+                {
+                    string state = parts[1];
+                    int index = parts.Length > 2 && parts[2] != "-" ? int.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture) : -1;
+                    _until = () => main.Reel is { } r && (state == "done" ? r.Done : !r.Done && r.OnCard == (state == "card") && (index < 0 || r.Index == index));
+                    _untilWhat = $"the highlights reel to show {state} {index}";
+                    _untilLeft = Int(parts, 3, 3600);
                 }
                 return false;
             case "untilend":
@@ -1305,16 +1403,18 @@ public sealed class InputScript
                 return true;
             }
             case "break":
+            case "frighten":
             {
                 // break OWNER: every soldier of that player (by number) broken and running on its last hit point, so the
                 // next enemy blow takes it prisoner (test mode scripts only; Units/PrisonerSystem.cs).
+                // frighten OWNER: their nerve goes, unhurt as they are, and they run by the rules (UnitRenderer.Panic.cs).
                 var sim = main.Sim;
                 if (sim == null || parts.Length < 2) return true;
                 int owner = int.Parse(parts[1], CultureInfo.InvariantCulture);
                 var ids = new System.Collections.Generic.List<int>();
                 for (int i = 0; i < sim.Units.Count; i++)
                     if (sim.Units.Owner[i] == owner && sim.Combat.Soldier(i)) ids.Add(sim.Units.Id[i]);
-                if (ids.Count > 0) sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, ids.ToArray(), SandboxAction.Break));
+                if (ids.Count > 0) sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, ids.ToArray(), parts[0] == "break" ? SandboxAction.Break : SandboxAction.Frighten));
                 return true;
             }
             case "valor":
@@ -1724,6 +1824,73 @@ public sealed class InputScript
                 if (last == null) return true;
                 main.FocusCamera(last.X, last.Z, parts.Length > 4 ? (float?)Float(parts[2]) : null,
                     parts.Length > 4 ? Float(parts[3]) : 0, parts.Length > 4 ? Float(parts[4]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookdown":
+            {
+                // lookdown YAW PITCH DISTANCE: the camera on the body of whoever was knocked off their feet last (UnitRenderer.Downs.cs).
+                main.LookAtDown(Float(parts[1]), Float(parts[2]), Float(parts[3]));
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookpanic":
+            {
+                // lookpanic YAW PITCH DISTANCE: the camera on whoever's nerve broke last (UnitRenderer.Panic.cs).
+                main.LookAtPanic(Float(parts[1]), Float(parts[2]), Float(parts[3]));
+                _waitFrames = 2;
+                return false;
+            }
+            case "looksnared":
+            {
+                // looksnared YAW PITCH DISTANCE: the camera on whoever was caught last (UnitRenderer.Snares.cs).
+                main.LookAtSnared(Float(parts[1]), Float(parts[2]), Float(parts[3]));
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookburning":
+            {
+                // lookburning YAW PITCH DISTANCE [dead]: the camera on whoever caught fire last, or where the last one burnt to death (UnitRenderer.Burns.cs).
+                main.LookAtBurning(Float(parts[1]), Float(parts[2]), Float(parts[3]), parts.Length > 4 && parts[4] == "dead");
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookunit" when parts.Length > 1:
+            {
+                // lookunit UNIT [YAW PITCH DISTANCE]: the camera on the body of the newest unit of that type.
+                if (main.Sim is not { } sim) return true;
+                for (int i = sim.Units.Count - 1; i >= 0; i--)
+                {
+                    if (sim.Content.Units[sim.Units.Def[i]].Id != parts[1]) continue;
+                    main.LookAtBody(i, parts.Length > 4 ? Float(parts[2]) : 30f, parts.Length > 4 ? Float(parts[3]) : 14f, parts.Length > 4 ? Float(parts[4]) : 3f);
+                    _waitFrames = 2;
+                    return false;
+                }
+                GD.PrintErr($"Input script: no {parts[1]} to look at");
+                return true;
+            }
+            case "lookwounded":
+            {
+                // lookwounded [YAW PITCH DISTANCE [OWNER|neck]]: the camera on whoever is hurt the worst (of one player's, given one), a
+                // bleeding one first, or on the neck of whoever's head was struck off last (UnitRenderer.Gore.cs).
+                if (main.Sim is not { } sim) return true;
+                if (parts.Length > 4 && parts[4] == "neck")
+                {
+                    main.LookAtNeck(Float(parts[1]), Float(parts[2]), Float(parts[3]));
+                    _waitFrames = 2;
+                    return false;
+                }
+                int worst = -1, most = 0, of = parts.Length > 4 ? int.Parse(parts[4], CultureInfo.InvariantCulture) : -1;
+                for (int i = 0; i < sim.Units.Count; i++)
+                {
+                    if (of >= 0 && sim.Units.Owner[i] != of || sim.Units.Hp[i] <= 0) continue;
+                    int hurt = sim.Units.Bleeding[i] != 0 ? 1000 : 0, max = Math.Max(1, sim.MaxHpOf(i));
+                    for (int p = 0; p < Body.Parts; p++) hurt += sim.Units.Wound(i, (BodyPart)p) * 100 / max;
+                    if (hurt > most) (worst, most) = (i, hurt);
+                }
+                if (worst < 0) return true;
+                if (parts.Length > 3) main.LookAtBody(worst, Float(parts[1]), Float(parts[2]), Float(parts[3]));
+                else main.FocusCamera(sim.Units.X[worst].FloorToInt(), sim.Units.Z[worst].FloorToInt(), null, 0, 0);
                 _waitFrames = 2;
                 return false;
             }

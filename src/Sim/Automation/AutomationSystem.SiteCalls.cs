@@ -24,6 +24,11 @@ namespace Rts.Sim.Automation;
 /// for as long as they built. Left alone too: a site workers gave up on for now (see <see cref="CheckLastJob"/>),
 /// and one in danger with take cover on. A town with no governor is run by its player: its sites wait for a worker
 /// to come free, as they did.
+///
+/// With nobody gathering, a worker at a farm or a quarry is called instead (found playtesting: a staffed town of 24
+/// farmers and 6 at the quarry and carts ordered its castle keep, and the upgrade stood without a builder for good,
+/// since a worker leaves a farm or a quarry only when called). A gatherer is still called first, so the farms and
+/// quarries keep their workers while anyone gathers.
 /// </summary>
 public sealed partial class AutomationSystem
 {
@@ -49,14 +54,14 @@ public sealed partial class AutomationSystem
         for (int k = first; k < all.Count && site == null; k++)
         {
             var b = all[k];
-            if (b.Owner != p || !b.WantsBuilders || b.CentreDistance2(cx, cz) > r2 || _working.GetValueOrDefault(b.Id) != 0) continue;
+            if (b.Owner != p || !b.WantsBuilders || b.CentreDistance2(cx, cz) > r2 || _builders.GetValueOrDefault(b.Id) != 0) continue;
             if (Wants(b, s) == 0 && !Avoided(-(long)b.Id, tick) && !Unsafe(p, b)) site = b;
         }
         if (site == null) return;
 
         var u = U;
-        int best = -1;
-        long bestD = long.MaxValue;
+        int best = -1, other = -1;
+        long bestD = long.MaxValue, otherD = long.MaxValue;
         for (int i = 0; i < u.Count; i++)
         {
             // The dead, the called to arms and those no order of the player's reaches (Simulation.OwnedUnits) are nobody's builders.
@@ -70,6 +75,16 @@ public sealed partial class AutomationSystem
                 if (WorkPriorities.Has(list, WorkKind.Build)) return; // free: it takes the site at its next turn
                 continue;
             }
+            if (u.Job[i] is UnitJob.Farm or UnitJob.Quarry && u.CarryAmount[i] == 0 && !_braving.Contains(u.Id[i]))
+            {
+                // At a farm or a quarry: called only if nobody gathers (see above).
+                var at = u.Job[i] == UnitJob.Farm ? WorkKind.Farm
+                    : Buildings.Get(u.JobTarget[i]) is { Def.Works.Length: > 0 } q ? WorkPriorities.KindOf(q.Def.Works[0].Good) : WorkKind.Needed;
+                if (!WorkPriorities.BuildsBefore(list, at)) continue;
+                long od = site.CentreDistance2(u.X[i].FloorToInt(), u.Z[i].FloorToInt());
+                if (od < otherD) (other, otherD) = (i, od);
+                continue;
+            }
             if (u.Job[i] != UnitJob.Gather || u.CarryAmount[i] > 0 || _braving.Contains(u.Id[i])) continue;
             var kind = Harvest.Yields(u.JobBlock[i], out var good) ? WorkPriorities.KindOf(good) : WorkKind.Needed;
             if (!WorkPriorities.BuildsBefore(list, kind)) continue;
@@ -78,6 +93,7 @@ public sealed partial class AutomationSystem
             best = i;
             bestD = d;
         }
+        if (best < 0) best = other;
         if (best < 0) return;
         int id = u.Id[best];
         Issue(new WorkCommand(p, new[] { id }, site.Id));

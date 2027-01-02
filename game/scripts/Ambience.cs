@@ -75,10 +75,7 @@ public partial class Ambience : Node3D
     {
         (_sim, _fog, _rig, _lighting, _terrain) = (sim, fog, rig, lighting, terrain);
 
-        _flameMat = new ShaderMaterial { Shader = new Shader { Code = FlameCode } };
-        _flames = Instances(new QuadMesh { Size = new Vector2(1f, 1f), CenterOffset = new Vector3(0, 0.5f, 0) }, _flameMat);
-        _smokeMat = new ShaderMaterial { Shader = new Shader { Code = SmokeCode } };
-        _smoke = Instances(new BoxMesh { Size = Vector3.One * 0.3f }, _smokeMat);
+        InitFire(); // Ambience.Fire.cs
         _rainMat = new ShaderMaterial { Shader = new Shader { Code = RainCode } };
         _rain = Instances(new BoxMesh { Size = new Vector3(0.012f, 0.35f, 0.012f) }, _rainMat);
         _gustMat = new ShaderMaterial { Shader = new Shader { Code = GustCode } };
@@ -183,6 +180,7 @@ public partial class Ambience : Node3D
             m.SetShaderParameter("wind", look.Wind);
         }
         _flameMat.SetShaderParameter("glow", 1.1f + 0.9f * dark);
+        _flameMat.SetShaderParameter("dark", dark);
         float bright = Mathf.Clamp(light.SunEnergy * 0.5f + light.AmbientEnergy * 0.6f, 0.15f, 1.2f);
         // Smoke is drawn unlit: by night it takes the colour of the moonlit air, and is no brighter than the roofs it rises from.
         var smoke = new Color(0.78f, 0.78f, 0.8f) * bright;
@@ -431,6 +429,7 @@ public partial class Ambience : Node3D
     private void Rebuild()
     {
         _fires.Clear();
+        _blazes.Clear();
         _chimneys.Clear();
         _rods.Clear();
         _wells.Clear();
@@ -471,25 +470,7 @@ public partial class Ambience : Node3D
         // Buildings on fire: the breaches of those hit hard or by fire, the tops of those burning down, their heaps after.
         if (BuildingFlames != null)
             foreach (var flame in BuildingFlames) _fires.Add(flame);
-        var mm = _flames.Multimesh;
-        if (mm.InstanceCount != _fires.Count) mm.InstanceCount = _fires.Count;
-        for (int i = 0; i < _fires.Count; i++)
-        {
-            var (at, size, seed) = _fires[i];
-            mm.SetInstanceTransform(i, new Transform3D(Basis.Identity.Scaled(Vector3.One * size), at));
-            mm.SetInstanceCustomData(i, new Color(seed, size, 0, 0));
-        }
-        mm = _smoke.Multimesh;
-        int puffs = _chimneys.Count * PuffsPerSource;
-        if (mm.InstanceCount != puffs) mm.InstanceCount = puffs;
-        for (int i = 0; i < puffs; i++)
-        {
-            var (at, amount, seed) = _chimneys[i / PuffsPerSource];
-            int k = i % PuffsPerSource;
-            mm.SetInstanceTransform(i, new Transform3D(Basis.Identity, at));
-            // Phase, speed, how thick, and a scatter value for this puff.
-            mm.SetInstanceCustomData(i, new Color((seed + k / (float)PuffsPerSource) % 1f, 0.12f + 0.03f * seed, amount, (k * 0.37f + seed) % 1f));
-        }
+        PlaceFires(); // Ambience.Fire.cs
     }
 
     /// <summary>
@@ -502,8 +483,8 @@ public partial class Ambience : Node3D
     public void RebuildSoon() => _rebuild = 0;
 
     /// <summary>
-    /// A building set alight by a torch (see <c>CombatSystem.Torches.cs</c>): flames over its roof every other column and
-    /// licking out at the eaves, taller as the fire takes hold and lower as it burns out, and thick smoke leaning off it.
+    /// A building set alight by a torch (see <c>CombatSystem.Torches.cs</c>): flames out of its roof here and there,
+    /// taller as the fire takes hold and lower as it burns out, and thick smoke leaning off it.
     /// </summary>
     private void AddBuildingFire(Building b, BuildingDef def, float seed)
     {
@@ -511,57 +492,29 @@ public partial class Ambience : Node3D
         // Catching (the first 4 seconds), roaring, then dying down over the last 8.
         float age = (whole - left) / (float)Rts.Sim.Simulation.TicksPerSecond, rest = left / (float)Rts.Sim.Simulation.TicksPerSecond;
         float strength = Mathf.Clamp(Mathf.Min(0.35f + age / 4f, rest / 8f), 0.25f, 1f);
-        float roof = b.Y + def.Height - 0.4f, eaves = b.Y + def.WallHeight;
-        for (int dz = 0; dz < def.SizeZ; dz += 2)
-        for (int dx = 0; dx < def.SizeX; dx += 2)
+        // It takes hold at one corner and runs over the roof from there in the first six seconds.
+        float fromX = b.Id % 2 * (def.SizeX - 1), fromZ = b.Id / 2 % 2 * (def.SizeZ - 1);
+        float reach = (0.3f + age / 6f) * (def.SizeX + def.SizeZ);
+        for (int dz = 0; dz < def.SizeZ; dz++)
+        for (int dx = 0; dx < def.SizeX; dx++)
         {
+            if (Mathf.Abs(dx - fromX) + Mathf.Abs(dz - fromZ) > reach) continue;
             uint h = (uint)((b.X + dx) * 73856093 ^ (b.Z + dz) * 83492791 ^ b.Id * 19349663);
-            float s = (h % 1000) / 1000f;
-            bool edge = dx == 0 || dz == 0 || dx + 2 >= def.SizeX || dz + 2 >= def.SizeZ;
-            // The ridge burns highest; the edges flare at the eaves.
-            float y = edge ? eaves + 0.3f + s * 0.6f : roof + s * 0.4f;
-            if (edge && s > 0.55f) continue;
-            var at = new Vector3(b.X + dx + 0.5f + s * 0.8f, y, b.Z + dz + 0.5f + (1f - s) * 0.8f) * Bs;
-            _fires.Add((at, (1.05f + 0.6f * s) * strength, (seed + s) % 1f));
+            if (h / 7 % 100 >= 42) continue;
+            float s = (h % 1000) / 1000f, s2 = (h / 1000 % 1000) / 1000f;
+            float x = dx + 0.1f + s * 0.8f, z = dz + 0.1f + s2 * 0.8f;
+            // Out of what is left of its roof there, or of the wreckage on its floor.
+            int top = def.Height;
+            while (top > 0 && !BlockInfo.IsSolid(_sim.World.Get(b.X + (int)x, b.Y + top - 1, b.Z + (int)z))) top--;
+            float y = Mathf.Min(BuildingModels.RoofAt(_sim, b, x, z) ?? top, top + 1f);
+            float up = Mathf.Clamp((y - def.WallHeight) / Mathf.Max(1f, def.Height - def.WallHeight), 0f, 1f);
+            _blazes.Add((new Vector3(b.X + x, b.Y + y, b.Z + z) * Bs, (0.8f + 0.5f * s + 0.55f * up) * strength, (seed + s) % 1f));
         }
         if (_chimneys.Count < 300)
         {
-            var top = new Vector3(b.X + def.SizeX / 2f, b.Y + def.Height + 0.6f, b.Z + def.SizeZ / 2f) * Bs;
+            var top = new Vector3(b.X + def.SizeX / 2f, b.Y + (BuildingModels.RoofAt(_sim, b, def.SizeX / 2f, def.SizeZ / 2f) ?? def.Height), b.Z + def.SizeZ / 2f) * Bs;
             _chimneys.Add((top, 1.8f * strength + 0.4f, seed));
             if (def.SizeX * def.SizeZ >= 30) _chimneys.Add((top + new Vector3(def.SizeX * 0.25f, 0, -def.SizeZ * 0.2f) * Bs, 1.4f * strength + 0.3f, (seed + 0.5f) % 1f));
-        }
-    }
-
-    /// <summary>The most flames of forest fires shown at once, those nearest the camera.</summary>
-    private const int MaxForestFlames = 1500;
-    private readonly List<(float Distance, Vector3 At, float Seed, bool Smoke)> _burning = new();
-
-    /// <summary>
-    /// Forest fires (see <see cref="Rts.Sim.World.FireSystem"/>): a big flame on each burning block of a tree the player
-    /// can see that is open to the air on top or at a side, and smoke from some of them.
-    /// </summary>
-    private void AddForestFires()
-    {
-        if (_sim.Fire.Count == 0) return;
-        var w = _sim.World;
-        var focus = _rig.GlobalPosition;
-        _burning.Clear();
-        foreach (var (x, y, z) in _sim.Fire.All())
-        {
-            if (!_fog.Sees(x, z)) continue;
-            bool open = !BlockInfo.IsSolid(w.Get(x, y + 1, z)) || !BlockInfo.IsSolid(w.Get(x + 1, y, z)) || !BlockInfo.IsSolid(w.Get(x - 1, y, z))
-                || !BlockInfo.IsSolid(w.Get(x, y, z + 1)) || !BlockInfo.IsSolid(w.Get(x, y, z - 1));
-            if (!open) continue;
-            var at = new Vector3(x + 0.5f, y + 0.6f, z + 0.5f) * Bs;
-            uint h = (uint)(x * 73856093 ^ y * 19349663 ^ z * 83492791);
-            _burning.Add((at.DistanceSquaredTo(focus), at, (h % 1000) / 1000f, h % 7 == 0 && !BlockInfo.IsSolid(w.Get(x, y + 1, z))));
-        }
-        _burning.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-        for (int i = 0; i < _burning.Count && i < MaxForestFlames; i++)
-        {
-            var (_, at, seed, smoke) = _burning[i];
-            _fires.Add((at, 0.95f + 0.25f * seed, seed));
-            if (smoke && _chimneys.Count < 300) _chimneys.Add((at + new Vector3(0, 0.4f, 0), 1.3f, seed));
         }
     }
 
@@ -577,6 +530,8 @@ public partial class Ambience : Node3D
             // lamps), what holds the fire then shades only the ground right under it, not the whole town.
             foreach (var (at, size, seed) in _fires)
                 _nearFires.Add((at.DistanceSquaredTo(focus), at + new Vector3(0, size > 0.9f ? 0.25f : 0.7f, 0), size > 0.6f ? 6.5f : 5.2f, seed, false));
+            foreach (var (at, _, seed) in _blazes)
+                _nearFires.Add((at.DistanceSquaredTo(focus), at + new Vector3(0, 0.25f, 0), 6.5f, seed, false));
             foreach (var at in _lava)
             {
                 float d = at.DistanceSquaredTo(focus);
@@ -871,66 +826,6 @@ public partial class Ambience : Node3D
     }
 
     // --- Shaders -----------------------------------------------------------------------------------
-
-    // A pixel flame on a quad that turns to face the camera about the upright: a flickering tongue, white
-    // and yellow at the heart, orange, red at the tips, brighter than white at night so it glows.
-    private const string FlameCode = @"
-shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
-uniform float glow = 1.0;
-uniform vec2 wind_dir = vec2(1.0, 0.0);
-uniform float wind = 0.2;
-varying float v_seed;
-void vertex() {
-    v_seed = INSTANCE_CUSTOM.x;
-    vec3 origin = MODEL_MATRIX[3].xyz;
-    vec3 cam = INV_VIEW_MATRIX[3].xyz;
-    vec2 d = normalize(cam.xz - origin.xz + vec2(0.0001));
-    vec3 right = vec3(d.y, 0.0, -d.x);
-    // Leans with the wind toward the top.
-    vec3 lean = vec3(wind_dir.x, 0.0, wind_dir.y) * wind * 0.35 * VERTEX.y;
-    VERTEX = right * VERTEX.x + vec3(0.0, VERTEX.y, 0.0) + lean;
-}
-void fragment() {
-    vec2 grid = vec2(7.0, 11.0);
-    vec2 uv = (floor(UV * grid) + 0.5) / grid;
-    float h = 1.0 - uv.y;
-    float t = TIME * 9.0 + v_seed * 40.0;
-    float flick = 0.82 + 0.12 * sin(t) + 0.08 * sin(t * 1.9 + 2.0);
-    h /= flick;
-    float sway = 0.09 * sin(t * 0.7 + h * 5.0) * h;
-    float x = abs(uv.x - 0.5 - sway);
-    float w = 0.46 * sqrt(max(0.0, 1.0 - h)) * min(1.0, 0.55 + h * 3.0);
-    if (h > 1.0 || x > w) discard;
-    vec3 c = x < w * 0.45 && h < 0.5 ? vec3(1.0, 0.95, 0.6) : h < 0.72 ? vec3(1.0, 0.62, 0.15) : vec3(0.95, 0.28, 0.08);
-    ALBEDO = c * glow;
-}
-";
-
-    // Smoke: grey puffs (small cubes, like the blocks of the world) that rise, grow, drift with the wind and
-    // fade out, each a little behind the last.
-    private const string SmokeCode = @"
-shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled;
-uniform vec3 tint : source_color = vec3(0.6);
-uniform vec2 wind_dir = vec2(1.0, 0.0);
-uniform float wind = 0.2;
-varying float v_alpha;
-void vertex() {
-    vec4 c = INSTANCE_CUSTOM;
-    float ph = fract(TIME * c.y + c.x);
-    float rise = ph * (3.6 - 1.8 * wind);
-    vec2 drift = wind_dir * (0.25 + 2.8 * wind) * ph * ph
-        + vec2(sin(ph * 6.0 + c.w * 30.0), cos(ph * 5.0 + c.w * 11.0)) * 0.12 * ph;
-    float s = mix(0.6, 2.6, ph) * mix(0.7, 1.0, c.z);
-    VERTEX = VERTEX * s + vec3(drift.x, rise, drift.y);
-    v_alpha = smoothstep(0.0, 0.08, ph) * (1.0 - ph) * c.z;
-}
-void fragment() {
-    ALBEDO = tint;
-    ALPHA = v_alpha * 0.85;
-}
-";
 
     // Rain: thin streaks that fall through a box around the camera and start again at the top, slanting with
     // the wind. How hard it rains (amount) is how many of them fall.

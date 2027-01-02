@@ -87,7 +87,7 @@ public partial class Hud : CanvasLayer
     private Button _armyMoreButton = null!;
     private static bool _armyFineOpen;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyWayButton = null!, _armyTacticsButton = null!, _armyLearnButton = null!, _armyRotateButton = null!, _armyAnswerButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyWayButton = null!, _armyTacticsButton = null!, _armyLearnButton = null!, _armyRotateButton = null!, _armyReserveButton = null!, _armyAnswerButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     // The general (ArmySystem.General.cs): the selected army under it or not, and the war it runs.
     private Button _armyGeneralButton = null!, _generalOffButton = null!;
@@ -1659,10 +1659,7 @@ public partial class Hud : CanvasLayer
         _autoCastButton = MakeToolButton("Auto-cast: on  [J]");
         _autoCastButton.Name = "auto_cast";
         _autoCastButton.ToggleMode = false;
-        _autoCastButton.TooltipText = "The selected casters cast their spells on their own at good moments: a chasm under bunched enemies, " +
-            "an earth wall before a charge at your archers, a flood under enemy soldiers, an enchanted sleep, a pall of darkness on enemy " +
-            "shooters, a rune of warding under your soldiers in a fight. They pay mana and wait as when you cast by hand, never walk into " +
-            "the fight to cast, and leave a caster you sent somewhere to its walk. On from the start; J switches it for the selected casters.";
+        _autoCastButton.TooltipText = AutoCastTip;
         _autoCastButton.Pressed += () => _control.ToggleAutoCast();
         _autoCastButton.Visible = false;
         // Beside Set fire rather than a row of its own, so a selection with casters neither grows the panel up over the
@@ -2664,6 +2661,15 @@ public partial class Hud : CanvasLayer
                                         "most change places a second, so the line holds. Badly hurt soldiers still leave to heal as before. " +
                                         "Off: each soldier fights where it stands until it is badly hurt.";
         _armyRotateButton.Toggled += on => _control.SetArmyRotates(on);
+        _armyReserveButton = MakeToolButton("Holds reserve");
+        _armyReserveButton.Name = "army_reserve";
+        _armyReserveButton.CustomMinimumSize = new Vector2(ArmyButtonWidth, 0);
+        _armyReserveButton.TooltipText = $"On: an army of {ArmySystem.ReserveFrom} or more holds back its fastest soldiers (riders and the like, a quarter of " +
+                                         "it at most) as a reserve that trails behind the line. Once the enemy is drawn into the fight, or the line is " +
+                                         "worn down, the reserve swings round to their flank or rear and falls on them with drums, shaking their morale. " +
+                                         "A gold flag marks where it is going. Against a stronger enemy coming at it the reserve stays in the line, and " +
+                                         "an army with no soldiers faster than its line holds none. Off: the whole army fights as one.";
+        _armyReserveButton.Toggled += on => _control.SetArmyReserve(on);
         // How it fights: formation, stance and fall back, wrapped to the panel's width.
         var judgment = Flow(_armyFine, "army_judgment");
         judgment.AddChild(RowHeading("Its judgment:"));
@@ -2713,6 +2719,7 @@ public partial class Hud : CanvasLayer
         judgment.AddChild(_armyTacticsButton);
         judgment.AddChild(_armyLearnButton);
         judgment.AddChild(_armyRotateButton);
+        judgment.AddChild(_armyReserveButton);
         var losses = Flow(_armyFine, "army_losses");
         losses.AddChild(RowHeading("Its losses:"));
         losses.AddChild(_armyKeepButton);
@@ -2831,6 +2838,7 @@ public partial class Hud : CanvasLayer
         if (a.Adapts) on.Add("adapts");
         if (a.Learns) on.Add("learns");
         if (a.Rotates) on.Add("swaps wounded");
+        if (a.HoldsReserve) on.Add("holds a reserve");
         if (a.Siege) on.Add("plans sieges");
         on.Add(a.Stance switch { UnitStance.Hold => "holds its ground", UnitStance.Retreat => "hurt soldiers walk home", _ => "chases" });
         on.Add(a.FallBack == 0 ? "never falls back" : $"falls back at {a.FallBack}%");
@@ -3229,7 +3237,7 @@ public partial class Hud : CanvasLayer
         _armyHeadline.Text = $"Army {army.Id}: {doing}{state}";
         _armyLabel.Text = $"{army.Count} soldiers, {body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
-                          KeepText(army) + RescueText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + RotationText(army) + PlanText(army) + GeneralText(army)
+                          KeepText(army) + RescueText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + RotationText(army) + ReserveText(army) + PlanText(army) + GeneralText(army)
                           + (_sim.Armies.LessonText(army) is { } lesson ? "\n" + lesson : "")
                           + (_sim.Armies.LearningText(army) is { } learned ? "\n" + learned : "");
         var general = _sim.Armies.GeneralOf(PlayerControl.LocalPlayer);
@@ -3278,6 +3286,8 @@ public partial class Hud : CanvasLayer
         _armyLearnButton.Text = army.Learns ? "Learns" : "Learns: off";
         _armyRotateButton.SetPressedNoSignal(army.Rotates);
         _armyRotateButton.Text = army.Rotates ? "Swaps wounded" : "Swaps wounded: off";
+        _armyReserveButton.SetPressedNoSignal(army.HoldsReserve);
+        _armyReserveButton.Text = army.HoldsReserve ? "Holds reserve" : "Holds reserve: off";
         _armyAnswerButton.SetPressedNoSignal(army.AnswersCalls);
         _armyAnswerButton.Text = army.AnswersCalls ? "Answers calls" : "Answers calls: off";
         _armyAnswerButton.Disabled = !army.ReadsBattle;
@@ -3389,6 +3399,9 @@ public partial class Hud : CanvasLayer
         if (breather > 0) where.Add($"{breather} catching breath");
         return $"\nSwapping out the wounded: {a.RestingCount} resting behind the line ({string.Join(", ", where)}), fresh soldiers in their places";
     }
+
+    /// <summary>For an army holding a reserve: what the reserve is doing (see ArmySystem.Reserve.cs).</summary>
+    private string ReserveText(Army a) => _sim.Armies.ReserveText(a) is { Length: > 0 } t ? "\n" + t : "";
 
     /// <summary>For an army adapting to the enemy: the tactics it fights with now (see ArmySystem.Tactics.cs).</summary>
     private string TacticsText(Army a)
@@ -3645,6 +3658,9 @@ public partial class Hud : CanvasLayer
         _governorBox.AddChild(_reserveBox);
     }
 
+    /// <summary>"the wolf den at 171,216": a den named for the governor's report.</summary>
+    private static string DenWords(Rts.Sim.Units.Lair den) => $"the {den.Monster.Name.ToLowerInvariant()} den at {den.X},{den.Z}";
+
     /// <summary>The governor's last report as a line: "Building a house: housing is nearly full (12 of 30 workers)".</summary>
     private string GovernorReportText(Building hall)
     {
@@ -3652,7 +3668,9 @@ public partial class Hud : CanvasLayer
         string what = r.Unit != null ? Article(r.Unit.Name.ToLowerInvariant())
             : r.Building == null ? "" : Article(r.Building.Name.ToLowerInvariant());
         string why = r.Unit != null ? ": the town wants more workers"
-            : r.Building == null ? "" : r.Building.IsQuarry ? (r.Building.Gives(Good.Food) ? ": food is short and no farm can be built" : ": the town is short of stone or ore")
+            : r.Building == null ? "" : r.Building.UpgradeOf != null ? ": the town has its workers, so it grows next"
+            : r.Building.Plants > 0 ? (r.Den != null ? $": {DenWords(r.Den)} keeps the workers from the woods" : ": to keep the town in wood")
+            : r.Building.IsQuarry ? (r.Building.Gives(Good.Food) ? ": food is short and no farm can be built" : ": the town is short of stone or ore")
             : r.Building.Kind switch
         {
             BuildingKind.House => ": housing is nearly full",
@@ -3668,10 +3686,16 @@ public partial class Hud : CanvasLayer
         {
             GovernorTask.Building => $"Building {what}{why}",
             GovernorTask.Saving => $"Saving for {what}{why}: {r.Need} more {Goods.Name(r.Short).ToLowerInvariant()}" +
-                                   (r.Reserved ? " (you keep it in reserve)" : ""),
+                                   (r.Reserved ? " (you keep it in reserve)" : "") +
+                                   (r.Short == Good.Wood && r.Den != null ? $" ({DenWords(r.Den)} keeps the workers from the woods)" : ""),
+            GovernorTask.Planting => r.Den != null ? $"Planting trees at the forester's lodge: {DenWords(r.Den)} keeps the workers from the woods"
+                : "Planting trees at the forester's lodge to keep the town in wood",
+            GovernorTask.Blocked => r.Den != null ? $"Short of wood: {DenWords(r.Den)} keeps the workers from the woods. Clear it to cut there"
+                : "Short of wood",
+            GovernorTask.Cramped => $"No room to grow into {what}: raised ground or a building is in the way beside the hall. Clear it so the town can grow",
             GovernorTask.Rebuilding => $"Putting back the {r.Building?.Name.ToLowerInvariant() ?? "building"} the town lost",
             GovernorTask.Walling => "Walling the town",
-            GovernorTask.Upgrading => "Upgrading the town's buildings out of spare goods",
+            GovernorTask.Upgrading => r.Building != null ? $"Upgrading to {what}" : "Upgrading the town's buildings out of spare goods",
             GovernorTask.Strengthening => "Strengthening the town's wall out of spare goods",
             GovernorTask.Paving => "Paving a road",
             GovernorTask.Blueprint => $"Building your blueprint {r.Blueprint}",
@@ -4272,6 +4296,13 @@ public partial class Hud : CanvasLayer
             : "Curse of ruin  [Ctrl+R]");
     }
 
+    private const string AutoCastTip = "The selected casters cast their spells on their own at good moments: a chasm under bunched enemies, " +
+        "a flood under enemy soldiers, an enchanted sleep on enemies still coming, a pall of darkness on enemy shooters, a rune of " +
+        "warding under your soldiers in a fight. They hold a spell that would be wasted: none on a fight already won, no sleep on " +
+        "enemies locked with your soldiers (blows wake them), and the mana kept for a chasm rather than a wall. They pay mana and wait " +
+        "as when you cast by hand, never walk into the fight to cast, and leave a caster you sent somewhere to its walk; a spell you " +
+        "cast yourself always goes. The last reason any of them cast or held a spell is below. On from the start; J switches it for the selected casters.";
+
     /// <summary>The auto-cast switch: shown with casters selected that auto-cast can cast for; says whether they do.</summary>
     private void RefreshAutoCast()
     {
@@ -4283,6 +4314,13 @@ public partial class Hud : CanvasLayer
             if (_sim.Units.AutoCast[_sim.Units.IndexOf(id)]) on++;
         string state = on == casters.Count ? "on" : on == 0 ? "off" : $"{on} of {casters.Count}";
         _autoCastButton.Text = KeyBindings.Keys($"Auto-cast: {state} [J]");
+        // Why the casters last cast or held a spell on their own (AutomationSystem.CastNote), newest first.
+        string why = "";
+        long newest = -1;
+        foreach (int id in casters)
+            if (_sim.Automation.CastNote(id, out long at) is { } note && at > newest) (newest, why) = (at, note);
+        _autoCastButton.TooltipText = AutoCastTip
+            + (newest < 0 ? "" : $"\nLast: {why} ({(_sim.Tick - newest) / Simulation.TicksPerSecond}s ago)");
     }
 
     /// <summary>
@@ -7011,9 +7049,12 @@ public partial class Hud : CanvasLayer
         // The Gravebound's mana is souls, harvested from the dying near them (EconomySystem.Souls.cs).
         if (econ.SoulsOf(player) is { } souls)
             _manaLabel.GetParent<Control>().TooltipText = $"Souls (your mana): every living unit that dies within {souls.Reach} columns of your units or buildings gives you {souls.PerDeath} (a hero {souls.Hero}), whoever killed it, and each town hall {souls.Hall} every {souls.HallTicks / Simulation.TicksPerSecond} seconds. Spent on your soldiers and spells. Souls harvested this match: {econ.SoulsHarvested}";
-        // The Fey's wellspring: mana from their town halls (EconomySystem.Nature.cs).
+        // A wellspring: mana from their town halls (the Fey, the Dwarves, Clan Kage; EconomySystem.Nature.cs).
         else if (econ.Faction(player).Wellspring is { } spring)
-            _manaLabel.GetParent<Control>().TooltipText = $"Mana: each of your town halls wells up {spring.Mana} every {spring.Ticks / Simulation.TicksPerSecond} seconds, and your fairy rings channel it from the trees round them. Spent on wisps, enchanters and spells.";
+            _manaLabel.GetParent<Control>().TooltipText = $"Mana: each of your town halls wells up {spring.Mana} every {spring.Ticks / Simulation.TicksPerSecond} seconds, "
+                + (_sim.Content.TryGetBuilding("shrine", out var shrine) && econ.Faction(player).Own(shrine).Nature != null
+                    ? "and your fairy rings channel it from the trees round them. Spent on wisps, enchanters and spells."
+                    : "and a shrine channels far more from crystal. Spent on your casters' spells.");
         // Clan honour, for a faction that keeps it (Clan Kage).
         _honourLabel.GetParent<Control>().Visible = econ.HonourOf(player) != null;
         _honourLabel.Text = econ.Honour(player).ToString(CultureInfo.InvariantCulture);

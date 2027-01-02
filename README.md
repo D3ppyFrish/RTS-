@@ -54,6 +54,7 @@ scripts/ui-wall-screenshots.sh        # scripted walls: a gate placed, a wall dr
 scripts/ui-bridge-screenshots.sh      # scripted bridge: a deck drawn across a river and laid by the workers
 scripts/ui-ramp-screenshots.sh        # scripted ramp: a ramp drawn up a cliff, heaped by the workers and walked up
 scripts/ui-climbers-screenshots.sh    # scripted climbing: soldiers drawn going up a ladder, archers to their posts and down, a jump off a ledge
+scripts/ui-arrivals-screenshots.sh    # scripted arrivals: recruits out of a door that opens, skeletons and a treant out of the ground, knights made, a jump aboard and ashore; none with --arrivals=off
 scripts/ui-wading-screenshots.sh      # scripted wading: soldiers drawn wading a channel, a scale guard and merfolk swimming it, a fight in the water
 scripts/ui-sailing-screenshots.sh     # scripted ships under way: sails going up and furled, a bombard loaded and fired, a net cast and hauled, ships foundering
 scripts/ui-ladder-screenshots.sh      # scripted siege ladder: a ladder placed against a cliff, raised by the workers and climbed
@@ -464,6 +465,20 @@ picture does not depend on the PC's speed. To draw every frame, as a played game
 makes every `dotnet build` and `dotnet test` an optimised one: still the Debug configuration, the one Godot runs,
 with the compiler's optimisations on. The simulation, world generation and meshing then run two to three times
 faster and give the same results. CI builds the game for the UI scripts and runs the simulation tests that way.
+
+### Sound and music
+
+Every sound and all the music are written by the game itself in code (`game/scripts/Sound/`: `Synth.cs` the
+building blocks, `SoundBank.cs` the effects and loops, `MusicBank.cs` the music and its stingers, `Sounds.cs` what
+plays when); there are no sound files and nothing recorded or sampled from elsewhere. The music is a loop of 16 bars
+in four layers (`MusicLayer`: calm, tension, battle, climax) faded by `Sounds.Target`, and six stingers (`Sting`)
+played on its next half beat, each written for every chord of the loop (`MusicBank.StingChord`) so it sounds in the bar's chord and tempo, when a big moment lands
+(`Sounds.Moment`). The buses: `Master` (hard limiter at -1 dB), `Effects` (a gentle compressor), `Ambience`, `Music`
+(the stingers) and `MusicBed` under it (the layers, ducked by a compressor keyed by `Effects`). `print` gives
+`sound_kinds`, `loops` (with `Roar`, the host fighting), `music` (with `Climax`), `stingers`, `fighters_near` and
+`voices_peak` (the most world voices busy at once, of 40). `--music-demo=PATH` writes two minutes of the music
+through a made-up battle to a WAV file and prints its peak and clipping, and `scripts/ui-sound-screenshots.sh`
+checks it all (with `RECORD=1` it also films the battle and checks its sound track for clipping).
 
 ### Benchmark
 
@@ -1003,6 +1018,161 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `untiltail [N [FRAMES]]` waits for N tails to be shed and `looktail [YAW PITCH DISTANCE]` looks at whoever shed
   the last. `scripts/ui-tails-screenshots.sh` sets the brood on Clan Kage and checks those counts, and that nothing
   moves with `--tails=off`.
+- **Wounds** (`UnitRenderer.Gore.cs`, `Detail/DetailedUnits.Gore.cs`, `BloodRenderer.Drops.cs`): the rules keep how badly
+  each unit is hurt in the head, the body, the arms and the legs (`UnitStore.Wound`) and which of those bleed, and all of
+  it shows. Blood soaks through where the wound is and runs down from it, spreading as it bleeds and drying away in about
+  half a minute (`GoreMotion`; six times as fast in water); whoever dealt the blow has blood on the blade, more of it from
+  a kill, and flecks on themselves (`Redden`); a corpse goes on bleeding from the blow that felled it (`GoreOfDead`). It
+  costs no more to draw: how much, in which of eight patterns and how it lies (soaked, on a blade, spattered, running)
+  goes on top of the owner's colour in each part's data (`StainOf`), and `DetailShader` works out the blots in the model's
+  own space, so they stay where they are as it moves. People carry their wounds too (`Hurting`): one hurt in the leg limps,
+  dropping onto the bad leg and hurrying off it with the feet still planted on the ground, one hurt in the body is
+  doubled over with a free hand to the belly, one hurt in an arm lets it hang and holds it with the other if that is
+  empty (`Clutch`, `HoldWound`), and one near its end is bowed and gasps. Drops fall from the wound itself, wherever it is
+  on the body that moment (`TryWound`), and leave spots on the ground for nine seconds; a wound of more than a fifth of
+  its owner's hit points spurts now and then; and a neck whose head was struck off (`Stumps`) spurts with its last
+  heartbeats. `--gore=off` leaves the blood on bodies and blades, the limping and the necks out (drops still fall).
+  `--lab=hurt:MODELS` shows a row of the wounded (the leg, the body, an arm, the head, all over) standing, walking and
+  fighting, the last then losing its head. The scripted input's `untilwound
+  bloodied|red|limping|clutching|spurts|necks [N [FRAMES]]` waits for N of them, and `lookwounded [YAW PITCH DISTANCE
+  [OWNER|neck]]` looks at whoever is hurt the worst or the last neck. `print` gives `bloodied`, `red_blades`, `limping`
+  and `clutching` (the most drawn in a frame), `blood_drops`, `most_blood_drops`, `blood_fallen`, `blood_spurts`,
+  `necks_spurting` and `blood_spots`; `scripts/ui-wounds-screenshots.sh` checks them.
+- **Knocked flat** (`UnitRenderer.Downs.cs`, `Detail/DetailedUnits.Downs.cs`): the core notes every unit a blow puts
+  on the ground (`CombatSystem.Knockdowns`: who, for how long, where the blow came from and which boss's move it was,
+  kept 10 ticks and no part of the state; whatever knocks units down calls `CombatSystem.KnockDown`). A unit so struck
+  is thrown the way the blow went, onto its back or its face by which way it was facing, using the pose of the dead
+  (`Motion.Death`) with `Motion.Down` saying that it is alive. It lies there dazed, a hand to its head, and gets up by the
+  time the rules let it act: from its back it sits up on a hand planted behind it, crouches and stands, from its face it
+  pushes itself up on both hands, gets a foot under it and stands (`Stages`, `GetUp`: where its hips go; `DownSkel`: the
+  pose; `PlantHands`). Beasts and those riding them go over on their side, legs running and head thrown up
+  (`DownBeast`), those on many legs on their back, clawing at the air (`DownCrawler`), and come up the way they went
+  down. One killed as it lies stays down (`DieLying`), a tail or roots that hold a unit where it stands do not lay it
+  flat, and models far off tip over as well. A body lying down, dead or not, rests on the ground by its own model's
+  front or back (`RestsAt`, from `Skeleton.FrontZ`/`RearZ`: row by row, most of its height no further out). Dust goes up where each lands (`CombatRenderer.Downs.cs`) with a thud, or a
+  clatter for plate and mail (`Sfx.BodyFall`, `Sfx.ArmourFall`). `--downs=off` leaves them on their feet as they used to
+  be; `--lab=down:MODELS` knocks a row down again and again, on their backs and their faces by turns, for `--lab-down`
+  seconds (1.8). The scripted input's `untildown back|face|side|up|killed|now|any [N [FRAMES]]` waits for N of them and
+  `lookdown YAW PITCH DISTANCE` looks at the last (`lookunit UNIT [YAW PITCH DISTANCE]` at the newest unit of a type). `print` gives `knocked_flat`, `flat_on_back`, `flat_on_face`,
+  `flat_on_side`, `flat_now`, `got_up`, `killed_lying` and `down_dusts`; `scripts/ui-knockdown-screenshots.sh` checks them.
+- **Running for their lives** (`UnitRenderer.Panic.cs`, `Detail/DetailedUnits.Panic.cs`): a unit whose morale runs out
+  (`UnitStore.Rout`) used to turn and walk off. Now it is followed from its nerve going to its getting it back, on the
+  match's clock (`StepPanic`, `Motion.Fright`). In a fight at under 55 morale it wavers: leaning away, its weapon
+  unsteady. As it breaks it is thrown back on its heels with its hands up, held there a moment (up to 0.3 seconds
+  longer for some, so a line does not break as one) while the rules already have it running, and makes that up in its
+  first strides; what is drawn over it goes with it (`ShiftAt`). It runs in one of three ways (`FlightOf`): arms
+  flailing over its head, head down and arms pumping, or bent double under an arm or its shield, looks back over a
+  shoulder and stumbles now and then (`Running`), and with nowhere to run it cowers where it is (`PanicSkel`).
+  Rallying, it gets its breath, straightens up and lifts its weapon. A horse rears and bolts with its neck stretched
+  out and its rider flat along it (`PanicBeast`), those on many legs back off and scuttle (`PanicCrawler`), and models
+  far off tip and rock (`PanicTip`). It cries out (`Sfx.PanicCry`) and its heels throw up dirt
+  (`CombatRenderer.Panic.cs`). `--panic=off` has them walk off as they used to; `--lab=flee:MODELS` puts a row through
+  the whole of it again and again. In test mode the scripted `frighten OWNER` breaks a side's nerve
+  (`SandboxAction.Frighten`), `untilpanic broke|rallied|cowered|wavered|now [N [FRAMES]]` waits for N of them and
+  `lookpanic YAW PITCH DISTANCE` looks at the last. `print` gives `nerves_broke`, `nerves_rallied`, `nerves_cowered`,
+  `nerves_wavered`, `in_flight`, `shaking`, `looks_back`, `stumbles`, `rears` and `heels_kicked`;
+  `scripts/ui-panic-screenshots.sh` checks them.
+- **Caught fast** (`UnitRenderer.Snares.cs`, `Detail/DetailedUnits.Snares.cs`, `CombatRenderer.Snares.cs`): a unit in a
+  web, held by roots, sinking in quicksand or frozen in the ice used to walk slowly or stand there with a wobble. Now
+  what holds it is there and it fights it (`FindSnares`, `HeldBy`, `StepSnare`, `Motion.Snare`). A web is strands from
+  its body and legs out to the ground with rings between them (`DrawSilk`); it wades against them, dragging each foot
+  (`Dragging`), and wrenches at them. Roots come up round it, arch over and wind up its legs (`DrawGrip`); it hauls on
+  one leg, then the other, and hacks down at them. In quicksand it goes in to the knees and on to the waist, its arms
+  held clear, with rings going out round it (`DrawSand`). In the ice it stands as the ice took it (`Stiffen`) and
+  shivers once out. Each heave jolts what holds it (`Heaving`), and as it comes loose it throws itself clear and the
+  strands part, or the roots break, and fly (`Burst`). Four-legged beasts and those they carry plunge and throw their
+  heads (`SnareBeast`), with silk round the barrel and roots at all four legs; those on many legs strain low
+  (`SnareCrawler`). Where the strands and roots go to is worked out from the joints as each unit is posed (`Tie`,
+  `AddTie`, `Tied`). It is heard (`Sfx.WebCatch`, `Sfx.RootGrip`, `Sfx.TearFree`). `--snares=off` has them as they used
+  to be; `--lab=snare:MODELS` puts a row through it, by turns a web, roots, quicksand and ice. The scripted
+  `untilsnared web|roots|ice|sand|free|now [N [FRAMES]]` waits for N of them and `looksnared YAW PITCH DISTANCE` looks at
+  the last. `print` gives `caught_web`, `caught_roots`, `caught_ice`, `caught_sand`, `torn_free`, `held_now`, `heaves`,
+  `held_stiff`, `in_silk`, `in_roots`, `in_sand` and `strands_parted`; `scripts/ui-snare-screenshots.sh` checks them.
+- **On fire** (`UnitRenderer.Burns.cs`, `Detail/DetailedUnits.Burns.cs`, `CombatRenderer.Burns.cs`): a unit that stood
+  in burning oil or a burning wood, by lava, or was hit by a fire pot or the dragon's breath used to lose hit points and
+  look as it did before. Now it is on fire (`FindBurns`, `InFire`, `StepBurn`, `Motion.Burn`), and it still is for a
+  second or two after it is out of what lit it, for less in the rain. The rules are as they were: this is only how it
+  looks. The flames climb it from where they caught and stand all over its body, leaning with the wind and left behind as
+  it runs (`DrawFlames`, `OnBody`), with sparks, smoke, burning drops and the light of it on the ground. What it does
+  about it is up to what it is at (`BurnSkel`): standing, it beats at them with a bare hand, on its chest, shoulder, side,
+  thigh or the back of its head, stamping (`Pat`, `PatFlames`); running, it flails; in a fight it fights on, wincing;
+  after, it coughs. A beast bucks and its rider burns with it (`BurnBeast`), one on many legs jerks round on the spot
+  (`BurnCrawler`), and a machine burns along its frame (`Hull`). Water puts it out at once in a cloud of steam
+  (`DrawSteam`). It is scorched patch by patch for a while after (`v_char` in `DetailShader`, washes `Charred` and
+  `Burning`). One that the fire kills stumbles on blind for a few steps, falls, kicks and burns down to a black shape with
+  its limbs drawn up (`DieBurning`, `Pyre`, `PyreSkel`); one struck down alight burns where it lies. The dragon, shades,
+  oozes, boats and what is made of stone do not catch. It is heard (`Sfx.CatchFire`, the cries, a hiss in the water).
+  `--burns=off` has them as they used to be; `--lab=burn:MODELS` puts a row through it, by turns beating at it, running,
+  fighting on and burning to death. The scripted `untilburning caught|out|doused|dead|now [N [FRAMES]]` waits for N of
+  them and `lookburning YAW PITCH DISTANCE [dead]` looks at the last. `print` gives `caught_fire`, `burnt_out`, `doused`,
+  `burnt_dead`, `alight`, `most_alight`, `flames_beaten`, `on_fire`, `body_flames`, `burn_lights` and `steamed`;
+  `scripts/ui-burn-screenshots.sh` checks them.
+- **The folk at the camps** (`ItemRenderer.Folk.cs`, `Detail/DetailedUnits.Leisure.cs`): the people of the camps out in
+  the wild were statues, a stiff figure each, or a cone in a cloak. They are now drawn as units are, on their own bones,
+  and pass the time. A mercenary company sits on logs round its fire: they warm their hands, drink, talk to whoever sits
+  beside them and put an edge on their blades, while the captain walks up and down and a sentry goes round the tents; by
+  night most of them lie down on their bedrolls. A lost band is there in as many people as it has. Whoever comes near is
+  looked at, waved over and talked to; a giver whose quest you take shows you the way with an arm, and a company in
+  mourning bows its heads. The merchants of a stranded wagon sit by it. A travelling fair (`ItemRenderer.Fair.cs`:
+  striped pavilions with their doors drawn open, ropes, pennants and strings of flags) has a keeper at each pavilion,
+  visitors going from one to the next and a juggler in a ring of onlookers. All of it is the look only: the rules know
+  the camps, not who sits at them. What somebody at ease does is a `Leisure` in their `Motion`, each part of it from 0
+  to 1, so that one thing goes over into the next. `--camp-folk=off` leaves the camps empty; `--lab=rest:MODELS` puts a
+  model through all of it (`camp_folk`, `folk_sat`, `folk_talking`, `folk_asleep`, `folk_walking`, `folk_waving`,
+  `folk_bowed`, `folk_pointed`, `folk_cups`, `folk_juggled`, `wagons_at` in `print`).
+- **The hive's own ways** (`UnitRenderer.Hive.cs`, `Detail/DetailedUnits.Hive.cs`, `CombatRenderer.Hive.cs`): one of the
+  Deepfolk that came up out of the ground used to stand there already, and one that molted shivered and went pale. Now the
+  swarm bursts out: the ground breaks, clods, turf and dust fly, and each is flung up out of the hole with its legs
+  tucked, comes down with them spread, and is off, one just after the other (`HiveMotion`, `Motion.Sprung`,
+  `DrawHive`). A molt is a molt (`Motion.Molt`): it plants its feet and hunches, its shell splits down the back
+  (`Husk` in `DetailShader`), and it heaves itself up out of it a bit at a time, milky and wet (`Fresh`), draws its legs
+  out and steps down in front. The empty shell stays where it was for 24 seconds and then crumbles (`DrawHusks`, at
+  most 64). It hardens and gets its colours back as the rules' soft time runs out. The rules are as they were, and go by
+  the same clock. It is heard (`Sfx.HiveBurst`, `Sfx.ShellSplit`). `--hive=off` has them as they used to be;
+  `--lab=hive:MODELS` puts a row through both. `print` gives `hive_sprang`, `hive_leaps`, `hive_bursts`, `shells_shed`,
+  `shells_now`, `shells_most`, `molt_heaves` and `shell_scraps`; `scripts/ui-deepfolk-screenshots.sh` and
+  `scripts/ui-molt-screenshots.sh` check them.
+- **Taking root** (`UnitRenderer.Rooting.cs`, `Detail/DetailedUnits.Rooting.cs`, `CombatRenderer.Rooting.cs`): a treant
+  or an elder treant that stands its ground stamps one foot into the earth and then the other, and roots push out from
+  both, snaking over the ground and down into it (`RootSkel`, `Motion.Rooted`, `DrawRooting`). While it is hurt, green
+  light runs in along them and up its legs. With nobody to fight it settles: its arms go up into boughs, its head bows
+  and it sways as a tree does (`Motion.Settled`). Sent on, it tears itself loose and the roots lash back in with the
+  earth still on them. It is heard (`Sfx.RootGrip`, `Sfx.TearFree`). `--rooting=off` has them only stand there, as they
+  used to; `--lab=root:MODELS` puts a row through it. `print` gives `took_root`, `roots_torn`, `rooted_now`,
+  `like_trees`, `roots_out`, `roots_ripped` and `sap_runs`; `scripts/ui-elves-screenshots.sh` checks them.
+- **Comings and goings** (`UnitRenderer.Arrivals.cs`, `Detail/DetailedUnits.Arrivals.cs`, `CombatRenderer.Arrivals.cs`,
+  `DoorRenderer.cs`): in the rules a unit is there from one tick to the next; drawn, it comes from somewhere. One just
+  trained walks out of its building's door, a batch one after the other; the door is found in the building's model
+  (`BuildingModels.DoorOf`: in the middle of its front), and its two leaves swing open for them and fall shut behind the
+  last. The dead (skeletons, the raised, all `Undead`) claw their way up out of the ground, a hand first, and treants
+  pull themselves out of it (`UnearthSkel`), with the earth broken and heaped round them. One that evolves is changed
+  from the feet up by a band of light: what it was is still seen over the light and what it is under it
+  (`DetailShader.Over`, `Under`), then it lifts its new weapon. Those going aboard a ship jump from the bank to the deck
+  one after the other, and off it again, onto the nearest dry ground clear of its hull as it is drawn (`ClearOf`). The
+  brood a hive's power calls up leaps out of the ground, and as their time is up it and the dead that walk go back under
+  it (`DrawGoers`). Each is one more stage of a climb (`ClimbStage.Door`, `Grave`, `Bound`, `Aside` in
+  `UnitRenderer.Climbs.cs`), so what is drawn is a moment behind the rules and catches up at a run; a unit struck down
+  on its way falls where it is seen. `--arrivals=off` has them there at once, as they used to be; `--lab=arrive:MODELS`
+  puts a row through the grave and the change. `print` gives `walked_out`, `doors_opened`, `doors_shut`, `doors_open`,
+  `out_of_graves`, `trees_woken`, `graves_drawn`, `evolved_drawn`, `evolve_lights`, `jumped_aboard`,
+  `jumped_ashore` and `went_back`; scripted `untilcoming` waits for one; `scripts/ui-arrivals-screenshots.sh` checks them.
+- **Fires and smoke** (`Ambience.Fire.cs`): every fire that stays where it is (torches, fire pits, camp fires, wardfires,
+  burning woods and buildings, the breaches of buildings hit hard) and every column of smoke was a stepped pixel flame on
+  a card and a string of grey cubes. Now a flame is made in the shader from soft noise climbing through it (`FireNoise`,
+  one small picture made at start-up): slow noise bends it, quick noise parts it into tongues that lick up, tear off and
+  close again, red at the edge, orange, yellow at the heart, leaning with the wind. Sparks climb out of it and by night a
+  glow hangs round it; each is one more card of the same mesh (`FlameCard`, `SparkCard`, `GlowCard`), so all the fires
+  there are cost one draw, laid out four times a second and moved by the graphics card (`PlaceFires`). The colour is laid
+  on premultiplied: it covers a bright field and lights up a dark one. A flame that is one of many loses its foot in
+  those below it, so a wood alight is one blaze: `AddForestFires` gathers what burns into a flame for every two blocks a
+  side, bigger the more of them burn and highest over the top of the crown, growing as the fire takes hold and dying down
+  after, and shows none on the last few leaves, which are not drawn either (they used to hang in the air). A building's
+  flames stand on its own roof (`BuildingModels.RoofAt`: how high its model is there) or on what is left of it, and run
+  over it from one corner. Smoke is soft lumpy puffs cut out of the same noise, lit from above, that swell, turn and drift:
+  thin and grey over a hearth, dark, wide and high over a big fire, with the light of it on the first of them. Camp fires
+  burn on logs (they were an orange box) and wardfires burn pale blue (they were a cone): `ItemRenderer.Fires`. `print`
+  gives `fires`, `blaze_flames`, `camp_fires`, `fire_cards` and `smoke_puffs`; `ui-fire`, `ui-sack`, `ui-companies` and
+  `ui-haunt` check them.
 - **One astride a neck** (`DetailedUnits.Astride`): the giant rider is an orc sitting on a stone giant's shoulders,
   his legs hanging either side of its face, and a rig can carry such a rider as three bones more on the mount's
   chest: his body with his legs, turning about where he sits, his head on that, and his weapon arm with all it

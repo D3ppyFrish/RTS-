@@ -318,8 +318,7 @@ public sealed partial class CombatSystem
                 }
             }
             if (victim.Machine || def.DownTicks == 0) continue;
-            u.Stunned[j] = Math.Max(u.Stunned[j], def.DownTicks);
-            u.Cooldown[j] = Math.Max(u.Cooldown[j], def.DownTicks);
+            KnockDown(j, def.DownTicks, u.X[i], u.Z[i]);
         }
     }
 

@@ -106,10 +106,29 @@ public partial class DetailedUnits
         /// <see cref="DetailShader.Pale"/> and those after it); 0 for none.
         /// </summary>
         public float Wash;
+        /// <summary>
+        /// Climbing out of the ground: how far through that it is (0 for one that is not, up to 1), and whether it is a tree
+        /// that wakes rather than one of the dead; and the seconds since it evolved, 0 for one that has not just now (see
+        /// <c>DetailedUnits.Arrivals.cs</c>).
+        /// </summary>
+        public float Unearth, Evolve;
+        public bool Wakes;
+        /// <summary>How frightened it is: wavering, running for its life, pulling itself together (see <c>DetailedUnits.Panic.cs</c>).</summary>
+        public Fright Fright;
+        /// <summary>What has hold of it: a web, roots, ice or quicksand (see <c>DetailedUnits.Snares.cs</c>).</summary>
+        public Snare Snare;
+        /// <summary>On fire, or smoking from it (see <c>DetailedUnits.Burns.cs</c>).</summary>
+        public Burn Burn;
+        /// <summary>The blood on it, its own and others' (see <c>DetailedUnits.Gore.cs</c>).</summary>
+        public Gore Gore;
+        /// <summary>How badly it is hurt in a leg, in its body, in an arm and altogether, each 0 to 1: how it limps, holds itself and tires.</summary>
+        public float Lame, Gut, Maimed, Weak;
         /// <summary>Inside an ooze that has swallowed it (see <c>DetailedUnits.Jelly.cs</c>).</summary>
         public JellyMotion Jelly;
         /// <summary>Dead, or asleep (<see cref="Asleep"/>): how it falls.</summary>
         public Death? Death;
+        /// <summary>Not dead but knocked off its feet, as <see cref="Death"/> has it going over: how it lies there and gets up again (see <c>DetailedUnits.Downs.cs</c>).</summary>
+        public Downed? Down;
         /// <summary>
         /// One of a siege engine's crew (see <c>DetailedUnits.Crew.cs</c>): where its fists are on its -x and its +x side (in
         /// the world, metres) and how far they are brought there (0..1), how far it stoops (radians), how deep it bends
@@ -142,6 +161,8 @@ public partial class DetailedUnits
         /// for one with all of its tail) and how raw the stump is (0..1).
         /// </summary>
         public float TailLost, TailRaw;
+        /// <summary>With no work in hand: sitting by a fire, talking, drinking (see <c>DetailedUnits.Leisure.cs</c>).</summary>
+        public Leisure Leisure;
         /// <summary>Not dead but asleep where it lies, breathing (see <c>UnitRenderer.Lying</c>).</summary>
         public bool Asleep;
         /// <summary>One on its way up or down a ladder, a wall or a bank, or jumping down off one (see <c>DetailedUnits.Climb.cs</c>).</summary>
@@ -166,6 +187,15 @@ public partial class DetailedUnits
         public float Dig, DigFor, Up;
         public bool Under, Dazed;
         public Emerge Rose;
+        /// <summary>
+        /// One of the hive (see <c>DetailedUnits.Hive.cs</c>): the seconds since it burst up out of the ground (0 for one that
+        /// has not), and how far through getting out of its shell it is (0..1, 0 when it is not).
+        /// </summary>
+        public float Sprung, Molt;
+        /// <summary>The empty shell one has got out of: the seconds since it split (0 for one that is alive), and how much of it has crumbled (0..1).</summary>
+        public float Shell, Crumbled;
+        /// <summary>One that stands its ground as a tree does (see <c>DetailedUnits.Rooting.cs</c>): how far it has taken root (0..1), and how far it has settled into standing like one (0..1).</summary>
+        public float Rooted, Settled;
         /// <summary>In the lab: how far off the ground it is drawn (metres).</summary>
         public float Lifted;
     }
@@ -248,9 +278,20 @@ public partial class DetailedUnits
     /// <summary>A unit as drawn: its joints and how fast each is moving, following the pose it aims for.</summary>
     private sealed class Puppet
     {
+        /// <summary>Whether it was leaping out of the ground, and which heave it was at in its shell (DetailedUnits.Hive.cs).</summary>
+        public bool Leaping;
+        public int Heave;
+        /// <summary>How far through its molt it was when it was drawn last.</summary>
+        public float Molted;
         public Joints At, Vel;
         /// <summary>For a rigged unit: its pose, how fast each number of it is moving, and how far through its stride it is (radians).</summary>
         public Pose Pose, PoseVel;
+        /// <summary>For one fast in the ice: the pose it was struck in, which it keeps till it is out.</summary>
+        public Pose IcePose;
+        public bool Iced;
+        /// <summary>How far its free hand is brought to a wound of its own (0..1), and whether that is on its other arm (or on its body).</summary>
+        public float Clutch;
+        public bool ClutchArm;
         /// <summary>For a beast on four legs: its pose and how fast each number of it is moving.</summary>
         public BeastPose Beast, BeastVel;
         /// <summary>For a model on many legs: its pose and how fast each number of it is moving.</summary>
@@ -374,9 +415,10 @@ public partial class DetailedUnits
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         Drawn++;
         if (level.Near) DrawnFine++;
-        _wash = m.Wash > 0f ? m.Wash : 1f;
+        _wash = m.Wash != 0f ? m.Wash : 1f;
         if (m.Wash > 0f) _washed = Math.Max(_washed, ++_washedNow);
         if (m.Asleep) _asleep = Math.Max(_asleep, ++_asleepNow);
+        Bloody(in m, id);
         if (rig.Skel is { } sk)
         {
             // Its tools put away while it needs its hands for what it carries.
@@ -941,6 +983,12 @@ public partial class DetailedUnits
             x = Xx * c + Xy * s; y = Xy * c - Xx * s; Xx = x; Xy = y;
             x = Yx * c + Yy * s; y = Yy * c - Yx * s; Yx = x; Yy = y;
             x = Zx * c + Zy * s; y = Zy * c - Zx * s; Zx = x; Zy = y;
+        }
+
+        /// <summary>Everything it turns made <paramref name="k"/> times as big.</summary>
+        public void Scale(float k)
+        {
+            (Xx, Xy, Xz, Yx, Yy, Yz, Zx, Zy, Zz) = (Xx * k, Xy * k, Xz * k, Yx * k, Yy * k, Yz * k, Zx * k, Zy * k, Zz * k);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

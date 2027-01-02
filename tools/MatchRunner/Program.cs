@@ -224,7 +224,9 @@ IReadOnlyList<AiPlayer> profiledAis = Array.Empty<AiPlayer>();
 // --standings: the match as it last stood.
 Simulation? watched = null;
 long combosSeen = -1;
-int[,] combosBy = new int[Simulation.WildPlayer, 6];
+// One column per kind of combo move, and the finishers that killed after them (cavalry charges, #716, added kinds 5 and 6).
+int finisherKills = Enum.GetValues<Rts.Sim.Units.ComboKind>().Length;
+int[,] combosBy = new int[Simulation.WildPlayer, finisherKills + 1];
 int survivalCame = 0, survivalBeaten = 0;
 (int Workers, int Soldiers, long Power, int Buildings) Strength(Simulation sim, int p)
 {
@@ -296,7 +298,7 @@ void CountCombos(Simulation sim)
         if (i < 0 || sim.Units.Owner[i] >= Simulation.WildPlayer) continue;
         int p = sim.Units.Owner[i];
         combosBy[p, (int)m.Kind]++;
-        if (m.Kind == Rts.Sim.Units.ComboKind.Finisher && m.Killed) combosBy[p, 5]++;
+        if (m.Kind == Rts.Sim.Units.ComboKind.Finisher && m.Killed) combosBy[p, finisherKills]++;
     }
     if (sim.Combat.Combos.Count > 0) combosSeen = Math.Max(combosSeen, sim.Combat.Combos[^1].Tick);
 }
@@ -320,7 +322,7 @@ void Standings(Simulation sim)
         $"combos covers {c.ShieldCovers} checks {c.SpearChecks} charges {c.CounterCharges} pincers {c.Pincers} finishers {c.ComboFinishers}"));
     foreach (int p in sim.Match.Players)
         Console.WriteLine(string.Create(ci,
-            $"combos p{p} {sim.FactionOf(p).Id,-10} covers {combosBy[p, 0],3} checks {combosBy[p, 1],3} charges {combosBy[p, 2],3} pincers {combosBy[p, 3],3} finishers {combosBy[p, 4],3} kills {combosBy[p, 5],3}"));
+            $"combos p{p} {sim.FactionOf(p).Id,-10} covers {combosBy[p, 0],3} checks {combosBy[p, 1],3} charges {combosBy[p, 2],3} pincers {combosBy[p, 3],3} finishers {combosBy[p, 4],3} kills {combosBy[p, finisherKills],3}"));
 }
 void Profile(Simulation sim, IReadOnlyList<AiPlayer> players, bool end = false)
 {

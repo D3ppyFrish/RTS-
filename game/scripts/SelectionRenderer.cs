@@ -217,8 +217,10 @@ void fragment() {
         bool guard = army is { Goal: ArmyGoal.GuardRoad };
         PlaceFlag(_roadFlag, guard, guard ? army!.X2 : 0, guard ? army!.Z2 : 0);
         // Coming to a rescue (ArmySystem.Rescue.cs): a gold pennant where it comes round the enemy's flank or rear.
+        // Or its reserve going round the enemy (ArmySystem.Reserve.cs): the same flag where the reserve makes for.
         bool rescue = army is { RescueFor: not 0, Rescue: RescueStep.Flanking or RescueStep.Waiting };
-        PlaceFlag(_rescueFlag, rescue, rescue ? army!.FlankX : 0, rescue ? army!.FlankZ : 0);
+        bool reserve = !rescue && army is { Reserve: ReserveStep.Flanking };
+        PlaceFlag(_rescueFlag, rescue || reserve, rescue ? army!.FlankX : reserve ? army!.ReserveX : 0, rescue ? army!.FlankZ : reserve ? army!.ReserveZ : 0);
 
         var road = control.RoadPreview;
         int needed = Math.Max(16, road.Count);

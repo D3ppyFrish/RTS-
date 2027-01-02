@@ -434,6 +434,38 @@ public sealed class Army
     /// <summary>How many times two of its soldiers have changed places in the line.</summary>
     public int Swaps { get; internal set; }
 
+    /// <summary>
+    /// Holds back a reserve (see <c>ArmySystem.Reserve.cs</c>): in a big fight part of the army trails the main body and
+    /// falls on the enemy's flank or rear once they are drawn in. Set by <see cref="ArmyReserveCommand"/>.
+    /// </summary>
+    public bool HoldsReserve { get; internal set; } = ArmySystem.ReserveByDefault;
+    /// <summary>What its reserve is doing.</summary>
+    public ReserveStep Reserve { get; internal set; }
+    /// <summary>The side its reserve comes at the enemy from, once it sets out.</summary>
+    public FlankSide ReserveFlank { get; internal set; }
+    /// <summary>Where its reserve is going: the spot behind the main body it trails to, or the one round the enemy's flank.</summary>
+    public int ReserveX { get; internal set; }
+    public int ReserveZ { get; internal set; }
+    /// <summary>When (seconds from when it set out) the reserve reckoned it would get round the enemy.</summary>
+    public int ReserveEta { get; internal set; }
+    /// <summary>How many times its reserve has fallen on the enemy.</summary>
+    public int ReserveStrikes { get; internal set; }
+    // The enemy's front as the reserve reckoned it when it set out, the way the army was heading (1024 a column), when the
+    // reserve's step began, and the most the main body has weighed in the fight (for wearing down).
+    internal int ReserveFaceDX, ReserveFaceDZ, HeadDX, HeadDZ;
+    internal long ReservePeak;
+    /// <summary>The tick its reserve's step (held back, going round, striking) began, or it last rejoined the main body.</summary>
+    public long ReserveSince { get; internal set; }
+
+    /// <summary>True if the soldier (id) is in the army's reserve.</summary>
+    public bool InReserve(int id) => Find(id) is >= 0 and int k && Roll[k].Reserve;
+
+    /// <summary>How many of its soldiers are in its reserve now.</summary>
+    public int ReserveCount
+    {
+        get { int n = 0; foreach (var m in Roll) if (m.Reserve) n++; return n; }
+    }
+
     internal int Find(int id)
     {
         int lo = 0, hi = Roll.Count - 1;
@@ -472,6 +504,8 @@ internal struct ArmyMember
     public RestKind Rest;
     /// <summary>The tick before which it does not step back out of the line again.</summary>
     public long NextSwap;
+    /// <summary>Held back in the army's reserve (see <c>ArmySystem.Reserve.cs</c>).</summary>
+    public bool Reserve;
 }
 
 /// <summary>
@@ -786,6 +820,7 @@ public sealed partial class ArmySystem
 
         var (full, now) = Strength(a);
         if (a.State != ArmyState.Advancing) EndTactics(a); // tactics are for going about its goal (ArmySystem.Tactics.cs)
+        if (!CanHoldReserve(a)) EndReserve(a); // the reserve is for going about its goal on its own (ArmySystem.Reserve.cs)
         if (a.State == ArmyState.Advancing)
         {
             a.Peak = Math.Max(a.Peak, full);
@@ -827,10 +862,14 @@ public sealed partial class ArmySystem
             }
         }
 
-        // Adapting to the enemy in front of it (ArmySystem.Tactics.cs): bracing, it holds where it stands.
-        bool braced = Adapt(a, fit);
+        // Adapting to the enemy in front of it (ArmySystem.Tactics.cs): bracing, it holds where it stands. The reserve held
+        // back behind it has its own orders (ArmySystem.Reserve.cs).
+        var line = a.Reserve == ReserveStep.None ? fit : fit.FindAll(i => !a.InReserve(u.Id[i]));
+        bool braced = Adapt(a, line);
         // Swapping out the wounded: those resting are left be, the hurt at the front change places (ArmySystem.Rotation.cs).
-        Rotate(a, fit, braced);
+        Rotate(a, line, braced);
+        // The reserve trails the main body, and goes round the enemy's flank and falls on them once they are drawn in.
+        StepReserve(a, fit);
 
         if (a.Goal == ArmyGoal.DefendTowns)
         {
@@ -923,11 +962,14 @@ public sealed partial class ArmySystem
         foreach (int i in fit) any |= a.InBody(u.Id[i]);
         if (!any)
         {
+            // Round the soldiers not held back in the reserve (all of them with none else).
+            var core = fit.FindAll(i => !a.InReserve(u.Id[i]));
+            if (core.Count == 0) core = fit;
             long sx = 0, sz = 0;
-            foreach (int i in fit) { sx += u.X[i].FloorToInt(); sz += u.Z[i].FloorToInt(); }
-            int mx = (int)(sx / fit.Count), mz = (int)(sz / fit.Count);
+            foreach (int i in core) { sx += u.X[i].FloorToInt(); sz += u.Z[i].FloorToInt(); }
+            int mx = (int)(sx / core.Count), mz = (int)(sz / core.Count);
             long best = long.MaxValue;
-            foreach (int i in fit)
+            foreach (int i in core)
             {
                 long d = Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), mx, mz);
                 if (d >= best) continue;
@@ -941,6 +983,13 @@ public sealed partial class ArmySystem
         {
             var m = a.Roll[k];
             if (m.Healing) continue;
+            if (m.Reserve)
+            {
+                // Held back behind the main body (ArmySystem.Reserve.cs): not part of it, nor walked out to it.
+                m.InBody = false;
+                a.Roll[k] = m;
+                continue;
+            }
             int i = u.IndexOf(m.Id);
             int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
             m.InBody = !Far(x, z, a.PosX, a.PosZ, GatherRadius);
@@ -1599,6 +1648,7 @@ public sealed partial class ArmySystem
             Mix(a.Roll.Count);
             foreach (var m in a.Roll) { Mix(m.Id << 3 | (m.InBody ? 1 : 0) | (m.Healing ? 2 : 0) | (m.Field ? 4 : 0)); Mix(m.RestUntil); Mix((int)m.Rest); Mix(m.NextSwap); }
             Mix(a.Rotates ? 1 : 0); Mix(a.Swaps);
+            MixReserve(a, Mix);
             Mix((int)a.Ambush); Mix(a.HideX); Mix(a.HideZ); Mix(a.AmbushTick); Mix(a.AmbushHp); Mix(a.Spotter); Mix(a.LetPass);
             Mix(a.Springs); Mix(a.Surprises); Mix(a.Slips); Mix(a.Hides.Count); Mix(a.Lying.Count); Mix(a.Hidden.Count);
             foreach (int c in a.Hides) Mix(c);
