@@ -128,7 +128,7 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   smelter's worker does ore. It channels each crystal into 10 mana for its owner, 4 seconds a crystal
   (`StepShrine`; `mana` and `channelTime` in the data). It upgrades to a **crystal sanctum** (5 by 5, 80 stone and
   30 wood) that takes two keepers and channels twice as fast. With no crystal to channel, a shrine **draws a little
-  mana from the ground** on its own, keeper or not: 2 mana every 4 seconds (30 a minute, a fifth of what crystal
+  mana from the ground** on its own, keeper or not: 3 mana every 4 seconds (45 a minute, under a third of what crystal
   gives; the sanctum twice that; `draw` in the data), so a player who never finds crystal still has mana coming in for
   spells and their grand spell (issue #749). Mana (`PlayerEconomy.Mana`) is a number for the
   player, not a good: nobody carries it, it cannot be captured or burned, and every player starts with 50,

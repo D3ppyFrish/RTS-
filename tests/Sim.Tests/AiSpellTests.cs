@@ -100,6 +100,14 @@ public class AiSpellTests
         Assert.Single(sim.Buildings.All, b => b.Owner == 0 && b.Def.Kind == BuildingKind.Shrine);
     }
 
+    [Fact]
+    public void HardBringsInBasicMagicEarlyForItsShrine()
+    {
+        // Issue #749: behind some 30 faction techs, Hard's Settlers had not reached it after 27 minutes.
+        Assert.Equal(2, System.Array.IndexOf(AiPlayer.HardTechOrder, "basic_magic"));
+        Assert.True(AiPlayer.ShrineRoom >= AiPlayer.HardTownRadius, "room for it anywhere in its town");
+    }
+
     /// <summary>
     /// A computer player's town with two mages and two archers before it, and enemy soldiers 15 columns ahead
     /// marching on them: too few, and too spread out, for a chasm.

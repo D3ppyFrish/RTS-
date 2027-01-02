@@ -33,8 +33,11 @@ public sealed partial class AiPlayer
     public const int ChasmLeast = 3;
     /// <summary>Crystal in storage before it lays out a shrine: two loads for the keeper.</summary>
     public const int ShrineCrystal = 10;
-    /// <summary>Columns round its town hall's middle in which it looks for room for its shrine.</summary>
-    public const int ShrineRoom = 12;
+    /// <summary>
+    /// Columns round its town hall's middle in which it looks for room for its shrine, nearest first: as far as Hard
+    /// builds its town (issue #749: within 12, a packed Hard town of the Dwarves found no room all match).
+    /// </summary>
+    public const int ShrineRoom = HardTownRadius;
 
     private readonly List<(int X, int Z, int Y, bool Room)> _chasmPlan = new();
 

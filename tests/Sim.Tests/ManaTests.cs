@@ -102,11 +102,11 @@ public class ManaTests
     public void AShrineWithNoCrystalDrawsALittleManaFromTheGround()
     {
         // Issue #749: without crystal from the deep, a shrine still draws a little, keeper or not, so a player who never
-        // finds crystal has some mana coming in; crystal gives five times as much.
+        // finds crystal has some mana coming in; crystal gives over three times as much.
         var sim = Flat();
         var shrine = Place(sim, P, "shrine", 24, 10);
         Assert.True(shrine.Def.Draw > 0);
-        Assert.True(shrine.Def.Mana >= 5 * shrine.Def.Draw, "crystal is still well worth digging");
+        Assert.True(shrine.Def.Mana >= 3 * shrine.Def.Draw, "crystal is still well worth digging");
         var p = sim.Economy.Player(P);
         int start = p.Mana;
         sim.Run(shrine.Def.ChannelTicks - 1);
@@ -114,7 +114,7 @@ public class ManaTests
         sim.Run(1);
         Assert.Equal(start + shrine.Def.Draw, p.Mana);
         sim.Run(59 * Tps);
-        Assert.Equal(start + 15 * shrine.Def.Draw, p.Mana); // a minute: 15 draws of 2, 30 mana
+        Assert.Equal(start + 15 * shrine.Def.Draw, p.Mana); // a minute: 15 draws
         // Crystal comes: it channels that instead, and draws nothing meanwhile.
         shrine.Stock[(int)Good.Crystal] = 1;
         int before = p.Mana;
