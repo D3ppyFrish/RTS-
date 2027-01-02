@@ -165,6 +165,7 @@ namespace Rts.Game;
 ///                         --panic=off leaves units whose nerve breaks walking away as if nothing were the matter (UnitRenderer.Panic.cs)
 ///                         --ails=off only turns those off balance from side to side, and shows nothing on the winded, the sick, the cold and the blinded (UnitRenderer.Ails.cs)
 ///                         --chores=off leaves soldiers standing between fights: no wounds bound, torches thrown, doors kicked in or talk (UnitRenderer.Chores.cs)
+///                         --hunters=off leaves hunters without a bow, standing by the deer until it drops, its meat gone into a sack (UnitRenderer.Hunters.cs)
 ///                         --snares=off shows nothing on units caught in a web and only a wobble on those held by roots (UnitRenderer.Snares.cs)
 ///                         --hive=off leaves the Deepfolk walking out of the ground they burst from and only shuddering as they molt (UnitRenderer.Hive.cs)
 ///                         --rooting=off leaves treants that take root just standing there (UnitRenderer.Rooting.cs)
@@ -2155,7 +2156,7 @@ public partial class Main : Node3D
     /// --lab=MODE[:MODEL,MODEL...]: unit models put through their motions (scenery, in player 1's colour) in a row two
     /// and a half columns apart facing south (+z), four columns south of the camera focus, twelve to a row: MODE is
     /// idle, walk, paces (from a slow walk up to the lab's speed in four steps, each gait of a beast in turn), fly, land, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
-    /// healer's heal every two seconds), carry (every kind of goods in turn lifted, borne, laid by and thrown off), climb (up a face, over the edge and down again, slowly and fast), wade and swim (through water to the waist, none of it to be seen), moves (a boss's telegraphed moves, each kind wound up and landed in turn), die,
+    /// healer's heal every two seconds), carry (every kind of goods in turn lifted, borne, laid by and thrown off), climb (up a face, over the edge and down again, slowly and fast), wade and swim (through water to the waist, none of it to be seen), moves (a boss's telegraphed moves, each kind wound up and landed in turn), hunt (a hunter stalking, shooting and bringing its deer home), die,
     /// down (knocked flat, lying dazed and getting up, on its back and its face by turns), burrow (a rockmaw digging itself in, going along under the turf, bursting up or driven up), reel (everything in turn, see UnitRenderer.Poser), cut or bend (how a model is cut into limbs and rigged); with
     /// no models named, every fighting unit type's model. A model striking strikes as its unit type does, at its own pace.
     /// --lab-gap=COLUMNS sets how far apart they stand and --lab-turn=DEGREES turns each where it stands.

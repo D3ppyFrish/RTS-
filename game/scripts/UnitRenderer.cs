@@ -135,7 +135,7 @@ public partial class UnitRenderer : Node3D
     /// A model put through its motions where it stands (--poses, --falls, --lab): scenery, to look at how units move.
     /// <see cref="Mode"/>: "strike" strikes over and over, a blow every <see cref="Period"/> seconds, one with a
     /// <see cref="Shield"/> blocking a blow between its own (issue #352); "idle" stands; "walk" walks on the spot;
-    /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "trades" works at every trade in turn, its tool over its shoulder between them; "climb" goes up a face, over the edge and
+    /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "trades" works at every trade in turn, its tool over its shoulder between them; "hunt" stalks, shoots, and shoulders a deer and bears it off; "climb" goes up a face, over the edge and
     /// back down off it; "wade" goes through water to its waist and "swim" lies down in it and swims, both now and then
     /// standing still (there is no water to see); "drift" is a shade's way of going; "hurt" is wounded, each in the row somewhere else;
     /// "rest" sits, warms its hands, drinks, whets its blade, talks, waves, points and juggles or bows its head;
@@ -1471,6 +1471,7 @@ void fragment() {
                 mo.Down = null;
                 mo.Burden = DetailedUnits.Burden.None;
                 if (bears) Bear(i, work, ref mo);
+                if (hunter != null && !AtKill(hunter, alpha)) mo.Burden = DetailedUnits.Burden.None;
                 Ply(i, in trade, work != Strike.Jab, x, y, z, ref mo);
                 mo.Hunt = hunter != null ? HuntOf(hunter, alpha) : default;
                 if (def.Flies)

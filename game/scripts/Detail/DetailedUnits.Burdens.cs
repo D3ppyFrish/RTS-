@@ -474,8 +474,15 @@ public partial class DetailedUnits
             // (A deer, swung up past one shoulder and over the head.)
             at = lies.Lerp(at, e) + (game ? root.Of(x * 7f * over * k * u, 13f * over * k * u, 9f * over * k * u) : root.Of(0f, 3f * over * k * u, 8f * over * k * u));
             var lying = M3.Heading(s.RestYaw);
-            if (game) lying.TurnX(s.RestOver);
-            turn = Between(in lying, in turn, e);
+            if (game)
+            {
+                // Brought round level before its breast first, legs to the ground, and from there up and over.
+                float round = Math.Min(1f, e * 2f);
+                lying = M3.Heading(Mathf.LerpAngle(s.RestYaw, yaw, round));
+                lying.TurnX(s.RestOver * (1f - 0.7f * round));
+                turn = Between(in lying, in turn, Math.Max(0f, e * 2f - 1f));
+            }
+            else turn = Between(in lying, in turn, e);
         }
         if (!again)
         {

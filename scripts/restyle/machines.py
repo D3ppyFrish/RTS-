@@ -682,9 +682,10 @@ def game(k, x, y):
 def burden(k):
     """What a worker carries, a part for each kind of it, in the owner's tones (the game colours them as the goods are):
     the miner's basket for the back, a log and a bundle of boards for the shoulder, a sack to hang behind it, a heap of
-    ore for the basket, a dressed stone and a stack of ingots to hold in both arms, and a stag to go over both shoulders. Each turns about where it rests
-    on the body: the basket, the stone and the ingots by the middle of the side against it, the log and the boards by
-    the shoulder under them, the sack by its neck. They stand apart along x only so their voxels do."""
+    ore for the basket, a dressed stone and a stack of ingots to hold in both arms, and a stag to go over both shoulders.
+    Each turns about where it rests on the body: the basket, the stone and the ingots by the middle of the side against
+    it, the log and the boards by the shoulder under them, the sack by its neck. They stand apart along x only so their
+    voxels do."""
     f = k.part(FRAME, -1, (0, 16, 0), (0, 16, -18))
     # The basket: woven staves between two rings, its back flat to the wearer.
     sides = 8 if k.lod == 0 else 6

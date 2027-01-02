@@ -92,7 +92,7 @@ public class HuntingTests
             Assert.Same(lodge, at);
             if (sim.Economy.Stalks(i, out int prey, out int aimed, out int needed))
             {
-                if (stalked == 0) Assert.Contains(prey, herd.PackIds);
+                if (stalked == 0) Assert.Contains(prey, herd.Pack);
                 (stalked, longest, whole) = (prey, Math.Max(longest, aimed), needed);
             }
             fetched = sim.Economy.FetchesKill(i);

@@ -29,13 +29,16 @@ public partial class UnitRenderer
     /// <summary>How long (seconds) it keeps its place after its shot and to get the deer up, and how much faster (as a share) it goes until it has made that up.</summary>
     private const float ShotHold = 0.5f, KillHold = DetailedUnits.GameSeconds, MakesUp = 0.45f;
 
+    /// <summary>How near (blocks) a hunter goes to the middle of its kill to take it up, how fast (blocks a second), and how far at most out of its way.</summary>
+    private const float KillReach = 0.8f, KillSteps = 3.2f, KillWay = 2f;
+
     private sealed class Hunter
     {
         /// <summary>The game it is after or has shot (a unit's id), and where that is or fell (blocks).</summary>
         public int Prey;
         public Vector2 At;
-        /// <summary>When (match seconds) it set out after that, when it shot it, and when it got to it.</summary>
-        public double Since, Shot = -99, Got = -99;
+        /// <summary>When (match seconds) it set out after that, when it shot it, when it got to it, and when it is right by it and bends to it.</summary>
+        public double Since, Shot = -99, Got = -99, Bends = -99;
         public bool Stalking, Fetching, Knee, Cleared;
         /// <summary>The seconds to its shot while it takes aim.</summary>
         public float ToShot = DetailedUnits.Hunt.Never, Creep;
@@ -46,6 +49,8 @@ public partial class UnitRenderer
         public readonly List<(double When, Vector3 At)> Path = new();
         public double Last;
         public float Hold, Behind;
+        /// <summary>How far (blocks) it is drawn from there, up to its kill: the rules have that where it stood, and it has fallen a way off.</summary>
+        public Vector2 Step;
         public int Frame;
     }
 
@@ -142,7 +147,7 @@ public partial class UnitRenderer
             }
             else if (!fetches && h.Fetching && u.CarryAmount[i] > 0)
             {
-                h.Got = now;
+                h.Got = h.Bends = now;
                 _killsLifted++;
                 foreach (var c in _corpses)
                     if (c.Death.Id == h.Prey)
@@ -153,7 +158,9 @@ public partial class UnitRenderer
                         h.Kill = new Vector3(h.At.X, c.Y, h.At.Y) * bs;
                         // Borne with its head at the bearer's +x side, its back to the rear.
                         (h.KillYaw, h.KillOver) = (c.Yaw + c.Turn - MathF.PI / 2f, DetailedUnits.FallsTo(h.Prey) * 1.45f);
-                        Stand(h, KillHold, now, x, u, i, alpha, z);
+                        float way = Math.Clamp(h.At.DistanceTo(new Vector2(x, z)) - KillReach, 0f, KillWay) / KillSteps;
+                        h.Bends = now + way;
+                        Stand(h, KillHold + way, now, x, u, i, alpha, z);
                         break;
                     }
             }
@@ -164,7 +171,7 @@ public partial class UnitRenderer
                 if (c.Death.Id == h.Prey) c.Stay = Math.Max(c.Stay, SinceDeath(c.Death, alpha) + 1.5f);
         (h.Stalking, h.Fetching) = (stalks, fetches);
         // The body is off the ground once it is on its shoulders' way.
-        if (!h.Cleared && h.Got > 0 && h.Kill != Vector3.Zero && now - h.Got >= DetailedUnits.GameSeconds * DetailedUnits.GameHold)
+        if (!h.Cleared && h.Got > 0 && h.Kill != Vector3.Zero && now - h.Bends >= DetailedUnits.GameSeconds * DetailedUnits.GameHold)
         {
             h.Cleared = true;
             _corpses.RemoveAll(c => c.Death.Id == h.Prey);
@@ -212,7 +219,7 @@ public partial class UnitRenderer
         bool off = h.Hold <= 0f && h.Behind <= 0f || Math.Abs(u.Y[i] - u.PrevY[i]) > 1 || u.Aboard[i] != 0 || u.Rout[i] > 0 || now < h.Last;
         if (off)
         {
-            (h.Hold, h.Behind) = (0f, 0f);
+            (h.Hold, h.Behind, h.Step) = (0f, 0f, Vector2.Zero);
             h.Path.Clear();
             Lagging.Remove(id);
             return;
@@ -237,6 +244,17 @@ public partial class UnitRenderer
             at = b > a ? from.Lerp(to, (float)Math.Clamp((then - a) / (b - a), 0.0, 1.0)) : to;
         }
         pace = h.Hold > 0f ? 0f : pace * (1f + MakesUp);
+        // The last of the way to its kill, and off from there again as it goes.
+        var aside = Vector2.Zero;
+        if (h.Hold > 0f && h.Got >= h.Shot && h.Kill != Vector3.Zero)
+        {
+            aside = h.At - new Vector2(at.X, at.Z);
+            float far = aside.Length();
+            aside = far > KillReach ? aside * (Math.Min(far - KillReach, KillWay) / far) : Vector2.Zero;
+            if (h.Step.DistanceTo(aside) > 0.02f) pace = KillSteps;
+        }
+        h.Step = h.Step.MoveToward(aside, dt * KillSteps);
+        (at.X, at.Z) = (at.X + h.Step.X, at.Z + h.Step.Y);
         (x, z, rise) = (at.X, at.Z, at.Y - y);
         Lagging[id] = at - here;
     }
@@ -258,6 +276,9 @@ public partial class UnitRenderer
             KillOver = h.KillOver,
         };
     }
+
+    /// <summary>Whether hunter <paramref name="h"/>, with a deer to its name by the rules, is drawn right by it yet, to take it up.</summary>
+    private bool AtKill(Hunter h, float alpha) => h.Hold <= 0f || (_sim.Tick - 1 + (double)alpha) / Simulation.TicksPerSecond >= h.Bends;
 
     /// <summary>Whether hunter <paramref name="h"/> is after its game, or has just let go of its arrow: its bow up, not carried.</summary>
     private bool Hunts(Hunter h, float alpha) => h.Stalking || h.Fetching && (_sim.Tick - 1 + (double)alpha) / Simulation.TicksPerSecond - h.Shot < DetailedUnits.LoosedSeconds;

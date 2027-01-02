@@ -1114,6 +1114,20 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `saplings_set`, `fish_landed`, `fields`, `field_hands`, `rows_mown`, `rows_hoed`, `rows_sown`, `wheat_cut`,
   `at_posts`, `posts_taken`, `holes_dug`, `craftsmen`, `at_bench` and `came_to_work`;
   `scripts/ui-trades-screenshots.sh` checks them.
+- **Hunters** (`UnitRenderer.Hunters.cs`, `Detail/DetailedUnits.Hunting.cs`): the rules have a hunter walk to within 6
+  blocks of a deer, stand there for a round of work, kill it and carry 25 food home. It looked like a worker swinging a
+  hoe at a deer that fell over, with the meat in a sack. Now whoever works a hunter's lodge has a bow and a quiver, the
+  bow level in its hand on the way there, slung on its back on the way home. It goes low as it nears the deer
+  (`Hunt.Creep`), takes an arrow from the quiver as it starts to take aim, draws in the last seconds and lets go just as
+  the rules kill the deer (`EconomySystem.Stalks` says how long there is left), every other one from the knee. Then it
+  walks to where the deer lies, kneels, heaves it up and over its shoulders (`Burden.Game`: a stag, its head hanging at one
+  side) and bears it home, and throws it down at the store; the body on the ground is gone from the moment it is up. The
+  rules send it on the tick its arrow goes and the tick it gets to its kill, so it is drawn a second or so behind them for
+  that while and makes it up on the way (`Linger`). All of it is a look. `--hunters=off` has them as they were;
+  `--lab=hunt:MODELS` puts a row through a hunt of 16 seconds. Scripted: `untilhunt WHAT [N [FRAMES]]` and `lookhunt WHAT
+  YAW PITCH DISTANCE`. `print` gives `stalks`, `stalkers_crept`, `hunters_knelt`, `hunters_shot`, `kills_lifted`,
+  `hunters_behind` (seconds, the most one was behind) and `deer_borne`; `scripts/ui-hunting-screenshots.sh` checks them.
+  Arrows, bolts and darts are also drawn thinner and shorter close to the camera, where they looked like planks.
 - **Between fights** (`UnitRenderer.Chores.cs`, `Detail/DetailedUnits.Chores.cs`, `CombatRenderer.Chores.cs`): what
   soldiers do with their hands when they are not striking. The rules had a good deal of it already, with nothing to
   see; the rest is made of what the rules know of a unit. Sent at a building that can be torched (`Torchable`, not
