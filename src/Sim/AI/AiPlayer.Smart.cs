@@ -1326,6 +1326,14 @@ public sealed partial class AiPlayer
     /// </summary>
     private long Weight(Simulation sim, UnitDef def, int[] seen, int[] mine)
     {
+        long w = UnitWeight(sim, def, seen, mine);
+        // With mana to spare (AiPlayer.Surplus.cs) the units paid in mana come more often: it is what the Fey have most of.
+        return def.Mana > 0 && def.Role != UnitRole.Caster && w > 0 && ManaRich(sim) ? Math.Max(1, w * RichManaPercent / 100) : w;
+    }
+
+    /// <summary>The weight of a unit type as <see cref="Weight(Simulation, UnitDef, int[], int[])"/>, mana to spare aside.</summary>
+    private long UnitWeight(Simulation sim, UnitDef def, int[] seen, int[] mine)
+    {
         // Rams only against walls and gates (they go at nothing else), and catapults counted without them.
         if (def.Ram) return KnowsWalls(sim) && Rams(sim) < RamsWanted ? 3 : 0;
         if (def.Drums != null) return Drummers(sim) < DrummersWanted ? 3 : 0; // one goes with each wave
