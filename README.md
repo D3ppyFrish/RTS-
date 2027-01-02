@@ -54,6 +54,7 @@ scripts/ui-wall-screenshots.sh        # scripted walls: a gate placed, a wall dr
 scripts/ui-bridge-screenshots.sh      # scripted bridge: a deck drawn across a river and laid by the workers
 scripts/ui-ramp-screenshots.sh        # scripted ramp: a ramp drawn up a cliff, heaped by the workers and walked up
 scripts/ui-climbers-screenshots.sh    # scripted climbing: soldiers drawn going up a ladder, archers to their posts and down, a jump off a ledge
+scripts/ui-arrivals-screenshots.sh    # scripted arrivals: recruits out of a door that opens, skeletons and a treant out of the ground, knights made, a jump aboard and ashore; none with --arrivals=off
 scripts/ui-wading-screenshots.sh      # scripted wading: soldiers drawn wading a channel, a scale guard and merfolk swimming it, a fight in the water
 scripts/ui-sailing-screenshots.sh     # scripted ships under way: sails going up and furled, a bombard loaded and fired, a net cast and hauled, ships foundering
 scripts/ui-ladder-screenshots.sh      # scripted siege ladder: a ladder placed against a cliff, raised by the workers and climbed
@@ -1119,6 +1120,42 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   to 1, so that one thing goes over into the next. `--camp-folk=off` leaves the camps empty; `--lab=rest:MODELS` puts a
   model through all of it (`camp_folk`, `folk_sat`, `folk_talking`, `folk_asleep`, `folk_walking`, `folk_waving`,
   `folk_bowed`, `folk_pointed`, `folk_cups`, `folk_juggled`, `wagons_at` in `print`).
+- **The hive's own ways** (`UnitRenderer.Hive.cs`, `Detail/DetailedUnits.Hive.cs`, `CombatRenderer.Hive.cs`): one of the
+  Deepfolk that came up out of the ground used to stand there already, and one that molted shivered and went pale. Now the
+  swarm bursts out: the ground breaks, clods, turf and dust fly, and each is flung up out of the hole with its legs
+  tucked, comes down with them spread, and is off, one just after the other (`HiveMotion`, `Motion.Sprung`,
+  `DrawHive`). A molt is a molt (`Motion.Molt`): it plants its feet and hunches, its shell splits down the back
+  (`Husk` in `DetailShader`), and it heaves itself up out of it a bit at a time, milky and wet (`Fresh`), draws its legs
+  out and steps down in front. The empty shell stays where it was for 24 seconds and then crumbles (`DrawHusks`, at
+  most 64). It hardens and gets its colours back as the rules' soft time runs out. The rules are as they were, and go by
+  the same clock. It is heard (`Sfx.HiveBurst`, `Sfx.ShellSplit`). `--hive=off` has them as they used to be;
+  `--lab=hive:MODELS` puts a row through both. `print` gives `hive_sprang`, `hive_leaps`, `hive_bursts`, `shells_shed`,
+  `shells_now`, `shells_most`, `molt_heaves` and `shell_scraps`; `scripts/ui-deepfolk-screenshots.sh` and
+  `scripts/ui-molt-screenshots.sh` check them.
+- **Taking root** (`UnitRenderer.Rooting.cs`, `Detail/DetailedUnits.Rooting.cs`, `CombatRenderer.Rooting.cs`): a treant
+  or an elder treant that stands its ground stamps one foot into the earth and then the other, and roots push out from
+  both, snaking over the ground and down into it (`RootSkel`, `Motion.Rooted`, `DrawRooting`). While it is hurt, green
+  light runs in along them and up its legs. With nobody to fight it settles: its arms go up into boughs, its head bows
+  and it sways as a tree does (`Motion.Settled`). Sent on, it tears itself loose and the roots lash back in with the
+  earth still on them. It is heard (`Sfx.RootGrip`, `Sfx.TearFree`). `--rooting=off` has them only stand there, as they
+  used to; `--lab=root:MODELS` puts a row through it. `print` gives `took_root`, `roots_torn`, `rooted_now`,
+  `like_trees`, `roots_out`, `roots_ripped` and `sap_runs`; `scripts/ui-elves-screenshots.sh` checks them.
+- **Comings and goings** (`UnitRenderer.Arrivals.cs`, `Detail/DetailedUnits.Arrivals.cs`, `CombatRenderer.Arrivals.cs`,
+  `DoorRenderer.cs`): in the rules a unit is there from one tick to the next; drawn, it comes from somewhere. One just
+  trained walks out of its building's door, a batch one after the other; the door is found in the building's model
+  (`BuildingModels.DoorOf`: in the middle of its front), and its two leaves swing open for them and fall shut behind the
+  last. The dead (skeletons, the raised, all `Undead`) claw their way up out of the ground, a hand first, and treants
+  pull themselves out of it (`UnearthSkel`), with the earth broken and heaped round them. One that evolves is changed
+  from the feet up by a band of light: what it was is still seen over the light and what it is under it
+  (`DetailShader.Over`, `Under`), then it lifts its new weapon. Those going aboard a ship jump from the bank to the deck
+  one after the other, and off it again, onto the nearest dry ground clear of its hull as it is drawn (`ClearOf`). The
+  brood a hive's power calls up leaps out of the ground, and as their time is up it and the dead that walk go back under
+  it (`DrawGoers`). Each is one more stage of a climb (`ClimbStage.Door`, `Grave`, `Bound`, `Aside` in
+  `UnitRenderer.Climbs.cs`), so what is drawn is a moment behind the rules and catches up at a run; a unit struck down
+  on its way falls where it is seen. `--arrivals=off` has them there at once, as they used to be; `--lab=arrive:MODELS`
+  puts a row through the grave and the change. `print` gives `walked_out`, `doors_opened`, `doors_shut`, `doors_open`,
+  `out_of_graves`, `trees_woken`, `graves_drawn`, `evolved_drawn`, `evolve_lights`, `jumped_aboard`,
+  `jumped_ashore` and `went_back`; scripted `untilcoming` waits for one; `scripts/ui-arrivals-screenshots.sh` checks them.
 - **Fires and smoke** (`Ambience.Fire.cs`): every fire that stays where it is (torches, fire pits, camp fires, wardfires,
   burning woods and buildings, the breaches of buildings hit hard) and every column of smoke was a stepped pixel flame on
   a card and a string of grey cubes. Now a flame is made in the shader from soft noise climbing through it (`FireNoise`,

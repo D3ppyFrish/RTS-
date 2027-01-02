@@ -123,15 +123,27 @@ public sealed partial class AiPlayer
         {
             if (i == DiscoveriesAfter && Smart)
             {
-                foreach (var tech in sim.Content.Techs)
-                    if (tech.Discovery != Discovery.None && sim.Economy.Discovered(Player, tech.Discovery)) yield return tech.Id;
+                // Its casters' techs first: with the mana banked and nothing to spend it on, they pay off at once too, and a
+                // discovery tech it was short of food for held them back for whole matches (issue #729).
+                if (!KeepsCasters)
+                    foreach (string id in Discoveries(sim)) yield return id;
+                if (CasterTechDue(sim) is { } magic) yield return magic; // to train casters again (AiPlayer.Casters.cs)
                 foreach (string id in CasterSpells)
                     if (SpellDue(sim, id, mana: true) is { } next) yield return next;
                 foreach (string id in CasterArts)
                     if (SpellDue(sim, id, mana: false) is { } next) yield return next;
+                if (KeepsCasters)
+                    foreach (string id in Discoveries(sim)) yield return id;
             }
             yield return order[i];
         }
+    }
+
+    /// <summary>The discovery techs (in the data's order) whose discovery it has made.</summary>
+    private IEnumerable<string> Discoveries(Simulation sim)
+    {
+        foreach (var tech in sim.Content.Techs)
+            if (tech.Discovery != Discovery.None && sim.Economy.Discovered(Player, tech.Discovery)) yield return tech.Id;
     }
 
     /// <summary>

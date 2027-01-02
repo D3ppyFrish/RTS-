@@ -164,6 +164,10 @@ public enum Sfx
     RootGrip,
     /// <summary>Someone tearing loose of a web or of roots: a rip and the last of it snapping.</summary>
     TearFree,
+    /// <summary>One of the hive bursting up out of the ground: the turf thrown up, clods coming down, a chitter.</summary>
+    HiveBurst,
+    /// <summary>An old shell splitting down the back: dry cracks one after another, and something wet working inside it.</summary>
+    ShellSplit,
     /// <summary>Someone catching fire: a soft rush as the flames take hold, and the first crackle of them.</summary>
     CatchFire,
     /// <summary>A pick under the ground, heard through earth: a dull knock, a scrape of spoil and a trickle of loose soil.</summary>
@@ -680,6 +684,34 @@ public static class SoundBank
                 Synth.Tone(b, at, 230 * v, 90 * v, 0.5f, 0.001f, 0.05f, 0.03f);
                 for (int k = 0; k < 6; k++)
                     Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.04f, 0, 0.001f, 0.009f), 2200 * v), 0.22f, at + 0.12f + 0.4f * (float)rng.NextDouble());
+                return b;
+            }
+            case Sfx.HiveBurst:
+            {
+                // A thump from under it, the turf ripped open, clods pattering down, and mandibles clicking as it lands.
+                var b = Synth.Buffer(1.2f);
+                Synth.Mix(b, Synth.Shape(Synth.LowPass(Synth.Brown(rng, 0.45f), 420 * v), 0.002f, 0.13f), 1.1f);
+                Synth.Tone(b, 0f, 120 * v, 48 * v, 0.7f, 0.002f, 0.1f, 0.06f);
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.3f, 0, 0.004f, 0.08f), 900 * v, 0.8f), 0.8f);
+                for (int k = 0; k < 12; k++)
+                    Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.05f, 0, 0.001f, 0.011f), 1300 + 900 * (float)rng.NextDouble()), 0.4f, 0.25f + 0.6f * (float)rng.NextDouble());
+                for (int k = 0; k < 9; k++)
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.03f, 0, 0.0005f, 0.004f), (2500 + 260 * (k % 3)) * v, 4f), 0.75f, 0.55f + 0.042f * k + 0.01f * (float)rng.NextDouble());
+                return b;
+            }
+            case Sfx.ShellSplit:
+            {
+                // Crack upon dry crack running down its back, each lower than the last, a creak as it gives, and a wet stir inside.
+                var b = Synth.Buffer(1.3f);
+                float at = 0f;
+                for (int k = 0; k < 9; k++)
+                {
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.05f, 0, 0.0004f, 0.006f), (3300 - 210 * k) * v, 2.2f), 0.85f - 0.05f * k, at);
+                    Synth.Tone(b, at, (900 - 55 * k) * v, 300 * v, 0.28f, 0.0005f, 0.012f, 0.01f);
+                    at += 0.03f + 0.07f * (float)rng.NextDouble();
+                }
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.35f, 0, 0.08f, 0.12f), 640 * v, 6f), 0.5f, 0.3f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.5f, 0, 0.12f, 0.16f), 480 * v), 0.7f, 0.55f);
                 return b;
             }
             case Sfx.TailTear:

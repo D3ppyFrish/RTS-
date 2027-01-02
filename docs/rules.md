@@ -799,8 +799,8 @@ All the numbers are first guesses for playtesting.
   burrowers shed their shells when badly hurt (a quarter of their hit points or less). A molting unit stops where it
   stands, drops whatever it was doing and does not fight; over 15 seconds it heals back to full, a little each tick,
   and orders given meanwhile wait until it is done. Then it is soft for 30 seconds. While molting and soft it has no
-  armour, every hit on it deals half as much again, and (soft) it walks at 60% of its speed; it is drawn pale until
-  its new shell hardens. A hurt unit that can molt, standing idle and out of the fight for the recovery delay (10
+  armour, every hit on it deals half as much again, and (soft) it walks at 60% of its speed; it is drawn heaving
+  itself out of its old shell, which stays behind, and pale until its new one hardens. A hurt unit that can molt, standing idle and out of the fight for the recovery delay (10
   seconds), molts by itself. A swarm that can pull back and cover its molting units can turn a near loss into a second
   wave. The numbers are `molt` in `data/roles.json`, first guesses for playtesting. Computer players at every level
   take a badly hurt unit that can molt out of their army: with a rival soldier they see within 10 columns of it they
@@ -4295,7 +4295,8 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   - **Taking root** (`"rooted"`, `UnitDef.Rooted`, `CombatSystem.TakenRoot`): a treant that has not moved since its last
     once-a-second look has taken root, and heals 3% of its hit points a second even in a fight (or the usual rate out of
     the fight, if faster). One that is walking, chasing or being pushed does not, so a treant left to hold a gap mends as
-    it holds it. The unit panel says "rooted".
+    it holds it. Its roots are drawn running out from its feet, with green light in them while it mends, and the unit
+    panel says "rooted".
   - **Falling as a tree** (`"fallsAsTree"`, `UnitDef.FallsAsTree`, `SpellSystem.GrowTreeAt`): where a treant dies a
     full-grown tree springs up on the tree-grid square it lay on, as Grow Forest grows one, if that square has room (no
     building, water, unit or anything else in the way); where only units stand on it (riders crowding round the treant
@@ -4929,7 +4930,8 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   or in a pen it cannot cast. The game draws the pall as a heap of near-black voxel puffs (`SmokeRenderer.cs`), a unit's
   panel says "blinded by the dark", and while you pick the spot the hint says why a spot will not do. Computer players
   at every level have each ready caster with the mana cast it on the rival archers and casters they see within its
-  range, on the spot that blinds the most of them, if at least 2 (`AI/AiPlayer.Darkness.cs`, `DarkLeast`), and
+  range, on the spot that blinds the most of them, if at least 2 (`AI/AiPlayer.Darkness.cs`, `DarkLeast`; with mana to
+  spare, 1, or a crowd of 3 rival soldiers of any kind, see "Mana to spare" in the Fey's section), and
   research it after Plague. Every number is a first guess to be tuned in playtests.
 - **Curse of ruin** (`kage_curse`, after Blinding dark; the `curse` tech effect, `Units/CombatSystem.Curse.cs`,
   `CurseTests`; numbers in `curse` in `data/roles.json`): the design doc's shadow casters who "curse buildings". A ready
@@ -4948,7 +4950,7 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   (`SmokeRenderer.cs`), its panel says "Cursed" and for how long, and while you pick the building the hint says why one
   will not do. Computer players at every level have each ready caster with the mana curse the rival building within its
   reach that the most of their fighting units stand at (within 2 columns), if at least 2 (`AI/AiPlayer.Curse.cs`,
-  `CurseLeast`), and research it after Caltrops. Every number is a first guess to be tuned in playtests.
+  `CurseLeast`; with mana to spare, 1), and research it after Caltrops. Every number is a first guess to be tuned in playtests.
 - **Hidden villages** (`"hiddenVillage": 5` in `data/factions.json`, `FactionDef.HiddenVillage`;
   `VisionSystem.Villages.cs`): a trait of the clan's from the start, not a tech. With fog of war on, a rival does not see
   a building of theirs, finished, a site or a plan, even where its columns are in the rival's sight, until the rival has
@@ -5124,7 +5126,8 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
   (`SmokeRenderer.cs`) and each sleeper lying on its side where it fell (`UnitRenderer.cs`), a unit's panel says
   "asleep under a fey spell" and for how long, and while you pick the spot the hint says why a spot will not do. Computer
   players at every level have each ready enchanter with the mana cast it on the rival soldiers they see within its range,
-  on the spot that catches the most of them, if at least 3 (`AI/AiPlayer.Slumber.cs`, `SleepLeast`). With none in range
+  on the spot that catches the most of them, if at least 3 (`AI/AiPlayer.Slumber.cs`, `SleepLeast`; with mana to spare,
+  2). With none in range
   but such a bunch up to 12 columns further (`SleepStep`), the enchanter steps up to the edge of its range of them (at most
   once every 3 seconds; neither its rally point nor growing a grove calls it back meanwhile) and casts once there. From
   Easy up they research Glamour and then Enchanted sleep out of turn, right after their first two techs, once they have 2
@@ -5213,6 +5216,21 @@ it that stand by one of their fairy rings take the paths to their finished ring 
 32 columns of it; their defence then sends them at it (`AI/AiPlayer.FairyPaths.cs`). They train wisps and enchanters only with the mana
 for them (`Weight` in `AiPlayer.Smart.cs`; the Classic level's barracks choice too), and the town governor likewise.
 All numbers are first guesses to be tuned in playtests.
+
+**Mana to spare** (`AI/AiPlayer.Surplus.cs`, `SurplusTests`; issue #734). The Fey and Clan Kage banked 600 to 900 mana a
+match because their spells waited for a fight shaped just right. A computer player, at every level, with at least 250
+mana in hand (`RichMana`) spends it more freely:
+- a pall of darkness goes on a single rival shooter, or on a crowd of 3 rival soldiers of any kind (`RichDarkCrowd`;
+  the pall counts as shadow, so the clan fights in it as at night and the blinded rivals fight only who is beside them);
+- a curse of ruin goes on a rival building that even one of its fighters stands at;
+- an enchanted sleep is cast on 2 rival soldiers (`RichSleepLeast`) rather than 3;
+- an enchanter weaves its illusions once a rival soldier is within 16 columns (`RichGlamourClose`) rather than 10;
+- a shadow caster with such a pall or curse up to 12 columns past its reach (`CastStep`) steps up to the edge of its
+  reach (at most once every 3 seconds, as an enchanter does for a sleep) and casts once there;
+- from Easy up, the barracks weighs the units paid in mana (wisps, wild huntsmen; casters aside, which it keeps a set
+  number of) at 150% (`RichManaPercent`).
+
+Below 250 mana it casts as before.
 
 ## The Gravebound
 
@@ -6581,7 +6599,16 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   4 columns further back; a scout gives a place up after 4 stops. With fog of war on it looks at the town
   again every 3 minutes while no wave is out. Its barracks weigh what to train by the soldiers it has seen: much more of the roles
   strong against them, less of the roles they are strong against, a few sappers for each wave and at
-  most two siege units. Its first wave waits until 5 minutes (meeting the classic player's 3-minute wave
+  most two siege units. It keeps casters (issue #729, `AI/AiPlayer.Casters.cs`, `AiCasterTests`), of the kinds its faction starts with (mages
+  or its own; healers, which cast nothing, are weighed as before, `KeptCaster`): once they have a use
+  (100 mana in hand, `SpellMana`, or a tech of theirs researched), a barracks keeps 2 of them in its army, one more for every
+  8 soldiers past 16, up to 4 (`CastersWanted`), and while it has fewer a caster weighs 48 at the barracks
+  (`CasterWeight`), so the fallen are trained again, but at most one every 90 seconds (`CasterRetrainTicks`: retraining
+  each at once, where casters kept falling, took the push out of its waves); with fewer than 2 of its starting casters left and the mana for
+  them (or the Elves' Grasping roots to learn) it researches Basic magic, which every caster needs, out of turn, right
+  after its first two techs, and its casters' techs come before the discovery techs there.
+  Before, it never trained casters past its starting ones, and banked hundreds of mana with nobody to spend it.
+  Its first wave waits until 5 minutes (meeting the classic player's 3-minute wave
   at home, by the town hall, wins that fight), and a wave sets out when big enough and not much weaker
   than the enemy army it knows of, or small when it is twice as strong. A wave marches in formation
   (melee in front, ranged behind) to a line 24 columns short of its target, then attacks. A wave that

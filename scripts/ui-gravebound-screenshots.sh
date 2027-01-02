@@ -2,7 +2,8 @@
 # Scripted-input screenshot test for the Gravebound, the undead host. First the start screen: the Gravebound picked
 # (nine factions to choose from) and the match started with them. Then in test mode as the Gravebound: a close-up of a skeleton, a bone archer, a grave rider, a gravecaller and the lich, then
 # Settler spearmen killed among skeletons: their souls fill the Gravebound's pool (shown as mana); last their crypts, chapel, ossuary and
-# sepulchre (the town hall, house, barracks and storehouse in their own graveyard look). Saves PNGs to OUT_DIR
+# sepulchre (the town hall, house, barracks and storehouse in their own graveyard look); and their power, The Dead Walk:
+# ten skeletons climb out of the ground, and sink back into it when their time is up. Saves PNGs to OUT_DIR
 # and fails if the UI state is not as expected.
 # Usage: scripts/ui-gravebound-screenshots.sh [OUT_DIR]
 set -euo pipefail
@@ -49,7 +50,7 @@ spawn bone_archer 157,398 1
 spawn grave_rider 159,398 1
 spawn gravecaller 161,398 1
 spawn lich 163,398 1
-ticks 20
+ticks 70
 key F1
 camera 159,398 15 14 4
 wait 5
@@ -73,6 +74,26 @@ ticks 2
 camera 161,417 20 38 22
 wait 5
 shot $OUT/ui-gravebound-town.png
+key F1
+clickui test_tab_cheats
+clickui test_power_0
+ticks 2
+camera 167,401 330 40 18
+wait 3
+print
+clickui power_button
+wait 1
+clickworld 167,g,401
+key F1
+camera 167,401 335 26 9
+ticks 118
+print
+shot $OUT/ui-gravebound-dead-walk.png
+ticks 600
+untilcoming back 1
+ticks 9
+shot $OUT/ui-gravebound-dead-back.png
+print
 "
 LOG="$OUT/ui-gravebound.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
@@ -81,7 +102,10 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 
 ! grep -q '^Input script' "$LOG" || fail "a scripted step failed: $(grep '^Input script' "$LOG")"
 mapfile -t UI < <(grep '^UI ' "$LOG")
-[ "${#UI[@]}" -eq 2 ] || fail "expected 2 UI lines, got ${#UI[@]}"
+[ "${#UI[@]}" -eq 5 ] || fail "expected 5 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" faction)" = gravebound ] || fail "you are not playing the Gravebound: ${UI[0]}"
 [ "$(field "${UI[1]}" souls_reaped)" -ge 4 ] || fail "the dying gave no souls: ${UI[1]}"
+[ "$(($(field "${UI[3]}" out_of_graves) - $(field "${UI[2]}" out_of_graves)))" -eq 10 ] \
+  || fail "the ten called up by The Dead Walk were not drawn climbing out of the ground: ${UI[3]}"
+[ "$(field "${UI[4]}" went_back)" -eq 10 ] || fail "the ten did not sink back into the ground as their time was up: ${UI[4]}"
 echo "UI Gravebound test passed"

@@ -75,9 +75,10 @@ blocks 159,g,403 173,g,406 Stone
 spawn spearman 166,409 6 1
 ticks 12
 print
+camera 166,406 20 40 13
+wait 2
 blocks 159,g,403 173,g,406 Air
 ticks 6
-camera 166,406 20 40 13
 wait 3
 print
 shot $OUT/ui-deepfolk-burst.png
@@ -94,6 +95,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG2")
 [ "$(field "${UI[1]}" batches)" = "skitterling:12,spitter:8" ] || fail "a batch of four skitterlings did not hatch: ${UI[1]}"
 [ "$(field "${UI[2]}" bursting)" -eq 0 ] || fail "units under the roof are bursting: ${UI[2]}"
 [ "$(field "${UI[3]}" bursting)" -ge 5 ] || fail "the swarm did not burst out when the roof was dug away: ${UI[3]}"
+[ "$(field "${UI[3]}" hive_leaps)" -ge 5 ] && [ "$(field "${UI[3]}" hive_bursts)" -ge 5 ] || fail "the swarm was not drawn leaping out of the ground, the earth thrown up: ${UI[3]}"
 
 # The whole hive looks natural: in test mode as the Deepfolk, a house, a storehouse, a smelter, a watchtower and a
 # stretch of wall, all of hive earth (mounds and earthen ramparts), next to a Settler house for comparison.

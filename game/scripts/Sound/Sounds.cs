@@ -153,6 +153,34 @@ public partial class Sounds : Node3D
         units.SnaresHeard.Clear();
     }
 
+    /// <summary>The hive bursting out of the ground and its shells splitting (UnitRenderer.Hive.cs), and treants putting their roots down and tearing them up (UnitRenderer.Rooting.cs).</summary>
+    private void Hive()
+    {
+        if (UnitRenderer.Live is not { } units) return;
+        foreach (var (what, at) in units.HiveHeard)
+            Want(what == UnitRenderer.HiveMoment.Sprang ? Sfx.HiveBurst : Sfx.ShellSplit, at, 0f, what switch { UnitRenderer.HiveMoment.Out => 1.12f, UnitRenderer.HiveMoment.Crumbled => 1.35f, _ => 1f });
+        units.HiveHeard.Clear();
+        foreach (var (at, up) in units.RootsHeard) Want(up ? Sfx.TearFree : Sfx.RootGrip, at, 0f, up ? 0.72f : 0.8f);
+        units.RootsHeard.Clear();
+    }
+
+    /// <summary>Doors opening for those who walk out and falling shut (DoorRenderer.cs), the dead and the trees climbing out of the ground, one changing as it evolves, feet on a deck and on the shore (UnitRenderer.Arrivals.cs).</summary>
+    private void Comings()
+    {
+        if (UnitRenderer.Live is not { } units) return;
+        foreach (var (what, at, size) in units.ArrivalsHeard)
+            switch (what)
+            {
+                case UnitRenderer.Arrival.Shut: Want(Sfx.Hammer, at, -8f, 0.5f); break; // a door fallen shut
+                case UnitRenderer.Arrival.Grave or UnitRenderer.Arrival.Back: Want(Sfx.HiveBurst, at, -4f, 0.72f); break;
+                case UnitRenderer.Arrival.Wood: Want(Sfx.Grow, at, 0f, 0.8f); break;
+                case UnitRenderer.Arrival.Evolved: Want(Sfx.Ward, at, 0f, Mathf.Clamp(1.3f - 0.15f * size, 0.8f, 1.25f)); break;
+                case UnitRenderer.Arrival.Aboard: Want(Sfx.Hammer, at, -7f, 0.62f); break; // feet on the deck
+                case UnitRenderer.Arrival.Ashore: Want(Sfx.BodyFall, at, -9f, 1.3f); break;
+            }
+        units.ArrivalsHeard.Clear();
+    }
+
     /// <summary>Those catching fire: the flames taking hold and a cry; and going out: a hiss of steam in water, a last breath of it otherwise (UnitRenderer.Burns.cs).</summary>
     private void Burnt()
     {
@@ -507,6 +535,8 @@ public partial class Sounds : Node3D
         Downed();
         Panicked();
         Snared();
+        Hive();
+        Comings();
         Burnt();
         Burrowers(tick, bs);
         Galleries(tick, bs);
@@ -827,6 +857,8 @@ public partial class Sounds : Node3D
         Sfx.PanicCry => 1.6f,
         Sfx.WebCatch or Sfx.RootGrip => 1.7f,
         Sfx.TearFree => 1.4f,
+        Sfx.HiveBurst => 2.2f,
+        Sfx.ShellSplit => 1.3f,
         Sfx.CatchFire => 1.8f,
         Sfx.OozeGulp or Sfx.OozeSplit or Sfx.OozeBoil or Sfx.OozeBelch => 2.4f,
         _ => 1f,
@@ -962,6 +994,8 @@ public partial class Sounds : Node3D
         Sfx.PanicCry => -11f,
         Sfx.WebCatch or Sfx.RootGrip => -8f,
         Sfx.TearFree => -9f,
+        Sfx.HiveBurst => -7f,
+        Sfx.ShellSplit => -10f,
         Sfx.CatchFire => -7f,
         Sfx.OozeSlap => -11f,
         Sfx.OozeGulp or Sfx.OozeSplit => -7f,

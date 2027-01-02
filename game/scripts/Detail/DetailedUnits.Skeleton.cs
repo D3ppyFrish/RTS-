@@ -1006,6 +1006,10 @@ public partial class DetailedUnits
         if (m.Leisure.Any && m.Death == null && !fours && sk.HasLegs) LeisureSkel(sk, rig, in m, time, id, ref j, ref feel);
         // Its nerve going, or gone (DetailedUnits.Panic.cs).
         if (m.Fright.Any && m.Death == null && !fours && sk.HasLegs) PanicSkel(rig, sk, in m, time, id, ref j, ref g, ref feel);
+        // Stood its ground until it has taken root (DetailedUnits.Rooting.cs).
+        if (m.Rooted > 0f && m.Death == null && !fours && sk.HasLegs) RootSkel(rig, sk, in m, time, id, still, ref j, ref feel);
+        // Become something else (DetailedUnits.Arrivals.cs).
+        if (m.Evolve > 0f && m.Death == null && !fours && sk.HasLegs) EvolveSkel(rig, sk, in m, time, id, ref j, ref feel);
         // Held by a web, by roots or by the sand under it (DetailedUnits.Snares.cs).
         if (m.Snare.Any && m.Death == null && !fours && sk.HasLegs) SnareSkel(rig, sk, in m, time, id, phase, ref j, ref g, ref feel);
         // On fire (DetailedUnits.Burns.cs).
@@ -1025,6 +1029,15 @@ public partial class DetailedUnits
         if (m.Tumble > 0f && m.Death == null && !fours && sk.Rider < 0) DodgeSkel(sk, rig, in m, ref j, ref feel);
         if ((m.Wade > 0f || m.Swim > 0f) && m.Death == null && !fours && (sk.HasLegs || rig.Tail)) WaterSkel(rig, sk, in m, time, id, phase, ref j, ref g, ref feel);
         if (m.Climb.Grip > 0f || m.Climb.Air > 0f || m.Climb.Landed > 0f) ClimbSkel(sk, in m, ref j, ref g, ref feel);
+        if (m.Climb.Duck > 0f && m.Death == null)
+        {
+            // Out under a lintel lower than it is: its back bent, its head down between its shoulders.
+            j.Lean += 0.55f * m.Climb.Duck;
+            j.HipLean += 0.12f * m.Climb.Duck;
+            j.Nod += 0.15f * m.Climb.Duck;
+            j.Y -= 0.12f * sk.LegLength * m.Climb.Duck;
+        }
+        if (m.Unearth > 0f && m.Death == null && !fours && sk.HasLegs) UnearthSkel(rig, sk, in m, time, id, ref j, ref feel);
         if (m.Jelly.Held && m.Death == null) JellySkel(sk, in m, time, id, ref j, ref feel);
         if (sk.Winged) AimWings(sk, in m, time, id, gait.Run, ref j);
         if (sk.Rider >= 0) AimRider(sk, in m, time, id, phase, ref j);
@@ -1642,6 +1655,7 @@ public partial class DetailedUnits
         if (!again) (puppet.Fist, puppet.Mouth, puppet.Breast) = (hands.Weapon, hands.Mouth, hands.Breast);
         if (burdened) AddBurden(sk, level, puppet, in m, in hands, pos, yaw, team, again);
         if (!again && (m.Burn.Any || m.Snare.Any && m.Death == null)) AddTie(rig, sk, in m, id, in hands);
+        if (!again && m.Rooted > 0f && m.Death == null && sk.HasLegs) TakenRoot.Add(BodyOf(sk, default, id, in hands));
         // The arrow or bolt it has ready.
         if (!again)
         {
