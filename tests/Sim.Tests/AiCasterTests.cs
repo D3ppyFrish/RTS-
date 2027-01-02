@@ -55,10 +55,11 @@ public class AiCasterTests
             Assert.Equal("basic_magic", FirstResearch(Town("kage", "shadow_caster", 0, 2 * AiPlayer.SpellMana), new AiPlayer(0, 1, level)));
             Assert.Equal("basic_magic", FirstResearch(Town("dwarves", "runesmith", AiPlayer.SpellCasters - 1, 2 * AiPlayer.SpellMana), new AiPlayer(0, 1, level)));
         }
-        // Without the mana it keeps to its order; nor does Classic, nor one told not to keep casters.
-        Assert.NotEqual("basic_magic", FirstResearch(Town("kage", "shadow_caster", 0, AiPlayer.SpellMana - 1), new AiPlayer(0, 1, AiLevel.Hard)));
+        // Without the mana it keeps to its order; nor does Classic, nor one told not to keep casters. (Normal: Hard's order
+        // brings Basic magic in third anyway, for its shrine, issue #749.)
+        Assert.NotEqual("basic_magic", FirstResearch(Town("kage", "shadow_caster", 0, AiPlayer.SpellMana - 1), new AiPlayer(0, 1, AiLevel.Normal)));
         Assert.NotEqual("basic_magic", FirstResearch(Town("kage", "shadow_caster", 0, 2 * AiPlayer.SpellMana), new AiPlayer(0, 1, AiLevel.Classic)));
-        Assert.NotEqual("basic_magic", FirstResearch(Town("kage", "shadow_caster", 0, 2 * AiPlayer.SpellMana), new AiPlayer(0, 1, AiLevel.Hard) { KeepsCasters = false }));
+        Assert.NotEqual("basic_magic", FirstResearch(Town("kage", "shadow_caster", 0, 2 * AiPlayer.SpellMana), new AiPlayer(0, 1, AiLevel.Normal) { KeepsCasters = false }));
     }
 
     [Fact]

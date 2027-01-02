@@ -913,8 +913,8 @@ def tools(k):
     k.rod(o + (0, -3.2, 0), o + (0, 3.2, 0), 1.35, TEAM, sides=6, jitter=0.03)
     limb = [(3.0, 0.1, 1.15), (9.0, 0.3, 1.1), (15.5, -1.5, 0.95), (20.5, -4.3, 0.8), (24.0, -6.9, 0.62), (26.0, -7.3, 0.5)]
     for s in (-1, 1):
-        for n, ((y0, z0, r0), (y1, z1, r1)) in enumerate(zip(limb, limb[1:])):
-            k.rod(o + (0, s * y0, z0), o + (0, s * y1, z1), r0, yew if n % 2 == 0 else yew_d, sides=6 if k.lod == 0 else 4, r2=r1, jitter=0.03)
+        for q, ((y0, z0, r0), (y1, z1, r1)) in enumerate(zip(limb, limb[1:])):
+            k.rod(o + (0, s * y0, z0), o + (0, s * y1, z1), r0, yew if q % 2 == 0 else yew_d, sides=6 if k.lod == 0 else 4, r2=r1, jitter=0.03)
         k.rod(o + (0, s * 8.2, 0.3), o + (0, s * 9.8, 0.25), 1.5, yew_d, sides=6)                      # bound
         k.rod(o + (0, s * 25.6, -7.3), o + (0, s * 27.2, -6.7), 0.62, horn, sides=5, r2=0.3)              # the nock
     # Its quiver, hung at the belt by the strap at its mouth, arrows in it.
@@ -923,10 +923,27 @@ def tools(k):
     k.rod(o + (0, -15.6, 0), o + (0, -14.2, 0), 2.35, LEATHER_D, sides=8)
     k.ring(o + (0, 1.2, 0), 1, 2.3, 3.25, 0.8, LEATHER_D, n=8)
     k.rod(o + (0, -7.5, 0), o + (0, -5.5, 0), 2.95, TEAM, sides=8)
-    for n, (x, z, y) in enumerate(((-1.2, 0.6, 6.4), (0.9, 1.0, 7.2), (0.2, -1.2, 6.8), (1.4, -0.6, 5.8), (-0.9, -0.9, 5.4))[:5 if k.lod == 0 else 3]):
+    for q, (x, z, y) in enumerate(((-1.2, 0.6, 6.4), (0.9, 1.0, 7.2), (0.2, -1.2, 6.8), (1.4, -0.6, 5.8), (-0.9, -0.9, 5.4))[:5 if k.lod == 0 else 3]):
         k.rod(o + (x * 0.8, 0, z * 0.8), o + (x, y, z), 0.28, ash, sides=4)
-        k.beam(o + (x, y - 3.2, z), o + (x, y - 0.3, z), 1.5, 0.25, (224, 216, 200) if n % 2 else (196, 84, 60), w2=1.1)
+        k.beam(o + (x, y - 3.2, z), o + (x, y - 0.3, z), 1.5, 0.25, (224, 216, 200) if q % 2 else (196, 84, 60), w2=1.1)
         if k.lod == 0: k.beam(o + (x, y - 3.2, z), o + (x, y - 0.3, z), 0.25, 1.5, (224, 216, 200), h2=1.1)
+    # A horseman's sabre: a curved blade, its edge towards z, a bow of brass over the knuckles.
+    o = tool()
+    brass = (206, 164, 84)
+    curve = [(3.0, 0.0, 1.5), (9.5, 0.9, 1.5), (16.0, 1.1, 1.45), (22.5, 0.2, 1.4), (28.0, -1.8, 1.2), (32.5, -4.6, 0.25)]
+    k.rod(o + (0, -3.6, 0.2), o + (0, 2.4, 0), 0.95, LEATHER_D, sides=6)
+    k.rod(o + (0, -4.9, 0.6), o + (0, -3.4, 0.2), 1.25, brass, sides=6)
+    k.box(*(o + (-0.9, 2.2, -2.6)), *(o + (0.9, 3.4, 3.4)), brass, bevel=0.3)
+    for (y0, z0), (y1, z1) in (((2.8, 3.0), (0.4, 4.0)), ((0.4, 4.0), (-3.0, 3.2)), ((-3.0, 3.2), (-4.4, 0.8))):
+        k.rod(o + (0, y0, z0), o + (0, y1, z1), 0.5, brass, sides=5)
+    for (y0, z0, w0), (y1, z1, w1) in zip(curve, curve[1:]):
+        k.hull([o + p for p in ((-0.5, y0, z0 - w0), (0.5, y0, z0 - w0), (-0.5, y1, z1 - w1), (0.5, y1, z1 - w1), (-0.35, y0, z0 + w0 * 0.3), (0.35, y0, z0 + w0 * 0.3), (-0.35, y1, z1 + w1 * 0.3), (0.35, y1, z1 + w1 * 0.3))], IRON_L)
+        k.hull([o + p for p in ((-0.35, y0, z0 + w0 * 0.3), (0.35, y0, z0 + w0 * 0.3), (-0.35, y1, z1 + w1 * 0.3), (0.35, y1, z1 + w1 * 0.3), (0, y0, z0 + w0), (0, y1, z1 + w1))], edge)
+    # Its scabbard, where the blade is while it is in there.
+    o = tool()
+    for q, ((y0, z0, w0), (y1, z1, w1)) in enumerate(zip(curve, curve[1:])):
+        k.rod(o + (0, y0 + 0.4, z0), o + (0, y1 + 0.4, z1), 1.9, LEATHER if q < 4 else brass, sides=6, r2=1.85 if q < 4 else 0.9)
+    for q in (0, 2): k.rod(o + (0, curve[q][0] + 0.6, curve[q][1]), o + (0, curve[q][0] + 2.4, curve[q][1] + 0.15), 2.3, (brass, TEAM)[q // 2], sides=6)
 
 
 MACHINES = {'catapult': catapult, 'battering_ram': battering_ram, 'siege_tower': siege_tower, 'cart': cart, 'pack': pack, 'burden': burden,

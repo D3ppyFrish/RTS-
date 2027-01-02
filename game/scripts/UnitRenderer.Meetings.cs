@@ -40,7 +40,7 @@ public struct Meeting
 
 /// <summary>
 /// Melee that looks like melee (look only: the rules deal every blow as they always did). A blow in close between two
-/// fighters on their feet is drawn either getting through, as before, or stopped: warded off with the weapon, caught
+/// fighters on their feet or in the saddle is drawn either getting through, as before, or stopped: warded off with the weapon, caught
 /// on the shield, or met in the air by the other's own blow, both weapons brought to one point and thrown back off
 /// it, with sparks where steel meets steel and a dull knock where it does not. Which it is is settled a quarter of a
 /// second before the blow lands, from what the rules already say (who strikes whom and when, who faces whom, who is
@@ -77,6 +77,9 @@ public partial class UnitRenderer
         "werewolf" or "harpy" or "dragon" or "gargoyle" or "gargoyle_stone" => Weapon.None,
         // The swamp brood's blades are toothed with stone and bone.
         "scale_guard" or "swamp_king" or "bone_colossus" => Weapon.Wood,
+        // The horselords' swords, and the lances of those whose blows the rules count as cuts.
+        "horselord" or "dune_captain" => Weapon.Blade,
+        "rider" or "raptor_rider" => Weapon.Hafted,
         // Axes, glaives, hammers, maces and picks.
         "orc_warchief" or "gnoll" or "glade_warden" or "ironshield" or "dwarf_thane" or "oath_captain" or "battle_priest"
             or "sapper" or "tunneller" or "demolisher" or "breachmaster" => Weapon.Hafted,
@@ -149,7 +152,7 @@ public partial class UnitRenderer
         return new Vector3(u.X[i].ToFloat(), u.Y[i], u.Z[i].ToFloat()) * bs;
     }
 
-    /// <summary>What unit i fights with, if it is a fighter on two legs that is not a boss, a colossus, a flyer or a machine.</summary>
+    /// <summary>What unit i fights with, if it is a fighter on two legs or a rider with arms of its own, and not a boss, a colossus, a flyer or a machine.</summary>
     private bool FighterAt(int i, out DetailedUnits.Fighter f)
     {
         var def = _sim.Content.Units[_sim.Units.Def[i]];
@@ -187,7 +190,7 @@ public partial class UnitRenderer
         UnitDef da = defs[u.Def[i]], dd = defs[u.Def[t]];
         if (da.IsRanged || da.Splash > Fix64.Zero) return m;
         var wa = WeaponOf(da);
-        // On foot with a weapon in hand, its blow can be brought to a place; in the saddle it strikes as it strikes, and only a shield put in its way stops it.
+        // With a weapon in a hand of its own, its blow can be brought to a place; a centaur strikes as it strikes, and only a shield put in its way stops it.
         bool foot = FighterAt(i, out var fa) && fa.Rod;
         if (wa == Weapon.None || !foot && !MountedAt(i) || !FighterAt(t, out var fd) || !(fd.Rod || fd.Shield)) return m;
         if (!Able(t) || !_sim.Combat.FromFront(i, t)) return m;
@@ -224,9 +227,10 @@ public partial class UnitRenderer
 
     /// <summary>
     /// The stroke unit i's blow is, as <c>DetailedUnits.Strokes</c> deals them: 0 a cut from its weapon's side, 1 a
-    /// backhand, 2 from above; 3 a thrust.
+    /// backhand, 2 from above; 3 a thrust. A rider's (<c>DetailedUnits.SaddleBlows</c>) are the same by what it holds.
     /// </summary>
-    private int StrokeOf(int i, int id, int blow) => _strikeOfDef[_sim.Units.Def[i]] == Strike.Thrust ? 3 : (blow + id) % 3;
+    private int StrokeOf(int i, in DetailedUnits.Fighter f, int id, int blow) =>
+        (f.Mounted ? f.Lance : _strikeOfDef[_sim.Units.Def[i]] == Strike.Thrust) ? 3 : (blow + id) % 3;
 
     /// <summary>
     /// The way a weapon points as its blow is stopped, for one facing <paramref name="ahead"/> with its weapon on its
@@ -241,6 +245,10 @@ public partial class UnitRenderer
         2 => ahead * 0.56f + Vector3.Up * 0.83f,
         _ => ahead * 0.72f + Vector3.Up * 0.56f - side * 0.4f,
     }).Normalized();
+
+    /// <summary>The line of a stopped blow, tipped down by as much as the one that strikes it is above its foe (<paramref name="over"/>, in its own heights; negative: up at a rider).</summary>
+    private static Vector3 Sloped(Vector3 line, float over) =>
+        Math.Abs(over) < 0.05f ? line : (line - Vector3.Up * Math.Clamp(1.1f * over, -0.5f, 0.8f)).Normalized();
 
     /// <summary>
     /// A weapon hand kept where the arm of a fighter standing at <paramref name="feet"/>, facing
@@ -304,11 +312,17 @@ public partial class UnitRenderer
         var right = new Vector3(ahead.Z, 0f, -ahead.X);
         Vector3 back = -ahead, sideA = right * fa.Side, sideD = -right * fd.Side;
         float ha = fa.Height, hd = fd.Height;
-        int stroke = StrokeOf(i, m.Attacker, m.Blow);
+        // One in the saddle stands that much higher, and sits nearer its foe or further off than its mount's middle.
+        pa += Vector3.Up * fa.Lift + ahead * fa.Ahead;
+        pd += Vector3.Up * fd.Lift + back * fd.Ahead;
+        gap = Math.Max(0.25f * (ha + hd) / 2f, gap - fa.Ahead - fd.Ahead);
+        // How far the attacker is above the one it strikes, in its own heights: a blow from the saddle comes down, one at a rider goes up.
+        float over = (pa.Y - pd.Y) / Math.Max(0.1f, ha);
+        int stroke = StrokeOf(i, in fa, m.Attacker, m.Blow);
         // The side of the attacker the blow comes in on: its weapon's for a cut, the other for a backhand.
         float from = stroke == 0 ? 1f : stroke == 1 ? -1f : 0f;
         bool thrust = stroke == 3;
-        var line = StrikeLine(stroke, ahead, sideA);
+        var line = Sloped(StrikeLine(stroke, ahead, sideA), over);
         Vector3 p;
         float share;
         switch (m.Kind)
@@ -334,8 +348,11 @@ public partial class UnitRenderer
                 // Before the one struck, on the side the stroke comes from; a thrust is turned out past its flank.
                 float before = Math.Clamp(0.45f * gap, 0.2f * hd, 0.36f * hd);
                 float high = stroke switch { 0 => 0.86f, 1 => 0.8f, 2 => 1.12f, _ => 0.66f } * hd;
+                // From above whichever way it is swung; at a rider, at its belt.
+                if (over > 0.25f) high = Math.Max(high, (thrust ? 0.85f : 1.06f) * hd);
+                else if (over < -0.25f) high = Math.Min(high, 0.68f * hd);
                 p = pd + back * before + sideA * (thrust ? Math.Max(0.2f * hd, fa.ShoulderOut + 0.07f * ha) : from * 0.12f * hd) + Vector3.Up * high;
-                if (thrust) line = (ahead * 0.95f + sideA * 0.12f + Vector3.Up * 0.2f).Normalized();
+                if (thrust) line = Sloped((ahead * 0.95f + sideA * 0.12f + Vector3.Up * 0.2f).Normalized(), over);
                 share = thrust ? 0.74f : 0.68f;
                 break;
             }
@@ -358,15 +375,15 @@ public partial class UnitRenderer
         if (m.Kind == MeetKind.Clashed)
         {
             // The other's blow comes up to the same point from its side.
-            int theirs = StrokeOf(t, m.Target, _blowById[m.Target] + 1);
-            theirGrip = WithinReach(p - StrikeLine(theirs, back, sideD) * ((theirs == 3 ? 0.62f : 0.55f) * fd.Reach), fd, pd, back, sideD);
+            int theirs = StrokeOf(t, in fd, m.Target, _blowById[m.Target] + 1);
+            theirGrip = WithinReach(p - Sloped(StrikeLine(theirs, back, sideD), -over) * ((theirs == 3 ? 0.62f : 0.55f) * fd.Reach), fd, pd, back, sideD);
             return;
         }
         if (m.Kind != MeetKind.Parried) return;
         // The warding blade: across and over the head for a blow from above, upright on the side a cut comes in on,
         // slanted across to beat a thrust aside.
         Vector3 ward;
-        if (stroke == 2) ward = -sideD * 0.9f + Vector3.Up * 0.3f + back * 0.2f;
+        if (stroke == 2 || over > 0.25f && !thrust) ward = -sideD * 0.9f + Vector3.Up * 0.3f + back * 0.2f;
         else if (thrust)
         {
             // Point down and out across the spear, sweeping it off the way it is already going.
