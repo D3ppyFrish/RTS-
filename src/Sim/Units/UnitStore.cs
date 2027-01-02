@@ -230,6 +230,12 @@ public enum UnitJob : byte
     /// over to take it. <see cref="UnitStore.JobX"/> counts the ticks the grapples have held, JobRetry its tries to close.
     /// </summary>
     Grapple,
+    /// <summary>
+    /// Dig the mine gallery <see cref="UnitStore.JobTarget"/> under an enemy wall (see <see cref="Economy.Gallery"/>): take its
+    /// next step, digging and propping, again and again. <see cref="UnitStore.JobX"/> is one more than the step it is on
+    /// (0 for none yet). Sappers.
+    /// </summary>
+    Undermine,
 }
 
 /// <summary>Where a unit is in its job's cycle.</summary>

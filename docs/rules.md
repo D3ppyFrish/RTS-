@@ -1403,6 +1403,32 @@ All the numbers are first guesses for playtesting.
   - A ladder nobody is raising any more, not yet up, is taken down. A thrown-down ladder is gone: its wood is lost.
   - Anyone can use one, the enemy too: defenders on the wall can climb down it.
 
+- **Mine galleries under walls** (`UndermineCommand`, `EconomySystem.Galleries.cs`, `Gallery`, `BlockType.Prop`, tests in
+  `GalleryTests`): sappers (any faction's, no tech) bring an enemy wall down from below, where a plain tunnel runs deep
+  enough that the wall stands. Sent at an enemy's finished wall section, gate or tower (the Undermine button, Shift+M, then
+  a click on it), up to 3 of them (`GalleryCrew`; more sent at the same wall join it) dig a gallery square across it from
+  their side:
+  - *Digging*: from a mouth 5 columns out from the near face (`GalleryLead`) down a level a column to 3 levels under the
+    wall's foot (`GalleryDepth`), then on under every column of the wall along the line (walls, gates and towers of the
+    same owner, at most 5: `GalleryThick`) and the column to each side of it (`GalleryWidth`), so a stone wall with its
+    facings is 9 columns. It goes at a third of a plain tunnel's pace (`GalleryDigPercent`), sapper bonuses counting. Under
+    the wall they take out the ground the wall stands on and set a timber prop in its place (`BlockType.Prop`: solid, not
+    dug by anyone else), 3 seconds of work and 4 wood each (`PropTicks`, `PropWood`) from the storage nearest it; with no
+    wood they wait. The wall stands on the props. It cannot be planned through water, another building, or ground too
+    steep for the way down (`PlanGallery`, `BestGallery` picks the one with its mouth nearest the sappers).
+  - *Firing*: with every prop in they set them alight and walk back out 3 columns past the mouth (`FireBack`). 12 seconds later (`PropBurnTicks`)
+    the props burn through and the wall over the gallery falls into it, undermined (`HitKind.Undermine`), leaving a breach
+    3 columns wide that units walk through. The gallery is gone.
+  - *Signs*: the wall's owner is told the moment a unit of theirs near enough or a listening post hears the digging
+    (`GameEventKind.GalleryHeard`, as for burrowers under Fog of war); smoke pours out of the mouth and up along the wall's
+    feet once it is fired, and the owner and anyone who has heard it are told how long the wall has
+    (`GameEventKind.GalleryFired`).
+  - *Counters*: any enemy of the diggers standing in the dug gallery before the props give way breaks into it (dug in to it
+    from inside the town, or walked down through the mouth): the props are pulled and the ground rammed back in their place,
+    and the wall stands (`GalleryEnd.Countermined`). Water in it soaks the props (`Flooded`). Killing the sappers stops the
+    work; a gallery nobody has dug at for 90 seconds is given up (`GalleryIdleTicks`). How each ended goes to both sides
+    (`GameEventKind.GalleryEnded`). All numbers are first guesses.
+
 - **Siege towers** (`siege_tower` in `data/units.json`, `"siegeTower"`, `UnitDef.SiegeTower`,
   `EconomySystem.SiegeTowers.cs`, `Ladder.Tower`): a tall timber tower on wheels faced with hides, built at a siege
   workshop (Smelting; 30 food, 60 wood, 60 planks, 10 iron, 40 seconds), every faction. It is a machine (it never
@@ -2150,10 +2176,14 @@ give, right after automation each tick, so a replay gives the same orders again.
       (`TunnelDepth`, so the wall stands), under it, and up 4 columns past it (`TunnelRise`). Its melee wait by the mouth; its rams
       keep at the breach. Once the tunnel is through the army can walk in, and it pours through. A digger lost or a leg stopped
       short (water, bedrock) gives that tunnel up; another is tried 20 seconds later, 2 at most (`ArmyTunnels`).
+    - *Undermine* (`Undermine`, `ArmySystem.Undermine.cs`): before a thick wall section or tower (stone; `SuitsMine`) with
+      sappers, up to 3 of them dig a mine gallery under the breach, prop it and fire it (see Mine galleries under walls under
+      Combat) while the rest of the army waits 9 columns back (`MineWaitBack`), out of its fall. Once the wall is down it pours
+      through the gap. A gallery broken into, flooded or given up is tried again 20 seconds later, 2 at most (`ArmyMines`).
     - *Break through* (`Breach`): otherwise, as above. Picking its own breach it also counts the defenders it sees within 3 columns
       of each section (`DefenderReach`), each 3 columns further (`DefenderColumns`), so it goes round to a weaker stretch.
     - *Its own choice* (`Auto`, the default) takes the first that it has the means for and has not given up in this siege: towers
-      first, a siege tower, burrowers, rams at a gate, ladders (no rams), a breach, a tunnel dug by plain sappers, ladders with rams.
+      first, a siege tower, burrowers, rams at a gate, undermining a thick wall with sappers, ladders (no rams), a breach, a tunnel dug by plain sappers, ladders with rams.
       It gives a way up and takes the next when it fails: a breach that lost less than a tenth of its health in 30 seconds while the
       army lost a quarter of its weight (`BreachTrySeconds`, `BreachGivePercent`, `BreachLossPercent`); ladders all thrown down or
       never up, or no sapper left to raise one; tunnels lost or nowhere to dig; its catapults lost before the towers fell; or any way
@@ -2162,7 +2192,7 @@ give, right after automation each tick, so a replay gives the same orders again.
       the panel says what it gave up and why. With every way tried it starts again with a breach. It keeps its way while its main
       body stays within 16 columns past the siege's reach (`WayMargin`).
     - *The player's choice* (`ArmySiegeApproachCommand`, the Way in button beside Siege plan: its choice, break through, over the
-      wall, under the wall, towers first; right click steps back): kept. When it fails the army says so and tries it again; one it
+      wall, under the wall, towers first, undermine; right click steps back): kept. When it fails the army says so and tries it again; one it
       cannot do at all (no catapults, no sappers or siege tower, nowhere to dig) it breaks through instead, saying why.
     - Computer players' armies go by their own choice too, as a player's new army does (they broke through, whatever they
       had, until the playtest of 27 December 2026: with ladders or a siege tower that took a walled town 0 times in 3 in a
@@ -6899,6 +6929,14 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   short (water, bedrock, a building in the way) or a digger lost gives that tunnel up, and another is tried after 20
   seconds, up to 3 a wave. With no burrower, or no crossing, a ladder goes up as before. The classic level never digs
   them. All numbers are first guesses.
+- **Mine galleries** (Hard; `AI/AiPlayer.Mines.cs`, tests in `AiGalleryTests`): a wave within reach of its target with
+  sappers that do not burrow, knowing of a thick enemy wall section or tower within 32 columns that a gallery can be dug
+  under, sends up to 3 of them to undermine the one nearest the wave and raises no ladder while it is dug; the wave walks in
+  once it falls. One lost is tried again after 20 seconds, 2 a wave. Defending, a gallery it has heard under a wall of its
+  own is fought: up to 2 of its sappers not in a wave walk to a spot inside the wall and dig in to the gallery's last dug
+  column under it, which spoils it, kept out of its home guard meanwhile; with no sapper to spare up to 4 idle soldiers go
+  for the mouth if it is seen. Easy and Normal leave galleries to their listening posts' alerts. All numbers are first
+  guesses.
 - **Ships** (Easy, Normal and Hard; `AI/AiPlayer.Ships.cs`, tests in `AiShipTests`): with a finished barracks and 14
   workers it lays out a dock on the shore within 80 columns of its town hall (`DockRadius`: the generated map puts
   every start about 50 columns from its coast), where the water by the dock opens onto

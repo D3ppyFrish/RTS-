@@ -47,6 +47,8 @@ public sealed class FogOfWar
     public ImageTexture? Texture { get; }
 
     /// <summary>True if you can see column (x, z) now.</summary>
+    /// <summary>The player whose sight this is.</summary>
+    public int Player => _player;
     public bool Sees(int x, int z) => !Enabled || _sim.Vision.Sees(_player, x, z);
 
     /// <summary>True if you have ever seen column (x, z).</summary>

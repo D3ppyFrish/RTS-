@@ -87,7 +87,7 @@ public partial class PlayerControl : Node
     private const float DragThreshold = 6f;
     private const ulong DoubleTapMs = 350;
 
-    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, ArmyGoal, PatrolArea, FleetGoal, Power, AllyCall, Blueprint, SaveBlueprint, Test }
+    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Undermine, Climb, CutRoad, FairyPath, Zone, ArmyGoal, PatrolArea, FleetGoal, Power, AllyCall, Blueprint, SaveBlueprint, Test }
 
     /// <summary>Building hotkeys, in the order the HUD lists them; Key.None for a building placed from its button only.</summary>
     public static readonly (Key Key, string Building)[] BuildKeys =
@@ -359,6 +359,10 @@ public partial class PlayerControl : Node
                             CaveInAt(mb.Position);
                             GetViewport().SetInputAsHandled();
                             return;
+                        case ToolMode.Undermine:
+                            UndermineAt(mb.Position);
+                            GetViewport().SetInputAsHandled();
+                            return;
                         case ToolMode.Sabotage:
                             SabotageAt(mb.Position);
                             GetViewport().SetInputAsHandled();
@@ -479,6 +483,12 @@ public partial class PlayerControl : Node
         if (code == Key.T && key.ShiftPressed && Tool == ToolMode.Blueprint && !key.CtrlPressed)
         {
             TurnBlueprint();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (code == Key.M && key.ShiftPressed && !key.CtrlPressed)
+        {
+            ToggleUndermine(); // Shift+M, before M places a smelter
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -2207,6 +2217,49 @@ public partial class PlayerControl : Node
         if (ready.Count == 0) return;
         _sim.Schedule(_sim.Tick, new GlamourCommand(LocalPlayer, ready.ToArray()));
         Changed?.Invoke();
+    }
+
+    /// <summary>The selected sappers of yours, who can mine under an enemy wall (see <see cref="Rts.Sim.Economy.Gallery"/>).</summary>
+    public List<int> OwnMiners()
+    {
+        var list = OwnSelected();
+        list.RemoveAll(id => _sim.Units.IndexOf(id) is int i && (i < 0 || _sim.Content.Units[_sim.Units.Def[i]].Role != UnitRole.Sapper));
+        return list;
+    }
+
+    /// <summary>The enemy wall, gate or tower under the mouse if the selected sappers can mine under it, else null; false with nothing under the mouse.</summary>
+    public Building? UndermineHere(out bool any)
+    {
+        var b = BuildingUnder(_mousePos);
+        any = b != null;
+        return b != null && _sim.Economy.Underminable(LocalPlayer, b) ? b : null;
+    }
+
+    /// <summary>The Undermine button and key (Shift+M): with sappers selected, click the enemy wall to mine under.</summary>
+    public void ToggleUndermine()
+    {
+        if (Tool == ToolMode.Undermine) SetTool(ToolMode.Select);
+        else if (OwnMiners().Count > 0) SetTool(ToolMode.Undermine);
+    }
+
+    /// <summary>
+    /// The selected sappers go to dig a gallery under the enemy wall under the mouse, prop it and fire it (or join the one
+    /// already being dug there); then the tool is put away. A wall they cannot mine keeps the tool out.
+    /// </summary>
+    private void UndermineAt(Vector2 screen)
+    {
+        var miners = OwnMiners();
+        if (miners.Count == 0)
+        {
+            SetTool(ToolMode.Select);
+            return;
+        }
+        var b = BuildingUnder(screen);
+        if (b == null || !_sim.Economy.Underminable(LocalPlayer, b)) return;
+        _sim.Schedule(_sim.Tick, new UndermineCommand(LocalPlayer, miners.ToArray(), b.X, b.Z));
+        _rings.ShowMarker(new Vector3(b.X + 0.5f, b.Y, b.Z + 0.5f) * ChunkMesher.BlockSize, SelectionRenderer.Other);
+        Changed?.Invoke();
+        SetTool(ToolMode.Select);
     }
 
     /// <summary>The selected units of yours that can sabotage enemy buildings (see <see cref="Rts.Sim.Content.TechEffectType.Sabotage"/>), ready or not.</summary>
@@ -5490,7 +5543,7 @@ public partial class PlayerControl : Node
                $"gargoyles={Gargoyles().Count()} gargoyles_stone={Gargoyles().Count(_sim.Monsters.IsStone)} gargoyles_cracking={Gargoyles().Count(i => _sim.Units.Crack[i] > 0)} stoops={_sim.Monsters.Stoops} stranded={_sim.Monsters.Stranded} " +
                $"coves={_sim.Monsters.Coves.Count} cove_state={PirateState()} cove_raids={_sim.Monsters.Coves.Sum(c => c.Raids)} " +
                $"cursers={OwnCursers().Count} curses={_sim.Combat.CursesCast} cursed={_sim.Buildings.All.Count(b => b.Cursed > 0)} " +
-               $"saboteurs={OwnSaboteurs().Count} sabotaging={Jobs(UnitJob.Sabotage)} sabotages={_sim.Economy.Sabotages} goods_spoiled={_sim.Economy.GoodsSpoiled} stalled={_sim.Buildings.All.Count(b => _sim.Economy.Stalled(b))} " +
+               $"miners={OwnMiners().Count} undermining={Jobs(UnitJob.Undermine)} saboteurs={OwnSaboteurs().Count} sabotaging={Jobs(UnitJob.Sabotage)} sabotages={_sim.Economy.Sabotages} goods_spoiled={_sim.Economy.GoodsSpoiled} stalled={_sim.Buildings.All.Count(b => _sim.Economy.Stalled(b))} " +
                $"climbers={OwnClimbers().Count} climbing={Jobs(UnitJob.Climb)} climbs={_sim.Economy.Climbs} on_walls={OnWalls()} " +
                $"cutters={OwnCutters().Count} cutting={Jobs(UnitJob.CutRoad)} road_cuts={_sim.Economy.RoadCuts} roads_cut={_sim.Economy.RoadsCut} " +
                $"grove_casters={OwnCasters(Spell.GrowForest).Count} grove_trees={_sim.Spells.GroveTrees} " +

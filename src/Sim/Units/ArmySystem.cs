@@ -218,6 +218,10 @@ public sealed class Army
     public TunnelCrossing? Crossing { get; internal set; }
     internal long DigAt;
     internal int TunnelsDug;
+    /// <summary>Its mine gallery under the wall (<c>ArmySystem.Undermine.cs</c>): the gallery's id (0 for none yet), when its sappers were sent, and how many it started.</summary>
+    public int Mine { get; internal set; }
+    internal long MineAt;
+    internal int MinesDug;
     /// <summary>
     /// Adapts how it fights to the enemy in front of it (see <c>ArmySystem.Tactics.cs</c>): spreads out against area attacks,
     /// braces for a charge, hunts casters and engines with its riders, rushes archers, keeps its archers away from slow foes
@@ -1638,6 +1642,7 @@ public sealed partial class ArmySystem
             Mix(a.Siege ? 1 : 0); Mix((int)a.Step); Mix(a.Breach); Mix(a.Tower); Mix(a.LadderX); Mix(a.LadderZ); Mix(a.LadderAt); Mix(a.LaddersRaised); Mix(a.PourUntil);
             Mix((int)a.Approach); Mix((int)a.Using); Mix((int)a.Why); Mix((int)a.Dropped); Mix((int)a.DroppedWhy); Mix(a.Changes); Mix(a.Tried);
             Mix(a.BreachSince); Mix(a.BreachReached); Mix(a.UnreachedIds.Count); foreach (int b in a.UnreachedIds) Mix(b); Mix(a.WayTick); Mix(a.WayWeight); Mix(a.WayBreach); Mix(a.WayBreachHp); Mix((int)a.Dig); Mix(a.Digger); Mix(a.DigAt); Mix(a.TunnelsDug);
+            if (a.Mine != 0 || a.MinesDug != 0) { Mix(a.Mine); Mix(a.MineAt); Mix(a.MinesDug); }
             if (a.Crossing is { } cr) { Mix(cr.Mouth.X); Mix(cr.Mouth.Z); Mix(cr.Exit.X); Mix(cr.Exit.Z); Mix(cr.Deep); }
             Mix(a.Learns ? 1 : 0); Mix(a.Facing); Mix((int)a.LessonFoe); Mix((int)a.Learned); Mix(a.ToldLesson);
             Mix(a.Adapts ? 1 : 0); Mix((int)a.Tactics); Mix((int)a.DigKind); Mix(a.BigFoe); Mix(a.BraceX); Mix(a.BraceZ); Mix(a.WallsUp ? 1 : 0);

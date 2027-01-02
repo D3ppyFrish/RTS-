@@ -186,19 +186,26 @@ public enum BlockType : byte
     /// whole, as a berry bush, for <see cref="Economy.Harvest.HerbsPerPlant"/> herbs (<see cref="Economy.Good.Herbs"/>).
     /// </summary>
     Herb,
+    /// <summary>
+    /// A timber prop: a mine gallery's shoring under a wall (see <see cref="Economy.Gallery"/>). Sappers dig the ground
+    /// out from under the wall and set props in its place as they go, so the wall stands on timber. Solid, but nobody
+    /// digs it: it goes when the props are fired and burn through (and the wall above comes down), or when defenders
+    /// break into the gallery and pull it (it is rammed back to earth, see <see cref="Soil"/>).
+    /// </summary>
+    Prop,
 }
 
 public static class BlockInfo
 {
     /// <summary>The highest block type value; saved maps may contain any value up to it.</summary>
-    public const BlockType Last = BlockType.Herb;
+    public const BlockType Last = BlockType.Prop;
 
     /// <summary>Anything but air, water, a ladder's rungs and an orchard's trees (which units stand in).</summary>
     public static bool IsSolid(BlockType t) => t != BlockType.Air && t != BlockType.Water && t != BlockType.Ladder && t != BlockType.Orchard;
 
-    /// <summary>Bedrock, water, ice, lava and the dusk tree cannot be dug.</summary>
+    /// <summary>Bedrock, water, ice, lava, the dusk tree and a mine gallery's props cannot be dug.</summary>
     public static bool IsDiggable(BlockType t) => t != BlockType.Air && t != BlockType.Water && t != BlockType.Bedrock && t != BlockType.Lava
-        && t != BlockType.Ice && !IsDuskTree(t);
+        && t != BlockType.Ice && t != BlockType.Prop && !IsDuskTree(t);
 
     /// <summary>The dusk tree's wood: its trunk, roots and branches (not its leaves).</summary>
     public static bool IsDuskTree(BlockType t) => t is BlockType.DuskWood or BlockType.DuskBranch;

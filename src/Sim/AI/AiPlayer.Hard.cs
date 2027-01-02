@@ -367,6 +367,7 @@ public sealed partial class AiPlayer
         if (calm) Bridges(sim, hall, issue);
         Lap("economy: bridges", ref clock);
         ListeningPosts(sim, hall, issue);
+        Countermine(sim, issue);
         Lap("economy: listening posts", ref clock);
         if (calm) Hospitals(sim, hall, issue);
         Lap("economy: hospitals", ref clock);

@@ -170,6 +170,10 @@ public enum Sfx
     ShellSplit,
     /// <summary>Someone catching fire: a soft rush as the flames take hold, and the first crackle of them.</summary>
     CatchFire,
+    /// <summary>A pick under the ground, heard through earth: a dull knock, a scrape of spoil and a trickle of loose soil.</summary>
+    MineDig,
+    /// <summary>A mine's props burning under a wall: a low roar of fire in the dark, timber popping and creaking under the load.</summary>
+    PropsBurn,
     /// <summary>The wind knocked half out of someone, thrown off balance: a grunt, cut short.</summary>
     Grunt,
     /// <summary>Someone sick: two or three wet coughs.</summary>
@@ -670,6 +674,37 @@ public static class SoundBank
                     var pop = Synth.BandPass(Synth.Noise(rng, 0.04f, 0, 0.0003f, 0.003f + 0.005f * (float)rng.NextDouble()), 1300 + 2800 * (float)rng.NextDouble(), 1.5f);
                     Synth.Mix(b, pop, (0.5f + 1.1f * (float)rng.NextDouble()) * (1f - 0.6f * at), at);
                 }
+                return b;
+            }
+            case Sfx.MineDig:
+            {
+                // Heard through the ground, so no top to it: the knock of the pick, the spoil scraped back, a trickle of soil.
+                var b = Synth.Buffer(0.7f);
+                Synth.Tone(b, 0, 82 * v, 58 * v, 0.9f, 0.003f, 0.09f, 0.06f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.08f, 0, 0.002f, 0.06f), 380 * v), 1.1f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.22f, 0, 0.04f, 0.15f), 520 * v), 0.45f, 0.18f);
+                for (int k = 0; k < 9; k++)
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.03f, 0, 0.001f, 0.02f), (600 + 500 * (float)rng.NextDouble()) * v, 2f), 0.16f, 0.3f + 0.35f * (float)rng.NextDouble());
+                return b;
+            }
+            case Sfx.PropsBurn:
+            {
+                // Fire in a closed space roars low; the timbers pop, and one groans as the load comes onto it.
+                var b = Synth.Buffer(1.6f);
+                var roar = Synth.LowPass(Synth.Brown(rng, 1.55f), 260 * v);
+                for (int i = 0; i < roar.Length; i++)
+                {
+                    float at = i / (float)Synth.Rate;
+                    roar[i] *= MathF.Min(1f, at * 6f) * MathF.Min(1f, (1.55f - at) * 4f) * (0.7f + 0.3f * MathF.Sin(MathF.Tau * 2.3f * at));
+                }
+                Synth.Mix(b, roar, 1.6f);
+                for (int k = 0; k < 12; k++)
+                {
+                    float at = 0.05f + 1.4f * (float)rng.NextDouble();
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.04f, 0, 0.0003f, 0.006f), (900 + 1800 * (float)rng.NextDouble()) * v, 1.5f), 0.6f + 0.6f * (float)rng.NextDouble(), at);
+                }
+                float c = 0.6f + 0.5f * (float)rng.NextDouble();
+                Synth.Saw(b, c, 92 * v, 70 * v, 0.5f, 0.12f, 0.2f, 0.25f, 0.12f);
                 return b;
             }
             case Sfx.TearFree:

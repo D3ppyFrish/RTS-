@@ -169,10 +169,12 @@ public sealed partial class ArmySystem
         // How it means to get in (ArmySystem.Approach.cs): break through, over the wall, under it, or the towers first.
         var way = Way(a, target, breach, kit, body);
         bool bombard = way == SiegeApproach.Bombard, under = way == SiegeApproach.Tunnel, climbing = way == SiegeApproach.Escalade;
+        bool mining = way == SiegeApproach.Undermine;
         if (under) StepTunnel(a, breach, body);
+        if (mining) StepMine(a, breach, body);
 
         // A ladder or a siege tower's bridge of the army's own, up: the melee climb over.
-        var over = bombard || under ? null : Escalade(a, breach, kit.Tower, body, climbing);
+        var over = bombard || under || mining ? null : Escalade(a, breach, kit.Tower, body, climbing);
         a.Step = over != null ? SiegeStep.Escalade : SiegeStep.Breaching;
 
         int bx = (breach.X + breach.MaxX) / 2, bz = (breach.Z + breach.MaxZ) / 2;
@@ -181,6 +183,7 @@ public sealed partial class ArmySystem
         // mouth while tunnelling, at the foot of the wall while going over it.
         var (wx, wz) = bombard ? Stage(a.PosX, a.PosZ, bx, bz, BombardStandOff)
             : under && a.Crossing is { } cr ? Stage(a.PosX, a.PosZ, cr.Mouth.X, cr.Mouth.Z, WaitBack)
+            : mining ? Stage(a.PosX, a.PosZ, bx, bz, MineWaitBack)
             : Stage(a.PosX, a.PosZ, bx, bz, WaitBack);
         (wx, wz) = (Math.Clamp(wx, 0, _sim.World.SizeX - 1), Math.Clamp(wz, 0, _sim.World.SizeZ - 1));
         var wait = new List<int>();
@@ -250,8 +253,8 @@ public sealed partial class ArmySystem
             if (def.Machine || def.Role is UnitRole.Sapper || def.Role is UnitRole.Siege)
             {
                 // Rams, sappers and siege soldiers break the breach (sappers raising a ladder are busy, see Escalade);
-                // bombarding, they wait out of the towers' reach.
-                if (bombard) wait.Add(i);
+                // bombarding, they wait out of the towers' reach; undermining, out from under the wall that is coming down.
+                if (bombard || mining) wait.Add(i);
                 else if (u.TargetBuilding[i] != breach.Id) hit.Add(i);
                 continue;
             }
@@ -299,7 +302,7 @@ public sealed partial class ArmySystem
         foreach (int i in melee)
         {
             if (over != null) climb.Add(i);
-            else if (bombard || under || climbing) wait.Add(i);
+            else if (bombard || under || climbing || mining) wait.Add(i);
             else if (u.TargetBuilding[i] != breach.Id) hit.Add(i);
         }
         if (hit.Count > 0) Issue(new AttackBuildingCommand(a.Owner, Ids(hit), breach.Id));

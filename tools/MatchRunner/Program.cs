@@ -297,6 +297,8 @@ void CountCombos(Simulation sim)
         int i = sim.Units.IndexOf(m.By);
         if (i < 0 || sim.Units.Owner[i] >= Simulation.WildPlayer) continue;
         int p = sim.Units.Owner[i];
+        // Charges (ChargeImpact, Trampled) are counted with the charges, not here: the columns are the five teamwork moves.
+        if (m.Kind > Rts.Sim.Units.ComboKind.Finisher) continue;
         combosBy[p, (int)m.Kind]++;
         if (m.Kind == Rts.Sim.Units.ComboKind.Finisher && m.Killed) combosBy[p, finisherKills]++;
     }
