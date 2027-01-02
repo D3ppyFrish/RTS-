@@ -97,6 +97,19 @@ public partial class DetailedUnits
         /// <summary>Its rider's own tail as a part (-1 without one), and where that turns on the rider (metres, as the model stands).</summary>
         public int RiderTail = -1;
         public Vector3 RiderTailAt;
+        /// <summary>
+        /// Its rider's arms are bones of their own (see <c>DetailedUnits.Saddle.cs</c>): the one on its -x and the one on its
+        /// +x side, which of them its weapon is in, whether that holds anything longer than its fist, the way that
+        /// points as the model stands and how long it is (metres), and the way the shield on its other arm faces (zero
+        /// for none).
+        /// </summary>
+        public bool Armed, Holds;
+        public int WeaponSide;
+        public readonly Limb[] Arm = new Limb[2];
+        public Vector3 ItemAxis, ShieldWay;
+        public float ItemReach;
+        /// <summary>How tall its rider would stand (metres).</summary>
+        public float RiderTall;
     }
 
     /// <summary>
@@ -131,6 +144,7 @@ public partial class DetailedUnits
             (b.Seat, b.RiderNeck) = (J(BeastBone.Rider), J(BeastBone.RiderHead));
             if (s.Flank > 0f) b.Sprawl = Math.Clamp((s.RiderReach / s.Flank - 1.5f) * 2f, 0f, 1f);
             if (s.Part[(int)BeastBone.RiderTail] >= 0) (b.RiderTail, b.RiderTailAt) = (s.Part[(int)BeastBone.RiderTail], J(BeastBone.RiderTail));
+            MakeSaddle(b, s);
         }
         // On two legs: its forefeet end well clear of the ground its hind feet stand on, a good share of a hind leg up.
         float stoodOn = Math.Max(E(BeastBone.HindLoL).Y, E(BeastBone.HindLoR).Y);
@@ -242,8 +256,12 @@ public partial class DetailedUnits
         public float RiderTailPitch, RiderTailYaw;
         /// <summary>The necks of one with more heads than one (<see cref="Beast.Necks"/>), each on top of the neck and head above, which are then only what its stride asks of them all.</summary>
         public NeckPose Neck0, Neck1, Neck2;
-        public const int Count = 39 + 3 * NeckPose.Count;
+        /// <summary>A rider's weapon arm and its other one, where they are its own (<see cref="Beast.Armed"/>).</summary>
+        public SaddleArm Weapon, Off;
+        /// <summary>How far its weapon hand is brought to where it wards, and its weapon turned to where it meets a foe's (see <see cref="Motion.HandTo"/>, <see cref="Motion.Meet"/>).</summary>
+        public float Parry, Meet;
         public const int Body = 16, Head = 21, TailAt = 26, Root = 28, Rider = 32, RiderHead = 35, RiderTail = 37, Necks = 39;
+        public const int Saddle = Necks + 3 * NeckPose.Count, Count = Saddle + 2 * SaddleArm.Count + 2;
     }
 
     /// <summary>
@@ -286,7 +304,9 @@ public partial class DetailedUnits
             // A rider's tail is as loose as its mount's.
             else if (k < BeastPose.Necks) (omega, damp) = (feel.Arms, feel.ArmsDamp);
             // Long necks are slower than a head on a short one, and sway on a little after they stop.
-            else (omega, damp) = (feel.Head * 0.85f, feel.HeadDamp * 0.9f);
+            else if (k < BeastPose.Saddle) (omega, damp) = (feel.Head * 0.85f, feel.HeadDamp * 0.9f);
+            // A rider's arms as a person's on foot.
+            else (omega, damp) = feel.Hands > 0f ? (feel.Hands, feel.HandsDamp) : (19f, 0.68f);
             Spring(ref at[k], ref vel[k], to[k], omega, damp, dt);
         }
     }
@@ -758,6 +778,7 @@ public partial class DetailedUnits
                 feet[3 * k + 2] += st.Fore * leg * 0.45f * lead * f;
             }
         }
+        if (b.Armed && RiderArms) AimSaddle(b, in m, time, id, phase, in pace, ref j, ref g, ref feel);
         if (taken > 0f) AimBeastMove(rig, b, in m, time, id, taken, ref j, ref g, ref feel);
         // A blow stopped on a rider's shield, or a centaur's: braced behind it, and rocked back as it lands.
         if ((m.Guard > 0f || m.Jolt > 0f) && (b.Rider >= 0 || b.Upright))
@@ -902,6 +923,7 @@ public partial class DetailedUnits
         if (m.Death is { } death) DyingBeast(b, death, id, ref j, ref feel);
         if (m.Down is { } felled) DownBeast(b, felled, time, id, ref j, ref feel);
         if (b.Necks.Length > 0) AimNecks(b, in m, time, id, phase, taken, ref j);
+        if (b.Armed && RiderArms) ArmsInSaddle(b, in m, time, id, ref j, ref feel);
         if (Bend) Exercise(b, time, ref j);
         if (Splay > 0f)
             for (int k = 0; k < 4; k++) feet[3 * k] += MathF.Sign(b.Square[k].X) * Splay * 0.5f * leg;
@@ -1204,6 +1226,7 @@ public partial class DetailedUnits
         j.RiderYaw += 0.6f * swing;
         j.RiderHeadYaw += 0.5f * swing;
         j.RiderPitch += 0.5f * wag * MathF.Sin(MathF.Tau * (t - 2f) / 2f);
+        if (b.Armed) ExerciseArms(b, t, ref j);
         j.RiderTailYaw += 0.8f * back * MathF.Sin(MathF.Tau * (t - 4f));
         j.RiderTailPitch += 0.6f * back * MathF.Sin(MathF.Tau * (t - 4f) / 2f);
         float bend = back * MathF.Sin(MathF.Tau * (t - 4f) / 2f);
@@ -1274,13 +1297,14 @@ public partial class DetailedUnits
         $"beast_canters={_beastGaits[2]} beast_gallops={_beastGaits[3]} beast_blows={_beastBlows} beast_falls={_beastFalls} " +
         $"beast_riders={Riders} rider_blows={_riderBlows} centaurs={Centaurs} centaur_blows={_centaurBlows} beast_waddles={_beastWaddles} " +
         $"beast_heads={BeastHeads} head_bites={_headBites} head_turns={_headTurns} head_quarrels={_headQuarrels} head_falls={_headFalls} " +
-        $"two_legged={TwoLegged} two_leg_walks={_twoLegWalks} two_leg_runs={_twoLegRuns} rider_tails={RiderTails}";
+        $"two_legged={TwoLegged} two_leg_walks={_twoLegWalks} two_leg_runs={_twoLegRuns} rider_tails={RiderTails} {DescribeSaddles()}";
 
     /// <summary>A frame begins: the beasts counted in the last one are those drawn.</summary>
     private void BeginBeasts()
     {
         (Beasts, Riders, Centaurs, BeastHeads, TwoLegged, RiderTails) = (_beastsNow, _ridersNow, _centaursNow, _headsNow, _twoLeggedNow, _riderTailsNow);
         _beastsNow = _ridersNow = _centaursNow = _headsNow = _twoLeggedNow = _riderTailsNow = 0;
+        (ArmedRiders, _riderArmsNow) = (_riderArmsNow, 0);
     }
 
     private void AddBeast(Rig rig, Beast b, Level level, Vector3 pos, float yaw, Color team, in Motion m, float time, int id)
@@ -1297,6 +1321,7 @@ public partial class DetailedUnits
             if (b.Upright) _centaursNow++;
             if (b.TwoLegged) _twoLeggedNow++;
             if (b.RiderTail >= 0) _riderTailsNow++;
+            if (b.Armed && RiderArms) CountSaddle(b, in m);
             int heads = b.Necks.Length, biting = 0;
             _headsNow += heads;
             for (int n = 0; n < heads; n++)
@@ -1334,7 +1359,11 @@ public partial class DetailedUnits
             puppet.BeastVel = default;
             puppet.Rig = rig;
         }
-        else if (!again) Follow(puppet, ref want, in feel, _delta);
+        else if (!again)
+        {
+            if (b.Armed) TakeLine(puppet, in want);
+            Follow(puppet, ref want, in feel, _delta);
+        }
         puppet.Frame = _frameNo;
         // The stride on top of the pose it has come to, as far as its legs are its own to go on (not once it is falling).
         var pose = puppet.Beast;
@@ -1350,7 +1379,11 @@ public partial class DetailedUnits
         _kick = KickOf(in m, time, id);
         _snare = m.Death == null && !again ? m.Snare : default;
         _tie = !again && (m.Burn.Any || _snare.Any);
+        bool armed = b.Armed && RiderArms;
+        if (armed && !again) FollowHands(b, puppet, in m, in pose, yaw, fresh);
+        if (armed) (_saddleHand, _saddleMeet) = (puppet.HandAt, puppet.MeetAt);
         PlaceBeast(rig, b, level, pos, yaw, team, in pose, in puppet.Beast, m.Death, id, again ? null : puppet);
+        if (armed && !again && Streaks && level.Skinned && b.Holds) Streaking(puppet, in m, puppet.Grip, puppet.Blade, b.ItemReach, b.RiderTall, fresh);
     }
 
     /// <summary>The steepest a beast's back tips to keep the feet of one end on the ground (a slope: rise over run).</summary>
@@ -1574,6 +1607,7 @@ public partial class DetailedUnits
                 turn[b.RiderTail] = tail;
                 joint[b.RiderTail] = seat + rider.Of(b.RiderTailAt - b.Seat);
             }
+            if (b.Armed) PlaceSaddle(b, in j, in rider, seat, in root, at, turn, joint, note);
         }
         if (note != null)
         {
@@ -1656,5 +1690,6 @@ public partial class DetailedUnits
         new(0.82f, 0.7f, 1f), new(0.59f, 0.35f, 0.86f), new(0.78f, 0.63f, 0.96f), new(1f, 0.43f, 0.67f),
         new(0.47f, 0.27f, 0.75f), new(0.73f, 0.59f, 0.92f), new(0.92f, 0.35f, 0.59f),
         new(0.78f, 0.63f, 0.12f),
+        new(1f, 0.24f, 0.12f), new(1f, 0.59f, 0.24f), new(0.24f, 1f, 0.78f), new(0.16f, 0.35f, 1f), new(0.43f, 0.78f, 1f),
     };
 }

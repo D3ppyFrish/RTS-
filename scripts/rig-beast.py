@@ -98,14 +98,16 @@ _spec.loader.exec_module(low)
 LOW, S, EIGHT = low.LOW, low.S, low.EIGHT
 
 (HIND, FORE, NECK, HEAD, TAIL, FUL, FLL, FUR, FLR, HUL, HLL, HUR, HLR, RIDER, RHEAD,
- NECKUP, NECK2, NECK2UP, HEAD2, NECK3, NECK3UP, HEAD3, RTAIL) = range(23)
+ NECKUP, NECK2, NECK2UP, HEAD2, NECK3, NECK3UP, HEAD3, RTAIL, RARM, RFORE, RWEAPON, ROFF, ROFFORE) = range(28)
 NAMES = ['hind', 'fore', 'neck', 'head', 'tail', 'foreUpL', 'foreLoL', 'foreUpR', 'foreLoR', 'hindUpL', 'hindLoL', 'hindUpR', 'hindLoR',
-         'rider', 'riderHead', 'neckUp', 'neck2', 'neck2Up', 'head2', 'neck3', 'neck3Up', 'head3', 'riderTail']
+         'rider', 'riderHead', 'neckUp', 'neck2', 'neck2Up', 'head2', 'neck3', 'neck3Up', 'head3', 'riderTail',
+         'riderArm', 'riderFore', 'riderWeapon', 'riderOff', 'riderOffFore']
 # bone -> (the bone above it, how far its skin bends from the joint in joint radii)
 PARENT = {FORE: (HIND, 1.1), NECK: (FORE, 0.9), HEAD: (NECK, 0.7), TAIL: (HIND, 4.0),
           FUL: (FORE, 0.9), FLL: (FUL, 1.0), FUR: (FORE, 0.9), FLR: (FUR, 1.0),
           HUL: (HIND, 0.9), HLL: (HUL, 1.0), HUR: (HIND, 0.9), HLR: (HUR, 1.0),
-          RIDER: (FORE, 0.8), RHEAD: (RIDER, 0.7), RTAIL: (RIDER, 2.5)}
+          RIDER: (FORE, 0.8), RHEAD: (RIDER, 0.7), RTAIL: (RIDER, 2.5),
+          RARM: (RIDER, 1.1), RFORE: (RARM, 1.0), RWEAPON: (RFORE, 0.8), ROFF: (RIDER, 1.1), ROFFORE: (ROFF, 1.0)}
 # and of a beast with more heads than one: each neck is two bones, and its head is on the upper one
 MANY = {**PARENT, NECKUP: (NECK, 1.2), HEAD: (NECKUP, 0.7), NECK2: (FORE, 0.9), NECK2UP: (NECK2, 1.2), HEAD2: (NECK2UP, 0.7),
         NECK3: (FORE, 0.9), NECK3UP: (NECK3, 1.2), HEAD3: (NECK3UP, 0.7)}
@@ -143,6 +145,46 @@ BEASTS = {'wolf': {'tail_to': 0.33}, 'boar': {'head': 0.2}, 'deer': {'nose_under
           'centaur_archer': {'torso': True}, 'centaur_lancer': {'torso': True},
           'war_mammoth': {'load': True, 'tail': 0.15}, 'swamp_leviathan': {'load': True, 'tail_to': 0.3},
           'hydra': {'heads': 3}, 'basilisk': {'tail_to': 0.45}, 'raptor_rider': {'rider': True, 'rider_tail': True, 'arms': True, 'join': 4}}
+
+# The arms of the riders, in the mesh's own units (the corners in NAME.msh.gz; -x is a rider's right):
+#   weapon      the shoulder, elbow and wrist of the arm with the weapon in it
+#   held        the two ends of what it holds: the butt and the point (none: empty-handed)
+#   off         the shoulder, elbow and wrist of the other
+#   shield      a line down the middle of the shield on that arm, if it bears one
+#   seat        where the rider turns on its mount, if find_rider has that wrong (a mane, a cloak)
+#   neck, top   where its head turns and the top of it, if its shoulders went with its head
+#   front       what is further forward than this and no arm or weapon is its mount's (a mane, its neck under the hands)
+#   body        lines along what is its body, or hangs from it, however near an arm it is, each with how far round it
+# thick, shaft, fist, broad, trunk, deep and skull are how far round those lines each goes, as shares of the height
+# (trunk and deep: of how far out its shoulders are).
+ARMS = {
+    'rider': {'weapon': ((9, 70, 40), (5.5, 61, 35), (4.5, 56.5, 43)), 'held': ((4.5, 47, 33), (4.5, 80, 81)),
+              'off': ((31, 70, 42), (32, 61, 49), (21, 59, 58)), 'shield': ((12, 56, 59), (12, 67, 59))},
+    'lancer': {'weapon': ((7, 61, 31), (5.5, 52, 34), (8, 58, 42)), 'held': ((8, 58, 40), (8, 87, 89)),
+               'off': ((26.5, 61, 31), (28, 53, 30), (27, 50, 38)), 'shield': ((30.5, 54, 32), (32, 36, 30)), 'broad': 0.09},
+    'horselord': {'weapon': ((20, 71, 40), (10, 71, 36), (4, 75, 36)), 'held': ((4, 77, 37), (15, 95, 52)),
+                  'off': ((39, 70, 45), (41, 62, 47), (36, 55, 55)), 'seat': (30, 50.5, 45), 'neck': (30, 75, 44), 'top': (30, 84, 44),
+                  'front': 57, 'body': (((22, 66, 34), (12, 58, 6), 0.05), ((16, 64, 30), (10, 55, 6), 0.05))},
+    'outrider': {'weapon': ((8, 70, 47), (4, 64, 43), (4.5, 57, 52)),
+                 'off': ((30, 70, 48), (30, 64, 53), (25, 59, 61)), 'seat': (19, 52, 46), 'neck': (19, 77, 46), 'top': (19, 87, 45), 'front': 62.5,
+                 'body': (((33, 66, 42), (34, 55, 36), 0.04), ((7, 64, 36), (6, 56, 29), 0.04), ((8, 53, 46), (8, 53, 30), 0.03),
+                          ((15, 85, 36), (29, 64, 35), 0.05))},
+    'grave_rider': {'weapon': ((32, 73, 48), (34.5, 64, 53), (32, 61, 60)), 'held': ((31.5, 63.5, 43), (32, 70, 98)),
+                    'off': ((13, 73, 48), (10, 64, 52), (14, 60, 60)), 'body': (((18, 72, 42), (18, 59, 41), 0.06), ((27, 72, 42), (27, 59, 41), 0.06))},
+    'wolf_rider': {'weapon': ((39, 74, 57), (42.5, 66, 62), (36, 66, 74)), 'held': ((41, 52, 44), (24, 90, 116)),
+                   'off': ((9, 76, 50), (9, 66, 47), (10, 56, 52)), 'seat': (26, 52, 60), 'neck': (26, 77, 62), 'top': (27, 89, 61), 'front': 68,
+                   'body': (((36, 58, 64), (36, 55, 50), 0.045), ((33, 52, 47), (24, 52, 46), 0.03), ((36, 82, 60), (38, 76, 56), 0.03), ((16, 82, 56), (10, 79, 52), 0.03))},
+    'tusker': {'weapon': ((36, 66, 30), (30, 61, 28), (27, 54, 27)), 'held': ((36, 46, 28), (14, 68, 30)),
+               'off': ((60, 67, 41), (63, 63, 45), (59, 61, 51)), 'seat': (48, 46, 34), 'neck': (49, 70, 38), 'top': (49, 81, 36), 'skull': 0.055,
+               'body': (((40, 73, 32), (36, 71, 30), 0.03), ((56, 73, 36), (60, 71, 36), 0.03))},
+    'wild_huntsman': {'weapon': ((13, 76, 33), (9, 69, 32), (4, 64, 36)), 'held': ((4, 46, 2), (5, 97, 92)),
+                      'off': ((36, 76, 35), (39, 69, 38), (35, 62, 49)), 'seat': (24, 54, 38), 'neck': (25, 82, 35), 'top': (25, 90, 35), 'skull': 0.06, 'front': 50,
+                      'body': (((36, 68, 29), (33, 56, 29), 0.04), ((34, 58, 46), (32, 56, 38), 0.03), ((36, 84, 32), (30, 85, 28), 0.03))},
+    'raptor_rider': {'weapon': ((15, 77, 60), (9, 68, 60), (10, 63.5, 64)), 'held': ((3, 50, 48), (28, 95, 107)),
+                     'off': ((37, 76, 60), (38, 68, 63), (31, 64, 74)), 'seat': (26, 56.5, 62), 'body': (((36, 57, 68), (35, 57, 60), 0.03),)},
+}
+# the same riders in other colours
+ARMS.update({'dune_captain': ARMS['horselord'], 'dune_lancer': ARMS['lancer'], 'dune_outrider': ARMS['outrider']})
 
 
 def geodesic(mask, seeds):
@@ -322,6 +364,82 @@ def find_rider(B, lo, h, hipz, shz, hints, say):
         out.update(tail=tail, tail_root=root, tail_tip=tip, back=cut, seat=np.array([gx.mean(), seat + 1.0, cut + gz.mean()]))
         say(f'its own tail from {(back - int(ends.min())) / h:.2f} of the height behind its back')
     return out
+
+
+def find_arms(name, R, head, seat, neck, h, say):
+    """The arms of a rider (ARMS): each of its voxels (R) as the part it is of (a bone plus 1; 0 for what is its mount's
+    after all), and where each bone turns and ends. What lies close to the line of an arm, or of what it holds, is that;
+    what lies close to its spine is its body; the rest goes with whichever it is nearest along itself (a shoulder
+    guard, a pennant, an axe's head)."""
+    spec = ARMS[name]
+    at = lambda p: np.array(p, float) * S - 0.5
+    if 'seat' in spec: seat = at(spec['seat'])
+    if 'neck' in spec: neck = at(spec['neck'])
+    grid = np.stack(np.nonzero(R), 1)
+    def away(a, b):
+        """How far each voxel is from the line from a to b."""
+        d = b - a
+        t = np.clip((grid - a) @ d / max(1e-9, d @ d), 0, 1)
+        return np.linalg.norm(grid - a - t[:, None] * d, axis=1)
+    J, near = {}, []
+    thick = spec.get('thick', 0.045) * h
+    for bones, key in (((RARM, RFORE, RWEAPON), 'weapon'), ((ROFF, ROFFORE), 'off')):
+        shoulder, elbow, hand = (at(p) for p in spec[key])
+        J[bones[0]] = (shoulder, elbow); J[bones[1]] = (elbow, hand)
+        way = (elbow - shoulder) / np.linalg.norm(elbow - shoulder)
+        # the upper arm, but not the body's side of the shoulder
+        near.append((bones[0], np.where((grid - shoulder) @ way < -0.35 * thick, 1e9, away(shoulder, elbow)) / thick))
+        near.append((bones[1], away(elbow, hand) / thick))
+        if key == 'weapon':
+            fist = np.linalg.norm(grid - hand, axis=1) / (spec.get('fist', 0.035) * h)
+            if 'held' in spec:
+                a, b = (at(p) for p in spec['held'])
+                J[RWEAPON] = (hand, b)
+                fist = np.minimum(fist, away(a, b) / (spec.get('shaft', 0.02) * h))
+            else:
+                J[RWEAPON] = (hand, hand + (hand - elbow) * 0.3)
+            near.append((RWEAPON, fist * 0.7))
+        elif 'shield' in spec:
+            near.append((ROFFORE, away(*(at(p) for p in spec['shield'])) / (spec.get('broad', 0.03) * h)))
+    # its spine, as broad as its shoulders leave it
+    wide = spec.get('trunk', 0.72) * min(abs(J[k][0][0] - neck[0]) for k in (RARM, ROFF))
+    deep = spec.get('deep', 0.9) * wide
+    mid = seat + np.clip((grid[:, 1] - seat[1]) / max(1.0, neck[1] - seat[1]), 0, 1)[:, None] * (neck - seat)
+    near.append((RIDER, np.sqrt(((grid[:, 0] - mid[:, 0]) / wide) ** 2 + ((grid[:, 2] - mid[:, 2]) / deep) ** 2)))
+    for a, b, r in spec.get('body', ()): near.append((RIDER, 0.5 * away(at(a), at(b)) / (r * h)))
+    if 'neck' in spec:
+        # its head over again: what is close to the line up from its neck, and over that
+        top = at(spec['top'])
+        near.append((RHEAD, np.where(grid[:, 1] < neck[1], 1e9, 0.5 * away(neck, top) / (spec.get('skull', 0.065) * h))))
+        head = np.zeros_like(R)
+        J[RIDER], J[RHEAD] = (seat, neck), (neck, top)
+    score = np.stack([v for k, v in near])
+    own = np.array([k for k, v in near])[score.argmin(0)]
+    sure = score.min(0) <= 1
+    if 'front' in spec:
+        # further forward than it reaches, and no arm or weapon of its: its mount's
+        own[(grid[:, 2] > at((0, 0, spec['front']))[2]) & ~(sure & np.isin(own, (RARM, RFORE, RWEAPON, ROFF, ROFFORE)))] = len(NAMES)
+        sure |= own == len(NAMES)
+    out = np.zeros(R.shape, np.uint8)
+    reach = np.full(R.shape, 1 << 30, np.int64)
+    free = R & ~head
+    for k in sorted(set(own[sure])):
+        seeds = np.zeros_like(R)
+        g = grid[sure & (own == k)]
+        seeds[g[:, 0], g[:, 1], g[:, 2]] = True
+        d = geodesic(free, seeds & free)
+        better = (d >= 0) & (d < reach)
+        reach[better] = d[better]; out[better] = k + 1
+    left = free & (out == 0)
+    if left.any():
+        # a piece in no touch with any of it: with what it is nearest
+        near = ndi.distance_transform_edt(out == 0, return_indices=True)[1]
+        g = np.nonzero(left)
+        out[left] = out[near[0][g], near[1][g], near[2][g]]
+    out[head] = RHEAD + 1
+    out[out == len(NAMES) + 1] = 0
+    say('arms ' + ' '.join(f'{NAMES[k]} {int((out == k + 1).sum() / S ** 3)}' for k in J))
+    return out, J
 
 
 def find_load(B, lo, h, hipz, shz, hints, say):
@@ -572,6 +690,11 @@ def segment(name, hints, say):
     whole = B
     if hints.get('rider') or hints.get('torso'):
         rider = find_rider(B, lo, h, hipz, shz, hints, say)
+        if name in ARMS:
+            # and its arms and what is in its hands, told from its body
+            rider['parts'], rider['joints'] = find_arms(name, rider['all'], rider['head'], rider['seat'], rider['neck'], h, say)
+            rider['all'] = rider['parts'] > 0
+            if RIDER in rider['joints']: rider['seat'], rider['neck'], rider['top'] = (rider['joints'][k][e] for k, e in ((RIDER, 0), (RHEAD, 0), (RHEAD, 1)))
         B = B & ~rider['all']
     # What it carries on its back: taken off the same way, and its trunk is as thick as it is without it.
     load = None
@@ -701,6 +824,9 @@ def segment(name, hints, say):
         if rider is not None:
             P[rider['all']] = RIDER + 1
             P[rider['head']] = RHEAD + 1
+            if 'parts' in rider:
+                P[rider['all']] = rider['parts'][rider['all']]
+                J.update(rider['joints'])
             J[RIDER] = (rider['seat'], rider['neck'])
             J[RHEAD] = (rider['neck'], rider['top'])
             if 'tail' in rider:
@@ -883,7 +1009,8 @@ TINTS = {HIND: (235, 235, 235), FORE: (150, 150, 160), NECK: (170, 120, 255), HE
          HUL: (60, 190, 60), HLL: (190, 240, 90), HUR: (20, 130, 20), HLR: (140, 190, 40),
          RIDER: (250, 220, 60), RHEAD: (230, 70, 60),
          NECKUP: (210, 180, 255), NECK2: (150, 90, 220), NECK2UP: (200, 160, 245), HEAD2: (255, 110, 170),
-         NECK3: (120, 70, 190), NECK3UP: (185, 150, 235), HEAD3: (235, 90, 150), RTAIL: (200, 160, 30)}
+         NECK3: (120, 70, 190), NECK3UP: (185, 150, 235), HEAD3: (235, 90, 150), RTAIL: (200, 160, 30),
+         RARM: (255, 60, 30), RFORE: (255, 150, 60), RWEAPON: (60, 255, 200), ROFF: (40, 90, 255), ROFFORE: (110, 200, 255)}
 
 def picture(name, P, J, part, px=4):
     """The model from its side, the front and above, every triangle in its part's colour, its joints and bones drawn over it."""

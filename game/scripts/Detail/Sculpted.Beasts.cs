@@ -33,6 +33,10 @@ public enum BeastBone
     Neck3, Neck3Up, Head3,
     /// <summary>A rider's own tail (a lizard's), on its body where it sits: it trails along its mount's back.</summary>
     RiderTail,
+    /// <summary>A rider's weapon arm: its upper arm on its body, its forearm on that, and its fist with what it holds on that.</summary>
+    RiderArm, RiderFore, RiderWeapon,
+    /// <summary>Its other arm: its upper arm on its body, and its forearm with its hand on that, and its shield where it has one.</summary>
+    RiderOff, RiderOffFore,
 }
 
 /// <summary>How a beast strikes: what its blows look like (<see cref="DetailedUnits"/>).</summary>
@@ -62,7 +66,7 @@ public enum BeastBlow
     Snap,
 }
 
-/// <summary>How the rider on a beast strikes (<see cref="DetailedUnits"/>): it is in one piece from the saddle up, so it strikes with its whole body.</summary>
+/// <summary>How the rider on a beast strikes (<see cref="DetailedUnits"/>): with its whole body, and with the arm its weapon is in where that is on bones of its own.</summary>
 public enum RiderBlow
 {
     /// <summary>Nobody on its back.</summary>
@@ -81,8 +85,9 @@ public enum RiderBlow
 /// far each corner of each triangle follows the bone above its own, so the skin bends at a joint.
 ///
 /// A beast that is ridden (a horse and its lancer, a wolf and its orc) is one model: the tool tells the rider from
-/// its mount, and the rider is two more bones, its body and its head, and a third where it has a tail of its own
-/// (<see cref="BeastBone.RiderTail"/>). A centaur has the bones of a beast and no more: its own body from the waist
+/// its mount, and the rider is two more bones, its body and its head, a third where it has a tail of its own
+/// (<see cref="BeastBone.RiderTail"/>), and five for its two arms and its weapon (<see cref="BeastBone.RiderArm"/> to
+/// <see cref="BeastBone.RiderOffFore"/>; see <c>DetailedUnits.Saddle.cs</c>). A centaur has the bones of a beast and no more: its own body from the waist
 /// up is its neck, and its head its head.
 ///
 /// A beast on two legs (the raptor) has the same bones: the tool follows its arms up from their claws as it does a
@@ -93,7 +98,7 @@ public enum RiderBlow
 /// </summary>
 public sealed class BeastSkeleton
 {
-    public const int Bones = 23;
+    public const int Bones = 28;
 
     /// <summary>The bones of each neck of a beast with more heads than one: lower, upper, head. The one in the middle first.</summary>
     public static readonly (BeastBone Lower, BeastBone Upper, BeastBone Head)[] Necks =
@@ -121,6 +126,8 @@ public sealed class BeastSkeleton
     public bool Grazes;
     /// <summary>How the rider on its back strikes, if it has one.</summary>
     public RiderBlow Rider;
+    /// <summary>The way its rider's shield faces as the model stands (length 1); none (zero) without one.</summary>
+    public Vector3 Shield;
     /// <summary>Its neck is a body that stands upright on its shoulders: a centaur.</summary>
     public bool Upright;
 
@@ -136,7 +143,9 @@ public sealed class BeastSkeleton
         BeastBone.NeckUp => BeastBone.Neck,
         BeastBone.Neck2Up => BeastBone.Neck2, BeastBone.Head2 => BeastBone.Neck2Up,
         BeastBone.Neck3Up => BeastBone.Neck3, BeastBone.Head3 => BeastBone.Neck3Up,
-        BeastBone.RiderHead or BeastBone.RiderTail => BeastBone.Rider,
+        BeastBone.RiderHead or BeastBone.RiderTail or BeastBone.RiderArm or BeastBone.RiderOff => BeastBone.Rider,
+        BeastBone.RiderFore => BeastBone.RiderArm, BeastBone.RiderWeapon => BeastBone.RiderFore,
+        BeastBone.RiderOffFore => BeastBone.RiderOff,
         BeastBone.ForeLoL => BeastBone.ForeUpL, BeastBone.ForeLoR => BeastBone.ForeUpR,
         BeastBone.HindLoL => BeastBone.HindUpL,
         _ => BeastBone.HindUpR,
@@ -177,6 +186,12 @@ public static partial class Sculpted
         ["basilisk"] = (BeastBlow.Bite, false, RiderBlow.None),
         // The raptor bites under its rider's spear.
         ["raptor_rider"] = (BeastBlow.Snap, false, RiderBlow.Lance),
+    };
+
+    /// <summary>The riders with a shield on their other arm, and the way it faces as they are modelled: held before the chest, or hung at the side.</summary>
+    private static readonly Dictionary<string, Vector3> RiderShields = new()
+    {
+        ["rider"] = new(0f, 0f, 1f), ["lancer"] = new(1f, 0f, 0f), ["dune_lancer"] = new(1f, 0f, 0f),
     };
 
     /// <summary>Low-poly beasts given bones as the rigs were made (see <see cref="Limbed"/>).</summary>
@@ -260,19 +275,23 @@ public static partial class Sculpted
             return null;
         }
         // Everything but a tail, a rider and more heads than one it must have; a rider's head with its body (and its
-        // tail only with those), and more heads all together, every neck of them whole.
+        // tail and its arms, both of them whole, only with those), and more heads all together, every neck of them whole.
         for (int b = 0; b <= (int)BeastBone.HindLoR; b++)
             if (!file.Has[b] && (BeastBone)b != BeastBone.Tail) return null;
         if (file.Has[(int)BeastBone.Rider] != file.Has[(int)BeastBone.RiderHead]) return null;
         if (file.Has[(int)BeastBone.RiderTail] && !file.Has[(int)BeastBone.Rider]) return null;
+        for (int b = (int)BeastBone.RiderArm; b <= (int)BeastBone.RiderOffFore; b++)
+            if (file.Has[b] != file.Has[(int)BeastBone.RiderArm] || file.Has[b] && !file.Has[(int)BeastBone.Rider]) return null;
         for (int b = (int)BeastBone.Neck2; b <= (int)BeastBone.Head3; b++)
             if (file.Has[b] != file.Has[(int)BeastBone.NeckUp]) return null;
-        var ways = BeastWays.GetValueOrDefault(name[(name.LastIndexOf('/') + 1)..]);
+        string kind = name[(name.LastIndexOf('/') + 1)..];
+        var ways = BeastWays.GetValueOrDefault(kind);
         var sk = new BeastSkeleton
         {
             Blow = ways.Blow, Grazes = ways.Grazes, Upright = ways.Blow is BeastBlow.Thrust or BeastBlow.Loose,
             // A rider nobody has said anything about leans in behind whatever it holds.
             Rider = !file.Has[(int)BeastBone.Rider] ? RiderBlow.None : ways.Rider == RiderBlow.None ? RiderBlow.Lance : ways.Rider,
+            Shield = file.Has[(int)BeastBone.RiderArm] ? RiderShields.GetValueOrDefault(kind) : Vector3.Zero,
         };
         float ox = g.X / 2f, oz = g.Z / 2f;
         var bones = new List<BeastBone>();
@@ -323,7 +342,7 @@ public static partial class Sculpted
         int riderPart = sk.Part[(int)BeastBone.Rider];
         if (riderPart >= 0)
             for (int k = 0; k < part.Length; k++)
-                if (part[k] == riderPart) sk.RiderReach = Math.Max(sk.RiderReach, MathF.Abs(k % g.X + 0.5f - ox));
+                if (part[k] == riderPart || part[k] >= 0 && bones[part[k]] >= BeastBone.RiderArm) sk.RiderReach = Math.Max(sk.RiderReach, MathF.Abs(k % g.X + 0.5f - ox));
         if (file.Has[(int)BeastBone.Rider] && highX >= lowX)
         {
             // Its rider's legs are its own (they grip its sides) and stand out from them, feet and stirrups furthest:

@@ -162,6 +162,9 @@ public partial class DetailedUnits
                 if (Math.Max(g.Blade, g.Spatter) > Math.Max(g.Arms, g.Torso)) return Stain(Math.Max(g.Blade, g.Spatter), Lies.Spatter, id, part);
                 return StainOn(in g, g.Arms > g.Torso ? BodyPart.Arms : BodyPart.Torso, 1f, id, part);
             case BeastBone.RiderHead: return StainOn(in g, BodyPart.Head, 1f, id, part);
+            case BeastBone.RiderWeapon: return g.Blade > 0.05f ? Stain(g.Blade, Lies.Blade, id, part) : Vector3.Zero;
+            case BeastBone.RiderArm or BeastBone.RiderFore or BeastBone.RiderOff or BeastBone.RiderOffFore:
+                return StainOn(in g, BodyPart.Arms, (bone is BeastBone.RiderArm or BeastBone.RiderFore) == (HurtSide(id, BodyPart.Arms) == 0) ? 1f : 0.15f, id, part);
             default: return Vector3.Zero;
         }
     }

@@ -50,6 +50,8 @@ public partial class DetailedUnits
         public float Flinch, FlinchX, FlinchZ;
         /// <summary>How far into raising its weapon over a foe it has just cut down it is (0..1).</summary>
         public float Flourish;
+        /// <summary>How far into its charge a rider running a foe down is (0..1): its lance comes down (see <c>DetailedUnits.Saddle.cs</c>).</summary>
+        public float Charge;
         /// <summary>
         /// The blow (as counted by <see cref="Blow"/>, plus one; 0 for none) that is stopped before it gets through: on
         /// its foe's weapon or shield, or on the foe's own blow coming the other way. It lands on
@@ -290,6 +292,8 @@ public partial class DetailedUnits
     {
         public float Legs, Body, Head, Arms, Root;
         public float LegsDamp, BodyDamp, HeadDamp, ArmsDamp, RootDamp;
+        /// <summary>A rider's arms, where they are its own (0: as a person's; <see cref="Arms"/> is its mount's tail).</summary>
+        public float Hands, HandsDamp;
         public static Feel Alive => new()
         {
             Legs = 42f, Body = 17f, Head = 13f, Arms = 19f, Root = 34f,
