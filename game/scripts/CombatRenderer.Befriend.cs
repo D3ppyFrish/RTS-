@@ -26,7 +26,7 @@ public partial class CombatRenderer
             if (b < 0 || !_fog.Shows(b)) continue;
             float f = Math.Clamp((float)c.Ticks / Math.Max(1, c.Total), 0, 1);
             var colour = CoaxRose.Lerp(CoaxGold, f);
-            float bx = Mathf.Lerp(u.PrevX[b].ToFloat(), u.X[b].ToFloat(), alpha), bz = Mathf.Lerp(u.PrevZ[b].ToFloat(), u.Z[b].ToFloat(), alpha);
+            var (bx, bz) = Drawn(b, alpha);
             if (c.Ticks > 0)
             {
                 float pulse = 1 + 0.07f * Mathf.Sin(now * 0.35f);
@@ -45,7 +45,7 @@ public partial class CombatRenderer
             }
             if (w >= 0 && _fog.Shows(w))
             {
-                float wx = Mathf.Lerp(u.PrevX[w].ToFloat(), u.X[w].ToFloat(), alpha), wz = Mathf.Lerp(u.PrevZ[w].ToFloat(), u.Z[w].ToFloat(), alpha);
+                var (wx, wz) = Drawn(w, alpha);
                 _rings.Add(Vector3.Right, Vector3.Up, Vector3.Back, new Vector3(wx * bs, RingY(w, wx, wz, alpha, 0.42f) + 0.04f, wz * bs), colour);
             }
         }

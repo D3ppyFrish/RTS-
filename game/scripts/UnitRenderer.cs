@@ -135,7 +135,7 @@ public partial class UnitRenderer : Node3D
     /// A model put through its motions where it stands (--poses, --falls, --lab): scenery, to look at how units move.
     /// <see cref="Mode"/>: "strike" strikes over and over, a blow every <see cref="Period"/> seconds, one with a
     /// <see cref="Shield"/> blocking a blow between its own (issue #352); "charge" has a rider ride a foe down, strike
-    /// three times and raise its weapon over it; "idle" stands; "walk" walks on the spot;
+    /// three times and raise its weapon over it; "footwork" steps round a square with its guard up and its face one way; "idle" stands; "walk" walks on the spot;
     /// "carry" lifts, carries, lays by and throws off every kind of goods in turn; "trades" works at every trade in turn, its tool over its shoulder between them; "hunt" stalks, shoots, and shoulders a deer and bears it off; "climb" goes up a face, over the edge and
     /// back down off it; "wade" goes through water to its waist and "swim" lies down in it and swims, both now and then
     /// standing still (there is no water to see); "drift" is a shade's way of going; "hurt" is wounded, each in the row somewhere else;
@@ -748,7 +748,12 @@ public partial class UnitRenderer : Node3D
         if (!moving || u.Cooldown[i] > 0)
         {
             int t = u.Target[i] != 0 ? u.IndexOf(u.Target[i]) : -1;
-            if (t >= 0) return (u.X[t].ToFloat() - x, u.Z[t].ToFloat() - z);
+            if (t >= 0)
+            {
+                // At where that is drawn (UnitRenderer.Elbow.cs).
+                var off = ElbowOf(u.Id[t]);
+                return (u.X[t].ToFloat() + off.X - x, u.Z[t].ToFloat() + off.Z - z);
+            }
             if (u.TargetBuilding[i] != 0 && _sim.Buildings.Get(u.TargetBuilding[i]) is { } b)
                 return (b.X + b.Shape.SizeX * 0.5f - x, b.Z + b.Shape.SizeZ * 0.5f - z);
         }
@@ -1093,6 +1098,7 @@ void fragment() {
         bool detailed = DetailedUnits.Enabled;
         var camera = GetViewport()?.GetCamera3D();
         var eye = camera?.GlobalPosition ?? Vector3.Zero;
+        FindElbowRoom(eye, detailed && camera != null, delta);
         _frustumCount = 0;
         if (camera != null)
             foreach (var plane in camera.GetFrustum())
@@ -1123,13 +1129,17 @@ void fragment() {
             float x = Mathf.Lerp(px, cx, alpha), z = Mathf.Lerp(pz, cz, alpha);
             (x, z) = SeatedAt(_sim, i, x, z, alpha);
             int id = u.Id[i];
+            // Making room for those about it (UnitRenderer.Elbow.cs), it stands a little off its place.
+            var elbow = ElbowOf(id);
+            (x, z) = (x + elbow.X, z + elbow.Z);
             // Thrown about by a combo move (see FindBlocks): drawn off its place for a moment, and off the ground.
             bool knocked = _knocks.TryGetValue(id, out var thrown);
             if (knocked) (x, z) = (x + thrown.X, z + thrown.Z);
             // Knocked off its feet (UnitRenderer.Downs.cs): lying a little way off, or getting up from there.
             var down = StepDown(i, id, alpha, ref x, ref z);
             // Its nerve going or gone (UnitRenderer.Panic.cs): thrown back a moment as it breaks before it runs.
-            float pace = Mathf.Sqrt((cx - px) * (cx - px) + (cz - pz) * (cz - pz)) * Simulation.TicksPerSecond;
+            var going = new Vector2(cx - px, cz - pz) * Simulation.TicksPerSecond + ElbowPace(id);
+            float pace = going.Length();
             var fright = StepPanic(i, id, defs[u.Def[i]], alpha, delta, down != null || knocked || u.Subdued[i] || u.Asleep[i] > 0 || u.Engulfed[i] != 0 || u.Aboard[i] != 0, ref x, ref z, ref pace);
             // A farmer out on its row or another worker at its post, or on its way there or back (FieldRenderer.cs).
             bool afield = FieldRenderer.OutAt(id, ref x, ref z, ref pace, out float rowX, out float rowZ);
@@ -1467,6 +1477,8 @@ void fragment() {
                 mo.Walk = _phaseById[id];
                 mo.Stride = _strideById[id];
                 mo.Speed = _speedById[id] * bs;
+                mo.Way = !Elbows || climb != null || afield || hunter != null || fright.Panic > 0f ? 0f : WayOf(id, going, yaw, delta);
+                if (mo.Stride > 0.5f && pace > 0.4f && MathF.Cos(mo.Way) < 0.7f) _footwork++;
                 mo.Fight = fight;
                 // A rider running down its foe: its lance comes down as its mount gathers speed (CombatSystem.Charges.cs).
                 float running = def.Role == UnitRole.Cavalry ? _sim.Combat.GallopOf(i) / (float)CombatSystem.GallopPercent : 0f;
@@ -2069,6 +2081,21 @@ void fragment() {
                 mo.Until = u < 6f ? 4f + mo.Blow - u : 0f;
                 mo.Flourish = Flourishing(u - 6f);
                 return (mo, (int)MathF.Floor(t / 9f));
+            }
+            case "footwork":
+            {
+                // With its guard up, round a square with its face always the same way: on, to its side, back and to its
+                // other side, standing a moment at each corner.
+                float u = Mathf.PosMod(t, 8f) / 2f, quick = 0.32f * LabSpeed, go = Mathf.PosMod(u, 1f) * 2f, side = 1.5f * quick;
+                int leg = (int)u;
+                float gone = quick * Math.Clamp(go, 0f, 1.5f);
+                mo.Stride = Mathf.SmoothStep(0f, 0.15f, go) * (1f - Mathf.SmoothStep(1.45f, 1.6f, go));
+                mo.Speed = go < 1.5f ? quick : 0f;
+                mo.Way = leg * Mathf.Pi / 2f;
+                mo.Fight = 1f;
+                var (aside, on) = leg switch { 0 => (0f, gone), 1 => (gone, side), 2 => (side, side - gone), _ => (side - gone, 0f) };
+                _labShove = new Vector3(MathF.Cos(p.Yaw) * aside + MathF.Sin(p.Yaw) * on, 0f, MathF.Cos(p.Yaw) * on - MathF.Sin(p.Yaw) * aside);
+                return (mo, 0);
             }
             case "paces":
             {

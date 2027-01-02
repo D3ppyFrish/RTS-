@@ -1320,9 +1320,9 @@ public partial class DetailedUnits
     {
         if (!_puppets.TryGetValue(id, out var puppet)) _puppets[id] = puppet = new Puppet { Frame = -10, Phase = Chance(id, 7) * MathF.Tau };
         bool fresh = puppet.Frame != _frameNo - 1 || puppet.Rig != rig, again = puppet.Frame == _frameNo;
-        // Its legs go round as fast as the ground goes by.
+        // Its legs go round as fast as the ground goes by, and the other way as it backs off.
         var pace = PaceOf(b, m.Speed);
-        if (!again) puppet.Phase = Mathf.PosMod(puppet.Phase + m.Speed * _delta * MathF.Tau / pace.Stride, MathF.Tau);
+        if (!again) puppet.Phase = Mathf.PosMod(puppet.Phase + Onward(m.Way) * m.Speed * _delta * MathF.Tau / pace.Stride, MathF.Tau);
         if (!again)
         {
             _beastsNow++;

@@ -465,6 +465,8 @@ void fragment() {
     /// <summary>A number from 0 up to 1 that is always the same for <paramref name="seed"/> and <paramref name="k"/>.</summary>
     private static float Rand(uint seed, int k) => (Mix(seed + (uint)k * 0x9E3779B9u) & 0xFFFFFF) / 16777216f;
 
+    private static Vector3 Flatly(Vector3 v) => new(v.X, 0f, v.Z);
+
     private static Vector3 Flat(Vector3 v)
     {
         v.Y = 0;
@@ -523,12 +525,15 @@ void fragment() {
             fx.Hit = false;
         }
 
-        float tx = s.ToX.ToFloat(), tz = s.ToZ.ToFloat();
+        // (Where the two are drawn: one may have stepped aside to make room, UnitRenderer.Elbow.cs. A blast keeps to where the rules land it.)
+        var off = s.Target > 0 && !s.Splash ? UnitRenderer.ShiftFor(s.Target) : Vector3.Zero;
+        float tx = s.ToX.ToFloat() + off.X, tz = s.ToZ.ToFloat() + off.Z;
         float part = s.Part switch { BodyPart.Head => 1.65f, BodyPart.Legs => 0.55f, BodyPart.Arms => 1.2f, _ => 1.1f };
         fx.Level = s.ToY;
         fx.Ground = GroundAt(tx * bs, tz * bs, s.ToY);
         var to = new Vector3(tx, s.ToY + (s.Target > 0 ? part : 1f), tz) * bs;
         var from = new Vector3(s.FromX.ToFloat(), s.FromY + 1.3f, s.FromZ.ToFloat()) * bs;
+        if (a >= 0) from += Flatly(UnitRenderer.ShiftFor(s.Attacker)) * bs;
         var kind = fx.Look.Kind;
         if (s.Target == 0 && !s.Dropped)
         {
