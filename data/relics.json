@@ -17,6 +17,8 @@
 //   thorns: { percent }: a melee blow on the bearer gives the striker percent of it back
 //   horn: { radius, percent, speed, time, every }: going for a foe 3 to 16 columns off, it sounds a charge for time
 //     seconds: its side within radius walk speed percent faster and their first blow deals percent more
+//   petrify: { percent, time }: each blow the bearer lands creeps percent of the way to stone over whom it strikes (half
+//     on a hero; bosses and colossi shrug it off); one stone all over stands a statue for time seconds, then breaks free
 //   drops: the wild monster whose fall drops it where it died, once a match
 [
   { "id": "giant_heart", "name": "Giant's heart", "icon": "giant_heart",
@@ -76,6 +78,9 @@
   { "id": "gargoyle_heart", "name": "Heartstone", "icon": "gargoyle_heart",
     "description": "A gargoyle's heart of grey stone, a seam of ember light still glowing in it, set in its bearer's armour. Blows glance off its bearer as off a statue, and its own land like falling masonry.",
     "hp": 30, "damage": 3, "armor": 1 },
+  { "id": "basilisk_eye", "name": "Basilisk's eye", "icon": "basilisk_eye", "hero": true, "drops": "basilisk",
+    "description": "The basilisk's eye, still green and kindling, set in its bearer's helm. Every blow its bearer lands creeps stone over whoever it strikes: two and they stand as a statue for five seconds, out of the fight (a hero takes four). The bearer's skin has a little of the stone in it.",
+    "hp": 20, "damage": 4, "armor": 1, "power": { "kind": "petrify", "percent": 50, "time": 5 } },
   { "id": "sunstone_circlet", "name": "Sunstone circlet", "icon": "sunstone_circlet",
     "description": "A warden's circlet of the old builders, found in a ruin, its stone still warm. Its bearer stands and strikes like one who has seen worse.",
     "hp": 30, "damage": 2, "armor": 1 },

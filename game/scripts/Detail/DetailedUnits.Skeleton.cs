@@ -2090,6 +2090,6 @@ public partial class DetailedUnits
         buf[k + 4] = m.Yx; buf[k + 5] = m.Yy; buf[k + 6] = m.Yz; buf[k + 7] = o.Y;
         buf[k + 8] = m.Zx; buf[k + 9] = m.Zy; buf[k + 10] = m.Zz; buf[k + 11] = o.Z;
         buf[k + 12] = q.X; buf[k + 13] = q.Y; buf[k + 14] = q.Z; buf[k + 15] = q.W;
-        buf[k + 16] = tint.R + _stain.X; buf[k + 17] = tint.G + _stain.Y; buf[k + 18] = tint.B + _stain.Z; buf[k + 19] = whole ? DetailShader.Whole : _wash;
+        buf[k + 16] = tint.R + _stain.X; buf[k + 17] = tint.G + _stain.Y; buf[k + 18] = tint.B + _stain.Z; buf[k + 19] = whole ? DetailShader.Whole : WashAt(o.Y);
     }
 }

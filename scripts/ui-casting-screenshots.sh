@@ -3,7 +3,9 @@
 # in test mode, a Fey enchanter throws an enchanted sleep on Settler spearmen and weaves a glamour; a Clan Kage shadow
 # caster curses a rival barracks, holds its ground and throws a pall of darkness on archers and steps through the shadows; a Dwarf
 # runesmith carves a rune of warding. A picture is taken of each just after it is cast, and the test fails if any
-# cast is not found or not drawn. Saves PNGs to OUT_DIR.
+# cast is not found or not drawn. The Fey's own units are invulnerable: a bolt the enchanter loosed before the sleep
+# can land on a sleeper and wake it, and the spearmen woken must not kill it before it weaves the glamour.
+# Saves PNGs to OUT_DIR.
 # Usage: scripts/ui-casting-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/casting}")"
@@ -34,6 +36,8 @@ run fey fey,settlers "" "
 wait 20
 clickui test_tab_world
 clickui test_techs_0
+clickui test_tab_cheats
+clickui test_cheat_invulnerable_0
 goods 500
 spawn enchanter 160,401 1
 ticks 20
