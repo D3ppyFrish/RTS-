@@ -73,7 +73,8 @@ public class TacticsTests
         var def = sim.Content.Unit("rider");
         var d = Fix64.FromInt(1000);
         int i = u.IndexOf(rider);
-        Assert.Equal(d, sim.Combat.TargetWeight(i, def, u.IndexOf(spear), d));
+        // A standing spearman is a braced spear to a charging rider (CombatSystem.Charges.cs): weighed three times as far.
+        Assert.Equal(d * CombatSystem.BracedWeight / 100, sim.Combat.TargetWeight(i, def, u.IndexOf(spear), d));
         // Cavalry is strong against archers anyway; flanking halves it again.
         Assert.Equal(d * CombatSystem.StrongWeight * CombatSystem.FlankWeight / 10000, sim.Combat.TargetWeight(i, def, u.IndexOf(archer), d));
         Assert.True(sim.Combat.TargetWeight(i, def, u.IndexOf(healer), d) <= d * CombatSystem.FlankWeight / 100);

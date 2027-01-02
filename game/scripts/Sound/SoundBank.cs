@@ -141,6 +141,35 @@ public enum Sfx
     OozeBoil,
     /// <summary>One that has digested whoever it had: a deep wet belch.</summary>
     OozeBelch,
+    // Big moments (issue: battles sound epic), heard where they happen.
+    /// <summary>A faction power coming down: a choir of air and a rising tone, stretched to its landing.</summary>
+    PowerRise,
+    /// <summary>A faction power landing: a huge boom, a crack and a shimmer ringing out.</summary>
+    PowerLand,
+    /// <summary>A boss struck its death blow: a great roar falling away.</summary>
+    BossDeath,
+    /// <summary>A boss's body hitting the ground: the deepest thud there is, and the ground shaking under it.</summary>
+    BossThud,
+    /// <summary>A charge: many voices raising a war cry together.</summary>
+    WarCry,
+    /// <summary>One knocked off its feet hitting the ground, the breath going out of it.</summary>
+    BodyFall,
+    /// <summary>The same for one in plate or mail: its armour and what it carries clattering down with it.</summary>
+    ArmourFall,
+    /// <summary>One whose nerve has gone crying out as it breaks and runs.</summary>
+    PanicCry,
+    /// <summary>A web wrapping round someone: a wet slap and threads twanging as they draw tight.</summary>
+    WebCatch,
+    /// <summary>Roots breaking out of the ground and creaking tight round a pair of legs.</summary>
+    RootGrip,
+    /// <summary>Someone tearing loose of a web or of roots: a rip and the last of it snapping.</summary>
+    TearFree,
+    /// <summary>One of the hive bursting up out of the ground: the turf thrown up, clods coming down, a chitter.</summary>
+    HiveBurst,
+    /// <summary>An old shell splitting down the back: dry cracks one after another, and something wet working inside it.</summary>
+    ShellSplit,
+    /// <summary>Someone catching fire: a soft rush as the flames take hold, and the first crackle of them.</summary>
+    CatchFire,
 }
 
 /// <summary>The weapons a hit on a unit is heard by (an arrow or bolt counts on its own).</summary>
@@ -171,6 +200,8 @@ public enum Loop
     Battle,
     /// <summary>The bustle of your town round the camera: folk talking, a far hammer, a cart, a dog.</summary>
     Town,
+    /// <summary>The roar of a great host fighting: many voices yelling and a sea of steel, far off; swells with how many are in the fight.</summary>
+    Roar,
 }
 
 /// <summary>
@@ -253,7 +284,8 @@ public static class SoundBank
         Sfx.Alarm or Sfx.Doom or Sfx.Fanfare or Sfx.Ambush or Sfx.Promoted => 0.6f,
         Sfx.ArrowPlate or Sfx.ArrowMail or Sfx.ArrowFlesh => 0.65f,
         Sfx.SpellSleep or Sfx.Ward or Sfx.SmokePuff => 0.55f,
-        Sfx.Finisher or Sfx.BossSlam or Sfx.TowerFall => 0.95f,
+        Sfx.Finisher or Sfx.BossSlam or Sfx.TowerFall or Sfx.PowerLand or Sfx.BossThud => 0.95f,
+        Sfx.PowerRise or Sfx.WarCry => 0.7f,
         Sfx.Groan or Sfx.Whoosh => 0.6f,
         Sfx.ComboHorn or Sfx.HelpHorn or Sfx.EnemyHorn => 0.6f,
         Sfx.ComboCover or Sfx.ComboPincer => 0.75f,
@@ -505,6 +537,146 @@ public static class SoundBank
                 }
                 for (int k = 0; k < 26; k++)
                     Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.02f, 0, 0.0004f, 0.003f), 1500), 0.55f, 0.8f + 1.6f * MathF.Sqrt((float)rng.NextDouble()));
+                return b;
+            }
+            case Sfx.BodyFall:
+            case Sfx.ArmourFall:
+            {
+                // The body flat on the turf, an arm or a leg after it, and the breath knocked out of it in a grunt.
+                bool steel = s == Sfx.ArmourFall;
+                var b = Synth.Buffer(steel ? 0.85f : 0.6f);
+                Synth.Tone(b, 0, 112 * v, 46 * v, 1.1f, 0.002f, 0.085f, 0.04f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.3f, 0, 0.002f, 0.05f), 620 * v), 1f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.2f, 0, 0.002f, 0.03f), 900 * v), 0.45f, 0.07f + 0.03f * (float)rng.NextDouble());
+                var grunt = Synth.Buffer(0.22f);
+                Synth.Saw(grunt, 0, 132 * v, 84 * v, 0.3f, 0.01f, 0.05f, 0.08f);
+                Synth.BandPass(grunt, 560 * v, 2.2f);
+                Synth.Mix(b, grunt, 0.35f, 0.03f);
+                if (!steel) return b;
+                for (int k = 0; k < 6; k++)
+                {
+                    var plate = Synth.Buffer(0.16f);
+                    Synth.Bell(plate, 0, (900 + 1500 * (float)rng.NextDouble()) * v, 0.24f, 0.028f, 1f, 1.83f, 2.71f, 4.2f);
+                    Synth.Mix(b, plate, 0.5f - 0.06f * k, 0.004f + 0.045f * k * (0.6f + 0.8f * (float)rng.NextDouble()));
+                }
+                return b;
+            }
+            case Sfx.PanicCry:
+            {
+                // A yell that jumps up out of the throat, cracks and tails off as whoever it is gets away; each voice its own.
+                var b = Synth.Buffer(0.95f);
+                float p = (190 + 110 * (float)rng.NextDouble()) * v, held = 0.12f + 0.16f * (float)rng.NextDouble();
+                var voice = Synth.Buffer(0.95f);
+                Synth.Saw(voice, 0, p * 0.8f, p * 1.45f, 0.5f, 0.02f, 0.09f, 0.05f, 0.01f);
+                Synth.Saw(voice, 0.11f, p * 1.5f, p * 1.2f, 0.6f, 0.03f, held, 0.1f, 0.05f);
+                Synth.Saw(voice, 0.2f + held, p * 1.15f, p * 0.7f, 0.42f, 0.03f, 0.08f, 0.22f, 0.06f);
+                var a = (float[])voice.Clone();
+                var e = (float[])voice.Clone();
+                Synth.BandPass(voice, 820 * v, 3.2f);
+                Synth.BandPass(a, 1350 * v, 4f);
+                Synth.BandPass(e, 2700 * v, 5f);
+                Synth.Mix(b, voice, 1f);
+                Synth.Mix(b, a, 0.75f);
+                Synth.Mix(b, e, 0.22f);
+                // The breath in it.
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.5f, 0, 0.04f, 0.16f), 1500 * v, 1.2f), 0.1f, 0.05f);
+                return b;
+            }
+            case Sfx.WebCatch:
+            {
+                // A wet slap of silk, then threads catching one after another, each a dull twang drawn up as it tightens.
+                var b = Synth.Buffer(0.8f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.2f, 0, 0.002f, 0.035f), 1300 * v), 0.9f);
+                Synth.Tone(b, 0, 170 * v, 80 * v, 0.45f, 0.002f, 0.05f, 0.03f);
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.45f, 0, 0.03f, 0.13f), 3100 * v, 1.1f), 0.32f, 0.02f);
+                float at = 0.06f;
+                for (int k = 0; k < 6; k++)
+                {
+                    Synth.Pluck(b, rng, at, (210 + 45 * k + 60 * (float)rng.NextDouble()) * v, 0.34f - 0.035f * k, 0.972f, 0.25f);
+                    at += 0.035f + 0.05f * (float)rng.NextDouble();
+                }
+                return b;
+            }
+            case Sfx.RootGrip:
+            {
+                // The turf bursting, clods pattering down, and the wood creaking lower and lower as it winds itself tight.
+                var b = Synth.Buffer(1.3f);
+                Synth.Mix(b, Synth.Shape(Synth.LowPass(Synth.Brown(rng, 0.4f), 320 * v), 0.004f, 0.12f), 1f);
+                for (int k = 0; k < 7; k++)
+                    Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.05f, 0, 0.001f, 0.01f), 1500 * v), 0.35f, 0.1f + 0.45f * (float)rng.NextDouble());
+                for (int k = 0; k < 6; k++)
+                {
+                    float at = 0.07f + 0.13f * k + 0.04f * (float)rng.NextDouble(), f = (330 - 28 * k) * v;
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.16f, 0, 0.02f, 0.07f), f * 3.4f, 7f), 0.62f, at);
+                    Synth.Saw(b, at, f * 0.5f, f * 0.36f, 0.09f, 0.02f, 0.05f, 0.05f, 0.06f);
+                }
+                Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.7f, 0, 0.15f, 0.25f), 3600), 0.13f, 0.1f);
+                return b;
+            }
+            case Sfx.CatchFire:
+            {
+                // The air drawn into it, a dull whump as it goes up, and then flames fluttering and cloth crackling.
+                var b = Synth.Buffer(1.15f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.5f, 0, 0.05f, 0.13f), 620 * v), 1.5f);
+                Synth.Tone(b, 0.03f, 105 * v, 46 * v, 0.6f, 0.02f, 0.14f, 0.1f);
+                var flutter = Synth.BandPass(Synth.Noise(rng, 1.05f, 0, 0.09f, 0.34f), 950 * v, 0.6f);
+                for (int i = 0; i < flutter.Length; i++)
+                {
+                    float at = i / (float)Synth.Rate;
+                    flutter[i] *= 0.62f + 0.38f * MathF.Sin(MathF.Tau * (17f * at + 0.8f * MathF.Sin(MathF.Tau * 3.1f * at)));
+                }
+                Synth.Mix(b, flutter, 0.75f, 0.03f);
+                for (int k = 0; k < 16; k++)
+                {
+                    float at = 0.1f + 0.95f * (float)rng.NextDouble();
+                    var pop = Synth.BandPass(Synth.Noise(rng, 0.04f, 0, 0.0003f, 0.003f + 0.005f * (float)rng.NextDouble()), 1300 + 2800 * (float)rng.NextDouble(), 1.5f);
+                    Synth.Mix(b, pop, (0.5f + 1.1f * (float)rng.NextDouble()) * (1f - 0.6f * at), at);
+                }
+                return b;
+            }
+            case Sfx.TearFree:
+            {
+                // A rip that runs quicker and quicker, a crack as the last of it goes, and bits of it pattering down.
+                var b = Synth.Buffer(0.9f);
+                float at = 0f, gap = 0.035f;
+                for (int k = 0; k < 10; k++)
+                {
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.05f, 0, 0.001f, 0.01f), (1100 + 160 * k) * v, 1.4f), 0.45f + 0.04f * k, at);
+                    at += gap;
+                    gap *= 0.86f;
+                }
+                Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.12f, 0, 0.0008f, 0.02f), 1000), 0.95f, at);
+                Synth.Tone(b, at, 230 * v, 90 * v, 0.5f, 0.001f, 0.05f, 0.03f);
+                for (int k = 0; k < 6; k++)
+                    Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.04f, 0, 0.001f, 0.009f), 2200 * v), 0.22f, at + 0.12f + 0.4f * (float)rng.NextDouble());
+                return b;
+            }
+            case Sfx.HiveBurst:
+            {
+                // A thump from under it, the turf ripped open, clods pattering down, and mandibles clicking as it lands.
+                var b = Synth.Buffer(1.2f);
+                Synth.Mix(b, Synth.Shape(Synth.LowPass(Synth.Brown(rng, 0.45f), 420 * v), 0.002f, 0.13f), 1.1f);
+                Synth.Tone(b, 0f, 120 * v, 48 * v, 0.7f, 0.002f, 0.1f, 0.06f);
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.3f, 0, 0.004f, 0.08f), 900 * v, 0.8f), 0.8f);
+                for (int k = 0; k < 12; k++)
+                    Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.05f, 0, 0.001f, 0.011f), 1300 + 900 * (float)rng.NextDouble()), 0.4f, 0.25f + 0.6f * (float)rng.NextDouble());
+                for (int k = 0; k < 9; k++)
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.03f, 0, 0.0005f, 0.004f), (2500 + 260 * (k % 3)) * v, 4f), 0.75f, 0.55f + 0.042f * k + 0.01f * (float)rng.NextDouble());
+                return b;
+            }
+            case Sfx.ShellSplit:
+            {
+                // Crack upon dry crack running down its back, each lower than the last, a creak as it gives, and a wet stir inside.
+                var b = Synth.Buffer(1.3f);
+                float at = 0f;
+                for (int k = 0; k < 9; k++)
+                {
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.05f, 0, 0.0004f, 0.006f), (3300 - 210 * k) * v, 2.2f), 0.85f - 0.05f * k, at);
+                    Synth.Tone(b, at, (900 - 55 * k) * v, 300 * v, 0.28f, 0.0005f, 0.012f, 0.01f);
+                    at += 0.03f + 0.07f * (float)rng.NextDouble();
+                }
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.35f, 0, 0.08f, 0.12f), 640 * v, 6f), 0.5f, 0.3f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.5f, 0, 0.12f, 0.16f), 480 * v), 0.7f, 0.55f);
                 return b;
             }
             case Sfx.TailTear:
@@ -806,6 +978,75 @@ public static class SoundBank
                 Synth.Mix(b, air, 0.35f);
                 // Grows from nothing: the swell is the warning.
                 for (int i = 0; i < b.Length; i++) b[i] *= MathF.Min(1, Synth.T(i) / 0.75f);
+                return b;
+            }
+            case Sfx.PowerRise:
+            {
+                // Air rushing in and a choir-like tone climbing: about two seconds, stretched by the pitch to the landing.
+                var b = Synth.Buffer(2.2f);
+                var air = Synth.BandPass(Synth.Noise(rng, 2.2f, 0, 2f, 0.1f), 1400 * v, 0.7f);
+                Synth.Mix(b, air, 0.6f);
+                foreach (float r in new[] { 1f, 1.5f, 2f })
+                    Synth.Saw(b, 0, 110 * r * v, 220 * r * v, 0.18f, 1.9f, 0.05f, 0.2f, 0.008f);
+                Synth.BandPass(b, 900, 0.6f);
+                for (int i = 0; i < b.Length; i++) b[i] *= MathF.Min(1, Synth.T(i) / 2f);
+                return b;
+            }
+            case Sfx.PowerLand:
+            {
+                // The power striking: a crack, a boom that shakes, and a bright shimmer ringing out over it.
+                var b = Synth.LowPass(Synth.Noise(rng, 2.6f, 0, 0.002f, 0.6f), 300 * v);
+                Synth.Tone(b, 0, 64 * v, 24 * v, 2f, 0.003f, 0.7f, 0.15f);
+                Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.15f, 0, 0.001f, 0.03f), 1500), 0.9f);
+                Synth.Bell(b, 0.02f, 520 * v, 0.25f, 1.2f, 1f, 1.5f, 2f, 3.01f);
+                return b;
+            }
+            case Sfx.BossDeath:
+            {
+                // A great beast's last roar: a rough low voice falling away, through a growl.
+                var b = Synth.Buffer(2.2f);
+                float hz = (75 + 10 * (float)rng.NextDouble()) * v;
+                var voice = Synth.Buffer(2.2f);
+                Synth.Saw(voice, 0, hz * 1.6f, hz * 0.6f, 0.9f, 0.08f, 1.1f, 0.9f, 0.05f);
+                Synth.Saw(voice, 0, hz * 2.4f, hz * 0.9f, 0.5f, 0.08f, 1.1f, 0.9f, 0.07f);
+                for (int i = 0; i < voice.Length; i++) voice[i] *= 0.6f + 0.4f * MathF.Sin(MathF.Tau * 31f * Synth.T(i));
+                Synth.Mix(b, Synth.LowPass(voice, 700), 1f);
+                Synth.Mix(b, Synth.BandPass((float[])voice.Clone(), 1100, 2f), 0.4f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 2f, 0, 0.1f, 0.6f), 500), 0.4f);
+                return b;
+            }
+            case Sfx.BossThud:
+            {
+                // A body far too big hitting the ground: a deep boom, the ground rumbling on and stones rattling down.
+                var b = Synth.LowPass(Synth.Brown(rng, 3f), 160);
+                for (int i = 0; i < b.Length; i++) b[i] *= Synth.Env(Synth.T(i), 0.01f, 0.9f) * 0.6f;
+                Synth.Tone(b, 0, 52 * v, 22 * v, 2.2f, 0.004f, 0.6f, 0.1f);
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.5f, 0, 0.002f, 0.12f), 700), 0.8f);
+                for (int k = 0; k < 18; k++)
+                {
+                    float at = 0.2f + 1.4f * (float)rng.NextDouble();
+                    var stone = Synth.BandPass(Synth.Noise(rng, 0.06f, 0, 0.0005f, 0.01f), 500 + 1500 * (float)rng.NextDouble(), 2f);
+                    Synth.Mix(b, stone, 0.3f * (1.7f - at), at);
+                }
+                return b;
+            }
+            case Sfx.WarCry:
+            {
+                // A crowd yelling as one: a dozen voices, each its own pitch, rising "ah" and held, and the clatter of arms.
+                var b = Synth.Buffer(1.8f);
+                for (int k = 0; k < 12; k++)
+                {
+                    float p = (110 + 90 * (float)rng.NextDouble()) * v, at = 0.12f * (float)rng.NextDouble();
+                    var voice = Synth.Buffer(1.8f);
+                    Synth.Saw(voice, at, p * 0.85f, p * 1.15f, 0.3f, 0.12f, 0.7f + 0.3f * (float)rng.NextDouble(), 0.4f, 0.03f);
+                    var e = (float[])voice.Clone();
+                    Synth.BandPass(voice, 700 + 150 * (float)rng.NextDouble(), 2.5f);
+                    Synth.BandPass(e, 1150 + 200 * (float)rng.NextDouble(), 3f);
+                    Synth.Mix(voice, e, 0.6f);
+                    Synth.Mix(b, voice, 0.5f);
+                }
+                for (int k = 0; k < 10; k++)
+                    Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.05f, 0, 0.0005f, 0.01f), 2500 + 2000 * (float)rng.NextDouble(), 3f), 0.3f, 0.2f + 1.2f * (float)rng.NextDouble());
                 return b;
             }
             case Sfx.BossSlam:
@@ -1243,6 +1484,27 @@ public static class SoundBank
                     Synth.Mix(b, shout, 0.5f, at);
                 }
                 return b;
+            }
+            case Loop.Roar:
+            {
+                // A host far off: a sea of voices yelling (many vowel-shaped saws), a rumble of feet and a hiss of steel.
+                var b = Synth.LowPass(Synth.Brown(rng, seconds), 220);
+                for (int i = 0; i < b.Length; i++) b[i] *= 0.5f;
+                var voices = Synth.Buffer(seconds);
+                for (int k = 0; k < 90; k++)
+                {
+                    float at = (float)rng.NextDouble() * (seconds - 1.2f), p = 100 + 120 * (float)rng.NextDouble();
+                    Synth.Saw(voices, at, p, p * (0.8f + 0.45f * (float)rng.NextDouble()), 0.12f + 0.12f * (float)rng.NextDouble(), 0.15f, 0.3f + 0.5f * (float)rng.NextDouble(), 0.3f, 0.03f);
+                }
+                var e = (float[])voices.Clone();
+                Synth.BandPass(voices, 750, 1.8f);
+                Synth.BandPass(e, 1200, 2.2f);
+                Synth.Mix(b, voices, 1f);
+                Synth.Mix(b, e, 0.6f);
+                var steel = Synth.HighPass(Synth.Noise(rng, seconds, 0, 0.001f, 1e6f), 3000);
+                for (int i = 0; i < steel.Length; i++) steel[i] *= 0.04f * (0.6f + 0.4f * MathF.Sin(MathF.Tau * Synth.T(i) * 0.7f));
+                Synth.Mix(b, steel, 1f);
+                return Synth.LowPass(b, 2200);
             }
             case Loop.Town:
             {

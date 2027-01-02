@@ -82,8 +82,6 @@ public sealed partial class CombatSystem
         var target = Def(t);
         int down = def.Gore!.DownTicks;
         if (down == 0 || target.Machine || target.IsBoat) return;
-        var u = U;
-        u.Stunned[t] = Math.Max(u.Stunned[t], down);
-        u.Cooldown[t] = Math.Max(u.Cooldown[t], down);
+        KnockDown(t, down, U.X[i], U.Z[i]);
     }
 }

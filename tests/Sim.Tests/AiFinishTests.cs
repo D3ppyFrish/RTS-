@@ -203,4 +203,83 @@ public class AiFinishTests
         Assert.True(Play(sim, players, () => ai.Journal.Any(j => j.Text.StartsWith("its wave is beaten")), 2 * 60 * Tps), Story(ai));
         Assert.Equal(start, ai.ReckonWith(sim));
     }
+
+    /// <summary>
+    /// In a free-for-all down to one rival, Hard looks for the last one round the guesses at a town that a rival out of the
+    /// match does not explain, not round the town it last saw (seed 1 of ai-ffa, issue #614: the Orcs searched the far side
+    /// of the map round the Deepfolk's razed town for half an hour while the Elves stood on their own coast).
+    /// </summary>
+    [Fact]
+    public void WithOneRivalLeftItLooksRoundTheGuessesThatAreLeftNotTheRazedTown()
+    {
+        {
+            // Player 2 stands across the map from player 0, player 1 straight across the other way, some way off that guess.
+            var sim = WithStarts(384, (30, 60), (343, 110), (343, 323));
+            sim.Fog = true;
+            sim.TestMode = true;
+            var (hx, hz) = Middle(sim.Economy.TownHall(0)!);
+            // Its watchtowers look at the other two guesses (straight across each way): nothing at either.
+            Assert.NotNull(sim.Economy.PlaceFinished(0, sim.Content.Building("watchtower"), 383 - hx - 1, hz - 1));
+            Assert.NotNull(sim.Economy.PlaceFinished(0, sim.Content.Building("watchtower"), hx - 1, 383 - hz - 1));
+            // And one beside player 2's town hall: it knows that one. Then player 2 is razed out of the match.
+            var theirs = sim.Economy.TownHall(2)!;
+            Assert.NotNull(sim.Economy.PlaceFinished(0, sim.Content.Building("watchtower"), theirs.X - 8, theirs.Z));
+            int rider = sim.SpawnUnit(0, "rider", hx + 4, hz + 8);
+            for (int k = 0; k < 40; k++) sim.SpawnUnit(0, "spearman", hx - 10 + k % 20, hz + 10 + k / 20);
+            var ai = new AiPlayer(0, 1, AiLevel.Hard) { JointAttacks = false, PushFromTick = 0 };
+            var players = new[] { ai };
+            Play(sim, players, () => ai.KnowsEnemyHall, 5 * Tps);
+            var (tx, tz) = Middle(theirs);
+            Assert.True(ai.KnowsEnemyHall, $"hall {theirs.X},{theirs.Z} {theirs.Def.SizeX} sees {sim.Vision.At(0, tx, tz)} {sim.Vision.At(0, theirs.X - 7, theirs.Z+1)} {Story(ai)}");
+            foreach (var t in theirs.Def.Blocks) sim.Schedule(sim.Tick, new DigCommand(2, theirs.X + t.X, theirs.Y + t.Y, theirs.Z + t.Z));
+            Assert.True(Play(sim, players, () => !sim.Match.InPlay(2) && !ai.KnowsEnemyHall, 5 * Tps), "player 2 to be out");
+            Assert.True(Play(sim, players, () => ai.KnowsEnemyHall, 5 * 60 * Tps), Story(ai));
+        }
+    }
+
+    [Fact]
+    public void ItLooksRoundEveryGuessNearByBeforeFarOutRoundOne()
+    {
+        // Player 2 across the map from player 0 is out before player 0 ever saw its town; player 1 stands 41 columns
+        // off the guess straight across. Before, the wave searched the ground within 96 columns of the first guess,
+        // player 2's empty town, before it looked round the next (issue #614, seed 2 of ai-ffa.sh: ten minutes).
+        var sim = WithStarts(384, (30, 60), (325, 90), (343, 323));
+        sim.Fog = true;
+        sim.TestMode = true;
+        var (hx, hz) = Middle(sim.Economy.TownHall(0)!);
+        var theirs = sim.Economy.TownHall(2)!;
+        foreach (var t in theirs.Def.Blocks) sim.Schedule(0, new DigCommand(2, theirs.X + t.X, theirs.Y + t.Y, theirs.Z + t.Z));
+        sim.SpawnUnit(0, "rider", hx + 4, hz + 8);
+        for (int k = 0; k < 40; k++) sim.SpawnUnit(0, "spearman", hx - 10 + k % 20, hz + 10 + k / 20);
+        var ai = new AiPlayer(0, 1, AiLevel.Hard) { JointAttacks = false, PushFromTick = 0 };
+        var players = new[] { ai };
+        Assert.True(Play(sim, players, () => !sim.Match.InPlay(2), 5 * Tps), "player 2 to be out");
+        // Found in four and a half minutes; before, in nearly six.
+        Assert.True(Play(sim, players, () => ai.KnowsEnemyHall, 5 * 60 * Tps), Story(ai));
+    }
+
+    [Fact]
+    public void AWaveStoppedAtTheWallRoundTheTownItIsAfterGoesAtTheTownHallThroughIt()
+    {
+        // Player 1's town hall stands inside a ring of stone wall 18 columns out, its gate shut to Hard. Before, the
+        // wave walked up to the wall, stood there short of the town hall's door, and was sent on at it again and again
+        // (issue #614, seeds 2 and 8 of ai-ffa.sh): it never set on the building, which breaks a way through a wall.
+        var sim = WithStarts(192, (20, 96), (170, 96));
+        var hall = sim.Buildings.All.First(b => b.Owner == 1 && b.Def.Kind == Rts.Sim.Economy.BuildingKind.TownHall);
+        var (hx, hz) = Middle(hall);
+        const int R = 18;
+        var gate = sim.Economy.PlaceFinished(1, sim.Content.Building("stone_gate"), hx - R, hz);
+        Assert.NotNull(gate);
+        for (int k = -R; k <= R; k++)
+        foreach (var (x, z) in new[] { (hx + k, hz - R), (hx + k, hz + R), (hx - R, hz + k), (hx + R, hz + k) })
+            if (x >= 0 && x < 192 && sim.Buildings.AtColumn(x, z) == null)
+                sim.Economy.PlaceFinished(1, sim.Content.Building("stone_wall"), x, z);
+        var (ai, players) = Hard(sim, 40);
+        Assert.True(Play(sim, players, () => ai.Waves == 1, 2 * 60 * Tps), Story(ai));
+        int whole = hall.Health;
+        Assert.True(Play(sim, players, () => hall.Health < whole || sim.Buildings.Get(hall.Id) == null, 6 * 60 * Tps),
+            $"hall {hall.Health}/{whole}\n{Story(ai)}");
+    }
+
+    private static (int X, int Z) Middle(Rts.Sim.Economy.Building b) => (b.X + b.Def.SizeX / 2, b.Z + b.Def.SizeZ / 2);
 }

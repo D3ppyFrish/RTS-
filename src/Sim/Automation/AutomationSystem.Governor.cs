@@ -172,6 +172,7 @@ public sealed partial class AutomationSystem
             else if (UpgradeTown(p, hall, s, focus, mode, cx, cz)) { Refresh(); Note(hall, s, GovernorTask.Upgrading); } // issue #445
             else if (StrengthenWall(p, s, focus, mode, cx, cz)) { Refresh(); Note(hall, s, GovernorTask.Strengthening); } // issue #423
             else if (GrowSpeciality(p, hall, s, mode, cx, cz) is { } grown) { Refresh(); Note(hall, s, GovernorTask.Building, grown); } // AutomationSystem.GovernorSpeciality.cs
+            else GrowTown(p, hall, s, cx, cz); // the staffed town's next upgrade, saved up for (AutomationSystem.GovernorGrowth.cs)
         }
         else if (SiteGoingUp(p, cx, cz) is { } going) Note(hall, s, GovernorTask.Building, going);
 
@@ -190,6 +191,11 @@ public sealed partial class AutomationSystem
         // With nothing else to say, what the town waits for: a tech, or goods for its next worker (AutomationSystem.GovernorFood.cs).
         if (_reports.TryGetValue(hall.Id, out var said) && said.Task == GovernorTask.Watching && said.Tick == _sim.Tick
             && NoteWaiting(hall, s, cx, cz)) saving = true;
+
+        TendForest(hall, s, cx, cz); // foresters while wood is short, and the den keeping the town from the woods (AutomationSystem.GovernorWood.cs)
+
+        if (!saving && !(_reports.TryGetValue(hall.Id, out var now) && now.Task == GovernorTask.Saving && now.Tick == _sim.Tick))
+            EaseGlut(p, hall); // gatherers off a good piled up, to one the town is short of (AutomationSystem.GovernorGather.cs)
 
         DefendTown(hall, focus, cx, cz); // town guard, alarm and calls for help (AutomationSystem.TownDefence.cs)
 
@@ -246,6 +252,8 @@ public sealed partial class AutomationSystem
             var smelter = Wants(p, BuildingKind.Smelter);
             if (smelter != null)
                 foreach (var t in smelter.Requires) yield return (t, smelter, null);
+            if (LockedHallTier(p) is { } grow) // the hall's next tier (AutomationSystem.GovernorGrowth.cs)
+                foreach (var t in grow.Requires) yield return (t, grow, null);
             yield break;
         }
         var barracks = Wants(p, BuildingKind.Barracks);
@@ -258,6 +266,8 @@ public sealed partial class AutomationSystem
         // A Defence governor strengthens its wall (issue #423): the next tier its walls are waiting on a tech for.
         if (focus == GovernorFocus.Defence && LockedWallTier(p) is { } tier)
             foreach (var t in tier.Requires) yield return (t, tier, null);
+        if (LockedHallTier(p) is { } hallTier) // the hall's next tier (AutomationSystem.GovernorGrowth.cs)
+            foreach (var t in hallTier.Requires) yield return (t, hallTier, null);
     }
 
     /// <summary>The upgrade a finished wall or gate of the player's waits on a tech for (masonry, for stone), or null.</summary>
@@ -356,9 +366,13 @@ public sealed partial class AutomationSystem
             && (def = Unlocked(p, BuildingKind.Farm)) != null && Spot(p, def, hall, mode, out x, out z))
             return (def, x, z);
         if (WantedFoodHut(p, hall, mode, s, cx, cz) is { Def: not null } hut) return hut; // food without farms (AutomationSystem.GovernorFood.cs)
-        if (WantsQuarry(p, s, cx, cz) && (def = QuarryFor(p, Good.Stone)) != null && Spot(p, def, hall, mode, out x, out z))
+        if (WantedForest(p, hall, mode, s, cx, cz) is { Def: not null } forest) return forest; // wood grown at home (AutomationSystem.GovernorWood.cs)
+        if (WantsQuarry(p, s, cx, cz, StoneWanted(p, hall, s, cx, cz)) && (def = QuarryFor(p, Good.Stone)) != null && Spot(p, def, hall, mode, out x, out z))
             return (def, x, z);
         if (WantedCamp(p, mode, cx, cz) is { Def: not null } c) return c; // a storehouse by far work (AutomationSystem.GovernorCamps.cs)
+        // A smelter for the iron the town's next upgrade takes (AutomationSystem.GovernorGrowth.cs).
+        if (WantsSmelterFor(p, hall, s, cx, cz) && (def = Unlocked(p, BuildingKind.Smelter)) != null && Spot(p, def, hall, mode, out x, out z))
+            return (def, x, z);
 
         bool threat =mode == GovernorMode.On && s.Workers >= ThreatWorkers && NearestThreat(p, cx, cz) != null;
         switch (focus)

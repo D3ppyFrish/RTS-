@@ -36,6 +36,8 @@ public static partial class BuildingModels
     {
         /// <summary>The coarser versions, by level (see <see cref="Coarse"/>), made when first wanted.</summary>
         public readonly Model?[] Levels = new Model?[LevelCell.Length];
+        /// <summary>How high it stands over each half block of its ground (see <see cref="RoofAt"/>), made when first wanted.</summary>
+        public Dictionary<(int X, int Z), float>? Tops;
     }
 
     /// <summary>
@@ -142,6 +144,51 @@ public static partial class BuildingModels
         var coarse = new Model(corners.ToArray(), colours.ToArray());
         lock (_lock) m.Levels[level] = coarse;
         return coarse;
+    }
+
+    /// <summary>
+    /// How high over its floor, in blocks, the roof of <paramref name="b"/>'s model is at a point <paramref name="x"/>,
+    /// <paramref name="z"/> columns in from its corner, or null if it is not drawn as a model: where flames stand on it.
+    /// A chimney or a finial there does not count, being narrower than what is round it.
+    /// </summary>
+    public static float? RoofAt(Simulation sim, Building b, float x, float z)
+    {
+        if (!Shows(sim, b) || ModelOf(sim, b) is not { } m) return null;
+        var tops = m.Tops ??= TopsOf(m);
+        Span<float> round = stackalloc float[9];
+        int n = 0;
+        for (int dz = -1; dz <= 1; dz++)
+        for (int dx = -1; dx <= 1; dx++)
+            if (tops.TryGetValue((Mathf.FloorToInt(x * 2f) + dx, Mathf.FloorToInt(z * 2f) + dz), out float top)) round[n++] = top;
+        if (n == 0) return null;
+        round = round[..n];
+        round.Sort();
+        return round[n / 2];
+    }
+
+    // The highest the model's triangles are over the middle of each half block they cover.
+    private static Dictionary<(int X, int Z), float> TopsOf(Model m)
+    {
+        var tops = new Dictionary<(int X, int Z), float>();
+        var c = m.Corners;
+        for (int i = 0; i + 2 < c.Length; i += 3)
+        {
+            var (a, b, d) = (c[i], c[i + 1], c[i + 2]);
+            float area = (b.X - a.X) * (d.Z - a.Z) - (d.X - a.X) * (b.Z - a.Z);
+            if (Mathf.Abs(area) < 1e-5f) continue;
+            int x0 = Mathf.CeilToInt(Mathf.Min(a.X, Mathf.Min(b.X, d.X)) * 2f - 0.5f), x1 = Mathf.FloorToInt(Mathf.Max(a.X, Mathf.Max(b.X, d.X)) * 2f - 0.5f);
+            int z0 = Mathf.CeilToInt(Mathf.Min(a.Z, Mathf.Min(b.Z, d.Z)) * 2f - 0.5f), z1 = Mathf.FloorToInt(Mathf.Max(a.Z, Mathf.Max(b.Z, d.Z)) * 2f - 0.5f);
+            for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+            {
+                float px = x * 0.5f + 0.25f - a.X, pz = z * 0.5f + 0.25f - a.Z;
+                float u = (px * (d.Z - a.Z) - (d.X - a.X) * pz) / area, v = ((b.X - a.X) * pz - px * (b.Z - a.Z)) / area;
+                if (u < 0f || v < 0f || u + v > 1f) continue;
+                float y = a.Y + u * (b.Y - a.Y) + v * (d.Y - a.Y);
+                if (!tops.TryGetValue((x, z), out float top) || y > top) tops[(x, z)] = y;
+            }
+        }
+        return tops;
     }
 
     // The triangle's corners turned round (keeping its winding) to start from the least.

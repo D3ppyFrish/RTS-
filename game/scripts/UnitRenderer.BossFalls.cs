@@ -231,7 +231,7 @@ public partial class UnitRenderer
     /// </summary>
     private static void Throes(Corpse c, float t, ref DetailedUnits.Motion mo, ref float yaw)
     {
-        if (c.Reel <= 0f || t <= 0f || t >= c.Reel + 0.15f) return;
+        if (c.Reel <= 0f || c.Stumbles || t <= 0f || t >= c.Reel + 0.15f) return;
         float f = t / c.Reel;
         float shudder = (0.55f + 0.45f * Mathf.Sin(t * 26f)) * (1f - 0.5f * f) * Mathf.SmoothStep(0f, 0.06f, t) * (1f - Mathf.SmoothStep(1f, 1.25f, f));
         float s = Mathf.Sin(c.Yaw), co = Mathf.Cos(c.Yaw);

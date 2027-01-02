@@ -123,6 +123,153 @@ public class AutoCastTests
         Assert.True(own.Count(id => sim.Units.Exists(id) && sim.Combat.Warded(sim.Units.IndexOf(id))) >= AutomationSystem.WardLeast - 1);
     }
 
+    // --- Saving a spell when it would be wasted, and saying why ----------------------------------
+
+    [Fact]
+    public void ACastLeavesANoteOfWhyInTheCastersPanel()
+    {
+        var (sim, mage, _) = MageField(4);
+        Assert.Null(sim.Automation.CastNote(mage, out _));
+        sim.Run(3 * Tps);
+        Assert.Single(sim.Spells.Chasms);
+        string? note = sim.Automation.CastNote(mage, out long tick);
+        Assert.NotNull(note);
+        Assert.Contains("chasm", note);
+        Assert.InRange(tick, 0, sim.Tick);
+    }
+
+    [Fact]
+    public void MagesSaveTheirManaWhenTheFightIsAlreadyWon()
+    {
+        var (sim, mage, foes) = MageField(4);
+        foreach (int id in foes) sim.Units.Hp[sim.Units.IndexOf(id)] = 5; // nearly beaten
+        foreach (int x in new[] { 24, 26, 34, 36 }) sim.SpawnUnit(0, "spearman", x, 30, Stand); // and outnumbered
+        sim.Run(3 * Tps);
+        Assert.Empty(sim.Spells.Chasms);
+        Assert.Equal(500, sim.Economy.Player(0).Mana);
+        Assert.True(sim.Automation.AutoCastsHeld > 0);
+        Assert.Contains("won", sim.Automation.CastNote(mage, out _));
+    }
+
+    [Fact]
+    public void AnEvenFightIsNotCountedAsWon()
+    {
+        var sim = Flat();
+        var friends = Enumerable.Range(0, 4).Select(k => sim.SpawnUnit(0, "spearman", 30 + k, 30, Stand)).ToList();
+        var enemies = Enumerable.Range(0, 4).Select(k => sim.SpawnUnit(1, "spearman", 30 + k, 40, Stand)).ToList();
+        var u = sim.Units;
+        var fi = friends.Select(u.IndexOf).ToList();
+        var ei = enemies.Select(u.IndexOf).ToList();
+        Assert.False(CastSense.Won(sim, fi, ei));
+        foreach (int i in ei) u.Hp[i] = 10;
+        Assert.True(CastSense.Won(sim, fi, ei));
+        Assert.False(CastSense.Won(sim, fi, new List<int>()), "no enemies: nothing to win");
+    }
+
+    /// <summary>An enchanter of player 0 behind its sprites, and enemy spearmen: three in the brawl right on the sprites, and (when asked) three more coming 8 columns behind.</summary>
+    private static (Simulation Sim, int Caster, int[] Brawl, int[] Coming) Brawl(bool coming)
+    {
+        var sim = Flat("fey");
+        sim.Economy.Grant(0, sim.Content.Tech("fey_slumber"));
+        int caster = sim.SpawnUnit(0, "enchanter", 30, 30, Stand);
+        foreach (int x in new[] { 29, 30, 31 }) sim.SpawnUnit(0, "sprite", x, 34, Stand);
+        var brawl = new[] { 29, 30, 31 }.Select(x => sim.SpawnUnit(1, "spearman", x, 35, Stand)).ToArray();
+        var far = coming ? new[] { 29, 30, 31 }.Select(x => sim.SpawnUnit(1, "spearman", x, 39, Stand)).ToArray() : new int[0];
+        sim.Schedule(0, new StanceCommand(1, brawl.Concat(far).ToArray(), UnitStance.Hold));
+        sim.Schedule(0, new AutoCastCommand(0, new[] { caster }, true));
+        return (sim, caster, brawl, far);
+    }
+
+    [Fact]
+    public void AnEnchanterHoldsItsSleepOnEnemiesAlreadyInTheBrawl()
+    {
+        var (sim, caster, _, _) = Brawl(coming: false);
+        sim.Run(Tps);
+        Assert.Equal(0, sim.Combat.SleepsCast);
+        Assert.True(sim.Automation.AutoCastsHeld > 0);
+        Assert.Contains("holding the sleep", sim.Automation.CastNote(caster, out _));
+    }
+
+    [Fact]
+    public void AnEnchanterSleepsTheEnemiesStillComingRatherThanTheBrawl()
+    {
+        var (sim, caster, brawl, coming) = Brawl(coming: true);
+        var given = new List<(long, Command)>();
+        sim.Automation.Record = given;
+        sim.Run(Tps);
+        var sleep = given.Select(g => g.Item2).OfType<SlumberCommand>().FirstOrDefault();
+        Assert.True(sleep != null, "a sleep on those coming");
+        Assert.True(sleep!.Z >= 38, $"on the second rank, not the brawl (z {sleep.Z})");
+        Assert.True(sim.Combat.Slept >= 2, "those coming fell asleep");
+        Assert.Contains("sleep", sim.Automation.CastNote(caster, out _));
+    }
+
+    /// <summary>Two mages and two archers of player 0, enemy spearmen charging them from 16 to 22 columns off, too spread out for a chasm, and (when asked) the player's own spearmen in front.</summary>
+    private static (Simulation Sim, int[] Mages) WallField(int screen, int screenZ = 34)
+    {
+        var sim = Flat();
+        var mages = new[] { sim.SpawnUnit(0, "mage", 29, 30, Stand), sim.SpawnUnit(0, "mage", 31, 30, Stand) };
+        sim.SpawnUnit(0, "archer", 27, 30, Stand);
+        sim.SpawnUnit(0, "archer", 33, 30, Stand);
+        for (int k = 0; k < screen; k++) sim.SpawnUnit(0, "spearman", 28 + 2 * k, screenZ, Stand);
+        var foes = Enumerable.Range(0, 3).Select(k => sim.SpawnUnit(1, "spearman", 26 + 4 * k, 46 + 3 * k, Stand)).ToArray(); // spread: no chasm catches them
+        sim.Schedule(0, new StanceCommand(0, Enumerable.Range(0, sim.Units.Count).Select(i => sim.Units.Id[i]).Where(id => sim.Units.Owner[sim.Units.IndexOf(id)] == 0).ToArray(), UnitStance.Hold));
+        sim.Schedule(0, new AttackMoveCommand(1, foes, 30, 30));
+        sim.Schedule(0, new AutoCastCommand(0, mages, true));
+        return (sim, mages);
+    }
+
+    [Fact]
+    public void MagesKeepTheirManaForAChasmRatherThanWallOffACharge()
+    {
+        // In open-field lab fights a wall shut off the shooters' own shots while the charge walked round it; the mana
+        // did far more as a chasm (see "Auto-cast" in docs/rules.md).
+        var (sim, mages) = WallField(screen: 0);
+        var given = new List<(long, Command)>();
+        sim.Automation.Record = given;
+        sim.Run(4 * Tps);
+        Assert.DoesNotContain(given, g => g.Item2 is EarthWallCommand);
+        string? note = sim.Automation.CastNote(mages[0], out _);
+        Assert.True(note != null && note.Contains("chasm"), note ?? "no note");
+    }
+
+    [Fact]
+    public void CastSenseCountsTheBladesScreeningTheShooters()
+    {
+        var sim = Flat();
+        var u = sim.Units;
+        int front = sim.SpawnUnit(0, "spearman", 30, 34, Stand); // between shooters at z 30 and the charge at z 44
+        int behind = sim.SpawnUnit(0, "spearman", 30, 10, Stand); // far behind: no screen
+        var melee = new List<int> { u.IndexOf(front), u.IndexOf(behind) };
+        int n = CastSense.Screen(sim, melee, 30, 30, 30, 44, AutomationSystem.ChargeReach);
+        Assert.Equal(1, n);
+        Assert.True(CastSense.Screened(n, 2));
+        Assert.False(CastSense.Screened(n, 3));
+    }
+
+    [Fact]
+    public void NoWallWhileTheirOwnBladesStandBeforeTheShooters()
+    {
+        var (sim, mages) = WallField(screen: 2);
+        var given = new List<(long, Command)>();
+        sim.Automation.Record = given;
+        sim.Run(4 * Tps);
+        Assert.DoesNotContain(given, g => g.Item2 is EarthWallCommand);
+        string? note = sim.Automation.CastNote(mages[0], out _);
+        Assert.True(note != null && note.Contains("earth wall"), note ?? "no note");
+    }
+
+    [Fact]
+    public void CastSenseCountsOwnFightersOnAWallsLine()
+    {
+        var sim = Flat();
+        int near = sim.SpawnUnit(0, "spearman", 30, 41, Stand);
+        int far = sim.SpawnUnit(0, "spearman", 30, 45, Stand);
+        var u = sim.Units;
+        Assert.Equal(1, CastSense.OnLine(sim, new List<int> { u.IndexOf(near), u.IndexOf(far) }, 25, 40, 35, 40));
+        Assert.Equal(0, CastSense.OnLine(sim, new List<int> { u.IndexOf(far) }, 25, 40, 35, 40));
+    }
+
     [Fact]
     public void TrainedUnitsTakeThePlayersDefaultAndComputerPlayersTurnItOff()
     {

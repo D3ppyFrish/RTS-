@@ -72,6 +72,11 @@ public sealed partial class AutomationSystem
     public const int FoodLow = 30;
     /// <summary>Food below which automation (and the governor) puts up another farm when every farm is fully worked.</summary>
     public const int FoodShort = 100;
+    /// <summary>
+    /// Food a governed town holds before its farms want no more workers, its farms are not upgraded, and a governor
+    /// saving up may move its farmers to the good it is short of (see AutomationSystem.GovernorGather.cs).
+    /// </summary>
+    public const int FarmPlenty = 2 * Plenty;
     /// <summary>Most automatic workers on supply duty at one storage building at a time.</summary>
     public const int SupplyWorkers = 2;
     /// <summary>Ticks between a player's checks for a house or farm to build.</summary>
@@ -98,6 +103,8 @@ public sealed partial class AutomationSystem
     private bool _dirty = true;
     // Workers at each building (by id) on a build, farm, haul, supply or quarry job.
     private readonly Dictionary<int, int> _working = new();
+    // Builders at each building (its id): those building it, not farming or hauling there, for a building that wants builders.
+    private readonly Dictionary<int, int> _builders = new();
 
     // Bookkeeping (not hashed): when each worker (by id) may look for work again, the last job automation
     // gave it, places nobody is sent to until a tick, and when each player may look for room again.
@@ -445,6 +452,9 @@ public sealed partial class AutomationSystem
         return null;
     }
 
+    /// <summary>True if the player's town is governed and holds <see cref="FarmPlenty"/> food or more.</summary>
+    private bool FoodToSpare(int p, Stats s) => s.Stock[(int)Good.Food] >= FarmPlenty && Governed(p);
+
     /// <summary>The index in <see cref="Gatherable"/> of a good.</summary>
     private static int GatherIndex(Good good)
     {
@@ -465,13 +475,16 @@ public sealed partial class AutomationSystem
         if (b.Planned) return -1; // not started: the player starts it
         int working = _working.GetValueOrDefault(b.Id);
         // A bridge's deck is built from beside it: not before there is ground or deck to stand on there.
-        if (b.WantsBuilders) return working < MaxBuilders(b.Upgrade ?? b.Def) && (!b.Def.IsBridge || Economy.BridgeAccess(b, out _, out _, out _)) ? 0 : -1;
+        // Only its builders count: a farm being upgraded has its farmers at it too, who never build it.
+        if (b.WantsBuilders) return _builders.GetValueOrDefault(b.Id) < MaxBuilders(b.Upgrade ?? b.Def) && (!b.Def.IsBridge || Economy.BridgeAccess(b, out _, out _, out _)) ? 0 : -1;
         // A building its owner marked for salvage is building work: taking it down.
         if (b.Salvaging && b.Active) return working < MaxBuilders(b.Def) ? 0 : -1;
         // A damaged building its owner can repair, with nobody hostile near it, is building work too.
         if (b.Damaged && working < MaxRepairers && Economy.WantsRepair(b)) return 0;
         if (b.Def.Storage) return b.HasSupply && working < SupplyWorkers && Economy.WantsSupply(b) ? 3 : -1;
-        if (b.Def.Kind == BuildingKind.Farm) return working < b.Def.WorkerSlots ? 1 : -1;
+        // A governed town with food to spare sends no more workers to its farms (issue #726: 24 of 30 workers farmed
+        // while the stores held 3,700 food and the hall waited on stone).
+        if (b.Def.Kind == BuildingKind.Farm) return working < b.Def.WorkerSlots && !FoodToSpare(b.Owner, s) ? 1 : -1;
         if (b.Def.Kind == BuildingKind.Orchard) return working < b.Def.WorkerSlots && EconomySystem.Baskets(b) > 0 ? 4 : -1;
         if (b.Def.Kind == BuildingKind.Shrine)
             return working < b.Def.WorkerSlots && b.Stock[(int)Good.Crystal] + s.Stock[(int)Good.Crystal] > 0 ? 2 : -1;
@@ -604,8 +617,14 @@ public sealed partial class AutomationSystem
             {
                 if (have[c.Kind] || KeptAway(misses, c.X, c.Z, tick) || !CanSend(c, ux, uy, uz, tick)) continue;
                 if (Unsafe(u.Owner[i], c.X, c.Y, c.Z)) continue; // not into danger (take cover)
+                if (DenOnWay(u.Owner[i], ux, uz, c.X, c.Z) is { } den) // nor past a den (AutomationSystem.Dens.cs)
+                {
+                    if (Gatherable[c.Kind].Good == Good.Wood) NoteDenWood(u.Owner[i], den); // AutomationSystem.GovernorWood.cs
+                    continue;
+                }
                 if (rings.Count > 0 && Gatherable[c.Kind].Block == BlockType.Wood && EconomySystem.Spared(rings, c.X, c.Z)) continue;
                 have[c.Kind] = true;
+                if (Gatherable[c.Kind].Good == Good.Wood) _woodFound[u.Owner[i]] = tick;
                 (hx[c.Kind], hy[c.Kind], hz[c.Kind]) = (c.X, c.Y, c.Z);
                 any = true;
                 wanted--;
@@ -1021,6 +1040,7 @@ public sealed partial class AutomationSystem
         while (_stats.Count < players) _stats.Add(new Stats());
         foreach (var s in _stats) s.Clear();
         _working.Clear();
+        _builders.Clear();
         for (int i = 0; i < u.Count; i++)
         {
             var s = _stats[u.Owner[i]];
@@ -1043,6 +1063,7 @@ public sealed partial class AutomationSystem
             }
             if (u.Job[i] is UnitJob.Build or UnitJob.Farm or UnitJob.Haul or UnitJob.Supply or UnitJob.Quarry or UnitJob.Repair or UnitJob.Salvage)
                 _working[u.JobTarget[i]] = _working.GetValueOrDefault(u.JobTarget[i]) + 1;
+            if (u.Job[i] == UnitJob.Build) _builders[u.JobTarget[i]] = _builders.GetValueOrDefault(u.JobTarget[i]) + 1;
         }
         foreach (var b in Buildings.All)
         {

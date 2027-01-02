@@ -138,6 +138,19 @@ public class AiSpellTests
     }
 
     [Fact]
+    public void NoEarthWallWhileItsOwnBladesStandBeforeItsShooters()
+    {
+        var (sim, _, _) = Charge("spearman", 2);
+        var hall = sim.Economy.TownHall(0)!;
+        int x = hall.X + 3, z = hall.MaxZ + 4;
+        sim.SpawnUnit(0, "spearman", x, z + 3); // a blade in front meets the charge: a wall would cut it off (CastSense)
+        var ai = new AiPlayer(0, 1, AiLevel.Normal);
+        var log = new List<Command>();
+        AiTests.PlayLogged(sim, new[] { ai }, log, () => false, 6 * Tps);
+        Assert.DoesNotContain(log, c => c is EarthWallCommand);
+    }
+
+    [Fact]
     public void NoEarthWallForALoneCharger()
     {
         var (sim, _, _) = Charge("spearman", AiPlayer.WallLeast - 1);

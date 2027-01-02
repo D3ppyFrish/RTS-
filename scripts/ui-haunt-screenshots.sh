@@ -60,6 +60,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[1]}" haunts_woken)" -eq 1 ] && [ "$(field "${UI[1]}" shades)" -ge 1 ] || fail "the knights should have woken the dead: ${UI[1]}"
 [[ "$(field "${UI[1]}" alert_kinds)" =~ HauntWoken|WardfireLit ]] || fail "the dead rising (or the fires lit) should come up as an alert: ${UI[1]}"
 [ "$(field "${UI[2]}" wardfires_lit)" -ge 1 ] || fail "the knights sent to the wardfires should have lit them: ${UI[2]}"
+[ "$(field "${UI[2]}" camp_fires)" -gt "$(field "${UI[0]}" camp_fires)" ] || fail "no flames stand in the lit wardfires: ${UI[2]}"
 [ "$(field "${UI[3]}" haunts_laid)" -eq 1 ] && [ "$(field "${UI[3]}" haunts_searched)" -eq 1 ] || fail "the ruin should be laid to rest and searched: ${UI[3]}"
 [[ "$(field "${UI[3]}" alert_kinds)" == *RuinSearched* ]] || fail "the find should come up as an alert: ${UI[3]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 3 ] || fail "missing screenshots"

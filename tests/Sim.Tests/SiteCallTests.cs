@@ -137,6 +137,31 @@ public class SiteCallTests
     }
 
     [Fact]
+    public void WithNobodyGatheringAFarmerIsCalled()
+    {
+        // Found playtesting: a staffed town of farmers, quarry workers and carts ordered its castle keep, and the
+        // upgrade stood without a builder for good, as nobody gathered who could be called.
+        var sim = TestWorlds.Sim(TestWorlds.Flat(128, 16, 128, Ground));
+        foreach (var t in sim.Content.Techs) if (t.Id == "farming") sim.Economy.Grant(0, t);
+        var hall = sim.Economy.PlaceFinished(0, sim.Content.Building("town_hall"), 20, 20)!;
+        hall.Stock[(int)Good.Wood] = 300;
+        hall.Stock[(int)Good.Food] = 300;
+        hall.Stock[(int)Good.Stone] = 100;
+        var farm = sim.Economy.PlaceFinished(0, sim.Content.Building("farm"), 40, 20)!;
+        var ids = Enumerable.Range(0, farm.Def.WorkerSlots).Select(k => sim.SpawnUnit(0, "worker", 38 + k, 30)).ToArray();
+        foreach (var good in Enum.GetValues<Good>()) sim.Schedule(sim.Tick, new ReserveCommand(0, good, ReserveCommand.Most));
+        sim.Schedule(sim.Tick, new GovernCommand(0, hall.Id, GovernorFocus.Growth));
+        sim.Schedule(sim.Tick, new AutomateCommand(0, ids, true));
+        RunUntil(sim, () => ids.All(id => Job(sim, id) == UnitJob.Farm), 20 * Tps, "every worker to farm");
+        var house = sim.Economy.PlaceFinished(0, sim.Content.Building("house"), 34, 40)!;
+        sim.Schedule(sim.Tick, new UpgradeCommand(0, Array.Empty<int>(), house.Id, false));
+        sim.Run(10 * Tps);
+        Assert.True(house.Upgrade != null, $"upgrade={house.Upgrade?.Id} wants={house.WantsBuilders} jobs={string.Join(",", ids.Select(id => Job(sim, id)))} calls={sim.Automation.SiteCalls}");
+        RunUntil(sim, () => house.Def.Id == "large_house", 120 * Tps, $"the house to grow: wants={house.WantsBuilders} jobs={string.Join(",", ids.Select(id => Job(sim, id)))} calls={sim.Automation.SiteCalls}");
+        Assert.Equal(1, sim.Automation.SiteCalls);
+    }
+
+    [Fact]
     public void AWallCallsOneWorkerNotOneForEachStretch()
     {
         var (sim, _, w) = Town(4);

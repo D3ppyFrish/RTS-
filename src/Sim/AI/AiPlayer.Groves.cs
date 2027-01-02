@@ -63,7 +63,7 @@ public sealed partial class AiPlayer
         {
             int i = u.IndexOf(id);
             if (i < 0 || u.Aboard[i] != 0 || u.Job[i] != UnitJob.None || u.Rout[i] > 0) continue;
-            if (!sim.Spells.CanCast(i, Spell.GrowForest) || sim.Spells.Casting(id) || _mending.Contains(id)) continue;
+            if (!sim.Spells.CanCast(i, Spell.GrowForest) || sim.Spells.Casting(id) || _mending.Contains(id) || SteppingToSleep(sim, id)) continue;
             if (Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), hx, hz) > (long)GroveHome * GroveHome) continue;
             mages.Add(i);
         }

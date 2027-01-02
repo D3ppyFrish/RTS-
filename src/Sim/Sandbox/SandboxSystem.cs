@@ -330,6 +330,10 @@ public sealed class SandboxSystem
                     u.Morale[i] = 0;
                     u.Rout[i] = CombatSystem.RoutTicks;
                     break;
+                case SandboxAction.Frighten:
+                    // The rules do the rest (CombatSystem.StartRout); those that never break stand as they were.
+                    if (def.Role != UnitRole.Monster) u.Morale[i] = 0;
+                    break;
             }
         }
     }

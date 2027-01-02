@@ -885,7 +885,20 @@ public partial class DetailedUnits
                 j.RiderYaw = Mix(j.RiderYaw, 0f, f);
             }
         }
+        if (m.Climb.Duck > 0f && m.Death == null)
+        {
+            // Out through a door: its rider down along its neck, its head low.
+            float d = m.Climb.Duck;
+            j.NeckPitch += (b.Upright ? 0.5f : 0.3f) * d;
+            if (b.Upright) j.HeadPitch += 0.2f * d;
+            if (b.Rider >= 0) (j.RiderPitch, j.RiderHeadPitch) = (Mix(j.RiderPitch, 1.05f, d), Mix(j.RiderHeadPitch, -0.45f, d));
+            feel.Body = Math.Max(feel.Body, 16f);
+        }
+        if (m.Fright.Any && m.Death == null) PanicBeast(rig, b, in m, time, id, ref j, ref feel);
+        if (m.Snare.Any && m.Death == null) SnareBeast(rig, b, in m, time, id, ref j, ref feel);
+        if (m.Burn.Fire > 0f && m.Death == null) BurnBeast(rig, b, in m, time, id, ref j, ref feel);
         if (m.Death is { } death) DyingBeast(b, death, id, ref j, ref feel);
+        if (m.Down is { } felled) DownBeast(b, felled, time, id, ref j, ref feel);
         if (b.Necks.Length > 0) AimNecks(b, in m, time, id, phase, taken, ref j);
         if (Bend) Exercise(b, time, ref j);
         if (Splay > 0f)
@@ -1332,6 +1345,9 @@ public partial class DetailedUnits
         }
         if (!again) CountMove(puppet, in m);
         _stump = m.TailLost > 0f ? (GrownBack(m.TailLost), Math.Clamp(m.TailRaw, 0f, 1f)) : (1f, 0f);
+        _kick = KickOf(in m, time, id);
+        _snare = m.Death == null && !again ? m.Snare : default;
+        _tie = !again && (m.Burn.Any || _snare.Any);
         PlaceBeast(rig, b, level, pos, yaw, team, in pose, in puppet.Beast, m.Death, id, again ? null : puppet);
     }
 
@@ -1423,6 +1439,7 @@ public partial class DetailedUnits
                 Trunk(in j, MathF.Atan((foreSink - hindSink) / b.Spine), out hind, out fore);
             }
         }
+        Span<Vector3> stood = stackalloc Vector3[4];
         turn[b.Hind] = hind;
         joint[b.Hind] = waist + hind.Of(b.Pelvis - b.Waist);
         turn[b.Fore] = fore;
@@ -1443,8 +1460,16 @@ public partial class DetailedUnits
                 bool upper = leg.End.X * side > 0f;
                 float out_ = (k < 2 ? 1f : -1f) * j.Splay * (upper ? 1.3f : 0.7f);
                 float droop = upper ? -side * 0.55f * j.Droop : side * 0.12f * j.Droop;
+                float fold = j.Fold * (upper ? 1.2f : 0.8f);
+                if (_kick.K > 0f)
+                {
+                    // Knocked over but alive, it runs lying down: every leg thrown out and drawn in again, one after another.
+                    float beat = _kick.Time * 15f + k * 2.2f;
+                    out_ += 0.75f * _kick.K * MathF.Sin(beat);
+                    fold += 0.45f * _kick.K * MathF.Cos(beat);
+                }
                 var way = new Vector3(droop, -1f, out_).Normalized();
-                var hang = top + end.Of(way) * ((leg.L1 + leg.L2) * (1f - 0.45f * Math.Clamp(j.Fold * (upper ? 1.2f : 0.8f), 0f, 1f)));
+                var hang = top + end.Of(way) * ((leg.L1 + leg.L2) * (1f - 0.45f * Math.Clamp(fold, 0f, 1f)));
                 foot = foot.Lerp(hang, loose);
             }
             Solve(foot - top, leg.L1, leg.L2, end.Of(b.Pole[k]), end.Of(new Vector3(0f, 1f, 0f)), out var d1, out var d2, out var n);
@@ -1453,7 +1478,9 @@ public partial class DetailedUnits
             joint[leg.Upper] = top;
             turn[leg.Lower] = Frame(d2, n).Times(leg.LowerRest);
             joint[leg.Lower] = top + upperTurn.Of(leg.Mid - leg.Root);
+            stood[k] = foot;
         }
+        if (_tie) AddTie(b, id, in root, at, in fore, in hind, joint, stood);
         // The neck on the forequarters, the head on the neck, the tail on the hindquarters.
         if (b.Necks.Length > 0)
         {
@@ -1509,6 +1536,11 @@ public partial class DetailedUnits
             // Where it lies, for a lizard's that comes off (DetailedUnits.Tails.cs).
             if (b.TwoLegged && note != null) NoteTail(note, at + root.Of(joint[b.Tail]), root.Times(tail).Of(b.TailWay * (b.TailLength * _stump.Grown)));
         }
+        if (_tie)
+        {
+            var (withers, skull) = b.Necks.Length > 0 ? (joint[b.Necks[0].Lower], joint[b.Necks[0].Head]) : (joint[b.Neck], joint[b.Head]);
+            Tied[^1] = Tied[^1] with { Spined = true, Rump = at + root.Of(b.Tail >= 0 ? joint[b.Tail] : joint[b.Hind]), Withers = at + root.Of(withers), Skull = at + root.Of(skull) };
+        }
         if (b.Rider >= 0)
         {
             // Its rider, where it sits on the forequarters: upright for the most part however its mount is tipped under
@@ -1529,6 +1561,7 @@ public partial class DetailedUnits
             face.TurnX(j.RiderHeadPitch);
             turn[b.RiderHead] = face;
             joint[b.RiderHead] = seat + rider.Of(b.RiderNeck - b.Seat);
+            if (_tie) Tied[^1] = Tied[^1] with { Ridden = true, Seat = at + root.Of(seat), RiderNeck = at + root.Of(joint[b.RiderHead]) };
             if (b.RiderTail >= 0)
             {
                 // Its own tail lies along its mount's back: it goes with the mount under it rather than with the
@@ -1562,6 +1595,12 @@ public partial class DetailedUnits
             back.TurnX(j.Pitch);
             (note.Back, note.BackTurn) = (at + root.Of(waist + back.Of(b.Back - b.Waist)), root.Times(back));
             note.MouthsFrame = _frameNo;
+            if (_gore.Open != 0)
+            {
+                int lame = (int)(Chance(id, 62) * 3.99f);
+                if (b.TwoLegged) lame |= 2;
+                PlaceWounds(note.Mouth, at + root.Of(waist + fore.Of((b.Perch - b.Waist) * new Vector3(1f, 0.1f, 1f))), at + root.Of(joint[b.Leg[lame].Lower]));
+            }
         }
         // Each part about its joint, and, for its skin, how it is turned from the part above it.
         bool tinted = Splay > 0f || Bend;
@@ -1577,6 +1616,7 @@ public partial class DetailedUnits
                 m = Stubbed(in m, b.TailWay, _stump.Grown);
                 hue = Raw(team, _stump.Raw);
             }
+            if (_gore.Any) _stain = StainOf(b.BoneOf[p], b, in _gore, _goreOf);
             if (level.Skinned)
             {
                 var q = Quaternion.Identity;
@@ -1599,6 +1639,7 @@ public partial class DetailedUnits
                 if (level.Shadow != null) Write(level.Shadow[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, hue);
             }
             _wash = wash;
+            _stain = Vector3.Zero;
         }
     }
 

@@ -243,6 +243,10 @@ public class DeepfolkTests
         var result = AiMatch.Play(3, 256, 64, 256, 6 * 60 * Tps, levels: new[] { AiLevel.Normal }, fog: true,
             factions: new[] { "deepfolk", "settlers" }, watch: (sim, _) =>
             {
+                // The hive's own play is what this checks. Its food is short this early on this map either way, so the first
+                // batch hatches only near the end; the settlers' riders charging (CombatSystem.Charges.cs) shift the match
+                // enough to push it past the six minutes. The replays below play with charges on, both alike.
+                if (sim.Tick == 0) sim.Combat.Charges = false;
                 if (sim.Tick % Tps != 0) return;
                 if (skitter < 0) (skitter, spitter) = (sim.Content.Unit("skitterling").Index, sim.Content.Unit("spitter").Index);
                 for (int i = 0; i < sim.Units.Count; i++)

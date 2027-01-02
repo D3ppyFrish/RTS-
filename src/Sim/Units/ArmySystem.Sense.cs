@@ -149,7 +149,8 @@ public sealed partial class ArmySystem
         {
             int i = u.IndexOf(m.Id);
             if (i < 0 || m.Healing) continue;
-            if (m.InBody || Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.PosX, a.PosZ) <= r2) ours += Power(i);
+            // Its reserve held back behind it is in the fight too, whether it trails close or is on its way round (ArmySystem.Reserve.cs).
+            if (m.InBody || m.Reserve || Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.PosX, a.PosZ) <= r2) ours += Power(i);
         }
         return (ours, Enemy(a.Owner, a.PosX, a.PosZ, out _, out _));
     }

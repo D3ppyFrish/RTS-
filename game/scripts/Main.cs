@@ -90,6 +90,8 @@ namespace Rts.Game;
 ///                         room, so this makes room to try out training and hiring)
 ///   --raid=N              N of player 1's sappers stand beside your house nearest your start (with --houses)
 ///                         and are ordered to knock it down (to try out rebuild orders)
+///   --music-demo=PATH     write two minutes of the music to a WAV file at PATH, rising through a made-up battle with
+///                         its stingers and easing back (Sound/MusicDemo.cs), print its levels and quit
 ///   --battle=N            two armies of N soldiers each (every soldier type matches start with, in turn) face each other at
 ///                         the camera focus, yours to the west, with an enemy house to the north; both sides
 ///                         have 500 mana, so the mages can cast
@@ -159,6 +161,15 @@ namespace Rts.Game;
 ///                         --streaks=off leaves out the streak a rigged unit's weapon leaves in the air as it cuts
 ///                         --beasts=off draws the beasts on four legs in one stiff piece, as before they had bones
 ///                         --wings=off holds wings on the back (the Fey's) still, as before they had bones
+///                         --downs=off leaves units knocked off their feet standing where they are (UnitRenderer.Downs.cs); --lab-down=SECONDS is how long --lab=down has each down
+///                         --panic=off leaves units whose nerve breaks walking away as if nothing were the matter (UnitRenderer.Panic.cs)
+///                         --snares=off shows nothing on units caught in a web and only a wobble on those held by roots (UnitRenderer.Snares.cs)
+///                         --hive=off leaves the Deepfolk walking out of the ground they burst from and only shuddering as they molt (UnitRenderer.Hive.cs)
+///                         --rooting=off leaves treants that take root just standing there (UnitRenderer.Rooting.cs)
+///                         --arrivals=off has units be there, changed or aboard at once, not walk out, climb out or jump (UnitRenderer.Arrivals.cs)
+///                         --burns=off shows nothing on units that fire burns, as before (UnitRenderer.Burns.cs)
+///                         --camp-folk=off leaves the camps of companies, bands and quest givers and the fair without their people (ItemRenderer.Folk.cs)
+///                         --gore=off leaves blood off bodies and weapons, and the wounded walking and standing as the whole do (Detail/DetailedUnits.Gore.cs)
 ///                         --tails=off holds tails (the lizardfolk's, ratfolk's, dragon's) as the models have them, and a shed one is just gone (Detail/DetailedUnits.Tails.cs)
 ///                         --moves=off shows bosses' telegraphed moves only as the ring on the ground, not in their bodies
 ///                         --maws=off draws the rockmaws as the plain model sinking into the ground (Detail/DetailedUnits.Maws.cs)
@@ -291,6 +302,7 @@ public partial class Main : Node3D
     private FieldWorksRenderer _worksRenderer = null!;
     private BuildingDressing _dressing = null!;
     private ConstructionRenderer _construction = null!;
+    private DoorRenderer _doors = null!;
     private TownLife _townLife = null!;
     private bool _lifeCheck;
     private int _lifeFrame, _lifeChecks, _lifeChanged;
@@ -332,6 +344,13 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         _args = ParseArgs();
+        if (_args.TryGetValue("music-demo", out var demoPath))
+        {
+            // The music rising and easing through a made-up battle, written to a WAV file (no match, no sound card).
+            GD.Print(Sound.MusicDemo.Write(demoPath));
+            GetTree().Quit();
+            return;
+        }
         TooltipWrap.Install(GetTree());
         UiStyle.Override = _args.TryGetValue("ui-look", out var look) ? look : null;
         _args.TryGetValue("screenshot", out _screenshotPath);
@@ -488,6 +507,10 @@ public partial class Main : Node3D
         {
             ContinueResume();
         }
+        else if (_highlightsNext != null)
+        {
+            ContinueHighlights();
+        }
         else if (_watchNext != null && --_watchFrames <= 0)
         {
             string path = _watchNext;
@@ -556,7 +579,7 @@ public partial class Main : Node3D
         screen.ShowReplays(Replays.ListReplays(ReplaysDir));
         screen.WatchPressed += path =>
         {
-            if (_starting != null || _resume != null || _watchNext != null) return;
+            if (_starting != null || _resume != null || _watchNext != null || _highlightsNext != null) return;
             QueueWatch(path);
         };
         screen.ShowMaps(Maps.List());
@@ -840,6 +863,22 @@ public partial class Main : Node3D
         if (_args.TryGetValue("lab-crew", out var labCrew)) UnitRenderer.LabCrew = labCrew;
         // --wings=off: wings on the back (the Fey's) held as the model has them, not fanned and beaten.
         Detail.DetailedUnits.Wings = !(_args.TryGetValue("wings", out var wingsArg) && wingsArg == "off");
+        // --downs=off: units knocked down stay standing until it is over. --lab-down=SECONDS: how long the lab's are down.
+        UnitRenderer.Downs = !(_args.TryGetValue("downs", out var downsArg) && downsArg == "off");
+        UnitRenderer.LabDown = Math.Max(0.4f, ArgFloat(_args, "lab-down", UnitRenderer.LabDown));
+        // --snares=off: a web shows nothing on whom it holds, and roots only a wobble.
+        ItemRenderer.CampFolk = !(_args.TryGetValue("camp-folk", out var folkArg) && folkArg == "off");
+        UnitRenderer.Burns = !(_args.TryGetValue("burns", out var burnsArg) && burnsArg == "off");
+        UnitRenderer.Snares = !(_args.TryGetValue("snares", out var snaresArg) && snaresArg == "off");
+        // --hive=off: the Deepfolk neither leap out of the ground nor climb out of their shells. --rooting=off: treants put down no roots.
+        UnitRenderer.Hive = !(_args.TryGetValue("hive", out var hiveArg) && hiveArg == "off");
+        UnitRenderer.Rooting = !(_args.TryGetValue("rooting", out var rootingArg) && rootingArg == "off");
+        // --arrivals=off: whoever is trained, raised, evolved, or put aboard or ashore is there at once.
+        UnitRenderer.Arrivals = !(_args.TryGetValue("arrivals", out var arrivalsArg) && arrivalsArg == "off");
+        // --panic=off: units whose nerve breaks just walk away, and nobody wavers.
+        UnitRenderer.Panics = !(_args.TryGetValue("panic", out var panicArg) && panicArg == "off");
+        // --gore=off: no blood on bodies and blades, and nobody limps or holds a wound (the drops and stains stay).
+        Detail.DetailedUnits.Wounds = !(_args.TryGetValue("gore", out var goreArg) && goreArg == "off");
         // --tails=off: tails held as the models have them, as before they had bones.
         Detail.DetailedUnits.Tails = !(_args.TryGetValue("tails", out var tailsArg) && tailsArg == "off");
         // --moves=off: bosses stand on guard as they wind up their telegraphed moves, only the ring on the ground to say so.
@@ -939,6 +978,7 @@ public partial class Main : Node3D
         _itemRenderer = new ItemRenderer();
         _match.AddChild(_itemRenderer);
         _itemRenderer.Init(_sim, _fog);
+        _ambience.CampFires = _itemRenderer.Fires;
         _penRenderer = new PenRenderer();
         _match.AddChild(_penRenderer);
         _penRenderer.Init(_sim, _fog);
@@ -951,6 +991,9 @@ public partial class Main : Node3D
         _construction = new ConstructionRenderer();
         _match.AddChild(_construction);
         _construction.Init(_sim, _fog, _terrain.Opaque);
+        _doors = new DoorRenderer();
+        _match.AddChild(_doors);
+        _doors.Init(_sim, _terrain.Opaque);
         _oreRenderer = new OreRenderer();
         _match.AddChild(_oreRenderer);
         _oreRenderer.Init(_sim);
@@ -1024,6 +1067,7 @@ public partial class Main : Node3D
             _replayBar.RestartPressed += RestartWatch;
             _replayBar.SkipPressed += () => _skipTo = Math.Min(watching.End, Math.Max(_skipTo, _sim.Tick) + ReplayBar.SkipTicks);
             _replayBar.LeavePressed += LeaveWatch;
+            BeginReel();
         }
         // The tutorial (issue #402): its steps panel, counting from the match as it starts. A saved game carries on
         // without it, and a networked match never has it.
@@ -1082,6 +1126,7 @@ public partial class Main : Node3D
         GD.Print($"Loaded {WorldX}x{WorldY}x{WorldZ} world: generate {generateMs:F0} ms, mesh {meshMs:F0} ms, " +
                  $"total {loadTimer.Elapsed.TotalMilliseconds:F0} ms, {_chunks.ChunkNodeCount} chunk meshes; {_chunks.Describe()}");
 
+        StartHighlights();
         if (_args.TryGetValue("benchmark", out var bench))
         {
             double seconds = double.TryParse(bench, System.Globalization.NumberStyles.Float,
@@ -1115,7 +1160,7 @@ public partial class Main : Node3D
         {
             // Skip: as many of the replay's ticks as fit in a few milliseconds a frame, until there.
             var watch = Stopwatch.StartNew();
-            while (_sim.Tick < _skipTo && watch.ElapsedMilliseconds < 30 && _playback.Step())
+            while (_sim.Tick < _skipTo && watch.ElapsedMilliseconds < (_reelView != null ? 70 : 30) && _playback.Step())
             {
                 _fallingRenderer.AfterTick();
                 _spellRenderer.AfterTick();
@@ -1163,6 +1208,7 @@ public partial class Main : Node3D
             }
         }
         if (ticks == MaxTicksPerFrame) _accumulator = Math.Min(_accumulator, step);
+        NoteHighlights();
         if (_playback != null)
         {
             // At the end of the match the replay stops, paused.
@@ -1195,6 +1241,7 @@ public partial class Main : Node3D
             if (_sim.StateHash() != before) _lifeChanged++;
         }
         else _townLife.UpdateFrame((float)_clock.Scale(delta), (float)delta);
+        _itemRenderer.AddFolk((float)_clock.Scale(delta), _unitRenderer); // the people at the camps out in the wild
         _oozeRenderer.UpdateFrame((float)_clock.Scale(delta), alpha); // before the units: who is in one is drawn where it has them
         _unitRenderer.Wind = Ambience.WindTo * _lighting.Look.Wind;
         _unitRenderer.UpdateInstances(alpha, (float)delta);
@@ -1210,7 +1257,7 @@ public partial class Main : Node3D
         _burrowRenderer.UpdateFrame((float)delta, alpha);
         _combatRenderer.SetAir(_lighting.Light, _lighting.Look.Wind, Ambience.WindTo);
         _combatRenderer.UpdateFrame(alpha, _control.Selected);
-        _bloodRenderer.UpdateFrame(alpha);
+        _bloodRenderer.UpdateFrame(alpha, _unitRenderer, _rig.Camera.GlobalPosition);
         _waveBlastRenderer.UpdateFrame(alpha);
         _wakeRenderer.UpdateFrame(alpha, (float)delta);
         _krakenRenderer.UpdateFrame(alpha, (float)delta);
@@ -1224,6 +1271,7 @@ public partial class Main : Node3D
         _itemRenderer.UpdateFrame((float)delta);
         _penRenderer.UpdateFrame();
         _worksRenderer.UpdateFrame((float)delta, alpha);
+        _doors.UpdateFrame(_unitRenderer, (float)delta); // open for those who walk out
         _construction.UpdateFrame(alpha); // before the dressing, so a model settles the frame it first shows
         _dressing.UpdateFrame((float)delta);
         BuildingStyles.Update(_sim, _chunks.MarkDirty);
@@ -1405,7 +1453,9 @@ public partial class Main : Node3D
         _endPanel = new MatchEndPanel { Name = "MatchEnd" };
         _match!.AddChild(_endPanel);
         var war = Rts.Sim.WarStory.Tell(_sim);
-        _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay, _sim, me, achievements, war);
+        var highlights = PrepareHighlights(war);
+        _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay, _sim, me, achievements, war, highlights.Count);
+        _endPanel.HighlightsPressed += WatchHighlights;
         // Back from a conquest battle to its map, not a new match.
         if (ConquestPanel.ReopenOnMenu && _endPanel.FindChild("end_new", true, false) is Button toMap) toMap.Text = "To the conquest map";
         _endPanel.NewMatchPressed += NewMatch;
@@ -1520,6 +1570,9 @@ public partial class Main : Node3D
         _noReplay = "";
         _playback = null;
         _replayBar = null;
+        DropPreroll();
+        _highlights = null;
+        _reelView = null;
     }
 
     /// <summary>Who plays whom, for a replay's or a saved game's first line.</summary>
@@ -1575,9 +1628,17 @@ public partial class Main : Node3D
         GD.Print($"Watching {path}: {log.Ticks} ticks, from player {viewer}'s side");
         _startScreen?.QueueFree();
         _startScreen = null;
-        StartMatch(new MatchSetup(log.Seed, viewer, Computer: false, log.Fog, DayNight: log.DayNight, Dominion: log.Dominion,
-            Awakening: log.Awakening, Factions: log.Factions, Size: log.SizeX == log.SizeZ ? log.SizeX : 0, Players: log.Players, Teams: log.Teams), fromMenu: true);
+        StartMatch(WatchSetup(log, comment), fromMenu: true);
         return true;
+    }
+
+    /// <summary>The setup a replay is watched with: the match as its log has it, from the side of whoever saved it.</summary>
+    private static MatchSetup WatchSetup(CommandLog log, string comment)
+    {
+        var you = System.Text.RegularExpressions.Regex.Match(comment, @"\(player (\d+), you\)");
+        int viewer = log.You ?? (you.Success ? int.Parse(you.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : 0);
+        return new MatchSetup(log.Seed, viewer, Computer: false, log.Fog, DayNight: log.DayNight, Dominion: log.Dominion,
+            Awakening: log.Awakening, Factions: log.Factions, Size: log.SizeX == log.SizeZ ? log.SizeX : 0, Players: log.Players, Teams: log.Teams);
     }
 
     /// <summary>Watches the replay again from the start: a fresh simulation, since the match only plays forward.</summary>
@@ -1892,9 +1953,9 @@ public partial class Main : Node3D
         var lairs = _sim.Monsters.Lairs.GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}");
         return $"tick={_sim.Tick} hash={_sim.StateHash():X16} computers={_computer.Count} paused={(_clock.Paused ? 1 : 0)} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
-               $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} " +
+               $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} {DescribeHighlights()} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} {NemesisState()} " +
-               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} icons_fighting={_unitIcons.ShownFighting} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_combatRenderer.DescribeOozes()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeShips()} {_unitRenderer.DescribeMaws()} {_combatRenderer.DescribeBurrows()} {_burrowRenderer.DescribeEarth()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_krakenRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeTails()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeJelly()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} going_over={_sim.Physics.Toppling.Count} wrecks={_sim.Physics.Wrecks.Count} collapses={string.Join(",", _sim.Physics.Collapses)} toppled={_sim.Physics.Toppled} tower_riders={_sim.Physics.Riders} tower_dodges={_sim.Combat.TowerDodges} debris_hits={_sim.Combat.DebrisHits} skin_pieces={_fallingRenderer.SkinPieces} {_fallingRenderer.Cost.Take("falling")} {_dressing.Cost.Take("dressing")} {_construction.Describe()} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} icons_fighting={_unitIcons.ShownFighting} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} {_oozeRenderer.Describe()} {_combatRenderer.DescribeOozes()} {_mimicRenderer.Describe()} ooze_pools={_sim.Monsters.Lairs.Count(l => l.Monster.Ooze != null && !l.Cleared)} oozes={OozeCount()} conjured={_unitRenderer.Conjured} dive_rolls={_unitRenderer.Rolling} leaping={_unitRenderer.Leaping} coax_poses={_unitRenderer.CoaxPoses} {_unitRenderer.DescribeBeasts()} {_unitRenderer.DescribeCrawlers()} {_unitRenderer.DescribeSerpents()} {_unitRenderer.DescribeHoverers()} {_unitRenderer.DescribeMachines()} {_unitRenderer.DescribeShips()} {_unitRenderer.DescribeMaws()} {_combatRenderer.DescribeBurrows()} {_combatRenderer.DescribeDowns()} {_combatRenderer.DescribePanic()} {_combatRenderer.DescribeSnares()} {_unitRenderer.DescribeBurns()} {_combatRenderer.DescribeBurns()} {_ambience.DescribeFires()} {_itemRenderer.DescribeFolk()} {_burrowRenderer.DescribeEarth()} {_unitRenderer.DescribeCarts()} {_unitRenderer.DescribeBurdens()} {_unitRenderer.DescribeClimbs()} {_unitRenderer.DescribeWater()} {_splashRenderer.Describe()} {_krakenRenderer.Describe()} {_unitRenderer.DescribeWings()} {_unitRenderer.DescribeTails()} {_unitRenderer.DescribeGore()} {_bloodRenderer.DescribeDrops()} {_unitRenderer.DescribeDowns()} {_unitRenderer.DescribePanic()} {_unitRenderer.DescribeSnares()} {_unitRenderer.DescribeHive()} {_combatRenderer.DescribeHive()} {_unitRenderer.DescribeRooting()} {_combatRenderer.DescribeRooting()} {_unitRenderer.DescribeArrivals()} {_combatRenderer.DescribeArrivals()} {_doors.Describe()} {_unitRenderer.DescribeDead()} {_unitRenderer.DescribeJelly()} {_unitRenderer.DescribeAstride()} {_unitRenderer.DescribeMoves()} {_combatRenderer.DescribeThrows()} {_unitRenderer.DescribeMelee()} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 
@@ -1969,6 +2030,7 @@ public partial class Main : Node3D
         _smokeRenderer.Material.SetShaderParameter("slice_y", y);
         _siegeRenderer.SetSlice(y);
         _itemRenderer.SetSlice(y);
+        _ambience.SetSlice(y);
         _penRenderer.SetSlice(y);
         _worksRenderer.SetSlice(y);
         _construction.SetSlice(y);
@@ -2020,7 +2082,7 @@ public partial class Main : Node3D
         foreach (var def in _sim.Content.Units)
         {
             if (!def.CanAttack || !seen.Add(def.Model)) continue;
-            if (!Detail.Sculpted.Rigs.TryGetValue(def.Model, out var rig) || Array.IndexOf(rig.Roles, Detail.Role.ArmB) < 0) continue;
+            if (!Detail.Sculpted.Rigs.TryGetValue(def.Model, out var rig) || rig.Bones == null && Array.IndexOf(rig.Roles, Detail.Role.ArmB) < 0) continue;
             float x = cx + 0.5f + (n % 10 - 4.5f) * 1.6f, z = cz + 0.5f + n / 10 * 8f;
             int y = _sim.World.SurfaceHeight(Math.Clamp((int)x, 0, WorldX - 1), Math.Clamp((int)z, 0, WorldZ - 1)) + 1;
             _unitRenderer.Posers.Add(new UnitRenderer.Poser(def.Model, new Vector3(x, y, z) * bs, 0f, team, UnitRenderer.StrikeOf(def), def.Shield > 0));
@@ -2043,7 +2105,7 @@ public partial class Main : Node3D
             _unitRenderer.Posers.Add(new UnitRenderer.Poser("worker", new Vector3(x, y, z) * bs, 0f, team, works[k], false, Period: UnitRenderer.WorkBeat(works[k])));
         }
         GD.Print($"Poses work row at {cx},{workZ}: {string.Join(" ", works)}");
-        GD.Print($"Poses: {n} models, {Detail.Sculpted.LimbedCount} cut into limbs");
+        GD.Print($"Poses: {n} models with arms of their own");
     }
 
     private static readonly Detail.Strike[] Works = { Detail.Strike.Hammer, Detail.Strike.Chop, Detail.Strike.Hoe, Detail.Strike.Fish };
@@ -2053,7 +2115,7 @@ public partial class Main : Node3D
     /// and a half columns apart facing south (+z), four columns south of the camera focus, twelve to a row: MODE is
     /// idle, walk, paces (from a slow walk up to the lab's speed in four steps, each gait of a beast in turn), fly, land, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
     /// healer's heal every two seconds), carry (every kind of goods in turn lifted, borne, laid by and thrown off), climb (up a face, over the edge and down again, slowly and fast), wade and swim (through water to the waist, none of it to be seen), moves (a boss's telegraphed moves, each kind wound up and landed in turn), die,
-    /// burrow (a rockmaw digging itself in, going along under the turf, bursting up or driven up), reel (everything in turn, see UnitRenderer.Poser), cut or bend (how a model is cut into limbs and rigged); with
+    /// down (knocked flat, lying dazed and getting up, on its back and its face by turns), burrow (a rockmaw digging itself in, going along under the turf, bursting up or driven up), reel (everything in turn, see UnitRenderer.Poser), cut or bend (how a model is cut into limbs and rigged); with
     /// no models named, every fighting unit type's model. A model striking strikes as its unit type does, at its own pace.
     /// --lab-gap=COLUMNS sets how far apart they stand and --lab-turn=DEGREES turns each where it stands.
     /// </summary>
@@ -2073,7 +2135,7 @@ public partial class Main : Node3D
             if (def.CanAttack && Detail.DetailedUnits.Has(def.Model)) byModel.TryAdd(def.Model, def);
         var models = wanted.Length > 0 ? new List<string>(wanted) : new List<string>(byModel.Keys);
         float bs = ChunkMesher.BlockSize;
-        var team = UnitRenderer.TeamColors[1];
+        var team = UnitRenderer.TeamColors[mode == "hurt" ? 0 : 1];
         int n = 0;
         // --lab-gap=COLUMNS apart along the row, --lab-turn=DEGREES turned from facing south (90 nose to tail along
         // the row, to see beasts side on from the south).
@@ -2133,6 +2195,76 @@ public partial class Main : Node3D
         float along = slot < 0f ? 0f : (slot - _labAcross / 2f + 0.5f) * _labGap * ChunkMesher.BlockSize;
         _rig.Position = _labLanes ? _labAt + new Vector3(0f, height, Mathf.Max(0f, slot) * 4f * ChunkMesher.BlockSize)
             : _labAt + new Vector3(along, height, 0f);
+        _rig.SetView(yaw, pitch, distance);
+    }
+
+    /// <summary>How many wounds of a kind have been drawn, for scripted input: bloodied, red, limping, clutching, spurts or necks.</summary>
+    public long WoundsSeen(string what) => what switch
+    {
+        "spurts" => _bloodRenderer.Spurts, "necks" => _bloodRenderer.NecksSpurting, _ => _unitRenderer.WoundsSeen(what),
+    };
+
+    /// <summary>How many units have been drawn knocked off their feet, for scripted input (see <see cref="UnitRenderer.DownsSeen"/>).</summary>
+    public int DownsSeen(string what) => _unitRenderer.DownsSeen(what);
+
+    /// <summary>The camera on the neck of whoever's head was struck off last, if any is drawn now, for scripted input.</summary>
+    public void LookAtNeck(float yaw, float pitch, float distance)
+    {
+        if (_unitRenderer.Stumps.Count == 0) return;
+        _rig.Position = _unitRenderer.Stumps.MinBy(s => s.Since).At;
+        _rig.SetView(yaw, pitch, distance);
+    }
+
+    /// <summary>How many units have been drawn losing their nerve, for scripted input (see <see cref="UnitRenderer.PanicSeen"/>).</summary>
+    public int PanicSeen(string what) => _unitRenderer.PanicSeen(what);
+
+    /// <summary>The camera on the body of whoever broke last, if they are still there, for scripted input.</summary>
+    public void LookAtPanic(float yaw, float pitch, float distance)
+    {
+        int unit = _sim.Units.IndexOf(_unitRenderer.PanicLast);
+        if (unit >= 0) LookAtBody(unit, yaw, pitch, distance);
+    }
+
+    /// <summary>How many units have been drawn caught or coming free, for scripted input (see <see cref="UnitRenderer.SnareSeen"/>).</summary>
+    public int SnareSeen(string what) => _unitRenderer.SnareSeen(what);
+
+    /// <summary>The camera on the body of whoever was caught last (see <see cref="UnitRenderer.SnareLast"/>), if they are still there, for scripted input.</summary>
+    public void LookAtSnared(float yaw, float pitch, float distance)
+    {
+        int unit = _sim.Units.IndexOf(_unitRenderer.SnareLast);
+        if (unit >= 0) LookAtBody(unit, yaw, pitch, distance);
+    }
+
+    /// <summary>How many units have been drawn catching fire, putting it out or burning to death, for scripted input (see <see cref="UnitRenderer.BurnSeen"/>).</summary>
+    public int BurnSeen(string what) => _unitRenderer.BurnSeen(what);
+
+    /// <summary>How many units have been drawn coming out of a door or a grave, changing, or jumping aboard or ashore, for scripted input (see <see cref="UnitRenderer.ComingSeen"/>).</summary>
+    public int ComingSeen(string what) => _unitRenderer.ComingSeen(what);
+
+    /// <summary>The camera on the body of whoever caught fire last (see <see cref="UnitRenderer.BurnLast"/>), or on where the last one burnt to death if they are gone or <paramref name="dead"/> says so, for scripted input.</summary>
+    public void LookAtBurning(float yaw, float pitch, float distance, bool dead)
+    {
+        int unit = dead ? -1 : _sim.Units.IndexOf(_unitRenderer.BurnLast);
+        if (unit >= 0) LookAtBody(unit, yaw, pitch, distance);
+        else if (_unitRenderer.BurntAt is { } at)
+        {
+            _rig.Position = at + Vector3.Up * 0.3f;
+            _rig.SetView(yaw, pitch, distance);
+        }
+    }
+
+    /// <summary>The camera on the body of whoever was knocked off their feet last, if they are still there, for scripted input.</summary>
+    public void LookAtDown(float yaw, float pitch, float distance)
+    {
+        int unit = _sim.Units.IndexOf(_unitRenderer.DownLast);
+        if (unit >= 0) LookAtBody(unit, yaw, pitch, distance);
+    }
+
+    /// <summary>The camera on the body of the unit at <paramref name="unit"/> rather than on the ground under it, for scripted input.</summary>
+    public void LookAtBody(int unit, float yaw, float pitch, float distance)
+    {
+        var u = _sim.Units;
+        _rig.Position = new Vector3(u.X[unit].ToFloat(), u.Y[unit] + 1.1f, u.Z[unit].ToFloat()) * ChunkMesher.BlockSize;
         _rig.SetView(yaw, pitch, distance);
     }
 
