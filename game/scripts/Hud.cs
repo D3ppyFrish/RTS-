@@ -608,15 +608,45 @@ public partial class Hud : CanvasLayer
                 .Select(c => c.Size.X).DefaultIfEmpty(0).Max();
             return size.X - 12 - widest - 12;
         }
-        float wide = RightOf(top, top + Math.Max(rowHeight, _underBar.GetCombinedMinimumSize().Y));
+        // How tall the row is when it wraps in a given width, worked out from its buttons rather than read off the flow
+        // itself: the flow's own height is last frame's, at last frame's width, and going by it let the row and the
+        // alerts column swap places every other frame (the row wrapping onto a third line beside the column reached
+        // down past the wider corner buttons, so the column went under it, the row unwrapped, and back again).
+        var shown = _underBar.GetChildren().OfType<Control>().Where(c => c.Visible).Select(c => c.GetCombinedMinimumSize().X).ToList();
+        float HeightAt(float width)
+        {
+            if (shown.Count == 0) return 0;
+            int rows = 1;
+            float used = 0;
+            foreach (float w in shown)
+            {
+                if (used > 0 && used + 6 + w > width) { rows++; used = w; }
+                else used += used > 0 ? 6 + w : w;
+            }
+            return rows * rowHeight + (rows - 1) * 4;
+        }
+        // As wide as the corner buttons beside it let it be, for as many rows as it then takes (narrower reaches lower).
+        float WideFrom(float from)
+        {
+            float w = RightOf(top, top + rowHeight);
+            for (int pass = 0; pass < 3; pass++) w = RightOf(top, top + Math.Max(rowHeight, HeightAt(w - from)));
+            return w;
+        }
+        float wide = WideFrom(left);
         float underRight = Math.Min(RightOf(_freeTop, _freeTop + rowHeight), _freeRight);
         // Beside the alerts column too, while that leaves the row room for a few buttons; in a narrow window the row
         // takes the width and the alerts go under it instead.
         bool besideAlerts = _alerts.Visible && _alerts.GetCombinedMinimumSize().Y > 0 && _alerts.GetRect().Position.X <= left + 8;
-        if (besideAlerts && wide - (_alerts.GetRect().End.X + 8) >= 400) left = Math.Max(left, _alerts.GetRect().End.X + 8);
+        float besideLeft = Math.Max(left, _alerts.GetRect().End.X + 8);
+        float besideWide = besideAlerts ? WideFrom(besideLeft) : wide;
+        if (besideAlerts && besideWide - (_alerts.GetRect().End.X + 8) >= 400)
+        {
+            left = besideLeft;
+            wide = besideWide;
+        }
         else if (besideAlerts && HasUnderButtons())
         {
-            PlaceAlerts(top + _underBar.GetCombinedMinimumSize().Y + 6);
+            PlaceAlerts(top + HeightAt(wide - left) + 6);
         }
         bool up = _freeTop < top && UnderWidth() <= underRight - left;
         _underBar.OffsetTop = up ? _freeTop : top;
