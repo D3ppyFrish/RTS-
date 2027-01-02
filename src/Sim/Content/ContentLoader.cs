@@ -341,7 +341,7 @@ public static class ContentLoader
             var where = new Obj(_errors, lair.File, "prizes", $"{lair.Where}, prizes", e);
             if (e.ValueKind != JsonValueKind.Object)
             {
-                where.Error("should be an object: { \"orcs\": { \"building\": \"wolf_lodge\" }, \"settlers\": { \"relic\": \"...\" } }");
+                where.Error("should be an object: { \"orcs\": { \"building\": \"wolf_lodge\" }, \"any\": { \"relic\": \"...\" } }");
                 return;
             }
             var prizes = new List<LairPrize>();
@@ -349,7 +349,8 @@ public static class ContentLoader
             foreach (var p in e.EnumerateObject())
             {
                 var o = new Obj(_errors, lair.File, "prize", $"{lair.Where}, prizes, {p.Name}", p.Value);
-                if (!_db.TryGetFaction(p.Name, out var faction))
+                Content.FactionDef? faction = null; // "any": every faction without a prize of its own there
+                if (p.Name != "any" && !_db.TryGetFaction(p.Name, out faction))
                 {
                     o.Error($"\"{p.Name}\" is not a faction");
                     continue;
@@ -5408,7 +5409,7 @@ public static class ContentLoader
                     h.Add(lair.Prizes.Count);
                     foreach (var p in lair.Prizes)
                     {
-                        h.Add(p.Faction.Index);
+                        h.Add(p.Faction?.Index ?? -1);
                         h.Add(p.Use.Building?.Index ?? -1);
                         h.Add(p.Use.Form?.Index ?? -1);
                         h.Add(p.Use.Relic?.Index ?? -1);

@@ -868,6 +868,7 @@ public sealed partial class EconomySystem
             if (tower.Gone != null && tower.Gone[k])
             {
                 tower.Gone[k] = false;
+                tower.NoteBack(k);
                 tower.Lost -= tower.Shape.BlockToughness(k);
             }
         }

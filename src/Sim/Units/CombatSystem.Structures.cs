@@ -165,6 +165,7 @@ public sealed partial class CombatSystem
         b.LastHitKind = blast && kind == HitKind.Blow ? HitKind.Blast : undermine && kind == HitKind.Blow ? HitKind.Undermine : kind;
         b.LastFromX2 = (x * 2).FloorToInt();
         b.LastFromZ2 = (z * 2).FloorToInt();
+        if (b.LastHitKind is HitKind.Blast or HitKind.Crush) b.NoteForce(b.LastHitKind, damage, _sim.Tick, BlowSpan);
         b.LastHurt = _sim.Tick;
         if (by != b.Owner)
         {
@@ -312,14 +313,16 @@ public sealed partial class CombatSystem
 
     /// <summary>
     /// The building falls: what is left of it comes down the way it was brought down (see
-    /// <see cref="World.PhysicsSystem.BringDown"/>), and it goes, with its goods and queue.
+    /// <see cref="World.PhysicsSystem.BringDown"/>), by the whole fight and not only its last blow (see
+    /// <see cref="HowItFalls"/>), and it goes, with its goods and queue.
     /// </summary>
     private void Collapse(Building b)
     {
         Plunder(b); // the Orcs' Plunder (CombatSystem.Plunder.cs)
         _sim.Economy.BuildingLost(b);
         _sim.Automation.Destroyed(b);
-        _sim.Physics.BringDown(b, b.LastHitKind, b.LastFromX2, b.LastFromZ2, b.LastHitBy);
+        var (cause, fromX2, fromZ2) = HowItFalls(b);
+        _sim.Physics.BringDown(b, cause, fromX2, fromZ2, b.LastHitBy);
         _sim.Economy.ClearTrees(b);
         Buildings.Remove(b);
     }
@@ -376,6 +379,9 @@ public sealed partial class CombatSystem
         if (b.Gone[k]) return;
         b.Gone[k] = true;
         b.Lost += b.Shape.BlockToughness(k);
+        // What took it (see CombatSystem.Broken.cs): the blow that has just hurt the building, which knocked it out or
+        // knocked out what it stood on. One that goes at any other time (dug away, fallen with the ground) is no blow's.
+        if (b.LastHurt >= 0 && _sim.Tick - b.LastHurt <= TakenTicks) b.NoteTaken(k, b.LastHitKind);
         _hurt.Add(b);
         NoteTop(b, k);
     }
@@ -383,12 +389,16 @@ public sealed partial class CombatSystem
     /// <summary>
     /// The building's blocks standing on (x, y, z), now that it is empty, fall: the column of them above it,
     /// up through its room to the roof over it, drops (see <see cref="World.PhysicsSystem.Release"/>), and lands as rubble.
+    /// Only what the building stood on lets it fall: the ground under it, or a block of its own (its floor under the
+    /// room, a wall's block under the rest of the wall). Anything else that goes from inside its room held nothing up:
+    /// the leaves of a tree's crown cleared for it as it was put up, rubble carted out of it.
     /// </summary>
     private void Fall(int x, int y, int z)
     {
         if (BlockInfo.IsSolid(World.Get(x, y, z)) || y + 1 >= World.SizeY) return;
         var b = Buildings.At(x, y + 1, z);
         if (b == null || b.Def.Walkable) return;
+        if (y >= b.Y && b.Shape.BlockAt(x - b.X, y - b.Y, z - b.Z) < 0) return;
         _column.Clear();
         int top = b.Y + b.Shape.Height;
         for (int cy = y + 1; cy < World.SizeY; cy++)

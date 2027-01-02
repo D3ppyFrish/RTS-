@@ -631,6 +631,37 @@ public class BuildingPartsTests
     }
 
     [Fact]
+    public void WhatLiesLooseOnATowersTopGoesOverWithIt()
+    {
+        var sim = Flat();
+        var b = Place(sim, "citadel", 40, 40);
+        var d = b.Def;
+        var se = d.Parts[3]; // x and z 50..52
+        // The top of its north-west column (its roof is lower at the corners than in the middle).
+        int roof = Enumerable.Range(0, Sky).Last(y => BlockInfo.IsBuilt(sim.World.Get(50, y, 50)));
+        Assert.True(roof >= Base + 9 && TopOf(d, se).Any(k => d.Blocks[k] is var c && (c.X, Base + c.Y, c.Z) == (10, roof, 10)));
+        // Rubble on it, at the corner that rises whichever way it goes (east or south, off the citadel's corner).
+        sim.World.Set(50, roof + 1, 50, BlockType.StoneRubble);
+        sim.World.Set(50, roof + 2, 50, BlockType.StoneRubble);
+        for (int y = Base + 9; y <= roof; y++)
+        for (int z = 50; z <= 52; z++)
+            if (sim.World.Get(52, y, z) != BlockType.Air) sim.World.Set(52, y, z, BlockType.Air);
+        sim.Step();
+        Assert.Equal(1, sim.Combat.TopsShotOff);
+        var t = Assert.Single(sim.Physics.Toppling);
+        // The rubble goes with it, and it goes all the way over.
+        Assert.Equal(6 * 6 + 2, t.Blocks.Count);
+        Assert.Equal(2, t.Blocks.Count(c => c.Block == BlockType.StoneRubble && c.X == 50 && c.Z == 50));
+        Assert.Equal(BlockType.Air, sim.World.Get(50, roof + 1, 50));
+        Assert.Equal(BlockType.Air, sim.World.Get(50, roof + 2, 50));
+        var smashes = new List<Smash>();
+        ComeDown(sim, () => smashes.AddRange(sim.Physics.Smashes));
+        var smash = Assert.Single(smashes);
+        Assert.Equal((t.Id, PhysicsSystem.FullTurn, 6 * 6 + 2), (smash.Piece, smash.Turn, smash.Blocks));
+        Assert.Same(b, sim.Buildings.Get(b.Id));
+    }
+
+    [Fact]
     public void WhatATowersTopComesDownOnIsCrushedAndWrecked()
     {
         var sim = Flat();
@@ -653,27 +684,31 @@ public class BuildingPartsTests
     [Fact]
     public void TheSameBlowsShootOffATowerAndBringACitadelDownTheSameWayEveryTime()
     {
-        List<ulong> Run(int fromX)
+        // The top of its north-west tower (or of its north-east one) is shot off, then a blow brings it down.
+        List<ulong> Run(int fromX, HitKind kind = HitKind.Blow, int tower = 0)
         {
             var sim = Flat(seed: 7);
             var b = Place(sim, "citadel", 40, 40);
             Place(sim, "house", 39, 31, owner: 1);
             for (int k = 0; k < 4; k++) sim.SpawnUnit(1, "spearman", 56 + k, 46);
             var hashes = new List<ulong>();
-            ShootOff(sim, b, b.Def.Parts[0], 37, 41);
-            hashes.Add(sim.StateHash());
-            for (int k = 0; k < 30; k++)
-            {
-                sim.Step();
-                hashes.Add(sim.StateHash());
-            }
-            Hit(sim, b, Lethal, HitKind.Blow, fromX, 46);
+            ShootOff(sim, b, b.Def.Parts[tower], tower == 0 ? 37 : 55, 41);
+            for (int k = 0; k < 30; k++) sim.Step();
+            Hit(sim, b, Lethal, kind, fromX, 46);
             hashes.Add(sim.StateHash());
             ComeDown(sim, () => hashes.Add(sim.StateHash()));
             return hashes;
         }
         var first = Run(30);
         Assert.Equal(first, Run(30));
-        Assert.NotEqual(first, Run(62)); // from the other side it is another fall
+        // It gives way where it is most broken, at the tower whose top is gone, whichever side its last blow comes
+        // from (CombatSystem.Broken.cs) ...
+        Assert.Equal(first, Run(62));
+        // ... unless that blow is a blast, which throws it from where the blast came: from the other side, another fall.
+        var blown = Run(30, HitKind.Blast);
+        Assert.Equal(blown, Run(30, HitKind.Blast));
+        Assert.NotEqual(blown, Run(62, HitKind.Blast));
+        // And broken at its other tower it is another fall.
+        Assert.NotEqual(first, Run(30, tower: 1));
     }
 }

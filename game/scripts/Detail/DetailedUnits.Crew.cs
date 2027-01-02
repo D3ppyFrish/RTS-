@@ -48,6 +48,8 @@ public partial class DetailedUnits
 
     /// <summary>What marks the model of a crew in <see cref="_rigs"/>: a unit's own, with nothing in its hands.</summary>
     private const string BareHands = "+bare";
+    /// <summary>And what marks the thing that unit holds, without the unit (see <see cref="AddLaid"/>).</summary>
+    private const string JustHeld = "+held";
     private readonly Dictionary<string, string> _crewModels = new();
 
     /// <summary>The model a crew of <paramref name="worker"/>s is drawn with; null if it has no bones to work with.</summary>
@@ -96,6 +98,39 @@ public partial class DetailedUnits
             bare.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, null, format);
             parts[p] = bare;
         }
+    }
+
+    /// <summary>
+    /// Of <paramref name="parts"/> of a unit with bones <paramref name="bones"/>, only the thing in its weapon hand, the fist round it
+    /// drawn in to its grip; returns how far that thing goes on beyond the fist at its other end (metres).
+    /// </summary>
+    private static float OnlyHeld(ArrayMesh[] parts, Skeleton bones, int side)
+    {
+        float butt = 0f;
+        int held = bones.Item[side] == Held.Rod ? bones.Part[(int)RigBone.UpperArmL + 3 * side + 2] : -1;
+        for (int p = 0; p < parts.Length; p++)
+        {
+            if (p != held || parts[p].GetSurfaceCount() == 0) { parts[p] = new ArrayMesh(); continue; }
+            float tall = bones.Height * Sculpt.UnitSize, grip = 0.014f * tall;
+            var middle = (bones.Wrist[side] - bones.Elbow[side]).Normalized() * (0.051f * tall);
+            var axis = bones.ItemAxis[side].Normalized();
+            var arrays = parts[p].SurfaceGetArrays(0);
+            var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            for (int k = 0; k < verts.Length; k++)
+            {
+                var off = verts[k] - middle;
+                butt = Math.Max(butt, -off.Dot(axis));
+                // (A fist is no wider than this; the guard of a big sword is, and keeps its ends.)
+                var across = off - axis * off.Dot(axis);
+                float wide = across.Length();
+                if (wide > grip && wide < 0.105f * tall && off.Dot(axis) is var far && far > -0.08f * tall && far < 0.115f * tall) verts[k] -= across * (1f - grip / wide);
+            }
+            arrays[(int)Mesh.ArrayType.Vertex] = verts;
+            const Mesh.ArrayFormat format = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
+            parts[p] = new ArrayMesh();
+            parts[p].AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, null, format);
+        }
+        return butt;
     }
 
     /// <summary>How many work machine <paramref name="c"/>.</summary>

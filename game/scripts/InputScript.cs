@@ -962,6 +962,17 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 3, 1800);
                 return false;
             }
+            case "untilchore":
+            {
+                // untilchore binding|bound|bandaged|torches|thrown|kicked|searching|stones|found|prying|ducking|ease|attention [N [FRAMES]]: until so many
+                // of what soldiers do between fights has been seen, or are at it now (UnitRenderer.Chores.cs), giving up after FRAMES frames.
+                string what = parts.Length > 1 ? parts[1] : "bound";
+                int want = Int(parts, 2, 1);
+                _until = () => main.ChoreSeen(what) >= want;
+                _untilWhat = $"{want} chores ({what})";
+                _untilLeft = Int(parts, 3, 1800);
+                return false;
+            }
             case "untilailing":
             {
                 // untilailing reeled|breath|cough|reeling|winded|sick|cold|blind [N [FRAMES]]: until N units (1) have been drawn knocked off
@@ -1995,6 +2006,14 @@ public sealed class InputScript
             {
                 // looksnared YAW PITCH DISTANCE: the camera on whoever was caught last (UnitRenderer.Snares.cs).
                 main.LookAtSnared(Float(parts[1]), Float(parts[2]), Float(parts[3]));
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookchore":
+            {
+                // lookchore bind|bandaged|torch|hurl|kick|search|found|pry|duck|talk|whet|drink|watch|stretch|ease YAW PITCH DISTANCE: the
+                // camera on a soldier at it now (UnitRenderer.Chores.cs).
+                if (!main.LookAtChore(parts[1], Float(parts[2]), Float(parts[3]), Float(parts[4]))) GD.Print($"lookchore: nobody at {parts[1]}");
                 _waitFrames = 2;
                 return false;
             }

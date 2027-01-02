@@ -181,6 +181,8 @@ public partial class DetailedUnits
         public float TailLost, TailRaw;
         /// <summary>With no work in hand: sitting by a fire, talking, drinking (see <c>DetailedUnits.Leisure.cs</c>).</summary>
         public Leisure Leisure;
+        /// <summary>What a soldier does between blows: binding a wound, a torch in its hand, searching a ruin (see <c>DetailedUnits.Chores.cs</c>).</summary>
+        public Chore Chore;
         /// <summary>Not dead but asleep where it lies, breathing (see <c>UnitRenderer.Lying</c>).</summary>
         public bool Asleep;
         /// <summary>One on its way up or down a ladder, a wall or a bank, or jumping down off one (see <c>DetailedUnits.Climb.cs</c>).</summary>
@@ -461,7 +463,7 @@ public partial class DetailedUnits
         {
             // Its own tool put away while it needs its hands for what it carries, or has another for its trade in them.
             bool full = HandsFull(sk, in m, id);
-            if ((TakesTool(sk, in m, id, full) || full) && CrewModel(model) is { } empty && RigOf(empty) is { Skel: { } bareSk } bareRig && LevelAt(bareRig, distanceSquared) is { } bareLevel)
+            if ((TakesTool(sk, in m, id, full) || full || LaysBy(rig, sk, in m)) && CrewModel(model) is { } empty && RigOf(empty) is { Skel: { } bareSk } bareRig && LevelAt(bareRig, distanceSquared) is { } bareLevel)
                 (rig, sk, level) = (bareRig, bareSk, bareLevel);
             AddSkel(rig, sk, level, pos, yaw, team, in m, time, id);
             PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
