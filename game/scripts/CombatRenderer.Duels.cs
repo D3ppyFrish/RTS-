@@ -19,12 +19,7 @@ public partial class CombatRenderer
     private static readonly Color DuelBlood = new(0.95f, 0.18f, 0.1f, 1f);
     private static readonly Color DuelAsh = new(0.6f, 0.6f, 0.62f, 1f);
 
-    private Vector3 DuelAt(int k, float lift)
-    {
-        var u = _sim.Units;
-        float bs = ChunkMesher.BlockSize;
-        return new Vector3(Mathf.Lerp(u.PrevX[k].ToFloat(), u.X[k].ToFloat(), _alpha), u.Y[k] + lift, Mathf.Lerp(u.PrevZ[k].ToFloat(), u.Z[k].ToFloat(), _alpha)) * bs;
-    }
+    private Vector3 DuelAt(int k, float lift) => DrawnOver(k, lift);
 
     /// <summary>The highest standing level (blocks) under a ring of <paramref name="radius"/> blocks round column (x, z), near level y.</summary>
     private float HighestUnder(float x, int y, float z, float radius)

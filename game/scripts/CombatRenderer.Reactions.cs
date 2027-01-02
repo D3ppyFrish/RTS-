@@ -198,8 +198,7 @@ public partial class CombatRenderer
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Frozen[i] <= 0 || !_fog.Shows(i)) continue;
-            float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), _alpha), z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), _alpha);
-            (x, z) = UnitRenderer.DrawnAt(_sim, i, x, z, _alpha);
+            var (x, z) = Drawn(i, _alpha);
             var feet = new Vector3(x, u.Y[i], z) * bs;
             uint seed = Mix((uint)u.Id[i] * 2246822519u);
             _detail = _eye.DistanceSquaredTo(feet) > 45f * 45f ? 0.5f : 1f;

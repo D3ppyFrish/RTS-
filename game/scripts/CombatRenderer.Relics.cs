@@ -51,7 +51,7 @@ public partial class CombatRenderer
             int k = u.IndexOf(w.Bearer);
             if (age < 0 || age > life || k < 0 || !_fog.Shows(k)) continue;
             float f = age / life;
-            var at = new Vector3(Mathf.Lerp(u.PrevX[k].ToFloat(), u.X[k].ToFloat(), _alpha), u.Y[k] + 1.2f, Mathf.Lerp(u.PrevZ[k].ToFloat(), u.Z[k].ToFloat(), _alpha)) * bs;
+            var at = DrawnOver(k, 1.2f);
             if (age < 3) Lamp(at, WardBlue, 1.8f * (1 - age / 3f), 4f * bs);
             Glow(at + _back * (0.6f * bs), (0.9f + 0.5f * f) * bs, With(WardBlue, 0.7f * (1 - f)), hot: 0.6f);
             Halo(at, (0.8f + 0.9f * f) * bs, With(WardBlue.Lerp(Colors.White, 0.5f * (1 - f)), 0.9f * (1 - f)), band: 0.14f);
@@ -60,7 +60,7 @@ public partial class CombatRenderer
         {
             int k = u.IndexOf(id);
             if (k < 0 || !_fog.Shows(k)) continue;
-            var feet = new Vector3(Mathf.Lerp(u.PrevX[k].ToFloat(), u.X[k].ToFloat(), _alpha), u.Y[k] + 0.08f, Mathf.Lerp(u.PrevZ[k].ToFloat(), u.Z[k].ToFloat(), _alpha)) * bs;
+            var feet = DrawnOver(k, 0.08f);
             for (int wave = 0; wave < 2; wave++)
             {
                 float f = ((now + wave * 10f) % 20f) / 20f;
@@ -71,7 +71,7 @@ public partial class CombatRenderer
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Owner[i] != PlayerControl.LocalPlayer || !combat.RelicVeiled(i)) continue;
-            var feet = new Vector3(Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), _alpha), u.Y[i] + 0.4f, Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), _alpha)) * bs;
+            var feet = DrawnOver(i, 0.4f);
             float drift = 0.5f + 0.5f * Mathf.Sin(now * 0.08f + u.Id[i]);
             Puff(feet, (0.9f + 0.2f * drift) * bs, With(ShroudGrey, 0.28f + 0.1f * drift), seed: u.Id[i] * 0.07f, falloff: 1.6f);
         }

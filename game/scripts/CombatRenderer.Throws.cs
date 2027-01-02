@@ -64,10 +64,7 @@ public partial class CombatRenderer
     private Vector3 Over(int id, float up)
     {
         int k = _sim.Units.IndexOf(id);
-        float bs = ChunkMesher.BlockSize;
-        if (k < 0) return _boulderAt.GetValueOrDefault(id);
-        var u = _sim.Units;
-        return new Vector3(Mathf.Lerp(u.PrevX[k].ToFloat(), u.X[k].ToFloat(), _alpha), u.Y[k] + up, Mathf.Lerp(u.PrevZ[k].ToFloat(), u.Z[k].ToFloat(), _alpha)) * bs;
+        return k < 0 ? _boulderAt.GetValueOrDefault(id) : DrawnOver(k, up);
     }
 
     /// <summary>A boulder torn out of the ground, thrown and breaking up.</summary>

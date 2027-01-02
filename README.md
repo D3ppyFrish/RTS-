@@ -57,6 +57,7 @@ scripts/ui-climbers-screenshots.sh    # scripted climbing: soldiers drawn going 
 scripts/ui-arrivals-screenshots.sh    # scripted arrivals: recruits out of a door that opens, skeletons and a treant out of the ground, knights made, a jump aboard and ashore; none with --arrivals=off
 scripts/ui-trades-screenshots.sh      # scripted trades: farmers mowing and hoeing, craftsmen at the benches, fishers, quarrymen and foresters out at their posts
 scripts/ui-cavalry-screenshots.sh     # scripted cavalry: lancers charging knights, outriders with sabres, the Orcs' riders, each with arms of its own; none with --rider-arms=off
+scripts/ui-elbows-screenshots.sh      # scripted crowding: catapults, riders and men round a giant make room for each other as drawn, and step aside; none with --elbows=off
 scripts/ui-chores-screenshots.sh      # scripted soldiers between fights: torches thrown at houses, a ruin gone over, wounds bound, standing easy; none with --chores=off
 scripts/ui-wading-screenshots.sh      # scripted wading: soldiers drawn wading a channel, a scale guard and merfolk swimming it, a fight in the water
 scripts/ui-sailing-screenshots.sh     # scripted ships under way: sails going up and furled, a bombard loaded and fired, a net cast and hauled, ships foundering
@@ -1674,6 +1675,28 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   frames one was drawn with its weapon levelled in a charge (`rider_charges`), cutting (`rider_cuts`), stabbing
   (`rider_stabs`), warding (`rider_wards`) and having a blow stopped (`rider_stops`), and `sabres_drawn` and
   `sabres_sheathed`; `scripts/ui-cavalry-screenshots.sh` checks them.
+- **Elbow room and footwork** (`UnitRenderer.Elbow.cs`, `Detail/DetailedUnits.Bodies.cs`): the rules keep any two
+  units 0.7 blocks apart, whatever they are, so a horse two blocks long or a catapult was drawn standing in the next
+  one, and men in a fight in each other. Near the camera (46 metres) each is now drawn a little off its place, as far
+  as the bodies about it need. How much ground a model covers is measured from its bones, once (`BodyOf`): a round for
+  a man, a line from the hind legs to the neck with some width for a horse, a crawler or an engine. Once a tick those
+  near enough to be in each other's way are found by sweeping along x, and pushed apart a few rounds by how heavy they
+  are: friends shoulder to shoulder, friends with their weapons up a little wider, foes a weapon's length, and nobody
+  out of reach of the one it strikes. A siege tower, a boss and a colossus stand where they are and the rest make way;
+  so does whoever is held (stunned, webbed, asleep, on a ladder, on a wall). Nobody is moved off its level, into a
+  wall or further than 1.35 blocks, and a worker at its work hardly at all. One that stands waits until it is a good
+  way off before it moves, then does it in a step or two and stands again, so nobody drifts or trembles. Two on foot
+  who strike only at each other circle as well (`Circle`): a few steps one way round and a few back, between blows and
+  never in the middle of one, a good way in a duel in the open and hardly at all in the press. It is all a look: the rules have every unit where they had it, and a click, a ring, a health bar, an arrow and blood go by where
+  the unit is drawn (`ShiftAt`, `CombatRenderer.Drawn`). Going one way and facing another, which used to slide the feet,
+  is stepped now (`Motion.Way`): aside with the feet opening and closing under the guard and never crossing, back on
+  short quick steps, the hips half turned to where it goes; horses and crawlers walk their legs the other way round to
+  back off. `--elbows=off` draws all of it as it was, and `--lab=footwork:MODELS` walks a row round a square with their
+  guard up. `print` adds `elbowed` and `most_elbowed` (units drawn off their place now, and the most at once),
+  `steps_aside`, `footwork` (frames one was drawn going sideways or backwards), and `bodies_overlap`
+  and `drawn_overlap` (how deep, in blocks, bodies have stood in each other by the rules and as drawn, every pair and
+  tick together);
+  `scripts/ui-elbows-screenshots.sh` checks them.
 - **The one on two legs**: the raptor under its rider runs on its hind legs. `scripts/rig-beast.py` (`arms` in
   `BEASTS`) finds two feet on the ground, one a side, and rigs them as the hind legs; its forelegs are its arms,
   each followed up from where its claws hang in front of the toes, in two bones as a leg is, and the lizard on its

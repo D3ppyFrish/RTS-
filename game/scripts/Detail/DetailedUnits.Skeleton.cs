@@ -343,6 +343,19 @@ public partial class DetailedUnits
         return (leg * Mix(WalkStride, RunStride, run), Mix(0.56f, 0.3f, run), run);
     }
 
+    /// <summary>1 for one going the way it faces or to its side, -1 for one on many legs going backwards: they take their steps the other way round.</summary>
+    private static float Onward(float way) => MathF.Cos(way) < -0.25f ? -1f : 1f;
+
+    /// <summary>
+    /// The same going <paramref name="way"/> off the way it faces (radians): to the side or backwards it takes shorter,
+    /// quicker steps, its feet longer on the ground and neither crossing the other.
+    /// </summary>
+    private static (float Stride, float Contact, float Run) Footwork(in (float Stride, float Contact, float Run) gait, float way)
+    {
+        float off = Mathf.SmoothStep(0.35f, 1.3f, Math.Abs(way));
+        return (gait.Stride * Mix(1f, 0.58f, off), Mix(gait.Contact, Math.Max(gait.Contact, 0.55f), off), gait.Run * (1f - 0.7f * off));
+    }
+
     /// <summary>
     /// Where a foot is <paramref name="u"/> (0..1) of the way through its cycle, from where it stands at rest: on the
     /// ground and carried back under the body for the first <paramref name="contact"/> of it, at the speed the ground
@@ -853,23 +866,30 @@ public partial class DetailedUnits
             float ub = u + 0.5f;
             if (ub >= 1f) ub -= 1f;
             var b = Step(ub, gait.Stride, gait.Contact, liftB);
-            (g.FootAY, g.FootAZ) = (a.Up * s, (a.Forward + lurch) * s);
-            (g.FootBY, g.FootBZ) = (b.Up * s, (b.Forward + lurch) * s);
-            g.Z += lurch * s;
-            // The feet a little under the body, not out at the hips' width.
-            g.FootAX = g.FootBX = -sk.Stance * Mix(0.15f, 0.4f, run) * s;
+            // The way it goes, which is not always the way it faces (Motion.Way): one that keeps its face to a foe steps
+            // aside or back from it.
+            float ahead = MathF.Cos(m.Way), aside = MathF.Sin(m.Way);
+            (g.FootAY, g.FootAZ) = (a.Up * s, (a.Forward + lurch) * ahead * s);
+            (g.FootBY, g.FootBZ) = (b.Up * s, (b.Forward + lurch) * ahead * s);
+            g.Z += lurch * ahead * s;
+            g.X = lurch * aside * s;
+            // The feet a little under the body, not out at the hips' width; stepping aside, as wide as it stands.
+            g.FootAX = g.FootBX = sk.Stance * (Mix(-0.15f, -0.4f, run) * Math.Abs(ahead) + 0.25f * Math.Abs(aside)) * s;
+            g.FootAX += lside * (a.Forward + lurch) * aside * s;
+            g.FootBX -= lside * (b.Forward + lurch) * aside * s;
             // Down as each foot takes the weight, up between them: a walk is lowest as the feet change over, a run in
             // the middle of each footfall, and bounces more.
             float low = Mix(0.04f, gait.Contact * 0.5f, run);
             float mid = MathF.Cos(MathF.Tau * (u - gait.Contact * 0.5f));
             g.Y += -leg * s * (Mix(0.03f, 0.09f, run) + Mix(0.018f, 0.05f, run) * MathF.Cos(2f * MathF.Tau * (u - low)));
             // Over the foot that bears it.
-            g.X = lside * leg * Mix(0.05f, 0.02f, run) * s * mid;
-            g.HipTwist = -lside * Mix(0.13f, 0.22f, run) * s * cw;
+            g.X += lside * leg * Mix(0.05f, 0.02f, run) * s * mid;
+            // (Its hips come round part of the way to where it is going.)
+            g.HipTwist = (-lside * Mix(0.13f, 0.22f, run) * cw * ahead + 0.4f * MathF.Sin(2f * m.Way)) * s;
             float rolled = g.Roll, stooped = g.Lean, bowed = g.Nod;
             g.HipRoll = lside * Mix(0.05f, 0.03f, run) * s * mid;
-            g.HipLean = Mix(0.02f, 0.07f, run) * s * rig.Lean;
-            g.Lean = stooped + Mix(0.04f, 0.15f, run) * s * rig.Lean;
+            g.HipLean = Mix(0.02f, 0.07f, run) * ahead * s * rig.Lean;
+            g.Lean = stooped + Mix(0.04f, 0.15f, run) * ahead * s * rig.Lean;
             // The upper body as free to go with the stride as what else it is doing leaves it.
             float carry = (1f - m.Fight) * (1f - m.Flourish) * (1f - guard);
             g.Twist = -g.HipTwist * (1f + 0.8f * carry);
@@ -1590,6 +1610,7 @@ public partial class DetailedUnits
         if (m.Fright.Panic > 0f && !rig.Shambles) gait = Bolting(sk, in gait, m.Fright.Panic);
         if (m.Burn.Fire > 0f && !rig.Shambles && (m.Death == null || m.Burn.Dead)) gait = Bolting(sk, in gait, 0.75f * m.Burn.Fire * (1f - Math.Clamp(m.Fight, 0f, 1f)));
         if (m.Snare is { Hold: > 0f, Kind: SnareKind.Web or SnareKind.Sand }) gait = Dragging(in gait, m.Snare.Hold);
+        if (m.Way != 0f && !rig.Shambles && m.Death == null) gait = Footwork(in gait, m.Way);
         float was = puppet.Phase;
         if (!again) puppet.Phase = Mathf.PosMod(puppet.Phase + m.Speed * _delta * MathF.Tau / gait.Stride, MathF.Tau);
         var want = default(Pose);

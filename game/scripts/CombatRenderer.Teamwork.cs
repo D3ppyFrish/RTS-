@@ -66,19 +66,15 @@ public partial class CombatRenderer
     /// </summary>
     public string DescribeTeamwork() => $"team_drawn={_teamDrawn} finisher_run={_teamBest} team_knocks={_units?.ComboKnocks ?? 0} team_flung={_units?.ComboThrown ?? 0}";
 
-    private Vector3 TeamAt(int k, float lift)
-    {
-        var u = _sim.Units;
-        float bs = ChunkMesher.BlockSize;
-        return new Vector3(Mathf.Lerp(u.PrevX[k].ToFloat(), u.X[k].ToFloat(), _alpha), u.Y[k] + lift, Mathf.Lerp(u.PrevZ[k].ToFloat(), u.Z[k].ToFloat(), _alpha)) * bs;
-    }
+    private Vector3 TeamAt(int k, float lift) => DrawnOver(k, lift);
 
     /// <summary>The ground under unit k, where a ring or an arc of light lies.</summary>
     private Vector3 TeamFoot(int k)
     {
         var u = _sim.Units;
         float bs = ChunkMesher.BlockSize;
-        float x = Mathf.Lerp(u.PrevX[k].ToFloat(), u.X[k].ToFloat(), _alpha) * bs, z = Mathf.Lerp(u.PrevZ[k].ToFloat(), u.Z[k].ToFloat(), _alpha) * bs;
+        var (x, z) = Drawn(k, _alpha);
+        (x, z) = (x * bs, z * bs);
         return new Vector3(x, GroundAt(x, z, u.Y[k]) + Lift, z);
     }
 

@@ -68,8 +68,7 @@ public partial class CombatRenderer
         float bs = ChunkMesher.BlockSize;
         int i = fx.Shot.Target > 0 ? u.IndexOf(fx.Shot.Target) : -1;
         if (i < 0) return new Vector3(fx.To.X, fx.Ground, fx.To.Z);
-        float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), _alpha), z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), _alpha);
-        (x, z) = UnitRenderer.DrawnAt(_sim, i, x, z, _alpha);
+        var (x, z) = Drawn(i, _alpha);
         float y = SpellRenderer.Carried(x, z, u.Y[i], Mathf.Lerp(u.PrevY[i], u.Y[i], _alpha) + ChunkRenderer.GroundDrop(x, u.Y[i], z));
         return new Vector3(x, y, z) * bs;
     }
