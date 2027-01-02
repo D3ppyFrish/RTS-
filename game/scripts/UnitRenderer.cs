@@ -1245,6 +1245,19 @@ void fragment() {
                     _ => 1,
                 };
             }
+            // A caster channelling a grand spell (Rts.Sim.Units.GrandSpellSystem): its staff planted, heaved up and held to the
+            // sky, trembling, the whole while; as the spell lands it brings it down at the spot.
+            if (!conjuring && detailed && work == Strike.Jab && GrandRitual(id) is { } grand)
+            {
+                Room(id);
+                float elapsed = (_sim.Tick - 1 - grand.Started + alpha) / Simulation.TicksPerSecond;
+                float hold = DetailedUnits.ConjurePlant + DetailedUnits.ConjureHeave + DetailedUnits.ConjureHold * 0.5f;
+                castSince = grand.Landed ? hold + (_sim.Tick - 1 - grand.Lands + alpha) / Simulation.TicksPerSecond * 1.4f : Math.Min(elapsed, hold);
+                conjuring = castSince >= 0f && castSince < DetailedUnits.ConjureTime && u.Asleep[i] == 0;
+                castAt = new Vector3((grand.X + 0.5f) * bs, grand.Y * bs, (grand.Z + 0.5f) * bs);
+                castBlow = 0;
+                _grandPoses++;
+            }
             tending &= !conjuring;
             bool stance = fighting || closing || work != Strike.Jab || tending || conjuring;
             _fightById[id] = Mathf.MoveToward(_fightById[id], stance ? 1f : 0f, delta * (stance ? FightInPerSecond : FightOutPerSecond));
@@ -2178,6 +2191,21 @@ void fragment() {
     private int _coaxPoses;
     /// <summary>Druids drawn singing a beast over since the start.</summary>
     public int CoaxPoses => _coaxPoses;
+
+    // Casters drawn channelling a grand spell, for print.
+    private int _grandPoses;
+    /// <summary>Casters drawn channelling a grand spell since the match began (for scripted tests).</summary>
+    public int GrandPoses => _grandPoses;
+
+    /// <summary>The grand spell unit <paramref name="id"/> is channelling, or brought down in the last moment, or null.</summary>
+    private Rts.Sim.Units.GrandSpellSystem.Ritual? GrandRitual(int id)
+    {
+        var g = _sim.GrandSpells;
+        if (g.Rituals.Count == 0) return null;
+        foreach (var r in g.Rituals)
+            if (r.Caster == id && !r.Broken && (!r.Landed || _sim.Tick - r.Lands < Simulation.TicksPerSecond)) return r;
+        return null;
+    }
 
     /// <summary>Whether unit <paramref name="id"/> was drawn this frame as a healer tending someone (see <see cref="Strike.Tend"/>).</summary>
     public bool Tending(int id) => id > 0 && id < _tendingById.Length && _tendingById[id] == _frame;

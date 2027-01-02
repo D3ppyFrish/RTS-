@@ -76,6 +76,11 @@ public sealed class FactionDef
     /// </summary>
     public PowerDef? Power { get; init; }
     /// <summary>
+    /// The faction's grand spell (<c>"grandSpell"</c> in the data; null for none): a rare, very costly spell paid in mana that
+    /// its casters work in a ritual (see <see cref="Units.GrandSpellSystem"/>).
+    /// </summary>
+    public GrandSpellDef? GrandSpell { get; init; }
+    /// <summary>
     /// The units it has its own in place of (<c>"replaces"</c> in the data), from the replaced one to its own, in data
     /// order: its players cannot train the replaced one, and its matches start with its own instead (see
     /// <see cref="StartUnits"/>).

@@ -245,7 +245,7 @@ public static class ContentLoader
         private void ReadFaction(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "tameMost", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour", "power", "souls", "wellspring", "preview");
+            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "tameMost", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour", "power", "grandSpell", "souls", "wellspring", "preview");
             if (id == null) return;
             if (_db.TryGetFaction(id, out _) || id == _db.Wild.Id)
             {
@@ -271,6 +271,7 @@ public static class ContentLoader
                 Wellspring = Wellspring(o),
                 Preview = o.Bool("preview"),
                 Power = Power(o),
+                GrandSpell = GrandSpell(o),
             };
             _db.Add(faction);
             Replacements(o, faction);
@@ -548,6 +549,51 @@ public static class ContentLoader
                 {
                     if (!_db.TryGetUnit(unit, out _)) o.Error($"\"unit\" is \"{unit}\", which is no unit");
                 });
+            return def;
+        }
+
+        /// <summary>
+        /// A faction's grand spell, <c>"grandSpell": { "kind": "meteors", "name": "Meteor Storm", "mana": 300, "radius": 9,
+        /// "channel": 4, "seconds": 6, "wait": 180, "amount": 45, "most": 12 }</c>, or null if it has none (see <see cref="GrandSpellDef"/>).
+        /// </summary>
+        private GrandSpellDef? GrandSpell(Obj faction)
+        {
+            if (!faction.E.TryGetProperty("grandSpell", out var e)) return null;
+            var o = new Obj(_errors, faction.File, "grandSpell", $"{faction.Where}, grandSpell", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"kind\": \"meteors\", \"name\": \"...\", \"mana\": 300, ... }");
+                return null;
+            }
+            o.Keys("kind", "name", "description", "mana", "radius", "channel", "seconds", "wait", "amount", "most", "unit", "casters");
+            var unit = o.Str("unit", false);
+            var casters = new List<string>();
+            if (e.TryGetProperty("casters", out var ce))
+            {
+                if (ce.ValueKind != JsonValueKind.Array) o.Error("\"casters\" should be a list of unit ids");
+                else foreach (var c in ce.EnumerateArray()) if (c.ValueKind == JsonValueKind.String) casters.Add(c.GetString()!);
+            }
+            var def = new GrandSpellDef
+            {
+                Kind = o.Enum("kind", GrandSpellKind.Meteors, required: true),
+                Name = o.Str("name", true) ?? "",
+                Description = o.Str("description", false) ?? "",
+                Mana = o.Int("mana", 1, 100000, 300),
+                Radius = o.Int("radius", 1, 40, 10),
+                ChannelTicks = o.Int("channel", 1, 60, 4) * Simulation.TicksPerSecond,
+                Ticks = o.Int("seconds", 0, 600, 10) * Simulation.TicksPerSecond,
+                WaitTicks = o.Int("wait", 0, 3600, 180) * Simulation.TicksPerSecond,
+                Amount = o.Int("amount", 0, 10000, 0),
+                Most = o.Int("most", 0, 100, 0),
+                Unit = unit,
+                Casters = casters.ToArray(),
+            };
+            _resolve.Add(() =>
+            {
+                if (unit != null && !_db.TryGetUnit(unit, out _)) o.Error($"\"unit\" is \"{unit}\", which is no unit");
+                foreach (var c in casters)
+                    if (!_db.TryGetUnit(c, out _)) o.Error($"\"casters\" names \"{c}\", which is no unit");
+            });
             return def;
         }
 
