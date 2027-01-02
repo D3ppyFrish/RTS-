@@ -85,6 +85,11 @@ public sealed class FallingSection
     /// <summary>Burnt timber of a building that burned down: it lands as charcoal (<see cref="BlockType.CoalRubble"/>).</summary>
     public bool Charred { get; internal set; }
     /// <summary>
+    /// Timber or thatch of a part of a standing building that fire has taken (see <see cref="PhysicsSystem.BurnPart"/>):
+    /// it hangs where it was until <see cref="Started"/> and then burns away to nothing; it never falls.
+    /// </summary>
+    public bool BurnsAway { get; internal set; }
+    /// <summary>
     /// Masonry or timber of a tower that went over (see <see cref="TopplingSection"/>): each of its blocks that comes
     /// down on another building is spent on it, as damage of the block's own toughness, and leaves no rubble there.
     /// </summary>
@@ -795,6 +800,12 @@ public sealed partial class PhysicsSystem
     {
         (s.PrevX, s.PrevY, s.PrevZ) = (s.PosX, s.PosY, s.PosZ);
         if (_sim.Tick < s.Started) return false; // not yet: it hangs where it was
+        if (s.BurnsAway)
+        {
+            // Its turn to burn: nothing of it comes down.
+            foreach (var b in s._blocks) BurntOut.Add(new BurntBlock(b.X, b.Y, b.Z, b.Block));
+            return true;
+        }
         s.VelY = Math.Max(s.VelY - Gravity, -MaxSpeed);
         int impact = -s.VelY;
         MoveX(s);
@@ -1254,6 +1265,7 @@ public sealed partial class PhysicsSystem
             if (s.Started > _sim.Tick) Mix(s.Started);
             if (s.Penned) { Mix(s.PenX0); Mix(s.PenZ0); Mix(s.PenX1); Mix(s.PenZ1); Mix(s.Lane ? 1 : 0); }
             if (s.Charred || s.Wrecks) { Mix(s.Charred ? 1 : 2); Mix(s.Wrecks ? 1 : 2); Mix(s.By); }
+            if (s.BurnsAway) Mix(7);
             Mix(s.VelX); Mix(s.VelY); Mix(s.VelZ); Mix(s._blocks.Count);
             foreach (var b in s._blocks) Mix(Key(b.X, b.Y, b.Z) * 31 + (long)b.Block);
             foreach (int id in s.Hit) Mix(id);

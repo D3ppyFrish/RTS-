@@ -76,7 +76,7 @@ public sealed partial class CombatSystem
             {
                 if (!RoofLost(b, frame)) continue;
                 var (x2, z2) = RoofBroken(b, frame);
-                if (_sim.Physics.FallIn(b, x2, z2, b.LastHitBy) == 0) continue;
+                if (_sim.Physics.FallIn(b, x2, z2, b.LastHitBy, FireHasIt(b)) == 0) continue;
                 foreach (int k in frame.Roof) Count(b, k);
                 RoofsGivenWay++;
             }
@@ -85,7 +85,7 @@ public sealed partial class CombatSystem
                 if (part.Part >= frame.Bays.Count) continue;
                 var bay = frame.Bays[part.Part];
                 if (!BayLost(b, bay) || !MayGiveWay(b, frame)) continue;
-                if (_sim.Physics.FoldBay(b, bay, b.LastFromX2, b.LastFromZ2, b.LastHitBy) == 0) continue;
+                if (_sim.Physics.FoldBay(b, bay, b.LastFromX2, b.LastFromZ2, b.LastHitBy, FireHasIt(b)) == 0) continue;
                 foreach (int k in bay.Walls) Count(b, k);
                 foreach (int k in bay.Eaves) Count(b, k);
                 foreach (int k in bay.Carried) Count(b, k);
@@ -96,6 +96,15 @@ public sealed partial class CombatSystem
         }
         return any;
     }
+
+    /// <summary>
+    /// True if fire has the building as a part of it gives way: a torch was put to it and it is ablaze (see
+    /// <c>CombatSystem.Torches.cs</c>), or fire is what struck it just now. That part burns, if it is of timber or
+    /// thatch (see <see cref="World.PhysicsSystem.BurnPart"/>), as the whole building burns down when fire has the
+    /// last of it (see <see cref="HowItFalls"/>).
+    /// </summary>
+    private bool FireHasIt(Building b) =>
+        b.Ablaze > 0 || (b.LastHitKind == HitKind.Fire && b.LastHurt >= 0 && _sim.Tick - b.LastHurt <= TakenTicks);
 
     /// <summary>Block k of the building, if it has just gone, counts against it now.</summary>
     private void Count(Building b, int k)

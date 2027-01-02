@@ -551,6 +551,80 @@ public class FrameTests
         Assert.True(b.Unpaid > 0);
     }
 
+    [Fact]
+    public void AHallWithAWallFoldedInComesDownFromThatSideWhicheverSideItsLastBlowComesFrom()
+    {
+        var sim = Flat();
+        var b = Place(sim, "town_hall"); // x and z 24..30: its middle is 55 in half blocks, both ways
+        int id = b.Id;
+        while (sim.Combat.BaysGivenWay == 0)
+        {
+            Hit(sim, b, 40, HitKind.Blow, b.X + 12, b.Z + 3); // from the east
+            Assert.NotNull(sim.Buildings.Get(id));
+        }
+        ComeDown(sim);
+        Assert.Equal(0, Standing(sim, b, BayOn(b, 1).Walls));
+        Assert.True(CombatSystem.Broken(b, out int x2, out int z2));
+        Assert.True(x2 > 55 + 4, $"most broken at {x2}"); // where the east wall stood
+        Assert.InRange(z2, 55 - 3, 55 + 3);
+
+        Hit(sim, b, Lethal, HitKind.Blow, b.X - 6, b.Z + 3); // the last blow, from the west
+        Assert.Null(sim.Buildings.Get(id));
+        var wreck = sim.Physics.Wrecks[^1];
+        Assert.Equal(CollapseStyle.CavedIn, wreck.Style);
+        Assert.Equal((x2, z2), (wreck.FromX2, wreck.FromZ2));
+        var walls = new List<(int Id, long Started, int DirX, int DirZ)>();
+        for (int t = 0; t < 40 * Tps && !sim.Physics.Settled; t++)
+        {
+            sim.Step();
+            foreach (var p in sim.Physics.Toppling)
+                if (!walls.Any(w => w.Id == p.Id)) walls.Add((p.Id, p.Started, p.DirX, p.DirZ));
+        }
+        Assert.True(sim.Physics.Settled);
+        // The east wall is down already: nothing is left of it to fold in (its corners go with the walls beside it).
+        Assert.DoesNotContain(walls, p => p.DirX < 0);
+        // The walls on either side of the breach go first, the north one and then the south one, and the west wall,
+        // where the last blow came from, last.
+        var north = walls.Where(p => p.DirZ > 0).ToList();
+        var south = walls.Where(p => p.DirZ < 0).ToList();
+        var west = walls.Where(p => p.DirX > 0).ToList();
+        Assert.True(north.Count > 0 && south.Count > 0 && west.Count > 0, $"{north.Count} north, {south.Count} south, {west.Count} west");
+        Assert.True(north.Max(p => p.Started) <= south.Min(p => p.Started), "the north wall before the south one");
+        Assert.True(south.Max(p => p.Started) < west.Min(p => p.Started), "the west wall last");
+    }
+
+    [Fact]
+    public void ABuildingThatGrowsOwesNothingForWhatGaveWayInTheOldOne()
+    {
+        var sim = Flat();
+        var hall = Place(sim, "town_hall", 4, 4);
+        for (int g = 0; g < hall.Stock.Length; g++) hall.Stock[g] = 500;
+        var store = Place(sim, "storehouse", 30, 30);
+        int dealt = 0;
+        while (sim.Combat.BaysGivenWay == 0)
+        {
+            Assert.True(dealt < store.MaxHealth);
+            Hit(sim, store, 20, HitKind.Blow, 42, 32); // from the east
+            dealt += 20;
+        }
+        ComeDown(sim);
+        Assert.True(store.Unpaid > 0);
+        Assert.Equal(store.MaxHealth - dealt, store.Health);
+
+        int worker = sim.SpawnUnit(0, "worker", 28, 37);
+        sim.Schedule(sim.Tick, new UpgradeCommand(0, new[] { worker }, store.Id));
+        for (int t = 0; t < 300 * Tps && store.Def.Id != "warehouse"; t++) sim.Step();
+        Assert.Equal("warehouse", store.Def.Id);
+        // The warehouse stands whole: nothing of it has given way, and it takes all of its own health to bring down.
+        Assert.Equal(0, store.Unpaid);
+        Assert.False(store.Damaged);
+        Assert.Equal(store.MaxHealth, store.Health);
+        Assert.All(store.Shape.Frame!.Bays, bay => Assert.Equal(bay.Walls.Length, Standing(sim, store, bay.Walls)));
+        int before = store.Health;
+        Hit(sim, store, 30, HitKind.Blow, 44, 33);
+        Assert.Equal(before - 30, store.Health);
+    }
+
     // ---- The same every time ----
 
     [Fact]
@@ -568,6 +642,382 @@ public class FrameTests
                 if (sim.Buildings.Get(other.Id) != null) Hit(sim, other, 40, HitKind.Fire, other.X + 3, other.Z + 3);
             }
             Assert.True(sim.Combat.BaysGivenWay >= 2 && sim.Combat.RoofsGivenWay >= 2);
+            return sim.StateHash();
+        }
+        Assert.Equal(Play(), Play());
+    }
+
+    // ---- Fire takes timber and thatch its own way ----
+
+    /// <summary>Fire at the building from the east, a blow a tick, until a part of it gives way.</summary>
+    private static void BurnUntilItGives(Simulation sim, Building b, HitKind kind = HitKind.Fire, int most = 600)
+    {
+        int bays = sim.Combat.BaysGivenWay, roofs = sim.Combat.RoofsGivenWay;
+        for (int n = 0; n < most; n++)
+        {
+            Assert.NotNull(sim.Buildings.Get(b.Id));
+            Hit(sim, b, 10, kind, b.MaxX + 6, b.Z + b.Shape.SizeZ / 2);
+            if (sim.Combat.BaysGivenWay != bays || sim.Combat.RoofsGivenWay != roofs) return;
+        }
+        throw new Xunit.Sdk.XunitException("nothing gave way");
+    }
+
+    private static int Count(Simulation sim, BlockType block)
+    {
+        int n = 0;
+        for (int y = 0; y < Sky; y++)
+        for (int z = 0; z < Size; z++)
+        for (int x = 0; x < Size; x++)
+            if (sim.World.Get(x, y, z) == block) n++;
+        return n;
+    }
+
+    /// <summary>Steps until nothing falls any more; returns how many blocks burnt away on the way.</summary>
+    private static int BurnOut(Simulation sim)
+    {
+        int burnt = 0;
+        for (int t = 0; t < 40 * Tps; t++)
+        {
+            sim.Step();
+            burnt += sim.Physics.BurntOut.Count;
+            if (sim.Physics.Settled) return burnt;
+        }
+        throw new Xunit.Sdk.XunitException("it never came to rest");
+    }
+
+    [Fact]
+    public void ATimberWallThatGivesWayInAFireBurnsDownWhereItStands()
+    {
+        var sim = Flat();
+        var b = Place(sim, "large_house");
+        var bay = BayOn(b, 1); // the east wall, where the fire is
+        BurnUntilItGives(sim, b);
+        Assert.Equal((1, 0), (sim.Combat.BaysGivenWay, sim.Combat.RoofsGivenWay));
+        Assert.Equal((1, 1), (sim.Physics.BaysFolded, sim.Physics.PartsBurnt));
+        var gave = Assert.Single(sim.Physics.GaveWay);
+        Assert.True(gave.Burnt);
+        Assert.False(gave.Roof);
+        Assert.Equal((b.Id, 0, 0, BlockType.Planks), (gave.Building, gave.DirX, gave.DirZ, gave.Block));
+        // All of the bay is gone from the world at once, and none of it folds: nothing goes over.
+        Assert.Equal(0, Standing(sim, b, bay.Walls.Concat(bay.Eaves).Concat(bay.Carried)));
+        Assert.Empty(sim.Physics.Toppling);
+        // Every block of it has a turn of its own: those that burn away, and those that fall charred.
+        var mine = sim.Physics.Falling.Where(s => s.BurnsAway || s.Charred).ToArray();
+        int burning = mine.Where(s => s.BurnsAway).Sum(s => s.Blocks.Count), charred = mine.Count(s => s.Charred);
+        Assert.Equal(gave.Blocks, burning + charred);
+        Assert.All(mine.Where(s => s.Charred), s => Assert.Single(s.Blocks));
+        Assert.True(burning >= charred && charred > 0, $"{burning} burn away, {charred} fall charred");
+        // The fire works down it from the top, a level every BurnTicks, each block at a moment of its own after that.
+        long gaveAt = sim.Tick - 1;
+        int top = mine.Max(s => s.Blocks.Max(c => c.Y));
+        Assert.All(mine, s => Assert.All(s.Blocks, c =>
+            Assert.InRange(s.Started - gaveAt - (top - c.Y) * PhysicsSystem.BurnTicks, 0, PhysicsSystem.BurnJitter - 1)));
+        Assert.True(top - mine.Min(s => s.Blocks.Min(c => c.Y)) >= 3);
+        // What falls is thrown into the room (westwards), and stays on the building's own ground.
+        Assert.All(mine.Where(s => s.Charred), s => Assert.True(s.VelX <= 0 && s.Penned, $"{s.VelX}"));
+        Assert.Contains(mine, s => s.Charred && s.VelX == -PhysicsSystem.CharredPush);
+        // It costs the building nothing, as a wall that folds costs nothing.
+        Assert.True(b.Unpaid > 0);
+        int health = b.Health;
+
+        int coalBefore = Count(sim, BlockType.CoalRubble);
+        int burnt = BurnOut(sim);
+        Assert.Equal(burning, burnt);
+        Assert.Equal(charred, Count(sim, BlockType.CoalRubble) - coalBefore);
+        Assert.Equal(health, b.Health);
+        // The charcoal lies inside the walls.
+        for (int y = 0; y < Sky; y++)
+        for (int z = 0; z < Size; z++)
+        for (int x = 0; x < Size; x++)
+            if (sim.World.Get(x, y, z) == BlockType.CoalRubble)
+                Assert.True(x >= b.X && x <= b.MaxX && z >= b.Z && z <= b.MaxZ, $"charcoal at {x}, {y}, {z}");
+    }
+
+    [Fact]
+    public void AThatchRoofThatGivesWayInAFireBurnsThrough()
+    {
+        var sim = Flat();
+        var b = Place(sim, "large_house");
+        var frame = b.Shape.Frame!;
+        BurnUntilItGives(sim, b);
+        BurnOut(sim);
+        Assert.Equal(0, sim.Combat.RoofsGivenWay);
+        BurnUntilItGives(sim, b);
+        Assert.Equal((1, 1), (sim.Combat.BaysGivenWay, sim.Combat.RoofsGivenWay));
+        Assert.Equal((1, 2), (sim.Physics.RoofsFallenIn, sim.Physics.PartsBurnt));
+        var gave = sim.Physics.GaveWay.Single(g => g.Roof);
+        Assert.True(gave.Burnt);
+        Assert.Equal(BlockType.Thatch, gave.Block);
+        Assert.Equal(0, Standing(sim, b, frame.Roof));
+        // It burns through from where it broke, block after block: no chunks fall in, and not all of it goes at once.
+        var mine = sim.Physics.Falling.Where(s => s.BurnsAway || s.Charred).ToArray();
+        Assert.Equal(gave.Blocks, mine.Where(s => s.BurnsAway).Sum(s => s.Blocks.Count) + mine.Count(s => s.Charred));
+        Assert.True(mine.Select(s => s.Started).Distinct().Count() > 1);
+        // What hangs waiting for the fire does not move, and is still there to be seen.
+        for (int t = 0; t < PhysicsSystem.BurnJitter; t++)
+        {
+            Assert.All(sim.Physics.Falling.Where(s => s.Started > sim.Tick), s => Assert.Equal((0, 0, 0), (s.PosX, s.PosY, s.PosZ)));
+            sim.Step();
+        }
+        BurnOut(sim);
+        Assert.NotNull(sim.Buildings.Get(b.Id));
+    }
+
+    [Fact]
+    public void AFireCrossesARoofFromWhereItIsMostBroken()
+    {
+        var sim = Flat();
+        var b = Place(sim, "large_house");
+        var frame = b.Shape.Frame!;
+        var blocks = b.Shape.Blocks;
+        Hit(sim, b, 1, HitKind.Fire, b.X - 4, b.Z + 3); // fire has it: too light a lick to knock anything out
+        Assert.Equal(0, b.Lost);
+        // The west end of its roof gone: a third of it and a little more.
+        var gone = frame.Roof.OrderBy(k => blocks[k].X).ThenBy(k => blocks[k].Z).Take(frame.Roof.Count / 3 + 1).ToArray();
+        foreach (int k in gone) Remove(sim, b, k);
+        sim.Step();
+        Assert.Equal((1, 1), (sim.Combat.RoofsGivenWay, sim.Physics.PartsBurnt));
+        long gaveAt = sim.Tick - 1;
+        // Where it is most broken: the middle of what is gone of it, in half blocks.
+        int n = gone.Length;
+        int x2 = b.X * 2 + (gone.Sum(k => blocks[k].X) * 2 + n) / n, z2 = b.Z * 2 + (gone.Sum(k => blocks[k].Z) * 2 + n) / n;
+        int Off(SectionBlock c) => Math.Max(Math.Abs(c.X * 2 + 1 - x2), Math.Abs(c.Z * 2 + 1 - z2));
+        var mine = sim.Physics.Falling.Where(s => s.BurnsAway || s.Charred).ToArray();
+        Assert.Equal(frame.Roof.Count - n, mine.Sum(s => s.Blocks.Count));
+        int nearest = mine.Min(s => s.Blocks.Min(Off)), furthest = mine.Max(s => s.Blocks.Max(Off));
+        // The fire takes FireRun ticks a column from there, and each block goes at a moment of its own after it comes.
+        Assert.All(mine, s => Assert.All(s.Blocks, c =>
+            Assert.InRange(s.Started - gaveAt - (Off(c) - nearest) * PhysicsSystem.FireRun / 2, 0, PhysicsSystem.BurnJitter - 1)));
+        Assert.True(furthest - nearest >= 4, $"{nearest} to {furthest}"); // two columns and more to cross
+        // So the far end of the roof is still up when the near end has gone.
+        var far = mine.Where(s => s.Blocks.All(c => Off(c) == furthest)).ToArray();
+        Assert.NotEmpty(far);
+        Assert.All(far, s => Assert.True(s.Started >= gaveAt + 2 * PhysicsSystem.FireRun));
+    }
+
+    [Fact]
+    public void TilesAndStoneGiveWayInAFireAsToAnyBlow()
+    {
+        // A town hall's walls are timber and its roof tile: in a fire the wall burns, and the roof falls in as ever.
+        var sim = Flat();
+        var hall = Place(sim, "town_hall");
+        BurnUntilItGives(sim, hall);
+        Assert.Equal((1, 0, 1), (sim.Combat.BaysGivenWay, sim.Combat.RoofsGivenWay, sim.Physics.PartsBurnt));
+        Assert.True(sim.Physics.GaveWay.Single().Burnt);
+        // The tiles that bay carried are no timber: they fall as they are, straight down, and lie as stone.
+        Assert.Contains(sim.Physics.Falling, s => !s.BurnsAway && !s.Charred && s.Blocks.Any(c => c.Block == BlockType.RoofTile));
+        BurnOut(sim);
+        while (sim.Combat.RoofsGivenWay == 0) BurnUntilItGives(sim, hall);
+        BurnOut(sim);
+        Assert.Equal(1, sim.Combat.RoofsGivenWay);
+        Assert.Equal(1, sim.Physics.RoofsFallenIn);
+        Assert.Equal(sim.Combat.BaysGivenWay, sim.Physics.PartsBurnt); // every bay burnt; the roof did not
+
+        // A keep is stone all through: its wall folds in a fire as it does under a ram.
+        var other = Flat();
+        var keep = Place(other, "castle_keep");
+        BurnUntilItGives(other, keep, most: 2000);
+        Assert.Equal((1, 0, 0), (other.Combat.BaysGivenWay, other.Combat.RoofsGivenWay, other.Physics.PartsBurnt));
+        var gave = Assert.Single(other.Physics.GaveWay);
+        Assert.False(gave.Burnt);
+        Assert.Equal((-1, 0), (gave.DirX, gave.DirZ));
+        Assert.NotEmpty(other.Physics.Toppling);
+        Assert.DoesNotContain(other.Physics.Falling, s => s.BurnsAway || s.Charred);
+    }
+
+    [Fact]
+    public void OnlyFireBurnsAPartAndABuildingAblazeBurnsWhateverBreaksIt()
+    {
+        // The same house under an axe: its wall folds.
+        var sim = Flat();
+        var b = Place(sim, "large_house");
+        BurnUntilItGives(sim, b, HitKind.Blow);
+        Assert.Equal((1, 0), (sim.Combat.BaysGivenWay, sim.Physics.PartsBurnt));
+        Assert.False(sim.Physics.GaveWay.Single().Burnt);
+        Assert.NotEmpty(sim.Physics.Toppling);
+        // And its thatch falls in, in chunks, as tiles would.
+        while (sim.Combat.RoofsGivenWay == 0) BurnUntilItGives(sim, b, HitKind.Blow);
+        Assert.Equal(0, sim.Physics.PartsBurnt);
+        Assert.False(sim.Physics.GaveWay.Single(g => g.Roof).Burnt);
+        Assert.DoesNotContain(sim.Physics.Falling, s => s.BurnsAway || s.Charred);
+        Assert.Contains(sim.Physics.Falling, s => s.Blocks.Count > 1 && s.Blocks.All(c => c.Block == BlockType.Thatch));
+
+        // Set alight by a raider first, it burns where the axe breaks it.
+        var lit = Flat();
+        lit.Fog = false;
+        var house = Place(lit, "large_house", 24, 24, owner: 1);
+        int raider = lit.SpawnUnit(0, "spearman", 20, 27, Ground + 1);
+        lit.Schedule(lit.Tick, new AttackBuildingCommand(0, new[] { raider }, house.Id));
+        for (int t = 0; house.Ablaze <= 0; t++)
+        {
+            Assert.True(t < 60 * Tps, "the house was never set alight");
+            lit.Step();
+        }
+        lit.Schedule(lit.Tick, new SandboxUnitsCommand(0, new[] { raider }, SandboxAction.Remove));
+        lit.Step();
+        Assert.Equal(0, lit.Combat.BaysGivenWay);
+        BurnUntilItGives(lit, house, HitKind.Blow);
+        Assert.True(house.Ablaze > 0);
+        Assert.Equal((1, 1), (lit.Combat.BaysGivenWay, lit.Physics.PartsBurnt));
+        Assert.True(lit.Physics.GaveWay.Single(g => !g.Roof).Burnt);
+        Assert.Empty(lit.Physics.Toppling);
+    }
+
+    [Fact]
+    public void AFireLongOutBurnsNothing()
+    {
+        // Scorched once, then left alone for longer than a fight is remembered: the axe that breaks it later folds it.
+        var sim = Flat();
+        var b = Place(sim, "large_house");
+        Hit(sim, b, 10, HitKind.Fire, b.MaxX + 6, b.Z + 3);
+        for (int t = 0; t <= CombatSystem.TakenTicks; t++) sim.Step();
+        // The wall taken out from under it, no blow struck: fire was the last thing to hurt it, but long ago.
+        RemoveColumns(sim, b, BayOn(b, 1), 1, 4);
+        sim.Step();
+        Assert.Equal((1, 0), (sim.Combat.BaysGivenWay, sim.Physics.PartsBurnt));
+
+        // The same, the fire only just out: what is left of that side burns.
+        var hot = Flat();
+        var h = Place(hot, "large_house");
+        Hit(hot, h, 10, HitKind.Fire, h.MaxX + 6, h.Z + 3);
+        RemoveColumns(hot, h, BayOn(h, 1), 1, 2);
+        hot.Step();
+        Assert.Equal((1, 1), (hot.Combat.BaysGivenWay, hot.Physics.PartsBurnt));
+    }
+
+    // ---- How it goes ----
+
+    [Fact]
+    public void ALongWallFoldsFromWhereItBroke()
+    {
+        // The hall's west wall, five columns between its corners, its upper half gone all along: what is left folds in
+        // two stretches, the one by the blow at once and the other a moment after.
+        var sim = Flat();
+        var b = Place(sim, "town_hall");
+        var bay = BayOn(b, 3);
+        var blocks = b.Shape.Blocks;
+        Hit(sim, b, 1, HitKind.Blow, b.X - 4, b.Z); // a touch at its north end: that is where it breaks
+        int top = bay.Walls.Max(k => blocks[k].Y);
+        foreach (int k in bay.Walls.Where(k => blocks[k].Y == top)) Remove(sim, b, k);
+        var second = bay.Walls.Where(k => blocks[k].Y == top - 1).OrderBy(k => blocks[k].Z).ToArray();
+        Remove(sim, b, second[0]);
+        Remove(sim, b, second[1]);
+        sim.Step();
+        Assert.Equal(0, sim.Combat.BaysGivenWay);
+        Remove(sim, b, second[2]);
+        sim.Step();
+        Assert.Equal(1, sim.Combat.BaysGivenWay);
+        var panels = sim.Physics.Toppling.OrderBy(t => t.Blocks.Min(c => c.Z)).ToArray();
+        Assert.Equal(2, panels.Length);
+        Assert.True(panels[0].Blocks.Max(c => c.Z) < panels[1].Blocks.Min(c => c.Z));
+        long first = panels[0].Started;
+        Assert.Equal(2, panels[1].Started - first);
+        // Broken at its south end instead, the south stretch goes first.
+        var other = Flat();
+        var o = Place(other, "town_hall");
+        Hit(other, o, 1, HitKind.Blow, o.X - 4, o.MaxZ);
+        foreach (int k in bay.Walls.Where(k => blocks[k].Y == top)) Remove(other, o, k);
+        foreach (int k in second.Take(3)) Remove(other, o, k);
+        other.Step();
+        Assert.Equal(1, other.Combat.BaysGivenWay);
+        panels = other.Physics.Toppling.OrderBy(t => t.Blocks.Min(c => c.Z)).ToArray();
+        Assert.Equal(2, panels.Length);
+        Assert.True(panels[0].Started > panels[1].Started);
+    }
+
+    [Fact]
+    public void WhatHangsDoesNotMoveBeforeItsTurn()
+    {
+        // The roof a bay carried hangs a moment after the wall under it has gone: until then it is where it was.
+        var sim = Flat();
+        var b = Place(sim, "town_hall");
+        RemoveColumns(sim, b, BayOn(b, 3), 1, 3);
+        sim.Step();
+        Assert.Equal(1, sim.Combat.BaysGivenWay);
+        var hanging = sim.Physics.Falling.Where(s => s.Started > sim.Tick).ToArray();
+        var roof = Assert.Single(hanging);
+        Assert.Equal(sim.Tick - 1 + PhysicsSystem.CarriedDelay, roof.Started);
+        while (sim.Tick < roof.Started)
+        {
+            Assert.Equal((0, 0, 0), (roof.PosX, roof.PosY, roof.PosZ));
+            Assert.Equal(0, roof.VelY);
+            sim.Step();
+        }
+        // Then it drops, sliding toward the gap (westwards).
+        for (int t = 0; t < 4; t++) sim.Step();
+        Assert.True(roof.PosY < 0 && roof.PosX < 0, $"{roof.PosX}, {roof.PosY}");
+    }
+
+    [Fact]
+    public void ARoofFallenInSaysNothingOfWhereTheHouseIsBroken()
+    {
+        var sim = Flat();
+        var b = Place(sim, "town_hall");
+        var frame = b.Shape.Frame!;
+        var blocks = b.Shape.Blocks;
+        foreach (int k in frame.Roof.Take(9)) Remove(sim, b, k);
+        sim.Step();
+        ComeDown(sim);
+        Assert.Equal(1, sim.Combat.RoofsGivenWay);
+        // The roof is gone all over: the hall is broken nowhere in particular.
+        Assert.False(CombatSystem.Broken(b, out _, out _));
+        // The top of its east wall gone too: that is where it is broken, though the roof was many times as much.
+        int east = Enumerable.Range(0, b.Placed).Where(k => blocks[k].X == 6 && blocks[k].Z == 3 && Stands(sim, b, k)).OrderByDescending(k => blocks[k].Y).First();
+        Remove(sim, b, east);
+        sim.Step();
+        Assert.True(CombatSystem.Broken(b, out int x2, out int z2));
+        Assert.Equal((b.X * 2 + 13, b.Z * 2 + 7), (x2, z2));
+        // With some of the roof still up, the roof counts: a hole in it is a place the house is broken.
+        var other = Flat();
+        var o = Place(other, "town_hall");
+        int corner = frame.Roof.OrderBy(k => blocks[k].X + blocks[k].Z).First();
+        Remove(other, o, corner);
+        other.Step();
+        Assert.True(CombatSystem.Broken(o, out x2, out z2));
+        Assert.True(x2 < o.X * 2 + 7 && z2 < o.Z * 2 + 7);
+    }
+
+    [Fact]
+    public void WhatABuildingOwesIsPartOfTheState()
+    {
+        // Two matches alike, a bay folded in each; then three light blows, none enough to knock a block out: in one
+        // half of each goes to what is owed, in the other the blows are too light to pay anything. The damage
+        // waiting in the building is the same; what it owes is not.
+        ulong Play(int[] blows, out int damage, out int owed)
+        {
+            var sim = Flat();
+            var b = Place(sim, "town_hall");
+            RemoveColumns(sim, b, BayOn(b, 3), 1, 3);
+            sim.Step();
+            ComeDown(sim);
+            while (sim.Tick < 200) sim.Step();
+            int before = b.Unpaid;
+            foreach (int blow in blows) Hit(sim, b, blow, HitKind.Blow, b.X - 4, b.Z + 3);
+            (damage, owed) = (b.Damage, before - b.Unpaid);
+            return sim.StateHash();
+        }
+        ulong a = Play(new[] { 2, 2, 1 }, out int damageA, out int paidA);
+        ulong c = Play(new[] { 1, 1, 1 }, out int damageC, out int paidC);
+        Assert.Equal((3, 2), (damageA, paidA));
+        Assert.Equal((3, 0), (damageC, paidC));
+        Assert.NotEqual(a, c);
+        Assert.Equal(a, Play(new[] { 2, 2, 1 }, out _, out _));
+    }
+
+    [Fact]
+    public void BurningInStagesReplaysTheSame()
+    {
+        ulong Play()
+        {
+            var sim = Flat(7);
+            var house = Place(sim, "large_house");
+            var hall = Place(sim, "town_hall", 44, 24);
+            for (int hits = 0; hits < 140; hits++)
+            {
+                if (sim.Buildings.Get(house.Id) != null) Hit(sim, house, 10, HitKind.Fire, house.MaxX + 6, house.Z + 3);
+                if (sim.Buildings.Get(hall.Id) != null) Hit(sim, hall, 30, HitKind.Fire, hall.X + 3, hall.MaxZ + 6);
+            }
+            Assert.True(sim.Physics.PartsBurnt >= 3, $"{sim.Physics.PartsBurnt} parts burnt");
             return sim.StateHash();
         }
         Assert.Equal(Play(), Play());
