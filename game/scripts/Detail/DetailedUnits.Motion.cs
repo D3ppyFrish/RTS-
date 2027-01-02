@@ -174,6 +174,8 @@ public partial class DetailedUnits
         /// for one with all of its tail) and how raw the stump is (0..1).
         /// </summary>
         public float TailLost, TailRaw;
+        /// <summary>A hunter's hunt: how near its game is, the time to its shot and since it (see <c>DetailedUnits.Hunting.cs</c>).</summary>
+        public Hunt Hunt;
         /// <summary>With no work in hand: sitting by a fire, talking, drinking (see <c>DetailedUnits.Leisure.cs</c>).</summary>
         public Leisure Leisure;
         /// <summary>What a soldier does between blows: binding a wound, a torch in its hand, searching a ruin (see <c>DetailedUnits.Chores.cs</c>).</summary>
@@ -350,6 +352,8 @@ public partial class DetailedUnits
         public Vector3 Fist, Mouth, Breast;
         /// <summary>The middle of an ox's yoke, in the world (see <c>DetailedUnits.Carts.cs</c>).</summary>
         public Vector3 Yoke;
+        /// <summary>The middle of a beast's body, standing or lying, as drawn.</summary>
+        public Vector3 Middle;
         /// <summary>The top of a beast's back and how that is turned, in the world, and the pack on it.</summary>
         public Vector3 Back;
         public M3 BackTurn;
@@ -655,6 +659,7 @@ public partial class DetailedUnits
         Strike.Pick or Strike.Pry => Strike.Chop,
         Strike.Dig or Strike.Mow or Strike.Sow or Strike.Scrub or Strike.Plant or Strike.Pray => Strike.Hoe,
         Strike.Pluck or Strike.Sound or Strike.Saw or Strike.Chisel => Strike.Hammer,
+        Strike.Hunt => Strike.Bow,
         _ => style,
     };
 

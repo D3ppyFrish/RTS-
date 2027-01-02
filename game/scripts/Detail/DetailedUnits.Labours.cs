@@ -313,7 +313,7 @@ public partial class DetailedUnits
         Strike.Hammer => Turn(stroke, HammerGroup) != HammerGroup - 1,
         Strike.Sound => Turn(stroke, 8) < 4,
         Strike.Chisel => Turn(stroke, 9) < 7,
-        Strike.Fish or Strike.Pray => false,
+        Strike.Fish or Strike.Pray or Strike.Hunt => false,
         _ => true,
     };
 
@@ -355,6 +355,7 @@ public partial class DetailedUnits
     /// <summary>The stance unit <paramref name="id"/> should be in now at the work <paramref name="m"/> says it is at, and how closely to follow it.</summary>
     private static Posture Labour(in Motion m, int id, float time, out float snap)
     {
+        if (m.Style == Strike.Hunt) return Hunting(in m, id, time, out snap);
         var keys = LabourKeys(in m, id);
         float p = Math.Clamp(m.Since / Math.Max(0.1f, m.Period), 0f, 0.9999f);
         int k = keys.Length - 1;

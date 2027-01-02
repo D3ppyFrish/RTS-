@@ -606,10 +606,83 @@ def pack(k):
     lashed(0, 12.6, 15)
 
 
+def turned(x=0.0, y=0.0, z=0.0):
+    """A rotation: about x, then y, then z (degrees)."""
+    (sx, cx), (sy, cy), (sz, cz) = ((math.sin(math.radians(a)), math.cos(math.radians(a))) for a in (x, y, z))
+    return (np.array(((cz, -sz, 0), (sz, cz, 0), (0, 0, 1))) @ np.array(((cy, 0, sy), (0, 1, 0), (-sy, 0, cy)))
+            @ np.array(((1, 0, 0), (0, cx, -sx), (0, sx, cx))))
+
+
+def carcass(k, name, pose, about, place, size):
+    """A beast of the game, dead, as a piece: the model NAME bent at the joints of its rig (scripts/rig-beast.py) as
+    `pose` has each bone (by number) turned against the one above it, the
+    point `about` of it brought to `place`, turned."""
+    with gzip.open(f'{LOW}/{name}.beast.gz') as fh: rig = fh.read()
+    bones, at = {}, 20
+    for _ in range(struct.unpack_from('<i', rig, 16)[0]):
+        bone, above = struct.unpack_from('<ii', rig, at)
+        bones[bone] = (above, np.array(struct.unpack_from('<3f', rig, at + 8)))
+        at += 32
+    X, Y, Z = struct.unpack_from('<3i', rig, at)
+    at += 12 + X * Y * Z
+    meshes = []
+    for _ in range(2):
+        n = struct.unpack_from('<i', rig, at)[0]
+        meshes.append((np.frombuffer(rig, np.uint8, n, at + 4).astype(int) - 1, np.frombuffer(rig, np.uint8, 3 * n, at + 4 + n).reshape(n, 3) / 255.0))
+        at += 4 + 4 * n
+    with gzip.open(f'{LOW}/{name}{"_lite" if k.lod else ""}.msh.gz') as fh: raw = fh.read()
+    tri = np.frombuffer(raw, dtype=[('p', '<f4', 3), ('c', 'u1', 4)], offset=8).reshape(-1, 3)
+    own, with_above = meshes[k.lod]
+    put = {}
+    for bone in sorted(bones, key=lambda b: len(chain(bones, b))):
+        above, joint = bones[bone]
+        R, t = put[above] if above >= 0 else (np.eye(3), np.zeros(3))
+        mine = R @ turned(*pose.get(bone, (0, 0, 0)))
+        put[bone] = (mine, R @ joint + t - mine @ joint)
+    turn, to = place
+    P = tri['p'].astype(float)
+    out = np.zeros_like(P)
+    for bone in bones:
+        on = own == bone
+        if not on.any(): continue
+        (R, t), (Ra, ta) = put[bone], put.get(bones[bone][0], put[bone])
+        w = with_above[on][..., None]
+        out[on] = (P[on] @ R.T + t) * (1 - w) + (P[on] @ Ra.T + ta) * w
+    out = (out - about) * size @ turn.T + to
+    for v, c in zip(out, tri['c'][:, 0]):
+        k.tris.append(v); k.cols.append(tuple(int(q) for q in c)); k.of.append(k.at)
+    # its voxels (never seen close to): a lump to each bone
+    for bone in bones:
+        on = out[own == bone].reshape(-1, 3)
+        if len(on) < 8: continue
+        h = ConvexHull(on[:: max(1, len(on) // 60)], qhull_options='QJ')
+        k.solid.append((k.at, h.equations, on.min(0), on.max(0), tuple(int(q) for q in tri['c'][own == bone][0, 0])))
+
+
+def chain(bones, b):
+    """The bones above `b`."""
+    out = []
+    while bones[b][0] >= 0:
+        b = bones[b][0]
+        out.append(b)
+    return out
+
+
+def game(k, x, y):
+    """A stag over the shoulders, where a hunter has it: its back up behind the neck, its legs forward over both
+    shoulders and down before the chest, its head lolling."""
+    a = math.radians(22)
+    carcass(k, 'deer', {
+        0: (0, -24, 0), 1: (0, 46, 0), 2: (60, 40, 0), 3: (25, 25, 0),
+        5: (0, 0, 18), 6: (0, 0, 62), 7: (0, 0, -4), 8: (0, 0, 74),
+        9: (0, 0, 18), 10: (0, 0, 62), 11: (0, 0, -4), 12: (0, 0, 74),
+    }, about=(13.5, 34, 32), place=(np.array(((0, 0, 1), (-math.cos(a), math.sin(a), 0), (-math.sin(a), -math.cos(a), 0))), (x, y + 1.5, -5)), size=0.66)
+
+
 def burden(k):
     """What a worker carries, a part for each kind of it, in the owner's tones (the game colours them as the goods are):
     the miner's basket for the back, a log and a bundle of boards for the shoulder, a sack to hang behind it, a heap of
-    ore for the basket, and a dressed stone and a stack of ingots to hold in both arms. Each turns about where it rests
+    ore for the basket, a dressed stone and a stack of ingots to hold in both arms, and a stag to go over both shoulders. Each turns about where it rests
     on the body: the basket, the stone and the ingots by the middle of the side against it, the log and the boards by
     the shoulder under them, the sack by its neck. They stand apart along x only so their voxels do."""
     f = k.part(FRAME, -1, (0, 16, 0), (0, 16, -18))
@@ -684,6 +757,10 @@ def burden(k):
     k.box(x - 9.6, 0, 0, x + 9.6, 1.4, 14.6, PLANK_D, bevel=0.3)
     for n, z in enumerate((2.6, 7.3, 12.0)): ingot(x + (0.4, -0.5, 0.3)[n], 1.4, z, (TEAM, TEAM_D, TEAM)[n])
     for n, z in enumerate((5.0, 9.7)): ingot(x + (-0.3, 0.6)[n], 5.6, z, (TEAM_D, TEAM)[n])
+    # A stag, by the back of the neck it lies across.
+    x = 200
+    k.part(LOAD, f, (x, 20, 0), (x, 20, -12))
+    game(k, x, 20)
 
 
 def tools(k):
@@ -829,6 +906,26 @@ def tools(k):
     o = tool()
     k.hull([o + p for p in ((0, 0, 0), (0, -4, 2.4), (0, -4, -2.4), (1.4, -4.6, 0), (-1.4, -4.6, 0), (0, -9, 1.6), (0, -9, -1.6), (0.9, -8.6, 0), (-0.9, -8.6, 0), (0, -12, 0))], (150, 176, 196))
     k.hull([o + p for p in ((0.3, -11, 0), (-0.3, -11, 0), (0, -15, 2.8), (0, -13.4, 0), (0, -15, -2.8))], (112, 138, 162))
+    # A hunter's bow, its back towards z, its string (the game draws it) from tip to tip on the other side.
+    o = tool(28)
+    yew, yew_d, horn = (176, 118, 66), (142, 92, 52), (222, 210, 184)
+    k.rod(o + (0, -3.2, 0), o + (0, 3.2, 0), 1.35, TEAM, sides=6, jitter=0.03)
+    limb = [(3.0, 0.1, 1.15), (9.0, 0.3, 1.1), (15.5, -1.5, 0.95), (20.5, -4.3, 0.8), (24.0, -6.9, 0.62), (26.0, -7.3, 0.5)]
+    for s in (-1, 1):
+        for n, ((y0, z0, r0), (y1, z1, r1)) in enumerate(zip(limb, limb[1:])):
+            k.rod(o + (0, s * y0, z0), o + (0, s * y1, z1), r0, yew if n % 2 == 0 else yew_d, sides=6 if k.lod == 0 else 4, r2=r1, jitter=0.03)
+        k.rod(o + (0, s * 8.2, 0.3), o + (0, s * 9.8, 0.25), 1.5, yew_d, sides=6)                      # bound
+        k.rod(o + (0, s * 25.6, -7.3), o + (0, s * 27.2, -6.7), 0.62, horn, sides=5, r2=0.3)              # the nock
+    # Its quiver, hung at the belt by the strap at its mouth, arrows in it.
+    o = tool(28)
+    k.rod(o + (0, -15, 0), o + (0, 1.5, 0), 2.1, LEATHER, sides=8, r2=2.9)
+    k.rod(o + (0, -15.6, 0), o + (0, -14.2, 0), 2.35, LEATHER_D, sides=8)
+    k.ring(o + (0, 1.2, 0), 1, 2.3, 3.25, 0.8, LEATHER_D, n=8)
+    k.rod(o + (0, -7.5, 0), o + (0, -5.5, 0), 2.95, TEAM, sides=8)
+    for n, (x, z, y) in enumerate(((-1.2, 0.6, 6.4), (0.9, 1.0, 7.2), (0.2, -1.2, 6.8), (1.4, -0.6, 5.8), (-0.9, -0.9, 5.4))[:5 if k.lod == 0 else 3]):
+        k.rod(o + (x * 0.8, 0, z * 0.8), o + (x, y, z), 0.28, ash, sides=4)
+        k.beam(o + (x, y - 3.2, z), o + (x, y - 0.3, z), 1.5, 0.25, (224, 216, 200) if n % 2 else (196, 84, 60), w2=1.1)
+        if k.lod == 0: k.beam(o + (x, y - 3.2, z), o + (x, y - 0.3, z), 0.25, 1.5, (224, 216, 200), h2=1.1)
 
 
 MACHINES = {'catapult': catapult, 'battering_ram': battering_ram, 'siege_tower': siege_tower, 'cart': cart, 'pack': pack, 'burden': burden,

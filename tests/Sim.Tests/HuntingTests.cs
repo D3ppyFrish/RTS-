@@ -77,6 +77,34 @@ public class HuntingTests
     }
 
     [Fact]
+    public void WhatAHunterIsAtCanBeSeen()
+    {
+        // For the game to show it: what it stalks, how far it is through taking aim, and that it goes to its kill.
+        var (sim, _, lodge, herd) = Camp();
+        int id = Hunters(sim, lodge, 1)[0];
+        int stalked = 0, longest = 0, whole = 0;
+        bool fetched = false;
+        for (int t = 0; t < 60 * Tps && !fetched; t++)
+        {
+            sim.Step();
+            int i = sim.Units.IndexOf(id);
+            Assert.True(sim.Economy.Hunts(i, out var at));
+            Assert.Same(lodge, at);
+            if (sim.Economy.Stalks(i, out int prey, out int aimed, out int needed))
+            {
+                if (stalked == 0) Assert.Contains(prey, herd.PackIds);
+                (stalked, longest, whole) = (prey, Math.Max(longest, aimed), needed);
+            }
+            fetched = sim.Economy.FetchesKill(i);
+        }
+        Assert.True(fetched, "it goes to what it shot");
+        Assert.Equal(-1, sim.Units.IndexOf(stalked));
+        // The arrow goes on the tick after the last one short of the whole of it.
+        Assert.Equal(whole - 1, longest);
+        Assert.Equal(sim.Content.Building("hunting_lodge").WorkTicks, whole);
+    }
+
+    [Fact]
     public void HuntersLeaveTheLastTwoAndTheHerdGrowsBack()
     {
         var (sim, hall, lodge, herd) = Camp();
