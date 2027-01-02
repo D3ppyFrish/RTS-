@@ -885,6 +885,8 @@ public partial class Main : Node3D
         Detail.DetailedUnits.Trades = !(_args.TryGetValue("trades", out var tradesArg) && tradesArg == "off");
         // --fields=off: farms are bare soil, and their farmers stand at the edge.
         FieldRenderer.On = !(_args.TryGetValue("fields", out var fieldsArg) && fieldsArg == "off");
+        // --posts=off: fishers, foresters, quarrymen and miners stay by the wall of the building they work at.
+        FieldRenderer.Posts = !(_args.TryGetValue("posts", out var postsArg) && postsArg == "off");
         UnitRenderer.LabTradeSeconds = Math.Max(3f, ArgFloat(_args, "lab-trade", UnitRenderer.LabTradeSeconds));
         UnitRenderer.LabFirstTrade = (int)ArgFloat(_args, "lab-first-trade", 0f);
         // --gore=off: no blood on bodies and blades, and nobody limps or holds a wound (the drops and stains stay).
@@ -2284,7 +2286,7 @@ public partial class Main : Node3D
     public void LookAtBody(int unit, float yaw, float pitch, float distance)
     {
         var u = _sim.Units;
-        LookAtBody(new Vector3(u.X[unit].ToFloat(), u.Y[unit], u.Z[unit].ToFloat()) * ChunkMesher.BlockSize, yaw, pitch, distance);
+        LookAtBody((new Vector3(u.X[unit].ToFloat(), u.Y[unit], u.Z[unit].ToFloat()) + FieldRenderer.ShiftOf(u.Id[unit])) * ChunkMesher.BlockSize, yaw, pitch, distance);
     }
 
     /// <summary>The same of somebody standing at <paramref name="feet"/> (metres).</summary>

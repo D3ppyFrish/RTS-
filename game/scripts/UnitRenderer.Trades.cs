@@ -71,11 +71,9 @@ public partial class UnitRenderer
             case UnitJob.Fish:
                 return new(Strike.Fish);
             case UnitJob.Quarry:
-                return sim.Buildings.Get(u.JobTarget[i])?.Def is not { } def ? default
-                    : def.Hunts > 0 ? new(Strike.Jab)
-                    : def.Plants > 0 ? new(Strike.Plant, DetailedUnits.Tool.Trowel)
-                    : def.Shore ? new(Strike.Fish, DetailedUnits.Tool.Rod)
-                    : new(Strike.Pick, DetailedUnits.Tool.Pick);
+                // Out at its post, what it does there now (FieldRenderer.Posts.cs).
+                if (FieldRenderer.WorkOf(u.Id[i]) is { } post) return post.Trade;
+                return sim.Buildings.Get(u.JobTarget[i])?.Def is { } def ? PostTrade(def) : default;
             case UnitJob.Haul:
                 // Only while it has nothing to fetch and the work goes on: at the bench, by the fire, before the shrine.
                 // Someone of the town may be at it already (TownLife.Crafts.cs).
@@ -101,6 +99,12 @@ public partial class UnitRenderer
             _ => new(Strike.Pick, DetailedUnits.Tool.Pick),
         };
     }
+
+    /// <summary>The trade of those who work at a building they bring goods in from: a quarry, a mine, a fishing hut or a forester's lodge (none for the hunters of a lodge).</summary>
+    public static Trade PostTrade(BuildingDef def) => def.Hunts > 0 ? new(Strike.Jab)
+        : def.Plants > 0 ? new(Strike.Plant, DetailedUnits.Tool.Trowel)
+        : def.Shore ? new(Strike.Fish, DetailedUnits.Tool.Rod)
+        : new(Strike.Pick, DetailedUnits.Tool.Pick);
 
     /// <summary>The block a tunneller has before it: of the two its way goes through next, the one still there.</summary>
     private static (int X, int Y, int Z) TunnelFace(Simulation sim, int i)
@@ -223,6 +227,9 @@ public partial class UnitRenderer
             case UnitJob.Quarry when trade.Style == Strike.Fish:
                 if (WaterBy(i) is { } water) mo.WorkAt = new Vector3(water.X, water.Y, water.Z) * bs;
                 break;
+            case UnitJob.Quarry when trade.Style == Strike.Plant:
+                if (FieldRenderer.PlantsAt(u.Id[i]) is { } spot) mo.WorkAt = new Vector3(spot.X, y, spot.Z) * bs;
+                break;
             case UnitJob.Haul when trade.Style == Strike.Dig:
                 mo.Matter = ChunkMesher.ColorOf(BlockType.Coal);
                 break;
@@ -257,7 +264,9 @@ public partial class UnitRenderer
     {
         const int cast = 5;
         var u = _sim.Units;
-        int id = u.Id[i], ux = u.X[i].FloorToInt(), uz = u.Z[i].FloorToInt(), uy = u.Y[i];
+        int id = u.Id[i];
+        var off = FieldRenderer.ShiftOf(id);
+        int ux = Mathf.FloorToInt(u.X[i].ToFloat() + off.X), uz = Mathf.FloorToInt(u.Z[i].ToFloat() + off.Z), uy = Mathf.RoundToInt(u.Y[i] + off.Y);
         if (id >= _waterBesideById.Length) Array.Resize(ref _waterBesideById, Math.Max(id + 1, _waterBesideById.Length * 2));
         ref var known = ref _waterBesideById[id];
         if (known.X == ux && known.Z == uz && known.At != null) return known.At;
@@ -266,14 +275,20 @@ public partial class UnitRenderer
         for (int dz = -cast; dz <= cast; dz++)
             for (int dx = -cast; dx <= cast; dx++)
             {
-                // Nearest to two blocks off: not under its feet.
-                float far = MathF.Abs(MathF.Sqrt(dx * dx + dz * dz) - 2.2f);
+                // Nearest to two or three blocks off, not under its feet, and out from the shore rather than along it.
+                float far = MathF.Abs(MathF.Sqrt(dx * dx + dz * dz) - 2.5f);
                 if (far >= best || !_sim.World.InBounds(ux + dx, 0, uz + dz)) continue;
                 for (int y = uy; y >= Math.Max(0, uy - 4); y--)
                 {
                     var b = _sim.World.Get(ux + dx, y, uz + dz);
                     if (b == BlockType.Air) continue;
-                    if (b == BlockType.Water) (best, found) = (far, new Vector3(ux + dx + 0.5f, y + 0.85f, uz + dz + 0.5f));
+                    if (b != BlockType.Water) break;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int nx = ux + dx + (k switch { 0 => 1, 1 => -1, _ => 0 }), nz = uz + dz + (k switch { 2 => 1, 3 => -1, _ => 0 });
+                        if (_sim.World.InBounds(nx, 0, nz) && _sim.World.Get(nx, y, nz) != BlockType.Water) far += 0.7f;
+                    }
+                    if (far < best) (best, found) = (far, new Vector3(ux + dx + 0.5f, y + 0.85f, uz + dz + 0.5f));
                     break;
                 }
             }

@@ -64,6 +64,11 @@ public partial class FieldRenderer : Node3D
         public int Id, Field, Row = -1, Stroke = int.MinValue, Frame;
         public float X, Z, Along, Pace, FaceX, FaceZ;
         public bool Home, AtWork, Weeds;
+        /// <summary>Out at a post by a building, or on its way back from one (FieldRenderer.Posts.cs): where, the way still to go, and the level it is drawn at.</summary>
+        public bool Posted, Back, Digs;
+        public int PostX, PostZ, Planted = -1, Hp;
+        public float Y, Shy, Look;
+        public readonly List<Vector2> Way = new();
         public Vector3 Shift;
         public UnitRenderer.Trade Trade;
     }
@@ -88,8 +93,8 @@ public partial class FieldRenderer : Node3D
                 if (r.Need == Need.Mow) ripe++;
                 else if (r.Need == Need.Grow) green++;
             }
-        foreach (var h in Hands.Values) if (!h.Home) out_++;
-        return $"fields={_fields.Count} field_hands={out_} most_field_hands={_mostHands} rows_mown={_rowsMown} rows_hoed={_rowsHoed} rows_sown={_rowsSown} wheat_cut={_tuftsCut} rows_ripe={ripe} rows_green={green}";
+        foreach (var h in Hands.Values) if (!h.Home && !h.Posted) out_++;
+        return $"fields={_fields.Count} field_hands={out_} most_field_hands={_mostHands} rows_mown={_rowsMown} rows_hoed={_rowsHoed} rows_sown={_rowsSown} wheat_cut={_tuftsCut} rows_ripe={ripe} rows_green={green} {DescribePosts()}";
     }
 
     public void Init(Simulation sim, FogOfWar fog, Material material)
@@ -138,10 +143,10 @@ public partial class FieldRenderer : Node3D
     /// <summary>A frame: <paramref name="delta"/> in seconds of the match (none while it is paused).</summary>
     public void UpdateFrame(float delta, float alpha)
     {
-        if (!On) return;
+        if (!On && !Posts) return;
         _frame++;
         _now = (_sim.Tick - 1 + alpha) / Simulation.TicksPerSecond;
-        FindFields();
+        if (On) FindFields();
         StepHands(delta, alpha);
         foreach (var f in _fields.Values)
         {
@@ -208,24 +213,37 @@ public partial class FieldRenderer : Node3D
     private void StepHands(float delta, float alpha)
     {
         var u = _sim.Units;
-        int out_ = 0;
+        int out_ = 0, posted = 0;
         for (int i = 0; i < u.Count; i++)
         {
             int id = u.Id[i];
             bool farms = u.Job[i] == UnitJob.Farm && u.Phase[i] == JobPhase.Working && u.Target[i] == 0 && u.Rout[i] == 0 && u.Asleep[i] == 0
                 && _fields.ContainsKey(u.JobTarget[i]) && _fog.Shows(i);
+            // At a fishing hut, a forester's lodge, a quarry or a mine: out at its post (FieldRenderer.Posts.cs).
+            var post = farms ? null : PostOf(i);
             Hand? h = null;
-            if (!farms && (Hands.Count == 0 || !Hands.TryGetValue(id, out h))) continue;
-            float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha), z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha);
-            if (h == null && !Hands.TryGetValue(id, out h)) Hands[id] = h = new Hand { Id = id, X = x, Z = z };
+            if (!farms && post == null && (Hands.Count == 0 || !Hands.TryGetValue(id, out h))) continue;
+            float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha), z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha), y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha);
+            if (h == null && !Hands.TryGetValue(id, out h)) Hands[id] = h = new Hand { Id = id, X = x, Z = z, Y = y, Hp = u.Hp[i] };
             h.Frame = _frame;
             float bx = h.X, bz = h.Z;
+            // One that is struck runs back to where it is struck, and is in no hurry to go out again.
+            if (u.Hp[i] < h.Hp) h.Shy = ShyOf;
+            (h.Hp, h.Shy) = (u.Hp[i], h.Shy - delta);
+            if (h.Posted && (post == null || h.Shy > 0f || h.Field != post.Id)) (h.Posted, h.Back, h.Look) = (false, true, 0f);
             if (farms)
             {
                 out_++;
                 if (h.Home || h.Field != u.JobTarget[i]) Leave(h);
-                (h.Home, h.Field) = (false, u.JobTarget[i]);
+                (h.Home, h.Field, h.Y) = (false, u.JobTarget[i], y);
                 Farm(h, _fields[h.Field], delta, alpha);
+            }
+            else if (post != null && h.Shy <= 0f && Post(h, i, post, delta))
+            {
+                posted++;
+                if (h.Row >= 0) Leave(h);
+                (h.Home, h.Field) = (false, post.Id);
+                Settle(h, delta);
             }
             else
             {
@@ -234,15 +252,25 @@ public partial class FieldRenderer : Node3D
                 (h.Home, h.AtWork) = (true, false);
                 float far = MathF.Sqrt((x - h.X) * (x - h.X) + (z - h.Z) * (z - h.Z));
                 float step = MathF.Max(ComePace, far * 1.6f) * delta;
-                if (far <= step + 0.02f || far > 16f) { Hands.Remove(id); continue; }
-                (h.X, h.Z) = (h.X + (x - h.X) / far * step, h.Z + (z - h.Z) / far * step);
+                if (far <= step + 0.02f && MathF.Abs(y - h.Y) < 0.1f && h.Shy <= 0f || far > 2 * PostReach)
+                {
+                    Hands.Remove(id);
+                    continue;
+                }
+                if (h.Back && WalksBack(h, x, z, far, step, delta)) Settle(h, delta);
+                else
+                {
+                    step = Math.Min(step, far);
+                    if (far > 1e-4f) (h.X, h.Z) = (h.X + (x - h.X) / far * step, h.Z + (z - h.Z) / far * step);
+                    h.Y = Mathf.MoveToward(h.Y, y, 6f * delta);
+                }
             }
-            h.Shift = new Vector3(h.X - x, 0, h.Z - z);
+            h.Shift = new Vector3(h.X - x, h.Y - y, h.Z - z);
             float mx = h.X - bx, mz = h.Z - bz, moved = MathF.Sqrt(mx * mx + mz * mz);
             if (delta > 1e-5f) h.Pace = moved / delta;
             if (!h.AtWork && moved > 1e-4f) (h.FaceX, h.FaceZ) = (mx / moved, mz / moved);
         }
-        _mostHands = Math.Max(_mostHands, out_);
+        (_mostHands, _mostPosted) = (Math.Max(_mostHands, out_), Math.Max(_mostPosted, posted));
         if (Hands.Count == 0) return;
         _gone.Clear();
         foreach (var h in Hands.Values) if (h.Frame != _frame) _gone.Add(h.Id);
@@ -417,9 +445,9 @@ public partial class FieldRenderer : Node3D
         var ridge = new Triangles();
         ridge.Ridge(s, 0.44f * s, 0.11f * s, new Color(1f, 1f, 1f, Flat));
         _ridgeMesh = ridge.Mesh();
-        // The scarecrow: a post and a crossbar with a sack for a head and a straw hat; its shirt by itself, in its owner's colours.
+        // The scarecrow: a post and a crossbar with a sack for a head, straw for hands and a battered hat; its shirt by itself, in its owner's colours.
         var post = new Triangles();
-        Color wood = new(0.42f, 0.29f, 0.17f, Flat), sack = new(0.78f, 0.66f, 0.44f, Flat), straw = new(0.88f, 0.72f, 0.34f, Flat), dark = new(0.16f, 0.12f, 0.09f, Flat), felt = new(0.24f, 0.18f, 0.14f, Flat);
+        Color wood = new(0.42f, 0.29f, 0.17f, Flat), sack = new(0.78f, 0.66f, 0.44f, Flat), straw = new(0.88f, 0.72f, 0.34f, Flat), dark = new(0.16f, 0.12f, 0.09f, Flat), felt = new(0.4f, 0.27f, 0.17f, Flat);
         post.Box(new Vector3(0, 1.0f, 0) * s, new Vector3(0.1f, 2f, 0.1f) * s, wood);
         post.Box(new Vector3(0, 1.62f, 0) * s, new Vector3(2.1f, 0.09f, 0.09f) * s, wood);
         post.Box(new Vector3(0, 2.13f, 0) * s, new Vector3(0.38f, 0.4f, 0.34f) * s, sack);
@@ -427,8 +455,8 @@ public partial class FieldRenderer : Node3D
         post.Box(new Vector3(0.09f, 2.18f, 0.175f) * s, new Vector3(0.07f, 0.07f, 0.02f) * s, dark);
         post.Box(new Vector3(0, 2.03f, 0.175f) * s, new Vector3(0.2f, 0.035f, 0.02f) * s, dark);
         // A battered dark hat, so nobody takes it for one of the farmers.
-        post.Cone(new Vector3(0, 2.29f, 0) * s, 0.5f * s, 0.07f * s, felt);
-        post.Cone(new Vector3(0.02f, 2.32f, 0) * s, 0.24f * s, 0.46f * s, felt);
+        post.Cone(new Vector3(0, 2.29f, 0) * s, 0.38f * s, 0.08f * s, felt);
+        post.Cone(new Vector3(0.02f, 2.32f, 0) * s, 0.25f * s, 0.34f * s, felt);
         for (int side = -1; side <= 1; side += 2)
             for (int k = 0; k < 5; k++)
             {
@@ -537,14 +565,15 @@ public partial class FieldRenderer : Node3D
         _ridgeBuffer.Clear();
         if (Soil(f, sa, sc))
         {
-            var look = new Basis(Vector3.Up, 0.3f + Hash(f.Id, 3, 3) * 0.9f) * new Basis(Vector3.Back, 0.06f);
+            var look = new Basis(Vector3.Up, -0.3f + Hash(f.Id, 3, 3) * 0.7f) * new Basis(Vector3.Back, 0.06f);
             Add(_ridgeBuffer, look, Ground(f, sa, sc, 0f) * s, Colors.White);
         }
         Send(f.Post, _ridgeBuffer);
         if (_ridgeBuffer.Count > 0)
         {
-            var team = UnitRenderer.TeamColors[f.Owner & 7];
-            (_ridgeBuffer[12], _ridgeBuffer[13], _ridgeBuffer[14]) = (team.R * 0.9f, team.G * 0.9f, team.B * 0.9f);
+            // Faded by the sun and the rain.
+            var team = UnitRenderer.TeamColors[f.Owner & 7].Lerp(new Color(0.52f, 0.42f, 0.32f), 0.4f);
+            (_ridgeBuffer[12], _ridgeBuffer[13], _ridgeBuffer[14]) = (team.R, team.G, team.B);
         }
         Send(f.Cloth, _ridgeBuffer);
     }

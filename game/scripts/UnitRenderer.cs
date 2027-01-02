@@ -1123,9 +1123,10 @@ void fragment() {
             // Its nerve going or gone (UnitRenderer.Panic.cs): thrown back a moment as it breaks before it runs.
             float pace = Mathf.Sqrt((cx - px) * (cx - px) + (cz - pz) * (cz - pz)) * Simulation.TicksPerSecond;
             var fright = StepPanic(i, id, defs[u.Def[i]], alpha, delta, down != null || knocked || u.Subdued[i] || u.Asleep[i] > 0 || u.Engulfed[i] != 0 || u.Aboard[i] != 0, ref x, ref z, ref pace);
-            // A farmer out on its row, or on its way there or back (FieldRenderer.cs).
+            // A farmer out on its row or another worker at its post, or on its way there or back (FieldRenderer.cs).
             bool afield = FieldRenderer.OutAt(id, ref x, ref z, ref pace, out float rowX, out float rowZ);
-            float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + DeckUnder(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i], z);
+            float rise = afield ? FieldRenderer.ShiftOf(id).Y : 0f;
+            float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + rise + DeckUnder(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i] + Mathf.RoundToInt(rise), z);
             // Over a chasm opening or closing, it rides the ground down or up.
             y = SpellRenderer.Carried(x, z, u.Y[i], y);
 

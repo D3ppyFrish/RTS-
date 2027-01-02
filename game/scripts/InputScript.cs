@@ -1585,6 +1585,7 @@ public sealed class InputScript
             case "work" when parts.Length > 1:
             {
                 // work BUILDING [N]: the N (1) newest of your workers with nothing to do work at your newest building of that id (in its job, or building it).
+                // work gather|clean|prospect|salvage|repair N X,Z, work ramp N X,Z TOX,TOZ: they do that there instead.
                 if (main.Sim is not { } sim) return true;
                 Rts.Sim.Economy.Building? at = null;
                 foreach (var b in sim.Buildings.All)
@@ -1593,6 +1594,24 @@ public sealed class InputScript
                 for (int i = sim.Units.Count - 1; i >= 0 && crew.Count < Int(parts, 2, 1); i--)
                     if (sim.Units.Owner[i] == PlayerControl.LocalPlayer && sim.Units.Job[i] == Rts.Sim.Units.UnitJob.None
                         && sim.Content.Units[sim.Units.Def[i]].Role == Rts.Sim.Units.UnitRole.Worker) crew.Add(sim.Units.Id[i]);
+                if (parts.Length > 3)
+                {
+                    int me = PlayerControl.LocalPlayer, x = (int)Point(parts[3]).X, z = (int)Point(parts[3]).Y, top = sim.World.SizeY - 1;
+                    var hands = crew.ToArray();
+                    while (top > 0 && sim.World.Get(x, top, z) == BlockType.Air) top--;
+                    int there = sim.Buildings.AtColumn(x, z)?.Id ?? 0;
+                    var to = Point(parts[^1]);
+                    sim.Schedule(sim.Tick, parts[1] switch
+                    {
+                        "gather" => new GatherCommand(me, hands, x, top, z),
+                        "clean" => new CleanCommand(me, hands, x, z),
+                        "prospect" => new ProspectCommand(me, hands, x, z),
+                        "salvage" => new SalvageCommand(me, hands, there),
+                        "repair" => new RepairCommand(me, hands, there),
+                        _ => new RampCommand(me, hands, x, z, (int)to.X, (int)to.Y),
+                    });
+                    return true;
+                }
                 if (at == null) GD.PrintErr($"Input script: no {parts[1]} of yours to work at");
                 else sim.Schedule(sim.Tick, new WorkCommand(PlayerControl.LocalPlayer, crew.ToArray(), at.Id));
                 return true;

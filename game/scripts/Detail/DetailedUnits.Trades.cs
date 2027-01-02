@@ -491,11 +491,18 @@ public partial class DetailedUnits
                 Piece(level, part, hands.Free, root, k * Mathf.SmoothStep(taken, taken + 0.1f, p), Colors.White);
             else if (!again && p >= set && s.SetNext != m.Blow)
             {
-                var at = hands.Free;
+                // Out at the spot where the rules plant it, there; else one here and one there.
+                bool known = m.WorkAt != Vector3.Zero;
+                var at = known ? new Vector3(m.WorkAt.X, pos.Y, m.WorkAt.Z) : hands.Free;
                 at.Y = GroundBy(at, pos) + 2.5f * u * k;
-                int n = Turn(m.Blow, 3);
-                (s.Set[n], s.SetAge[n], s.SetNext) = (at, 0f, m.Blow);
-                _saplingsSet++;
+                int n = known ? 0 : Turn(m.Blow, 3);
+                // A stroke more at the same one only pats it down.
+                if (!known || s.SetAge[0] >= 9f || s.Set[0].DistanceSquaredTo(at) > 0.04f)
+                {
+                    (s.Set[n], s.SetAge[n]) = (at, 0f);
+                    _saplingsSet++;
+                }
+                s.SetNext = m.Blow;
             }
         }
         for (int n = 0; n < 3; n++)
