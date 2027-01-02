@@ -101,7 +101,7 @@ public class HuntingTests
         Assert.Equal(-1, sim.Units.IndexOf(stalked));
         // The arrow goes on the tick after the last one short of the whole of it.
         Assert.Equal(whole - 1, longest);
-        Assert.Equal(sim.Content.Building("hunting_lodge").WorkTicks, whole);
+        Assert.Equal(sim.Economy.QuarryTicks(Settlers, sim.Content.Building("hunting_lodge")), whole);
     }
 
     [Fact]
