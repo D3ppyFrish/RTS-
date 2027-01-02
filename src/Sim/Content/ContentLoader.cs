@@ -898,8 +898,28 @@ public static class ContentLoader
                 o.Error("should be an object: { \"height\": 6, \"low\": 15, \"snatch\": true }");
                 return null;
             }
-            o.Keys("height", "low", "snatch", "ground", "grounded");
+            o.Keys("height", "low", "snatch", "ground", "grounded", "lift");
             int ground = o.Int("ground", 0, 200, 0);
+            LiftDef? lift = null;
+            if (e.TryGetProperty("lift", out var le))
+            {
+                var l = new Obj(_errors, owner.File, "lift", $"{owner.Where}, flies, lift", le);
+                if (le.ValueKind != JsonValueKind.Object)
+                    l.Error("should be an object: { \"most\": 120, \"carry\": 35, \"letGo\": 18, \"fall\": 8, \"pace\": 70, \"rise\": 3 }");
+                else
+                {
+                    l.Keys("most", "carry", "letGo", "fall", "pace", "rise");
+                    lift = new LiftDef
+                    {
+                        Most = l.Int("most", 1, 10000, 120),
+                        CarryTicks = l.Int("carry", 5, 200, 35) * Tps / 10,
+                        LetGo = l.Int("letGo", 1, 10000, 18),
+                        Fall = l.Int("fall", 0, 1000, 8),
+                        Pace = l.Int("pace", 10, 100, 70),
+                        Rise = l.Int("rise", 0, 10, 3),
+                    };
+                }
+            }
             var flight = new FlightDef
             {
                 Height = o.Int("height", 3, 16, 6),
@@ -907,6 +927,7 @@ public static class ContentLoader
                 Snatch = o.Bool("snatch"),
                 Ground = ground,
                 GroundedTicks = o.Int("grounded", 1, 60, 8) * Tps,
+                Lift = lift,
             };
             return flight;
         }

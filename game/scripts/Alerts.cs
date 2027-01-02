@@ -781,6 +781,7 @@ public partial class Alerts : VBoxContainer
                 ? $"{e.Detail} {Many(content.Units[e.Def].Name)} from an eyrie are flying at your town: they come over the walls, so keep archers and towers by your storage"
                 : $"{e.Detail} {Lower(content.Units[e.Def].Name)}s from a war camp are coming to raid your town", AttackColour),
             GameEventKind.Swallowed => ($"An ooze has swallowed one of your {Many(content.Units[e.Def].Name)} whole and is digesting it: kill the ooze to cut it out alive", AttackColour),
+            GameEventKind.Snatched => ($"A {Lower(content.Units[e.Detail].Name)} has snatched your {Lower(content.Units[e.Def].Name)} up into the air: shoot it so it lets go, and keep your soldiers together", AttackColour),
             GameEventKind.SwallowedFreed => ($"Your {Lower(content.Units[e.Def].Name)} was cut out of the ooze alive", GoodColour),
             GameEventKind.BountyPosted => ($"Wanted: a bounty of {e.Detail} gold is posted on a {Lower(content.Units[e.Def].Name)}. Whoever kills it takes the gold, and it grows with the harm it does", BountyColour),
             GameEventKind.BountyClaimed => (e.Detail == e.Player

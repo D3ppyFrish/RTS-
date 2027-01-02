@@ -43,6 +43,8 @@ public sealed partial class CombatSystem
         // A gargoyle's first blow from a dive is a stoop: it knocks its prey down (MonsterSystem.Gargoyles.cs).
         if (b == null && t >= 0 && MonsterSystem.Stooping(U, i, Def(i))) _sim.Monsters.Stooped(i, Def(i), t);
         U.Low[i] = flight.LowTicks;
+        // Talons that lift: a soldier alone is snatched up into the air and carried off (CombatSystem.Talons.cs).
+        if (b == null && t >= 0 && flight.Lift is { } lift && Lift(i, lift, t)) return;
         if (b == null && t >= 0 && flight.Snatch) _sim.Monsters.Snatch(i, t);
     }
 

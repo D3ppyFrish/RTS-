@@ -908,12 +908,15 @@
   // strike, staying down "low" tenths of a second after each blow. They go for workers, carts and stragglers before
   // soldiers in company; a harpy that strikes a worker or cart carrying goods snatches them ("snatch") and flies them home.
   // From the twelfth minute an eyrie more than three strong sends three on a raid of the nearest storage every four
-  // minutes, over the walls (see "raid" on a lair). First guesses for playtesting.
+  // minutes, over the walls (see "raid" on a lair). A soldier on foot with nobody of its side within four columns and
+  // at most "most" hit points is snatched up as the blow lands ("lift"; CombatSystem.Talons.cs), carried "carry" tenths of
+  // a second at "pace" percent, "rise" levels higher, and dropped: "fall" hit points a level beyond three. Hurt by "letGo"
+  // while carrying, a harpy lets go. First guesses for playtesting.
   { "id": "harpy", "name": "Harpy", "role": "monster",
-    "description": "A shrieking bird-woman with storm-grey wings and hooked talons, nesting in eyries on the highest hilltops. Harpies fly over walls and water, out of reach of swords and spears: only archers, towers and spells reach them up there. They dive on workers and stragglers, rake them and climb away, and snatch whatever a worker carries to hoard at the eyrie. From the twelfth minute they raid the nearest storehouse over the walls. Shoot down a laden harpy to get its load back; knock the nest down to clear the eyrie.",
+    "description": "A shrieking bird-woman with storm-grey wings and hooked talons, nesting in eyries on the highest hilltops. Harpies fly over walls and water, out of reach of swords and spears: only archers, towers and spells reach them up there. They dive on workers and stragglers, rake them and climb away, and snatch whatever a worker carries to hoard at the eyrie. A soldier caught alone is seized in their talons, carried up kicking and dropped from a height; shoot the harpy and it lets go, and soldiers who keep together are only raked. From the twelfth minute they raid the nearest storehouse over the walls. Shoot down a laden harpy to get its load back; knock the nest down to clear the eyrie.",
     "speed": 6, "hp": 70, "model": "harpy", "damage": 9, "attackTime": 2.2, "range": 1.5, "sight": 14,
     "attack": "slash", "body": "beast", "armor": { "body": 1 },
-    "flies": { "height": 6, "low": 15, "snatch": true },
+    "flies": { "height": 6, "low": 15, "snatch": true, "lift": { "most": 120, "carry": 35, "letGo": 18, "fall": 8, "pace": 55, "rise": 3 } },
     "lair": { "lore": "The nest of sticks and bones tumbles off the crag and the last of the harpies wheels away shrieking over the hills. Wedged among the bones is everything they snatched: sacks torn open, ingots, gold, a worker's tools, all of it dropped from a height. Caught in the sticks is a long storm-grey pinion, still crackling faintly.",
       "pack": 3, "guard": 14, "leash": 24, "reward": { "food": 60, "iron": 40, "gold": 60 }, "biome": "hills", "count": 2, "totem": "harpy_eyrie",
       "grow": 45, "growTo": 6, "perch": true,
