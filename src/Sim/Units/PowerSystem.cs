@@ -159,6 +159,9 @@ public sealed class PowerSystem
     public int SummonedLeft(int i) =>
         (uint)i < (uint)U.Count && _summoned.TryGetValue(U.Id[i], out long t) ? (int)Math.Max(0, t - _sim.Tick) : 0;
 
+    /// <summary>Unit id was made by something else (a grand spell): it goes back as a power's made do, at <paramref name="until"/>.</summary>
+    internal void Summon(int id, long until) => _summoned[id] = until;
+
     /// <summary>Fills the player's charge (test mode and tests).</summary>
     public void Fill(int player)
     {
