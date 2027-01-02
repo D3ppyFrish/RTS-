@@ -77,16 +77,53 @@ public class ManaTests
         Assert.Equal(BuildingKind.Shrine, shrine.Def.Kind);
         int w = sim.SpawnUnit(P, "worker", 18, 18);
         sim.Schedule(0, new WorkCommand(P, new[] { w }, shrine.Id));
-        int start = sim.Economy.Player(P).Mana;
-        RunUntil(sim, () => sim.Economy.Player(P).Mana == start + 3 * shrine.Def.Mana, 4000, "three crystal channelled");
+        var p = sim.Economy.Player(P);
+        int start = p.Mana, crystal = 0;
+        // What it draws from the ground while the keeper fetches the crystal (and after) is counted apart.
+        RunUntil(sim, () =>
+        {
+            if (shrine.SmeltTicks == shrine.Def.ChannelTicks) crystal++;
+            return crystal == 3 && shrine.SmeltTicks == 0;
+        }, 4000, "three crystal channelled");
         Assert.Equal(0, store.Stock[(int)Good.Crystal]);
         Assert.Equal(0, shrine.Stock[(int)Good.Crystal]);
-        Assert.Equal(3 * shrine.Def.Mana, sim.Economy.Player(P).ManaChannelled);
+        int drawn = p.Mana - start - 3 * shrine.Def.Mana;
+        Assert.True(drawn >= 0 && drawn % shrine.Def.Draw == 0, $"three crystal's mana and whole draws: {drawn} over");
+        Assert.Equal(p.Mana - start, p.ManaChannelled);
         Assert.Equal(UnitJob.Haul, sim.Units.Job[Index(sim, w)]);
-        // Nothing left to channel: the keeper waits by the shrine, and mana stays where it is.
-        sim.Run(200);
+        // Nothing left to channel: the keeper waits by the shrine, and it only draws from the ground.
+        int before = p.Mana;
+        sim.Run(2 * shrine.Def.ChannelTicks);
         Assert.Equal(UnitJob.Haul, sim.Units.Job[Index(sim, w)]);
-        Assert.Equal(start + 3 * shrine.Def.Mana, sim.Economy.Player(P).Mana);
+        Assert.Equal(before + 2 * shrine.Def.Draw, p.Mana);
+    }
+
+    [Fact]
+    public void AShrineWithNoCrystalDrawsALittleManaFromTheGround()
+    {
+        // Issue #749: without crystal from the deep, a shrine still draws a little, keeper or not, so a player who never
+        // finds crystal has some mana coming in; crystal gives over three times as much.
+        var sim = Flat();
+        var shrine = Place(sim, P, "shrine", 24, 10);
+        Assert.True(shrine.Def.Draw > 0);
+        Assert.True(shrine.Def.Mana >= 3 * shrine.Def.Draw, "crystal is still well worth digging");
+        var p = sim.Economy.Player(P);
+        int start = p.Mana;
+        sim.Run(shrine.Def.ChannelTicks - 1);
+        Assert.Equal(start, p.Mana);
+        sim.Run(1);
+        Assert.Equal(start + shrine.Def.Draw, p.Mana);
+        sim.Run(59 * Tps);
+        Assert.Equal(start + 15 * shrine.Def.Draw, p.Mana); // a minute: 15 draws
+        // Crystal comes: it channels that instead, and draws nothing meanwhile.
+        shrine.Stock[(int)Good.Crystal] = 1;
+        int before = p.Mana;
+        sim.Run(shrine.Def.ChannelTicks + 1); // it starts on the crystal the tick it sees it
+        Assert.Equal(before + shrine.Def.Mana, p.Mana);
+
+        // The sanctum draws twice as fast; the Fey's fairy ring draws nothing from the ground (its trees are its mana).
+        Assert.True(sim.Content.Building("sanctum").Draw > 0);
+        Assert.Equal(0, sim.Content.Building("fairy_ring").Draw);
     }
 
     [Fact]
@@ -221,7 +258,8 @@ public class ManaTests
         Assert.Equal(UnitJob.Haul, sim.Units.Job[Index(sim, b)]);
         Assert.Equal(shrine.Id, sim.Units.JobTarget[Index(sim, b)]);
         int start = sim.Economy.Player(P).Mana;
-        RunUntil(sim, () => sim.Economy.Player(P).Mana == start + 2 * shrine.Def.Mana, 60 * Tps, "the crystal channelled");
+        RunUntil(sim, () => sim.Economy.Player(P).Mana >= start + 2 * shrine.Def.Mana && store.Stock[(int)Good.Crystal] + shrine.Stock[(int)Good.Crystal] == 0
+                            && shrine.SmeltTicks == 0, 60 * Tps, "the crystal channelled");
     }
 
     [Fact]

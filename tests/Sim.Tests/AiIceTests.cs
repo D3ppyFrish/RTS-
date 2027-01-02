@@ -80,7 +80,9 @@ public class AiIceTests
         Assert.True(Play(sim, ai, () => sim.Spells.IceBridges.Count > 0, 90 * Tps, log), $"{level}: the water to freeze");
         Assert.Contains(log, e => e.Item2 is IceBridgeCommand);
         Assert.Equal(0, sim.Spells.IceBridges[0].Owner);
-        Assert.True(sim.Economy.Player(0).Mana < EconomySystem.StartingMana, "it paid mana");
+        var p0 = sim.Economy.Player(0);
+        Assert.True(p0.Mana < EconomySystem.StartingMana + p0.ManaChannelled, "it paid mana"); // its shrine draws some in too
+
         Assert.True(Play(sim, ai, () => Across(sim, RiverX1) >= 8, 40 * Tps, log), $"{level}: the wave to walk over: {Across(sim, RiverX1)} across: " + string.Join("; ", ai.Journal.TakeLast(10).Select(j => $"{j.Tick / Tps}s {j.Text}")));
         Assert.Equal(1, ai.IceBridgesFrozen);
         Assert.True(Play(sim, ai, () => !ai.IceCrossingWave, 30 * Tps), $"{level}: the crossing to be done");
