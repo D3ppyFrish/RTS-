@@ -1112,7 +1112,7 @@ public partial class DetailedUnits
 
     /// <summary>The side (-1 or 1 along x) a dying beast goes down on: half of them on each.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static float FallsTo(int id) => Chance(id, 5) > 0.5f ? 1f : -1f;
+    public static float FallsTo(int id) => Chance(id, 5) > 0.5f ? 1f : -1f;
 
     /// <summary>How far a fallen rider that holds something out to its side turns at the waist to lie on its back (radians).</summary>
     private const float RiderOnBack = 1.15f;
@@ -1590,6 +1590,7 @@ public partial class DetailedUnits
             }
             else (note.MouthCount, note.Mouth) = (1, Jaws(b.Head, b.Skull, b.Nose, turn, joint));
             note.Perch = at + root.Of(waist + fore.Of(b.Perch - b.Waist));
+            note.Middle = at + root.Of(waist);
             note.Yoke = at + root.Of(waist + fore.Of(Yoke - b.Waist));
             // A pack lies along the whole back, and so between the turns of its two ends.
             var back = M3.Identity;

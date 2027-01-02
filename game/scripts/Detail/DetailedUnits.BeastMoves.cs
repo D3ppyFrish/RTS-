@@ -451,4 +451,12 @@ public partial class DetailedUnits
         at = drawn ? puppet!.Perch : default;
         return drawn;
     }
+
+    /// <summary>Where the middle of beast <paramref name="id"/>'s body was when it (or what is left of it) was drawn on its bones, this frame or the last; false for one not drawn so.</summary>
+    public bool MiddleOf(int id, out Vector3 at)
+    {
+        bool drawn = _puppets.TryGetValue(id, out var puppet) && puppet.MouthsFrame >= _frameNo - 1;
+        at = drawn ? puppet!.Middle : default;
+        return drawn;
+    }
 }

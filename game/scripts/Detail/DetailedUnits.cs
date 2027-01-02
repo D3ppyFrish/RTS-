@@ -79,6 +79,8 @@ public enum Strike
     Chisel,
     /// <summary>A shrine's keeper before it: arms lifted, and a bow.</summary>
     Pray,
+    /// <summary>A hunter after its game: stalking it bent low, its bow drawn and loosed (see <c>DetailedUnits.Hunting.cs</c>).</summary>
+    Hunt,
 }
 
 /// <summary>

@@ -18,16 +18,23 @@ namespace Rts.Game.Detail;
 public partial class DetailedUnits
 {
     /// <summary>What one on two legs carries, by how it is carried.</summary>
-    public enum Burden { None, Log, Boards, Sack, Basket, Block, Ingots }
+    public enum Burden { None, Log, Boards, Sack, Basket, Block, Ingots, Game }
 
     /// <summary>The model of all of them (scripts/restyle/machines.py's burden: the basket, then a part for each of the rest and for what is in the basket).</summary>
     private const string BurdenModel = "burden";
 
     /// <summary>Which of the model's loads (see <see cref="Machine.Loads"/>) a burden is; for a basket, what is in it.</summary>
-    private static int LoadOf(Burden b) => b switch { Burden.Log => 0, Burden.Boards => 1, Burden.Sack => 2, Burden.Basket => 3, Burden.Block => 4, _ => 5 };
+    private static int LoadOf(Burden b) => b switch { Burden.Log => 0, Burden.Boards => 1, Burden.Sack => 2, Burden.Basket => 3, Burden.Block => 4, Burden.Ingots => 5, _ => 6 };
+    private const int BurdenLoads = 7;
 
     /// <summary>How long (seconds) it takes to lift something onto the shoulder and to lay it by, and to be rid of one thrown off at the store.</summary>
     private const float LiftSeconds = 0.5f, LaySeconds = 0.42f, ThrownSeconds = 0.55f;
+
+    /// <summary>How long it takes to get a deer up over the shoulders, and how much of that (0..1) it stoops to where the deer fell before it has hold of it.</summary>
+    public const float GameSeconds = 1.05f, GameHold = 0.34f;
+
+    /// <summary>How much bigger than one borne a deer is as it lies where it fell.</summary>
+    private const float GameFell = 1.45f;
 
     /// <summary>What one carries, as last drawn.</summary>
     private sealed class BurdenState
@@ -39,7 +46,7 @@ public partial class DetailedUnits
         /// <summary>Lying on the ground, left alone: where, and the way it lies.</summary>
         public bool Resting;
         public Vector3 Rest;
-        public float RestYaw;
+        public float RestYaw, RestOver;
         /// <summary>How far each hand is on it, and where on it they go, from the bearer's feet in its own frame.</summary>
         public float HoldFree, HoldWeapon;
         public Vector3 GripFree, GripWeapon;
@@ -66,7 +73,7 @@ public partial class DetailedUnits
 
     // What they were seen doing (for scripted tests).
     private int _burdensNow, _burdens, _lifted, _laidBy, _thrownOff, _letFall;
-    private readonly int[] _borne = new int[7];
+    private readonly int[] _borne = new int[BurdenLoads + 1];
 
     /// <summary>
     /// For scripted tests: the goods carried on foot drawn in the last frame; and since the start those lifted, laid by for
@@ -74,14 +81,14 @@ public partial class DetailedUnits
     /// </summary>
     public string DescribeBurdens() =>
         $"burdens={_burdens} burdens_lifted={_lifted} burdens_laid_by={_laidBy} burdens_thrown={_thrownOff} burdens_dropped={_letFall} "
-        + $"logs_borne={_borne[1]} boards_borne={_borne[2]} sacks_borne={_borne[3]} baskets_borne={_borne[4]} blocks_borne={_borne[5]} ingots_borne={_borne[6]}";
+        + $"logs_borne={_borne[1]} boards_borne={_borne[2]} sacks_borne={_borne[3]} baskets_borne={_borne[4]} blocks_borne={_borne[5]} ingots_borne={_borne[6]} deer_borne={_borne[7]}";
 
     private void BeginBurdens() => (_burdens, _burdensNow) = (_burdensNow, 0);
 
     /// <summary>Whether <paramref name="model"/> this far (squared, metres) from the camera shows what it carries in its hands and on its back; a plain box does where it does not.</summary>
     public bool Carries(string model, float distanceSquared) =>
         Sculpted.Machines && RigOf(model) is { Skel: { Rider: < 0 } sk } rig && sk.HasArm[0] && sk.HasArm[1] && sk.Chest >= 0
-        && LevelAt(rig, distanceSquared) is { Skinned: true } && RigOf(BurdenModel) is { Machine.Loads.Length: 6 };
+        && LevelAt(rig, distanceSquared) is { Skinned: true } && RigOf(BurdenModel) is { Machine.Loads.Length: BurdenLoads };
 
     /// <summary>Whether <paramref name="kind"/> is carried in both arms before the body, and whether it is worn on the back.</summary>
     private static bool Before(Skel sk, Burden kind) => kind is Burden.Block or Burden.Ingots || sk.Winged && kind != Burden.None;
@@ -96,7 +103,7 @@ public partial class DetailedUnits
         if (!Sculpted.Machines || m.Burden == Burden.None && m.Death == null) return false;
         var s = _puppets.TryGetValue(id, out var puppet) && puppet.Frame >= _frameNo - 1 ? puppet.Burden : null;
         var kind = s?.Kind ?? m.Burden;
-        if (kind == Burden.None || Worn(sk, kind) || !Before(sk, kind) && sk.Item[1 - sk.Weapon] != Held.Rod) return false;
+        if (kind == Burden.None || Worn(sk, kind) || kind != Burden.Game && !Before(sk, kind) && sk.Item[1 - sk.Weapon] != Held.Rod) return false;
         return s != null ? !s.Resting : !m.LaidBy;
     }
 
@@ -126,6 +133,7 @@ public partial class DetailedUnits
                 Burden.Log or Burden.Boards => (hold + new Vector3(0f, -1f * q, 5.5f * q), 8f, -1.2f, 1f),
                 Burden.Sack => (hold + new Vector3(0f, 13f * q, 9f * q), 7f, -19f, 1.5f),
                 Burden.Basket => (hold, 8.5f, -3f, 9f),
+                Burden.Game => (hold + new Vector3(0f, 1f * q, 9f * q), 9f, -2f, 2f),
                 _ => (hold, 8.6f, -4.5f, 6f),
             };
             (free, weapon) = (at + new Vector3(x * wide, under, ahead) * q, at + new Vector3(-x * wide, under, ahead) * q);
@@ -137,6 +145,11 @@ public partial class DetailedUnits
                 // Behind the shoulder, its cord in the hand before it.
                 free = weapon = new Vector3(top.X - x * 2f * q, top.Y - 5f * q, Math.Max(top.Z, sk.Breast.Z) + 4f * q);
                 return new Vector3(Mix(sk.Neck.X, top.X, 0.5f), top.Y - 1f * q, sk.BackZ - 7.5f * q);
+            case Burden.Game:
+                // Over both shoulders behind the neck, a hand on its legs before each.
+                var nape = new Vector3(sk.Neck.X, sk.Neck.Y - 3f * q, Math.Min(sk.Neck.Z - 3.5f * q, sk.BackZ + 5f * q));
+                (free, weapon) = (nape + new Vector3(x * 10.5f, -10f, 11f) * q, nape + new Vector3(-x * 10.5f, -10f, 11f) * q);
+                return nape;
             case Burden.Basket:
                 // The hand at the strap.
                 free = weapon = new Vector3(Mix(sk.Neck.X, top.X, 0.75f), sk.Neck.Y - 11f * q, sk.Breast.Z + 2.5f * q);
@@ -151,7 +164,7 @@ public partial class DetailedUnits
     }
 
     /// <summary>How high its own place is over the ground when <paramref name="kind"/> stands on it, and when it lies there dropped.</summary>
-    private static float StandsAt(Burden kind) => kind switch { Burden.Sack => 25.5f, Burden.Basket => 16f, Burden.Block => 6.5f, Burden.Ingots => 6f, _ => 0f };
+    private static float StandsAt(Burden kind) => kind switch { Burden.Sack => 25.5f, Burden.Basket => 16f, Burden.Block => 6.5f, Burden.Ingots => 6f, Burden.Game => 5f, _ => 0f };
 
     /// <summary>
     /// Steps what the unit drawn as <paramref name="puppet"/> carries, and bends the pose it aims for
@@ -208,7 +221,7 @@ public partial class DetailedUnits
                 else
                 {
                     bool up = s.Up > 0.3f;
-                    LetGo(s, k, thrown: true, up ? moved * 0.4f + root.Of(0f, 1.3f, 1.7f) : Vector3.Zero, id);
+                    LetGo(s, k, thrown: true, !up ? Vector3.Zero : moved * 0.4f + (s.Kind == Burden.Game ? root.Of(x * 1.1f, 1.7f, 1.5f) : root.Of(0f, 1.3f, 1.7f)), id);
                     if (up) (s.Heaved, _thrownOff) = (0f, _thrownOff + 1);
                     s.Kind = Burden.None;
                 }
@@ -217,7 +230,8 @@ public partial class DetailedUnits
             if (s.Kind == Burden.None && wants != Burden.None)
             {
                 (s.Kind, s.Amount, s.Up, s.On, s.Resting) = (wants, wants == Burden.Basket ? 0f : m.Load, 0f, 0f, false);
-                (s.Rest, s.RestYaw) = (before, yaw + x * 0.5f);
+                // A kill from where it fell.
+                (s.Rest, s.RestYaw, s.RestOver) = wants == Burden.Game && m.Hunt.Kill != Vector3.Zero ? (m.Hunt.Kill, m.Hunt.KillYaw, m.Hunt.KillOver) : (before, yaw + x * 0.5f, 0f);
                 _borne[(int)wants]++;
                 if (!Worn(sk, wants)) _lifted++;
             }
@@ -239,14 +253,14 @@ public partial class DetailedUnits
                 else
                 {
                     if (s.Resting) (s.Resting, _lifted) = (false, _lifted + 1);
-                    s.Up = Math.Min(1f, s.Up + dt / LiftSeconds);
+                    s.Up = Math.Min(1f, s.Up + dt / (s.Kind == Burden.Game ? GameSeconds : LiftSeconds));
                     // Scooped up in passing if it is on its way already.
-                    if (s.Up < 1f) s.Rest = s.Rest.Lerp(before, 1f - MathF.Exp(-9f * dt));
+                    if (s.Up < 1f && s.Kind != Burden.Game) s.Rest = s.Rest.Lerp(before, 1f - MathF.Exp(-9f * dt));
                 }
             }
             StepLoose(s, k, pos, dt);
             // Both hands to it as it is lifted and laid down; carried, the free one, or both for what is in its arms.
-            bool stooping = s.Kind != Burden.None && !Worn(sk, s.Kind) && !s.Resting && s.Up < 1f, both = Before(sk, s.Kind);
+            bool stooping = s.Kind != Burden.None && !Worn(sk, s.Kind) && !s.Resting && s.Up < 1f, both = Before(sk, s.Kind) || s.Kind == Burden.Game;
             float free = s.Kind == Burden.None || s.Resting ? 0f
                 : Worn(sk, s.Kind) ? sk.Item[1 - sk.Weapon] == Held.Nothing && !m.AtWork ? 0.9f * Math.Clamp(m.Stride, 0f, 1f) * Seg(s.Amount, 0.2f, 0.5f) : 0f
                 : 1f;
@@ -276,6 +290,17 @@ public partial class DetailedUnits
                 j.Y -= 0.05f * leg * w;
                 j.Roll += 0.05f * MathF.Sin(phase) * walk * w;
             }
+            else if (s.Kind == Burden.Game)
+            {
+                // Bowed under it, its head thrust out from beneath, its feet wide, and a heave from side to side as it goes.
+                j.Lean += (0.20f + 0.07f * walk) * w;
+                j.Nod -= 0.16f * w;
+                j.Y -= 0.07f * leg * w;
+                j.FootAX += 0.07f * leg * w;
+                j.FootBX += 0.07f * leg * w;
+                j.Roll += 0.07f * MathF.Sin(phase) * walk * w;
+                j.X += 0.03f * leg * MathF.Sin(phase) * walk * w;
+            }
             else if (s.Kind == Burden.Sack)
             {
                 j.Lean += 0.20f * w;
@@ -293,7 +318,7 @@ public partial class DetailedUnits
                 j.Y -= 0.04f * leg * w;
             }
             // Bent down to it.
-            float bend = worn || s.Resting ? 0f : 1f - Seg(s.Up, 0.15f, 0.8f);
+            float bend = worn || s.Resting ? 0f : s.Kind == Burden.Game ? 1f - Seg(s.Up, GameHold, 0.9f) : 1f - Seg(s.Up, 0.15f, 0.8f);
             if (bend > 0f)
             {
                 bend = Ease(bend);
@@ -325,7 +350,7 @@ public partial class DetailedUnits
     };
 
     /// <summary>How big goods of <paramref name="kind"/> are for how much of them there is (0..1).</summary>
-    private static float SizeOf(Burden kind, float amount) => kind == Burden.Basket ? 1f : kind is Burden.Block or Burden.Ingots ? 0.86f + 0.14f * amount : 0.74f + 0.26f * amount;
+    private static float SizeOf(Burden kind, float amount) => kind is Burden.Basket or Burden.Game ? 1f : kind is Burden.Block or Burden.Ingots ? 0.86f + 0.14f * amount : 0.74f + 0.26f * amount;
 
     /// <summary>Steps the goods it let go of: down onto the ground, where those thrown off at a store are taken in at once.</summary>
     private void StepLoose(BurdenState s, float k, Vector3 pos, float dt)
@@ -387,7 +412,7 @@ public partial class DetailedUnits
     private void AddBurden(Skel sk, Level bearer, Puppet puppet, in Motion m, in Hands hands, Vector3 pos, float yaw, Color team, bool again)
     {
         var s = puppet.Burden!;
-        if (!bearer.Skinned || RigOf(BurdenModel) is not { Machine: { Loads.Length: 6 } c } rig || (bearer.Near ? rig.Levels[0] : rig.Levels[1]) is not { Skinned: true } level) return;
+        if (!bearer.Skinned || RigOf(BurdenModel) is not { Machine: { Loads.Length: BurdenLoads } c } rig || (bearer.Near ? rig.Levels[0] : rig.Levels[1]) is not { Skinned: true } level) return;
         float k = SizeFor(sk), u = Sculpt.UnitSize;
         if (s.Loose is { } l)
         {
@@ -431,16 +456,33 @@ public partial class DetailedUnits
             turn.TurnY(x * 0.07f);
             turn.TurnX(-0.07f + 0.035f * sway);
         }
-        float e = Ease(Seg(s.Up, 0.12f, 1f));
+        bool game = kind == Burden.Game;
+        // Still what fell there (UnitRenderer.Hunters.cs), until it has hold of it.
+        if (game && s.Up < GameHold && !s.Resting && m.Hunt.Kill != Vector3.Zero)
+        {
+            var fell = m.Hunt.Kill;
+            if (!again) s.GripFree = s.GripWeapon = root.T().Of(new Vector3(fell.X, GroundBy(fell, pos) + 6f * k * u, fell.Z) - pos);
+            return;
+        }
+        float e = Ease(Seg(s.Up, game ? GameHold : 0.12f, 1f));
         if (e < 1f)
         {
             // On the ground, or on its way between that and there: up before the body, and over onto the shoulder.
             var lies = s.Rest;
             lies.Y = GroundBy(lies, pos) + StandsAt(kind) * u * k * SizeOf(kind, s.Amount);
             float over = MathF.Sin(MathF.PI * e);
-            at = lies.Lerp(at, e) + root.Of(0f, 3f * over * k * u, 8f * over * k * u);
+            // (A deer, swung up past one shoulder and over the head.)
+            at = lies.Lerp(at, e) + (game ? root.Of(x * 7f * over * k * u, 13f * over * k * u, 9f * over * k * u) : root.Of(0f, 3f * over * k * u, 8f * over * k * u));
             var lying = M3.Heading(s.RestYaw);
-            turn = Between(in lying, in turn, e);
+            if (game)
+            {
+                // Brought round level before its breast first, legs to the ground, and from there up and over.
+                float round = Math.Min(1f, e * 2f);
+                lying = M3.Heading(Mathf.LerpAngle(s.RestYaw, yaw, round));
+                lying.TurnX(s.RestOver * (1f - 0.7f * round));
+                turn = Between(in lying, in turn, Math.Max(0f, e * 2f - 1f));
+            }
+            else turn = Between(in lying, in turn, e);
         }
         if (!again)
         {
@@ -448,8 +490,10 @@ public partial class DetailedUnits
             // Where the hands take hold, turned with it.
             var home = BorneAt(sk, kind, k, out _, out _);
             var frame = Between(in root, in turn, before ? 0f : 1f);
-            (s.GripFree, s.GripWeapon) = (root.T().Of(at + frame.Of(free - home) - pos), root.T().Of(at + frame.Of((before ? weapon : home + new Vector3(0f, 0f, -6f * k * u)) - home) - pos));
+            (s.GripFree, s.GripWeapon) = (root.T().Of(at + frame.Of(free - home) - pos), root.T().Of(at + frame.Of((before || game ? weapon : home + new Vector3(0f, 0f, -6f * k * u)) - home) - pos));
         }
+        // (A deer as big as it was where it fell, and only as big as a man can bear by the time it is up.)
+        if (game && e < 1f) k *= Mix(GameFell, 1f, e);
         Goods(level, c, kind, at, turn, k * (worn ? 0.3f + 0.7f * Math.Clamp(s.On, 0f, 1f) : SizeOf(kind, s.Amount)), s.Amount, s.Color, team);
         if (m.Death != null) return;
         if (kind == Burden.Sack && !before && s.Up > 0.7f)

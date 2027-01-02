@@ -186,6 +186,31 @@ public sealed partial class EconomySystem
         SetPhase(i, JobPhase.ToWork);
     }
 
+    /// <summary>
+    /// Whether hunter i is stalking game now: what (<paramref name="prey"/>, a unit's id), and how long (ticks) it has taken
+    /// aim at it (<paramref name="aimed"/>) of the time that takes it (<paramref name="needed"/>), 0 until it is within
+    /// shot. Changes nothing: it is for showing the hunt.
+    /// </summary>
+    public bool Stalks(int i, out int prey, out int aimed, out int needed)
+    {
+        prey = aimed = needed = 0;
+        if (!Hunts(i, out var lodge) || U.Phase[i] != JobPhase.Working || U.JobMisses[i] != Stalking) return false;
+        (prey, aimed, needed) = (U.JobX[i], U.JobTimer[i], ByWork(i, QuarryTicks(U.Owner[i], lodge.Def)));
+        return true;
+    }
+
+    /// <summary>Whether hunter i is on its way to the game it shot (for showing the hunt).</summary>
+    public bool FetchesKill(int i) => Hunts(i, out _) && U.Phase[i] == JobPhase.Working && U.JobMisses[i] == ToKill;
+
+    /// <summary>Whether unit i works a hunter's <paramref name="lodge"/>.</summary>
+    public bool Hunts(int i, out Building lodge)
+    {
+        lodge = null!;
+        if (U.Job[i] != UnitJob.Quarry || Buildings.Get(U.JobTarget[i]) is not { Def.Hunts: > 0 } at) return false;
+        lodge = at;
+        return true;
+    }
+
     /// <summary>The wild game within the lodge's reach now (for the game's panel).</summary>
     public int GameInReach(Building lodge)
     {
