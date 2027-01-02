@@ -56,7 +56,7 @@ public partial class UnitRenderer
     private Doing[] _doingById = new Doing[256];
     private readonly List<int> _finders = new();
     private int _boundUp, _torchesThrown, _doorsKicked, _stonesTurned, _findsShown, _pastimes, _toAttention;
-    private int _bandagedNow, _bandagedMost, _torchesNow, _torchesMost, _duckingNow, _duckingMost, _atEaseNow, _atEaseMost, _searchingNow, _searchingMost;
+    private int _bindingNow, _bandagedNow, _bandagedMost, _torchesNow, _torchesMost, _duckingNow, _duckingMost, _atEaseNow, _atEaseMost, _searchingNow, _searchingMost;
 
     /// <summary>This frame's moments: what, whose (its id), where its feet are, which way it faces, what it is aimed at, and how big it is.</summary>
     public readonly List<(ChoreMoment What, int Id, Vector3 At, Vector3 Way, Vector3 To, float Size)> ChoreMoments = new();
@@ -78,27 +78,28 @@ public partial class UnitRenderer
     /// <summary>One of <see cref="DescribeChores"/>'s counts by a short name, for a script to wait on.</summary>
     public int ChoreSeen(string what) => what switch
     {
-        "bound" => _boundUp, "bandaged" => _bandagedNow, "torches" => _torchesNow, "thrown" => _torchesThrown, "kicked" => _doorsKicked, "searching" => _searchingNow, "stones" => _stonesTurned,
+        "binding" => _bindingNow, "bound" => _boundUp, "bandaged" => _bandagedNow, "torches" => _torchesNow, "thrown" => _torchesThrown, "kicked" => _doorsKicked, "searching" => _searchingNow, "stones" => _stonesTurned,
         "found" => _findsShown, "ducking" => _duckingNow, "ease" => _atEaseNow, "attention" => _toAttention, _ => 0,
     };
 
-    /// <summary>A unit at it now (by id), for a script's camera: binding, torch, hurl, kick, search, found, duck, ease.</summary>
+    /// <summary>The unit furthest into it now (its index), for a script's camera: binding, torch, hurl, kick, search, found, duck, ease.</summary>
     public int ChoreUnit(string what)
     {
         var u = _sim.Units;
+        var (best, most) = (-1, 0.2f);
         for (int i = 0; i < u.Count; i++)
         {
             int id = u.Id[i];
             if (id >= _doingById.Length || _doingById[id].Frame < _frame - 2) continue;
             ref var d = ref _doingById[id];
-            if (what switch
-                {
-                    "bind" => d.Bind > 0.9f, "bandaged" => d.Bound != 0 && d.Bind <= 0f, "torch" => d.Torch > 0.9f, "hurl" => d.Hurl > 0f, "kick" => d.KickAt > 0.9f, "search" => d.Search > 0.9f,
-                    "found" => d.Found > 0.5f, "duck" => d.Duck > 0.9f, "talk" => d.Act == Pastime.Talk && d.Timer > 0.6f, "whet" => d.Act == Pastime.Whet && d.Timer > 0.6f, "drink" => d.Act == Pastime.Drink && d.Timer > 0.6f,
-                    "watch" => d.Act == Pastime.Watch && d.Timer > 0.6f, "stretch" => d.Act == Pastime.Stretch && d.Timer > 0.6f, _ => d.Act != Pastime.None,
-                }) return i;
+            float far = what switch
+            {
+                "bind" => d.Bind, "bandaged" => d.Bound != 0 && d.Bind <= 0f ? 1f : 0f, "torch" => d.Torch, "hurl" => d.Hurl > 0f ? 1f : 0f, "kick" => d.KickAt, "search" => d.Search,
+                "found" => d.Found, "duck" => d.Duck, "ease" => d.Act != Pastime.None ? d.Timer : 0f, _ => string.Equals(d.Act.ToString(), what, StringComparison.OrdinalIgnoreCase) ? d.Timer : 0f,
+            };
+            if (far > most) (best, most) = (i, far);
         }
-        return -1;
+        return best;
     }
 
     /// <summary>Before the units are drawn: nothing seen of any yet this frame, and who has just found what a ruin held.</summary>
@@ -106,7 +107,7 @@ public partial class UnitRenderer
     {
         ChoreMoments.Clear();
         HeldThings.Clear();
-        (_bandagedNow, _torchesNow, _duckingNow, _atEaseNow, _searchingNow) = (0, 0, 0, 0, 0);
+        (_bindingNow, _bandagedNow, _torchesNow, _duckingNow, _atEaseNow, _searchingNow) = (0, 0, 0, 0, 0, 0);
         _finders.Clear();
         if (!Chores) return;
         for (int k = _torchesUp.Count - 1; k >= 0; k--)
@@ -227,6 +228,7 @@ public partial class UnitRenderer
         else if (!d.Binds && d.Bind <= 0f && worst >= 0 && idle && quiet > 3 * Simulation.TicksPerSecond && d.Still > 0.8f + (id * 37 % 23) * 0.1f)
             (d.Binds, d.Part, d.Wound) = (true, (BodyPart)worst, 0f);
         d.Bind = Mathf.MoveToward(d.Bind, d.Binds ? 1f : 0f, delta * 2.4f);
+        if (d.Bind > 0.5f) _bindingNow++;
         if (d.Binds && d.Bind > 0.8f)
         {
             float was = d.Wound;
@@ -237,7 +239,8 @@ public partial class UnitRenderer
                 _boundUp++;
                 Chored(ChoreMoment.Tied, id, at, ahead, at, size);
             }
-            if (d.Wound >= 2f) (d.Wound, d.Binds) = (2f, false);
+            // Another of its wounds to see to: on with that, still on its knee.
+            if (d.Wound >= 2f) (d.Part, d.Wound, d.Binds) = worst >= 0 ? ((BodyPart)worst, 0f, true) : (d.Part, 2f, false);
         }
         if (d.Bind > 0.5f && d.Wound < 1.3f) Holds(HeldThing.Linen, id, Math.Clamp(d.Wound, 0f, 1f), ahead, size, part: d.Part, weapon: _detail.WorksWithWeaponHand(model, id, d.Part == BodyPart.Arms));
         for (int p = 0; p < Body.Parts; p++)

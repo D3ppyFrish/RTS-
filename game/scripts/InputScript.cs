@@ -936,7 +936,7 @@ public sealed class InputScript
             }
             case "untilchore":
             {
-                // untilchore bound|bandaged|torches|thrown|kicked|searching|stones|found|ducking|ease|attention [N [FRAMES]]: until so many
+                // untilchore binding|bound|bandaged|torches|thrown|kicked|searching|stones|found|ducking|ease|attention [N [FRAMES]]: until so many
                 // of what soldiers do between fights has been seen, or are at it now (UnitRenderer.Chores.cs), giving up after FRAMES frames.
                 string what = parts.Length > 1 ? parts[1] : "bound";
                 int want = Int(parts, 2, 1);
