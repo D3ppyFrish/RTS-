@@ -301,6 +301,9 @@ public partial class Main : Node3D
     private CorruptionRenderer _corruptionRenderer = null!;
     private IceRenderer _iceRenderer = null!;
     private SmokeRenderer _smokeRenderer = null!;
+    private LocustRenderer _locustRenderer = null!;
+    /// <summary>The locust swarm's look, for scripted checks.</summary>
+    public static LocustRenderer? Locusts { get; private set; }
     private SiegeRenderer _siegeRenderer = null!;
     private ItemRenderer _itemRenderer = null!;
     private PenRenderer _penRenderer = null!;
@@ -996,6 +999,10 @@ public partial class Main : Node3D
         _smokeRenderer = new SmokeRenderer();
         _match.AddChild(_smokeRenderer);
         _smokeRenderer.Init(_sim, _fog);
+        _locustRenderer = new LocustRenderer();
+        _match.AddChild(_locustRenderer);
+        _locustRenderer.Init(_sim, _fog);
+        Locusts = _locustRenderer;
         _siegeRenderer = new SiegeRenderer();
         _match.AddChild(_siegeRenderer);
         _siegeRenderer.Init(_sim, _fog, _rig);
@@ -1347,6 +1354,8 @@ public partial class Main : Node3D
         Part("ice");
         _smokeRenderer.UpdateFrame();
         Part("smoke");
+        _locustRenderer.UpdateFrame((float)delta, alpha);
+        Part("locust");
         _siegeRenderer.UpdateFrame((float)delta);
         Part("siege");
         _itemRenderer.UpdateFrame((float)delta);
@@ -2143,6 +2152,7 @@ public partial class Main : Node3D
         _corruptionRenderer.Material.SetShaderParameter("slice_y", y);
         _iceRenderer.Material.SetShaderParameter("slice_y", y);
         _smokeRenderer.Material.SetShaderParameter("slice_y", y);
+        _locustRenderer.Material.SetShaderParameter("slice_y", y);
         _siegeRenderer.SetSlice(y);
         _itemRenderer.SetSlice(y);
         _ambience.SetSlice(y);

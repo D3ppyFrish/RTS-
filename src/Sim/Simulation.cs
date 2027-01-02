@@ -963,6 +963,7 @@ public sealed class Simulation
             case CaveInCommand cv: Combat.Apply(cv); break;
             case FairyPathCommand fp: Combat.Apply(fp); break;
             case RingBellCommand rb: Combat.Apply(rb); break;
+            case HarvestEarlyCommand he: Happenings.Apply(he); break;
             case PenCommand pn: ApplyPen(pn); break;
             case StampedeCommand sd: Combat.Apply(sd); break;
             case GazeCommand gz: Economy.Apply(gz); break;

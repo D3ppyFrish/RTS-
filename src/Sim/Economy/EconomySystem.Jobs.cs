@@ -308,6 +308,8 @@ public sealed partial class EconomySystem
             SetPhase(i, JobPhase.ToWork);
             return;
         }
+        // A field stripped by locusts, or harvested early, has nothing on it to bring in until it grows again.
+        if (farm.Bare(_sim.Tick)) return;
         // Wet fields grow more; a Farm town's fields faster (EconomySystem.Specialities.cs).
         if (++u.JobTimer[i] < ByWork(i, FarmTicks * 100 / _sim.Conditions.FieldPercent * 100 / (100 + farm.TownBonus))) return;
         AddCarry(i, Good.Food, FarmYieldOf(u.Owner[i]));

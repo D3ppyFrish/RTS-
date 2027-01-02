@@ -73,8 +73,49 @@ public sealed class WorldEvent
     public IReadOnlyList<(int X, int Y, int Z, BlockType Block)> Lode => LodeBlocks;
     internal readonly List<(int X, int Y, int Z, BlockType Block)> LodeBlocks = new();
 
+    /// <summary>A locust swarm: the cloud's middle, in 64ths of a block (see <c>WorldEventSystem.Locusts.cs</c>).</summary>
+    public int Swarm64X { get; internal set; } = -1;
+    public int Swarm64Z { get; internal set; } = -1;
+    /// <summary>A locust swarm: the column under the cloud's middle.</summary>
+    public int SwarmX => Swarm64X >> 6;
+    public int SwarmZ => Swarm64Z >> 6;
+    /// <summary>A locust swarm: what is left of it for fire to burn away (it grows as it feeds); 0 once burned away.</summary>
+    public int Strength { get; internal set; }
+    /// <summary>A locust swarm: the field (building id) it is making for or settled on, or -1.</summary>
+    public int Target { get; internal set; } = -1;
+    /// <summary>A locust swarm: the player whose field it last made for (told when it turns to a new player's), or -1.</summary>
+    public int HeadedFor { get; internal set; } = -1;
+    /// <summary>A locust swarm: ticks it has fed on its field so far (it is stripped at <see cref="WorldEventSystem.FeedTicks"/>).</summary>
+    public int Feeding { get; internal set; }
+    /// <summary>A locust swarm: fields it has stripped.</summary>
+    public int Fields { get; internal set; }
+    /// <summary>A locust swarm: berry bushes and saplings it has eaten.</summary>
+    public int Bushes { get; internal set; }
+    /// <summary>A locust swarm: seconds in a row it has had no field to make for.</summary>
+    public int Lost { get; internal set; }
+    /// <summary>A locust swarm: true while smoke or fire is driving it off.</summary>
+    public bool Smoked { get; internal set; }
+    /// <summary>A locust swarm: how it ended (see <see cref="SwarmEnd"/>), or <see cref="SwarmEnd.None"/> while it lasts.</summary>
+    public SwarmEnd Outcome { get; internal set; }
+    /// <summary>A locust swarm: its strength each player's fire has burned away.</summary>
+    public int[] Burned { get; } = new int[Simulation.WildPlayer];
+
     /// <summary>True while it is on.</summary>
     public bool On => Phase == WorldEventPhase.On;
+}
+
+/// <summary>How a locust swarm ended (see <see cref="WorldEvent.Outcome"/>).</summary>
+public enum SwarmEnd : byte
+{
+    None,
+    /// <summary>Its time was up: it rose and flew on.</summary>
+    Passed,
+    /// <summary>Fire and smoke burned it away.</summary>
+    Burned,
+    /// <summary>It stripped its fill of fields and flew off gorged.</summary>
+    Gorged,
+    /// <summary>It found no field to settle on for a while and flew off hungry.</summary>
+    Starved,
 }
 
 /// <summary>Why a trade at a travelling fair cannot be made now (see <see cref="WorldEventSystem.CheckFair"/>).</summary>
@@ -200,6 +241,9 @@ public sealed partial class WorldEventSystem
             foreach (int s in e.Salvaged) Mix(s);
             foreach (int id in e.HerdIds) Mix(id);
             foreach (long a in e.HerdAngry) Mix(a);
+            Mix(e.Swarm64X); Mix(e.Swarm64Z); Mix(e.Strength); Mix(e.Target); Mix(e.Feeding); Mix(e.Fields); Mix(e.Bushes);
+            Mix(e.Lost); Mix(e.HeadedFor); Mix(e.Smoked ? 1 : 0); Mix((int)e.Outcome);
+            foreach (int b in e.Burned) Mix(b);
         }
         return h;
     }
@@ -237,6 +281,7 @@ public sealed partial class WorldEventSystem
             {
                 if (cur.Def.Kind == WorldEventKind.Migration) StepHerd(cur);
                 if (cur.Def.Kind == WorldEventKind.Wreck && (t - cur.StartsAt) % HaulTicks == HaulTicks - 1) Haul(cur);
+                if (cur.Def.Kind == WorldEventKind.Locusts) StepSwarm(cur);
                 if ((t - cur.StartsAt) % Tps == 0) Count(cur);
                 if (t >= cur.EndsAt || Done(cur)) End(cur);
             }
@@ -278,6 +323,7 @@ public sealed partial class WorldEventSystem
             WorldEventKind.Fair => Spotted(def, warn, FairFits, 0xFA1EUL),
             WorldEventKind.Migration => Crossing(def, warn),
             WorldEventKind.Wreck => SinkWreck(def, warn),
+            WorldEventKind.Locusts => Spotted(def, warn, SwarmFits, 0x10C057UL),
             _ => new WorldEvent { Index = _past.Count, Def = def, Tick = t, StartsAt = t + warn, EndsAt = t + warn + def.Ticks },
         };
         _shared = null;
@@ -303,6 +349,7 @@ public sealed partial class WorldEventSystem
             case WorldEventKind.Starfall: Land(e); break;
             case WorldEventKind.Migration: break; // its first band comes this tick (see StepHerd)
             case WorldEventKind.Fair: e.Left = Sum(e.Stock); break;
+            case WorldEventKind.Locusts: Rise(e); break;
         }
         foreach (int p in Players()) _sim.Events.WorldEvent(p, GameEventKind.WorldEventBegan, e);
     }
@@ -313,6 +360,7 @@ public sealed partial class WorldEventSystem
         e.Phase = WorldEventPhase.Over;
         e.EndedAt = _sim.Tick;
         if (e.Def.Kind == WorldEventKind.Migration) Leave(e, all: true);
+        if (e.Def.Kind == WorldEventKind.Locusts && e.Outcome == SwarmEnd.None) e.Outcome = SwarmEnd.Passed;
         foreach (int p in Players()) _sim.Events.WorldEvent(p, GameEventKind.WorldEventEnded, e);
         NextAt = _sim.Tick + GapTicks + Jitter(_past.Count);
     }
@@ -323,6 +371,7 @@ public sealed partial class WorldEventSystem
         WorldEventKind.Starfall => e.Landed && e.Left == 0,
         WorldEventKind.Migration => e.HerdIds.Count == 0 && e.Came >= e.Def.Count,
         WorldEventKind.Fair or WorldEventKind.Wreck => Sum(e.Stock) == 0,
+        WorldEventKind.Locusts => e.Outcome != SwarmEnd.None,
         _ => false,
     };
 

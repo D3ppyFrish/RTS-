@@ -54,6 +54,9 @@ public partial class FieldRenderer : Node3D
         public int Frame;
         public bool Worked;
         public float Redraw;
+        /// <summary>Locusts (see <c>WorldEventSystem.Locusts.cs</c>): the share of its rows eaten now (1 once stripped bare), whether it lies bare harvested early, and whether it lay bare at the last look.</summary>
+        public float Eaten;
+        public bool Harvested, WasBare;
         public MultiMesh Green = null!, Ripe = null!, Ridges = null!, Post = null!, Cloth = null!;
         public readonly List<MultiMeshInstance3D> Nodes = new();
     }
@@ -150,6 +153,7 @@ public partial class FieldRenderer : Node3D
         StepHands(delta, alpha);
         foreach (var f in _fields.Values)
         {
+            if (Locusts(f)) f.Worked = true;
             foreach (var r in f.Rows)
                 if (r.Need == Need.Grow && Ripe(r)) (r.Need, r.Done) = (Need.Mow, 0f);
             bool shown = f.Y * ChunkMesher.BlockSize <= _sliceY;
@@ -161,6 +165,31 @@ public partial class FieldRenderer : Node3D
             Draw(f);
         }
         _first = false;
+    }
+
+    /// <summary>
+    /// A locust swarm at the field: the rows it is eating go one after another while it feeds, all once stripped; a field
+    /// harvested early stands as stubble; once it may grow again it is sown afresh. True if how it looks changed.
+    /// </summary>
+    private bool Locusts(Field f)
+    {
+        var b = _sim.Buildings.Get(f.Id);
+        if (b == null) return false;
+        bool bare = b.Bare(_sim.Tick);
+        float eaten = bare && b.Stripped ? 1f : 0f;
+        if (!bare && _sim.Happenings.SwarmUp is { } e && e.Target == f.Id)
+            eaten = Math.Clamp((float)e.Feeding / Rts.Sim.World.WorldEventSystem.FeedTicks, 0f, 1f);
+        bool harvested = bare && !b.Stripped;
+        bool changed = Math.Abs(eaten - f.Eaten) > 0.02f || harvested != f.Harvested || bare != f.WasBare;
+        if (f.WasBare && !bare)
+            foreach (var r in f.Rows)
+            {
+                Array.Fill(r.Sown, _now);
+                Array.Fill(r.Cut, -1000f);
+                (r.Need, r.Done) = (Need.Grow, 0f);
+            }
+        (f.Eaten, f.Harvested, f.WasBare) = (eaten, harvested, bare);
+        return changed;
     }
 
     private bool Ripe(Row r)
@@ -508,6 +537,7 @@ public partial class FieldRenderer : Node3D
     }
 
     private static readonly Color Seedling = new(0.48f, 0.68f, 0.2f), Leaf = new(0.3f, 0.52f, 0.15f), Gold = new(0.93f, 0.72f, 0.27f), Stubble = new(0.8f, 0.66f, 0.34f),
+        Chewed = new(0.42f, 0.36f, 0.2f),
         Dry = new(0.38f, 0.27f, 0.15f), Turned = new(0.27f, 0.18f, 0.1f);
 
     private readonly List<float> _greenBuffer = new(), _ripeBuffer = new(), _ridgeBuffer = new();
@@ -527,6 +557,9 @@ public partial class FieldRenderer : Node3D
                 bool past = a < r.Done;
                 bool stands = r.Need is Need.Grow or Need.Mow && !(r.Need == Need.Mow && past) || r.Need == Need.Sow && past;
                 bool lies = r.Need == Need.Mow && past || r.Need == Need.Hoe && !past;
+                // Eaten by locusts row by row, or brought in early: ragged stalks, or stubble.
+                bool eaten = f.Eaten > 0f && (k + 0.5f) / f.Rows.Length <= f.Eaten;
+                if (eaten || f.Harvested) stands = lies = false;
                 float grown = stands ? Math.Clamp((_now - r.Sown[c]) / GrowSeconds, 0f, 1f) : 0f;
                 for (int line = 0; line < 2; line++)
                 {
@@ -536,7 +569,9 @@ public partial class FieldRenderer : Node3D
                     if (!Soil(f, along, across)) continue;
                     var at = Ground(f, along, across, 0.07f) * s;
                     var turn = new Basis(Vector3.Up, j3 * Mathf.Tau);
-                    if (stands)
+                    if (eaten) Add(_greenBuffer, turn.Scaled(new Vector3(0.3f + 0.2f * j1, 0.12f + 0.22f * j2, 0.3f)), at, Chewed * (0.85f + 0.3f * j3));
+                    else if (f.Harvested) Add(_greenBuffer, turn.Scaled(new Vector3(0.9f, 0.16f, 0.9f)), at, Stubble);
+                    else if (stands)
                     {
                         float g = Math.Clamp(grown * (0.94f + 0.12f * j1), 0f, 1f);
                         if (g < 0.02f) continue;
