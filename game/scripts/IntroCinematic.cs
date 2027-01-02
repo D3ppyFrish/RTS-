@@ -250,7 +250,7 @@ public partial class IntroCinematic : CanvasLayer
     private float ShoreYaw()
     {
         var beach = _film.Beach;
-        var home = _film.Focus(IntroScene.Town);
+        var home = _film.Camp;
         // Out to sea is away from the camp.
         return -Mathf.RadToDeg(Mathf.Atan2(home.X - beach.X, home.Z - beach.Z));
     }

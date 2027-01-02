@@ -15,7 +15,7 @@ public enum IntroScene
     Landfall,
     /// <summary>The peoples already there, one after another, each before its own hall.</summary>
     Orcs, Elves, Dwarves, Deepfolk, Fey, Gravebound,
-    /// <summary>The Settlers' camp grown into a town.</summary>
+    /// <summary>The Settlers' fortress city, raised on the mountain over their landing.</summary>
     Town,
     /// <summary>The Settlers' army marching out in its ranks.</summary>
     March,
@@ -121,8 +121,15 @@ public sealed class IntroFilm
     public (int X, int Z) MarchWay { get; private set; }
     /// <summary>The shore the ships beach on.</summary>
     public (int X, int Z) Beach { get; private set; }
-    /// <summary>Buildings of the Settlers' town (the hall among them) once it has grown.</summary>
+    /// <summary>Buildings of the Settlers' town once it has grown: the harbour village round the camp's hall and the city on the mountain (walls, gates and towers not counted).</summary>
     public int TownBuildings { get; private set; }
+    /// <summary>Where the Settlers' camp stands, by the shore.</summary>
+    public (int X, int Z) Camp { get; private set; }
+    /// <summary>The mountain the Settlers build their fortress city on: the middle of its summit, and the level of the summit's ground.</summary>
+    public (int X, int Y, int Z) Mountain { get; private set; }
+    /// <summary>The city's walls and gates (columns of them), and its towers, once it has grown.</summary>
+    public int CityWalls { get; private set; }
+    public int CityTowers { get; private set; }
 
     private readonly List<int> _landing = new();
     private readonly List<int> _army = new();
@@ -170,6 +177,8 @@ public sealed class IntroFilm
         var hall = Sim.Content.Building("town_hall");
         // The Settlers come by sea: their camp a site at their start, they and their ships out on the water.
         var home = StartOf(Settlers);
+        Camp = (home.X, home.Z);
+        RaiseMountain(home);
         Sim.Landings.PlaceCamp(home, hall);
         Sim.Match.Join(Settlers);
         var spots = new List<(int X, int Z)>();
@@ -203,12 +212,232 @@ public sealed class IntroFilm
     private static readonly string[] CourtBuildings =
         { "house", "house", "barracks", "house", "storehouse", "watchtower", "house", "shrine", "farm", "large_house", "house", "campfire", "campfire" };
 
-    private static readonly string[] TownBuildings_ =
+    // The harbour village round the camp's hall, at the mountain's foot.
+    private static readonly string[] HarbourBuildings =
+        { "house", "storehouse", "house", "farm", "house", "sawmill", "large_house", "well", "farm", "house", "orchard", "torch", "torch", "campfire" };
+
+    // The upper town, round the citadel inside the inner wall.
+    private static readonly string[] UpperTown =
+        { "great_barracks", "manor", "warehouse", "sanctum", "large_house", "foundry", "manor", "market", "large_house", "large_house", "shrine", "large_house", "house", "house" };
+
+    // The lower town, between the two walls.
+    private static readonly string[] LowerTown =
     {
-        "large_house", "house", "barracks", "house", "storehouse", "farm", "house", "market", "watchtower", "large_house", "sawmill", "house",
-        "farm", "shrine", "house", "smelter", "large_house", "house", "well", "mason_yard", "house", "stone_tower", "house", "orchard", "house",
-        "torch", "torch", "torch", "torch", "campfire",
+        "barracks", "house", "large_house", "house", "market", "house", "smelter", "large_house", "house", "storehouse", "house", "mason_yard",
+        "large_house", "house", "shrine", "house", "house", "siege_workshop", "large_house", "house", "well", "house", "field_hospital", "house",
+        "large_house", "house", "house", "storehouse", "house", "large_house", "house", "house", "house", "house", "house", "house",
     };
+
+    // ---- The mountain and the city on it ----
+
+    // The mountain, in columns from its middle: the summit the citadel stands on, a crag down to the upper town's
+    // terrace, a cliff down to the lower town's, and the slope to the land. Heights are blocks over the land.
+    private const int SummitEdge = 105, UpperEdge = 260, LowerEdge = 420, Foot = 460; // tenths of a column
+    private const int UpperFrom = 120, LowerFrom = 290;
+    private const int SummitUp = 18, UpperUp = 13, LowerUp = 7;
+    // The walls: the inner round the upper town, the outer round the lower (columns from the middle).
+    private const int InnerWall = 23, OuterWall = 39;
+    // The peak behind the city, north of the summit: how far, how high over the land, and how wide at its foot.
+    private const int PeakBack = 27, PeakUp = 40, PeakFoot = 23;
+    // Half the width of the road up from the south, in columns.
+    private const int RoadHalf = 2;
+
+    private int _land; // the level of the land at the mountain's foot
+
+    // Tenths of a column from the mountain's middle.
+    private int Far10(int x, int z)
+    {
+        long dx = x - Mountain.X, dz = z - Mountain.Z;
+        return (int)IntMath.ISqrt(100 * (dx * dx + dz * dz));
+    }
+
+    private static int Terraces(int d)
+    {
+        if (d <= SummitEdge) return SummitUp;
+        if (d < UpperFrom) return SummitUp - (d - SummitEdge) * (SummitUp - UpperUp) / (UpperFrom - SummitEdge);
+        if (d <= UpperEdge) return UpperUp;
+        if (d < LowerFrom) return UpperUp - (d - UpperEdge) * (UpperUp - LowerUp) / (LowerFrom - UpperEdge);
+        if (d <= LowerEdge) return LowerUp;
+        if (d < Foot) return LowerUp - (d - LowerEdge) * LowerUp / (Foot - LowerEdge);
+        return 0;
+    }
+
+    // The road up from the south, a step a column: how high it is this many columns south of the middle.
+    private static int RoadUp(int dz)
+    {
+        int d = dz * 10;
+        if (d <= SummitEdge) return SummitUp;
+        int up = SummitUp - (dz - SummitEdge / 10);
+        if (up > UpperUp) return up;
+        if (d <= UpperEdge) return UpperUp;
+        up = UpperUp - (dz - UpperEdge / 10);
+        if (up > LowerUp) return up;
+        if (d <= LowerEdge) return LowerUp;
+        return Math.Max(0, LowerUp - (dz - LowerEdge / 10));
+    }
+
+    private bool OnRoad(int x, int z) => Math.Abs(x - Mountain.X) <= RoadHalf && z > Mountain.Z;
+
+    // How high over the land the mountain stands in a column (0 off it).
+    private int MountainUp(int x, int z)
+    {
+        if (OnRoad(x, z)) return RoadUp(z - Mountain.Z);
+        int up = Terraces(Far10(x, z));
+        // The peak: a cone of bare rock, rough, over the city's back.
+        long px = x - Mountain.X, pz = z - (Mountain.Z - PeakBack);
+        int far = (int)IntMath.ISqrt(100 * (px * px + pz * pz));
+        if (far < PeakFoot * 10)
+        {
+            int rough = (int)((uint)(x * 73856093 ^ z * 19349663) >> 7) % 3;
+            int peak = PeakUp - far * PeakUp / (PeakFoot * 10) + (far > 15 ? rough - 1 : 0);
+            if (peak > up) up = peak;
+        }
+        return up;
+    }
+
+    /// <summary>
+    /// The mountain, raised south of the landing before the film starts: rock heaped up over the land in two
+    /// terraces and a summit, a peak behind them, and a road cut up to the summit from the south. The sea is left as
+    /// it is, so on the west the mountain stands over it as a cliff.
+    /// </summary>
+    private void RaiseMountain(StartArea home)
+    {
+        var w = Sim.World;
+        _land = Walk.GroundLevel(w, home.X, home.Z);
+        int cx = home.X - 9, cz = home.Z + 54;
+        Mountain = (cx, _land + SummitUp, cz);
+        int reach = Foot / 10 + 10;
+        for (int z = cz - PeakBack - PeakFoot; z <= cz + reach; z++)
+        for (int x = cx - reach; x <= cx + reach; x++)
+        {
+            if (x < 2 || z < 2 || x >= w.SizeX - 2 || z >= w.SizeZ - 2) continue;
+            int up = MountainUp(x, z);
+            if (up <= 0 || Sim.Boats.Navigable(x, z)) continue;
+            FellAt(x, z);
+            int g = Walk.GroundLevel(w, x, z);
+            int top = _land + up;
+            if (g < 0 || top <= g) continue;
+            // Grass on the terraces and the summit, bare rock on the cliffs, the slopes and the peak.
+            int d = Far10(x, z);
+            bool level = up == SummitUp && d <= SummitEdge || up == UpperUp && d <= UpperEdge || up == LowerUp && d <= LowerEdge;
+            for (int y = g - 1; y < top - 1; y++) w.Set(x, y, z, BlockType.Stone);
+            w.Set(x, top - 1, z, level && !OnRoad(x, z) ? BlockType.Grass : BlockType.Stone);
+        }
+    }
+
+    // The sixteen ways round, in thousandths: east, then on round by the south.
+    private static readonly (int X, int Z)[] Ways =
+    {
+        (1000, 0), (924, 383), (707, 707), (383, 924), (0, 1000), (-383, 924), (-707, 707), (-924, 383),
+        (-1000, 0), (-924, -383), (-707, -707), (-383, -924), (0, -1000), (383, -924), (707, -707), (924, -383),
+    };
+
+    /// <summary>
+    /// The fortress city, all at once: the citadel on the summit, the two walls with their gates on the road and
+    /// their towers, the upper town inside the inner wall and the lower town between the two. Returns how many
+    /// buildings went up, walls, gates and towers aside.
+    /// </summary>
+    private int BuildCity()
+    {
+        var w = Sim.World;
+        var (cx, _, cz) = Mountain;
+        int built = 0;
+        var citadel = Sim.Content.Building("citadel");
+        if (Sim.Economy.PlaceFinished(Settlers, citadel, cx - citadel.SizeX / 2, cz - citadel.SizeZ / 2) != null) built++;
+
+        // The road, paved from the citadel's door down to the land.
+        for (int z = cz + citadel.SizeZ / 2 + 2; z <= cz + Foot / 10 + 8; z++)
+        for (int x = cx - RoadHalf; x <= cx + RoadHalf; x++)
+        {
+            int g = Walk.GroundLevel(w, x, z);
+            if (g > 1 && Sim.Buildings.AtColumn(x, z) == null && BlockInfo.IsSolid(w.Get(x, g - 1, z))) w.Set(x, g - 1, z, BlockType.Road);
+        }
+
+        // The walls: every column a ring's width from the middle, gates where the road goes through.
+        var wall = Sim.Content.Building("stone_wall");
+        var gate = Sim.Content.Building("stone_gate");
+        foreach (int ring in new[] { InnerWall, OuterWall })
+        {
+            for (int z = cz - ring - 1; z <= cz + ring + 1; z++)
+            for (int x = cx - ring - 1; x <= cx + ring + 1; x++)
+            {
+                int d = Far10(x, z);
+                if (d < ring * 10 - 5 || d >= ring * 10 + 5) continue;
+                if (Sim.Economy.PlaceFinished(Settlers, OnRoad(x, z) ? gate : wall, x, z) != null) CityWalls++;
+            }
+            // The towers: two by the gate, and the rest round the ring (more of them on the longer wall), great towers within.
+            var tower = Sim.Content.Building(ring == InnerWall ? "great_tower" : "stone_tower");
+            int h = tower.SizeX / 2;
+            foreach (int side in new[] { -1, 1 })
+                if (Sim.Economy.PlaceFinished(Settlers, tower, cx + side * (RoadHalf + 1 + h) - h, cz + ring - h) != null) CityTowers++;
+            for (int k = 0; k < Ways.Length; k += ring == InnerWall ? 2 : 1)
+            {
+                if (k == 4) continue; // the gate
+                int tx = cx + Ways[k].X * ring / 1000, tz = cz + Ways[k].Z * ring / 1000;
+                if (Sim.Economy.PlaceFinished(Settlers, tower, tx - h, tz - h) != null) CityTowers++;
+            }
+        }
+
+        built += Fill(UpperTown, UpperFrom + 15, InnerWall * 10 - 20, UpperUp);
+        built += Fill(LowerTown, LowerFrom + 15, OuterWall * 10 - 20, LowerUp);
+        return built;
+    }
+
+    // The buildings one after another round a terrace, from the gate round by the east: each on the first level
+    // ground past the last that takes it whole, between so many tenths of a column from the middle.
+    private int Fill(string[] buildings, int from, int to, int up)
+    {
+        var w = Sim.World;
+        var (cx, _, cz) = Mountain;
+        int mid = (from + to) / 20, built = 0;
+        // The places to try: round the terrace's middle line, a column or so apart.
+        var places = new List<(int X, int Z)>();
+        for (int k = 0; k < Ways.Length; k++)
+        {
+            var a = Ways[(k + 4) % Ways.Length];
+            var b = Ways[(k + 5) % Ways.Length];
+            int steps = Math.Max(1, mid * 2 / 5);
+            for (int n = 0; n < steps; n++)
+                places.Add((cx + (a.X * (steps - n) + b.X * n) * mid / (1000 * steps), cz + (a.Z * (steps - n) + b.Z * n) * mid / (1000 * steps)));
+        }
+        int at = 2;
+        foreach (string id in buildings)
+        {
+            var def = Sim.Content.Building(id);
+            for (int n = at; n < places.Count; n++)
+            {
+                // In and out a little from the middle line, so the streets are not a ring.
+                foreach (int shift in new[] { 0, 1, -1, 2, -2 })
+                {
+                    int px = places[n].X + (places[n].X - cx) * shift / mid, pz = places[n].Z + (places[n].Z - cz) * shift / mid;
+                    int x = px - def.SizeX / 2, z = pz - def.SizeZ / 2;
+                    if (!Fits(x, z, def.SizeX, def.SizeZ, from, to, up)) continue;
+                    if (Sim.Economy.PlaceFinished(Settlers, def, x, z) == null) continue;
+                    built++;
+                    at = n + 1;
+                    goto next;
+                }
+            }
+            next: ;
+        }
+        return built;
+    }
+
+    // Level ground of the terrace under all of it and a column round it, clear of the road and of every other building.
+    private bool Fits(int x, int z, int sx, int sz, int from, int to, int up)
+    {
+        var w = Sim.World;
+        for (int dz = -1; dz <= sz; dz++)
+        for (int dx = -1; dx <= sx; dx++)
+        {
+            int px = x + dx, pz = z + dz;
+            int d = Far10(px, pz);
+            if (d < from || d > to) return false;
+            if (Math.Abs(px - Mountain.X) <= RoadHalf + 1 && pz > Mountain.Z) return false;
+            if (Sim.Buildings.AtColumn(px, pz) != null || Walk.GroundLevel(w, px, pz) != _land + up) return false;
+        }
+        return true;
+    }
 
     /// <summary>
     /// Buildings of the player's round their hall at the start, finished: each on the nearest ground to the hall that
@@ -453,7 +682,7 @@ public sealed class IntroFilm
         {
             _townUp = true;
             var home = StartOf(Settlers);
-            TownBuildings = 1 + Grow(Settlers, home, TownBuildings_);
+            TownBuildings = 1 + Grow(Settlers, home, HarbourBuildings) + BuildCity();
             Sim.Enqueue(t, new SandboxCheatCommand(Settlers, Settlers, SandboxCheat.InstantBuild, false));
             Sim.Enqueue(t, new SandboxGoodsCommand(Settlers, Settlers, 400));
             Sim.Enqueue(t, new AutomateAllCommand(Settlers, true));
@@ -545,10 +774,7 @@ public sealed class IntroFilm
             case IntroScene.Landfall:
                 return Middle(_landing) ?? At(Beach.X, Beach.Z);
             case IntroScene.Town:
-            {
-                var s = StartOf(Settlers);
-                return (s.X, s.Y, s.Z);
-            }
+                return Mountain;
             case IntroScene.March:
                 return Middle(_army) ?? At(Field.X, Field.Z);
             case IntroScene.Battle:
