@@ -397,7 +397,9 @@ hits the building on that column, as `scripts/ui-repair-screenshots.sh` does bef
 what hit it (`blow`, the usual one, `blast`, `fire`, `crush` or `undermine`) and FROMX,FROMZ where it came from, which
 together decide how a building it brings down falls, as `scripts/ui-collapse-screenshots.sh` brings one down each way
 (`untilcollapse wreck [N]` waits until N buildings are coming down at once, `untilcollapse over [N]` until N pieces are
-going over, `untilcollapse fallen N` until N have fallen in all, `untilcollapse down` until all of it lies still, and
+going over, `untilcollapse fallen N` until N have fallen in all, `untilcollapse down` until all of it lies still,
+`untilcollapse bay [N]` and `untilcollapse roof [N]` until N walls have folded in and N roofs have fallen in on
+buildings that stand, as `scripts/ui-collapse-stages-screenshots.sh` waits for each stage of a hall, and
 `untilcollapse hurt X,Z [PERCENT]` until the building on that column has lost that much (25) of what it can take, as
 `scripts/ui-collapse-detail-screenshots.sh` waits for the house its spearmen hack at; `print` gives the newest building
 to fall in `last_fall` as `ID:STYLE:CAUSE:SIDE`, the side it gave way on, which is the side it was most broken on and
@@ -775,6 +777,29 @@ is those pieces and nothing else.
   both sides (`TerrainMaterials.Broken`). A tower, a wall folding in or a chimney going over (`TopplingSection`) turns
   whole about its foot, and the pieces it breaks into where it lands go on turning the way it went. The models are cut
   up ahead of the first blow (`BuildingModels.Warm`).
+- **The cut model looks like the whole one until something is gone.** A model drawn in parts must not change at the
+  first block lost, so three things are settled as it is cut (`Cut` in `BuildingModels.Parts.cs`, with the model's
+  skin laid into a grid a quarter of a block fine, `Inside`). Skin nobody can see while the building is whole (the
+  lid of a storey under the next one, a prop's face against the wall) is left out, or it would close a room over
+  again once its roof has fallen in (`ShutIn`). Skin whose back the open air reaches (a tent's hide, a lean-to's
+  boards, a fence) is drawn from the front only, as the whole model draws it, or its back would show dark through
+  the thin thing beside it (`BackOpen`; the mark rides in `UV.x`, and `TerrainMaterials.Broken` drops a marked
+  triangle seen from behind). And the room is closed with its dark faces only where skin shuts it in on the far
+  side: under an open shed or between a shrine's pillars there is no room to close (`Across`). `--models=cut` draws
+  every model in parts from the start, to compare it with the whole one; `--models=cut-keep` cuts them as sculpted,
+  with none of the three; `print` counts what each did in `skin_shut_in`, `skin_one_sided` and `room_left_open`.
+  Every piece of every model is closed and right way out (`turn_out` in `scripts/restyle/buildings.py`;
+  `BuildingModelTests.cs` reads every model and fails if a piece is inside out: one that is turns black, drawn from
+  both sides).
+- **A house breaks in stages** (the rules': `CombatSystem.Frames.cs`, `PhysicsSystem.Frames.cs`, see
+  [A house breaks in stages](docs/rules.md#combat)). A wall that folds in is one or two `TopplingSection`s turning
+  into the room about their foot, the roof it carried a piece that hangs a moment and slides after it; a roof that
+  falls in comes down in chunks of three columns by three, in a wave from where it was most broken. A piece whose
+  turn has not come hangs where it was (`FallingSection.Started`; `FallingRenderer` draws it still). A part that
+  fire takes burns where it hangs: its blocks go one by one, flames standing on what is left of it (`PartFires` in
+  `CombatRenderer.Collapse.cs`), cinders where each burns away, the charred ones dropping as charcoal; it is heard as
+  a rush and a crackle (`Sfx.Whoosh`, `Sfx.PropsBurn`) where a part that breaks groans (`Sfx.Groan`). The
+  building's panel says what has gone: "A wall is breached", "Its roof has fallen in" (`Hud.GaveWayText`).
 - **What it costs to draw.** The models are dense (a town hall is some 36,000 triangles, a castle keep 77,000), and
   what a mesh costs to make goes by its triangles, so a building coming down makes each part of itself once. A box
   with nothing gone from it or round it is one mesh for every building of that model and owner (`WholeBox`), made a
@@ -812,16 +837,20 @@ is those pieces and nothing else.
 
 `print` gives the rules' side (`falling`, `going_over`, `wrecks`, `collapses` (the buildings that have fallen by how:
 crumbled, caved in, blown apart, flattened, burnt, slumped, gone over), `toppled`, `tower_riders`, `tower_dodges`,
-`debris_hits`) and what was drawn (`broken_models`, `model_parts`, `skin_pieces`, `dust`, `thuds`, `crashes`, `falls`,
+`debris_hits`; of buildings that stand, `bays_folded`, `roofs_fell_in` and `parts_burnt` so far, and `walls_breached`,
+`roofs_down` and what the first such building's panel says, `panel_says`, now) and what was drawn (`broken_models`, `model_parts`, `skin_pieces`, `dust`, `thuds`, `crashes`, `falls`,
 `tips`, `cinders`, `collapse_fx`, `building_fires`, `building_smokes`, `blazes`, `fires_carried` (buildings that
-fell with fire or smoke on them, which went on in their wrecks), `jolt`), and what drawing it took:
+fell with fire or smoke on them, which went on in their wrecks), `gave_way` (parts seen to give way), `parts_alight`
+(those of them that burn) and `part_flames` (the flames standing on such parts now), `jolt`), and what drawing it took:
 `model_boxes` (box meshes made), `model_boxes_shared` (boxes drawn with a mesh made already) and `model_updates`
 (blocks sent again to a mesh in place), and the milliseconds a frame spent since the last `print`, on average and
 at worst, on falling pieces (`falling_ms`, `falling_worst_ms`), on buildings' dressing, cut models and wrecks
 (`dressing_ms`, `dressing_worst_ms`) and on dust, chips and fire (`collapse_fx_ms`, `collapse_fx_worst_ms`;
 `FrameCost.cs`).
 `scripts/ui-collapse-screenshots.sh` brings a building down each way in test mode and checks them,
-`scripts/ui-collapse-detail-screenshots.sh` follows one house close up as spearmen hack it down, and
+`scripts/ui-collapse-detail-screenshots.sh` follows one house close up as spearmen hack it down,
+`scripts/ui-collapse-stages-screenshots.sh` batters a town hall until a wall folds in, then until its roof falls in,
+then until the shell caves in, and burns a large house part by part, and
 `scripts/ui-citadel-screenshots.sh` brings down the two buildings with towers of their own: a fortress blown apart,
 a citadel with one tower's top shot off first and then its towers going over one after another, its great tower
 last (`towers_fallen`, `tops_shot_off`, `tops_fallen`, `great_falls` and `fall_rumbles` in `print`). To film one, run

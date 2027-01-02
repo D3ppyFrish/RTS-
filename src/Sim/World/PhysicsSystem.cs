@@ -36,7 +36,10 @@ public sealed class FallingSection
     public IReadOnlyList<SectionBlock> Blocks => _blocks;
     /// <summary>0 for a piece that broke off whole, one more for each time it broke apart in a hard landing.</summary>
     public int Generation { get; }
-    /// <summary>The tick it started.</summary>
+    /// <summary>
+    /// The tick it started. One still in the future (see <see cref="PhysicsSystem.FallIn"/>: a roof falling in, chunk
+    /// after chunk) hangs where it was until then: out of the world already, and not yet moving.
+    /// </summary>
     public long Started { get; }
     /// <summary>
     /// True for a piece of a wall or gate: its rubble does not heap, each block sliding off any step down
@@ -81,6 +84,11 @@ public sealed class FallingSection
     public bool Lane { get; internal set; }
     /// <summary>Burnt timber of a building that burned down: it lands as charcoal (<see cref="BlockType.CoalRubble"/>).</summary>
     public bool Charred { get; internal set; }
+    /// <summary>
+    /// Timber or thatch of a part of a standing building that fire has taken (see <see cref="PhysicsSystem.BurnPart"/>):
+    /// it hangs where it was until <see cref="Started"/> and then burns away to nothing; it never falls.
+    /// </summary>
+    public bool BurnsAway { get; internal set; }
     /// <summary>
     /// Masonry or timber of a tower that went over (see <see cref="TopplingSection"/>): each of its blocks that comes
     /// down on another building is spent on it, as damage of the block's own toughness, and leaves no rubble there.
@@ -364,6 +372,7 @@ public sealed partial class PhysicsSystem
         Landings.Clear();
         Smashes.Clear();
         BurntOut.Clear();
+        GaveWay.Clear();
         if (_opened.Count > 0) CheckOpened();
         StepWrecks();
         StepToppling();
@@ -656,8 +665,11 @@ public sealed partial class PhysicsSystem
         return (Math.Sign(dx) * speed * ax / m, Math.Sign(dz) * speed * az / m);
     }
 
-    /// <summary>The blocks in <see cref="_found"/> leave the world as a new piece, which moves from the next time pieces move.</summary>
-    private FallingSection Start(int generation)
+    /// <summary>
+    /// The blocks in <see cref="_found"/> leave the world as a new piece, which moves from the next time pieces move,
+    /// or with <paramref name="delay"/> that many ticks later (see <see cref="FallingSection.Started"/>).
+    /// </summary>
+    private FallingSection Start(int generation, int delay = 0)
     {
         _found.Sort();
         var blocks = new List<SectionBlock>(_found.Count);
@@ -667,7 +679,7 @@ public sealed partial class PhysicsSystem
             blocks.Add(new SectionBlock(x, y, z, _w.Get(x, y, z)));
         }
         foreach (var b in blocks) _w.Set(b.X, b.Y, b.Z, BlockType.Air);
-        var s = new FallingSection(_nextSection++, _sim.Tick, generation, blocks);
+        var s = new FallingSection(_nextSection++, _sim.Tick + delay, generation, blocks);
         _falling.Add(s);
         return s;
     }
@@ -787,6 +799,13 @@ public sealed partial class PhysicsSystem
     private bool StepSection(FallingSection s)
     {
         (s.PrevX, s.PrevY, s.PrevZ) = (s.PosX, s.PosY, s.PosZ);
+        if (_sim.Tick < s.Started) return false; // not yet: it hangs where it was
+        if (s.BurnsAway)
+        {
+            // Its turn to burn: nothing of it comes down.
+            foreach (var b in s._blocks) BurntOut.Add(new BurntBlock(b.X, b.Y, b.Z, b.Block));
+            return true;
+        }
         s.VelY = Math.Max(s.VelY - Gravity, -MaxSpeed);
         int impact = -s.VelY;
         MoveX(s);
@@ -1243,8 +1262,10 @@ public sealed partial class PhysicsSystem
         void MixSection(FallingSection s)
         {
             Mix(s.Id); Mix(s.Generation); Mix(s.Spreads ? 1 : 0); Mix(s.InX); Mix(s.InZ); Mix(s.PosX); Mix(s.PosY); Mix(s.PosZ);
+            if (s.Started > _sim.Tick) Mix(s.Started);
             if (s.Penned) { Mix(s.PenX0); Mix(s.PenZ0); Mix(s.PenX1); Mix(s.PenZ1); Mix(s.Lane ? 1 : 0); }
             if (s.Charred || s.Wrecks) { Mix(s.Charred ? 1 : 2); Mix(s.Wrecks ? 1 : 2); Mix(s.By); }
+            if (s.BurnsAway) Mix(7);
             Mix(s.VelX); Mix(s.VelY); Mix(s.VelZ); Mix(s._blocks.Count);
             foreach (var b in s._blocks) Mix(Key(b.X, b.Y, b.Z) * 31 + (long)b.Block);
             foreach (int id in s.Hit) Mix(id);

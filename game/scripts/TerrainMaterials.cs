@@ -477,6 +477,8 @@ void vertex() {
 }
 void fragment() {
     if (v_world.y > slice_y + 0.002) discard;
+    // Skin marked in UV.x is drawn from the front only, as the whole model is (see BuildingModels.Parts.OneSided).
+    if (!FRONT_FACING && UV.x > 0.5) discard;
     vec2 fog = fog_seen(v_fog_xz, PROJECTION_MATRIX);
     if (!is_flat(COLOR.a)) LIGHT_VERTEX = voxel_light_vertex(VIEW_MATRIX);
     float wet_top = FRONT_FACING ? wet * smoothstep(0.5, 0.9, v_world_normal.y) : 0.0;
@@ -510,7 +512,10 @@ void fragment() {
     public ShaderMaterial Piece { get; }
     /// <summary>For the chunks that come off a falling piece.</summary>
     public ShaderMaterial Chunk { get; }
-    /// <summary>For a sculpted building that is no longer whole, and the pieces off it: the look of <see cref="Opaque"/>, drawn from both sides.</summary>
+    /// <summary>
+    /// For a sculpted building that is no longer whole, and the pieces off it: the look of <see cref="Opaque"/>, drawn
+    /// from both sides, but for the triangles marked in UV.x, which are drawn from the front only.
+    /// </summary>
     public ShaderMaterial Broken { get; }
 
     public TerrainMaterials()

@@ -75,7 +75,21 @@ public static partial class BuildingModels
     /// Whether <paramref name="b"/>, drawn as its model (see <see cref="Shows"/>), is drawn cut up by its blocks (see
     /// <see cref="Parts"/>) rather than as the model whole: once any block of it has gone.
     /// </summary>
-    public static bool Broken(Building b) => b.Lost > 0;
+    public static bool Broken(Building b) => AlwaysCut || b.Lost > 0;
+
+    /// <summary>
+    /// Draw every model cut up by its blocks, a whole building's too (--models=cut): a picture taken so shows what
+    /// the cutting leaves out or adds, set beside the same picture of the models whole.
+    /// </summary>
+    public static bool AlwaysCut;
+
+    /// <summary>
+    /// Cut the models up as they were sculpted, with nothing done to make a cut-up model look like the whole one
+    /// (--models=cut-keep): the skin nobody can see while a building is whole kept, every triangle drawn from
+    /// behind too, and the room closed off wherever skin stands round it. A picture taken so, set beside one with
+    /// --models=cut, shows what those three leave out.
+    /// </summary>
+    public static bool AsSculpted;
 
     /// <summary>
     /// The model <paramref name="b"/> is drawn as: its owner's faction's own (<c>ID.FACTION.msh.gz</c>, the Elves'

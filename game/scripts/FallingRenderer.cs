@@ -235,7 +235,8 @@ public partial class FallingRenderer : Node3D
                 Mathf.Lerp(s.PrevX, s.PosX, alpha) / sub,
                 Mathf.Lerp(s.PrevY, s.PosY, alpha) / sub,
                 Mathf.Lerp(s.PrevZ, s.PosZ, alpha) / sub);
-            float age = _sim.Tick - s.Started + alpha;
+            // One that has not let go yet (it goes a moment after what it leant on: see FallingSection.Started) hangs as it was.
+            float age = Mathf.Max(0f, _sim.Tick - s.Started + alpha);
             Basis basis;
             if (s.TiltX != 0 || s.TiltZ != 0)
             {

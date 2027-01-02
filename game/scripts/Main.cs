@@ -62,6 +62,8 @@ namespace Rts.Game;
 ///   --styles=off          every low-poly building in plain boards under a hipped roof: no gable roofs, half-
 ///                         timbering, log walls or roof colours of each kind's own (see BuildingStyles)
 ///   --models=off          every building in low-poly blocks, none drawn as its sculpted model (see BuildingModels)
+///   --models=cut          every sculpted model drawn cut up by its blocks, as a damaged building is, though it is
+///                         whole: for checking that a cut model shows all the whole one does
 ///   --model-lod=off       every building model drawn as made however far away (see BuildingModels.LevelFrom)
 ///   --lod=off             draw every chunk as finely as the nearest (see ChunkRenderer): otherwise far trees
 ///                         and buildings are drawn in bigger voxels, and the horizon in plain blocks
@@ -798,6 +800,8 @@ public partial class Main : Node3D
         ConstructionRenderer.On = !(_args.TryGetValue("construction", out var constructionArg) && constructionArg == "off");
         BuildingStyles.On = !(_args.TryGetValue("styles", out var stylesArg) && stylesArg == "off");
         BuildingModels.On = !(_args.TryGetValue("models", out var modelsArg) && modelsArg == "off");
+        BuildingModels.AlwaysCut = modelsArg is "cut" or "cut-keep";
+        BuildingModels.AsSculpted = modelsArg == "cut-keep";
         BuildingModels.Lod = !(_args.TryGetValue("model-lod", out var modelLod) && modelLod == "off");
         ChunkRenderer.Lod = !(_args.TryGetValue("lod", out var lodArg) && lodArg == "off");
         if (_args.TryGetValue("lod-reach", out var reachArg))
